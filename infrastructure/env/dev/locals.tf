@@ -1,15 +1,9 @@
 locals {
-  # The pipeline wheels, installed through the cluster policies.
-  pipeline_libraries = [
-    {
-      whl = "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/enrich-0.1.0-py3-none-any.whl"
-    },
-    {
-      whl = "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/openjii-0.1.0-py3-none-any.whl"
-    },
-    {
-      whl = "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/data_repair-0.1.0-py3-none-any.whl"
-    }
+  # The wheels the classic pipelines and the store reload install into their environment.
+  pipeline_wheels = [
+    "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/enrich-0.1.0-py3-none-any.whl",
+    "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/openjii-0.1.0-py3-none-any.whl",
+    "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/data_repair-0.1.0-py3-none-any.whl",
   ]
 
   # Each consumer's webhook stays in state, because the resource that posts with it holds it. A
@@ -71,4 +65,8 @@ locals {
 
   # Under databricks-cli the CLI's own login signs in, as the person running the plan.
   databricks_client_id = var.databricks_auth_type == "databricks-cli" ? null : var.databricks_client_id
+
+  # The principal OpenTofu applies as. A client id is not a credential, so it is unmarked to keep
+  # the rule set's grants readable in the plan.
+  opentofu_application_id = nonsensitive(var.databricks_client_id != null ? var.databricks_client_id : data.databricks_service_principal.opentofu[0].application_id)
 }
