@@ -1,9 +1,11 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import type { DeviceMonitoring, MonitoringBucket } from "@repo/api/domains/iot/iot.schema";
 
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import type { DeviceDataSource } from "../../../core/models/device-data.model";
+import { IOT_DATABRICKS_PORT } from "../../../core/ports/databricks.port";
+import type { DatabricksPort } from "../../../core/ports/databricks.port";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { DeviceDataSourceService } from "../../services/device-data-source.service";
 import { ReadableDeviceExperimentsService } from "../../services/readable-device-experiments.service";
@@ -33,6 +35,7 @@ export class GetDeviceMonitoringUseCase {
     private readonly getDevicePayloadStats: GetDevicePayloadStatsUseCase,
     private readonly getDeviceMeasurements: GetDeviceMeasurementsUseCase,
     private readonly getDeviceFirmwareHistory: GetDeviceFirmwareHistoryUseCase,
+    @Inject(IOT_DATABRICKS_PORT) private readonly databricks: DatabricksPort,
   ) {}
 
   async execute(
@@ -90,6 +93,7 @@ export class GetDeviceMonitoringUseCase {
       this.getDevicePayloadStats.execute(thingName, experimentIds, from, to, source),
       this.getDeviceMeasurements.execute(thingName, experimentIds, from, to, source),
       this.getDeviceFirmwareHistory.execute(thingName, experimentIds, from, to, bucket, source),
+      this.databricks.getDevicePower(thingName, experimentIds, from, to),
     ]);
     if (sections instanceof AppError) {
       return failure(sections);
@@ -102,6 +106,7 @@ export class GetDeviceMonitoringUseCase {
       payloadResult,
       measurementsResult,
       firmwareResult,
+      powerResult,
     ] = sections;
     if (sessionsResult.isFailure()) {
       return failure(sessionsResult.error);
@@ -122,8 +127,11 @@ export class GetDeviceMonitoringUseCase {
       return failure(firmwareResult.error);
     }
 
+    if (powerResult.isFailure()) return failure(powerResult.error);
+
     return success({
       bucket,
+      power: powerResult.value,
       ...sessionsResult.value,
       throughput: throughputResult.value,
       battery: batteryResult.value,
