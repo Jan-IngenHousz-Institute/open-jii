@@ -4,8 +4,8 @@ import type { DeviceMonitoring, MonitoringBucket } from "@repo/api/domains/iot/i
 
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import type { DeviceDataSource } from "../../../core/models/device-data.model";
-import { IOT_DATABRICKS_PORT } from "../../../core/ports/databricks.port";
-import type { DatabricksPort } from "../../../core/ports/databricks.port";
+import { IOT_DATABRICKS_PORT } from "../../../core/ports/databricks.port.ts";
+import type { DatabricksPort } from "../../../core/ports/databricks.port.ts";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { DeviceDataSourceService } from "../../services/device-data-source.service";
 import { ReadableDeviceExperimentsService } from "../../services/readable-device-experiments.service";
@@ -64,9 +64,30 @@ export class GetDeviceMonitoringUseCase {
     }
     const thingName = deviceResult.value.thingName;
 
-    return this.dataSource.readFrom(source, (readSource) =>
+    const result = await this.dataSource.readFrom(source, (readSource) =>
       this.monitoring(thingName, from, to, bucket, userId, readSource),
     );
+    if (result.isFailure()) {
+      return failure(result.error);
+    }
+
+    const { monitoring, experimentIds } = result.value;
+    if (deviceResult.value.deviceType !== "ambyte") {
+      return success(monitoring);
+    }
+
+    // The warehouse can find the newest power frame across the full range.
+    const power = await this.databricks.getDevicePower(thingName, experimentIds, from, to);
+    if (power.isFailure()) {
+      this.logger.warn({
+        msg: "Power telemetry lookup failed; monitoring renders power as unavailable",
+        operation: "getDeviceMonitoring",
+        deviceId,
+        errorCode: power.error.code,
+      });
+      return success(monitoring);
+    }
+    return success({ ...monitoring, power: power.value });
   }
 
   private async monitoring(
@@ -76,7 +97,7 @@ export class GetDeviceMonitoringUseCase {
     bucket: MonitoringBucket,
     userId: string,
     source: DeviceDataSource,
-  ): Promise<Result<DeviceMonitoring>> {
+  ): Promise<Result<{ monitoring: DeviceMonitoring; experimentIds: string[] }>> {
     const experimentsResult = await this.readableExperiments.list(thingName, userId, source, {
       from,
       to,
@@ -93,7 +114,6 @@ export class GetDeviceMonitoringUseCase {
       this.getDevicePayloadStats.execute(thingName, experimentIds, from, to, source),
       this.getDeviceMeasurements.execute(thingName, experimentIds, from, to, source),
       this.getDeviceFirmwareHistory.execute(thingName, experimentIds, from, to, bucket, source),
-      this.databricks.getDevicePower(thingName, experimentIds, from, to),
     ]);
     if (sections instanceof AppError) {
       return failure(sections);
@@ -106,7 +126,6 @@ export class GetDeviceMonitoringUseCase {
       payloadResult,
       measurementsResult,
       firmwareResult,
-      powerResult,
     ] = sections;
     if (sessionsResult.isFailure()) {
       return failure(sessionsResult.error);
@@ -127,17 +146,17 @@ export class GetDeviceMonitoringUseCase {
       return failure(firmwareResult.error);
     }
 
-    if (powerResult.isFailure()) return failure(powerResult.error);
-
     return success({
-      bucket,
-      power: powerResult.value,
-      ...sessionsResult.value,
-      throughput: throughputResult.value,
-      battery: batteryResult.value,
-      payload: payloadResult.value,
-      firmwareHistory: firmwareResult.value,
-      recentMeasurements: measurementsResult.value,
+      experimentIds,
+      monitoring: {
+        bucket,
+        ...sessionsResult.value,
+        throughput: throughputResult.value,
+        battery: batteryResult.value,
+        payload: payloadResult.value,
+        firmwareHistory: firmwareResult.value,
+        recentMeasurements: measurementsResult.value,
+      },
     });
   }
 }
