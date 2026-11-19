@@ -1,6 +1,10 @@
 import ast
+import codecs
+import csv
+import io
 import json
 import os
+import re
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -453,6 +457,120 @@ def test_tabular_files_that_yield_no_rows_are_rejected_with_a_reason(tmp_path) -
         {"name": "header_only.csv", "reason": "no_rows"},
         {"name": "empty.csv", "reason": "unparseable"},
     ]
+
+
+def _read_delimited_file(path: Path, delimiter: str | None = None) -> pd.DataFrame:
+    namespace: dict[str, Any] = {"codecs": codecs, "csv": csv, "io": io, "re": re, "pd": pd}
+    for helper in (
+        "_sample_text",
+        "_sample_rows",
+        "_sniff_delimiter",
+        "_sniff_decimal",
+        "_read_delimited_file",
+    ):
+        _task_function(helper, namespace)
+    return namespace["_read_delimited_file"](str(path), delimiter)
+
+
+def test_csv_and_tsv_uploads_read_through_the_locale_aware_parser() -> None:
+    module = ast.parse(_TASK_PATH.read_text())
+    callers = {
+        function.name
+        for function in module.body
+        if isinstance(function, ast.FunctionDef)
+        and any(
+            isinstance(node, ast.Name) and node.id == "_read_delimited_file" for node in ast.walk(function)
+        )
+    }
+
+    assert callers == {"process_csv_upload", "process_tsv_upload"}
+
+
+def test_a_semicolon_csv_with_decimal_commas_keeps_its_columns_and_numbers(tmp_path) -> None:
+    (tmp_path / "counts.csv").write_text(
+        "year;site;count;cover\r\n2026;NORTH;52;1,0579\r\n2026;NORTH;80;0,9189\r\n"
+    )
+
+    payloads, rejected = _parse_tabular_files([str(tmp_path / "counts.csv")], _read_delimited_file)
+
+    assert [_strict_loads(payload) for payload in payloads] == [
+        {"year": 2026, "site": "NORTH", "count": 52, "cover": 1.0579},
+        {"year": 2026, "site": "NORTH", "count": 80, "cover": 0.9189},
+    ]
+    assert rejected == []
+
+
+def test_a_tab_separated_csv_with_decimal_commas_splits_on_tabs(tmp_path) -> None:
+    (tmp_path / "frame.csv").write_text("a\tb\tc\n287,720\t287,520\t287,440\n286,950\t286,770\t286,730\n")
+
+    frame = _read_delimited_file(tmp_path / "frame.csv")
+
+    assert list(frame.columns) == ["a", "b", "c"]
+    assert frame.to_numpy().tolist() == [[287.72, 287.52, 287.44], [286.95, 286.77, 286.73]]
+
+
+def test_a_comma_csv_reads_as_before(tmp_path) -> None:
+    (tmp_path / "plots.csv").write_text('plot,height,note\nA1,1.5,"dry, cracked"\nA2,2.5,fine\n')
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert frame.to_dict(orient="records") == [
+        {"plot": "A1", "height": 1.5, "note": "dry, cracked"},
+        {"plot": "A2", "height": 2.5, "note": "fine"},
+    ]
+
+
+def test_point_decimals_in_a_semicolon_csv_stay_numbers(tmp_path) -> None:
+    (tmp_path / "plots.csv").write_text("plot;height\nA1;1.5\nA2;2.5\n")
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert frame.to_dict(orient="records") == [{"plot": "A1", "height": 1.5}, {"plot": "A2", "height": 2.5}]
+
+
+def test_a_quoted_line_break_does_not_hide_the_delimiter(tmp_path) -> None:
+    (tmp_path / "notes.csv").write_text('plot;height;note\nA1;1,5;"wilted\nafter noon"\nA2;2,5;fine\n')
+
+    frame = _read_delimited_file(tmp_path / "notes.csv")
+
+    assert frame.to_dict(orient="records") == [
+        {"plot": "A1", "height": 1.5, "note": "wilted\nafter noon"},
+        {"plot": "A2", "height": 2.5, "note": "fine"},
+    ]
+
+
+def test_the_delimiter_is_read_from_whole_rows_when_the_file_outgrows_the_sample(tmp_path) -> None:
+    rows = [f"P{i};{i},25" for i in range(8_000)]
+    (tmp_path / "long.csv").write_text("plot;height\n" + "\n".join(rows) + "\n")
+
+    frame = _read_delimited_file(tmp_path / "long.csv")
+
+    assert len(frame) == 8_000
+    assert frame.iloc[-1].to_dict() == {"plot": "P7999", "height": 7999.25}
+
+
+def test_a_windows_code_page_csv_keeps_its_accented_headers(tmp_path) -> None:
+    (tmp_path / "plots.csv").write_bytes("Parzelle;Höhe\nA1;1,5\n".encode("cp1252"))
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert frame.to_dict(orient="records") == [{"Parzelle": "A1", "Höhe": 1.5}]
+
+
+def test_a_utf8_byte_order_mark_stays_out_of_the_first_header(tmp_path) -> None:
+    (tmp_path / "plots.csv").write_bytes("﻿plot;height\nA1;1,5\n".encode())
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert list(frame.columns) == ["plot", "height"]
+
+
+def test_a_tsv_with_decimal_commas_keeps_its_numbers(tmp_path) -> None:
+    (tmp_path / "plots.tsv").write_text("plot\theight\nA1\t1,5\n")
+
+    frame = _read_delimited_file(tmp_path / "plots.tsv", delimiter="\t")
+
+    assert frame.to_dict(orient="records") == [{"plot": "A1", "height": 1.5}]
 
 
 def _read_parquet_files(spark: SparkSession, paths: list[str]) -> tuple[DataFrame | None, list[dict]]:

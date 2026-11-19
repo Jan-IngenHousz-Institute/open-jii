@@ -16,9 +16,13 @@
 # COMMAND ----------
 
 # DBTITLE 1,Imports
+import codecs
+import csv
+import io
 import json
 import logging
 import os
+import re
 import time
 from datetime import datetime, timezone
 
@@ -221,12 +225,57 @@ def _process_tabular_upload(label: str, extensions: tuple[str, ...], parser) -> 
     return {"rows_written": len(records), "rejected_files": rejected_files}
 
 
+def _sample_text(local_path: str) -> tuple[str, str, bool]:
+    """The file's encoding, its first 64 KiB as text, and whether the file goes on past them."""
+    with open(local_path, "rb") as file:
+        head = file.read(64 * 1024)
+        truncated = bool(file.read(1))
+
+    try:
+        text = codecs.getincrementaldecoder("utf-8-sig")().decode(head, final=not truncated)
+        return "utf-8-sig", text, truncated
+    except UnicodeDecodeError:
+        # Excel on Windows saves CSV in the system code page unless told to use UTF-8.
+        return "cp1252", head.decode("cp1252"), truncated
+
+
+def _sample_rows(text: str, truncated: bool, delimiter: str) -> list[list[str]]:
+    rows = [row for row in csv.reader(io.StringIO(text), delimiter=delimiter) if row]
+    # A sample cut mid-file ends in a partial row.
+    return rows[:-1][:50] if truncated else rows[:50]
+
+
+def _sniff_delimiter(text: str, truncated: bool) -> str:
+    """The first candidate that splits every sampled row into the same number of fields."""
+    # Comma goes last: where semicolons or tabs separate fields, it is the decimal mark.
+    for candidate in ("\t", ";", "|", ","):
+        widths = {len(row) for row in _sample_rows(text, truncated, candidate)}
+        if len(widths) == 1 and widths.pop() > 1:
+            return candidate
+    return ","
+
+
+def _sniff_decimal(rows: list[list[str]]) -> str:
+    cells = [cell.strip() for row in rows for cell in row]
+    has_comma_decimals = any(re.fullmatch(r"[+-]?\d+,\d+", cell) for cell in cells)
+    has_point_decimals = any(re.fullmatch(r"[+-]?\d+\.\d+", cell) for cell in cells)
+    return "," if has_comma_decimals and not has_point_decimals else "."
+
+
+def _read_delimited_file(local_path: str, delimiter: str | None = None) -> pd.DataFrame:
+    """Parse delimited text whose delimiter, decimal mark and encoding follow the locale it was saved in."""
+    encoding, text, truncated = _sample_text(local_path)
+    delimiter = delimiter or _sniff_delimiter(text, truncated)
+    decimal = "." if delimiter == "," else _sniff_decimal(_sample_rows(text, truncated, delimiter))
+    return pd.read_csv(local_path, sep=delimiter, decimal=decimal, encoding=encoding)
+
+
 def process_csv_upload() -> dict:
-    return _process_tabular_upload("csv", (".csv",), pd.read_csv)
+    return _process_tabular_upload("csv", (".csv",), _read_delimited_file)
 
 
 def process_tsv_upload() -> dict:
-    return _process_tabular_upload("tsv", (".tsv",), lambda p: pd.read_csv(p, sep="\t"))
+    return _process_tabular_upload("tsv", (".tsv",), lambda p: _read_delimited_file(p, delimiter="\t"))
 
 
 def _serialize_parquet_rows(frame: DataFrame) -> DataFrame:
