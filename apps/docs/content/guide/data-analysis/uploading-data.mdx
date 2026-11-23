@@ -30,6 +30,12 @@ a new table or adds rows to a table that an earlier upload created.
 | NDJSON  | `.ndjson`, `.jsonl`                   | 100 MB       | 100              |
 | Ambyte  | `.txt` in an `Ambyte_N/[1-4]/` folder | 10 MB        | 1,000            |
 
+A CSV file may separate its fields with commas, semicolons, tabs or pipes, and openJII
+works out which one a file uses. When the separator is not a comma, numbers written with
+a decimal comma, such as `0,87`, are read as numbers, so a file saved by a spreadsheet in
+a German or Dutch locale uploads as it is. CSV and TSV files are read as UTF-8, and as
+Windows-1252 when they are not valid UTF-8.
+
 Once the files start sending you can close the dialog and keep working, but keep the
 browser tab open until they have all arrived. An archived experiment is read-only and
 takes no uploads.
