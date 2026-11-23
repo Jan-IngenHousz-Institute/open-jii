@@ -267,7 +267,11 @@ def _read_delimited_file(local_path: str, delimiter: str | None = None) -> pd.Da
     encoding, text, truncated = _sample_text(local_path)
     delimiter = delimiter or _sniff_delimiter(text, truncated)
     decimal = "." if delimiter == "," else _sniff_decimal(_sample_rows(text, truncated, delimiter))
-    return pd.read_csv(local_path, sep=delimiter, decimal=decimal, encoding=encoding)
+    try:
+        return pd.read_csv(local_path, sep=delimiter, decimal=decimal, encoding=encoding)
+    except UnicodeDecodeError:
+        # The sample read as UTF-8, but a byte further into the file does not.
+        return pd.read_csv(local_path, sep=delimiter, decimal=decimal, encoding="cp1252")
 
 
 def process_csv_upload() -> dict:

@@ -557,6 +557,16 @@ def test_a_windows_code_page_csv_keeps_its_accented_headers(tmp_path) -> None:
     assert frame.to_dict(orient="records") == [{"Parzelle": "A1", "Höhe": 1.5}]
 
 
+def test_a_windows_code_page_character_past_the_sample_still_reads(tmp_path) -> None:
+    rows = "".join(f"A{index};ok\n" for index in range(12_000))
+    (tmp_path / "plots.csv").write_bytes(f"plot;note\n{rows}B1;Höhe\n".encode("cp1252"))
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert len(frame) == 12_001
+    assert frame.iloc[-1].to_dict() == {"plot": "B1", "note": "Höhe"}
+
+
 def test_a_utf8_byte_order_mark_stays_out_of_the_first_header(tmp_path) -> None:
     (tmp_path / "plots.csv").write_bytes("﻿plot;height\nA1;1,5\n".encode())
 
