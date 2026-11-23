@@ -49,3 +49,17 @@ module "github_cicd_service_principal" {
     databricks.mws = databricks.mws
   }
 }
+
+# The bundle deploys as the CI principal with the node principal as run-as, which needs the
+# Service Principal User role. The rule set is authoritative and names only that principal:
+# account admins, both OpenTofu principals among them, hold the Manager role on every service
+# principal.
+resource "databricks_access_control_rule_set" "node_service_principal" {
+  provider = databricks.mws
+  name     = "accounts/${var.databricks_account_id}/servicePrincipals/${module.node_service_principal.service_principal_application_id}/ruleSets/default"
+
+  grant_rules {
+    principals = ["servicePrincipals/${module.github_cicd_service_principal.service_principal_application_id}"]
+    role       = "roles/servicePrincipal.user"
+  }
+}
