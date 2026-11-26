@@ -238,13 +238,18 @@ export type {
 
 // ── MiniPAR driver (LINE + JSON protocol modes) ─────
 export { MiniParDriver } from "./driver/minipar/driver.ts";
+export { Co2DotDriver } from "./driver/co2dot/driver.ts";
+export { CO2DOT_COMMANDS } from "./driver/co2dot/commands.ts";
+export {
+  INFO_COMMAND,
+  parseInfoData,
+  parseInfoReply,
+  reportedMac,
+} from "./utils/device-info/device-info.ts";
 export type { MiniParDriverConfig } from "./driver/minipar/config.ts";
 export { MINIPAR_SERIAL_DEFAULTS, MINIPAR_FRAMING } from "./driver/minipar/config.ts";
 export { MINIPAR_COMMANDS } from "./driver/minipar/commands.ts";
-export type {
-  MiniParMeasurementEnvelope,
-  MiniParStreamEvents,
-} from "./driver/minipar/interface.ts";
+export type { MiniParMeasurementEnvelope, MiniParStreamEvents } from "./driver/minipar/interface.ts";
 
 // ── Device identity ─────────────────────────────────
 export type { DeviceIdentity, SensorFamily } from "./core/families.ts";
