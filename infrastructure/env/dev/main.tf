@@ -2997,6 +2997,12 @@ module "backend_ecs" {
       value = "Jan-IngenHousz-Institute/miniPar"
     },
     {
+      # The CO2Dot repository also releases its GUI and hardware; the backend
+      # lists only its fw/v* tags as firmware.
+      name  = "FIRMWARE_REPO_CO2DOT"
+      value = "Jan-IngenHousz-Institute/CO2Dot"
+    },
+    {
       name  = "AWS_IOT_DEVICE_THING_TYPE_NAME"
       value = module.iot_core.device_thing_type_name
     },

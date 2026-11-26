@@ -118,7 +118,7 @@ describe("environment manifest", () => {
   it("leaves optional firmware repositories unset locally", () => {
     const backendExample = renderEnvExample("backend");
 
-    expect(backendExample).not.toMatch(/^FIRMWARE_REPO_(AMBYTE|AMBIT|MINIPAR)=/m);
+    expect(backendExample).not.toMatch(/^FIRMWARE_REPO_(AMBYTE|AMBIT|MINIPAR|CO2DOT)=/m);
   });
 
   it("contains every in-scope application environment read", async () => {
