@@ -31,3 +31,30 @@ def test_readings_come_from_both_payload_shapes_and_skip_what_is_not_a_number(sp
         "not_json": None,
         "missing": None,
     }
+
+
+@pytest.mark.spark
+def test_odd_payloads_give_the_readings_their_text_holds(spark):
+    source = spark.createDataFrame(
+        [
+            ("repeated_key", '[{"data": {"par": null, "par": 3}}]'),
+            ("single_quotes", "[{'data': {'par': 1}}]"),
+            ("sample_as_text", '["{\\"data\\": {\\"par\\": 3}}"]'),
+            ("set_as_text", '[{"set": "[{\\"par\\": 5}]"}]'),
+            ("data_as_text", '[{"data": "{\\"par\\": 1}"}]'),
+            ("number_as_text", '[{"data": {"par": "12.5"}}, {"data": {"par": true}}]'),
+        ],
+        "id string, sample string",
+    )
+
+    readings = source.withColumn("par", sensor_readings("sample", "par"))
+    rows = {row.id: row.par for row in readings.collect()}
+
+    assert rows == {
+        "repeated_key": [3.0],
+        "single_quotes": [1.0],
+        "sample_as_text": [3.0],
+        "set_as_text": [5.0],
+        "data_as_text": [],
+        "number_as_text": [12.5],
+    }
