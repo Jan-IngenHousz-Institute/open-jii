@@ -450,6 +450,14 @@ export const SHOTS: readonly Shot[] = [
     frame: "desktop",
     route: "/login",
     anonymous: true,
+    // A request that fails locally can leave a destructive "Error" toast, sometimes
+    // after load. Close it the way a reader would rather than hide it with CSS.
+    async prepare(page) {
+      await settle(page, 2500);
+      await dismissToasts(page);
+      await settle(page, 1200);
+      await dismissToasts(page);
+    },
     scope: "Log in or sign up screen with email, GitHub, ORCID and passkey sign-in",
   },
 
