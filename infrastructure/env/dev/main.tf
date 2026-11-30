@@ -974,7 +974,7 @@ module "centrum_pipeline" {
   permissions = [
     {
       principal_application_id = local.node_service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_RUN"
     },
     {
       principal_application_id = local.github_cicd_service_principal_application_id
@@ -1053,7 +1053,7 @@ module "macro_execution_pipeline" {
   permissions = [
     {
       principal_application_id = local.node_service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_RUN"
     },
     {
       principal_application_id = local.github_cicd_service_principal_application_id
@@ -1197,7 +1197,7 @@ module "metrics_pipeline" {
   permissions = [
     {
       principal_application_id = local.node_service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_RUN"
     },
     {
       principal_application_id = local.github_cicd_service_principal_application_id
@@ -1260,7 +1260,7 @@ module "metrics_pipeline_scheduler" {
   permissions = [
     {
       principal_application_id = local.node_service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = local.github_cicd_service_principal_application_id
@@ -1359,7 +1359,7 @@ module "metrics_heartbeat_export" {
   permissions = [
     {
       principal_application_id = local.node_service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = local.github_cicd_service_principal_application_id
@@ -1499,7 +1499,7 @@ module "centrum_backup_job" {
   permissions = [
     {
       principal_application_id = local.node_service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = local.github_cicd_service_principal_application_id
@@ -1590,7 +1590,7 @@ module "data_upload_job" {
   permissions = [
     {
       principal_application_id = local.node_service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = local.github_cicd_service_principal_application_id
@@ -2233,7 +2233,7 @@ module "data_export_job" {
   permissions = [
     {
       principal_application_id = local.node_service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = local.github_cicd_service_principal_application_id
@@ -2320,7 +2320,7 @@ module "project_transfer_job" {
   permissions = [
     {
       principal_application_id = local.node_service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = local.github_cicd_service_principal_application_id
@@ -2515,7 +2515,7 @@ module "serving_store_reload_job" {
   permissions = [
     {
       principal_application_id = local.node_service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = local.github_cicd_service_principal_application_id
