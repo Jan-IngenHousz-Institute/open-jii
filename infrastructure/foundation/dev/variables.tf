@@ -16,10 +16,13 @@ variable "databricks_account_id" {
   sensitive   = true
 }
 
+# Ephemeral, so the plan does not save it: the plan and the apply sign in as different service
+# principals, and a saved value would have to match at the apply.
 variable "databricks_client_id" {
   description = "The service principal's client ID for Databricks authentication; unused under databricks-cli"
   type        = string
   sensitive   = true
+  ephemeral   = true
   default     = null
 }
 

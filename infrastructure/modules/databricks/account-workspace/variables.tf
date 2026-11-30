@@ -30,7 +30,7 @@ variable "vpc_id" {
 }
 
 variable "private_subnets" {
-  description = "IDs of the private subnets the workspace's compute runs in, in the order the network configuration holds them"
+  description = "IDs of the private subnets the workspace's compute runs in"
   type        = list(string)
 }
 

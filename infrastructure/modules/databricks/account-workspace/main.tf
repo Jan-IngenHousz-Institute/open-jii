@@ -8,8 +8,9 @@ terraform {
   }
 }
 
-# The network and storage configurations take no updates: a change to them replaces the
-# configuration, and through it the workspace, which prevent_destroy then refuses.
+# The configurations take no updates, so a change to one plans to delete it while the workspace
+# still uses it, and a new storage configuration replaces the workspace too. Each refuses a plan
+# that would delete it.
 resource "databricks_mws_networks" "this" {
   provider           = databricks.mws
   account_id         = var.databricks_account_id
@@ -17,6 +18,10 @@ resource "databricks_mws_networks" "this" {
   security_group_ids = [var.sg_id]
   subnet_ids         = var.private_subnets
   vpc_id             = var.vpc_id
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "databricks_mws_storage_configurations" "this" {
@@ -24,12 +29,20 @@ resource "databricks_mws_storage_configurations" "this" {
   account_id                 = var.databricks_account_id
   bucket_name                = var.bucket_name
   storage_configuration_name = "open-jii-mws-storage-configuration-${var.environment}"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "databricks_mws_credentials" "this" {
   provider         = databricks.mws
   role_arn         = var.crossaccount_role_arn
   credentials_name = "open-jii-mws-creds-${var.environment}"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # No token block: it would keep a workspace access token in this root's state.

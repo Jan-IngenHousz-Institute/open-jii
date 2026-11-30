@@ -1,8 +1,8 @@
 data "aws_caller_identity" "current" {}
 
 # The environment root owns the VPC, the root bucket and the role Databricks assumes. The foundation
-# role cannot read them, so their identifiers are given here: the subnets in the order the network
-# configuration holds them, because a change to it replaces the configuration.
+# role cannot read them, so their identifiers are copied here, and a change to the VPC in the
+# environment root needs the same change here.
 locals {
   databricks_vpc_id          = "vpc-013de456abef0a108"
   databricks_private_subnets = ["subnet-05c1c93d51c745e1c", "subnet-0caf03a465eb325fd"]

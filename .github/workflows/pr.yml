@@ -795,6 +795,17 @@ jobs:
         with:
           root: foundation
 
+      # An import or a change to the workspace prints its URL and deployment name, which this public
+      # log must not show. The URL is a secret, but only one the job reads is masked.
+      - name: Mask the workspace's address
+        env:
+          WORKSPACE_HOST: ${{ secrets.DATABRICKS_HOST }}
+        run: |
+          if [[ -n "$WORKSPACE_HOST" ]]; then
+            deployment="${WORKSPACE_HOST#https://}"
+            echo "::add-mask::${deployment%%.*}"
+          fi
+
       - name: OpenTofu Plan
         uses: ./.github/actions/tofu/tofu-plan
         with:
