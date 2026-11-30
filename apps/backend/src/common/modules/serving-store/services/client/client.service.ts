@@ -41,14 +41,24 @@ export class ServingStoreClientService implements OnModuleDestroy {
 
   private static readonly FORMAT = "JSONCompactEachRow";
 
-  /** Every code a failed read carries, by which a caller tells the store's failure from another's. */
-  private static readonly FAILURE_CODES: readonly string[] = [
-    "STORE_NOT_CONFIGURED",
-    "STORE_TIMEOUT",
-    "STORE_MEMORY_LIMIT",
-    ErrorCodes.PAGE_TOO_LARGE,
-    ErrorCodes.SERVING_STORE_QUERY_FAILED,
-  ];
+  /**
+   * Every failure a read can end in, under the code it carries. A read fails only through this
+   * table, so the codes `isStoreFailure` knows are the codes a read produces.
+   */
+  private static readonly FAILURES = {
+    STORE_NOT_CONFIGURED: (code: string) =>
+      AppError.internal("No serving store is configured", code),
+    STORE_TIMEOUT: (code: string) =>
+      AppError.timeout("The store did not finish the read within 30 s", code),
+    STORE_MEMORY_LIMIT: (code: string) =>
+      AppError.internal("The read needs more memory than the store allows one query", code),
+    [ErrorCodes.PAGE_TOO_LARGE]: (code: string) =>
+      AppError.badRequest(PAGE_TOO_LARGE_MESSAGE, code),
+    // ClickHouse's message repeats the statement, which holds the ids a page sorts and filters by;
+    // it stays in the log, and the caller learns only that the read failed.
+    [ErrorCodes.SERVING_STORE_QUERY_FAILED]: (code: string) =>
+      AppError.internal("The serving store could not answer the read", code),
+  };
 
   private readonly client: ClickHouseClient | null;
 
@@ -97,7 +107,7 @@ export class ServingStoreClientService implements OnModuleDestroy {
   }
 
   isStoreFailure(error: AppError): boolean {
-    return ServingStoreClientService.FAILURE_CODES.includes(error.code);
+    return Object.hasOwn(ServingStoreClientService.FAILURES, error.code);
   }
 
   /** The store counts the format clause the client appends to a statement against its limit. */
@@ -126,7 +136,7 @@ export class ServingStoreClientService implements OnModuleDestroy {
   ): Promise<Result<{ complete: boolean }>> {
     const client = this.client;
     if (client === null) {
-      return failure(AppError.internal("No serving store is configured", "STORE_NOT_CONFIGURED"));
+      return failure(this.failed("STORE_NOT_CONFIGURED"));
     }
 
     return tryCatch(
@@ -146,7 +156,7 @@ export class ServingStoreClientService implements OnModuleDestroy {
         }
         return { complete: true };
       },
-      (error) => this.storeError(error),
+      (error) => this.failed(this.failureCode(error)),
     );
   }
 
@@ -154,7 +164,11 @@ export class ServingStoreClientService implements OnModuleDestroy {
     await this.client?.close();
   }
 
-  private storeError(error: unknown): AppError {
+  private failed(code: keyof typeof ServingStoreClientService.FAILURES): AppError {
+    return ServingStoreClientService.FAILURES[code](code);
+  }
+
+  private failureCode(error: unknown): keyof typeof ServingStoreClientService.FAILURES {
     this.logger.error({
       msg: "Serving store query failed",
       errorCode: ErrorCodes.SERVING_STORE_QUERY_FAILED,
@@ -165,29 +179,21 @@ export class ServingStoreClientService implements OnModuleDestroy {
     const isStoreTimeout = error instanceof ClickHouseError && error.type === "TIMEOUT_EXCEEDED";
     const isClientTimeout = error instanceof Error && error.message.startsWith("Timeout error");
     if (isStoreTimeout || isClientTimeout) {
-      return AppError.timeout("The store did not finish the read within 30 s", "STORE_TIMEOUT");
+      return "STORE_TIMEOUT";
     }
 
     const isPageTooLarge =
       error instanceof ClickHouseError && error.type === "TOO_MANY_ROWS_OR_BYTES";
     if (isPageTooLarge) {
-      return AppError.badRequest(PAGE_TOO_LARGE_MESSAGE, ErrorCodes.PAGE_TOO_LARGE);
+      return ErrorCodes.PAGE_TOO_LARGE;
     }
 
     const isMemoryLimit =
       error instanceof ClickHouseError && error.type === "MEMORY_LIMIT_EXCEEDED";
     if (isMemoryLimit) {
-      return AppError.internal(
-        "The read needs more memory than the store allows one query",
-        "STORE_MEMORY_LIMIT",
-      );
+      return "STORE_MEMORY_LIMIT";
     }
 
-    // ClickHouse's message repeats the statement, which holds the ids a page sorts and filters by;
-    // it stays in the log above, and the caller learns only that the read failed.
-    return AppError.internal(
-      "The serving store could not answer the read",
-      ErrorCodes.SERVING_STORE_QUERY_FAILED,
-    );
+    return ErrorCodes.SERVING_STORE_QUERY_FAILED;
   }
 }
