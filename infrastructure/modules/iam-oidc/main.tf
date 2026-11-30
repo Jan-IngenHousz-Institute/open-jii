@@ -1270,8 +1270,12 @@ resource "aws_iam_role_policy" "plan_role_reads" {
           "kinesis:SubscribeToShard",
           "logs:FilterLogEvents",
           "logs:GetLogEvents",
+          "logs:GetLogRecord",
+          "logs:GetQueryResults",
           "logs:StartLiveTail",
           "logs:StartQuery",
+          "rds:DownloadCompleteDBLogFile",
+          "rds:DownloadDBLogFilePortion",
           "s3:GetObjectVersion",
           "sqs:ReceiveMessage",
         ]
