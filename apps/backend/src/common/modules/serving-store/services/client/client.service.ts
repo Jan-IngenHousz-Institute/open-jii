@@ -75,6 +75,9 @@ export class ServingStoreClientService implements OnModuleDestroy {
               // separately, which is faster. The adapter spec checks each table's partition time is
               // in its sorting key, which this depends on.
               do_not_merge_across_partitions_select_final: 1,
+              // A skip index alone would drop the granule holding a row's newest copy and return
+              // an older one; exact mode also reads the granules that may hold the other copies.
+              use_skip_indexes_if_final_exact_mode: 1,
               max_query_size: String(ServingStoreClientService.MAX_QUERY_BYTES),
               // Text read as a number, such as a Number question's answer, lands on the nearest
               // double as Spark's does; the fast parser misses it for about 1 % of decimals.

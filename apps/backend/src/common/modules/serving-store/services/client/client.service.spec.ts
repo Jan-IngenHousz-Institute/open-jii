@@ -158,6 +158,14 @@ describe("ServingStoreClientService", () => {
     expect(requested.get("do_not_merge_across_partitions_select_final")).toBe("1");
   });
 
+  it("reads every copy of the rows a skip index finds, so FINAL returns the newest", async () => {
+    answer = { status: 200, body: "" };
+
+    await client.query(STATEMENT);
+
+    expect(requested.get("use_skip_indexes_if_final_exact_mode")).toBe("1");
+  });
+
   it("allows a query of 1 MiB, which a sort by thousands of inlined ids needs", async () => {
     answer = { status: 200, body: "" };
 
