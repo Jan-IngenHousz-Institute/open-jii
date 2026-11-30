@@ -19,14 +19,18 @@ function selectItems(list: string): string[] {
   const items: string[] = [];
   let item = "";
   let depth = 0;
-  let isQuoted = false;
+  // Spark quotes text with either mark, and one mark inside the other is plain text.
+  let openQuote: string | undefined;
 
   for (const character of list) {
-    if (character === "'") {
-      isQuoted = !isQuoted;
-    } else if (!isQuoted && character === "(") {
+    const isQuoted = openQuote !== undefined;
+    if (isQuoted) {
+      openQuote = character === openQuote ? undefined : openQuote;
+    } else if (character === "'" || character === '"') {
+      openQuote = character;
+    } else if (character === "(") {
       depth += 1;
-    } else if (!isQuoted && character === ")") {
+    } else if (character === ")") {
       depth -= 1;
     }
 
