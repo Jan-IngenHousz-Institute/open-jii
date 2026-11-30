@@ -4,8 +4,8 @@ bundle:
 include:
   - resources/*.yml
 
-# The root sits in the CI principal's home, not in Shared: everything under Shared is writable
-# by every workspace user, and that grant cannot be revoked.
+# The root sits in the CI principal's home, not in Shared: every workspace user can write under
+# Shared by default, and the bundle cannot change that grant.
 workspace:
   root_path: /Workspace/Users/${var.ci_principal}/.bundle/${bundle.name}/${bundle.target}
   file_path: ${workspace.root_path}/notebooks
@@ -20,9 +20,16 @@ permissions:
 run_as:
   service_principal_name: ${var.node_principal}
 
+# The CLI otherwise empties the wheel folder on every deploy, so a pipeline that restarts before
+# its own update lands, or a deploy that fails halfway, would point at deleted wheels.
+experimental:
+  skip_artifact_cleanup: true
+
 variables:
   node_principal:
     description: Application id of the principal every pipeline and job runs as
+  owner_principal:
+    description: Application id of the principal that owns every pipeline and job
   ci_principal:
     description: Application id of the principal that deploys the bundle
   centrum_policy:
@@ -33,6 +40,8 @@ variables:
     description: Cluster policy of the store reload
   slack_destination:
     description: Notification destination for failed runs
+  # CI cannot list this warehouse, so the deploy passes the backend's own id as
+  # BUNDLE_VAR_backend_warehouse, which wins over the lookup.
   backend_warehouse:
     description: Warehouse the backend queries, for the cost export
   investigations_warehouse:
@@ -118,6 +127,9 @@ targets:
       node_principal:
         lookup:
           service_principal: node-service-principal-dev
+      owner_principal:
+        lookup:
+          service_principal: terraform-cicd-dev
       ci_principal:
         lookup:
           service_principal: github-cicd-service-principal-dev
@@ -149,6 +161,9 @@ targets:
       node_principal:
         lookup:
           service_principal: node-service-principal-prod
+      owner_principal:
+        lookup:
+          service_principal: terraform-cicd-prod
       ci_principal:
         lookup:
           service_principal: github-cicd-service-principal-prod
@@ -171,6 +186,7 @@ targets:
         lookup:
           warehouse: Investigations
       env_upper: PROD
+      workspace_id: "3969991335717520"
       pipeline_environment: PROD
       centrum_shuffle_partitions: "12"
       macro_worker_node_type: m5a.xlarge

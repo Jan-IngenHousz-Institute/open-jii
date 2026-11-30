@@ -20,6 +20,8 @@ resources:
 
       permissions:
         - level: IS_OWNER
+          service_principal_name: ${var.owner_principal}
+        - level: CAN_RUN
           service_principal_name: ${var.node_principal}
 
       clusters:
@@ -69,15 +71,11 @@ targets:
     resources:
       pipelines:
         macro:
-          # The store feed runs on dev only, with the same starts as Centrum's.
+          # The store feed runs on dev only. The start is the gold version its sink begins at
+          # when its checkpoint is new (docs/runbooks/store-feed-stalled.md); Centrum holds the
+          # other tables' starts.
           configuration:
-            "SERVING_STORE_FEED_START_MEASUREMENTS": "58430"
-            "SERVING_STORE_FEED_START_UPLOADS": "44"
             "SERVING_STORE_FEED_START_MACRO_RESULTS": "57120"
-            "SERVING_STORE_FEED_START_METADATA_ROWS": latest
-            # Silver's lifecycle events, whose change feed starts at the version that switched it on.
-            # Only this one may be left out while the others hold a version.
-            "SERVING_STORE_FEED_START_DEVICE_EVENTS": "2193"
           libraries:
             - notebook:
                 path: ../src/pipelines/macros/serving_store_feed.py
