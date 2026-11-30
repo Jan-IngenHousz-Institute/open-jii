@@ -354,9 +354,10 @@ export class ExperimentDataRepository {
           return this.pageTooLarge();
         }
         const [filled, latestRowAt] = await Promise.all([
-          this.withMergedAnnotations(read, shape, pageResult.value),
+          this.mergedAnnotations(read, shape, pageResult.value),
           this.latestRowAt(shape, read),
         ]);
+        this.logRead(read, pageResult.value);
         if (filled.isFailure()) {
           return filled;
         }
@@ -407,9 +408,10 @@ export class ExperimentDataRepository {
       return this.pageTooLarge();
     }
     const [filled, latestRowAt] = await Promise.all([
-      this.withMergedAnnotations(read, shape, pageResult.value),
+      this.mergedAnnotations(read, shape, pageResult.value),
       this.latestRowAt(shape, read),
     ]);
+    this.logRead(read, pageResult.value);
     if (filled.isFailure()) {
       return filled;
     }
@@ -1314,7 +1316,8 @@ export class ExperimentDataRepository {
     }
 
     const data: SchemaData = { ...dataResult.value, rows, totalRows: totalResult.value, truncated };
-    const filled = await this.withMergedAnnotations(read, shape, data);
+    const filled = await this.mergedAnnotations(read, shape, data);
+    this.logRead(read, data);
     if (filled.isFailure()) {
       return filled;
     }
@@ -1615,14 +1618,13 @@ export class ExperimentDataRepository {
   }
 
   /** Each row's annotations, the phone's then the later ones from Postgres, timed as a phase of the read. */
-  private async withMergedAnnotations(
+  private async mergedAnnotations(
     read: ReadTrace,
     shape: TableShape,
     data: SchemaData,
   ): Promise<Result<SchemaData>> {
     // An aggregate row stands for many rows, so annotations it groups by stay as they were read.
     if (read.mode === "aggregation") {
-      this.logRead(read, data);
       return success(data);
     }
 
@@ -1635,7 +1637,6 @@ export class ExperimentDataRepository {
       }),
     );
     read.annotationsMs = annotationsMs;
-    this.logRead(read, data);
     return filled;
   }
 

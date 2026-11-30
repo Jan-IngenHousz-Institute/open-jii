@@ -110,19 +110,20 @@ describe("ExperimentWarehouseReadsService", () => {
     expect(result.value[0]).toEqual(rawData);
   });
 
-  it("reads one table's newest row time without its schemas", async () => {
-    const lookup = vi
-      .spyOn(databricksPort, "getExperimentTableMetadata")
-      .mockResolvedValue(success([{ ...rawData, latestRowAt: "2026-09-22T10:05:00.000Z" }]));
+  it("reads one table's newest row time alone, and none for the device table", async () => {
+    const read = vi
+      .spyOn(databricksPort, "getExperimentTableLatestRowAt")
+      .mockResolvedValue(success("2026-09-22T10:05:00.000Z"));
 
-    const result = await reads.latestRowAt(experimentId, "static", "raw_data");
+    const rows = await reads.latestRowAt(experimentId, "static", "raw_data");
+    const devices = await reads.latestRowAt(experimentId, "static", "device");
 
-    assertSuccess(result);
-    expect(result.value).toBe("2026-09-22T10:05:00.000Z");
-    expect(lookup).toHaveBeenCalledWith(experimentId, {
-      identifier: "raw_data",
-      includeSchemas: false,
-    });
+    assertSuccess(rows);
+    assertSuccess(devices);
+    expect(rows.value).toBe("2026-09-22T10:05:00.000Z");
+    expect(devices.value).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledWith(experimentId, "static", "raw_data");
   });
 
   it("matches a question to its column by the pipeline's key", async () => {
