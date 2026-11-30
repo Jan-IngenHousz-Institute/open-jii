@@ -7,6 +7,8 @@ const envSchema = z.object({
   NEXT_PUBLIC_DOCS_URL: z.string().url().default("http://localhost:3010"),
   NEXT_PUBLIC_STATUS_URL: z.string().url().default("http://localhost:3030"),
   NEXT_PUBLIC_EQUIPMENT_URL: z.string().url().default("http://localhost:3100"),
+  // The ORCID site record links point at; set to the sandbox when sign-in uses it.
+  NEXT_PUBLIC_ORCID_URL: z.string().url().default("https://orcid.org"),
   // Devices this organization owns link to Lab; unset hides the link.
   NEXT_PUBLIC_JII_ORGANIZATION_ID: z.string().uuid().optional(),
   NEXT_PUBLIC_ENABLE_DEVTOOLS: z.enum(["true", "false"]).default("true"),
@@ -37,6 +39,7 @@ const parseEnv = () => {
       NEXT_PUBLIC_DOCS_URL: process.env.NEXT_PUBLIC_DOCS_URL,
       NEXT_PUBLIC_STATUS_URL: process.env.NEXT_PUBLIC_STATUS_URL,
       NEXT_PUBLIC_EQUIPMENT_URL: process.env.NEXT_PUBLIC_EQUIPMENT_URL,
+      NEXT_PUBLIC_ORCID_URL: process.env.NEXT_PUBLIC_ORCID_URL,
       NEXT_PUBLIC_JII_ORGANIZATION_ID: process.env.NEXT_PUBLIC_JII_ORGANIZATION_ID,
       NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
       NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,

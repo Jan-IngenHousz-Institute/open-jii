@@ -136,20 +136,20 @@ class StoreReload:
                 + " first (docs/runbooks/procedures/serving-store-reload.md)"
             )
 
-        rows = self.source_rows(table, version)
+        source = self.source_rows(table, version)
         if experiment_id is not None:
-            rows = rows.filter(F.col("experiment_id") == experiment_id)
-        rows = table.reloaded_rows(table.newest_copies(rows), self.beside_source)
-        changes = rows.withColumns(
-            {
-                "_change_type": F.lit("insert"),
-                "_commit_version": F.lit(version).cast("long"),
-                "_commit_timestamp": F.lit(committed_at),
-            }
-        )
+            source = source.filter(F.col("experiment_id") == experiment_id)
+        inserted = {
+            "_change_type": F.lit("insert"),
+            "_commit_version": F.lit(version).cast("long"),
+            "_commit_timestamp": F.lit(committed_at),
+        }
+        changes = table.reloaded_rows(source, self.beside_source).withColumns(inserted)
 
         written = self._write(table, changes)
-        schemas = self._write_schemas(table, changes)
+        # The payloads' schemas read only the newest copies, not what a table's reload fills in
+        # beside them from another table.
+        schemas = self._write_schemas(table, table.newest_copies(source).withColumns(inserted))
         fills_id_tables = any(table.name in sources for _, sources in ID_SOURCES.values())
         if not written.rejected:
             if not allow_removal:
@@ -165,7 +165,9 @@ class StoreReload:
                 self._prune_ids(experiment_id)
 
         counted_by = table.counted_by
-        in_source = rows.select(*table.key()).dropDuplicates().groupBy(counted_by).count().collect()
+        # A reload sends one copy of each key the source holds, so the source's keys count its rows
+        # without choosing the copies again, which reads every payload.
+        in_source = source.select(*table.key()).dropDuplicates().groupBy(counted_by).count().collect()
         stored = self._stored_rows(table, version, experiment_id)
         reloaded = Reloaded(
             table.name,
