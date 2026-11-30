@@ -630,12 +630,21 @@ describe("StoreAggregation", () => {
         ordering: undefined,
       });
     const device = read("device", FIXTURE.schema);
-    const objects = read("steps", "OBJECT<steps: ARRAY<OBJECT<at: BIGINT>>>");
+    const lists = [
+      read("steps", "OBJECT<steps: ARRAY<OBJECT<at: BIGINT>>>"),
+      read("steps", "OBJECT<steps: ARRAY<ARRAY<BIGINT>>>"),
+      read("steps", "OBJECT<steps: ARRAY<DECIMAL(3,1)>>"),
+    ];
 
     assertFailure(device);
-    assertFailure(objects);
     expect(device.error.code).toBe("INVALID_QUERY_INPUT");
-    expect(objects.error.code).toBe("INVALID_QUERY_INPUT");
+    for (const list of lists) {
+      assertFailure(list);
+      expect(list.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        message: "The store cannot order the lists of 'steps'",
+      });
+    }
   });
 
   it("reads from the table only what a chart's groups, functions, sort and shown columns use", () => {
