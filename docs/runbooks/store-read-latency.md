@@ -64,21 +64,36 @@ fields @timestamp, operation, deviceId
   every row of the experiment; measured locally, that took about a second for 20 million rows.
 - **A filter or sort on a payload field,** which reads the JSON column of every row in the
   experiment.
-- **A chart's raw series on a large experiment.** A series of the table's own columns is one
-  statement when it sorts by the capture time, or filters by the capture time, the row id or a
-  device. Those filters are its `PREWHERE`. Filtered to one device it still reads `device_id` for
-  every row of the experiment, because the sorting key does not lead with the device. Measured on
-  dev on 30 November 2026, one device of an experiment of 37.8 million rows, alone on the instance:
-  0.45 to 0.54 s sorted by capture time, 1.4 to 1.8 s sorted by processed time. Every other raw
-  series finds its rows' keys first and reads the table twice, and its shape shows
-  `IN (SELECT timestamp, id`. That covers a payload field, a sheet's field, a second table, and a
-  sort by another column with none of those filters.
+- **A chart's raw series on a large experiment.** A sorted series of the table's own columns is
+  one statement when every filter it has is on the table's sorting key, which `store-tables.ts`
+  lists: the capture time or the row id on `measurements`, the capture time or `raw_id` on
+  `macro_results`, the upload time or the row id on `uploads`, and a device, a macro, a macro's
+  file or an upload table matched by `equals` or `in` to text other than '' (copies of a row may
+  hold null in one and '' in another there). On `measurements`, a filter on the capture time alone
+  does not count for a series sorted by capture time. Those filters are its `PREWHERE`, so FINAL merges only the rows
+  they keep. Filtered to one device it still reads `device_id` for every row of the experiment,
+  because the sorting key does not lead with the device. Measured on dev on 30 November 2026, one
+  device of an experiment of 37.8 million rows, alone on the instance: 0.45 to 0.54 s sorted by
+  capture time, 1.4 to 1.8 s sorted by processed time. Every other sorted series finds its rows'
+  keys first and reads the table twice, and its shape shows the key in `IN (SELECT`, such as
+  `IN (SELECT timestamp, id, ifNull(device_id, '')` on `measurements`: a payload field, a sheet's
+  field, a second table, flagged rows, a filter outside the key, or no key filter. As one
+  statement, FINAL reads every shown column of each row before the page's last, which a
+  descending sort or a filter that keeps few rows takes to the experiment's end; measured locally
+  with 11 columns, those reads took up to three times as long. A device holding most of the
+  experiment's rows still reads that way when sorted by capture time: two to three times as long
+  with 11 columns, up to a tenth longer with 2. An unsorted series is one statement.
 - **The count of a series cut at its ceiling.** Only a series that passes the ceiling is counted,
   in a second statement after its rows, which is a pass over the experiment: 0.46 to 0.83 s in the
   same measurement.
-- **A window of `processed_timestamp` that holds most of the experiment.** The `processed_times`
-  index skips the granules a window cannot meet, so a narrow window is quick and a wide one reads
-  what it holds. `EXPLAIN indexes = 1` in front of the read shows what the index kept.
+- **A window of `processed_timestamp` on rows processed out of capture order.** The
+  `processed_times` index skips a granule only when all of its processed times lie outside the
+  window. Where processed times follow capture times, a narrow window skips most granules; where
+  they scatter, as after part of an experiment is processed again, every granule's range spans
+  the window and the read is a pass over the experiment. Measured locally with one row in ten
+  given a processed time anywhere in six months, a one-hour window kept all 746 granules. A window holding
+  most of the experiment reads what it holds either way. `EXPLAIN indexes = 1` in front of the
+  read shows what the index kept.
 - **A device page for a device with many rows in its window.** Its measurement reads
   (`device_measurements`, `device_newest_measurements`, `device_last_activity` and
   `device_experiment_ids`) take the device's rows from `measurements_by_device` alone, where the
