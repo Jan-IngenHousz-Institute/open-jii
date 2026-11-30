@@ -3353,6 +3353,301 @@ describe("ServingStoreAdapter against a store", () => {
     });
   });
 
+  describe("a chart's sorted rows read as one statement", () => {
+    const CHARTED = "chart-rows";
+    // Its own month, so its parts hold no other test's rows.
+    const at = (second: number) => `2025-03-10 10:00:0${second}.000000`;
+    const processedAt = (time: string) => `2025-03-10 ${time}.000000`;
+    const capture = {
+      experiment_id: CHARTED,
+      device_id: "d1",
+      questions_data: {},
+      annotations: [],
+      _commit_version: 1,
+      _commit_timestamp: "2025-03-10 13:00:00",
+    };
+    const CAPTURES = [
+      {
+        ...capture,
+        id: 1,
+        timestamp: at(0),
+        processed_timestamp: processedAt("11:00:00"),
+        latitude: 1,
+      },
+      // Tied with 1 on the processed time and with 3 on the capture time.
+      { ...capture, id: 2, timestamp: at(1), processed_timestamp: processedAt("11:00:00") },
+      {
+        ...capture,
+        id: 3,
+        timestamp: at(1),
+        processed_timestamp: processedAt("11:00:00"),
+        latitude: 3,
+      },
+      { ...capture, id: 4, timestamp: at(2), latitude: 4 },
+      {
+        ...capture,
+        id: 5,
+        timestamp: at(3),
+        processed_timestamp: processedAt("11:00:05"),
+        latitude: 5,
+      },
+      {
+        ...capture,
+        id: 6,
+        timestamp: at(4),
+        processed_timestamp: processedAt("11:00:06"),
+        latitude: 6,
+      },
+      // Another client's capture at the same time under the same id.
+      {
+        ...capture,
+        id: 1,
+        device_id: "d2",
+        timestamp: at(0),
+        processed_timestamp: processedAt("11:00:01"),
+        latitude: 7,
+      },
+      {
+        ...capture,
+        id: 7,
+        device_id: null,
+        timestamp: at(5),
+        processed_timestamp: processedAt("11:00:07"),
+        latitude: 8,
+      },
+      { ...capture, experiment_id: "chart-rows-other", id: 1, timestamp: at(0), latitude: 9 },
+    ];
+    // Stored again, in a second part whose processed times lie past every window read below.
+    const STORED_TWICE = [
+      {
+        ...capture,
+        id: 3,
+        timestamp: at(1),
+        processed_timestamp: processedAt("12:00:01"),
+        latitude: 3,
+        _commit_version: 2,
+      },
+      {
+        ...capture,
+        id: 5,
+        timestamp: at(3),
+        processed_timestamp: processedAt("12:00:00"),
+        latitude: 50,
+        _commit_version: 2,
+      },
+    ];
+
+    const d1 = { column: "device_id", operator: "equals" as const, value: "d1" };
+    const KEYS_FIRST = "IN (SELECT timestamp, id, ifNull(device_id, '')";
+    const read = (params: Partial<StoreQueryParams>): StoreQueryParams => ({
+      tableName: "raw_data",
+      tableType: "static",
+      experimentId: CHARTED,
+      columns: ["id", "device_id", "measurement_time_utc", "processed_timestamp", "latitude"],
+      ...params,
+    });
+    const sqlOf = (params: StoreQueryParams) => {
+      const query = adapter.buildExperimentQuery(params);
+      assertSuccess(query);
+      return query.value.sql;
+    };
+    const idsOf = (rows: (string | null)[][]) => rows.map(([id, device]) => `${id}@${device}`);
+
+    beforeAll(async () => {
+      // The copies stay apart, as they are on a store that has not merged them yet.
+      await admin.command({ query: "SYSTEM STOP MERGES store.measurements" });
+      await admin.insert({ table: "measurements", values: CAPTURES, format: "JSONEachRow" });
+      await admin.insert({ table: "measurements", values: STORED_TWICE, format: "JSONEachRow" });
+    });
+
+    afterAll(async () => {
+      await admin.command({ query: "SYSTEM START MERGES store.measurements" });
+      await admin.command({
+        query: `DELETE FROM measurements WHERE experiment_id IN ('${CHARTED}', 'chart-rows-other')`,
+      });
+    });
+
+    it("holds each capture stored twice as two copies the store has not merged", async () => {
+      const copies = await admin.query({
+        query: `SELECT count() AS held, uniqExact(_part) AS parts FROM measurements WHERE experiment_id = '${CHARTED}'`,
+        format: "JSONEachRow",
+      });
+
+      expect(await copies.json()).toEqual([{ held: 10, parts: 2 }]);
+    });
+
+    it.each<[string, Partial<StoreQueryParams>, string[]]>([
+      [
+        "one device by capture time, cut at the limit",
+        { filters: [d1], ordering: { column: "measurement_time_utc", rowId: "id" }, limit: 4 },
+        ["1@d1", "2@d1", "3@d1", "4@d1"],
+      ],
+      [
+        "one device by processed time, nulls first and ties by id, from an offset",
+        {
+          filters: [d1],
+          ordering: { column: "processed_timestamp", rowId: "id" },
+          limit: 4,
+          offset: 1,
+        },
+        ["1@d1", "2@d1", "6@d1", "5@d1"],
+      ],
+      [
+        "one device by processed time going down, nulls last",
+        {
+          filters: [d1],
+          ordering: { column: "processed_timestamp", direction: "DESC", rowId: "id" },
+          limit: 20,
+        },
+        ["3@d1", "5@d1", "6@d1", "1@d1", "2@d1", "4@d1"],
+      ],
+      [
+        "a range of capture times by a column holding nulls",
+        {
+          filters: [{ column: "timestamp", operator: "between", value: [at(1), at(4)] }],
+          ordering: { column: "latitude", rowId: "id" },
+          limit: 4,
+        },
+        ["2@d1", "3@d1", "4@d1", "6@d1"],
+      ],
+      [
+        "a window of processed times that only a replaced copy lies in",
+        {
+          filters: [
+            {
+              column: "processed_timestamp",
+              operator: "between",
+              value: [processedAt("11:00:05"), processedAt("11:00:06")],
+            },
+          ],
+          ordering: { column: "measurement_time_utc", rowId: "id" },
+          limit: 20,
+        },
+        ["6@d1"],
+      ],
+      [
+        "one device's flagged rows",
+        {
+          filters: [d1],
+          flagged: { kind: "only", addedRowIds: ["2", "6"] },
+          ordering: { column: "processed_timestamp", rowId: "id" },
+          limit: 20,
+        },
+        ["2@d1", "6@d1"],
+      ],
+    ])(
+      "returns the rows, order and cut of the keys-first statement for %s",
+      async (_, params, ids) => {
+        const chart = read({ ...params, isChartRead: true });
+        const page = read(params);
+
+        expect(sqlOf(chart)).not.toContain(KEYS_FIRST);
+        expect(sqlOf(page)).toContain(KEYS_FIRST);
+        const oneStatement = await rowsOf(chart);
+        const keysFirst = await rowsOf(page);
+        expect(idsOf(oneStatement.rows)).toEqual(ids);
+        expect(oneStatement.rows).toEqual(keysFirst.rows);
+        expect(oneStatement.truncated).toBe(keysFirst.truncated);
+      },
+    );
+
+    // Two clients' captures share a time and an id, which the keys-first statement's outer sort
+    // leaves in either order; the one statement sorts them by the key.
+    it.each<[string, Partial<StoreQueryParams>, string[]]>([
+      [
+        "row ids two clients share",
+        {
+          filters: [{ column: "id", operator: "in", value: [1, 5, 7] }],
+          ordering: { column: "measurement_time_utc", rowId: "id" },
+          limit: 3,
+        },
+        ["1@d1", "1@d2", "5@d1"],
+      ],
+      [
+        "every row, a null device among them",
+        { ordering: { column: "measurement_time_utc", rowId: "id" }, limit: 20 },
+        ["1@d1", "1@d2", "2@d1", "3@d1", "4@d1", "5@d1", "6@d1", "7@null"],
+      ],
+    ])(
+      "returns the keys-first statement's rows for %s, tied rows by key",
+      async (_, params, ids) => {
+        const chart = read({ ...params, isChartRead: true });
+
+        expect(sqlOf(chart)).not.toContain(KEYS_FIRST);
+        const oneStatement = await rowsOf(chart);
+        const keysFirst = await rowsOf(read(params));
+        const sorted = (rows: (string | null)[][]) => rows.map((row) => JSON.stringify(row)).sort();
+        expect(idsOf(oneStatement.rows)).toEqual(ids);
+        expect(sorted(oneStatement.rows)).toEqual(sorted(keysFirst.rows));
+      },
+    );
+
+    it("returns a capture stored twice once, as its newest copy", async () => {
+      const { rows } = await rowsOf(
+        read({
+          filters: [d1, { column: "id", operator: "in", value: [3, 5] }],
+          ordering: { column: "measurement_time_utc", rowId: "id" },
+          limit: 20,
+          isChartRead: true,
+        }),
+      );
+
+      expect(rows).toEqual([
+        ["3", "d1", "2025-03-10T10:00:01.000Z", "2025-03-10T12:00:01.000Z", "3.0"],
+        ["5", "d1", "2025-03-10T10:00:03.000Z", "2025-03-10T12:00:00.000Z", "50.0"],
+      ]);
+    });
+
+    it("counts a filtered chart's rows as the view counts them", async () => {
+      const counted = (params: StoreQueryParams) => {
+        const query = adapter.buildExperimentQuery(params);
+        assertSuccess(query);
+        return adapter.executeQuery(adapter.countQuery(query.value));
+      };
+      const chart = read({ filters: [d1], isChartRead: true });
+
+      const fromTable = await counted(chart);
+      const fromView = await counted(read({ filters: [d1] }));
+
+      expect(sqlOf(chart)).toContain("PREWHERE device_id = 'd1'");
+      assertSuccess(fromTable);
+      assertSuccess(fromView);
+      expect(fromTable.value.rows).toEqual([["6"]]);
+      expect(fromTable.value.rows).toEqual(fromView.value.rows);
+    });
+
+    it("skips the granules a window of processed times cannot meet, on both tables that hold them", async () => {
+      const window = read({
+        filters: [
+          {
+            column: "processed_timestamp",
+            operator: "between",
+            value: [processedAt("11:00:05"), processedAt("11:00:06")],
+          },
+        ],
+        ordering: { column: "measurement_time_utc", rowId: "id" },
+        limit: 20,
+        isChartRead: true,
+      });
+      const indexes = await admin.query({
+        query:
+          "SELECT table, type_full, expr FROM system.data_skipping_indices WHERE database = 'store' AND name = 'processed_times' ORDER BY table",
+        format: "JSONEachRow",
+      });
+      const plan = await admin.query({
+        query: `EXPLAIN indexes = 1 ${sqlOf(window)}`,
+        format: "JSONEachRow",
+      });
+
+      expect(await indexes.json()).toEqual([
+        { table: "macro_results", type_full: "minmax", expr: "processed_timestamp" },
+        { table: "measurements", type_full: "minmax", expr: "processed_timestamp" },
+      ]);
+      const steps = (await plan.json<{ explain: string }>()).map(({ explain }) => explain.trim());
+      expect(steps).toContain("Name: processed_times");
+    });
+  });
+
   describe("the reader's row policies", () => {
     let readerClient: ServingStoreClientService;
     let readerAdapter: ServingStoreAdapter;
@@ -3875,6 +4170,25 @@ describe("StoreTables against the migrations", () => {
       const sortingKey = /^ORDER BY \((.*)\)$/m.exec(create)?.[1].split(", ") ?? [];
       expect(partitionTime).not.toBe("");
       expect(sortingKey).toContain(partitionTime);
+    },
+  );
+
+  it.each([
+    ["measurements", MEASUREMENTS_TABLE],
+    ["macro_results", MACRO_RESULTS_TABLE],
+  ])(
+    "%s gets its index on the processed time built for the rows it already holds",
+    (name, table) => {
+      const statements = storeMigrationStatements();
+      const added = `ALTER TABLE ${name} ADD INDEX IF NOT EXISTS processed_times processed_timestamp TYPE minmax GRANULARITY 1`;
+      const built = `ALTER TABLE ${name} MATERIALIZE INDEX processed_times SETTINGS mutations_sync = 2`;
+
+      expect(table.columns.map(({ expression }) => expression)).toContain("processed_timestamp");
+      expect(table.key).not.toContain("processed_timestamp");
+      expect(statements.findIndex((statement) => statement.endsWith(added))).toBeGreaterThan(-1);
+      expect(statements.findIndex((statement) => statement.endsWith(built))).toBeGreaterThan(
+        statements.findIndex((statement) => statement.endsWith(added)),
+      );
     },
   );
 

@@ -1,5 +1,6 @@
 import { deviceLabel } from "../../../databricks/services/query-builder/expressions/device-label";
 import { QueryBuilderInputError } from "../../../databricks/services/query-builder/query-builder.types";
+import type { FilterCondition } from "../../../databricks/services/query-builder/query-builder.types";
 import { StoreQueryBuilder } from "./store-query-builder";
 import { MACRO_RESULTS_TABLE, MEASUREMENTS_TABLE, UPLOADS_TABLE } from "./store-tables";
 
@@ -691,6 +692,246 @@ describe("StoreQueryBuilder", () => {
     expect(sql).toBe(
       "SELECT toString(id) AS `id`\nFROM experiment_measurements(experiment = 'e1')\nLIMIT 5",
     );
+  });
+
+  describe("a chart's sorted rows", () => {
+    const chart = () => new StoreQueryBuilder().readForChart(MEASUREMENTS_TABLE, "e1");
+    const KEY = "timestamp, id, ifNull(device_id, '')";
+    const byDevice = { column: "device_id", operator: "equals" as const, value: "d1" };
+    const findsKeysFirst = `(${KEY}) IN (SELECT ${KEY}`;
+
+    it("reads the table's own columns filtered by the key as one statement, the key's filter before FINAL merges", () => {
+      const sql = chart()
+        .select(["processed_timestamp", "id"])
+        .filter(byDevice)
+        .filter({ column: "latitude", operator: "greater_than", value: 50 })
+        .orderBy({ column: "processed_timestamp", direction: "DESC", rowId: "id" })
+        .limit(100_001)
+        .offset(20)
+        .build();
+
+      expect(sql).toBe(
+        [
+          "SELECT processed_timestamp AS `processed_timestamp`, toString(id) AS `id`",
+          "FROM measurements FINAL",
+          "PREWHERE device_id = 'd1'",
+          "WHERE experiment_id = 'e1' AND latitude > 50",
+          `ORDER BY processed_timestamp DESC NULLS LAST, id ASC, ${KEY}`,
+          "LIMIT 100001",
+          "OFFSET 20",
+        ].join("\n"),
+      );
+    });
+
+    it("reads the table's own columns sorted along the key as one statement, whatever filters them", () => {
+      const sql = chart()
+        .select(["measurement_time_utc", "device", "annotations"])
+        .filter({ column: "latitude", operator: "greater_than", value: 50 })
+        .orderBy({ column: "measurement_time_utc", rowId: "id" })
+        .limit(100_001)
+        .build();
+
+      expect(sql).not.toContain("IN (SELECT");
+      expect(sql).not.toContain("PREWHERE");
+      expect(sql).toContain(
+        "FROM measurements FINAL\nWHERE experiment_id = 'e1' AND latitude > 50",
+      );
+      expect(
+        sql.endsWith(`\nORDER BY timestamp ASC NULLS FIRST, id ASC, ${KEY}\nLIMIT 100001`),
+      ).toBe(true);
+    });
+
+    it("keeps the flagged rows' lists and the device's serials in the one statement", () => {
+      const sql = chart()
+        .serialNumbers([["reg-1", "SN1"]])
+        .select(["device", "id"])
+        .flagged("only", ["7"])
+        .orderBy({ column: "timestamp", rowId: "id" })
+        .limit(10)
+        .build();
+
+      expect(sql).toMatch(/^WITH \['reg-1'\] AS __device_client_ids, /);
+      expect(sql).toContain("AS __flagged_row_ids\nSELECT tuple(client_id, ");
+      expect(sql).not.toContain("IN (SELECT timestamp");
+    });
+
+    it.each([
+      [
+        "a payload's field it shows",
+        () =>
+          chart()
+            .parseVariant("data", "OBJECT<phi2: DOUBLE>", "data")
+            .select(["timestamp", "phi2"])
+            .filter(byDevice)
+            .orderBy({ column: "timestamp" }),
+      ],
+      [
+        "a payload's field it filters by",
+        () =>
+          chart()
+            .parseVariant("questions_data", "OBJECT<plot: STRING>", "answer")
+            .select(["timestamp", "id"])
+            .filter(byDevice)
+            .filter({ column: "plot", operator: "equals", value: "A1" })
+            .orderBy({ column: "timestamp" }),
+      ],
+      [
+        "a payload's field it sorts by",
+        () =>
+          chart()
+            .parseVariant("data", "OBJECT<phi2: DOUBLE>", "data")
+            .select(["timestamp", "id"])
+            .filter(byDevice)
+            .orderBy({ column: "phi2" }),
+      ],
+      [
+        "a whole payload",
+        () =>
+          chart().select(["timestamp", "data"]).filter(byDevice).orderBy({ column: "timestamp" }),
+      ],
+      [
+        "a sheet's field",
+        () =>
+          chart()
+            .parseVariant("custom_metadata", "OBJECT<soil: STRING>", "metadata")
+            .metadataSheets([
+              { id: "s1", matchOn: "plot", schema: "OBJECT<soil: STRING>", version: "1" },
+            ])
+            .select(["timestamp", "soil"])
+            .filter(byDevice)
+            .orderBy({ column: "timestamp" }),
+      ],
+      [
+        "a sort off the key that no key filter narrows",
+        () =>
+          chart()
+            .select(["processed_timestamp", "id"])
+            .filter({ column: "latitude", operator: "greater_than", value: 50 })
+            .orderBy({ column: "processed_timestamp" }),
+      ],
+      [
+        "a sort by the order of ids it is given",
+        () =>
+          chart()
+            .select(["timestamp", "id"])
+            .orderBy({ column: "contributor" }, [["u1"]]),
+      ],
+    ])("finds the keys first for a read of %s", (_, read) => {
+      const sql = read().limit(100_001).build();
+
+      expect(sql).toContain(findsKeysFirst);
+      expect(sql).not.toContain("PREWHERE");
+    });
+
+    it("finds the keys first beside a second table, and on a page through the view", () => {
+      const secondary = new StoreQueryBuilder()
+        .readForChart(MACRO_RESULTS_TABLE, "e1", "m2")
+        .buildAsOfSecondary({
+          column: "device_id",
+          time: "timestamp",
+          columns: [{ name: "id", alias: "second__id" }],
+        });
+      const joinedChart = chart()
+        .joinAsOf(secondary, { column: "device_id", time: "timestamp", toleranceMinutes: 60 })
+        .select(["timestamp", "id"])
+        .filter(byDevice)
+        .orderBy({ column: "timestamp" })
+        .limit(10)
+        .build();
+      const page = measurements()
+        .select(["timestamp", "id"])
+        .filter(byDevice)
+        .orderBy({ column: "timestamp" })
+        .limit(10)
+        .build();
+
+      expect(joinedChart).toContain(findsKeysFirst);
+      expect(joinedChart).not.toContain("PREWHERE");
+      expect(page).toContain(findsKeysFirst);
+      expect(page).not.toContain("PREWHERE");
+    });
+
+    it.each<[string, FilterCondition]>([
+      [
+        "a time range",
+        { column: "timestamp", operator: "between", value: ["2026-07-01", "2026-07-08"] },
+      ],
+      [
+        "the time under its other name",
+        { column: "measurement_time_utc", operator: "greater_than", value: "2026-07-01" },
+      ],
+      ["row ids", { column: "id", operator: "in", value: [1, 2] }],
+      ["one device", byDevice],
+      ["several devices", { column: "device_id", operator: "in", value: ["d1", "d2"] }],
+    ])(
+      "filters by %s before FINAL merges, since every copy of a row holds the same key",
+      (_, filter) => {
+        const builder = chart().select(["latitude", "id"]).filter(filter);
+        const condition = builder.buildFilterCondition(filter);
+        const sql = builder.orderBy({ column: "latitude" }).limit(10).build();
+
+        expect(sql).toContain(
+          `FROM measurements FINAL\nPREWHERE ${condition}\nWHERE experiment_id = 'e1'\n`,
+        );
+      },
+    );
+
+    // Copies of a row may differ between a null device and '', which the key folds into one.
+    it.each<[string, FilterCondition]>([
+      ["no device", { column: "device_id", operator: "equals", value: "" }],
+      ["a list holding no device", { column: "device_id", operator: "in", value: ["d1", ""] }],
+      ["every device but one", { column: "device_id", operator: "not_equals", value: "d1" }],
+      ["part of a device's text", { column: "device_id", operator: "contains", value: "d" }],
+      [
+        "a column outside the key",
+        { column: "processed_timestamp", operator: "greater_than", value: "2026-07-01" },
+      ],
+      [
+        "a value computed from the key",
+        { column: "date", operator: "equals", value: "2026-07-01" },
+      ],
+      ["a device's label", { column: "device.serial_number", operator: "equals", value: "SN1" }],
+      [
+        "a contributor's pseudonym",
+        {
+          column: "contributor.id",
+          operator: "equals",
+          value: "Contributor-ABC123",
+          contributorPseudonymSalt: "e1",
+        },
+      ],
+    ])("filters by %s only after FINAL merges", (_, filter) => {
+      const builder = chart().select(["timestamp", "id"]).filter(filter);
+      const condition = builder.buildFilterCondition(filter);
+      const sql = builder.orderBy({ column: "timestamp" }).limit(10).build();
+
+      expect(sql).not.toContain("PREWHERE");
+      expect(sql).toContain(`WHERE experiment_id = 'e1' AND ${condition}\n`);
+    });
+
+    it("filters a macro table by its key's nullable text and its capture's id before FINAL merges", () => {
+      const sql = new StoreQueryBuilder()
+        .readForChart(MACRO_RESULTS_TABLE, "e1", "m1")
+        .select(["timestamp", "id"])
+        .filter({ column: "macro_filename", operator: "equals", value: "phi2.js" })
+        .filter({ column: "raw_id", operator: "equals", value: 7 })
+        .filter({ column: "id", operator: "equals", value: 8 })
+        .orderBy({ column: "timestamp" })
+        .limit(10)
+        .build();
+
+      expect(sql).toContain(
+        "FROM macro_results FINAL\nPREWHERE macro_filename = 'phi2.js' AND raw_id = 7\nWHERE macro_id = 'm1' AND experiment_id = 'e1' AND id = 8\n",
+      );
+    });
+
+    it("counts a chart's rows with the key's filter before FINAL merges too", () => {
+      const counted = chart().select(["timestamp", "id"]).filter(byDevice).build();
+
+      expect(counted).toBe(
+        "SELECT timestamp AS `timestamp`, toString(id) AS `id`\nFROM measurements FINAL\nPREWHERE device_id = 'd1'\nWHERE experiment_id = 'e1'",
+      );
+    });
   });
 
   /** A chart's read of m1 matched to m2 by device and time, reading the second table's `columns`. */
