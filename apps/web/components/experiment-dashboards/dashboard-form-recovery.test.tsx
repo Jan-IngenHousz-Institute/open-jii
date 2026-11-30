@@ -12,6 +12,7 @@ import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import {
   act,
+  assertExists,
   createTestQueryClient,
   fireEvent,
   render,
@@ -25,6 +26,7 @@ import { zUpdateExperimentDashboardBody } from "@repo/api/domains/experiment/das
 import { authClient, useSession } from "@repo/auth/client";
 
 import { DashboardFormShell } from "./dashboard-form-shell";
+import { getPendingDashboardCloseSave } from "./editor/hooks/use-dashboard-autosave";
 
 const session = createSession();
 
@@ -43,7 +45,7 @@ function setupDashboard() {
   const dashboard = createExperimentDashboard({ experimentId, name: "Original title" });
   const { id: dashboardId } = dashboard;
   let stored = dashboard;
-  server.mount(contract.experiments.getExperimentDashboard, { body: () => stored });
+  const detail = server.mount(contract.experiments.getExperimentDashboard, { body: () => stored });
   server.mount(contract.experiments.getExperimentAccess, {
     body: createExperimentAccess({
       experiment: { id: experimentId, status: "active" },
@@ -74,7 +76,9 @@ function setupDashboard() {
   const { rerender } = render(<DashboardRoute />, { queryClient });
   const { queryKey } = experimentDashboardQuery(dashboardId, experimentId, session.user.id);
   return {
+    detail,
     queryClient,
+    queryKey,
     getStored: () => stored,
     persist: (call: SpyCall) => {
       const { layout, ...update } = zUpdateExperimentDashboardBody.parse(call.body);
@@ -84,6 +88,7 @@ function setupDashboard() {
     leave: () => rerender(<></>),
     reopen: () => rerender(<DashboardRoute />),
     refetch: () => queryClient.refetchQueries({ queryKey, exact: true }),
+    pendingClose: () => getPendingDashboardCloseSave(experimentId, dashboardId),
     rename: async (before: string, after: string) => {
       await screen.findByRole("button", { name: "ui.actions.done" });
       fireEvent.click(screen.getByText(before));
@@ -145,3 +150,61 @@ it("restores the latest saved title after a later dashboard read fails and recov
     closeSave.resolve();
   }
 });
+
+it.each(["error", "success"] as const)(
+  "keeps a newer live read %s when the older close reload finishes",
+  async (outcome) => {
+    const editor = setupDashboard();
+    const save = Promise.withResolvers<void>();
+    const reload = Promise.withResolvers<void>();
+    const patch = server.mount(contract.experiments.updateExperimentDashboard, {
+      body: editor.persist,
+      unblock: save.promise,
+    });
+
+    try {
+      await editor.rename("Original title", "Saved on close");
+      editor.leave();
+      await waitFor(() => expect(patch.called).toBe(true));
+      const pending = editor.pendingClose();
+      assertExists(pending);
+      editor.reopen();
+      await screen.findByText("common.loading");
+      await waitFor(() => expect(editor.detail.callCount).toBe(2));
+      await waitFor(() => expect(editor.queryClient.isFetching()).toBe(0));
+
+      const oldDetail = server.mount(contract.experiments.getExperimentDashboard, {
+        body: editor.getStored,
+        unblock: reload.promise,
+      });
+      act(() => save.resolve());
+      await waitFor(() => expect(oldDetail.called).toBe(true));
+
+      const latestDashboard = { ...editor.getStored(), name: "Latest from the server" };
+      const newDetail = server.mount(
+        contract.experiments.getExperimentDashboard,
+        outcome === "error" ? { status: 503 } : { body: latestDashboard },
+      );
+      await act(() => editor.refetch());
+      expect(newDetail.called).toBe(true);
+      expect(editor.queryClient.getQueryState(editor.queryKey)?.status).toBe(outcome);
+
+      await act(async () => {
+        reload.resolve();
+        await pending.dashboard.catch(() => undefined);
+      });
+
+      expect(editor.queryClient.getQueryState(editor.queryKey)?.status).toBe(outcome);
+      if (outcome === "error") {
+        expect(await screen.findByRole("heading", { name: "errors.error" })).toBeInTheDocument();
+        expect(screen.queryByText("Dashboard canvas")).toBeNull();
+      } else {
+        expect(await screen.findByText(latestDashboard.name)).toBeInTheDocument();
+        expect(editor.queryClient.getQueryData(editor.queryKey)).toEqual(latestDashboard);
+      }
+    } finally {
+      save.resolve();
+      reload.resolve();
+    }
+  },
+);
