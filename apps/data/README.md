@@ -16,7 +16,8 @@ src/
 └── notebooks/                   # User-facing notebooks (e.g. data_hackathon_2026)
 
 tests/lib/                       # pytest suites for the four libs
-databricks.yml                   # Asset Bundle config (artifacts + notebook sync)
+resources/                       # Bundle definitions of the pipelines and jobs, one file each
+databricks.yml                   # Asset Bundle config (targets, variables, artifacts, notebook sync)
 pyproject.toml                   # uv workspace root, ruff / pyright / pytest config
 ```
 

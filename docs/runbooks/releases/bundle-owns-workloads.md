@@ -4,11 +4,11 @@ The release that moves the three pipelines and seven jobs from OpenTofu into the
 
 ## Before the release
 
-1. The preparation release ([bundle-move-prep](bundle-move-prep.md)) is live on this environment, and all three pipelines report `schema` and no `target`.
+1. The preparation release ([bundle-move-prep](bundle-move-prep.md)) is live on this environment, and all three pipelines report `effective_publishing_mode` as `DEFAULT_PUBLISHING_MODE`.
 2. The backend triggers uploads and exports by job name.
 3. On dev, stop merging changes under `apps/data` until the deploy in step 5 of the next section has finished.
-4. On prod, give the `prod` target its `workspace_id` in `apps/data/databricks.yml`. It is the number in the workspace's URL after `?o=`.
-5. On dev, once before the first bind, rehearse with a throwaway job in a scratch target that uses the same root layout: bind and unbind it as yourself, then let CI deploy it. This proves the CI principal's home accepts both identities and that the stamped wheel names install.
+4. On dev, once before the first bind, run `DEV Release Workflow` from this branch with `deploy_infrastructure` unticked and `deploy_app=databricks`. CI validates and plans the bundle as its own principal, and the plan check stops the run at the ten workloads that are not bound yet, so nothing deploys. A failure before that check, such as a lookup the CI principal cannot resolve, is fixed before binding.
+5. `databricks --version` prints 1.23.0, the CLI that CI runs, so the state the binds write is the state CI reads.
 
 ## Bind and release
 
@@ -22,7 +22,7 @@ Work from the release ref in `apps/data`, signed in to the environment's workspa
    databricks bundle validate -t <env>
    ```
 
-2. Bind each of the ten keys to the live resource with its name, and read the diff each bind prints. A bind writes bundle state under the new root and changes nothing else.
+2. Write down the id of each of the ten workloads below, then bind each key to its id and read the diff each bind prints. A bind writes bundle state under the new root and changes nothing else. A swapped id plans as an update too, so a bind whose diff changes `name` has the wrong id: unbind it and bind the right one.
 
    ```text
    databricks pipelines list-pipelines -o json | jq -r '.[] | "\(.name)\t\(.pipeline_id)"'
@@ -43,24 +43,26 @@ Work from the release ref in `apps/data`, signed in to the environment's workspa
    | `project_transfer`           | `Project-Transfer-Job-<ENV>`         |
    | `serving_store_reload`       | `Serving-Store-Reload-<ENV>`         |
 
-3. Run `databricks bundle plan -t <env>`. Every key shows `update` or `skip`, and none shows `create`, `delete` or `recreate`. The changes are the ones the move makes: notebook paths and wheels under the new root, the code version, the dropped `pipeline.*` keys and publishing-mode flag, and on dev the metrics pipeline leaving development mode.
-4. Merge the pull request on dev, or start the release on prod. Approve the OpenTofu apply only if its plan forgets ten modules and destroys nothing. Besides the forgets it removes the two job ids from the backend's task definition.
-5. The Databricks deploy follows the apply. It uploads to the new root and updates the ten resources in place, and Centrum and macro each restart once. If the deploy does not finish green, run it again at once with `deploy_app=databricks`: between the apply and the deploy nothing manages the pipelines.
+3. Run `databricks bundle plan -t <env>`. Each of the ten keys shows `update` or `skip`, and none shows `create`, `delete` or `recreate`. Each key's `.permissions` shows one `create`, because a bind records the resource and not its permissions, and the permissions it sets are the ones the resource already has. The updates are the ones the move makes: notebook paths and wheels under the new root, the code version, the dropped `pipeline.*` keys and publishing-mode flag, and on dev the metrics pipeline leaving development mode and the macro pipeline dropping the start versions it never read.
+4. Merge the pull request on dev, or start the release on prod. Approve the OpenTofu apply only if its plan forgets the ten modules, replaces the backend's task definition, which loses the two job ids, updates the node principal's rule set, where OpenTofu's principal loses its User role, and destroys nothing else.
+5. The Databricks deploy follows the apply. It uploads to the new root and updates the ten resources in place, and Centrum and macro each restart once. If the deploy does not finish green, run the environment's release workflow again at once with `deploy_infrastructure` unticked and `deploy_app=databricks`: between the apply and the deploy nothing manages the pipelines, and a rerun with the infrastructure ticked plans again and, on prod, waits for another approval.
 
 ## Verify
 
-1. `databricks bundle summary -t <env>` lists the same ten ids as before.
+1. `databricks bundle summary -t <env>` lists the ids written down in step 2, each under its own key.
 2. Centrum and macro are running a new update and the gold tables advance.
 3. A second deploy plans `skip` for every key.
-4. On dev, an upload and an export from the web app both run.
+4. From the web app, an upload and an export both run.
 5. `Project-Transfer-Job-<ENV>` still has its table trigger, and the next heartbeat run reports costs.
 6. The new root's permissions show the CI principal and the node principal only.
-7. Delete the old `/Workspace/Shared/.bundle/open-jii/<env>` folder.
+7. A week after the release, delete the old `/Workspace/Shared/.bundle/open-jii/<env>` folder. Until then it holds the notebooks and wheels from before the move. It is also the only copy of the `data_hackathon_2026` notebooks that every workspace user can open, so copy them somewhere users can reach first if anyone still uses them.
 
 ## If something fails
 
 Before step 4, `databricks bundle deployment unbind <key> -t <env>` undoes a bind and touches only state.
 
-After the apply, roll forward. A pipeline that fails to start names what it could not find, usually a notebook path or a wheel, and the next deploy carries the fix.
+After the apply there is no way back to OpenTofu, so roll forward. A pipeline that fails to start names what it could not find, usually a notebook path or a wheel, and the next deploy carries the fix. The bundle keeps the wheels of earlier deploys, so a pipeline that restarts before its update lands still finds the ones it was set to.
 
-From this release on, reject any OpenTofu plan that adds a `databricks_pipeline` or a `databricks_job`. A ref from before the move would create all ten again beside the live ones.
+If a prod release reaches the Databricks deploy before the binds, the plan check stops it at the ten workloads, which keep running on their last settings. Bind as in step 2 and run the deploy again as in step 5.
+
+From this release on, reject any OpenTofu plan that adds a `databricks_pipeline` or a `databricks_job`. A ref from before the move still defines all ten in OpenTofu, which no longer has them in state, so it would create ten more beside the live ones, pointing at the old Shared paths. Once the move is live on prod, delete the release branches cut before it, so none of them is released by mistake.

@@ -45,7 +45,7 @@ Each pipeline has its own cluster policy, which pins these types.
 - Centrum costs more per node, so its savings have to come from the lighter architecture.
 - The larger drivers cost a few dollars a day more per pipeline and environment.
 - With auto compaction off, all Centrum tables depend on catalog predictive optimization to compact small files. Check that predictive optimization is enabled for the catalog before relying on it.
-- A settings change restarts a continuous pipeline, so each promotion restarts it twice, once for Terraform and once after the bundle deploys.
+- A settings change restarts a continuous pipeline, so a promotion that changes its code or settings restarts it once, when the bundle deploys.
 
 ## Alternatives Considered
 
