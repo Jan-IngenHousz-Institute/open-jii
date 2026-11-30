@@ -109,18 +109,25 @@ jobs:
 
       # The repository's tags are immutable, so a commit that already has an image can't push another.
       # Redeploying it, for example to restart on rotated secrets, reuses the image scanned when it was
-      # pushed. BatchGetImage is the lookup the deploy role is allowed in both accounts.
+      # pushed. BatchGetImage is the lookup the deploy role is allowed in both accounts. It answers a
+      # per-image error, such as a KMS failure, with an empty list too, and only ImageNotFound means
+      # there is nothing to reuse: a build after any other would fail at the push on the same tag.
       - name: Look for this commit's image
         id: image
         run: |
           set -euo pipefail
-          found=$(aws ecr batch-get-image --repository-name "$ECR_REPOSITORY" \
-            --image-ids "imageTag=$IMAGE_TAG" --query 'length(images)' --output text)
+          lookup=$(aws ecr batch-get-image --repository-name "$ECR_REPOSITORY" \
+            --image-ids "imageTag=$IMAGE_TAG" \
+            --query '[length(images), failures[0].failureCode]' --output text)
+          read -r found failure <<<"$lookup"
           if [[ "$found" -gt 0 ]]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
             echo "::notice::$ECR_REPOSITORY:$IMAGE_TAG is already in ECR; deploying it without a rebuild"
-          else
+          elif [[ "$failure" == "ImageNotFound" ]]; then
             echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::ECR could not return $ECR_REPOSITORY:$IMAGE_TAG ($failure), so this deploy can neither reuse nor push it"
+            exit 1
           fi
           echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
 
