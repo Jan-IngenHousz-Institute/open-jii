@@ -1,4 +1,4 @@
-# JS sandbox image (public.ecr.aws/lambda/nodejs:24). Entries are AWS-managed
+# JS sandbox image (public.ecr.aws/lambda/nodejs:26). Entries are AWS-managed
 # components awaiting an AWS base republish; currently none. The Dockerfile deletes
 # the runtime's bundled AWS SDK, so its npm dependencies no longer need entries.
 # Sandbox is VPC-isolated: no outbound HTTP, no IAM creds, macro code cannot
