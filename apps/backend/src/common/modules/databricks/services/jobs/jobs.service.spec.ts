@@ -109,6 +109,8 @@ describe("DatabricksJobsService", () => {
   });
 
   describe("getJobIdByName", () => {
+    const clientId = `${process.env.DATABRICKS_CLIENT_ID}`;
+
     const mockToken = () =>
       nock(databricksHost).post(DatabricksAuthService.TOKEN_ENDPOINT).reply(200, {
         access_token: MOCK_ACCESS_TOKEN,
@@ -119,13 +121,22 @@ describe("DatabricksJobsService", () => {
     const mockList = (name: string) =>
       nock(databricksHost)
         .get(DatabricksJobsService.JOBS_ENDPOINT + "/list")
-        .query({ name, limit: "2", expand_tasks: "false" });
+        .query({ name, limit: "25", expand_tasks: "false" });
+
+    const mockJob = (jobId: number, runAs: string) =>
+      nock(databricksHost)
+        .get(DatabricksJobsService.JOBS_ENDPOINT + "/get")
+        .query({ job_id: String(jobId) })
+        .reply(200, { job_id: jobId, run_as_user_name: runAs });
+
+    const listed = (...jobIds: number[]) => ({
+      jobs: jobIds.map((jobId) => ({ job_id: jobId, settings: { name: "listed" } })),
+    });
 
     it("returns the id of the one job with that name, and caches it", async () => {
       mockToken();
-      mockList("Lookup-Unique").reply(200, {
-        jobs: [{ job_id: 111, settings: { name: "Lookup-Unique" } }],
-      });
+      mockList("Lookup-Unique").reply(200, listed(111));
+      mockJob(111, clientId);
 
       const first = await jobsService.getJobIdByName("Lookup-Unique");
       const second = await jobsService.getJobIdByName("Lookup-Unique");
@@ -145,32 +156,49 @@ describe("DatabricksJobsService", () => {
 
       assertFailure(result);
       expect(result.error.statusCode).toBe(404);
-      expect(result.error.message).toContain("No Databricks job is named Lookup-Missing");
+      expect(result.error.message).toContain("No Databricks job named Lookup-Missing");
     });
 
-    it("fails when two jobs share the name", async () => {
+    it("skips a job with the same name that runs as someone else", async () => {
       mockToken();
-      mockList("Lookup-Duplicate").reply(200, {
-        jobs: [
-          { job_id: 1, settings: { name: "Lookup-Duplicate" } },
-          { job_id: 2, settings: { name: "Lookup-Duplicate" } },
-        ],
-      });
+      mockList("Lookup-Planted").reply(200, listed(1, 2));
+      mockJob(1, "someone@example.com");
+      mockJob(2, clientId);
+
+      const result = await jobsService.getJobIdByName("Lookup-Planted");
+
+      assertSuccess(result);
+      expect(result.value).toBe(2);
+    });
+
+    it("fails as not found when the only job with the name runs as someone else", async () => {
+      mockToken();
+      mockList("Lookup-Planted-Alone").reply(200, listed(1));
+      mockJob(1, "someone@example.com");
+
+      const result = await jobsService.getJobIdByName("Lookup-Planted-Alone");
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(404);
+    });
+
+    it("fails when two jobs with the name run as the backend's principal", async () => {
+      mockToken();
+      mockList("Lookup-Duplicate").reply(200, listed(1, 2));
+      mockJob(1, clientId);
+      mockJob(2, clientId);
 
       const result = await jobsService.getJobIdByName("Lookup-Duplicate");
 
       assertFailure(result);
-      expect(result.error.message).toContain(
-        "More than one Databricks job is named Lookup-Duplicate",
-      );
+      expect(result.error.message).toContain("More than one Databricks job named Lookup-Duplicate");
     });
 
     it("does not cache a failed lookup", async () => {
       mockToken();
       mockList("Lookup-Retry").reply(503, { message: "Service unavailable" });
-      mockList("Lookup-Retry").reply(200, {
-        jobs: [{ job_id: 222, settings: { name: "Lookup-Retry" } }],
-      });
+      mockList("Lookup-Retry").reply(200, listed(222));
+      mockJob(222, clientId);
 
       const failed = await jobsService.getJobIdByName("Lookup-Retry");
       const retried = await jobsService.getJobIdByName("Lookup-Retry");
