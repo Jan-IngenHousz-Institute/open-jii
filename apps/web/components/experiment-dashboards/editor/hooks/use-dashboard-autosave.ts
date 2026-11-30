@@ -1,6 +1,7 @@
 "use client";
 
 import { usePrincipalSession } from "@/components/auth/principal-context";
+import { waitForCurrentSession } from "@/hooks/auth/is-current-session";
 import {
   experimentDashboardQuery,
   reloadExperimentDashboard,
@@ -66,9 +67,15 @@ export function useDashboardAutosave({
   getCopyLinks,
 }: UseDashboardAutosaveOptions) {
   const values = useWatch({ control: form.control }) as DashboardFormValues;
-  const { mutateAsync } = useExperimentDashboardUpdate({ experimentId });
   const queryClient = useQueryClient();
   const { userId, sessionId } = usePrincipalSession();
+  const closing = useRef(false);
+  const { mutateAsync } = useExperimentDashboardUpdate({
+    experimentId,
+    // A queued mutation may only start after the outgoing editor has unmounted.
+    verifyBeforeDispatch: () =>
+      closing.current ? waitForCurrentSession(queryClient, userId, sessionId) : undefined,
+  });
   const [inFlightWidgetIds, setInFlightWidgetIds] = useState<ReadonlySet<string> | null>(null);
   const onUnmountFlushedRef = useRef(onUnmountFlushed);
   onUnmountFlushedRef.current = onUnmountFlushed;
@@ -104,9 +111,11 @@ export function useDashboardAutosave({
   });
   const { flushIfPending } = autosave;
   useEffect(() => {
+    closing.current = false;
     const key = dashboardKey(experimentId, dashboardId);
     const query = experimentDashboardQuery(dashboardId, experimentId, userId);
     return () => {
+      closing.current = true;
       const flush = flushIfPending();
       void (flush ?? Promise.resolve()).then(() => onUnmountFlushedRef.current?.());
       if (!flush) return;

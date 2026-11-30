@@ -555,6 +555,30 @@ describe("DashboardFormShell reopen while saving", () => {
     },
   );
 
+  it("discards the pending dashboard edit when the session changes", async () => {
+    const editor = setupDashboardReopen();
+    const patch = server.mount(contract.experiments.updateExperimentDashboard, {
+      body: editor.persist,
+    });
+    const incomingSession = createSession({
+      user: { id: "user-2" },
+      session: { id: "session-2" },
+    });
+
+    await waitFor(() => expect(screen.getByTestId("probe-mode")).toHaveTextContent("edit"));
+    const name = await screen.findByRole("textbox", { name: "Dashboard name" });
+    fireEvent.change(name, { target: { value: "Draft from the outgoing session" } });
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: incomingSession }));
+    vi.mocked(authClient.getSession).mockResolvedValue({ data: incomingSession, error: null });
+    editor.reopen();
+
+    await waitFor(() => expect(editor.queryClient.isMutating()).toBe(0));
+    const reopenedName = await screen.findByRole("textbox", { name: "Dashboard name" });
+    expect(reopenedName).toHaveValue(editor.getStored().name);
+    expect(reopenedName).not.toHaveValue("Draft from the outgoing session");
+    expect(patch.callCount).toBe(0);
+  });
+
   it.each(["sign-out", "account switch"] as const)(
     "keeps a failed copy private after %s",
     async (transition) => {
