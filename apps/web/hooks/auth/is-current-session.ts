@@ -35,7 +35,7 @@ export async function waitForCurrentSession(
   if (!userId || !sessionId) return false;
 
   for (;;) {
-    let resolveRetry!: () => void;
+    let resolveRetry: () => void = () => undefined;
     const retry = new Promise<void>((resolve) => {
       resolveRetry = resolve;
     });
