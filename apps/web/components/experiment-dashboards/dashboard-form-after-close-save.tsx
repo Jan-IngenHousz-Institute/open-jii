@@ -47,7 +47,9 @@ export function DashboardFormAfterCloseSave({
     const query = experimentDashboardQuery(dashboardId, experimentId, userId);
     const dashboardRead = sameSession
       ? closeSave.dashboard
-      : closeSave.flush.then(() => reloadExperimentDashboard(queryClient, query));
+      : closeSave.flush.then(() =>
+          reloadExperimentDashboard(queryClient, { dashboardId, experimentId, userId, sessionId }),
+        );
     void dashboardRead
       .finally(() => clearTimeout(timeout))
       .then(
@@ -79,7 +81,7 @@ export function DashboardFormAfterCloseSave({
       clearTimeout(timeout);
       unsubscribe?.();
     };
-  }, [closeSave, dashboardId, experimentId, queryClient, sameSession, userId]);
+  }, [closeSave, dashboardId, experimentId, queryClient, sameSession, sessionId, userId]);
 
   if (!result && showStatus) {
     const readDenied =

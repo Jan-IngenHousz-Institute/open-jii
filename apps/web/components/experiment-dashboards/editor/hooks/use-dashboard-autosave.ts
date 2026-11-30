@@ -2,10 +2,7 @@
 
 import { usePrincipalSession } from "@/components/auth/principal-context";
 import { waitForCurrentSession } from "@/hooks/auth/is-current-session";
-import {
-  experimentDashboardQuery,
-  reloadExperimentDashboard,
-} from "@/hooks/experiment/useExperimentDashboard/useExperimentDashboard";
+import { reloadExperimentDashboard } from "@/hooks/experiment/useExperimentDashboard/useExperimentDashboard";
 import { useExperimentDashboardUpdate } from "@/hooks/experiment/useExperimentDashboardUpdate/useExperimentDashboardUpdate";
 import { useAutosave } from "@/hooks/useAutosave";
 import { useQueryClient } from "@tanstack/react-query";
@@ -113,14 +110,15 @@ export function useDashboardAutosave({
   useEffect(() => {
     closing.current = false;
     const key = dashboardKey(experimentId, dashboardId);
-    const query = experimentDashboardQuery(dashboardId, experimentId, userId);
     return () => {
       closing.current = true;
       const flush = flushIfPending();
       void (flush ?? Promise.resolve()).then(() => onUnmountFlushedRef.current?.());
       if (!flush) return;
 
-      const settledDashboard = flush.then(() => reloadExperimentDashboard(queryClient, query));
+      const settledDashboard = flush.then(() =>
+        reloadExperimentDashboard(queryClient, { dashboardId, experimentId, userId, sessionId }),
+      );
       const closeSave = {
         userId,
         sessionId,

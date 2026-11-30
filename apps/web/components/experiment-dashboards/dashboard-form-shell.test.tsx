@@ -25,7 +25,7 @@ import {
   userEvent,
   waitFor,
 } from "@/test/test-utils";
-import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
+import { CancelledError, onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { useFormContext, useWatch } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +39,7 @@ import type { DashboardFormValues } from "./dashboard-form-shell";
 import { useDashboardMode } from "./dashboard-mode-context";
 import { useDashboardCopySave } from "./editor/context/dashboard-copy-save-context";
 import { useDashboardEditor } from "./editor/context/dashboard-editor-context";
+import { getPendingDashboardCloseSave } from "./editor/hooks/use-dashboard-autosave";
 
 // Replace the heavy layout body with a probe that pulls form state out of
 // context. This isolates form-shell's responsibility: setting defaults and
@@ -584,7 +585,6 @@ describe("DashboardFormShell reopen while saving", () => {
     async (transition) => {
       const editor = setupDashboardReopen();
       const release = Promise.withResolvers<void>();
-      const oldReload = Promise.withResolvers<void>();
       const patch = server.mount(contract.experiments.updateExperimentDashboard, {
         status: 500,
         unblock: release.promise,
@@ -607,11 +607,13 @@ describe("DashboardFormShell reopen while saving", () => {
         });
         const previousDetail = server.mount(contract.experiments.getExperimentDashboard, {
           body: editor.getStored,
-          unblock: oldReload.promise,
         });
 
+        const pending = getPendingDashboardCloseSave(editor.experimentId, editor.getStored().id);
+        assertExists(pending);
         act(() => release.resolve());
-        await waitFor(() => expect(previousDetail.called).toBe(true));
+        await expect(pending.dashboard).rejects.toThrow(CancelledError);
+        expect(previousDetail.called).toBe(false);
         expect(unexpectedAccess.callCount).toBe(0);
         expect(toast).not.toHaveBeenCalled();
 
@@ -626,15 +628,59 @@ describe("DashboardFormShell reopen while saving", () => {
           );
           expect(ownDetail.called).toBe(true);
         }
-        act(() => oldReload.resolve());
-        await waitFor(() => expect(editor.queryClient.isFetching()).toBe(0));
         expect(toast).not.toHaveBeenCalled();
       } finally {
         release.resolve();
-        oldReload.resolve();
       }
     },
   );
+
+  it("discards a close reload response when the session changes during the read", async () => {
+    const editor = setupDashboardReopen();
+    const save = Promise.withResolvers<void>();
+    const reload = Promise.withResolvers<void>();
+    const patch = server.mount(contract.experiments.updateExperimentDashboard, {
+      body: editor.persist,
+      unblock: save.promise,
+    });
+
+    try {
+      await waitFor(() => expect(screen.getByTestId("probe-mode")).toHaveTextContent("edit"));
+      const name = await screen.findByRole("textbox", { name: "Dashboard name" });
+      fireEvent.change(name, { target: { value: "Renamed on close" } });
+      editor.leave();
+      await waitFor(() => expect(patch.called).toBe(true));
+      const dashboard = editor.getStored();
+      const pending = getPendingDashboardCloseSave(editor.experimentId, dashboard.id);
+      assertExists(pending);
+      const detail = server.mount(contract.experiments.getExperimentDashboard, {
+        body: { ...dashboard, name: "Dashboard for the incoming session" },
+        unblock: reload.promise,
+      });
+      act(() => save.resolve());
+      await waitFor(() => expect(detail.called).toBe(true));
+
+      const { queryKey } = experimentDashboardQuery(
+        dashboard.id,
+        editor.experimentId,
+        dashboardSession.user.id,
+      );
+      const incomingSession = createSession({
+        user: { id: "user-2" },
+        session: { id: "session-2" },
+      });
+      vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: incomingSession }));
+      vi.mocked(authClient.getSession).mockResolvedValue({ data: incomingSession, error: null });
+      reload.resolve();
+      await expect(pending.dashboard).rejects.toThrow(CancelledError);
+      expect(editor.queryClient.getQueryData(queryKey)).not.toEqual(
+        expect.objectContaining({ name: "Dashboard for the incoming session" }),
+      );
+    } finally {
+      save.resolve();
+      reload.resolve();
+    }
+  });
 
   it("offers the chart copy after its save fails on close and the dashboard reopens", async () => {
     const editor = setupDashboardReopen();
@@ -681,7 +727,6 @@ describe("DashboardFormShell reopen while saving", () => {
   it("drops pending copy recovery when the same account signs in to a new session", async () => {
     const editor = setupDashboardReopen();
     const closeSave = Promise.withResolvers<void>();
-    const detailReload = Promise.withResolvers<void>();
     const patch = server.mount(contract.experiments.updateExperimentDashboard, {
       status: 500,
       unblock: closeSave.promise,
@@ -700,27 +745,25 @@ describe("DashboardFormShell reopen while saving", () => {
       await waitFor(() => expect(screen.getByTestId("probe-widgets")).toHaveTextContent("3"));
       editor.leave();
       await waitFor(() => expect(patch.callCount).toBe(1));
-      server.mount(contract.experiments.getExperimentDashboard, {
-        body: editor.getStored,
-        unblock: detailReload.promise,
-      });
       getSession.mockResolvedValue({
         data: createSession({ session: { id: "session-2" } }),
         error: null,
       });
+      const pending = getPendingDashboardCloseSave(editor.experimentId, editor.getStored().id);
+      assertExists(pending);
       act(() => closeSave.resolve());
-      await waitFor(() => expect(getSession).toHaveBeenCalledTimes(1));
+      await expect(pending.dashboard).rejects.toThrow(CancelledError);
+      const priorVerifications = getSession.mock.calls.length;
       const priorReads = listCharts.callCount;
 
       for (let i = 0; i < 3; i++) {
         await editor.queryClient.fetchQuery(unrelatedRead);
       }
       expect(listCharts.callCount - priorReads).toBe(3);
-      expect(getSession).toHaveBeenCalledTimes(1);
+      expect(getSession).toHaveBeenCalledTimes(priorVerifications);
       expect(toast).not.toHaveBeenCalled();
     } finally {
       getSession.mockResolvedValue({ data: null, error: null });
-      detailReload.resolve();
       await waitFor(() => expect(editor.queryClient.isFetching()).toBe(0));
       closeSave.resolve();
     }
@@ -825,12 +868,13 @@ describe("DashboardFormShell reopen while saving", () => {
       editor.leave();
       await waitFor(() => expect(patch.callCount).toBe(1));
 
-      getSession.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      getSession.mockClear();
+      getSession.mockRejectedValue(new TypeError("Failed to fetch"));
       act(() => {
         onlineManager.setOnline(false);
         closeSave.resolve();
       });
-      await waitFor(() => expect(getSession).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(getSession).toHaveBeenCalled());
       expect(toast).not.toHaveBeenCalled();
 
       getSession.mockResolvedValue({
