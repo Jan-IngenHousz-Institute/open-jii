@@ -3,6 +3,9 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { authClient } from "@repo/auth/client";
 
+const INITIAL_RETRY_DELAY_MS = 1_000;
+const MAX_RETRY_DELAY_MS = 30_000;
+
 async function getVerifiedSession() {
   // Recovery may run after unmount, before the browser's session hook observes a sign-out.
   try {
@@ -34,7 +37,9 @@ export async function waitForCurrentSession(
 ): Promise<boolean> {
   if (!userId || !sessionId) return false;
 
+  let retryDelayMs = INITIAL_RETRY_DELAY_MS;
   for (;;) {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     let resolveRetry: () => void = () => undefined;
     const retry = new Promise<void>((resolve) => {
       resolveRetry = resolve;
@@ -51,8 +56,15 @@ export async function waitForCurrentSession(
       const session = await getVerifiedSession();
       if (session === null) return false;
       if (session) return session.user.id === userId && session.session.id === sessionId;
+      if (onlineManager.isOnline()) {
+        timeout = setTimeout(() => {
+          if (onlineManager.isOnline()) resolveRetry();
+        }, retryDelayMs);
+        retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
+      }
       await retry;
     } finally {
+      clearTimeout(timeout);
       unsubscribeOnline();
       unsubscribeQueries();
     }
