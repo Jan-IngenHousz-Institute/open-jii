@@ -222,8 +222,9 @@ then on, and none before.
    from the commit that switched it on. The sink starts at that version or a later one, so every
    event silver held before it reaches the store only through a reload. Once Centrum has run an
    update with the bundle that sets `delta.enableChangeDataFeed` on that table, set
-   `SERVING_STORE_FEED_START_DEVICE_EVENTS` in both pipelines' definitions under
-   `apps/data/resources/` to silver's latest version (`store-feed-stalled`) and deploy. In Centrum's event log, the flow `serving_store_device_events_changes` is then RUNNING,
+   `SERVING_STORE_FEED_START_DEVICE_EVENTS` in the environment's block of
+   `apps/data/resources/centrum.pipeline.yml` to silver's latest version (`store-feed-stalled`) and
+   deploy. In Centrum's event log, the flow `serving_store_device_events_changes` is then RUNNING,
    with no FAILED event since the update that added it.
 4. Check whether silver has added events since the start version. Run
    `DESCRIBE HISTORY <catalog>.centrum.clean_device_lifecycle_events` and read every version from
