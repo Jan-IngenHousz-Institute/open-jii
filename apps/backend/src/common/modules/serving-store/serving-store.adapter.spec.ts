@@ -1333,6 +1333,7 @@ describe("ServingStoreAdapter against a store", () => {
       "device",
       "protocol_id",
       "workbook_run_id",
+      "workbook_version_id",
       "latitude",
       "longitude",
       "data",
