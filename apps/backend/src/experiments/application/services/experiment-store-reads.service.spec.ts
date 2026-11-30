@@ -584,35 +584,18 @@ describe("ExperimentStoreReadsService", () => {
     expect(flow).not.toHaveBeenCalled();
   });
 
-  it("reads one table's newest row time from the store, and none for a table it lacks", async () => {
-    vi.spyOn(store, "getExperimentTableMetadata").mockResolvedValue(
-      success([
-        {
-          identifier: "raw_data",
-          tableType: "static",
-          displayName: null,
-          rowCount: 3,
-          latestRowAt: "2026-09-22T10:00:00.000Z",
-          schemaRevision: "r1",
-        },
-        {
-          identifier: "m1",
-          tableType: "macro",
-          displayName: null,
-          rowCount: 2,
-          latestRowAt: "2026-09-22T10:05:00.000Z",
-          schemaRevision: "r2",
-        },
-      ]),
-    );
+  it("reads one table's newest row time from the store without its listing", async () => {
+    const listing = vi.spyOn(store, "getExperimentTableMetadata");
+    const read = vi
+      .spyOn(store, "getExperimentTableLatestRowAt")
+      .mockResolvedValue(success("2026-09-22T10:05:00.000Z"));
 
-    const macro = await reads.latestRowAt("e1", "m1");
-    const device = await reads.latestRowAt("e1", "device");
+    const result = await reads.latestRowAt("e1", "macro", "m1");
 
-    assertSuccess(macro);
-    assertSuccess(device);
-    expect(macro.value).toBe("2026-09-22T10:05:00.000Z");
-    expect(device.value).toBeNull();
+    assertSuccess(result);
+    expect(result.value).toBe("2026-09-22T10:05:00.000Z");
+    expect(read).toHaveBeenCalledWith("e1", "macro", "m1");
+    expect(listing).not.toHaveBeenCalled();
   });
 
   it("lists a table the sheets match with their schema, and a revision that moves with them", async () => {

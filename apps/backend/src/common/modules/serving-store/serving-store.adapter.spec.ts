@@ -1088,6 +1088,27 @@ describe("ServingStoreAdapter against a store", () => {
     });
   });
 
+  it("reads one table's newest row time as the listing reads it, and none for a table without rows", async () => {
+    const listing = await adapter.getExperimentTableMetadata(EXPERIMENT);
+    assertSuccess(listing);
+
+    const reads = await Promise.all(
+      listing.value.map(({ tableType, identifier }) =>
+        adapter.getExperimentTableLatestRowAt(EXPERIMENT, tableType, identifier),
+      ),
+    );
+    const missing = await adapter.getExperimentTableLatestRowAt(EXPERIMENT, "macro", "no-macro");
+
+    const times = reads.map((read) => {
+      assertSuccess(read);
+      return read.value;
+    });
+    expect(listing.value).toHaveLength(4);
+    expect(times).toEqual(listing.value.map(({ latestRowAt }) => latestRowAt));
+    assertSuccess(missing);
+    expect(missing.value).toBeNull();
+  });
+
   it("moves a table's content revision for a row replaced in place, though its count, newest row and schema hold", async () => {
     const experiment = "content-revision";
     const upload = { ...UPLOADS[1], experiment_id: experiment };

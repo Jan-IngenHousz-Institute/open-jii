@@ -223,6 +223,26 @@ export class ServingStoreAdapter
     return success(tables);
   }
 
+  async getExperimentTableLatestRowAt(
+    experimentId: string,
+    tableType: ExperimentTableType,
+    identifier: string,
+  ): Promise<Result<string | null>> {
+    const experiment = this.experimentArgument(experimentId);
+    const escape = (value: string) => new StoreQueryBuilder().escapeValue(value);
+    const sql: Record<ExperimentTableType, string> = {
+      static: `SELECT maxOrNull(processed_timestamp) FROM experiment_measurements(${experiment})`,
+      macro: `SELECT maxOrNull(processed_timestamp) FROM experiment_macro_results(${experiment}) WHERE macro_id = ${escape(identifier)}`,
+      upload: `SELECT maxOrNull(uploaded_at) FROM experiment_uploads(${experiment}) WHERE upload_table_id = ${escape(identifier)}`,
+    };
+
+    const result = await this.client.query(sql[tableType]);
+    if (result.isFailure()) {
+      return result;
+    }
+    return success(CellValues.text(result.value.rows[0]?.[0], "TIMESTAMP"));
+  }
+
   /**
    * Reads the tables directly rather than through their FINAL views, so their arrival time indexes
    * can leave granules whose rows all arrived before `since` unread.

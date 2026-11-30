@@ -333,7 +333,7 @@ export class ExperimentDataRepository {
         }
         const countQuery = this.reads(shape).countQuery(countSubqueryResult.value);
 
-        const [[countResult, countMs], pageResult, latestRowAt] = await Promise.all([
+        const [[countResult, countMs], pageResult] = await Promise.all([
           this.measure(() => this.executeQuery(shape, countQuery)),
           this.pageData(experimentId, shape, read, {
             columns,
@@ -342,7 +342,6 @@ export class ExperimentDataRepository {
             limit: pageSize,
             offset,
           }),
-          this.latestRowAt(shape, read),
         ]);
         read.countMs = countMs;
         if (countResult.isFailure()) {
@@ -354,7 +353,10 @@ export class ExperimentDataRepository {
         if (pageResult.value.truncated) {
           return this.pageTooLarge();
         }
-        const filled = await this.withMergedAnnotations(read, shape, pageResult.value);
+        const [filled, latestRowAt] = await Promise.all([
+          this.withMergedAnnotations(read, shape, pageResult.value),
+          this.latestRowAt(shape, read),
+        ]);
         if (filled.isFailure()) {
           return filled;
         }
@@ -393,21 +395,21 @@ export class ExperimentDataRepository {
     const usedPage = page ?? 1;
     const usedPageSize = pageSize ?? 5;
     const offset = (usedPage - 1) * usedPageSize;
-    const [pageResult, latestRowAt] = await Promise.all([
-      this.pageData(experimentId, shape, read, {
-        ordering,
-        limit: usedPageSize,
-        offset,
-      }),
-      this.latestRowAt(shape, read),
-    ]);
+    const pageResult = await this.pageData(experimentId, shape, read, {
+      ordering,
+      limit: usedPageSize,
+      offset,
+    });
     if (pageResult.isFailure()) {
       return pageResult;
     }
     if (pageResult.value.truncated) {
       return this.pageTooLarge();
     }
-    const filled = await this.withMergedAnnotations(read, shape, pageResult.value);
+    const [filled, latestRowAt] = await Promise.all([
+      this.withMergedAnnotations(read, shape, pageResult.value),
+      this.latestRowAt(shape, read),
+    ]);
     if (filled.isFailure()) {
       return filled;
     }
@@ -1373,12 +1375,14 @@ export class ExperimentDataRepository {
   }
 
   /**
-   * The table's newest row time, read beside its page so it is no older than the rows the page
-   * saw, as the cached listing's can be. A failure leaves it unknown rather than failing the page.
+   * The table's newest row time, read once its page has returned, so no row in the page is newer.
+   * A batch that lands between the two reads is counted though the page lacks it. A failure leaves
+   * it unknown rather than failing the page.
    */
   private async latestRowAt(shape: TableShape, read: ReadTrace): Promise<string | null> {
+    const { tableType, identifier } = shape.metadata;
     const [result, latestRowAtMs] = await this.measure(() =>
-      this.reads(shape).latestRowAt(read.experimentId, shape.metadata.identifier),
+      this.reads(shape).latestRowAt(read.experimentId, tableType, identifier),
     );
     read.latestRowAtMs = latestRowAtMs;
     if (result.isFailure()) {

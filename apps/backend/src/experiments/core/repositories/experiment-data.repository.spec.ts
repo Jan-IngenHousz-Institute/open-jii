@@ -2,7 +2,7 @@ import { faker } from "@faker-js/faker";
 import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { Logger } from "@nestjs/common";
 import type { Cache } from "cache-manager";
-import { expect } from "vitest";
+import { expect, onTestFinished } from "vitest";
 
 import {
   DATA_QUERY_MAX_LIMIT,
@@ -554,7 +554,7 @@ describe("ExperimentDataRepository", () => {
         vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(success(pageData));
       });
 
-      it("reads it beside a page rather than taking the cached listing's", async () => {
+      it("reads it for a page rather than taking the cached listing's", async () => {
         const metadataSpy = vi
           .spyOn(databricksPort, "getExperimentTableMetadata")
           .mockImplementation((_experimentId, options) =>
@@ -575,7 +575,7 @@ describe("ExperimentDataRepository", () => {
         });
       });
 
-      it("reads it beside a filtered page too", async () => {
+      it("reads it for a filtered page too", async () => {
         vi.spyOn(databricksPort, "getExperimentTableMetadata").mockImplementation(
           (_experimentId, options) =>
             Promise.resolve(
@@ -595,6 +595,58 @@ describe("ExperimentDataRepository", () => {
         assertSuccess(page);
         expect(page.value[0]?.latestRowAt).toBe(READ_NOW);
       });
+
+      it.each([
+        { path: "a page", filters: undefined, statements: 1 },
+        {
+          path: "a filtered page",
+          filters: [{ column: "id", operator: "equals" as const, value: "1" }],
+          statements: 2,
+        },
+      ])(
+        "reads it only once $path has returned, so a batch that lands meanwhile is counted",
+        async ({ filters, statements }) => {
+          let release = (): void => undefined;
+          const released = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          // A page left in flight would be joined by the next test's identical page.
+          onTestFinished(() => {
+            release();
+          });
+          const execute = vi
+            .spyOn(databricksPort, "executeSqlQuery")
+            .mockImplementation(async () => {
+              await released;
+              return success(pageData);
+            });
+          let newest = listed.latestRowAt;
+          const metadataSpy = vi
+            .spyOn(databricksPort, "getExperimentTableMetadata")
+            .mockImplementation((_experimentId, options) =>
+              Promise.resolve(
+                success([
+                  options?.identifier === undefined ? listed : { ...listed, latestRowAt: newest },
+                ]),
+              ),
+            );
+          const newestReads = () =>
+            metadataSpy.mock.calls.filter(([, options]) => options?.identifier !== undefined);
+
+          const reading = repository.getTableData({ ...baseParams, page: 1, pageSize: 5, filters });
+          await vi.waitFor(() => {
+            expect(execute).toHaveBeenCalledTimes(statements);
+          });
+          expect(newestReads()).toHaveLength(0);
+          newest = READ_NOW;
+          release();
+          const page = await reading;
+
+          assertSuccess(page);
+          expect(page.value[0]?.latestRowAt).toBe(READ_NOW);
+          expect(newestReads()).toHaveLength(1);
+        },
+      );
 
       it("still serves the page when it cannot be read", async () => {
         vi.spyOn(databricksPort, "getExperimentTableMetadata").mockImplementation(

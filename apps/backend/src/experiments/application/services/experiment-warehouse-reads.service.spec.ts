@@ -115,7 +115,7 @@ describe("ExperimentWarehouseReadsService", () => {
       .spyOn(databricksPort, "getExperimentTableMetadata")
       .mockResolvedValue(success([{ ...rawData, latestRowAt: "2026-09-22T10:05:00.000Z" }]));
 
-    const result = await reads.latestRowAt(experimentId, "raw_data");
+    const result = await reads.latestRowAt(experimentId, "static", "raw_data");
 
     assertSuccess(result);
     expect(result.value).toBe("2026-09-22T10:05:00.000Z");

@@ -573,7 +573,7 @@ export const zExperimentDataTable = z.object({
     .nullable()
     .optional()
     .describe(
-      "When the table's newest data reached the platform, read alongside this page rather than from the cached table listing. Set on paginated reads; null for an empty table or when it could not be read",
+      "When the table's newest data reached the platform, read after this page rather than taken from the cached table listing, so no row in the page is newer. Set on paginated reads; null for an empty table or when it could not be read",
     ),
 });
 

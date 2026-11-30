@@ -86,6 +86,13 @@ export interface ServingStorePort {
 
   getExperimentTableMetadata(experimentId: string): Promise<Result<ExperimentTableMetadata[]>>;
 
+  /** One table's newest row time as the listing reads it, without the rest of the listing. */
+  getExperimentTableLatestRowAt(
+    experimentId: string,
+    tableType: ExperimentTableType,
+    identifier: string,
+  ): Promise<Result<string | null>>;
+
   /**
    * The experiment's change mark, counting the rows that arrived from `since`, a start an earlier
    * mark gave, or from its next start without one.
