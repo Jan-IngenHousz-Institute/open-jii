@@ -38,6 +38,7 @@ export function DashboardFormAfterCloseSave({
   const sameSession = closeSave.userId === userId && closeSave.sessionId === sessionId;
   const [result, setResult] = useState<{ dashboard?: ExperimentDashboard; error?: unknown }>();
   const [showStatus, setShowStatus] = useState(false);
+  const [hadLiveReadError, setHadLiveReadError] = useState(false);
   const accessQuery = experimentAccessQuery(orpc, userId, experimentId);
   const { data: copyAccess, error: copyAccessError } = useQuery({ ...accessQuery, enabled: false });
   useEffect(() => {
@@ -116,17 +117,22 @@ export function DashboardFormAfterCloseSave({
     );
   }
 
+  if (result?.dashboard && props.error && !hadLiveReadError) {
+    setHadLiveReadError(true);
+  }
+  const initialDashboard = hadLiveReadError ? props.dashboard : result?.dashboard;
+
   return (
     <EntityLayoutShell
       isLoading={!result}
       error={result?.error ?? props.error}
-      hasData={!!result?.dashboard}
+      hasData={!!initialDashboard}
     >
-      {result?.dashboard && (
+      {initialDashboard && (
         <DashboardForm
           {...props}
-          dashboard={props.dashboard ?? result.dashboard}
-          initialDashboard={result.dashboard}
+          dashboard={props.dashboard ?? initialDashboard}
+          initialDashboard={initialDashboard}
         />
       )}
     </EntityLayoutShell>
