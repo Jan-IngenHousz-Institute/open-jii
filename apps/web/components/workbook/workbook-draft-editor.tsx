@@ -126,26 +126,26 @@ export function WorkbookDraftEditor({
   // Adopt a newer server copy: fork pointers live inside `cells`, so a
   // never-reconciling editor silently un-forks cells it overwrites (OJD-1722).
   const localKey = useMemo(() => JSON.stringify(cells), [cells]);
-  const [adoptedCells, setAdoptedCells] = useState<WorkbookCell[] | null>(null);
-  const rebasedCellsRef = useRef<WorkbookCell[] | null>(null);
+  const [adoption, setAdoption] = useState<{ cells: WorkbookCell[] } | null>(null);
+  const rebasedAdoption = useRef<typeof adoption>(null);
+  const { rebase } = autosave;
 
   if (!autosave.isSaving && serverKey !== seenKey) {
     setSeenKey(serverKey);
     // Unsaved work is local diverging from what autosave last persisted, not
     // from the last copy seen: after a save the two legitimately differ.
     if (serverKey !== localKey && localKey === autosave.savedKey) {
-      setAdoptedCells(initialCells);
+      setAdoption({ cells: initialCells });
       setCells(initialCells);
     }
   }
 
-  // Keyed on array identity: a flag would clear before the adopting commit.
+  // A refetch can return the same array for separate adoptions.
   useEffect(() => {
-    if (adoptedCells === null || cells !== adoptedCells) return;
-    if (rebasedCellsRef.current === adoptedCells) return;
-    rebasedCellsRef.current = adoptedCells;
-    autosave.rebase();
-  }, [cells, adoptedCells, autosave]);
+    if (cells !== adoption?.cells || rebasedAdoption.current === adoption) return;
+    rebasedAdoption.current = adoption;
+    rebase();
+  }, [adoption, cells, rebase]);
 
   const handleCellsChange = useCallback((next: WorkbookCell[]) => {
     setCells(next);
