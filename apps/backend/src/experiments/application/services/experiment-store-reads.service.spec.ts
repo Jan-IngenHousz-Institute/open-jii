@@ -447,6 +447,32 @@ describe("ExperimentStoreReadsService", () => {
     expect(build.mock.calls[0][0].orderByIds).toEqual(byId.map(({ thing }) => [thing]));
   });
 
+  it("hands the least or greatest of a whole device the registry's order, and a device's field none", async () => {
+    const owner = await testApp.createTestUser({});
+    const first = await testApp.createIotDevice({ createdBy: owner, thingName: "thing-c" });
+    const second = await testApp.createIotDevice({ createdBy: owner, thingName: "thing-b" });
+    vi.spyOn(store, "getExperimentIds").mockResolvedValue(
+      success(["thing-c", "phone-a", "thing-b"]),
+    );
+    const build = vi.spyOn(store, "buildExperimentQuery");
+    const read = (column: string, fn: "min" | "max") =>
+      reads.buildQuery({ ...page, aggregation: { functions: [{ column, function: fn }] } });
+
+    await read("device", "min");
+    await read("device", "max");
+    await read("device.serial_number", "max");
+
+    const byId = [
+      { thing: "thing-c", id: first.id },
+      { thing: "thing-b", id: second.id },
+    ].sort((a, b) => (a.id < b.id ? -1 : 1));
+    expect(build.mock.calls.map(([params]) => params.orderByIds)).toEqual([
+      byId.map(({ thing }) => [thing]),
+      byId.map(({ thing }) => [thing]),
+      undefined,
+    ]);
+  });
+
   it("looks the devices up only for an aggregation that names one or keeps every row", async () => {
     const ids = vi.spyOn(store, "getExperimentIds").mockResolvedValue(success([]));
     const read = (aggregation: ExperimentQueryParams["aggregation"]) =>

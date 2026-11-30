@@ -1977,6 +1977,36 @@ describe("ServingStoreAdapter against a store", () => {
       },
     );
 
+    // The devices Spark's MIN and MAX give the warehouse's SQL for the same rows, in
+    // test_device_display_queries.py: c1's registry id sorts before blank-phone's.
+    const deviceExtremes: { ids?: number[]; least: string | null; greatest: string | null }[] = [
+      { least: "[null,null]", greatest: '["blank-phone","Probe (blank)"]' },
+      { ids: [1, 9, 11], least: '["c1"," SN1 "]', greatest: '["blank-phone","Probe (blank)"]' },
+      { ids: [2, 3, 5, 10], least: '[null,"Ambit (d2)"]', greatest: '[null,"phone-only"]' },
+      { ids: [100], least: null, greatest: null },
+    ];
+
+    it.each(deviceExtremes)(
+      "picks the least and greatest whole device of rows $ids as Spark does",
+      async ({ ids, least, greatest }) => {
+        const data = await rowsOf({
+          ...read,
+          isChartRead: true,
+          filters: ids === undefined ? undefined : [{ column: "id", operator: "in", value: ids }],
+          aggregation: {
+            functions: [
+              { column: "device", function: "min", alias: "least" },
+              { column: "device", function: "max", alias: "greatest" },
+            ],
+          },
+          orderByIds: [["c1"], ["blank-phone"]],
+          deviceSerials: serials,
+        });
+
+        expect(data.rows).toEqual([[least, greatest]]);
+      },
+    );
+
     it("lists the labels as the device picker pages them", async () => {
       const labels = async (limit: number, offset: number) => {
         const projected = adapter.buildExperimentQuery({

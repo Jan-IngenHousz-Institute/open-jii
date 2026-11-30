@@ -301,7 +301,6 @@ export class StoreAggregation {
       }
       case "min":
       case "max":
-        return { ...this.columnOf(inner, item.column), name };
       case "latest":
       case "earliest":
       case "previous": {

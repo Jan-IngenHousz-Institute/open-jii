@@ -587,6 +587,57 @@ describe("StoreAggregation", () => {
     );
   });
 
+  it("picks the least and greatest device or list by a key that ranks as Spark's MIN and MAX compare", () => {
+    const own = adapter.buildExperimentQuery({
+      ...storeRead("groupedStats"),
+      aggregation: {
+        functions: [
+          { column: "device", function: "min" },
+          { column: "annotations", function: "max" },
+        ],
+      },
+      ordering: undefined,
+      orderByIds: [["reg-1"]],
+    });
+    const fields = adapter.buildExperimentQuery(storeRead("uploadListExtremes"));
+
+    assertSuccess(own);
+    assertSuccess(fields);
+    const key = "tupleElement(`device`, 1)";
+    const label = "tupleElement(`device`, 2)";
+    expect(own.value.sql).toContain(
+      `argMinIf(tuple(toNullable(toJSONString(\`device\`))), tuple(isNotNull(${key}), arrayElement(__order_ranks, indexOf(__order_ids, ${key})), tuple(isNotNull(${label}), ${label})), `,
+    );
+    expect(own.value.sql).toContain(
+      "argMaxIf(tuple(toNullable(toJSONString(`annotations`))), arrayMap(__item_0 -> tuple(tuple(isNotNull(tupleElement(__item_0, 'id')), tupleElement(__item_0, 'id')), ",
+    );
+    expect(fields.value.sql).toContain(
+      "argMinIf(tuple(toNullable(`depths`)), arrayMap(__item_0 -> tuple(isNotNull(__item_0), __item_0), JSONExtract(assumeNotNull(`depths`), 'Array(Nullable(Int64))')), toNullable(`depths`) IS NOT NULL)",
+    );
+    expect(own.value.columns[0]).toMatchObject({
+      name: "device_min",
+      idOf: "device",
+      isPairText: true,
+    });
+  });
+
+  it("refuses the least of a device sent no registry order, and of a list it cannot order as Spark does", () => {
+    const read = (column: string, schema: string) =>
+      adapter.buildExperimentQuery({
+        ...storeRead("groupedStats"),
+        variants: [{ columnName: "macro_output", schema, suffix: "output" }],
+        aggregation: { functions: [{ column, function: "min" }] },
+        ordering: undefined,
+      });
+    const device = read("device", FIXTURE.schema);
+    const objects = read("steps", "OBJECT<steps: ARRAY<OBJECT<at: BIGINT>>>");
+
+    assertFailure(device);
+    assertFailure(objects);
+    expect(device.error.code).toBe("INVALID_QUERY_INPUT");
+    expect(objects.error.code).toBe("INVALID_QUERY_INPUT");
+  });
+
   it("reads from the table only what a chart's groups, functions, sort and shown columns use", () => {
     const counted = adapter.buildExperimentQuery({
       ...storeRead("rawAnswerStats"),
@@ -1255,6 +1306,133 @@ describe("StoreAggregation against a store", () => {
     ]);
   });
 
+  // The warehouse runs Spark's MIN and MAX on the device (expressions/aggregation.ts), a struct
+  // that is never null and opens with the registry id and then the label
+  // (expressions/device-label.ts). Spark compares it field by field, a null below every value.
+  it("returns the least and greatest device as Spark ranks the warehouse's struct", async () => {
+    const experiment = "device-extremes";
+    const row = { ...emptyMacroRow(experiment), timestamp: "2026-09-07 00:00:00" };
+    const old = { client_id: "reg-1", device_id: "d1", device_name: "Old" };
+    const probe = { client_id: "reg-2", device_id: "d9", device_name: "Probe" };
+    const alpha = { client_id: "reg-2", device_id: "d9", device_name: "Alpha" };
+    const ambit = { client_id: "phone-a", device_id: "d2", device_name: "Ambit" };
+    const zed = { client_id: "phone-b", device_id: "d3", device_name: "Zed" };
+    const devices = [
+      { macro_name: "mixed", ...old },
+      { macro_name: "mixed", ...probe },
+      { macro_name: "mixed", ...ambit },
+      { macro_name: "mixed", ...zed },
+      { macro_name: "registered", ...old },
+      { macro_name: "registered", ...probe },
+      { macro_name: "registered", ...alpha },
+      { macro_name: "unregistered", ...ambit },
+      { macro_name: "unregistered", ...zed },
+      // A row no device sent.
+      { macro_name: "unregistered" },
+    ];
+    await admin.insert({
+      table: "macro_results",
+      values: devices.map((device, index) => ({
+        ...row,
+        ...device,
+        id: index + 1,
+        raw_id: index + 1,
+      })),
+      format: "JSONEachRow",
+    });
+    const read = {
+      ...storeRead("groupedStats", experiment),
+      aggregation: {
+        groupBy: [{ column: "macro_name" }],
+        functions: [
+          { column: "device", function: "min" },
+          { column: "device", function: "max" },
+        ],
+      },
+      ordering: { column: "macro_name", direction: "ASC" },
+      deviceSerials: [
+        ["reg-1", "SN1"],
+        ["reg-2", null],
+      ],
+      // reg-2's registry id sorts before reg-1's, the other way round from their client ids.
+      orderByIds: [["reg-2"], ["reg-1"]],
+    } satisfies StoreQueryParams;
+
+    const extremes = await rowsOf(read);
+    const ofNoRows = await rowsOf({
+      ...read,
+      aggregation: { functions: read.aggregation.functions },
+      filters: [{ column: "id", operator: "greater_than", value: 100 }],
+      ordering: undefined,
+    });
+
+    expect(extremes.rows).toEqual([
+      ["mixed", '[null,"Ambit (d2)"]', '["reg-1","SN1"]'],
+      ["registered", '["reg-2","Alpha (d9)"]', '["reg-1","SN1"]'],
+      ["unregistered", "[null,null]", '[null,"Zed (d3)"]'],
+    ]);
+    expect(ofNoRows.rows).toEqual([[null, null]]);
+  });
+
+  // Spark compares two lists item by item and a struct field by field, a null below every value,
+  // and ranks a list below any longer one it opens.
+  it("returns the least and greatest of a table's own list as Spark's MIN and MAX rank lists", async () => {
+    const experiment = "list-extremes";
+    const row = { ...emptyMacroRow(experiment), timestamp: "2026-09-07 00:00:00" };
+    const note = (id: string | null, type: string) => ({ id, type });
+    const lists = [
+      { macro_name: "notes", annotations: [note("a", "comment")] },
+      { macro_name: "notes", annotations: [note("a", "comment"), note("b", "comment")] },
+      { macro_name: "notes", annotations: [note(null, "flag")] },
+      { macro_name: "notes", annotations: [note("a", "flag")] },
+      { macro_name: "one empty", annotations: [] },
+      { macro_name: "one empty", annotations: [note(null, "flag")] },
+    ];
+    await admin.insert({
+      table: "macro_results",
+      values: lists.map((list, index) => ({ ...row, ...list, id: index + 1, raw_id: index + 1 })),
+      format: "JSONEachRow",
+    });
+    const read = {
+      ...storeRead("groupedStats", experiment),
+      aggregation: {
+        groupBy: [{ column: "macro_name" }],
+        functions: [
+          { column: "annotations", function: "min" },
+          { column: "annotations", function: "max" },
+        ],
+      },
+      ordering: { column: "macro_name", direction: "ASC" },
+    } satisfies StoreQueryParams;
+
+    const extremes = await rowsOf(read);
+    const ofNoRows = await rowsOf({
+      ...read,
+      aggregation: { functions: read.aggregation.functions },
+      filters: [{ column: "id", operator: "greater_than", value: 100 }],
+      ordering: undefined,
+    });
+
+    // An upload table holds no annotations, so every row's list is the empty one.
+    const ofUploads = await rowsOf({
+      ...storeRead("uploadAverages"),
+      aggregation: { functions: read.aggregation.functions },
+      ordering: undefined,
+    });
+
+    const zNotes = z.array(z.object({ id: z.string().nullable(), type: z.string() }));
+    const notesOf = (cell: string | null) =>
+      zNotes.parse(JSON.parse(cell ?? "null")).map(({ id, type }) => [id, type]);
+    expect(
+      extremes.rows.map(([group, least, greatest]) => [group, notesOf(least), notesOf(greatest)]),
+    ).toEqual([
+      ["notes", [[null, "flag"]], [["a", "flag"]]],
+      ["one empty", [], [[null, "flag"]]],
+    ]);
+    expect(ofNoRows.rows).toEqual([[null, null]]);
+    expect(ofUploads.rows).toEqual([["[]", "[]"]]);
+  });
+
   it("filters a chart by contributor as a page filters", async () => {
     const row = {
       ...emptyMacroRow("contributors"),
@@ -1376,6 +1554,23 @@ describe("StoreAggregation against a store", () => {
         ['[null,"Ambit (d2)"]', "1"],
         ['["reg-1","SN1"]', "1"],
       ]);
+    });
+
+    it("returns the least and greatest of the second table's devices, skipping rows no row matched", async () => {
+      const data = await rowsOf(
+        joinedRead({
+          aggregation: {
+            functions: [
+              { column: "second__device", function: "min" },
+              { column: "second__device", function: "max" },
+            ],
+          },
+          ordering: undefined,
+          orderByIds: [["reg-1"]],
+        }),
+      );
+
+      expect(data.rows).toEqual([['[null,"Ambit (d2)"]', '["reg-1","SN1"]']]);
     });
   });
 

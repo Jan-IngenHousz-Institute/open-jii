@@ -524,8 +524,18 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       case "min":
       case "max": {
         const isDouble = this.rowTypes.get(agg.column) === "DOUBLE";
+        if (isDouble) {
+          return { sql: this.extremeOfDoubles(agg.function, column), alias };
+        }
+        const rank = this.sparkRankOf(agg.column, column);
+        if (rank === undefined) {
+          return { sql: `${agg.function}(${value})`, alias };
+        }
+        // Picked by its rank, as latest picks by its order, so a group with none gives null.
+        const pick = agg.function === "max" ? "argMaxIf" : "argMinIf";
+        const picked = this.nullableValue(agg.column, column);
         return {
-          sql: isDouble ? this.extremeOfDoubles(agg.function, column) : `${agg.function}(${value})`,
+          sql: `tupleElement(${pick}(tuple(${picked}), ${rank}, ${picked} IS NOT NULL), 1)`,
           alias,
         };
       }
@@ -725,6 +735,64 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     const isDeviceTuple = this.rowIds.get(name) === "device" && !this.rowPairTexts.has(name);
     const isText = isDeviceTuple || this.rowArrays.has(name);
     return isText ? `toNullable(toJSONString(${sql}))` : `toNullable(${sql})`;
+  }
+
+  /**
+   * A whole device or a list as a key the store ranks as Spark's MIN and MAX compare them, or none
+   * for a value the store's own min and max rank alike. A device's struct opens with its registry
+   * id, so it ranks by its place in the order the read sends, an unregistered one first, and then
+   * by its label. A list ranks item by item, a shorter one before any it opens.
+   */
+  private sparkRankOf(name: string, sql: string): string | undefined {
+    const [base, path] = this.structPath(name);
+    const isWholeDevice = this.rowIdOf(name) === "device" && path === undefined;
+    if (isWholeDevice) {
+      if (this.orderIds === undefined) {
+        throw new QueryBuilderInputError(
+          `The least or greatest of '${name}' needs the registry's order`,
+        );
+      }
+      const key = this.rowDevicePart(base, sql, 1);
+      const label = this.rowDevicePart(base, sql, 2);
+      return `tuple(isNotNull(${key}), ${this.orderPlace(key)}, ${this.nullsFirst(label)})`;
+    }
+
+    const type = this.rowTypes.get(name) ?? "";
+    if (!type.startsWith("ARRAY<")) {
+      return undefined;
+    }
+    if (this.rowArrays.has(name)) {
+      return this.listRank(sql, type);
+    }
+    // Any other list is its JSON text, which reads back only as a list of plain values.
+    const element = type.slice("ARRAY<".length, -1);
+    const isPlainValue = element in STORE_SCALARS;
+    if (!isPlainValue) {
+      throw new QueryBuilderInputError(`The store cannot order the lists of '${name}'`);
+    }
+    const items = `JSONExtract(assumeNotNull(${sql}), ${this.escapeValue(`Array(Nullable(${STORE_SCALARS[element]}))`)})`;
+    return this.listRank(items, type);
+  }
+
+  /** Spark ranks a null item or field below every value, a struct field by field. */
+  private listRank(sql: string, type: string, depth = 0): string {
+    if (type.startsWith("ARRAY<")) {
+      const item = `__item_${depth}`;
+      const element = type.slice("ARRAY<".length, -1);
+      return `arrayMap(${item} -> ${this.listRank(item, element, depth + 1)}, ${sql})`;
+    }
+    if (!VariantSchema.isObject(type)) {
+      return this.nullsFirst(sql);
+    }
+    const fields = VariantSchema.topLevelFields(type).map((field) =>
+      this.listRank(`tupleElement(${sql}, ${this.escapeValue(field.name)})`, field.type, depth),
+    );
+    return `tuple(${fields.join(", ")})`;
+  }
+
+  /** The store's own comparison leaves a null out of a tuple's or a list's ranking. */
+  private nullsFirst(sql: string): string {
+    return `tuple(isNotNull(${sql}), ${sql})`;
   }
 
   /**

@@ -528,7 +528,7 @@
     ]
   },
   "uploads": {
-    "schema": "OBJECT<ph: DOUBLE, plot: STRING>",
+    "schema": "OBJECT<depths: ARRAY<BIGINT>, ph: DOUBLE, plot: STRING, tags: ARRAY<STRING>>",
     "rows": [
       {
         "id": 1,
@@ -549,6 +549,60 @@
         "id": 4,
         "uploaded_at": "2026-09-08 11:00:00.000",
         "output": "{\"plot\":\"B2\"}"
+      },
+      {
+        "experiment": "lists",
+        "id": 11,
+        "uploaded_at": "2026-09-08 08:00:00.000",
+        "output": "{\"depths\":[1,10],\"tags\":[\"b\"],\"plot\":\"P1\"}"
+      },
+      {
+        "experiment": "lists",
+        "id": 12,
+        "uploaded_at": "2026-09-08 09:00:00.000",
+        "output": "{\"depths\":[1,9],\"tags\":[\"a\",\"c\"],\"plot\":\"P1\"}"
+      },
+      {
+        "experiment": "lists",
+        "id": 13,
+        "uploaded_at": "2026-09-08 10:00:00.000",
+        "output": "{\"depths\":[1],\"tags\":[\"a\"],\"plot\":\"P1\"}"
+      },
+      {
+        "experiment": "lists",
+        "id": 14,
+        "uploaded_at": "2026-09-08 11:00:00.000",
+        "output": "{\"depths\":[null,5],\"tags\":[null],\"plot\":\"P2\"}"
+      },
+      {
+        "experiment": "lists",
+        "id": 15,
+        "uploaded_at": "2026-09-08 12:00:00.000",
+        "output": "{\"depths\":[-3],\"tags\":[\"B\",\"a\"],\"plot\":\"P2\"}"
+      },
+      {
+        "experiment": "lists",
+        "id": 16,
+        "uploaded_at": "2026-09-08 13:00:00.000",
+        "output": "{\"plot\":\"P2\"}"
+      },
+      {
+        "experiment": "lists",
+        "id": 17,
+        "uploaded_at": "2026-09-08 14:00:00.000",
+        "output": "{\"plot\":\"P3\"}"
+      },
+      {
+        "experiment": "lists",
+        "id": 18,
+        "uploaded_at": "2026-09-08 15:00:00.000",
+        "output": "{\"depths\":[],\"tags\":[],\"plot\":\"P4\"}"
+      },
+      {
+        "experiment": "lists",
+        "id": 19,
+        "uploaded_at": "2026-09-08 16:00:00.000",
+        "output": "{\"depths\":[0],\"tags\":[\"\"],\"plot\":\"P4\"}"
       }
     ]
   },
@@ -1698,6 +1752,39 @@
           {
             "column": "*",
             "function": "count"
+          }
+        ]
+      },
+      "ordering": {
+        "column": "plot",
+        "direction": "ASC"
+      }
+    },
+    "uploadListExtremes": {
+      "table": "upload",
+      "experiment": "lists",
+      "aggregation": {
+        "groupBy": [
+          {
+            "column": "plot"
+          }
+        ],
+        "functions": [
+          {
+            "column": "depths",
+            "function": "min"
+          },
+          {
+            "column": "depths",
+            "function": "max"
+          },
+          {
+            "column": "tags",
+            "function": "min"
+          },
+          {
+            "column": "tags",
+            "function": "max"
           }
         ]
       },

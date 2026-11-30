@@ -118,7 +118,9 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
 
     const sortsByRegistry =
       devices !== undefined &&
-      (this.sortsWholeDevice(params, idColumns) || this.sumsByDevice(params, idColumns));
+      (this.sortsWholeDevice(params, idColumns) ||
+        this.sumsByDevice(params, idColumns) ||
+        this.picksExtremeDevice(params, idColumns));
     const orderResult = sortsByRegistry
       ? success(this.registryOrder(devices))
       : await this.contributorOrder(params, idColumns);
@@ -422,6 +424,18 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     const first = aggregation?.groupBy?.at(0);
     const hasRunningSum = (aggregation?.functions ?? []).some((item) => item.function === "cumsum");
     return hasRunningSum && first !== undefined && idColumns.get(first.column) === "device";
+  }
+
+  /** The least or greatest whole device is the first or last in the registry's order. */
+  private picksExtremeDevice(
+    { aggregation }: ExperimentQueryParams,
+    idColumns: IdColumns,
+  ): boolean {
+    return (aggregation?.functions ?? []).some(
+      (item) =>
+        (item.function === "min" || item.function === "max") &&
+        idColumns.get(item.column) === "device",
+    );
   }
 
   private sortsWholeDevice({ ordering }: ExperimentQueryParams, idColumns: IdColumns): boolean {
