@@ -135,6 +135,38 @@ describe("GetUserProfileUseCase", () => {
       expect(findOrcidId).not.toHaveBeenCalled();
     });
 
+    it("is null for the owner of a deactivated profile, without reading it", async () => {
+      await connectOrcid();
+      await createProfileUseCase.execute(
+        { firstName: "Amara", lastName: "Okafor", activated: false },
+        testUserId,
+      );
+      const findOrcidId = vi.spyOn(testApp.module.get(UserRepository), "findOrcidId");
+
+      const result = await getProfileUseCase.execute(testUserId, testUserId);
+
+      assertSuccess(result);
+      expect(result.value).toMatchObject({ firstName: "Unknown", lastName: "User", orcidId: null });
+      expect(findOrcidId).not.toHaveBeenCalled();
+    });
+
+    it("is returned again once the profile is reactivated", async () => {
+      await connectOrcid();
+      await createProfileUseCase.execute(
+        { firstName: "Amara", lastName: "Okafor", activated: false },
+        testUserId,
+      );
+      await createProfileUseCase.execute(
+        { firstName: "Amara", lastName: "Okafor", activated: true },
+        testUserId,
+      );
+
+      const result = await getProfileUseCase.execute(testUserId, testUserId);
+
+      assertSuccess(result);
+      expect(result.value).toMatchObject({ firstName: "Amara", orcidId });
+    });
+
     it("fails the read when the iD cannot be read", async () => {
       await connectOrcid();
       vi.spyOn(testApp.module.get(UserRepository), "findOrcidId").mockResolvedValueOnce(

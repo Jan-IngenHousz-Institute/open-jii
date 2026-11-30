@@ -507,6 +507,40 @@ describe("UserController", () => {
           .where(eq(accounts.userId, testUserId));
         expect(rows).toEqual([]);
       });
+
+      it("reads null for the owner of a deactivated profile, and the iD again once reactivated", async () => {
+        await createProfile(testUserId, { activated: false });
+        await connectOrcid(testUserId);
+
+        expect(await readProfile(testUserId, testUserId)).toMatchObject({
+          firstName: "Unknown",
+          lastName: "User",
+          bio: null,
+          orcidId: null,
+        });
+
+        await createProfile(testUserId, { activated: true });
+
+        expect(await readProfile(testUserId, testUserId)).toMatchObject({
+          firstName: "Amara",
+          orcidId,
+        });
+      });
+
+      it("reads the owner's iD when the owner asks with the id upper-cased", async () => {
+        await createProfile(testUserId);
+        await connectOrcid(testUserId);
+
+        expect((await readProfile(testUserId.toUpperCase(), testUserId)).orcidId).toBe(orcidId);
+      });
+
+      it("reads null for another person who asks with the id upper-cased", async () => {
+        await createProfile(testUserId);
+        await connectOrcid(testUserId);
+        const viewerId = await testApp.createTestUser({});
+
+        expect((await readProfile(testUserId.toUpperCase(), viewerId)).orcidId).toBeNull();
+      });
     });
 
     it("should return 404 if user profile does not exist", async () => {

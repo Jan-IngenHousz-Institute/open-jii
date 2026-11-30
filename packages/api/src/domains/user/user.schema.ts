@@ -61,7 +61,7 @@ export const zUserProfileResponse = zUserProfile.omit({ userId: true, email: tru
     .string()
     .nullable()
     .describe(
-      "iD of the connected ORCID account; null when none is connected or when the profile is not the caller's own",
+      "iD of the connected ORCID account; null when none is connected, when the profile is deactivated, or when it is not the caller's own",
     ),
 });
 

@@ -31,9 +31,10 @@ export class GetUserProfileUseCase {
         return failure(AppError.notFound(`User profile with ID ${id} not found`));
       }
 
-      // The route answers for any id, so only the owner gets their iD.
-      const orcidIdResult =
-        viewerId === id ? await this.userRepository.findOrcidId(id) : success(null);
+      // The route answers for any id, so only the owner of an active profile gets their iD.
+      const showOrcidId =
+        viewerId.toLowerCase() === id.toLowerCase() && userProfile.activated === true;
+      const orcidIdResult = showOrcidId ? await this.userRepository.findOrcidId(id) : success(null);
 
       return orcidIdResult.chain((orcidId: string | null) => {
         this.logger.debug({

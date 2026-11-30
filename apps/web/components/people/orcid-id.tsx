@@ -1,9 +1,12 @@
 "use client";
 
+import { env } from "~/env";
+
 import { useTranslation } from "@repo/i18n";
 
 export function orcidRecordUrl(orcidId: string) {
-  return `https://orcid.org/${orcidId}`;
+  const base = env.NEXT_PUBLIC_ORCID_URL;
+  return `${base.endsWith("/") ? base.slice(0, -1) : base}/${orcidId}`;
 }
 
 /** ORCID's iD icon as ORCID publishes it, with fixed fills so it reads the same in both themes. */
@@ -12,8 +15,7 @@ export function OrcidIdIcon({ size = 24, title }: { size?: number; title?: strin
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 72 72"
-      width={size}
-      height={size}
+      style={{ width: size, height: size }}
       className="shrink-0"
       {...(title ? { role: "img", "aria-label": title } : { "aria-hidden": true })}
     >
