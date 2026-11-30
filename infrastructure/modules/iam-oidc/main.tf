@@ -1274,6 +1274,7 @@ resource "aws_iam_role_policy" "plan_role_reads" {
           "logs:GetQueryResults",
           "logs:StartLiveTail",
           "logs:StartQuery",
+          "logs:StopQuery",
           "rds:DownloadCompleteDBLogFile",
           "rds:DownloadDBLogFilePortion",
           "s3:GetObjectVersion",
