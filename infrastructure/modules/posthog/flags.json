@@ -73,6 +73,17 @@
             }
           ],
           "rollout_percentage": 100
+        },
+        {
+          "properties": [
+            {
+              "key": "environment",
+              "type": "person",
+              "value": "dev",
+              "operator": "exact"
+            }
+          ],
+          "rollout_percentage": 100
         }
       ]
     }
