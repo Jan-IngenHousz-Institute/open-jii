@@ -19,7 +19,7 @@ from openjii.centrum.constants import (
     SILVER_TABLE_DEFAULT,
 )
 from openjii.metrics.constants import SENSOR_PARAMETER_ALLOWLIST
-from openjii.metrics.sensor_readings import sensor_readings
+from openjii.metrics.sensor_readings import readings_in, sensor_samples
 from openjii.timezones import usable_timezone
 from openjii.variant_schema import custom_metadata_schemas, merged_variant_schema
 
@@ -196,9 +196,9 @@ class StoreTable:
         raise NotImplementedError
 
     def reloaded_rows(self, rows: DataFrame, read: Callable[[str], DataFrame]) -> DataFrame:
-        """The rows a reload sends of the source's ``rows``, where ``read`` reads another table beside
-        the source."""
-        return rows
+        """The rows a reload sends of the source's ``rows``, its newest copies, where ``read`` reads
+        another table beside the source."""
+        return self.newest_copies(rows)
 
     def newest_copies(self, rows: DataFrame) -> DataFrame:
         """The source's newest copy of each store key in ``rows``, the one the store keeps. The
@@ -217,10 +217,23 @@ class StoreTable:
         # The source's own columns, which a change feed's rows and a snapshot's share, written in UTC.
         fields = F.struct(*[name for name in rows.columns if not name.startswith("_")])
         lowest_hash = F.xxhash64(F.to_json(fields, JSON_OPTIONS))
-        newest = Window.partitionBy(*self.key()).orderBy(
-            *newest_commit, processed_last, *first_client, lowest_hash
+
+        # The hash writes out every field, so only the copies that tie with the newest get one, and
+        # the windows share one sort on the key's columns rather than each sorting again.
+        keys = {f"_key{position}": column for position, column in enumerate(self.key())}
+        newest = Window.partitionBy(*keys).orderBy(*newest_commit, processed_last, *first_client)
+        tied = newest.rangeBetween(Window.currentRow, Window.currentRow)
+        return (
+            rows.withColumns(keys)
+            .withColumns({"_rank": F.rank().over(newest), "_ties": F.count(F.lit(1)).over(tied)})
+            .filter(F.col("_rank") == 1)
+            .withColumn("_hash", F.when(F.col("_ties") > 1, lowest_hash))
+            .withColumn("_lowest", F.min("_hash").over(tied))
+            .filter(F.col("_hash").eqNullSafe(F.col("_lowest")))
+            .withColumn("_copy", F.row_number().over(newest))
+            .filter(F.col("_copy") == 1)
+            .drop(*keys, "_rank", "_ties", "_hash", "_lowest", "_copy")
         )
-        return rows.withColumn("_copy", F.row_number().over(newest)).filter(F.col("_copy") == 1).drop("_copy")
 
 
 class Measurements(StoreTable):
@@ -286,20 +299,25 @@ class Measurements(StoreTable):
         the one the store would keep. A later batch can still bring a copy that replaces it."""
         if not reloaded:
             changes = self.newest_copies(changes.filter(F.col("_change_type").isin(*_KEPT_CHANGES)))
-        return super().lines(changes, reloaded)
+        # Spark works the payload out again in every reading that reads it, so its text and samples
+        # are columns of their own, made once for the payload field and all the readings.
+        with_payload = changes.withColumn("_data", F.to_json("data")).withColumn(
+            "_samples", sensor_samples("_data")
+        )
+        return super().lines(with_payload, reloaded)
 
     def reloaded_rows(self, rows: DataFrame, read: Callable[[str], DataFrame]) -> DataFrame:
-        """Gold's rows with the firmware and battery silver holds where gold has none: gold only
-        filled both on rows it wrote after it began carrying them, while silver has them on nearly all.
-        Both come from one silver row of the same capture and client, the one silver processed last,
-        and of rows with one processing time the one whose fields hash lowest: silver keeps a capture
-        it was sent twice twice, and two captures can share an id."""
+        """Gold's newest copies with the firmware and battery silver holds where gold has none: gold
+        only filled both on rows it wrote after it began carrying them, while silver has them on nearly
+        all. Both come from one silver row of the same capture and client, the one silver processed
+        last, and of rows with one processing time the one whose fields hash lowest: silver keeps a
+        capture it was sent twice twice, and two captures can share an id."""
         capture = F.struct(*self.key(), or_empty("client_id")).alias("_capture")
         lowest_hash = F.xxhash64(F.to_json(F.struct("_silver_version", "_silver_battery"), JSON_OPTIONS))
         processed_last = Window.partitionBy("_capture").orderBy(
             F.col("processed_timestamp").desc_nulls_last(), lowest_hash
         )
-        gold = rows.withColumn("_capture", capture)
+        gold = self.newest_copies(rows).withColumn("_capture", capture)
         silver = (
             read(SILVER_TABLE_DEFAULT)
             .select(
@@ -308,7 +326,9 @@ class Measurements(StoreTable):
                 F.col("device_battery").alias("_silver_battery"),
                 "processed_timestamp",
             )
-            .join(gold.select("_capture").distinct(), "_capture", "left_semi")
+            # Every copy's capture, which the newest copies' are among, read from its key columns
+            # alone; the newest copies' own would choose them again, reading every payload.
+            .join(rows.select(capture).distinct(), "_capture", "left_semi")
             .withColumn("_copy", F.row_number().over(processed_last))
             .filter(F.col("_copy") == 1)
             .drop("_copy", "processed_timestamp")
@@ -361,7 +381,7 @@ class Measurements(StoreTable):
             "macro_context",
             "latitude",
             "longitude",
-            F.to_json("data").alias("data"),
+            F.col("_data").alias("data"),
             F.to_json("output_data").alias("output_data"),
             "processed_timestamp",
             "arrival_timestamp",
@@ -369,9 +389,7 @@ class Measurements(StoreTable):
         ]
 
     def readings(self) -> list[Column]:
-        return [
-            sensor_readings("to_json(data)", name).alias(column) for column, name in SENSOR_READINGS.items()
-        ]
+        return [readings_in("_samples", name).alias(column) for column, name in SENSOR_READINGS.items()]
 
 
 class MacroResults(StoreTable):
