@@ -89,6 +89,12 @@ export interface DatabricksJobSummary {
   };
 }
 
+/** `jobs/get`; a service principal's `run_as_user_name` is its application id. */
+export interface DatabricksJobResponse {
+  job_id: number;
+  run_as_user_name?: string;
+}
+
 export interface DatabricksJobsListResponse {
   /** Absent when no job matches. */
   jobs?: DatabricksJobSummary[];

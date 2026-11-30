@@ -108,10 +108,15 @@ describe("DatabricksAdapter", () => {
         .get(`${DatabricksJobsService.JOBS_ENDPOINT}/list`)
         .query({
           name: process.env.DATABRICKS_DATA_UPLOAD_JOB_NAME,
-          limit: "2",
+          limit: "25",
           expand_tasks: "false",
         })
         .reply(200, { jobs: [{ job_id: 4242, settings: { name: "Data-Upload-Job-TEST" } }] });
+
+      nock(databricksHost)
+        .get(`${DatabricksJobsService.JOBS_ENDPOINT}/get`)
+        .query({ job_id: "4242" })
+        .reply(200, { job_id: 4242, run_as_user_name: process.env.DATABRICKS_CLIENT_ID });
 
       nock(databricksHost)
         .post(
@@ -154,7 +159,7 @@ describe("DatabricksAdapter", () => {
 
       nock(databricksHost)
         .get(`${DatabricksJobsService.JOBS_ENDPOINT}/list`)
-        .query({ name: "Data-Upload-Job-MISSING", limit: "2", expand_tasks: "false" })
+        .query({ name: "Data-Upload-Job-MISSING", limit: "25", expand_tasks: "false" })
         .reply(200, {});
 
       const runNow = nock(databricksHost)
@@ -853,10 +858,15 @@ describe("DatabricksAdapter", () => {
         .get(`${DatabricksJobsService.JOBS_ENDPOINT}/list`)
         .query({
           name: process.env.DATABRICKS_DATA_EXPORT_JOB_NAME,
-          limit: "2",
+          limit: "25",
           expand_tasks: "false",
         })
         .reply(200, { jobs: [{ job_id: 4343, settings: { name: "Data-Export-Job-TEST" } }] });
+
+      nock(databricksHost)
+        .get(`${DatabricksJobsService.JOBS_ENDPOINT}/get`)
+        .query({ job_id: "4343" })
+        .reply(200, { job_id: 4343, run_as_user_name: process.env.DATABRICKS_CLIENT_ID });
 
       nock(databricksHost)
         .post(
@@ -904,10 +914,15 @@ describe("DatabricksAdapter", () => {
         .get(`${DatabricksJobsService.JOBS_ENDPOINT}/list`)
         .query({
           name: process.env.DATABRICKS_DATA_EXPORT_JOB_NAME,
-          limit: "2",
+          limit: "25",
           expand_tasks: "false",
         })
         .reply(200, { jobs: [{ job_id: 4343, settings: { name: "Data-Export-Job-TEST" } }] });
+
+      nock(databricksHost)
+        .get(`${DatabricksJobsService.JOBS_ENDPOINT}/get`)
+        .query({ job_id: "4343" })
+        .reply(200, { job_id: 4343, run_as_user_name: process.env.DATABRICKS_CLIENT_ID });
 
       nock(databricksHost)
         .post(`${DatabricksJobsService.JOBS_ENDPOINT}/run-now`)
@@ -932,7 +947,7 @@ describe("DatabricksAdapter", () => {
 
       nock(databricksHost)
         .get(`${DatabricksJobsService.JOBS_ENDPOINT}/list`)
-        .query({ name: "Data-Export-Job-MISSING", limit: "2", expand_tasks: "false" })
+        .query({ name: "Data-Export-Job-MISSING", limit: "25", expand_tasks: "false" })
         .reply(200, {});
 
       const runNow = nock(databricksHost)
