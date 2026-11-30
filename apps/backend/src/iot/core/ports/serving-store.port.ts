@@ -1,4 +1,4 @@
-import type { Result } from "../../../common/utils/fp-utils";
+import type { AppError, Result } from "../../../common/utils/fp-utils";
 import type { DeviceReads } from "./device-reads.port";
 
 export const IOT_SERVING_STORE_PORT = Symbol("IOT_SERVING_STORE_PORT");
@@ -13,4 +13,10 @@ export interface ServingStorePort extends DeviceReads {
    * feed began, so until then a device's sessions and uptime read empty, without an error.
    */
   hasDeviceEventsLoaded(): Promise<Result<boolean>>;
+
+  /**
+   * Whether a failure is one the store's read returned. A request also reads Postgres, whose
+   * failure the warehouse could not answer either.
+   */
+  isStoreFailure(error: AppError): boolean;
 }

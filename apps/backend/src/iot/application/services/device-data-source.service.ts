@@ -17,8 +17,9 @@ import type { ServingStorePort } from "../../core/ports/serving-store.port";
 export class DeviceDataSourceService {
   private readonly logger = new Logger(DeviceDataSourceService.name);
 
-  // A hanging store makes a read wait out the client's timeout. After a failed read, requests go
-  // to the warehouse for this long without asking the store, so the wait is paid once per task.
+  // A hanging store makes each read wait out the client's timeout. After a failed read, requests
+  // go to the warehouse for this long without asking the store. Those already on the store, and
+  // the first after each pause, still wait.
   private static readonly STORE_PAUSE_MS = 10_000;
   private storePausedUntil = 0;
 
@@ -57,9 +58,9 @@ export class DeviceDataSourceService {
   }
 
   /**
-   * Runs one request's reads on its source. When the store fails them, the whole request is read
+   * Runs one request's reads on its source. When the store fails one, the whole request is read
    * again from the warehouse, so a page's figures never mix the two: the store counts a capture
-   * once even when it arrived twice.
+   * once even when it arrived twice. Any other failure in the request is returned as it is.
    */
   async readFrom<T>(
     source: DeviceDataSource,
@@ -67,6 +68,11 @@ export class DeviceDataSourceService {
   ): Promise<Result<T>> {
     const result = await read(source);
     if (source === "warehouse" || result.isSuccess()) {
+      return result;
+    }
+
+    const hasStoreFailed = this.servingStore.isStoreFailure(result.error);
+    if (!hasStoreFailed) {
       return result;
     }
 

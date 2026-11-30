@@ -41,6 +41,15 @@ export class ServingStoreClientService implements OnModuleDestroy {
 
   private static readonly FORMAT = "JSONCompactEachRow";
 
+  /** Every code a failed read carries, by which a caller tells the store's failure from another's. */
+  private static readonly FAILURE_CODES: readonly string[] = [
+    "STORE_NOT_CONFIGURED",
+    "STORE_TIMEOUT",
+    "STORE_MEMORY_LIMIT",
+    ErrorCodes.PAGE_TOO_LARGE,
+    ErrorCodes.SERVING_STORE_QUERY_FAILED,
+  ];
+
   private readonly client: ClickHouseClient | null;
 
   constructor(configService: ServingStoreConfigService) {
@@ -85,6 +94,10 @@ export class ServingStoreClientService implements OnModuleDestroy {
 
   isConfigured(): boolean {
     return this.client !== null;
+  }
+
+  isStoreFailure(error: AppError): boolean {
+    return ServingStoreClientService.FAILURE_CODES.includes(error.code);
   }
 
   /** The store counts the format clause the client appends to a statement against its limit. */

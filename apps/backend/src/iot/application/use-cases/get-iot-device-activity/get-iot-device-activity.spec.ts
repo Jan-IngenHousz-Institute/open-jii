@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
+import { ErrorCodes } from "../../../../common/utils/error-codes";
 import {
   AppError,
   assertFailure,
@@ -8,6 +9,7 @@ import {
   failure,
   success,
 } from "../../../../common/utils/fp-utils";
+import { ExperimentRepository } from "../../../../experiments/core/repositories/experiment.repository";
 import { TestHarness } from "../../../../test/test-harness";
 import type { DeviceReads } from "../../../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
@@ -159,7 +161,9 @@ describe("GetIotDeviceActivityUseCase", () => {
       vi.spyOn(servingStore, "getDeviceLastActivity").mockResolvedValue(
         success({ lastDataAt: "2026-08-12T09:00:00.000Z" }),
       );
-      vi.spyOn(servingStore, read).mockResolvedValue(failure(AppError.timeout("store timed out")));
+      vi.spyOn(servingStore, read).mockResolvedValue(
+        failure(AppError.timeout("store timed out", "STORE_TIMEOUT")),
+      );
       const warehouse = vi
         .spyOn(databricksAdapter, "getDeviceLastActivity")
         .mockResolvedValue(success({ lastDataAt: "2026-08-13T09:00:00.000Z" }));
@@ -175,10 +179,24 @@ describe("GetIotDeviceActivityUseCase", () => {
     },
   );
 
+  it("leaves the warehouse unread when the failure on the store's path is Postgres's", async () => {
+    const device = await testApp.createIotDevice({ createdBy: userId });
+    vi.spyOn(testApp.module.get(ExperimentRepository), "findReadableIds").mockResolvedValue(
+      failure(AppError.internal("Database operation failed", "REPOSITORY_ERROR")),
+    );
+    const warehouse = vi.spyOn(databricksAdapter, "getDeviceExperimentIds");
+
+    const result = await useCase.execute(device.id, userId, "store");
+
+    assertSuccess(result);
+    expect(result.value).toEqual({ lastDataAt: null, pipelineUnavailable: true });
+    expect(warehouse).not.toHaveBeenCalled();
+  });
+
   it("marks the lookup unavailable when the store and the warehouse both fail", async () => {
     const device = await testApp.createIotDevice({ createdBy: userId });
     vi.spyOn(servingStore, "getDeviceLastActivity").mockResolvedValue(
-      failure(AppError.internal("store down")),
+      failure(AppError.internal("store down", ErrorCodes.SERVING_STORE_QUERY_FAILED)),
     );
     vi.spyOn(databricksAdapter, "getDeviceLastActivity").mockResolvedValue(
       failure(AppError.internal("warehouse down")),

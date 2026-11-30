@@ -94,6 +94,10 @@ export class ServingStoreAdapter
     return this.client.isConfigured();
   }
 
+  isStoreFailure(error: AppError): boolean {
+    return this.client.isStoreFailure(error);
+  }
+
   hasDeviceEventsLoaded(): Promise<Result<boolean>> {
     const cached = this.deviceEventsCheck;
     if (cached !== null && cached.expiresAt > Date.now()) {

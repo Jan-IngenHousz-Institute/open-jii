@@ -20,6 +20,7 @@ import { AwsAdapter } from "../../common/modules/aws/aws.adapter";
 import { DatabricksAdapter } from "../../common/modules/databricks/databricks.adapter";
 import { DatabricksSqlService } from "../../common/modules/databricks/services/sql/sql.service";
 import { ServingStoreClientService } from "../../common/modules/serving-store/services/client/client.service";
+import { ErrorCodes } from "../../common/utils/error-codes";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
 import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import { TestHarness } from "../../test/test-harness";
@@ -902,7 +903,9 @@ describe("IotDeviceController", () => {
       async ({ route, query }) => {
         const device = await testApp.createIotDevice({ createdBy: userId });
         readFromStore();
-        failStoreReads(AppError.timeout("The store did not finish the read within 30 s"));
+        failStoreReads(
+          AppError.timeout("The store did not finish the read within 30 s", "STORE_TIMEOUT"),
+        );
 
         const response: SuperTestResponse<{ pipelineUnavailable?: boolean }> = await testApp
           .get(testApp.resolveOrpcPath(route, { deviceId: device.id }))
@@ -921,7 +924,9 @@ describe("IotDeviceController", () => {
       async ({ route, query }) => {
         const device = await testApp.createIotDevice({ createdBy: userId });
         readFromStore();
-        const failedAt = failStoreReads(AppError.internal("store down"));
+        const failedAt = failStoreReads(
+          AppError.internal("store down", ErrorCodes.SERVING_STORE_QUERY_FAILED),
+        );
         const path = testApp.resolveOrpcPath(route, { deviceId: device.id });
         await testApp.get(path).withAuth(userId).query(query).expect(StatusCodes.OK);
         storeQuery.mockClear();

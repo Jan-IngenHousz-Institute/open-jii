@@ -1,3 +1,5 @@
+import { Logger } from "@nestjs/common";
+
 import { FEATURE_FLAGS } from "@repo/analytics";
 
 import { ServingStoreClientService } from "../../../common/modules/serving-store/services/client/client.service";
@@ -129,12 +131,12 @@ describe("DeviceDataSourceService", () => {
     let task: DeviceDataSourceService;
     let asked: DeviceDataSource[];
 
+    const STORE_TIMEOUT = AppError.timeout("store timed out", "STORE_TIMEOUT");
+
     const storeDown = (source: DeviceDataSource): Promise<Result<string>> => {
       asked.push(source);
       const isStore = source === "store";
-      return Promise.resolve(
-        isStore ? failure(AppError.timeout("store timed out")) : success("the warehouse's answer"),
-      );
+      return Promise.resolve(isStore ? failure(STORE_TIMEOUT) : success("the warehouse's answer"));
     };
 
     beforeEach(() => {
@@ -151,6 +153,24 @@ describe("DeviceDataSourceService", () => {
 
       expect(result).toEqual(success("the warehouse's answer"));
       expect(asked).toEqual(["store", "warehouse"]);
+    });
+
+    it("fail as they are when the failure is not the store's, without a pause or a warning", async () => {
+      const warning = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      const read = (source: DeviceDataSource): Promise<Result<string>> => {
+        asked.push(source);
+        return Promise.resolve(
+          failure(AppError.internal("Database operation failed", "REPOSITORY_ERROR")),
+        );
+      };
+
+      const result = await task.readFrom("store", read);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("REPOSITORY_ERROR");
+      expect(asked).toEqual(["store"]);
+      expect(await task.sourceFor(user)).toBe("store");
+      expect(warning).not.toHaveBeenCalled();
     });
 
     it("are read once when the store answers", async () => {

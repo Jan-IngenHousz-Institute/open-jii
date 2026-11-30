@@ -203,7 +203,7 @@ describe("GetDeviceMonitoringUseCase", () => {
     vi.spyOn(servingStore, "getDeviceLifecycleEvents").mockResolvedValue(success([]));
     vi.spyOn(servingStore, "getDeviceThroughput").mockResolvedValue(success(storeThroughput));
     vi.spyOn(servingStore, "getDeviceBatterySeries").mockResolvedValue(
-      failure(AppError.timeout("store timed out")),
+      failure(AppError.timeout("store timed out", "STORE_TIMEOUT")),
     );
     vi.spyOn(servingStore, "getDevicePayloadBreakdown").mockResolvedValue(success([]));
     vi.spyOn(servingStore, "getDeviceMacroBreakdown").mockResolvedValue(success([]));

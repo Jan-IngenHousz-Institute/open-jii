@@ -4,7 +4,7 @@ import { createServer } from "http";
 import type { Server, ServerResponse } from "http";
 
 import { PAGE_TOO_LARGE_MESSAGE } from "../../../../../experiments/core/models/experiment-data.model";
-import { assertFailure, assertSuccess } from "../../../../utils/fp-utils";
+import { AppError, assertFailure, assertSuccess } from "../../../../utils/fp-utils";
 import { ServingStoreConfigService } from "../config/config.service";
 import { ServingStoreClientService } from "./client.service";
 
@@ -85,6 +85,17 @@ describe("ServingStoreClientService", () => {
     expect(unconfigured.isConfigured()).toBe(false);
     assertFailure(result);
     expect(result.error.code).toBe("STORE_NOT_CONFIGURED");
+    expect(unconfigured.isStoreFailure(result.error)).toBe(true);
+  });
+
+  it("does not take another source's failure for its own", () => {
+    const failures = [
+      AppError.internal("Database operation failed", "REPOSITORY_ERROR"),
+      AppError.timeout("The warehouse did not finish within 50s", "WAREHOUSE_TIMEOUT"),
+      AppError.notFound("IotDevice not found"),
+    ];
+
+    expect(failures.map((error) => client.isStoreFailure(error))).toEqual([false, false, false]);
   });
 
   it("returns the rows", async () => {
@@ -192,6 +203,7 @@ describe("ServingStoreClientService", () => {
 
     assertFailure(result);
     expect(result.error.code).toBe("PAGE_TOO_LARGE");
+    expect(client.isStoreFailure(result.error)).toBe(true);
     expect(result.error.message).toBe(PAGE_TOO_LARGE_MESSAGE);
     expect(result.error.statusCode).toBe(400);
   });
@@ -206,6 +218,7 @@ describe("ServingStoreClientService", () => {
 
     assertFailure(result);
     expect(result.error.code).toBe("SERVING_STORE_QUERY_FAILED");
+    expect(client.isStoreFailure(result.error)).toBe(true);
     expect(result.error.statusCode).toBe(500);
     expect(result.error.message).not.toContain("a-value-in-the-read");
   });
@@ -220,6 +233,7 @@ describe("ServingStoreClientService", () => {
 
     assertFailure(result);
     expect(result.error.code).toBe("STORE_TIMEOUT");
+    expect(client.isStoreFailure(result.error)).toBe(true);
   });
 
   it("names a read the store refused for its memory", async () => {
@@ -232,5 +246,6 @@ describe("ServingStoreClientService", () => {
 
     assertFailure(result);
     expect(result.error.code).toBe("STORE_MEMORY_LIMIT");
+    expect(client.isStoreFailure(result.error)).toBe(true);
   });
 });
