@@ -61,7 +61,8 @@ jobs:
               packages/database/scripts/reset-store.ts \
               packages/database/test-store/ \
               packages/database/src/clickhouse/migrate.ts \
-              apps/data/tests/fixtures/ | grep -q .; then
+              apps/data/tests/fixtures/ \
+              apps/data/src/views/ | grep -q .; then
             TEST_APPS=$(echo "$TEST_APPS" | jq -c '. + ["backend", "data"] | unique')
             echo "Serving store changes detected, so the backend and data are tested"
           fi
