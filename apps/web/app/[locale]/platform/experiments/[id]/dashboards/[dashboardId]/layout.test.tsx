@@ -1,4 +1,3 @@
-import { useDashboardMode } from "@/components/experiment-dashboards/dashboard-mode-context";
 import { createExperimentAccess, createExperimentDashboard } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
@@ -9,30 +8,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { contract } from "@repo/api/contract";
 
 import DashboardLayout from "./layout";
-
-vi.mock("@/components/experiment-dashboards/dashboard-layout-content", () => ({
-  DashboardLayoutContent: ({
-    experimentId,
-    dashboard,
-    children,
-  }: {
-    experimentId: string;
-    dashboard: { id: string };
-    children: ReactNode;
-  }) => {
-    const { mode } = useDashboardMode();
-    return (
-      <div
-        data-testid="form-shell"
-        data-experiment={experimentId}
-        data-dashboard={dashboard.id}
-        data-mode={mode}
-      >
-        {children}
-      </div>
-    );
-  },
-}));
 
 const dashboardId = "dash-1";
 const experimentId = "exp-1";
@@ -49,6 +24,9 @@ describe("DashboardLayout", () => {
         isAdmin: true,
       }),
     });
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+    server.mount(contract.experiments.getExperimentTables, { body: [] });
+    server.mount(contract.experiments.watchExperimentTables, { status: 404 });
     vi.mocked(useParams).mockReturnValue({ id: experimentId, dashboardId });
     vi.mocked(useSearchParams).mockReturnValue(
       new URLSearchParams() as ReturnType<typeof useSearchParams>,
@@ -78,12 +56,12 @@ describe("DashboardLayout", () => {
       body: createExperimentDashboard({ id: dashboardId, name: "Crop yield board" }),
     });
     renderLayout();
-    await waitFor(() => {
-      expect(screen.getByTestId("form-shell")).toBeInTheDocument();
-    });
-    expect(screen.getByTestId("form-shell")).toHaveAttribute("data-experiment", experimentId);
-    expect(screen.getByTestId("form-shell")).toHaveAttribute("data-dashboard", dashboardId);
-    expect(screen.getByTestId("form-shell")).toHaveAttribute("data-mode", "view");
+    expect(await screen.findByText("Crop yield board")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "ui.actions.edit" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ui.actions.back" })).toHaveAttribute(
+      "href",
+      `/en-US/platform/experiments/${experimentId}/dashboards`,
+    );
     expect(screen.getByTestId("child")).toBeInTheDocument();
   });
 
@@ -95,9 +73,7 @@ describe("DashboardLayout", () => {
       new URLSearchParams("edit=1") as ReturnType<typeof useSearchParams>,
     );
     renderLayout();
-    await waitFor(() => {
-      expect(screen.getByTestId("form-shell")).toHaveAttribute("data-mode", "edit");
-    });
+    expect(await screen.findByRole("button", { name: "ui.actions.done" })).toBeInTheDocument();
   });
 
   it("falls back to view mode when ?edit is any other value", async () => {
@@ -108,9 +84,7 @@ describe("DashboardLayout", () => {
       new URLSearchParams("edit=true") as ReturnType<typeof useSearchParams>,
     );
     renderLayout();
-    await waitFor(() => {
-      expect(screen.getByTestId("form-shell")).toHaveAttribute("data-mode", "view");
-    });
+    expect(await screen.findByRole("button", { name: "ui.actions.edit" })).toBeInTheDocument();
   });
 
   it("renders an error display for non-404 errors", async () => {
