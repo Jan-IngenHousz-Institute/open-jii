@@ -59,7 +59,12 @@ fields @timestamp, operation, deviceId
 ```
 
 A device page whose store read fails or times out is read again from the warehouse, so its viewer
-sees a slow page, not an error. Each such request logs once:
+sees a slow page, not an error, as long as both waits fit the 60 seconds CloudFront and the load
+balancer give a request. A store that hangs takes up to 35 of them before the read fails, and the
+warehouse may take 50 for a statement, so after a hang a warehouse read that needs more than about
+25 seconds, such as one that first starts a stopped warehouse, ends in a 504 instead. Only a
+failure of the store's own read is read again; a Postgres failure in the same request is returned
+as it is. Each request read again logs once:
 
 ```text
 fields @timestamp, errorCode
