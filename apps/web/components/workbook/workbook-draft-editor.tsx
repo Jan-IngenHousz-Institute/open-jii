@@ -3,8 +3,11 @@
 import { useReportAutosaveStatus } from "@/components/shared/autosave/autosave-status-context";
 import { WorkbookEditor } from "@/components/workbook/workbook-editor";
 import { useAutosave } from "@/hooks/useAutosave";
+import { workbookQuery } from "@/hooks/workbook/useWorkbook/workbook-query";
 import { useWorkbookExecution } from "@/hooks/workbook/useWorkbookExecution/useWorkbookExecution";
 import { useWorkbookUpdate } from "@/hooks/workbook/useWorkbookUpdate/useWorkbookUpdate";
+import { orpc } from "@/lib/orpc";
+import { matchQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { parseApiError } from "~/util/apiError";
 
@@ -40,8 +43,9 @@ export function WorkbookDraftEditor({
   onSaved,
 }: WorkbookDraftEditorProps) {
   const { t } = useTranslation(["workbook", "common"]);
+  const queryClient = useQueryClient();
   const serverKey = useMemo(() => JSON.stringify(initialCells), [initialCells]);
-  const [seenKey, setSeenKey] = useState(serverKey);
+  const [seenKey, setSeenKey] = useState<string | null>(serverKey);
   const latestServerKey = useRef(serverKey);
   useLayoutEffect(() => {
     latestServerKey.current = serverKey;
@@ -54,6 +58,25 @@ export function WorkbookDraftEditor({
       onSaved?.(workbook);
     },
   });
+
+  useEffect(() => {
+    const { queryKey } = workbookQuery(orpc, id);
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (
+        event.type !== "updated" ||
+        event.action.type !== "success" ||
+        event.action.manual ||
+        !matchQuery({ queryKey, exact: true }, event.query)
+      ) {
+        return;
+      }
+      const workbook = queryClient.getQueryData(queryKey);
+      if (!workbook) return;
+      // A fresh detail read can reuse the same cell array as an earlier read.
+      const confirmedKey = JSON.stringify(workbook.cells);
+      setSeenKey((seen) => (seen === confirmedKey ? null : seen));
+    });
+  }, [id, queryClient]);
 
   const [cells, setCells] = useState<WorkbookCell[]>(initialCells);
 
