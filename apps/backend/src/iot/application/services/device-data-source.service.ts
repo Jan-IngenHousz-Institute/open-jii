@@ -1,8 +1,9 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import type { FlagUser } from "@repo/analytics";
 
+import type { Result } from "../../../common/utils/fp-utils";
 import type { DeviceDataSource } from "../../core/models/device-data.model";
 import { ANALYTICS_PORT } from "../../core/ports/analytics.port";
 import type { AnalyticsPort } from "../../core/ports/analytics.port";
@@ -14,6 +15,13 @@ import type { ServingStorePort } from "../../core/ports/serving-store.port";
 
 @Injectable()
 export class DeviceDataSourceService {
+  private readonly logger = new Logger(DeviceDataSourceService.name);
+
+  // A hanging store makes a read wait out the client's timeout. After a failed read, requests go
+  // to the warehouse for this long without asking the store, so the wait is paid once per task.
+  private static readonly STORE_PAUSE_MS = 10_000;
+  private storePausedUntil = 0;
+
   constructor(
     @Inject(ANALYTICS_PORT) private readonly analyticsPort: AnalyticsPort,
     @Inject(IOT_SERVING_STORE_PORT) private readonly servingStore: ServingStorePort,
@@ -22,12 +30,19 @@ export class DeviceDataSourceService {
 
   /**
    * The store once its flag is on and a reload has written its device events, except where there is
-   * no store, such as DR. A store that cannot say leaves the pages on the warehouse.
+   * no store, such as DR. A store that cannot say, or that has just failed a read, leaves the pages
+   * on the warehouse.
    */
   async sourceFor(user: FlagUser): Promise<DeviceDataSource> {
     if (!this.servingStore.isConfigured()) {
       return "warehouse";
     }
+
+    const isStorePaused = Date.now() < this.storePausedUntil;
+    if (isStorePaused) {
+      return "warehouse";
+    }
+
     const isStoreRead = await this.analyticsPort.isFeatureFlagEnabled(
       FEATURE_FLAGS.STORE_EXPERIMENT_READS,
       user,
@@ -39,6 +54,30 @@ export class DeviceDataSourceService {
     const loaded = await this.servingStore.hasDeviceEventsLoaded();
     const isStoreReady = loaded.isSuccess() && loaded.value;
     return isStoreReady ? "store" : "warehouse";
+  }
+
+  /**
+   * Runs one request's reads on its source. When the store fails them, the whole request is read
+   * again from the warehouse, so a page's figures never mix the two: the store counts a capture
+   * once even when it arrived twice.
+   */
+  async readFrom<T>(
+    source: DeviceDataSource,
+    read: (source: DeviceDataSource) => Promise<Result<T>>,
+  ): Promise<Result<T>> {
+    const result = await read(source);
+    if (source === "warehouse" || result.isSuccess()) {
+      return result;
+    }
+
+    this.logger.warn({
+      msg: "Store read failed; answering the device page from the warehouse",
+      operation: "readFrom",
+      errorCode: result.error.code,
+    });
+    this.storePausedUntil = Date.now() + DeviceDataSourceService.STORE_PAUSE_MS;
+
+    return read("warehouse");
   }
 
   readsFor(source: DeviceDataSource): DeviceReads {

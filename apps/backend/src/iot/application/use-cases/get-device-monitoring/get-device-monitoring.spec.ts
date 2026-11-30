@@ -194,6 +194,43 @@ describe("GetDeviceMonitoringUseCase", () => {
     expect(result.error.statusCode).toBe(404);
   });
 
+  it("reads every section again from the warehouse when the store fails one", async () => {
+    const device = await testApp.createIotDevice({ createdBy: userId });
+    const experimentId = faker.string.uuid();
+    const storeThroughput = [{ bucketStart: "2026-08-13T01:00:00.000Z", experimentId, count: 11 }];
+    const warehouseThroughput = [{ ...storeThroughput[0], count: 12 }];
+    vi.spyOn(servingStore, "getDeviceExperimentIds").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getDeviceLifecycleEvents").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getDeviceThroughput").mockResolvedValue(success(storeThroughput));
+    vi.spyOn(servingStore, "getDeviceBatterySeries").mockResolvedValue(
+      failure(AppError.timeout("store timed out")),
+    );
+    vi.spyOn(servingStore, "getDevicePayloadBreakdown").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getDeviceMacroBreakdown").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getDeviceFirmwareHistory").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getDeviceRecentMeasurements").mockResolvedValue(success([]));
+    const warehouseReads = [
+      vi.spyOn(databricksAdapter, "getDeviceExperimentIds"),
+      vi.spyOn(databricksAdapter, "getDeviceLifecycleEvents"),
+      vi
+        .spyOn(databricksAdapter, "getDeviceThroughput")
+        .mockResolvedValue(success(warehouseThroughput)),
+      vi.spyOn(databricksAdapter, "getDeviceBatterySeries"),
+      vi.spyOn(databricksAdapter, "getDevicePayloadBreakdown"),
+      vi.spyOn(databricksAdapter, "getDeviceMacroBreakdown"),
+      vi.spyOn(databricksAdapter, "getDeviceFirmwareHistory"),
+      vi.spyOn(databricksAdapter, "getDeviceRecentMeasurements"),
+    ];
+
+    const result = await useCase.execute(device.id, FROM, TO, "hour", userId, "store");
+
+    assertSuccess(result);
+    expect(result.value.throughput).toEqual(warehouseThroughput);
+    for (const read of warehouseReads) {
+      expect(read).toHaveBeenCalledOnce();
+    }
+  });
+
   it("reads every section from the store, not the warehouse, when the source is the store", async () => {
     const device = await testApp.createIotDevice({ createdBy: userId });
     const experimentId = faker.string.uuid();

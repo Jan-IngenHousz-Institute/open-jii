@@ -64,6 +64,7 @@ describe("IotDeviceController", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     testApp.afterEach();
   });
@@ -853,6 +854,16 @@ describe("IotDeviceController", () => {
       analyticsAdapter.setFlag(FEATURE_FLAGS.STORE_EXPERIMENT_READS, true);
     }
 
+    // A failed read pauses the store for the app this file shares. Each spec that fails one takes
+    // its own minute of a clock in the past, so the pause has lapsed for every spec after it.
+    let pastMinute = 0;
+    function failStoreReads(error: AppError) {
+      const now = Date.UTC(2026, 7, 14, 0, pastMinute++);
+      vi.useFakeTimers({ now, toFake: ["Date"] });
+      storeQuery.mockResolvedValue(failure(error));
+      return now;
+    }
+
     it.each(devicePageReads)(
       "reads a device's $name from the store, with no warehouse round trip, once the store flag is on",
       async ({ route, query }) => {
@@ -883,6 +894,46 @@ describe("IotDeviceController", () => {
 
         expect(warehouseQuery).toHaveBeenCalled();
         expect(storeQuery).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(devicePageReads)(
+      "answers a device's $name from the warehouse when the store's read times out",
+      async ({ route, query }) => {
+        const device = await testApp.createIotDevice({ createdBy: userId });
+        readFromStore();
+        failStoreReads(AppError.timeout("The store did not finish the read within 30 s"));
+
+        const response: SuperTestResponse<{ pipelineUnavailable?: boolean }> = await testApp
+          .get(testApp.resolveOrpcPath(route, { deviceId: device.id }))
+          .withAuth(userId)
+          .query(query)
+          .expect(StatusCodes.OK);
+
+        expect(storeQuery).toHaveBeenCalled();
+        expect(warehouseQuery).toHaveBeenCalled();
+        expect(response.body.pipelineUnavailable).not.toBe(true);
+      },
+    );
+
+    it.each(devicePageReads)(
+      "answers the next request for a device's $name without asking the store that just failed",
+      async ({ route, query }) => {
+        const device = await testApp.createIotDevice({ createdBy: userId });
+        readFromStore();
+        const failedAt = failStoreReads(AppError.internal("store down"));
+        const path = testApp.resolveOrpcPath(route, { deviceId: device.id });
+        await testApp.get(path).withAuth(userId).query(query).expect(StatusCodes.OK);
+        storeQuery.mockClear();
+
+        vi.setSystemTime(failedAt + 9_000);
+        await testApp.get(path).withAuth(userId).query(query).expect(StatusCodes.OK);
+        const askedWhilePaused = storeQuery.mock.calls.length;
+        vi.setSystemTime(failedAt + 11_000);
+        await testApp.get(path).withAuth(userId).query(query).expect(StatusCodes.OK);
+
+        expect(askedWhilePaused).toBe(0);
+        expect(storeQuery).toHaveBeenCalled();
       },
     );
 

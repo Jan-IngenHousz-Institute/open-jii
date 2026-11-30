@@ -2,8 +2,10 @@ import { FEATURE_FLAGS } from "@repo/analytics";
 
 import { ServingStoreClientService } from "../../../common/modules/serving-store/services/client/client.service";
 import { ServingStoreAdapter } from "../../../common/modules/serving-store/serving-store.adapter";
-import { AppError, failure, success } from "../../../common/utils/fp-utils";
+import { AppError, assertFailure, failure, success } from "../../../common/utils/fp-utils";
+import type { Result } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
+import type { DeviceDataSource } from "../../core/models/device-data.model";
 import { ANALYTICS_PORT } from "../../core/ports/analytics.port";
 import type { AnalyticsPort } from "../../core/ports/analytics.port";
 import { IOT_DATABRICKS_PORT } from "../../core/ports/databricks.port";
@@ -121,6 +123,83 @@ describe("DeviceDataSourceService", () => {
       "warehouse",
       "store",
     ]);
+  });
+
+  describe("a request's reads", () => {
+    let task: DeviceDataSourceService;
+    let asked: DeviceDataSource[];
+
+    const storeDown = (source: DeviceDataSource): Promise<Result<string>> => {
+      asked.push(source);
+      const isStore = source === "store";
+      return Promise.resolve(
+        isStore ? failure(AppError.timeout("store timed out")) : success("the warehouse's answer"),
+      );
+    };
+
+    beforeEach(() => {
+      // A task of its own: a failed read pauses the store for the task that saw it.
+      task = new DeviceDataSourceService(analyticsPort, servingStore, databricksPort);
+      asked = [];
+      vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
+      vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
+      vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(true);
+    });
+
+    it("are read again from the warehouse when the store fails them", async () => {
+      const result = await task.readFrom("store", storeDown);
+
+      expect(result).toEqual(success("the warehouse's answer"));
+      expect(asked).toEqual(["store", "warehouse"]);
+    });
+
+    it("are read once when the store answers", async () => {
+      const read = (source: DeviceDataSource): Promise<Result<string>> => {
+        asked.push(source);
+        return Promise.resolve(success(`the ${source}'s answer`));
+      };
+
+      const result = await task.readFrom("store", read);
+
+      expect(result).toEqual(success("the store's answer"));
+      expect(asked).toEqual(["store"]);
+      expect(await task.sourceFor(user)).toBe("store");
+    });
+
+    it("fail as the warehouse fails them, without a second read", async () => {
+      const read = (source: DeviceDataSource): Promise<Result<string>> => {
+        asked.push(source);
+        return Promise.resolve(failure(AppError.internal("warehouse down")));
+      };
+
+      const result = await task.readFrom("warehouse", read);
+
+      assertFailure(result);
+      expect(result.error.message).toBe("warehouse down");
+      expect(asked).toEqual(["warehouse"]);
+    });
+
+    it("skip the store for ten seconds after it fails them", async () => {
+      vi.useFakeTimers({ now: new Date("2026-10-21T12:00:00Z"), toFake: ["Date"] });
+      const before = await task.sourceFor(user);
+
+      await task.readFrom("store", storeDown);
+      vi.setSystemTime(new Date("2026-10-21T12:00:09Z"));
+      const paused = await task.sourceFor(user);
+      vi.setSystemTime(new Date("2026-10-21T12:00:11Z"));
+      const afterIt = await task.sourceFor(user);
+
+      expect([before, paused, afterIt]).toEqual(["store", "warehouse", "store"]);
+    });
+
+    it("keep the store when it is the warehouse that fails", async () => {
+      const read = (): Promise<Result<string>> =>
+        Promise.resolve(failure(AppError.internal("warehouse down")));
+
+      await task.readFrom("warehouse", read);
+
+      expect(await task.sourceFor(user)).toBe("store");
+    });
   });
 
   it("hands out each source's reads", () => {
