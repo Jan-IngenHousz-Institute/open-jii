@@ -100,7 +100,7 @@ export function WorkbookDraftEditor({
     setSeenKey(serverKey);
     // Unsaved work is local diverging from what autosave last persisted, not
     // from the last copy seen: after a save the two legitimately differ.
-    if (serverKey !== localKey && localKey === autosave.savedKey) {
+    if (!autosave.isSaving && serverKey !== localKey && localKey === autosave.savedKey) {
       setAdoptedCells(initialCells);
       setCells(initialCells);
     }
