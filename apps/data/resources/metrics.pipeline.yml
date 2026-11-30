@@ -13,6 +13,8 @@ resources:
 
       permissions:
         - level: IS_OWNER
+          service_principal_name: ${var.owner_principal}
+        - level: CAN_RUN
           service_principal_name: ${var.node_principal}
 
       environment:
