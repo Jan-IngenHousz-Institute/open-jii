@@ -1239,17 +1239,15 @@ resource "aws_iam_role_policy" "plan_role_reads" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      # Refreshing a secret version reads its value, which ReadOnlyAccess leaves out.
+      # A plan reads configuration, never data: of the objects, only the two roots' current state.
+      # The saved release plans in the same bucket stay out of reach.
       {
-        Effect   = "Allow"
-        Action   = ["secretsmanager:GetSecretValue"]
-        Resource = "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:openjii-*"
-      },
-      # A plan reads configuration, never data.
-      {
-        Effect      = "Deny"
-        Action      = ["s3:GetObject", "s3:GetObjectVersion"]
-        NotResource = ["arn:aws:s3:::open-jii-terraform-state-${var.environment}/*"]
+        Effect = "Deny"
+        Action = ["s3:GetObject"]
+        NotResource = [
+          "arn:aws:s3:::open-jii-terraform-state-${var.environment}/terraform.tfstate",
+          "arn:aws:s3:::open-jii-terraform-state-${var.environment}/foundation/terraform.tfstate",
+        ]
       },
       # The state backend reads its checksum from the lock table.
       {
@@ -1258,6 +1256,7 @@ resource "aws_iam_role_policy" "plan_role_reads" {
           "dynamodb:BatchGetItem",
           "dynamodb:GetItem",
           "dynamodb:GetRecords",
+          "dynamodb:PartiQLSelect",
           "dynamodb:Query",
           "dynamodb:Scan",
         ]
@@ -1273,6 +1272,7 @@ resource "aws_iam_role_policy" "plan_role_reads" {
           "logs:GetLogEvents",
           "logs:StartLiveTail",
           "logs:StartQuery",
+          "s3:GetObjectVersion",
           "sqs:ReceiveMessage",
         ]
         Resource = "*"
