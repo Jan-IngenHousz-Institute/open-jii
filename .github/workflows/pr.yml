@@ -105,10 +105,12 @@ jobs:
         shell: bash
         run: |
           BASE_SHA=${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+          # This workflow is in both lists because it runs the plans, so a change to how they run gets one.
           if git diff --name-only "$BASE_SHA" HEAD -- \
               infrastructure/ \
               .opentofu-version \
               .github/workflows/tofu.yml \
+              .github/workflows/pr.yml \
               .github/actions/tofu/ | grep -q .; then
             echo "has_infrastructure_changes=true" >> $GITHUB_OUTPUT
             echo "✅ Infrastructure changes detected"
@@ -125,6 +127,7 @@ jobs:
               infrastructure/modules/iam-oidc/ \
               .opentofu-version \
               .github/workflows/foundation.yml \
+              .github/workflows/pr.yml \
               .github/actions/tofu/ | grep -q .; then
             echo "has_foundation_changes=true" >> $GITHUB_OUTPUT
             echo "✅ Foundation changes detected"
