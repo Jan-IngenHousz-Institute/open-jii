@@ -338,6 +338,8 @@ module "databricks_secrets" {
     DATABRICKS_HOST                 = var.databricks_host
     DATABRICKS_CLIENT_ID            = var.databricks_service_principal_client_id
     DATABRICKS_CLIENT_SECRET        = var.databricks_service_principal_client_secret
+    DATABRICKS_DATA_UPLOAD_JOB_ID   = var.databricks_data_upload_job_id
+    DATABRICKS_DATA_EXPORT_JOB_ID   = var.databricks_data_export_job_id
     DATABRICKS_DATA_UPLOAD_JOB_NAME = "Data-Upload-Job-PROD"
     DATABRICKS_DATA_EXPORT_JOB_NAME = "Data-Export-Job-PROD"
     DATABRICKS_WAREHOUSE_ID         = var.backend_databricks_warehouse_id
