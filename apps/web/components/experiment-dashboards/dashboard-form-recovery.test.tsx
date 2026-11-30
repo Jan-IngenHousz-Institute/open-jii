@@ -5,6 +5,7 @@ import {
 import {
   createExperimentAccess,
   createExperimentDashboard,
+  createRichTextWidget,
   createSession,
   createUseSessionResult,
 } from "@/test/factories";
@@ -19,6 +20,7 @@ import {
   screen,
   waitFor,
 } from "@/test/test-utils";
+import { CancelledError } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -39,6 +41,12 @@ afterEach(() => {
   vi.mocked(useSession).mockReturnValue(createUseSessionResult());
   vi.mocked(authClient.getSession).mockResolvedValue({ data: null, error: null });
 });
+
+function switchSession() {
+  const incoming = createSession({ user: { id: "user-2" }, session: { id: "session-2" } });
+  vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: incoming }));
+  vi.mocked(authClient.getSession).mockResolvedValue({ data: incoming, error: null });
+}
 
 function setupDashboard() {
   const experimentId = crypto.randomUUID();
@@ -131,7 +139,8 @@ it("restores the latest saved title after a later dashboard read fails and recov
     await screen.findByRole("heading", { name: "errors.error" });
     expect(screen.queryByText("Dashboard canvas")).toBeNull();
 
-    server.mount(contract.experiments.getExperimentDashboard, { body: editor.getStored });
+    const recovered = { ...editor.getStored(), widgets: [createRichTextWidget()] };
+    server.mount(contract.experiments.getExperimentDashboard, { body: recovered });
     await act(() => editor.refetch());
     expect(await screen.findByText("Dashboard canvas")).toBeInTheDocument();
     expect(screen.getByText("Second saved title")).toBeInTheDocument();
@@ -144,6 +153,7 @@ it("restores the latest saved title after a later dashboard read fails and recov
       expect(secondPatch.body).toMatchObject({
         name: "Second saved title",
         description: "New description",
+        widgets: recovered.widgets,
       }),
     );
   } finally {
@@ -208,3 +218,52 @@ it.each(["error", "success"] as const)(
     }
   },
 );
+
+it("discards the pending dashboard edit when the session changes", async () => {
+  const editor = setupDashboard();
+  const patch = server.mount(contract.experiments.updateExperimentDashboard, {
+    body: editor.persist,
+  });
+  await editor.rename("Original title", "Draft from the outgoing session");
+  switchSession();
+  editor.reopen();
+
+  const pending = editor.pendingClose();
+  assertExists(pending);
+  await expect(pending.dashboard).rejects.toThrow(CancelledError);
+  expect(await screen.findByText("Original title")).toBeInTheDocument();
+  expect(patch.callCount).toBe(0);
+});
+
+it("discards a close reload response when the session changes during the read", async () => {
+  const editor = setupDashboard();
+  const save = Promise.withResolvers<void>();
+  const reload = Promise.withResolvers<void>();
+  const patch = server.mount(contract.experiments.updateExperimentDashboard, {
+    body: editor.persist,
+    unblock: save.promise,
+  });
+
+  try {
+    await editor.rename("Original title", "Saved on close");
+    editor.leave();
+    await waitFor(() => expect(patch.called).toBe(true));
+    const pending = editor.pendingClose();
+    assertExists(pending);
+    const incoming = { ...editor.getStored(), name: "Dashboard for the incoming session" };
+    const detail = server.mount(contract.experiments.getExperimentDashboard, {
+      body: incoming,
+      unblock: reload.promise,
+    });
+    act(() => save.resolve());
+    await waitFor(() => expect(detail.called).toBe(true));
+
+    switchSession();
+    reload.resolve();
+    await expect(pending.dashboard).rejects.toThrow(CancelledError);
+    expect(editor.queryClient.getQueryData(editor.queryKey)).not.toEqual(incoming);
+  } finally {
+    save.resolve();
+    reload.resolve();
+  }
+});

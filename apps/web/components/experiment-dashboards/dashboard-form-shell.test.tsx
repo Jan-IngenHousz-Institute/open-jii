@@ -556,30 +556,6 @@ describe("DashboardFormShell reopen while saving", () => {
     },
   );
 
-  it("discards the pending dashboard edit when the session changes", async () => {
-    const editor = setupDashboardReopen();
-    const patch = server.mount(contract.experiments.updateExperimentDashboard, {
-      body: editor.persist,
-    });
-    const incomingSession = createSession({
-      user: { id: "user-2" },
-      session: { id: "session-2" },
-    });
-
-    await waitFor(() => expect(screen.getByTestId("probe-mode")).toHaveTextContent("edit"));
-    const name = await screen.findByRole("textbox", { name: "Dashboard name" });
-    fireEvent.change(name, { target: { value: "Draft from the outgoing session" } });
-    vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: incomingSession }));
-    vi.mocked(authClient.getSession).mockResolvedValue({ data: incomingSession, error: null });
-    editor.reopen();
-
-    await waitFor(() => expect(editor.queryClient.isMutating()).toBe(0));
-    const reopenedName = await screen.findByRole("textbox", { name: "Dashboard name" });
-    expect(reopenedName).toHaveValue(editor.getStored().name);
-    expect(reopenedName).not.toHaveValue("Draft from the outgoing session");
-    expect(patch.callCount).toBe(0);
-  });
-
   it.each(["sign-out", "account switch"] as const)(
     "keeps a failed copy private after %s",
     async (transition) => {
@@ -634,53 +610,6 @@ describe("DashboardFormShell reopen while saving", () => {
       }
     },
   );
-
-  it("discards a close reload response when the session changes during the read", async () => {
-    const editor = setupDashboardReopen();
-    const save = Promise.withResolvers<void>();
-    const reload = Promise.withResolvers<void>();
-    const patch = server.mount(contract.experiments.updateExperimentDashboard, {
-      body: editor.persist,
-      unblock: save.promise,
-    });
-
-    try {
-      await waitFor(() => expect(screen.getByTestId("probe-mode")).toHaveTextContent("edit"));
-      const name = await screen.findByRole("textbox", { name: "Dashboard name" });
-      fireEvent.change(name, { target: { value: "Renamed on close" } });
-      editor.leave();
-      await waitFor(() => expect(patch.called).toBe(true));
-      const dashboard = editor.getStored();
-      const pending = getPendingDashboardCloseSave(editor.experimentId, dashboard.id);
-      assertExists(pending);
-      const detail = server.mount(contract.experiments.getExperimentDashboard, {
-        body: { ...dashboard, name: "Dashboard for the incoming session" },
-        unblock: reload.promise,
-      });
-      act(() => save.resolve());
-      await waitFor(() => expect(detail.called).toBe(true));
-
-      const { queryKey } = experimentDashboardQuery(
-        dashboard.id,
-        editor.experimentId,
-        dashboardSession.user.id,
-      );
-      const incomingSession = createSession({
-        user: { id: "user-2" },
-        session: { id: "session-2" },
-      });
-      vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: incomingSession }));
-      vi.mocked(authClient.getSession).mockResolvedValue({ data: incomingSession, error: null });
-      reload.resolve();
-      await expect(pending.dashboard).rejects.toThrow(CancelledError);
-      expect(editor.queryClient.getQueryData(queryKey)).not.toEqual(
-        expect.objectContaining({ name: "Dashboard for the incoming session" }),
-      );
-    } finally {
-      save.resolve();
-      reload.resolve();
-    }
-  });
 
   it("offers the chart copy after its save fails on close and the dashboard reopens", async () => {
     const editor = setupDashboardReopen();
@@ -902,42 +831,6 @@ describe("DashboardFormShell reopen while saving", () => {
       );
     } finally {
       onlineManager.setOnline(true);
-      closeSave.resolve();
-    }
-  });
-
-  it("shows a later dashboard read error after reopening the editor", async () => {
-    const editor = setupDashboardReopen();
-    const closeSave = Promise.withResolvers<void>();
-    const patch = server.mount(contract.experiments.updateExperimentDashboard, {
-      body: editor.persist,
-      unblock: closeSave.promise,
-    });
-
-    try {
-      await waitFor(() => expect(screen.getByTestId("probe-mode")).toHaveTextContent("edit"));
-      const name = await screen.findByRole("textbox", { name: "Dashboard name" });
-      fireEvent.change(name, { target: { value: "Renamed on close" } });
-      editor.leave();
-      await waitFor(() => expect(patch.called).toBe(true));
-      editor.reopen();
-      await screen.findByText("common.loading");
-      act(() => closeSave.resolve());
-      expect(await screen.findByRole("textbox", { name: "Dashboard name" })).toHaveValue(
-        "Renamed on close",
-      );
-
-      server.mount(contract.experiments.getExperimentDashboard, { status: 503 });
-      const query = experimentDashboardQuery(
-        editor.getStored().id,
-        editor.experimentId,
-        dashboardSession.user.id,
-      );
-      await act(() => editor.queryClient.refetchQueries({ queryKey: query.queryKey }));
-
-      expect(await screen.findByRole("heading", { name: "errors.error" })).toBeInTheDocument();
-      expect(screen.queryByRole("textbox", { name: "Dashboard name" })).toBeNull();
-    } finally {
       closeSave.resolve();
     }
   });
