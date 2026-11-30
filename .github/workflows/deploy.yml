@@ -156,7 +156,7 @@ jobs:
           fi
 
           # The foundation root and the modules it is built from.
-          if echo "$CHANGED" | grep -qE '^infrastructure/(foundation/|modules/(iam-oidc|s3|dynamodb)/)'; then
+          if echo "$CHANGED" | grep -qE '^infrastructure/(foundation/|modules/(iam-oidc|s3|dynamodb|databricks/account-workspace|databricks/service_principal)/)'; then
             echo "foundation_changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "foundation_changed=false" >> "$GITHUB_OUTPUT"
