@@ -606,7 +606,7 @@ describe("StoreAggregation", () => {
     const key = "tupleElement(`device`, 1)";
     const label = "tupleElement(`device`, 2)";
     expect(own.value.sql).toContain(
-      `argMinIf(tuple(toNullable(toJSONString(\`device\`))), tuple(isNotNull(${key}), arrayElement(__order_ranks, indexOf(__order_ids, ${key})), tuple(isNotNull(${label}), ${label})), `,
+      `argMinIf(tuple(toNullable(toJSONString(\`device\`))), tuple(isNotNull(${key}), transform(${key}, __order_ids, __order_ranks, 0), tuple(isNotNull(${label}), ${label})), `,
     );
     expect(own.value.sql).toContain(
       "argMaxIf(tuple(toNullable(toJSONString(`annotations`))), arrayMap(__item_0 -> tuple(tuple(isNotNull(tupleElement(__item_0, 'id')), tupleElement(__item_0, 'id')), ",

@@ -754,7 +754,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       }
       const key = this.rowDevicePart(base, sql, 1);
       const label = this.rowDevicePart(base, sql, 2);
-      return `tuple(isNotNull(${key}), ${this.orderPlace(key)}, ${this.nullsFirst(label)})`;
+      return `tuple(isNotNull(${key}), ${this.rowOrderPlace(key)}, ${this.nullsFirst(label)})`;
     }
 
     const type = this.rowTypes.get(name) ?? "";
@@ -1427,6 +1427,12 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   /** The place of the group holding an id in the order, which ids that tie share. */
   private orderPlace(idSql: string): string {
     return `arrayElement(${ORDER_RANKS}, indexOf(${ORDER_IDS}, ${idSql}))`;
+  }
+
+  /** The same place by a hash lookup, for a key every row reads: a scan of the list per row costs
+   *  as much as the rest of a read. */
+  private rowOrderPlace(idSql: string): string {
+    return `transform(${idSql}, ${ORDER_IDS}, ${ORDER_RANKS}, 0)`;
   }
 
   /** The warehouse's keys for text that holds a number, in the store's functions. */
