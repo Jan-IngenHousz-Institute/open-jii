@@ -838,6 +838,42 @@ describe("DashboardFormShell reopen while saving", () => {
     }
   });
 
+  it("shows a later dashboard read error after reopening the editor", async () => {
+    const editor = setupDashboardReopen();
+    const closeSave = Promise.withResolvers<void>();
+    const patch = server.mount(contract.experiments.updateExperimentDashboard, {
+      body: editor.persist,
+      unblock: closeSave.promise,
+    });
+
+    try {
+      await waitFor(() => expect(screen.getByTestId("probe-mode")).toHaveTextContent("edit"));
+      const name = await screen.findByRole("textbox", { name: "Dashboard name" });
+      fireEvent.change(name, { target: { value: "Renamed on close" } });
+      editor.leave();
+      await waitFor(() => expect(patch.called).toBe(true));
+      editor.reopen();
+      await screen.findByText("common.loading");
+      act(() => closeSave.resolve());
+      expect(await screen.findByRole("textbox", { name: "Dashboard name" })).toHaveValue(
+        "Renamed on close",
+      );
+
+      server.mount(contract.experiments.getExperimentDashboard, { status: 503 });
+      const query = experimentDashboardQuery(
+        editor.getStored().id,
+        editor.experimentId,
+        dashboardSession.user.id,
+      );
+      await act(() => editor.queryClient.refetchQueries({ queryKey: query.queryKey }));
+
+      expect(await screen.findByRole("heading", { name: "errors.error" })).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Dashboard name" })).toBeNull();
+    } finally {
+      closeSave.resolve();
+    }
+  });
+
   it("opens the editor after a successful detail read follows a failed close reload", async () => {
     const editor = setupDashboardReopen();
     const closeSave = Promise.withResolvers<void>();

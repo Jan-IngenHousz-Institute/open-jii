@@ -115,7 +115,11 @@ export function DashboardFormAfterCloseSave({
   }
 
   return (
-    <EntityLayoutShell isLoading={!result} error={result?.error} hasData={!!result?.dashboard}>
+    <EntityLayoutShell
+      isLoading={!result}
+      error={result?.error ?? props.error}
+      hasData={!!result?.dashboard}
+    >
       {result?.dashboard && (
         <DashboardForm
           {...props}
