@@ -58,6 +58,16 @@ fields @timestamp, operation, deviceId
 | limit 20
 ```
 
+A device page whose store read fails or times out is read again from the warehouse, so its viewer
+sees a slow page, not an error. Each such request logs once:
+
+```text
+fields @timestamp, errorCode
+| filter msg = "Store read failed; answering the device page from the warehouse"
+| sort @timestamp desc
+| limit 20
+```
+
 ## Likely causes, most common first
 
 - **A page sorted by a contributor's or a device's name on a large experiment.** The store ranks

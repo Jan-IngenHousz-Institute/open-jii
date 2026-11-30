@@ -235,7 +235,10 @@ then on, and none before.
    reload passing, and not before, since a reload that runs or fails records nothing. A task whose
    check fails keeps its pages on the warehouse and asks again 10 seconds later. Once both have
    passed, targeted users' pages stay on the store: they read it during a later reload, which
-   inserts before it deletes, and a later reload that fails leaves them there.
+   inserts before it deletes, and a later reload that fails leaves them there. A store read that
+   fails or times out does not fail the page: the backend reads that request again from the
+   warehouse, and the task reads device pages from the warehouse for the next 10 seconds without
+   asking the store.
 
 ## After a full or large reload
 
