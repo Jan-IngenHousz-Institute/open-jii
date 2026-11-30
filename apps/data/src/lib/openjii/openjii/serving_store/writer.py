@@ -247,15 +247,18 @@ class StoreWriter:
                 }
             )
 
-        # Only the lines reach Python: pandas cannot hold the store's earliest and latest times.
+        # Only the lines reach Python: pandas cannot hold the store's earliest and latest times. A sort
+        # evaluates an expression it sorts by on every comparison, reading the line again each time,
+        # so the month and experiment are columns first.
         partitioned = (
             lines.repartition(WRITE_PARTITIONS, F.xxhash64("line"))
-            .sortWithinPartitions(
-                F.date_trunc("month", "partition_time"),
-                F.get_json_object("line", "$.experiment_id"),
-                "partition_time",
-                "line",
+            .withColumns(
+                {
+                    "_month": F.date_trunc("month", "partition_time"),
+                    "_experiment": F.get_json_object("line", "$.experiment_id"),
+                }
             )
+            .sortWithinPartitions("_month", "_experiment", "partition_time", "line")
             .select("line")
         )
         [(inserted, rejected, unfinished)] = (
