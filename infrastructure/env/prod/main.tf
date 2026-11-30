@@ -411,7 +411,8 @@ module "github_cicd_service_principal" {
 
 # The bundle deploys as the CI principal with the node principal as run-as, which needs the
 # Service Principal User role. The rule set is authoritative, so it also keeps OpenTofu's own
-# roles: manager for the node principal's secret, user for the run-as it sets on jobs.
+# roles: manager, which it holds as the node principal's creator, and user for the run-as it
+# sets on jobs.
 resource "databricks_access_control_rule_set" "node_service_principal" {
   provider = databricks.mws
   name     = "accounts/${var.databricks_account_id}/servicePrincipals/${module.node_service_principal.service_principal_application_id}/ruleSets/default"
@@ -954,7 +955,7 @@ module "centrum_pipeline" {
   permissions = [
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_RUN"
     },
     {
       principal_application_id = module.github_cicd_service_principal.service_principal_application_id
@@ -1034,7 +1035,7 @@ module "macro_execution_pipeline" {
   permissions = [
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_RUN"
     },
     {
       principal_application_id = module.github_cicd_service_principal.service_principal_application_id
@@ -1097,7 +1098,7 @@ module "metrics_pipeline" {
   permissions = [
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_RUN"
     },
     {
       principal_application_id = module.github_cicd_service_principal.service_principal_application_id
@@ -1156,7 +1157,7 @@ module "metrics_pipeline_scheduler" {
   permissions = [
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = module.github_cicd_service_principal.service_principal_application_id
@@ -1252,7 +1253,7 @@ module "metrics_heartbeat_export" {
   permissions = [
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = module.github_cicd_service_principal.service_principal_application_id
@@ -1392,7 +1393,7 @@ module "centrum_backup_job" {
   permissions = [
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = module.github_cicd_service_principal.service_principal_application_id
@@ -1483,7 +1484,7 @@ module "data_upload_job" {
   permissions = [
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = module.github_cicd_service_principal.service_principal_application_id
@@ -2126,7 +2127,7 @@ module "data_export_job" {
   permissions = [
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = module.github_cicd_service_principal.service_principal_application_id
@@ -2213,7 +2214,7 @@ module "project_transfer_job" {
   permissions = [
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = module.github_cicd_service_principal.service_principal_application_id
@@ -2415,7 +2416,7 @@ module "serving_store_reload_job" {
   permissions = [
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
-      permission_level         = "IS_OWNER"
+      permission_level         = "CAN_MANAGE_RUN"
     },
     {
       principal_application_id = module.github_cicd_service_principal.service_principal_application_id
