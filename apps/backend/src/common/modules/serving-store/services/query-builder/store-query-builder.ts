@@ -133,6 +133,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   private filterColumns: string[] = [];
   /** The filters every stored copy of a row answers alike, which may run before FINAL merges them. */
   private keyConditions: string[] = [];
+  /** The columns those filters read. */
+  private keyFiltered: string[] = [];
   private deviceSerials: [string, string | null][] = [];
   private flaggedRowIds?: string[];
   private sheets: (StoreMetadataSheet & {
@@ -329,6 +331,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     this.filterColumns.push(condition.column);
     if (this.isAnsweredByKey(condition)) {
       this.keyConditions.push(this.buildFilterCondition(condition));
+      this.keyFiltered.push(this.columnExpression(condition.column));
     }
     return super.filter(condition);
   }
@@ -1136,12 +1139,12 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       // Rows with equal sort values come in no fixed order, so a row on a page boundary could land
       // on two pages or on none. The key, unique per row, fixes the order.
       const pageOrder = `${order}, ${key}`;
-      // A chart of the table's own columns has no payload to keep from the other rows. Where the
-      // store stops along the key or a key filter narrows what it reads, finding the keys first
-      // only reads the table twice; elsewhere it still reads fewer columns of every row.
+      // A chart of the table's own columns has no payload to keep from the other rows, and its key
+      // filters leave FINAL fewer rows to merge, so finding the keys first only reads the table
+      // twice. Otherwise the one statement reads every shown column up to the page's last row,
+      // which a descending sort or a filter that keeps few rows takes to the experiment's end.
       const isOneRead =
-        this.readsOwnColumns([...this.filterColumns, ...sortColumns]) &&
-        (this.sortsAlongKey() || this.keyConditions.length > 0);
+        this.readsOwnColumns([...this.filterColumns, ...sortColumns]) && this.narrowsByKey();
       if (isOneRead) {
         return this.joinClauses([
           this.withClause(),
@@ -1213,6 +1216,19 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
         return column !== undefined && column.type !== "VARIANT" && !isField;
       })
     );
+  }
+
+  /**
+   * Whether the read's filters are all on the key and narrow what FINAL merges. A filter on the
+   * key's first column does not narrow a sort along it: the key's index bounds the keys-first
+   * statement to what it keeps as well, and that statement reads only the page's end of it.
+   */
+  private narrowsByKey(): boolean {
+    const isKeyAlone = this.whereConditions.every(
+      (condition) => this.scope.includes(condition) || this.keyConditions.includes(condition),
+    );
+    const isSortWalked = (expression: string) => this.sortsAlongKey() && expression === this.key[0];
+    return isKeyAlone && this.keyFiltered.some((expression) => !isSortWalked(expression));
   }
 
   /** Whether the read sorts by the first column of the table's sorting key after the experiment. */

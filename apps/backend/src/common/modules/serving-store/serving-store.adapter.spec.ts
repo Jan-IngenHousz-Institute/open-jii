@@ -3353,8 +3353,9 @@ describe("ServingStoreAdapter against a store", () => {
     });
   });
 
-  describe("a chart's sorted rows read as one statement", () => {
+  describe("a chart's rows read from the table", () => {
     const CHARTED = "chart-rows";
+    const BLANKED = "chart-rows-blank";
     // Its own month, so its parts hold no other test's rows.
     const at = (second: number) => `2025-03-10 10:00:0${second}.000000`;
     const processedAt = (time: string) => `2025-03-10 ${time}.000000`;
@@ -3416,6 +3417,9 @@ describe("ServingStoreAdapter against a store", () => {
         latitude: 8,
       },
       { ...capture, experiment_id: "chart-rows-other", id: 1, timestamp: at(0), latitude: 9 },
+      { ...capture, experiment_id: BLANKED, id: 1, timestamp: at(0) },
+      { ...capture, experiment_id: BLANKED, id: 2, timestamp: at(1), device_id: "" },
+      { ...capture, experiment_id: BLANKED, id: 3, timestamp: at(2), device_id: null },
     ];
     // Stored again, in a second part whose processed times lie past every window read below.
     const STORED_TWICE = [
@@ -3435,9 +3439,31 @@ describe("ServingStoreAdapter against a store", () => {
         latitude: 50,
         _commit_version: 2,
       },
+      // No device, spelled the other way, which the key folds into the first copy's.
+      {
+        ...capture,
+        experiment_id: BLANKED,
+        id: 2,
+        timestamp: at(1),
+        device_id: null,
+        _commit_version: 2,
+      },
+      {
+        ...capture,
+        experiment_id: BLANKED,
+        id: 3,
+        timestamp: at(2),
+        device_id: "",
+        _commit_version: 2,
+      },
     ];
 
-    const d1 = { column: "device_id", operator: "equals" as const, value: "d1" };
+    const d1: FilterCondition = { column: "device_id", operator: "equals", value: "d1" };
+    const allCaptures: FilterCondition = {
+      column: "timestamp",
+      operator: "between",
+      value: [at(0), at(9)],
+    };
     const KEYS_FIRST = "IN (SELECT timestamp, id, ifNull(device_id, '')";
     const read = (params: Partial<StoreQueryParams>): StoreQueryParams => ({
       tableName: "raw_data",
@@ -3463,7 +3489,7 @@ describe("ServingStoreAdapter against a store", () => {
     afterAll(async () => {
       await admin.command({ query: "SYSTEM START MERGES store.measurements" });
       await admin.command({
-        query: `DELETE FROM measurements WHERE experiment_id IN ('${CHARTED}', 'chart-rows-other')`,
+        query: `DELETE FROM measurements WHERE experiment_id IN ('${CHARTED}', 'chart-rows-other', '${BLANKED}')`,
       });
     });
 
@@ -3510,31 +3536,6 @@ describe("ServingStoreAdapter against a store", () => {
         },
         ["2@d1", "3@d1", "4@d1", "6@d1"],
       ],
-      [
-        "a window of processed times that only a replaced copy lies in",
-        {
-          filters: [
-            {
-              column: "processed_timestamp",
-              operator: "between",
-              value: [processedAt("11:00:05"), processedAt("11:00:06")],
-            },
-          ],
-          ordering: { column: "measurement_time_utc", rowId: "id" },
-          limit: 20,
-        },
-        ["6@d1"],
-      ],
-      [
-        "one device's flagged rows",
-        {
-          filters: [d1],
-          flagged: { kind: "only", addedRowIds: ["2", "6"] },
-          ordering: { column: "processed_timestamp", rowId: "id" },
-          limit: 20,
-        },
-        ["2@d1", "6@d1"],
-      ],
     ])(
       "returns the rows, order and cut of the keys-first statement for %s",
       async (_, params, ids) => {
@@ -3564,8 +3565,12 @@ describe("ServingStoreAdapter against a store", () => {
         ["1@d1", "1@d2", "5@d1"],
       ],
       [
-        "every row, a null device among them",
-        { ordering: { column: "measurement_time_utc", rowId: "id" }, limit: 20 },
+        "every row by id, a null device among them",
+        {
+          filters: [{ column: "id", operator: "in", value: [1, 2, 3, 4, 5, 6, 7] }],
+          ordering: { column: "measurement_time_utc", rowId: "id" },
+          limit: 20,
+        },
         ["1@d1", "1@d2", "2@d1", "3@d1", "4@d1", "5@d1", "6@d1", "7@null"],
       ],
     ])(
@@ -3581,6 +3586,25 @@ describe("ServingStoreAdapter against a store", () => {
         expect(sorted(oneStatement.rows)).toEqual(sorted(keysFirst.rows));
       },
     );
+
+    it("returns a window of processed times that only a replaced copy lies in without that copy", async () => {
+      const window: FilterCondition = {
+        column: "processed_timestamp",
+        operator: "between",
+        value: [processedAt("11:00:05"), processedAt("11:00:06")],
+      };
+      const params = {
+        filters: [d1, window],
+        ordering: { column: "measurement_time_utc", rowId: "id" },
+        limit: 20,
+      };
+
+      const { rows } = await rowsOf(read({ ...params, isChartRead: true }));
+      const keysFirst = await rowsOf(read(params));
+
+      expect(idsOf(rows)).toEqual(["6@d1"]);
+      expect(rows).toEqual(keysFirst.rows);
+    });
 
     it("returns a capture stored twice once, as its newest copy", async () => {
       const { rows } = await rowsOf(
@@ -3616,6 +3640,43 @@ describe("ServingStoreAdapter against a store", () => {
       expect(fromTable.value.rows).toEqual(fromView.value.rows);
     });
 
+    // The key holds no device as '', so a filter that tells null from '' must wait for FINAL to
+    // pick the newest copy; before it, the replaced copy's spelling would match.
+    it.each<[string, FilterCondition, string[]]>([
+      ["no device", { column: "device_id", operator: "equals", value: "" }, ["3@"]],
+      [
+        "every device but one",
+        { column: "device_id", operator: "not_equals", value: "d1" },
+        ["3@"],
+      ],
+      [
+        "a list holding no device",
+        { column: "device_id", operator: "in", value: ["d1", ""] },
+        ["1@d1", "3@"],
+      ],
+    ])(
+      "returns the newest copies for %s, where copies differ between null and ''",
+      async (_, filter, ids) => {
+        const params = { experimentId: BLANKED, filters: [allCaptures, filter] };
+        const chart = read({ ...params, isChartRead: true });
+        const counted = async (counting: StoreQueryParams) => {
+          const query = adapter.buildExperimentQuery(counting);
+          assertSuccess(query);
+          const count = await adapter.executeQuery(adapter.countQuery(query.value));
+          assertSuccess(count);
+          return count.value.rows;
+        };
+        const byId = (rows: (string | null)[][]) => idsOf(rows).sort();
+
+        expect(sqlOf(chart)).toMatch(/\nPREWHERE timestamp [^\n]+\nWHERE [^\n]+device_id/);
+        const fromTable = await rowsOf(chart);
+        const fromView = await rowsOf(read(params));
+        expect(byId(fromTable.rows)).toEqual(ids);
+        expect(byId(fromView.rows)).toEqual(ids);
+        expect(await counted(chart)).toEqual([[String(ids.length)]]);
+      },
+    );
+
     it("skips the granules a window of processed times cannot meet, on both tables that hold them", async () => {
       const window = read({
         filters: [
@@ -3625,8 +3686,6 @@ describe("ServingStoreAdapter against a store", () => {
             value: [processedAt("11:00:05"), processedAt("11:00:06")],
           },
         ],
-        ordering: { column: "measurement_time_utc", rowId: "id" },
-        limit: 20,
         isChartRead: true,
       });
       const indexes = await admin.query({
