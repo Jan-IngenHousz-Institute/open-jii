@@ -1044,9 +1044,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
         `${label} AS ${this.quoteName(this.matchedLabelName(column.name))}`,
       ];
     }
-    const isField = this.fieldExpressions().has(name);
-    const isNested = column.type.startsWith("ARRAY<") || column.type.startsWith("STRUCT<");
-    const isArray = isNested && !isField && column.idOf === undefined;
+    // A payload's list or object, read whole or as a field, is its JSON text already.
+    const isArray = this.arrayColumns.has(name);
     return [`${isArray ? `toJSONString(${expression})` : expression} AS ${quoted}`];
   }
 

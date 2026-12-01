@@ -1605,6 +1605,51 @@ describe("StoreAggregation against a store", () => {
 
       expect(data.rows).toEqual([['[null,"Ambit (d2)"]', '["reg-1","SN1"]']]);
     });
+
+    // Spark's MIN and MAX of the whole lists [9] and [10] are [9] and [10].
+    it("reads the second table's whole list and its least and greatest as Spark does", async () => {
+      const second = { ...emptyMacroRow("joined"), macro_id: "m3" };
+      await admin.insert({
+        table: "macro_results",
+        values: [
+          { id: 21, device_id: "d1", timestamp: "2026-09-07 09:30:00", items: [9] },
+          { id: 22, device_id: "d2", timestamp: "2026-09-07 09:45:00", items: [10] },
+        ].map(({ items, ...row }) => ({
+          ...second,
+          ...row,
+          raw_id: row.id,
+          macro_output: { _items: items },
+          macro_output_text: JSON.stringify(items),
+        })),
+        format: "JSONEachRow",
+      });
+      const listRead = (read: Partial<StoreQueryParams>) =>
+        joinedRead(read, {
+          tableName: "m3",
+          schema: "ARRAY<BIGINT>",
+          columns: [{ name: "macro_output", alias: "second__list" }],
+        });
+
+      const rows = await rowsOf(listRead({ columns: ["id", "second__list"] }));
+      const extremes = await rowsOf(
+        listRead({
+          aggregation: {
+            functions: [
+              { column: "second__list", function: "min" },
+              { column: "second__list", function: "max" },
+            ],
+          },
+          ordering: undefined,
+        }),
+      );
+
+      expect(rows.rows).toEqual([
+        ["1", '["9"]'],
+        ["2", '["10"]'],
+        ["3", null],
+      ]);
+      expect(extremes.rows).toEqual([['["9"]', '["10"]']]);
+    });
   });
 
   describe("a chart's flags and custom metadata", () => {
@@ -2154,7 +2199,18 @@ function emptyMacroRow(experimentId: string) {
 }
 
 /** A read of the joined experiment's first table matched to its second by device and time. */
-function joinedRead(read: Partial<StoreQueryParams>): StoreQueryParams {
+function joinedRead(
+  read: Partial<StoreQueryParams>,
+  second: { tableName: string; schema: string; columns: { name: string; alias: string }[] } = {
+    tableName: "m2",
+    schema: FIXTURE.matchSchema,
+    columns: [
+      { name: "contributor", alias: "second__contributor" },
+      { name: "device", alias: "second__device" },
+      { name: "w", alias: "w" },
+    ],
+  },
+): StoreQueryParams {
   return {
     tableName: "m1",
     tableType: "macro",
@@ -2168,17 +2224,13 @@ function joinedRead(read: Partial<StoreQueryParams>): StoreQueryParams {
       matchColumn: "device_id",
       toleranceMinutes: 60,
       secondary: {
-        tableName: "m2",
+        tableName: second.tableName,
         tableType: "macro",
-        variants: MATCH_VARIANTS,
+        variants: [{ columnName: "macro_output", schema: second.schema, suffix: "output" }],
         reservedColumns: STORE_COLUMNS,
       },
       primaryColumns: STORE_COLUMNS,
-      secondaryColumns: [
-        { name: "contributor", alias: "second__contributor" },
-        { name: "device", alias: "second__device" },
-        { name: "w", alias: "w" },
-      ],
+      secondaryColumns: second.columns,
       primaryTimeColumn: "timestamp",
       primaryTimeType: "TIMESTAMP",
       secondaryTimeColumn: "timestamp",
