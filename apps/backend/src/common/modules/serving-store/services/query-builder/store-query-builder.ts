@@ -79,8 +79,6 @@ const STORE_SCALARS: Record<string, string> = {
   BIGINT: "Int64",
   INT: "Int32",
   DOUBLE: "Float64",
-  FLOAT: "Float32",
-  REAL: "Float32",
   BOOLEAN: "Bool",
 };
 
@@ -547,7 +545,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       return this.escapeScalarValue(value);
     });
     const normalized = singlePrecision
-      ? `toFloat32(${columnSql} + 0)`
+      ? `toFloat32(toFloat32OrNull(toString(${columnSql})) + 0)`
       : type === "DOUBLE"
         ? `(${columnSql} + 0)`
         : columnSql;
@@ -1552,18 +1550,20 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   /**
    * A field's text from the newest sheet with that top-level key, even when its value is null.
    * simpleJSON copies digits as written and can read past 64-bit integers. For sheets with
-   * objects it can pick a nested key. It also expects unescaped keys. For decimal exclusions,
-   * those cases quote the numbers before the full JSON parser reads them.
+   * objects or escaped keys, it can pick the wrong field. Decimal exclusions in those sheets
+   * quote the numbers before the full JSON parser reads them.
    */
   private metadataText(name: string, exactDecimal = false): string {
     const key = this.escapeValue(name);
-    const escapedKey = JSON.stringify(name) !== `"${name}"`;
     const newestFirst = this.matchedSheets()
       .filter(({ fields }) => fields.has(name))
       .reverse();
-    const branches = newestFirst.flatMap(({ alias, nestsObjects }) => {
+    const branches = newestFirst.flatMap(({ alias, fields, nestsObjects }) => {
       const text = `${alias}_fields`;
-      if (exactDecimal && (nestsObjects || escapedKey)) {
+      if (
+        exactDecimal &&
+        (nestsObjects || [...fields].some((field) => JSON.stringify(field) !== `"${field}"`))
+      ) {
         const json = this.jsonWithQuotedNumbers(text);
         return [`JSONHas(${json}, ${key})`, `JSONExtractString(${json}, ${key})`];
       }

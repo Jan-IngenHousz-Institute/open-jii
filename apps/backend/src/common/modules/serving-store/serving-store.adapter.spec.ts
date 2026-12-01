@@ -2971,6 +2971,58 @@ describe("ServingStoreAdapter against a store", () => {
       ]);
     });
 
+    it("ignores an escaped sibling key when excluding a flat sheet decimal", async () => {
+      const experimentId = "escaped-metadata-decimals";
+      const sibling = 'A"dose';
+      const created = "2026-09-01 08:00:00";
+      const fields = [
+        { [sibling]: 2.5, dose: 1.25 },
+        { [sibling]: 1.25, dose: 2.5 },
+        { [sibling]: 1.25 },
+      ];
+      await admin.insert({
+        table: "measurements",
+        values: fields.map((_, index) => ({
+          ...reading(index + 1, String(index + 1), null),
+          experiment_id: experimentId,
+        })),
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "metadata_rows",
+        values: fields.map((fields, index) => ({
+          ...sheetRow("s-escaped", created, "plot", String(index + 1), fields),
+          experiment_id: experimentId,
+        })),
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "metadata_sheets",
+        values: [
+          {
+            ...sheet(
+              "s-escaped",
+              created,
+              "plot",
+              'OBJECT<`A"dose`: DECIMAL(3,2), dose: DECIMAL(3,2)>',
+            ),
+            experiment_id: experimentId,
+          },
+        ],
+        format: "JSONEachRow",
+      });
+
+      const rows = await page(
+        {
+          columns: ["id"],
+          ordering: { column: "id" },
+          filters: [{ column: "dose", operator: "not_in", value: [1.25] }],
+        },
+        experimentId,
+      );
+      expect(rows).toEqual([["2"], ["3"]]);
+    });
+
     it("reads only a row's own keys, never a key nested in one of its values", async () => {
       const nested = "nested-e";
       await admin.insert({

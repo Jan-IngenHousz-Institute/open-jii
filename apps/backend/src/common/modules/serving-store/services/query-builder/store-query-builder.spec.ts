@@ -245,6 +245,29 @@ describe("StoreQueryBuilder", () => {
     ).toContain("uploaded_data_text");
   });
 
+  it("casts a FLOAT field to Float32 for exclusions and uses its existing path for other filters", () => {
+    const builder = new StoreQueryBuilder()
+      .readForChart(MACRO_RESULTS_TABLE, "e1", "m1")
+      .parseVariant("macro_output", "OBJECT<reading: FLOAT>", "output");
+    const column = "reading";
+    for (const [operator, value] of [
+      ["in", [0.1]],
+      ["equals", 0.1],
+      ["not_equals", 0.1],
+    ] as const) {
+      const sql = builder.buildFilterCondition({
+        column,
+        operator,
+        value: typeof value === "number" ? value : [...value],
+      });
+      expect(sql).toContain("accurateCastOrNull(macro_output.`reading`, 'String')");
+      expect(sql).not.toContain("Float32");
+    }
+    const sql = builder.buildFilterCondition({ column, operator: "not_in", value: [0.1] });
+    expect(sql).toContain("toFloat32OrNull");
+    expect(sql).toContain("NOT IN (toFloat32('0.1'))");
+  });
+
   it("uses the flat sheet's raw field for a decimal exclusion", () => {
     const schema = "OBJECT<dose: DECIMAL(38,35), title: STRING>";
     const sql = new StoreQueryBuilder()
