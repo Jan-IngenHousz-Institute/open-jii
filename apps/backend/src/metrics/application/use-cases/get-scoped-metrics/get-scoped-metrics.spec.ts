@@ -1,11 +1,16 @@
 import { createCache } from "cache-manager";
 import { randomUUID } from "crypto";
+import { PostHog } from "posthog-node";
 import type { MockInstance } from "vitest";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import type { FlagUser } from "@repo/analytics";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
+import { AnalyticsAdapter } from "../../../../common/modules/analytics/analytics.adapter";
+import { AnalyticsConfigService } from "../../../../common/modules/analytics/services/config/config.service";
+import { ErrorReporterService } from "../../../../common/modules/analytics/services/errors/error-reporter.service";
+import { FlagsService } from "../../../../common/modules/analytics/services/flags/flags.service";
 import { CacheAdapter } from "../../../../common/modules/cache/cache.adapter";
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
 import {
@@ -34,6 +39,20 @@ import {
 // that would drift out of range.
 const dayAt = (offset: number) =>
   new Date(Date.now() - offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/** The flags service on posthog-node's own client, whose requests a test answers. */
+class FlagsOnPostHog extends FlagsService {
+  constructor(
+    config: AnalyticsConfigService,
+    private readonly postHog: PostHog,
+  ) {
+    super(config);
+  }
+
+  protected getPostHogClient() {
+    return this.postHog;
+  }
+}
 
 const windows = {
   measurements24h: 140,
@@ -757,5 +776,132 @@ describe("GetScopedMetricsUseCase", () => {
     expect(result.value.scoped?.measurements30d).toBe(300);
     expect(result.value.live).toBe(false);
     expect(liveCount).not.toHaveBeenCalled();
+  });
+
+  describe("as PostHog answers the user's flag, read as the experiment pages read it", () => {
+    const flagKey = FEATURE_FLAGS.STORE_EXPERIMENT_READS;
+    const live = { live: true, measurements: 12 };
+    const hourly = { live: false, measurements: 1_000 };
+    let start = 0;
+    // What PostHog's flags endpoint answers next; null refuses the connection.
+    let answer: object | null = null;
+    let postHog: PostHog | null = null;
+
+    const flag = (enabled: boolean, extra: object = {}) => ({
+      flags: { [flagKey]: { key: flagKey, enabled, variant: null, ...extra } },
+    });
+
+    /** The overview's reply this long after the first, as the hook's poll would get it. */
+    async function pollAt(ms: number) {
+      vi.setSystemTime(start + ms);
+      const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+      assertSuccess(result);
+      return { live: result.value.live, measurements: result.value.scoped?.measurements30d };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      start = Date.now();
+
+      const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
+      vi.spyOn(store, "isConfigured").mockReturnValue(true);
+      vi.spyOn(
+        testApp.module.get<AnalyticsPort>(ANALYTICS_PORT),
+        "isEnvironmentFeatureFlagEnabled",
+      ).mockResolvedValue(false);
+      vi.spyOn(store, "getExperimentChangeMark").mockResolvedValue(
+        success({ since: "2026-12-01 09:00:00.000000", revision: "1" }),
+      );
+      vi.spyOn(store, "getExperimentActivity").mockResolvedValue(
+        success({
+          daily: [{ date: dayAt(1), experimentId: orgExperimentId, measurements: 12 }],
+          contributors: 3,
+          devices: 4,
+          readAt: "2026-12-01T09:05:00.000000Z",
+        }),
+      );
+      vi.spyOn(store, "getActivityWindows").mockResolvedValue(success(windows));
+
+      // posthog-node itself, with only its requests answered here.
+      postHog = new PostHog("phc_test", {
+        host: "https://posthog.test",
+        fetch: () =>
+          answer === null
+            ? Promise.reject(new Error("connect ETIMEDOUT"))
+            : Promise.resolve(Response.json(answer)),
+        flushAt: 1,
+        fetchRetryCount: 0,
+        featureFlagsRequestMaxRetries: 0,
+      });
+      const analytics = new AnalyticsAdapter(
+        new FlagsOnPostHog(testApp.module.get(AnalyticsConfigService), postHog),
+        testApp.module.get(AuthorizationService),
+        testApp.module.get(ErrorReporterService),
+        testApp.module.get(AnalyticsConfigService),
+      );
+      // The module's adapter asks this one, so the flag read is the experiment pages' own.
+      vi.spyOn(
+        testApp.module.get<AnalyticsPort>(ANALYTICS_PORT),
+        "isFeatureFlagEnabled",
+      ).mockImplementation((key, flagUser) => analytics.isFeatureFlagEnabled(key, flagUser));
+    });
+
+    afterEach(async () => {
+      await postHog?.shutdown(100);
+      vi.useRealTimers();
+    });
+
+    it("keeps counting live while PostHog is unreachable and the user's answer is held, then shows the hourly figures until it answers", async () => {
+      answer = flag(true);
+      const opened = await pollAt(0);
+      answer = null;
+      const whileHeld = await pollAt(30_000);
+      const onceLapsed = await pollAt(61_000);
+      answer = flag(true);
+      const onceAnswering = await pollAt(61_000 + 5 * 60_000);
+
+      expect([opened, whileHeld, onceLapsed, onceAnswering]).toEqual([live, live, hourly, live]);
+    });
+
+    it("shows the hourly figures on a task holding no answer while PostHog is unreachable", async () => {
+      answer = null;
+
+      expect(await pollAt(0)).toEqual(hourly);
+    });
+
+    it("shows the hourly figures when PostHog's 200 could not evaluate the flag, and counts live at the next poll once it can", async () => {
+      answer = { flags: {}, errorsWhileComputingFlags: true };
+      const withoutTheFlag = await pollAt(0);
+      answer = { ...flag(false, { failed: true }), errorsWhileComputingFlags: true };
+      const withAFailedEntry = await pollAt(11_000);
+      answer = flag(true);
+      const evaluated = await pollAt(11_000 + 5 * 60_000);
+
+      expect([withoutTheFlag, withAFailedEntry, evaluated]).toEqual([hourly, hourly, live]);
+    });
+
+    it("shows the hourly figures by the next poll once the flag is turned off", async () => {
+      answer = flag(true);
+      const opened = await pollAt(0);
+      answer = flag(false);
+
+      expect([opened, await pollAt(60_001)]).toEqual([live, hourly]);
+    });
+
+    it("shows the hourly figures by the next poll once the flag is removed", async () => {
+      answer = flag(true);
+      const opened = await pollAt(0);
+      answer = { flags: {}, errorsWhileComputingFlags: false };
+
+      expect([opened, await pollAt(60_001)]).toEqual([live, hourly]);
+    });
+
+    it("counts live at the next five-minute poll once the user is added to the rollout", async () => {
+      answer = flag(false);
+      const opened = await pollAt(0);
+      answer = flag(true);
+
+      expect([opened, await pollAt(5 * 60_000)]).toEqual([hourly, live]);
+    });
   });
 });
