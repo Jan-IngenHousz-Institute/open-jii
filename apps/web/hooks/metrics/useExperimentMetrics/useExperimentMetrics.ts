@@ -12,19 +12,28 @@ import { ExperimentTableName } from "@repo/api/domains/experiment/data/experimen
 import type { ExperimentTableMetadata } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 /**
- * One fetch per gap however busy the experiment, so overviews in several tabs behind one address
- * stay far inside the per-address request limit in front of the backend.
+ * After its first load, a page asks for the store's figures at most once in this long, counted
+ * from its last request whether answered or failed, which keeps tabs behind one address far inside
+ * the per-address request limit in front of the backend.
  */
 const REFRESH_GAP_MS = 30_000;
 
 /**
- * The backend serves figures for half a minute after counting them and counts again within a
- * minute, so a change is fetched once more this long after, which is sure to show it.
+ * While its counts succeed, the backend answers figures that hold every row stored a minute before
+ * the request, so a change is settled by an answer asked this long after it was heard and counted
+ * later than the figures shown then.
  */
 const SETTLE_MS = 60_000;
 
 /** While the store's change stream is refused or down. */
 const POLL_MS = 60_000;
+
+/** What a request asked for, or an answer covered: the version, when, and the count it brought. */
+interface Moment {
+  at: number;
+  version: string | null;
+  computedAt: string | null;
+}
 
 /** The measurements table's count and content, or null for a listing without one yet. */
 function measurementsVersion(tables: ExperimentTableMetadata[]): string | null {
@@ -37,8 +46,9 @@ function measurementsVersion(tables: ExperimentTableMetadata[]): string | null {
 /**
  * One experiment's own measurement activity, gated by its read check. Where the store answers the
  * experiment's tables, the activity follows the store's change stream while the tab is visible and
- * in use, fetched again when the measurements table moves, or every minute while the stream is
- * refused. Figures the warehouse answers are hourly, so those are left as loaded.
+ * in use: fetched again when the measurements table moves, once more when that change is settled,
+ * and every minute while the stream is refused. Figures the warehouse answers are hourly, so those
+ * are left as loaded.
  */
 export function useExperimentMetrics(experimentId: string) {
   const queryClient = useQueryClient();
@@ -51,51 +61,91 @@ export function useExperimentMetrics(experimentId: string) {
   const isListening = isStoreListing && isVisible && !isIdle;
   useExperimentTableChanges(experimentId, isListening, setIsStreamOpen);
 
-  const isPolling = isListening && !isStreamOpen;
+  // The store's figures are asked for by the schedule below alone, so no retry, returning focus or
+  // reconnect adds a request to it.
   const metrics = useQuery(
     orpc.metrics.getScopedMetrics.queryOptions({
       input: { scope: "experiment", experimentId },
-      refetchInterval: isPolling ? POLL_MS : false,
+      retry: isStoreListing ? false : undefined,
+      refetchOnWindowFocus: !isStoreListing,
+      refetchOnReconnect: !isStoreListing,
     }),
   );
-  const fetchedAt = metrics.dataUpdatedAt;
+  const { dataUpdatedAt, errorUpdatedAt } = metrics;
+  const isFetching = metrics.fetchStatus === "fetching";
+  const shownComputedAt = metrics.data?.computedAt ?? null;
 
   const version = listing === undefined ? undefined : measurementsVersion(listing.body);
-  // What the figures shown were fetched for, which a hidden or idle spell leaves in place.
-  const fetchedFor = useRef(version);
-  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const heard = useRef<Moment | null>(null);
+  const asked = useRef<Moment | null>(null);
+  const answered = useRef<Moment | null>(null);
+  const answeredUpdate = useRef(0);
 
   useEffect(() => {
-    // A listing without the measurements table is a version too, so its first rows move it.
-    const isFirstListing = fetchedFor.current === undefined;
-    if (isFirstListing) {
-      fetchedFor.current = version;
+    if (!isListening || version === undefined || isFetching) {
+      return;
     }
-    const hasMoved = isListening && version !== fetchedFor.current;
-    if (!hasMoved) {
+    const now = Date.now();
+
+    // A mount counts as a change heard, as figures held over from an earlier visit may miss one.
+    const previous = heard.current;
+    const change: Moment =
+      previous?.version !== version
+        ? { at: now, version, computedAt: previous === null ? null : shownComputedAt }
+        : previous;
+    heard.current = change;
+
+    const isNewAnswer = dataUpdatedAt > 0 && dataUpdatedAt !== answeredUpdate.current;
+    if (isNewAnswer) {
+      answeredUpdate.current = dataUpdatedAt;
+      const ask = asked.current;
+      const moment = ask !== null && ask.at <= dataUpdatedAt ? ask : { at: dataUpdatedAt, version };
+      answered.current = { ...moment, computedAt: shownComputedAt };
+    }
+
+    const answer = answered.current;
+    const anchor = Math.max(asked.current?.at ?? 0, dataUpdatedAt, errorUpdatedAt);
+    const gapEnd = anchor + REFRESH_GAP_MS;
+    const isBehind = answer?.version !== version;
+    // Held figures answered while the store's counts fail are as old as before the change.
+    const answerCountedAt = answer === null ? null : answer.computedAt;
+    const isCountedSince =
+      answerCountedAt !== null &&
+      (change.computedAt === null || answerCountedAt > change.computedAt);
+    const isSettled = answer !== null && answer.at >= change.at + SETTLE_MS && isCountedSince;
+
+    const dueAt = Math.min(
+      isBehind ? gapEnd : Infinity,
+      isSettled ? Infinity : Math.max(gapEnd, change.at + SETTLE_MS),
+      isStreamOpen ? Infinity : anchor + POLL_MS,
+    );
+    if (dueAt === Infinity) {
       return;
     }
 
-    const refetch = () =>
-      void queryClient.invalidateQueries({
-        queryKey: orpc.metrics.getScopedMetrics.key({
-          input: { scope: "experiment", experimentId },
-        }),
-      });
-    // A move inside the gap is held to its end, so a burst's last one lands.
     const timer = setTimeout(
       () => {
-        fetchedFor.current = version;
-        refetch();
-        clearTimeout(settle.current);
-        settle.current = setTimeout(refetch, SETTLE_MS);
+        asked.current = { at: Date.now(), version, computedAt: null };
+        void queryClient.invalidateQueries({
+          queryKey: orpc.metrics.getScopedMetrics.key({
+            input: { scope: "experiment", experimentId },
+          }),
+        });
       },
-      Math.max(fetchedAt + REFRESH_GAP_MS - Date.now(), 0),
+      Math.max(dueAt - now, 0),
     );
     return () => clearTimeout(timer);
-  }, [version, isListening, fetchedAt, experimentId, queryClient]);
-
-  useEffect(() => () => clearTimeout(settle.current), []);
+  }, [
+    isListening,
+    version,
+    isFetching,
+    isStreamOpen,
+    dataUpdatedAt,
+    errorUpdatedAt,
+    shownComputedAt,
+    experimentId,
+    queryClient,
+  ]);
 
   return metrics;
 }
