@@ -243,6 +243,7 @@ describe("transformHeatmapData", () => {
           { x: "a", y: "q", z: 2 },
         ],
         reason: "singleAxisValue",
+        thresholdReason: null,
       },
       {
         grid: "one row",
@@ -251,6 +252,7 @@ describe("transformHeatmapData", () => {
           { x: "b", y: "p", z: 2 },
         ],
         reason: "singleAxisValue",
+        thresholdReason: null,
       },
       {
         grid: "constant values",
@@ -261,21 +263,26 @@ describe("transformHeatmapData", () => {
           { x: "b", y: "q", z: 5 },
         ],
         reason: "flatZ",
+        thresholdReason: null,
       },
       {
         grid: "fewer than 10% filled cells",
         rows: Array.from({ length: 11 }, (_, i) => ({ x: `x${i}`, y: `y${i}`, z: i })),
         reason: "sparseGrid",
+        thresholdReason: "sparseGrid",
       },
-    ])("draws a grid with $grid while both value modes still reject it", ({ rows, reason }) => {
-      const result = transformHeatmapData(rows, sources, presence);
-      expect(result.degenerateReason).toBeNull();
-      expect(result.series[0].z.flat().filter(Number.isFinite)).toEqual(rows.map(() => 0));
-      expect(transformHeatmapData(rows, sources, baseConfig).degenerateReason).toBe(reason);
-      expect(
-        transformHeatmapData(rows, sources, { heatmapColorMode: "threshold" }).degenerateReason,
-      ).toBe(reason);
-    });
+    ])(
+      "draws Presence with $grid and applies each value mode's grid requirements",
+      ({ rows, reason, thresholdReason }) => {
+        const result = transformHeatmapData(rows, sources, presence);
+        expect(result.degenerateReason).toBeNull();
+        expect(result.series[0].z.flat().filter(Number.isFinite)).toEqual(rows.map(() => 0));
+        expect(transformHeatmapData(rows, sources, baseConfig).degenerateReason).toBe(reason);
+        expect(
+          transformHeatmapData(rows, sources, { heatmapColorMode: "threshold" }).degenerateReason,
+        ).toBe(thresholdReason);
+      },
+    );
 
     it("rejects a large diagonal before allocating the dense grid", () => {
       const rows = Array.from({ length: 2_500 }, (_, i) => ({ x: i, y: i, z: i }));
@@ -291,7 +298,7 @@ describe("transformHeatmapData", () => {
 
       expect(transformHeatmapData(rows, sources, presence)).toEqual({
         series: [],
-        degenerateReason: "presenceAxisLimit",
+        degenerateReason: "discreteAxisLimit",
       });
     });
 
@@ -310,6 +317,27 @@ describe("transformHeatmapData", () => {
       { x: "a", y: "q", z: -5 },
       { x: "b", y: "p", z: 2.5 },
     ];
+
+    it("draws a constant grid of fives in the band starting at three", () => {
+      const constantRows = ["a", "b"].flatMap((x) => ["p", "q"].map((y) => ({ x, y, z: 5 })));
+      const result = transformHeatmapData(constantRows, sources, {
+        heatmapColorMode: "threshold",
+        heatmapThresholds: [3],
+      });
+
+      expect(result.degenerateReason).toBeNull();
+      expect(result.series[0]).toMatchObject({
+        z: [
+          [1, 1],
+          [1, 1],
+        ],
+        customdata: [
+          [5, 5],
+          [5, 5],
+        ],
+        colorbar: { tickvals: [0, 1], ticktext: ["< 3", "≥ 3"] },
+      });
+    });
 
     it("uses the canonical RdBu midpoint for the middle of three bands", () => {
       const result = transformHeatmapData(rows, sources, {

@@ -135,14 +135,16 @@ Open the heatmap's **Style** tab, expand **Heatmap options**, and select a
   Press Enter or leave the cut-point row to apply each one. With a cut point of 5,
   values below 5 use the first color and values of 5 or more use the second.
   The selected color scale supplies the colors, and the color bar labels
-  each range.
+  each range. At least 10% of grid cells must have a numeric value.
 - **Presence** fills every cell that has a value, including zero, with the
   same color and leaves empty cells blank. Use it to see which sensors
-  reported in each time bucket, even if the grid has one row or column,
-  repeats the same value, or has only a few filled cells. Presence supports
-  up to 1 million cells, including empty cells, and up to 8,192 values
-  per axis. If the grid is too large, filter the data or group axis values
-  into larger buckets.
+  reported in each time bucket, even if only a few cells are filled.
+  Presence supports up to 1 million cells, including empty cells.
+
+Threshold bands and Presence both draw grids with one row, one column, or
+one repeated value. Both support up to 8,192 distinct values per axis. If
+the grid is too large, filter the data or group axis values into larger
+buckets.
 
 Hover over a filled cell to see its original value in any mode.
 

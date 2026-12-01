@@ -22,7 +22,7 @@ export type HeatmapDegenerateReason =
   | "flatZ"
   | "sparseGrid"
   | "presenceCellLimit"
-  | "presenceAxisLimit";
+  | "discreteAxisLimit";
 
 export interface HeatmapTransformResult {
   series: HeatmapSeriesData[];
@@ -45,7 +45,7 @@ const DEFAULT_COLORBAR_LABELS: HeatmapColorbarLabels = {
 // Presence keeps a dense matrix for the colors and another for the original values.
 const MAX_PRESENCE_CELLS = 1_000_000;
 // Plotly's zero-gap fast path can use one canvas pixel per axis value.
-const MAX_PRESENCE_AXIS_VALUES = 8_192;
+const MAX_DISCRETE_AXIS_VALUES = 8_192;
 
 /** Reshape rows into a Plotly heatmap or return the reason the grid cannot be drawn. */
 export function transformHeatmapData(
@@ -88,15 +88,15 @@ export function transformHeatmapData(
     return { series: [], degenerateReason: null };
   }
 
-  if (mode !== "presence" && (xCategories.length < 2 || yCategories.length < 2)) {
+  if (mode === "continuous" && (xCategories.length < 2 || yCategories.length < 2)) {
     return { series: [], degenerateReason: "singleAxisValue" };
   }
 
   if (
-    mode === "presence" &&
-    Math.max(xCategories.length, yCategories.length) > MAX_PRESENCE_AXIS_VALUES
+    mode !== "continuous" &&
+    Math.max(xCategories.length, yCategories.length) > MAX_DISCRETE_AXIS_VALUES
   ) {
-    return { series: [], degenerateReason: "presenceAxisLimit" };
+    return { series: [], degenerateReason: "discreteAxisLimit" };
   }
   const totalCells = xCategories.length * yCategories.length;
   if (mode === "presence" && totalCells > MAX_PRESENCE_CELLS) {
@@ -117,9 +117,11 @@ export function transformHeatmapData(
       maximum = Math.max(maximum, v);
     }
   }
-  if (mode !== "presence") {
-    if (minimum >= maximum) return { series: [], degenerateReason: "flatZ" };
-    if (filledCells / totalCells < 0.1) return { series: [], degenerateReason: "sparseGrid" };
+  if (mode === "continuous" && minimum >= maximum) {
+    return { series: [], degenerateReason: "flatZ" };
+  }
+  if (mode !== "presence" && filledCells / totalCells < 0.1) {
+    return { series: [], degenerateReason: "sparseGrid" };
   }
   const valueRange: HeatmapValueRange | undefined =
     filledCells > 0 ? [minimum, maximum] : undefined;

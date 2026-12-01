@@ -78,7 +78,7 @@ export function HeatmapRenderer({
       flatZ: "errors.heatmapFlatZ",
       sparseGrid: "errors.heatmapSparseGrid",
       presenceCellLimit: "errors.heatmapPresenceCellLimit",
-      presenceAxisLimit: "errors.heatmapPresenceAxisLimit",
+      discreteAxisLimit: "errors.heatmapDiscreteAxisLimit",
     };
     return <ChartConfigError message={t(messageKeyByReason[degenerateReason])} />;
   }

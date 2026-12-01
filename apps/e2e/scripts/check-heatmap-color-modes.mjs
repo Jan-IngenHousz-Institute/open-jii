@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { detectAxisType } from "../../../packages/ui/src/components/charts/utils.ts";
 import { transformHeatmapData } from "../../web/components/experiment-visualizations/charts/scientific/heatmap/transform.ts";
 
-// Run with: pnpm --filter @repo/e2e exec tsx scripts/check-presence-heatmap.mjs
+// Run with: pnpm --filter @repo/e2e exec tsx scripts/check-heatmap-color-modes.mjs
 const requireUi = createRequire(new URL("../../../packages/ui/package.json", import.meta.url));
 const sources = ["x", "y", "z"].map((role) => ({ columnName: role, role, tableName: "t" }));
 const browser = await chromium.launch();
@@ -15,10 +15,11 @@ try {
   await page.setContent('<div id="chart"></div>');
   await page.addScriptTag({ path: requireUi.resolve("plotly.js/dist/plotly-cartesian.min.js") });
 
-  async function render(rows) {
+  async function render(rows, config = {}) {
     const result = transformHeatmapData(rows, sources, {
       heatmapColorMode: "presence",
       heatmapShowColorbar: false,
+      ...config,
     });
     assert.equal(result.degenerateReason, null);
     const [series] = result.series;
@@ -52,6 +53,7 @@ try {
           width: canvas.width,
           height: canvas.height,
           alpha: Array.from(data.filter((_, index) => index % 4 === 3)),
+          firstPixel: Array.from(data.subarray(0, 4)),
         };
       },
       { trace: { ...series, type: "heatmap" }, xType, yType },
@@ -65,7 +67,9 @@ try {
       z: [1, null, 2][index],
     })),
   );
-  assert.deepEqual(gap, { width: 3, height: 1, alpha: [255, 0, 255] });
+  assert.equal(gap.width, 3);
+  assert.equal(gap.height, 1);
+  assert.deepEqual(gap.alpha, [255, 0, 255]);
 
   const image = await page.locator(".heatmaplayer image").boundingBox();
   assert.ok(image);
@@ -86,11 +90,9 @@ try {
     { x: 2, y: 2, z: null },
     { x: 3, y: 3, z: 2 },
   ]);
-  assert.deepEqual(emptyAxes, {
-    width: 3,
-    height: 3,
-    alpha: [0, 0, 255, 0, 0, 0, 255, 0, 0],
-  });
+  assert.equal(emptyAxes.width, 3);
+  assert.equal(emptyAxes.height, 3);
+  assert.deepEqual(emptyAxes.alpha, [0, 0, 255, 0, 0, 0, 255, 0, 0]);
 
   const sparse = await render(Array.from({ length: 11 }, (_, i) => ({ x: i, y: i, z: i })));
   assert.equal(sparse.alpha.filter((alpha) => alpha === 255).length, 11);
@@ -105,7 +107,26 @@ try {
   assert.equal(atAxisLimit.width, 8_192);
   assert.ok(atAxisLimit.alpha.every((alpha) => alpha === 255));
 
-  console.log("Presence heatmap gaps, hover, sparse cells and wide grids render as expected.");
+  const flatRows = [1, 2].flatMap((x) => [1, 2].map((y) => ({ x, y, z: 5 })));
+  const thresholdConfig = {
+    heatmapColorMode: "threshold",
+    heatmapThresholds: [3],
+    heatmapColorscale: "Greys",
+  };
+  for (const rows of [
+    flatRows,
+    flatRows.filter(({ x }) => x === 1),
+    flatRows.filter(({ y }) => y === 1),
+  ]) {
+    const threshold = await render(rows, thresholdConfig);
+    assert.deepEqual(
+      threshold.alpha,
+      rows.map(() => 255),
+    );
+    assert.deepEqual(threshold.firstPixel, [255, 255, 255, 255]);
+  }
+
+  console.log("Presence and Threshold bands heatmaps render as expected.");
 } finally {
   await browser.close();
 }
