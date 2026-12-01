@@ -22,7 +22,10 @@ switch, and it waits until the copies have landed.
 A later release removes both routes (OJD-2704). It must not reach an environment before step 5 has
 run there and that backend has logged neither `getUsersMetadata` nor `getDeviceRegistry` for a week:
 a Centrum still on the old notebooks gets a 404 and blanks every contributor name and device row,
-with no alert. After that release, a rollback to the old notebooks does the same.
+with no alert. After that release, a rollback to the old notebooks does the same. The restart and
+the dated counts for each environment go on OJD-2704 before that release merges. Take the counts
+while the routes still exist: the removed handlers are what log those names, so silence afterwards
+proves nothing.
 
 This runs by hand once per environment. It is a copy done once, so nothing in the repository runs
 it.
