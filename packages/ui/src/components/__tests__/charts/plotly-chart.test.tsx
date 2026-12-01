@@ -2,8 +2,10 @@ import "@testing-library/jest-dom";
 import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import type { Config, Data, Layout } from "plotly.js";
 import * as React from "react";
+import type { PlotParams } from "react-plotly.js";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 
+import { ChartFigureRegistration } from "../../charts/figure-export-context";
 import { PlotlyChart, WebGLContextManager } from "../../charts/plotly-chart";
 
 // Mock the Plotly runtime with configurable behavior
@@ -139,6 +141,31 @@ describe("PlotlyChart", () => {
   });
 
   describe("Basic Rendering", () => {
+    it("registers for figure export only while the Plotly graph is drawn", () => {
+      const unregister = vi.fn();
+      const register = vi.fn(() => unregister);
+      mockPlotComponent.mockImplementation(({ onInitialized, onPurge }: PlotParams) => {
+        React.useEffect(() => {
+          const graph = Object.assign(document.createElement("div"), { on: vi.fn() });
+          const figure = { data: [], layout: {}, frames: [] };
+          onInitialized?.(figure, graph);
+          return () => onPurge?.(figure, graph);
+        }, [onInitialized, onPurge]);
+        return null;
+      });
+
+      const { unmount } = render(
+        <ChartFigureRegistration.Provider value={register}>
+          <PlotlyChart data={[{ type: "scatter", y: [1, 2] }]} layout={{}} />
+        </ChartFigureRegistration.Provider>,
+      );
+
+      expect(register).toHaveBeenCalledWith({ render: expect.any(Function) });
+      expect(unregister).not.toHaveBeenCalled();
+      unmount();
+      expect(unregister).toHaveBeenCalledOnce();
+    });
+
     it("renders with basic data and layout", () => {
       const testData: Data[] = [
         {

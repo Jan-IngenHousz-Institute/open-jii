@@ -248,6 +248,17 @@
       "allChangesSaved": "All changes saved",
       "saveFailed": "Couldn't save your changes"
     },
+    "exportFigure": {
+      "title": "Export figure",
+      "format": "File format",
+      "resolution": "Resolution",
+      "dpi": "{{dpi}} dpi",
+      "caption": "Include the chart name and link",
+      "webglNotice": "If the chart uses WebGL, those parts are embedded as a bitmap in the SVG.",
+      "download": "Download",
+      "downloading": "Preparing download…",
+      "error": "Could not export the figure. Try downloading it again."
+    },
     "detailsSidebar": {
       "title": "Details",
       "collapsedSummary": "Updated {{updatedAt}}",

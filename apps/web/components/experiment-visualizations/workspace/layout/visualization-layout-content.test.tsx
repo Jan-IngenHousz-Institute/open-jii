@@ -1,6 +1,6 @@
 import { createVisualization } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { useForm, FormProvider } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
 
@@ -78,27 +78,42 @@ describe("VisualizationLayoutContent", () => {
     expect(screen.getByText("workspace.layout.untitled")).toBeInTheDocument();
   });
 
-  it("hides the settings menu when the current user is not the visualization's creator", () => {
+  it("offers export as the only action to a chart viewer", async () => {
     vi.mocked(useSession).mockReturnValue({
       data: { user: { id: "other-user" } },
       isPending: false,
     } as ReturnType<typeof useSession>);
 
+    const user = userEvent.setup();
     render(<Harness viz={makeViz({ createdBy: "user-creator" })} />);
+    await user.click(screen.getByRole("button", { name: "ui.actions.title" }));
 
-    expect(screen.queryByRole("button", { name: /ui\.actions\.title/ })).not.toBeInTheDocument();
+    const menu = within(screen.getByRole("menu"));
+    expect(menu.getAllByRole("menuitem")).toHaveLength(1);
+    expect(menu.getByRole("menuitem", { name: "workspace.exportFigure.title" })).toBeVisible();
   });
 
-  it("shows the settings menu and enables the description textarea when the user IS the creator", () => {
+  it("offers export, clear and delete to the chart creator", async () => {
     vi.mocked(useSession).mockReturnValue({
       data: { user: { id: "user-creator" } },
       isPending: false,
     } as ReturnType<typeof useSession>);
 
+    const user = userEvent.setup();
     render(<Harness viz={makeViz({ createdBy: "user-creator" })} />);
 
-    expect(screen.getByRole("button", { name: /ui\.actions\.title/ })).toBeInTheDocument();
     expect(screen.getByDisplayValue("Original desc")).not.toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "ui.actions.title" }));
+
+    const menu = within(screen.getByRole("menu"));
+    expect(menu.getAllByRole("menuitem")).toHaveLength(3);
+    expect(menu.getByRole("menuitem", { name: "workspace.exportFigure.title" })).toBeVisible();
+    expect(
+      menu.getByRole("menuitem", { name: "workspace.detailsSidebar.clearVisualization" }),
+    ).toBeVisible();
+    expect(
+      menu.getByRole("menuitem", { name: "workspace.detailsSidebar.deleteVisualization" }),
+    ).toBeVisible();
   });
 
   it("writes typed characters back into the form's description field", async () => {

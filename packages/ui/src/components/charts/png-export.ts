@@ -1,6 +1,17 @@
 import type { Config, Layout, ModeBarButton, ModeBarButtonAny, PlotlyHTMLElement } from "plotly.js";
 
 import { toast } from "../../hooks/use-toast";
+import { downloadChartImage } from "./download-chart-image";
+import {
+  CAPTION_FONT_FAMILY,
+  CAPTION_FONT_SIZE,
+  CAPTION_LINE_HEIGHT,
+  CAPTION_PADDING,
+  getCaptionHeight,
+  getCaptionLines,
+} from "./figure-caption";
+import type { FigureCaption } from "./figure-caption";
+import { setPngResolution } from "./png-resolution";
 
 const EXPORT_BUTTON = "downloadBrandedPng";
 // The light mark is dark teal, which disappears on a dark export.
@@ -22,11 +33,25 @@ export type PreparePngLayout = (
   height: number,
 ) => Partial<Layout>;
 
+type PngExportOptions = NonNullable<Config["toImageButtonOptions"]> & {
+  caption?: FigureCaption;
+  dpi?: number;
+};
+
 export async function downloadBrandedPng(
   graph: PlotlyHTMLElement,
-  options: Config["toImageButtonOptions"] = {},
+  options: PngExportOptions = {},
   prepareLayout?: PreparePngLayout,
 ): Promise<void> {
+  const blob = await renderBrandedPng(graph, options, prepareLayout);
+  downloadChartImage(blob, `${options.filename || "plot"}.png`);
+}
+
+export async function renderBrandedPng(
+  graph: PlotlyHTMLElement,
+  options: PngExportOptions = {},
+  prepareLayout?: PreparePngLayout,
+): Promise<Blob> {
   const { Plotly } = await import("./plotly-runtime");
   const isDark = document.documentElement.classList.contains("dark");
   const width = options.width ?? graph.layout?.width ?? graph.clientWidth;
@@ -53,22 +78,39 @@ export async function downloadBrandedPng(
   const logoWidth = Math.round(Math.min(chart.naturalWidth * 0.18, chart.naturalHeight * 0.4));
   const logoHeight = Math.round((logoWidth * logo.naturalHeight) / logo.naturalWidth);
   const padding = Math.max(1, Math.round(logoWidth * 0.1));
-  canvas.width = chart.naturalWidth;
-  canvas.height = chart.naturalHeight + logoHeight + padding * 2;
-
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Image export is unavailable in this browser.");
+
+  const scale = options.scale ?? 1;
+  const captionLines = options.caption
+    ? getCaptionLines(context, options.caption, chart.naturalWidth, scale)
+    : [];
+  const captionHeight = captionLines.length ? Math.ceil(getCaptionHeight(captionLines) * scale) : 0;
+  canvas.width = chart.naturalWidth;
+  canvas.height = chart.naturalHeight + captionHeight + logoHeight + padding * 2;
 
   // The footer carries the chart's own background, sampled from its corner, so
   // it continues the export instead of banding it white on a dark theme.
   context.drawImage(chart, 0, 0);
   const [r = 255, g = 255, b = 255, a = 255] = context.getImageData(0, 0, 1, 1).data;
   context.fillStyle = `rgba(${r},${g},${b},${a / 255})`;
-  context.fillRect(0, chart.naturalHeight, canvas.width, logoHeight + padding * 2);
+  context.fillRect(0, chart.naturalHeight, canvas.width, canvas.height - chart.naturalHeight);
+  if (captionLines.length) {
+    const brightness = (r * 0.299 + g * 0.587 + b * 0.114) * (a / 255) + (255 - a);
+    context.fillStyle = brightness < 128 ? "#ffffff" : "#000000";
+    context.font = `${CAPTION_FONT_SIZE * scale}px ${CAPTION_FONT_FAMILY}`;
+    captionLines.forEach((line, index) => {
+      const x = CAPTION_PADDING * scale;
+      const y =
+        chart.naturalHeight +
+        (CAPTION_PADDING + CAPTION_FONT_SIZE + index * CAPTION_LINE_HEIGHT) * scale;
+      context.fillText(line, x, y);
+    });
+  }
   context.drawImage(
     logo,
     canvas.width - logoWidth - padding,
-    chart.naturalHeight + padding,
+    chart.naturalHeight + captionHeight + padding,
     logoWidth,
     logoHeight,
   );
@@ -79,18 +121,7 @@ export async function downloadBrandedPng(
       else reject(new Error("Could not encode the chart as a PNG."));
     }, "image/png");
   });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${options.filename || "plot"}.png`;
-  document.body.appendChild(link);
-  try {
-    link.click();
-  } finally {
-    link.remove();
-    // Give the browser time to consume the object URL before releasing it.
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  return options.dpi ? setPngResolution(blob, options.dpi) : blob;
 }
 
 export function withBrandedPngExport(

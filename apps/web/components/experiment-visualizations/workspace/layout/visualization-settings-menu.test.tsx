@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { contract } from "@repo/api/contract";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useSession } from "@repo/auth/client";
+import type { ChartFigureSource } from "@repo/ui/components/charts/figure-export";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { lineChartType } from "../../charts/basic/line";
@@ -38,15 +39,22 @@ function makeViz(overrides: Partial<ExperimentVisualization> = {}): ExperimentVi
 interface HarnessOpts {
   viz?: ExperimentVisualization;
   formDefaults?: ChartFormValues;
+  figureSource?: ChartFigureSource;
 }
 
-function Harness({ viz = makeViz(), formDefaults = defaults() }: HarnessOpts) {
+function Harness({ viz = makeViz(), formDefaults = defaults(), figureSource }: HarnessOpts) {
   const form: UseFormReturn<ChartFormValues> = useForm<ChartFormValues>({
     defaultValues: formDefaults,
   });
   return (
     <FormProvider {...form}>
-      <VisualizationSettingsMenu experimentId="exp-1" visualization={viz} />
+      <VisualizationSettingsMenu
+        experimentId="exp-1"
+        visualization={viz}
+        isCreator
+        chartName={formDefaults.name}
+        figureSource={figureSource ?? null}
+      />
     </FormProvider>
   );
 }
@@ -66,6 +74,66 @@ describe("VisualizationSettingsMenu", () => {
       await screen.findByText("workspace.detailsSidebar.clearVisualization"),
     ).toBeInTheDocument();
     expect(screen.getByText("workspace.detailsSidebar.deleteVisualization")).toBeInTheDocument();
+  });
+
+  it("only allows exporting after the canvas has drawn", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "ui.actions.title" }));
+
+    const exportItem = screen.getByRole("menuitem", { name: "workspace.exportFigure.title" });
+    expect(exportItem).toHaveAttribute("aria-disabled", "true");
+    await user.click(exportItem);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers a DPI setting for PNG and sends the saved chart link for an SVG caption", async () => {
+    const user = userEvent.setup();
+    const renderFigure = vi.fn<ChartFigureSource["render"]>().mockRejectedValue(new Error());
+    render(<Harness figureSource={{ render: renderFigure }} />);
+
+    await user.click(screen.getByRole("button", { name: "ui.actions.title" }));
+    await user.click(screen.getByRole("menuitem", { name: "workspace.exportFigure.title" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("radio", { name: "PNG" })).toBeChecked();
+    expect(
+      dialog.getByRole("combobox", { name: "workspace.exportFigure.resolution" }),
+    ).toBeVisible();
+    await user.click(dialog.getByRole("button", { name: "workspace.exportFigure.download" }));
+    expect(renderFigure).toHaveBeenLastCalledWith({
+      format: "png",
+      dpi: 300,
+      caption: undefined,
+    });
+    expect(dialog.getByRole("alert")).toBeVisible();
+
+    await user.click(dialog.getByRole("combobox", { name: "workspace.exportFigure.resolution" }));
+    const resolutions = screen.getAllByRole("option");
+    expect(resolutions).toHaveLength(3);
+    await user.click(resolutions[2]);
+    await user.click(dialog.getByRole("button", { name: "workspace.exportFigure.download" }));
+    expect(renderFigure).toHaveBeenLastCalledWith({
+      format: "png",
+      dpi: 600,
+      caption: undefined,
+    });
+
+    await user.click(dialog.getByRole("radio", { name: "SVG" }));
+    expect(dialog.queryByRole("combobox")).toBeNull();
+    expect(dialog.getByText("workspace.exportFigure.webglNotice")).toBeVisible();
+    await user.click(dialog.getByRole("checkbox", { name: "workspace.exportFigure.caption" }));
+    await user.click(dialog.getByRole("button", { name: "workspace.exportFigure.download" }));
+    expect(renderFigure).toHaveBeenLastCalledWith({
+      format: "svg",
+      caption: {
+        name: "My Chart",
+        url: `${window.location.origin}/en-US/platform/experiments/exp-1/analysis/visualizations/viz-1`,
+      },
+    });
+    await user.click(dialog.getByRole("button", { name: "common.cancel" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "ui.actions.title" })).toHaveFocus(),
+    );
   });
 
   it("opens the clear-confirmation dialog from the menu", async () => {
@@ -94,7 +162,13 @@ describe("VisualizationSettingsMenu", () => {
       });
       return (
         <FormProvider {...formRef}>
-          <VisualizationSettingsMenu experimentId="exp-1" visualization={makeViz()} />
+          <VisualizationSettingsMenu
+            experimentId="exp-1"
+            visualization={makeViz()}
+            isCreator
+            chartName="My Chart"
+            figureSource={null}
+          />
         </FormProvider>
       );
     }

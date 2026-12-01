@@ -2,6 +2,7 @@ import type { ModeBarButton, PlotlyHTMLElement } from "plotly.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toast } from "../../../hooks/use-toast";
+import { renderChartFigure } from "../../charts/figure-export";
 import { downloadBrandedPng, withBrandedPngExport } from "../../charts/png-export";
 import type { PreparePngLayout } from "../../charts/png-export";
 import { createPlotlyConfig } from "../../charts/utils";
@@ -13,11 +14,14 @@ vi.mock("../../../hooks/use-toast", () => ({ toast: vi.fn() }));
 const graph = document.createElement("div") as unknown as PlotlyHTMLElement;
 const drawImage = vi.fn();
 const fillRect = vi.fn();
+const fillText = vi.fn();
 const requestedSrcs: string[] = [];
 let cornerPixel: number[];
 let context: {
   drawImage: typeof drawImage;
   fillRect: typeof fillRect;
+  fillText: typeof fillText;
+  measureText: (text: string) => { width: number };
   fillStyle: string;
   getImageData: () => { data: Uint8ClampedArray };
 };
@@ -53,6 +57,8 @@ beforeEach(() => {
     context = {
       drawImage,
       fillRect,
+      fillText,
+      measureText: (text: string) => ({ width: text.length * 8 }),
       fillStyle: "",
       getImageData: () => ({ data: Uint8ClampedArray.from(cornerPixel) }),
     };
@@ -216,3 +222,92 @@ describe("branded PNG export", () => {
     expect(config.modeBarButtonsToRemove).not.toContain("toImage");
   });
 });
+
+describe("chart figures", () => {
+  const png = Uint8Array.from(
+    atob(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aez8AAAAASUVORK5CYII=",
+    ),
+    (character) => character.charCodeAt(0),
+  );
+  const caption = {
+    name: "Yield <A> & <B>",
+    url: "https://openjii.org/charts/1",
+  };
+
+  it.each([
+    [150, 0x679fd252],
+    [300, 0x78a53f76],
+    [600, 0x14944341],
+  ] as const)(
+    "exports at %i dpi using the chart's current dimensions",
+    async (dpi, expectedCrc) => {
+      vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((callback) => {
+        const blob = new Blob([png], { type: "image/png" });
+        callback(Object.assign(blob, { arrayBuffer: () => readBlob(blob) }));
+      });
+
+      const blob = await renderChartFigure(graph, { format: "png", dpi, caption });
+      expect(toImage).toHaveBeenCalledWith(graph, {
+        format: "png",
+        width: null,
+        height: null,
+        scale: dpi / 96,
+      });
+      expect(fillText).toHaveBeenCalledWith(
+        `${caption.name} · ${caption.url}`,
+        expect.any(Number),
+        expect.any(Number),
+      );
+      const data = await readBlob(blob);
+      const view = new DataView(data);
+      const chunks = String.fromCharCode(...new Uint8Array(data));
+      const typeOffset = chunks.indexOf("pHYs");
+      const pixelsPerMeter = Math.round(dpi / 0.0254);
+      expect(view.getUint32(typeOffset + 4)).toBe(pixelsPerMeter);
+      expect(view.getUint32(typeOffset + 8)).toBe(pixelsPerMeter);
+      expect(view.getUint8(typeOffset + 12)).toBe(1);
+      expect(view.getUint32(typeOffset + 13)).toBe(expectedCrc);
+      expect(chunks.indexOf("IDAT")).toBeGreaterThan(typeOffset);
+    },
+  );
+
+  it("adds an SVG caption outside the plot without rasterizing its contents", async () => {
+    const markup =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><path id="series" fill="red"/><text>Axis title</text><text>Legend</text></svg>';
+    toImage.mockResolvedValue(markup);
+
+    const nativeSvg = await renderChartFigure(graph, { format: "svg" });
+    const decoder = new TextDecoder();
+    expect(decoder.decode(await readBlob(nativeSvg))).toBe(markup);
+    const withCaption = await renderChartFigure(graph, { format: "svg", caption });
+    expect(toImage).toHaveBeenLastCalledWith(graph, {
+      format: "svg",
+      width: null,
+      height: null,
+      imageDataOnly: true,
+    });
+    const svg = new DOMParser().parseFromString(
+      decoder.decode(await readBlob(withCaption)),
+      "image/svg+xml",
+    ).documentElement;
+    expect(svg.getAttribute("width")).toBe("600");
+    expect(svg.getAttribute("viewBox")).toBe("0 0 600 432");
+    expect(svg.querySelector("#series")?.getAttribute("fill")).toBe("red");
+    expect(svg.querySelector("tspan")?.textContent).toBe(`${caption.name} · ${caption.url}`);
+    expect(svg.textContent).toContain("Axis title");
+    expect(svg.textContent).toContain("Legend");
+  });
+});
+
+function readBlob(blob: Blob): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error("Could not read the export."));
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}

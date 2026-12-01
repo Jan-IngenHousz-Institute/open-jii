@@ -244,6 +244,17 @@
       "allChangesSaved": "All changes saved",
       "saveFailed": "Couldn't save your changes"
     },
+    "exportFigure": {
+      "title": "Abbildung exportieren",
+      "format": "Dateiformat",
+      "resolution": "Auflösung",
+      "dpi": "{{dpi}} dpi",
+      "caption": "Diagrammname und Link hinzufügen",
+      "webglNotice": "Wenn das Diagramm WebGL verwendet, werden diese Teile als Rasterbild in die SVG-Datei eingebettet.",
+      "download": "Herunterladen",
+      "downloading": "Download wird vorbereitet…",
+      "error": "Die Abbildung konnte nicht exportiert werden. Versuche erneut, sie herunterzuladen."
+    },
     "detailsSidebar": {
       "title": "Details",
       "collapsedSummary": "Updated {{updatedAt}}",

@@ -244,6 +244,17 @@
       "allChangesSaved": "All changes saved",
       "saveFailed": "Couldn't save your changes"
     },
+    "exportFigure": {
+      "title": "Figuur exporteren",
+      "format": "Bestandsformaat",
+      "resolution": "Resolutie",
+      "dpi": "{{dpi}} dpi",
+      "caption": "Grafieknaam en link toevoegen",
+      "webglNotice": "Als de grafiek WebGL gebruikt, komen die delen als rasterafbeelding in het SVG-bestand.",
+      "download": "Downloaden",
+      "downloading": "Download voorbereiden…",
+      "error": "De figuur kon niet worden geëxporteerd. Probeer opnieuw te downloaden."
+    },
     "detailsSidebar": {
       "title": "Details",
       "collapsedSummary": "Updated {{updatedAt}}",
