@@ -4,6 +4,7 @@ import { FEATURE_FLAGS } from "@repo/analytics";
 
 import { ServingStoreClientService } from "../../../common/modules/serving-store/services/client/client.service";
 import { ServingStoreAdapter } from "../../../common/modules/serving-store/serving-store.adapter";
+import { ErrorCodes } from "../../../common/utils/error-codes";
 import { AppError, assertFailure, failure, success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
@@ -238,6 +239,34 @@ describe("DeviceDataSourceService", () => {
 
       expect(asked).toEqual(["warehouse"]);
     });
+
+    it.each([
+      {
+        refusal: "one page's size",
+        error: AppError.badRequest("page too large", ErrorCodes.PAGE_TOO_LARGE),
+        nextSource: "store",
+      },
+      {
+        refusal: "a read for its shared memory cap",
+        error: AppError.internal("memory", "STORE_MEMORY_LIMIT"),
+        nextSource: "warehouse",
+      },
+    ])(
+      "are read again from the warehouse when the store refuses $refusal, then read the $nextSource",
+      async ({ error, nextSource }) => {
+        const refused = (source: DeviceDataSource): Promise<Result<string>> => {
+          asked.push(source);
+          const isStore = source === "store";
+          return Promise.resolve(isStore ? failure(error) : success("the warehouse's answer"));
+        };
+
+        const result = await task.readFrom("store", refused);
+
+        expect(result).toEqual(success("the warehouse's answer"));
+        expect(asked).toEqual(["store", "warehouse"]);
+        expect(await task.sourceFor(user)).toBe(nextSource);
+      },
+    );
   });
 
   it("hands out each source's reads", () => {

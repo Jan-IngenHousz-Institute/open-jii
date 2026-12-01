@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import type { FlagUser } from "@repo/analytics";
 
+import { ErrorCodes } from "../../../common/utils/error-codes";
 import type { AppError, Result } from "../../../common/utils/fp-utils";
 import type { DeviceDataSource } from "../../core/models/device-data.model";
 import { ANALYTICS_PORT } from "../../core/ports/analytics.port";
@@ -21,6 +22,9 @@ export class DeviceDataSourceService {
   // go to the warehouse for this long without asking the store. Those already on the store, and
   // the first after each pause, still wait.
   private static readonly STORE_PAUSE_MS = 10_000;
+  // One page's size says nothing about the store, so its refusal falls back without a pause.
+  private static readonly PAGE_REFUSALS: ReadonlySet<string> = new Set([ErrorCodes.PAGE_TOO_LARGE]);
+
   private storePausedUntil = 0;
 
   constructor(
@@ -81,13 +85,16 @@ export class DeviceDataSourceService {
       return result;
     }
 
+    const isPageRefusal = DeviceDataSourceService.PAGE_REFUSALS.has(result.error.code);
+    if (!isPageRefusal) {
+      this.pauseStore();
+    }
+
     this.logger.warn({
       msg: "Store read failed; answering the device page from the warehouse",
       operation: "readFrom",
       errorCode: result.error.code,
     });
-    this.storePausedUntil = Date.now() + DeviceDataSourceService.STORE_PAUSE_MS;
-
     return read("warehouse");
   }
 
@@ -107,5 +114,9 @@ export class DeviceDataSourceService {
 
   private isStorePaused(): boolean {
     return Date.now() < this.storePausedUntil;
+  }
+
+  private pauseStore(): void {
+    this.storePausedUntil = Date.now() + DeviceDataSourceService.STORE_PAUSE_MS;
   }
 }
