@@ -232,6 +232,50 @@ describe("WorkspaceCanvas filters past a read's limits", () => {
       expect(watched).toEqual(filters);
     },
   );
+
+  const answers: {
+    state: string;
+    answer: { delay?: "infinite"; status?: number; rows?: Record<string, unknown>[] };
+    says: string;
+  }[] = [
+    { state: "loading", answer: { delay: "infinite" }, says: "workspace.canvas.loading" },
+    { state: "failed", answer: { status: 400 }, says: "errors.failedToLoadData" },
+    { state: "empty", answer: { rows: [] }, says: "errors.noData" },
+    { state: "drawing", answer: { rows: [{ time: 1, temp: 21 }] }, says: "widget.filtersSkipped" },
+  ];
+
+  it.each(answers)("names the filter it leaves out while $state", async ({ answer, says }) => {
+    const rows = answer.rows ?? [];
+    server.mount(contract.experiments.queryExperimentData, {
+      delay: answer.delay,
+      status: answer.status,
+      body: answer.status
+        ? { message: "Bad request" }
+        : [
+            createExperimentDataTable({
+              data: { columns: [], rows, totalRows: rows.length, truncated: false },
+            }),
+          ],
+    });
+
+    render(
+      <Harness
+        formDefaults={defaults({
+          dataConfig: {
+            tableName: "readings",
+            dataSources: [
+              { tableName: "readings", columnName: "time", role: "x" },
+              { tableName: "readings", columnName: "temp", role: "y" },
+            ],
+            filters: [longList],
+          },
+        })}
+      />,
+    );
+
+    expect(await screen.findByText(says)).toBeInTheDocument();
+    expect(screen.getByText("widget.filtersSkipped")).toBeInTheDocument();
+  });
 });
 
 describe("ordered calculation preview validation", () => {
