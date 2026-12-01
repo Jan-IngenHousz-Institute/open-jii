@@ -1,6 +1,6 @@
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
@@ -36,6 +36,13 @@ const response = {
 };
 
 describe("ExperimentActivityPulse", () => {
+  beforeEach(() => {
+    server.mount(contract.experiments.getExperimentTables, {
+      body: [],
+      headers: { "x-data-source": "warehouse" },
+    });
+  });
+
   it("reports what this experiment collected, against the window before it", async () => {
     server.mount(contract.metrics.getScopedMetrics, { body: response });
 
