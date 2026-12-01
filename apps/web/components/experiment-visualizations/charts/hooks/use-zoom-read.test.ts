@@ -65,6 +65,37 @@ function answer(bucketCounts: number[]) {
   };
 }
 
+/** Two full buckets whose every series cell names its column, function and bucket. */
+function namedSeriesAnswer(call: SpyCall) {
+  const aggregation = aggregationOf(call);
+  if (!aggregation?.groupBy) {
+    return table([{ x_from: DAY_START, x_to: DAY_END }]);
+  }
+  const series = (aggregation.functions ?? []).filter((item) => item.alias?.startsWith("y"));
+  const cells = (bucket: number): [string, string][] =>
+    series.map((item) => [item.alias ?? "", `${item.column}:${item.function}:${bucket}`]);
+  return table(
+    [0, 1].map((bucket) => ({
+      timestamp_bucket: String(bucket),
+      device_id: "d1",
+      x_from: `2026-09-25T0${bucket}:00:00.000Z`,
+      x_to: `2026-09-25T0${bucket}:30:00.000Z`,
+      rows: "150000",
+      ...Object.fromEntries(cells(bucket)),
+    })),
+  );
+}
+
+/** What one read of every series would draw from `namedSeriesAnswer`'s buckets. */
+function namedSeriesRows(yColumns: string[]) {
+  const cells = (bucket: number, fn: string) =>
+    Object.fromEntries(yColumns.map((column) => [column, `${column}:${fn}:${bucket}`]));
+  return [0, 1].flatMap((bucket) => [
+    { device_id: "d1", ...cells(bucket, "min"), timestamp: `2026-09-25T0${bucket}:00:00.000Z` },
+    { device_id: "d1", ...cells(bucket, "max"), timestamp: `2026-09-25T0${bucket}:30:00.000Z` },
+  ]);
+}
+
 describe("useZoomRead", () => {
   it("keeps relative filters on extent, bucket and row reads and refreshes them on revisit", async () => {
     const spy = server.mount(contract.experiments.queryExperimentData, {
@@ -211,6 +242,36 @@ describe("useZoomRead", () => {
     expect(wideRowReads).toHaveLength(0);
     expect(result.current.isBucketed).toBe(true);
   });
+
+  // The line and area editors set no maximum, so 100 stands for a chart past any one read.
+  it.each([
+    { series: 23, bucketReads: 1 },
+    { series: 24, bucketReads: 2 },
+    { series: 100, bucketReads: 5 },
+  ])(
+    "draws $series series from $bucketReads bucket reads the API accepts, as one read would",
+    async ({ series, bucketReads }) => {
+      const yColumns = Array.from({ length: series }, (_, index) => `series_${index}`);
+      const spy = server.mount(contract.experiments.queryExperimentData, {
+        body: namedSeriesAnswer,
+      });
+
+      const { result } = renderHook(() => useZoomRead({ ...INPUT, yColumns }));
+
+      await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(yColumns)));
+      for (const call of spy.calls) {
+        expect(zExperimentDataReadBody.safeParse(call.body).success).toBe(true);
+      }
+      const bucketCalls = spy.calls.filter((call) => aggregationOf(call)?.groupBy !== undefined);
+      expect(bucketCalls).toHaveLength(bucketReads);
+      for (const call of bucketCalls) {
+        expect(aggregationOf(call)?.groupBy).toEqual(aggregationOf(bucketCalls[0])?.groupBy);
+        expect(readOf(call).filters).toEqual(readOf(bucketCalls[0]).filters);
+      }
+      expect(result.current.total).toBe(300_000);
+      expect(result.current.isBucketed).toBe(true);
+    },
+  );
 
   it("sends a ten-series chart's reads by POST, with nothing but the experiment id in the URL", async () => {
     const yColumns = Array.from({ length: 10 }, (_, index) => `series_${index}`);

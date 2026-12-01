@@ -2,13 +2,17 @@
 
 import { shouldRetryQuery } from "@/util/query-retry";
 import { relativeFilterQueryOptions } from "@/util/relative-filter-query-options";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { orpc } from "~/lib/orpc";
 
+import { MAX_AGGREGATION_FUNCTIONS } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type {
+  ExperimentAggregationItem,
   ExperimentDataAggregation,
   ExperimentDataFilter,
+  ExperimentDataResponse,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { useExperimentVisualizationData } from "../../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
@@ -18,6 +22,15 @@ import { BUCKETED_ROWS, WINDOW_BUCKETS } from "../cartesian/zoom-read-plan";
 import type { AxisScale } from "../cartesian/zoom-read-plan";
 
 const STALE_TIME = 2 * 60 * 1000;
+
+/** Series one bucket read holds: a low and a high each, beside x_from, x_to and rows. */
+const SERIES_PER_READ = Math.floor((MAX_AGGREGATION_FUNCTIONS - 3) / 2);
+
+/** A run of the chart's series, numbered from `offset` so each keeps its own aliases. */
+interface SeriesChunk {
+  offset: number;
+  columns: string[];
+}
 
 export interface ZoomReadInput {
   experimentId: string;
@@ -78,28 +91,36 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   const window = input.window ?? fullRange;
   const windowFilters = window ? [...(filters ?? []), windowFilter(xColumn, scale, window)] : [];
 
-  const buckets = useQuery(
-    orpc.experiments.queryExperimentData.queryOptions({
-      input: {
-        params: { id: experimentId },
-        body: {
-          tableName,
-          filters: filtersParam(windowFilters),
-          aggregation: window
-            ? bucketAggregation(xColumn, scale, yColumns, splitColumns, window)
-            : undefined,
+  // More series than one read's aggregates can hold are read in runs over the same buckets.
+  const chunks = useMemo(() => seriesChunks(yColumns), [yColumns]);
+  const buckets = useQueries({
+    queries: chunks.map((chunk) =>
+      orpc.experiments.queryExperimentData.queryOptions({
+        input: {
+          params: { id: experimentId },
+          body: {
+            tableName,
+            filters: filtersParam(windowFilters),
+            aggregation: window
+              ? bucketAggregation(xColumn, scale, chunk, splitColumns, window)
+              : undefined,
+          },
         },
-      },
-      enabled: enabled && window !== undefined,
-      placeholderData: keepPreviousData,
-      ...relativeFilterQueryOptions(windowFilters, STALE_TIME),
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-      retry: shouldRetryQuery,
-    }),
-  );
+        enabled: enabled && window !== undefined,
+        placeholderData: keepPreviousData,
+        ...relativeFilterQueryOptions(windowFilters, STALE_TIME),
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        retry: shouldRetryQuery,
+      }),
+    ),
+    combine: bucketAnswers,
+  });
 
-  const bucketRows = buckets.data?.[0]?.data?.rows;
+  const bucketRows = useMemo(
+    () => mergedBuckets(buckets.answers, xColumn, splitColumns),
+    [buckets.answers, xColumn, splitColumns],
+  );
   const total = bucketRows?.reduce((sum, row) => sum + Number(row.rows), 0);
   // While a new window's counts are loading, the previous window's stand in for the drawing, but
   // they say nothing about how many rows the new window holds.
@@ -153,10 +174,50 @@ function windowFilter(
   return { column: xColumn, operator: "between", value };
 }
 
+function seriesChunks(yColumns: string[]): SeriesChunk[] {
+  const chunks: SeriesChunk[] = [];
+  for (let offset = 0; offset < Math.max(yColumns.length, 1); offset += SERIES_PER_READ) {
+    chunks.push({ offset, columns: yColumns.slice(offset, offset + SERIES_PER_READ) });
+  }
+  return chunks;
+}
+
+function bucketAnswers<TError>(results: UseQueryResult<ExperimentDataResponse, TError>[]) {
+  return {
+    answers: results.map((result) => result.data?.[0]?.data?.rows),
+    isPlaceholderData: results.some((result) => result.isPlaceholderData),
+    error: results.find((result) => result.error)?.error ?? null,
+  };
+}
+
+/** Every run's answer joined by bucket and split, as one read of all the series returns it. */
+function mergedBuckets(
+  answers: (Record<string, unknown>[] | undefined)[],
+  xColumn: string,
+  splitColumns: string[],
+): Record<string, unknown>[] | undefined {
+  if (answers.length === 1) {
+    return answers[0];
+  }
+  if (answers.some((rows) => rows === undefined)) {
+    return undefined;
+  }
+
+  const byBucket = new Map<string, Record<string, unknown>>();
+  for (const row of answers.flatMap((rows) => rows ?? [])) {
+    const key = JSON.stringify([
+      row[`${xColumn}_bucket`],
+      ...splitColumns.map((column) => row[column]),
+    ]);
+    byBucket.set(key, { ...byBucket.get(key), ...row });
+  }
+  return [...byBucket.values()];
+}
+
 function bucketAggregation(
   xColumn: string,
   scale: AxisScale,
-  yColumns: string[],
+  { offset, columns }: SeriesChunk,
   splitColumns: string[],
   [from, to]: AxisRange,
 ): ExperimentDataAggregation {
@@ -171,9 +232,9 @@ function bucketAggregation(
     functions: [
       { column: xColumn, function: "min", alias: "x_from" },
       { column: xColumn, function: "max", alias: "x_to" },
-      ...yColumns.flatMap((column, index) => [
-        { column, function: "min" as const, alias: `y${index}_low` },
-        { column, function: "max" as const, alias: `y${index}_high` },
+      ...columns.flatMap((column, index): ExperimentAggregationItem[] => [
+        { column, function: "min", alias: `y${offset + index}_low` },
+        { column, function: "max", alias: `y${offset + index}_high` },
       ]),
       { column: "*", function: "count", alias: "rows" },
     ],
