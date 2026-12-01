@@ -35,9 +35,16 @@ export function withResolvedColorMode(
   return merged;
 }
 
-export function usesContinuousColor(
-  mode: ColorEncodingOptions["colorMode"],
+export function resolveColorMode(
+  mode: unknown,
   columnType: string | undefined,
-): boolean {
-  return mode === "continuous" || (mode === undefined && !isCategoricalColumnType(columnType));
+  categoricalOnly = false,
+): NonNullable<ColorEncodingOptions["colorMode"]> {
+  if (categoricalOnly) {
+    return "categorical";
+  }
+  if (mode === "continuous" || mode === "categorical") {
+    return mode;
+  }
+  return isCategoricalColumnType(columnType) ? "categorical" : "continuous";
 }

@@ -12,7 +12,7 @@ import type { MarkerConfig } from "@repo/ui/components/charts/types";
 import { defaultFacetColumns } from "@repo/ui/components/charts/utils";
 
 import type { ChartFormConfig } from "../chart-config";
-import { usesContinuousColor } from "../colors/color-mode";
+import { resolveColorMode } from "../colors/color-mode";
 import { getCategoryColor, withAlpha } from "../colors/palettes";
 import { aggregateAliasForSource } from "../data/aggregation";
 import { coerceCell, toBucketKey } from "../data/cell-coercion";
@@ -27,7 +27,7 @@ export interface CartesianTransformOptions {
   supportsContinuousColor: boolean;
   /** Allow a `role: "size"` data source to drive bubble sizes. */
   supportsSize: boolean;
-  /** The colour column's type, which decides a missing `colorMode`. */
+  /** The colour column's type, used to infer `colorMode`. */
   colorColumnType?: string;
   markerShapePerGroup?: boolean;
 }
@@ -77,16 +77,10 @@ export function transformCartesianData(
     return { chartSeries: [], subplots: undefined, useIndexForX };
   }
 
-  // Continuous colour is the opt-in; every other type renders its shelf
-  // `categoricalOnly` and never writes `colorMode`, so a colour column implies
-  // categorical. Requiring `colorMode === "categorical"` here left the category
-  // list empty while the dispatch still chose the categorical builder.
-  // A chart saved through the API may carry no `colorMode` at all, and a
-  // gradient cannot place text, so the column type decides as the shelf does.
   const isContinuousColor =
     supportsContinuousColor &&
     Boolean(colorColumn) &&
-    usesContinuousColor(chartConfig.colorMode, options.colorColumnType);
+    resolveColorMode(chartConfig.colorMode, options.colorColumnType) === "continuous";
   const isCategoricalColor = Boolean(colorColumn) && !isContinuousColor;
   const colorAxis = isContinuousColor ? buildColorAxis(chartConfig.marker) : undefined;
 

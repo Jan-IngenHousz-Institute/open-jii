@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import type { ChartFormConfig } from "../chart-config";
+import { narrowChartConfig } from "../chart-config";
 import { transformCartesianData } from "./cartesian-transform";
 import type { CartesianTransformOptions } from "./cartesian-transform";
 
@@ -650,23 +651,27 @@ describe("transformCartesianData", () => {
   // Charts saved through the API may omit colorMode. The continuous builder
   // turned "WT" into NaN, which Plotly draws black, under one trace named
   // after the Y column.
-  it("colours a text column by category when colorMode is unset", () => {
-    const rows = [
-      { x: 1, v: 10, genotype: "WT" },
-      { x: 2, v: 20, genotype: "mutant" },
-      { x: 3, v: 30, genotype: "WT" },
-    ];
-    const sources = [ds("x", "x"), ds("y", "v"), ds("color", "genotype")];
+  it.each([undefined, null, "automatic"])(
+    "colours a text column by category when saved colorMode is %s",
+    (colorMode) => {
+      const rows = [
+        { x: 1, v: 10, genotype: "WT" },
+        { x: 2, v: 20, genotype: "mutant" },
+        { x: 3, v: 30, genotype: "WT" },
+      ];
+      const sources = [ds("x", "x"), ds("y", "v"), ds("color", "genotype")];
+      const config = narrowChartConfig({ config: { colorMode } });
 
-    const result = transformCartesianData(rows, sources, baseConfig, {
-      ...baseOptions,
-      supportsContinuousColor: true,
-      colorColumnType: "STRING",
-    });
+      const result = transformCartesianData(rows, sources, config, {
+        ...baseOptions,
+        supportsContinuousColor: true,
+        colorColumnType: "STRING",
+      });
 
-    expect(result.chartSeries.find((s) => s.name === "WT")?.y).toEqual([10, 30]);
-    expect(result.chartSeries.find((s) => s.name === "mutant")?.y).toEqual([20]);
-  });
+      expect(result.chartSeries.find((s) => s.name === "WT")?.y).toEqual([10, 30]);
+      expect(result.chartSeries.find((s) => s.name === "mutant")?.y).toEqual([20]);
+    },
+  );
 
   // Plot numbers stored as text are labels, whatever their values look like.
   it("colours a text column of numbers by category", () => {
@@ -685,20 +690,42 @@ describe("transformCartesianData", () => {
     expect(result.chartSeries).toHaveLength(2);
   });
 
-  it("keeps continuous colour for a numeric column when colorMode is unset", () => {
+  it.each([undefined, null, "automatic"])(
+    "keeps continuous colour for a numeric column when saved colorMode is %s",
+    (colorMode) => {
+      const rows = [
+        { x: 1, v: 10, temp: "23.7" },
+        { x: 2, v: 20, temp: "36.3" },
+      ];
+      const sources = [ds("x", "x"), ds("y", "v"), ds("color", "temp")];
+      const config = narrowChartConfig({ config: { colorMode } });
+
+      const result = transformCartesianData(rows, sources, config, {
+        ...baseOptions,
+        supportsContinuousColor: true,
+        colorColumnType: "DOUBLE",
+      });
+
+      expect(result.chartSeries).toHaveLength(1);
+      expect(result.chartSeries[0].marker?.color).toEqual([23.7, 36.3]);
+    },
+  );
+
+  it("honours an explicit categorical colorMode for a numeric column", () => {
     const rows = [
-      { x: 1, v: 10, temp: "23.7" },
-      { x: 2, v: 20, temp: "36.3" },
+      { x: 1, v: 10, temp: 24 },
+      { x: 2, v: 20, temp: 36 },
     ];
     const sources = [ds("x", "x"), ds("y", "v"), ds("color", "temp")];
 
-    const result = transformCartesianData(rows, sources, baseConfig, {
-      ...baseOptions,
-      supportsContinuousColor: true,
-      colorColumnType: "DOUBLE",
-    });
+    const result = transformCartesianData(
+      rows,
+      sources,
+      { colorMode: "categorical" },
+      { ...baseOptions, supportsContinuousColor: true, colorColumnType: "DOUBLE" },
+    );
 
-    expect(result.chartSeries).toHaveLength(1);
+    expect(result.chartSeries.map((s) => s.name)).toEqual(["24", "36"]);
   });
 
   it("honours an explicit continuous colorMode", () => {

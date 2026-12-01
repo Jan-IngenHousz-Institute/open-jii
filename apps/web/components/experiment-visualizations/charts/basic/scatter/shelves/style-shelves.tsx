@@ -8,7 +8,7 @@ import { ErrorBarStyleSection } from "../../../../workspace/style-sections/error
 import { FacetStyleSection } from "../../../../workspace/style-sections/facet-style-section";
 import { MarkerStyleSection } from "../../../../workspace/style-sections/marker-style-section";
 import { ReferenceLinesSection } from "../../../../workspace/style-sections/reference-lines-section";
-import { usesContinuousColor } from "../../../colors/color-mode";
+import { resolveColorMode } from "../../../colors/color-mode";
 import { firstDataSourceByRole } from "../../../data/data-sources";
 import { hasAnyErrorColumn, hasFacetSource } from "../../../shelf-visibility";
 import type { ChartPanelProps, ShelfDef } from "../../../types";
@@ -22,7 +22,8 @@ function ScatterMarker({ form, columns, flat }: ChartPanelProps) {
   const mode = useWatch({ control: form.control, name: "config.colorMode" });
   const colorColumn = firstDataSourceByRole(sources, "color")?.source.columnName;
   const columnType = columns.find((column) => column.name === colorColumn)?.type_text;
-  const canUseGroupShapes = Boolean(colorColumn) && !usesContinuousColor(mode, columnType);
+  const canUseGroupShapes =
+    Boolean(colorColumn) && resolveColorMode(mode, columnType) === "categorical";
 
   return (
     <MarkerStyleSection
