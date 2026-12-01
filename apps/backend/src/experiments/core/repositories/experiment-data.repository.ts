@@ -143,6 +143,39 @@ interface TableShape {
   phoneAnnotationsFrom?: string;
   /** Every query of a flagged read keeps the same rows: those with a flag, or those without. */
   flagged?: FlaggedRows;
+  /**
+   * A read that caught up to a change joins only a statement begun after it arrived, which reads
+   * that change.
+   */
+  joinsReadsFrom?: number;
+}
+
+/**
+ * What a task listed the tables afresh for, kept in its cache beside the snapshot and expiring as
+ * it does. Each snapshot begins after the one before it, so what one covered the next covers too.
+ */
+interface CaughtUp {
+  /** Versions reads named of the tables the listing held, a few per table, newest last. */
+  versions: { identifier: string; key: string }[];
+  /** The snapshot a listing begun for a read naming a table it lacked returned. */
+  listedForAbsent: string | null;
+}
+
+const NOTHING_CAUGHT_UP: CaughtUp = { versions: [], listedForAbsent: null };
+
+/** Room for the versions every task announces while pages that heard them still read. */
+const VERSIONS_KEPT_PER_TABLE = 8;
+
+/** A listing a read began to catch up, with the versions it covers once it returns. */
+interface CatchUpListing {
+  versions: Set<string>;
+  listing: Promise<Result<ExperimentTableMetadata[]>>;
+}
+
+/** A statement already running and when it began, which a later read may join. */
+interface RunningRead {
+  read: Promise<Result<SchemaData>>;
+  startedAt: number;
 }
 
 type RenamedColumns = Map<string, { name: string; source: VariantColumn }>;
@@ -155,14 +188,13 @@ export class ExperimentDataRepository {
    * Reads already running, keyed by their source and query. A second tab, a refetch or two charts
    * asking the same question join the running statement instead of queueing a copy behind it.
    */
-  private readonly readsInFlight = new Map<string, Promise<Result<SchemaData>>>();
+  private readonly readsInFlight = new Map<string, RunningRead>();
 
   /**
-   * The version of each table a read last asked this task to catch up to. Each snapshot starts
-   * after the one before it, so the snapshot still holds that version or a newer one, and a read
-   * that asks for it again need not list the tables once more.
+   * The catch-up listing running for each experiment. It began after a read naming its versions
+   * arrived, so a read naming only those joins it rather than listing once more behind it.
    */
-  private readonly caughtUp = new Map<string, string>();
+  private readonly catchUpsInFlight = new Map<string, CatchUpListing>();
 
   constructor(
     @Inject(DATABRICKS_PORT) private readonly databricksPort: DatabricksPort,
@@ -252,11 +284,13 @@ export class ExperimentDataRepository {
       metadataMs: 0,
     };
 
+    const caughtUpRead = { hasListed: false };
     const [shapeResult, metadataMs] = await this.measure(async () => {
       const caughtUp = await this.catchUp(experimentId, source, versions);
       if (caughtUp.isFailure()) {
         return caughtUp;
       }
+      caughtUpRead.hasListed = caughtUp.value;
       return isUnflaggedChart || join !== undefined
         ? this.listedShape(experimentId, tableName, source, join)
         : this.tableShape(experimentId, tableName, source);
@@ -298,6 +332,9 @@ export class ExperimentDataRepository {
         return flaggedRows;
       }
       shape = { ...shape, flagged: flaggedRows.value };
+    }
+    if (caughtUpRead.hasListed) {
+      shape = { ...shape, joinsReadsFrom: read.startedAt };
     }
 
     const anonymizedResult = await this.anonymizedQuery(experiment, tableName, shape.source, {
@@ -449,6 +486,7 @@ export class ExperimentDataRepository {
   }): Promise<Result<{ values: (string | number)[]; truncated: boolean }>> {
     const { experimentId, experiment, tableName, column, limit, offset, source, versions } = params;
 
+    const arrivedAt = performance.now();
     const caughtUp = await this.catchUp(experimentId, source, versions);
     if (caughtUp.isFailure()) {
       return caughtUp;
@@ -459,7 +497,9 @@ export class ExperimentDataRepository {
       return shapeResult;
     }
 
-    const shape = shapeResult.value;
+    const shape = caughtUp.value
+      ? { ...shapeResult.value, joinsReadsFrom: arrivedAt }
+      : shapeResult.value;
     const anonymizedResult = await this.anonymizedQuery(experiment, tableName, shape.source, {
       columns: [column],
       orderDirection: "ASC",
@@ -637,58 +677,165 @@ export class ExperimentDataRepository {
 
   /**
    * Lists the tables afresh where this task's snapshot differs from a version the caller holds,
-   * such as one a change event from another task announced. Every task reads the one store, so a
-   * listing begun after the read arrived holds that version or a newer one. Versions are compared
-   * for difference, not order, since a reload can lower a count.
+   * such as one a change event from another task announced, and says whether it did. Every task
+   * reads the one store, so a listing begun after the read arrived holds that version or a newer
+   * one. Versions are compared for difference, not order, since a reload can lower a count. A
+   * listing that fails leaves the read on the snapshot, as a read naming no version is.
    */
   private async catchUp(
     experimentId: string,
     source: ExperimentDataSource,
     versions: ExperimentTableHeldVersion[] | undefined,
-  ): Promise<Result<void>> {
+  ): Promise<Result<boolean>> {
     const isFollowed = versions !== undefined && this.dataSource.readsFor(source).listsTablesAfresh;
     if (!isFollowed) {
-      return success(undefined);
+      return success(false);
     }
 
-    const snapshot = await this.tablesMetadata(experimentId, source);
+    // A snapshot past its fresh time is served while a reload this read began runs behind it.
+    const ownLoad: { listing?: Promise<ExperimentTableMetadata[]> } = {};
+    const snapshot = await tryCatch(async () => {
+      const tables = await this.cachePort.tryCache(
+        this.tablesMetadataKey(experimentId, source),
+        () => {
+          ownLoad.listing = this.loadTablesMetadata(experimentId, source);
+          return ownLoad.listing;
+        },
+      );
+      return tables ?? [];
+    });
     if (snapshot.isFailure()) {
       return snapshot;
     }
-    const isBehind = versions.some((version) => !this.holds(experimentId, snapshot.value, version));
-    if (!isBehind) {
-      return success(undefined);
+
+    const caughtUpKey = this.caughtUpKey(experimentId, source);
+    const caughtUp =
+      (await this.cachePort.tryCache<CaughtUp>(caughtUpKey, () => Promise.resolve(null))) ??
+      NOTHING_CAUGHT_UP;
+    const behind = versions.filter((version) => !this.holds(snapshot.value, caughtUp, version));
+    if (behind.length === 0) {
+      return success(false);
     }
 
-    const listing = await this.listTablesAfresh(experimentId, source);
+    const listing = await this.catchUpListing(experimentId, source, behind, ownLoad.listing);
     if (listing.isFailure()) {
-      return listing;
+      this.logger.warn({
+        msg: "Listing the tables for a version a read named failed, so it reads the snapshot",
+        operation: "catchUp",
+        experimentId,
+        error: listing.error.message,
+      });
+      return success(false);
     }
-    for (const version of versions) {
-      this.caughtUp.set(`${experimentId}:${version.identifier}`, this.versionKey(version));
-    }
-    return success(undefined);
+
+    const next = this.caughtUpWith(caughtUp, listing.value, behind);
+    await this.cachePort.refresh(caughtUpKey, () => Promise.resolve(next));
+    return success(true);
   }
 
-  private holds(
+  private catchUpListing(
     experimentId: string,
+    source: ExperimentDataSource,
+    versions: ExperimentTableHeldVersion[],
+    ownListing: Promise<ExperimentTableMetadata[]> | undefined,
+  ): Promise<Result<ExperimentTableMetadata[]>> {
+    const key = this.caughtUpKey(experimentId, source);
+    const named = versions.map((version) => this.markOf(version));
+    const running = this.catchUpsInFlight.get(key);
+    const isCovered = running !== undefined && named.every((mark) => running.versions.has(mark));
+    if (running !== undefined && isCovered) {
+      return running.listing;
+    }
+
+    const listing =
+      ownListing === undefined
+        ? this.listTablesAfresh(experimentId, source)
+        : tryCatch(() => ownListing);
+    this.catchUpsInFlight.set(key, { versions: new Set(named), listing });
+    void listing.finally(() => {
+      if (this.catchUpsInFlight.get(key)?.listing === listing) {
+        this.catchUpsInFlight.delete(key);
+      }
+    });
+    return listing;
+  }
+
+  /**
+   * A table the snapshot lacks is listed for once and then left to the snapshot's own reloads, so
+   * a name no table has costs one listing and leaves nothing of itself behind.
+   */
+  private holds(
     snapshot: ExperimentTableMetadata[],
+    caughtUp: CaughtUp,
     version: ExperimentTableHeldVersion,
   ): boolean {
     const table = snapshot.find(({ identifier }) => identifier === version.identifier);
+    if (table === undefined) {
+      return caughtUp.listedForAbsent === this.fingerprint(snapshot);
+    }
+
     const isSame =
-      table?.rowCount === version.totalRows &&
+      table.rowCount === version.totalRows &&
       table.latestRowAt === version.latestRowAt &&
       table.schemaRevision === version.schemaRevision &&
       (table.contentRevision ?? null) === (version.contentRevision ?? null);
-    const isCaughtUp =
-      this.caughtUp.get(`${experimentId}:${version.identifier}`) === this.versionKey(version);
+    const key = this.versionKey(version);
+    const isCaughtUp = caughtUp.versions.some(
+      (mark) => mark.identifier === version.identifier && mark.key === key,
+    );
     return isSame || isCaughtUp;
+  }
+
+  private caughtUpWith(
+    caughtUp: CaughtUp,
+    listing: ExperimentTableMetadata[],
+    versions: ExperimentTableHeldVersion[],
+  ): CaughtUp {
+    const listed = new Set(listing.map(({ identifier }) => identifier));
+    const named = versions.map((version) => ({
+      identifier: version.identifier,
+      key: this.versionKey(version),
+    }));
+
+    const kept = new Map<string, string[]>();
+    for (const { identifier, key } of [...caughtUp.versions, ...named]) {
+      if (!listed.has(identifier)) {
+        continue;
+      }
+      const keys = (kept.get(identifier) ?? []).filter((held) => held !== key);
+      kept.set(identifier, [...keys, key].slice(-VERSIONS_KEPT_PER_TABLE));
+    }
+
+    const isAbsentNamed = versions.some(({ identifier }) => !listed.has(identifier));
+    return {
+      versions: [...kept].flatMap(([identifier, keys]) => keys.map((key) => ({ identifier, key }))),
+      listedForAbsent: isAbsentNamed ? this.fingerprint(listing) : caughtUp.listedForAbsent,
+    };
+  }
+
+  private markOf(version: ExperimentTableHeldVersion): string {
+    return JSON.stringify([version.identifier, this.versionKey(version)]);
   }
 
   private versionKey(version: ExperimentTableHeldVersion): string {
     const { totalRows, latestRowAt, schemaRevision, contentRevision } = version;
     return JSON.stringify([totalRows, latestRowAt, schemaRevision, contentRevision ?? null]);
+  }
+
+  private fingerprint(snapshot: ExperimentTableMetadata[]): string {
+    return JSON.stringify(
+      snapshot.map((table) => [
+        table.identifier,
+        table.rowCount,
+        table.latestRowAt,
+        table.schemaRevision,
+        table.contentRevision ?? null,
+      ]),
+    );
+  }
+
+  private caughtUpKey(experimentId: string, source: ExperimentDataSource): string {
+    return `table-versions:${source}:${experimentId}`;
   }
 
   private tablesMetadataKey(experimentId: string, source: ExperimentDataSource): string {
@@ -1328,12 +1475,20 @@ export class ExperimentDataRepository {
   private executeQuery(shape: TableShape, query: TableQuery): Promise<Result<SchemaData>> {
     const key = `${shape.source}:${JSON.stringify(query)}`;
     const running = this.readsInFlight.get(key);
-    if (running !== undefined) {
-      return running;
+    const isJoinable =
+      running !== undefined &&
+      running.startedAt >= (shape.joinsReadsFrom ?? Number.NEGATIVE_INFINITY);
+    if (running !== undefined && isJoinable) {
+      return running.read;
     }
 
-    const read = this.runQuery(shape, query).finally(() => this.readsInFlight.delete(key));
-    this.readsInFlight.set(key, read);
+    const read = this.runQuery(shape, query).finally(() => {
+      // A read that caught up may have put a newer statement in this one's place.
+      if (this.readsInFlight.get(key)?.read === read) {
+        this.readsInFlight.delete(key);
+      }
+    });
+    this.readsInFlight.set(key, { read, startedAt: performance.now() });
     return read;
   }
 

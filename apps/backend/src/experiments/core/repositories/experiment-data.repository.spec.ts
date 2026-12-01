@@ -4177,15 +4177,150 @@ describe("ExperimentDataRepository", () => {
         expect(storeListing).toHaveBeenCalledTimes(2);
       });
 
-      it("fails the read when the listing it needs fails", async () => {
+      it("answers from the snapshot it holds when the listing it needs fails", async () => {
         vi.spyOn(servingStore, "getExperimentTableMetadata")
           .mockResolvedValueOnce(success([largeTable]))
           .mockResolvedValue(failure(AppError.internal("store unreachable")));
+        const warn = vi.spyOn(Logger.prototype, "warn");
 
         await repository.tablesMetadata(readExperimentId, "store");
         const page = await pageAt([held], "store");
 
-        assertFailure(page);
+        assertSuccess(page);
+        expect(page.value[0].totalRows).toBe(1_000_000);
+        expect(warn).toHaveBeenCalledWith(
+          expect.objectContaining({ operation: "catchUp", experimentId: readExperimentId }),
+        );
+      });
+
+      it("lists once on a snapshot past its fresh time, waiting for the reload the read began", async () => {
+        const storeListing = vi
+          .spyOn(servingStore, "getExperimentTableMetadata")
+          .mockResolvedValue(success([{ ...largeTable, rowCount: 1_000_001 }]));
+        await testApp.module
+          .get<Cache>(CACHE_MANAGER)
+          .set(
+            `experiment:table-metadata:store:${readExperimentId}`,
+            { value: [largeTable], freshUntil: Date.now() - 1 },
+            60_000,
+          );
+
+        const page = await pageAt([held], "store");
+
+        assertSuccess(page);
+        expect(page.value[0].totalRows).toBe(1_000_001);
+        expect(storeListing).toHaveBeenCalledTimes(1);
+      });
+
+      it("lists each version once while pages hold different ones", async () => {
+        const storeListing = vi
+          .spyOn(servingStore, "getExperimentTableMetadata")
+          .mockResolvedValueOnce(success([largeTable]))
+          .mockResolvedValue(success([{ ...largeTable, rowCount: 1_000_003 }]));
+
+        await repository.tablesMetadata(readExperimentId, "store");
+        for (const totalRows of [1_000_001, 1_000_002, 1_000_001, 1_000_002, 1_000_001]) {
+          assertSuccess(await pageAt([{ ...held, totalRows }], "store"));
+        }
+
+        expect(storeListing).toHaveBeenCalledTimes(3);
+      });
+
+      it("lists once for reads naming the same version at once", async () => {
+        let answerListing: (listing: Result<ExperimentTableMetadata[]>) => void = () => undefined;
+        const storeListing = vi
+          .spyOn(servingStore, "getExperimentTableMetadata")
+          .mockResolvedValueOnce(success([largeTable]))
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              answerListing = resolve;
+            }),
+          )
+          .mockResolvedValue(success([{ ...largeTable, rowCount: 1_000_002 }]));
+
+        await repository.tablesMetadata(readExperimentId, "store");
+        const pages = Promise.all(Array.from({ length: 5 }, () => pageAt([held], "store")));
+        await vi.waitFor(() => expect(storeListing).toHaveBeenCalledTimes(2));
+        answerListing(success([{ ...largeTable, rowCount: 1_000_001 }]));
+        const answered = await pages;
+
+        expect(answered.map((page) => page.isSuccess() && page.value[0].totalRows)).toEqual(
+          Array.from({ length: 5 }, () => 1_000_001),
+        );
+        expect(storeListing).toHaveBeenCalledTimes(2);
+      });
+
+      it("lists once for a table the experiment does not have, and keeps nothing of its name", async () => {
+        const storeListing = vi
+          .spyOn(servingStore, "getExperimentTableMetadata")
+          .mockResolvedValue(success([largeTable]));
+        const missing = { ...held, identifier: "no-such-table" };
+
+        await repository.tablesMetadata(readExperimentId, "store");
+        const first = await pageAt([missing], "store");
+        const second = await pageAt([missing], "store");
+        const kept: unknown = await testApp.module
+          .get<Cache>(CACHE_MANAGER)
+          .get(`experiment:table-versions:store:${readExperimentId}`);
+
+        assertSuccess(first);
+        assertSuccess(second);
+        expect(storeListing).toHaveBeenCalledTimes(2);
+        expect(JSON.stringify(kept)).not.toContain("no-such-table");
+      });
+
+      it("keeps a few versions of each listed table however many reads name", async () => {
+        const storeListing = vi
+          .spyOn(servingStore, "getExperimentTableMetadata")
+          .mockResolvedValue(success([largeTable]));
+
+        await repository.tablesMetadata(readExperimentId, "store");
+        for (let index = 0; index < 30; index++) {
+          assertSuccess(await pageAt([{ ...held, totalRows: index }], "store"));
+          assertSuccess(await pageAt([{ ...held, identifier: `hostile-${index}` }], "store"));
+        }
+        const kept: unknown = await testApp.module
+          .get<Cache>(CACHE_MANAGER)
+          .get(`experiment:table-versions:store:${readExperimentId}`);
+
+        expect(JSON.stringify(kept)).not.toContain("hostile");
+        expect(JSON.stringify(kept).match(/"identifier":"raw_data"/g)).toHaveLength(8);
+        // One listing for each version of the listed table, and one for the first unlisted name.
+        expect(storeListing).toHaveBeenCalledTimes(1 + 30 + 1);
+      });
+
+      it("reads its rows by a statement of its own once it caught up, not one begun before", async () => {
+        vi.spyOn(servingStore, "getExperimentTableMetadata")
+          .mockResolvedValueOnce(success([largeTable]))
+          .mockResolvedValue(success([{ ...largeTable, rowCount: 1_000_001 }]));
+        const rows = { columns: storeColumns, rows: [["1", "A1"]], totalRows: 1, truncated: false };
+        let answerEarlierRead: () => void = () => undefined;
+        const execute = vi
+          .spyOn(servingStore, "executeQuery")
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              answerEarlierRead = () => resolve(success(rows));
+            }),
+          )
+          .mockResolvedValue(success(rows));
+
+        await repository.tablesMetadata(readExperimentId, "store");
+        const earlier = repository.getTableData({
+          experimentId: readExperimentId,
+          experiment: mockExperiment,
+          tableName: "raw_data",
+          page: 1,
+          pageSize: 10,
+          source: "store",
+        });
+        await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+        const caughtUp = await pageAt([held], "store");
+        answerEarlierRead();
+        await earlier;
+
+        assertSuccess(caughtUp);
+        expect(caughtUp.value[0].totalRows).toBe(1_000_001);
+        expect(execute).toHaveBeenCalledTimes(2);
       });
 
       it("reads a warehouse page from its cached snapshot whatever version it names", async () => {

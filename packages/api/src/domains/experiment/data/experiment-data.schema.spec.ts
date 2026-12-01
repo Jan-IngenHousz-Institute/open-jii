@@ -342,6 +342,24 @@ describe("data queries & tables", () => {
     ).toBe(false);
   });
 
+  it("zExperimentDataQuery reads the held versions of at most two tables, named as tables are", () => {
+    const version = {
+      identifier: "raw_data",
+      totalRows: 4,
+      latestRowAt: "2026-10-19T13:00:03.000Z",
+      schemaRevision: "r1",
+      contentRevision: "12",
+    };
+    const parse = (versions: unknown[]) =>
+      zExperimentDataQuery.safeParse({ tableName: "raw_data", versions: JSON.stringify(versions) });
+
+    expect(parse([version]).data?.versions).toEqual([version]);
+    expect(parse([version, { ...version, identifier: "m".repeat(256) }]).success).toBe(true);
+    expect(parse([{ ...version, identifier: "m".repeat(257) }]).success).toBe(false);
+    expect(parse([{ ...version, identifier: "" }]).success).toBe(false);
+    expect(parse([version, version, version]).success).toBe(false);
+  });
+
   it("zExperimentDataTable valid", () => {
     const info = {
       name: "t1",

@@ -461,7 +461,7 @@ export type ExperimentDataFlagged = z.infer<typeof zExperimentDataFlagged>;
 
 export const zExperimentTableHeldVersion = z
   .object({
-    identifier: z.string().min(1),
+    identifier: zExperimentTableNameInput,
     totalRows: z.number().int(),
     latestRowAt: z.string().datetime().nullable(),
     schemaRevision: z.string().nullable(),

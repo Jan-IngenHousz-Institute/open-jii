@@ -37,6 +37,9 @@ const FEED = z
 
 const zFeedAnnotations = z.array(z.record(z.string(), z.unknown()));
 
+const MACRO = "6f1c2b9e-0d4a-4e8b-9c3f-2a7d5e1b8c40";
+const UPLOAD = "soil-samples";
+
 describe("Table reads after a change another backend task announced", () => {
   // The task a page's reload reaches, which listed the experiment's tables before the change.
   const testApp = TestHarness.App;
@@ -105,6 +108,49 @@ describe("Table reads after a change another backend task announced", () => {
     });
   }
 
+  /** A macro's first result and a first upload, which make two tables the page loaded without. */
+  async function addMacroAndUpload() {
+    await testApp.store.insert({
+      table: "macro_results",
+      values: [
+        {
+          experiment_id: experimentId,
+          id: 11,
+          raw_id: 1,
+          timestamp: "2026-10-19 13:00:00.123456",
+          processed_timestamp: "2026-10-19 13:00:05.654321",
+          user_id: ada,
+          macro_id: MACRO,
+          macro_output: { phi2: 0.71 },
+          macro_output_text: '{"phi2":0.71}',
+          questions_data: {},
+          annotations: [],
+          _commit_version: 1,
+          _commit_timestamp: "2026-10-19 13:00:06",
+        },
+      ],
+      format: "JSONEachRow",
+    });
+    await testApp.store.insert({
+      table: "uploads",
+      values: [
+        {
+          experiment_id: experimentId,
+          id: 5,
+          upload_table_id: UPLOAD,
+          upload_table_name: "Soil samples",
+          created_by: ada,
+          uploaded_at: "2026-10-19 13:01:00.5",
+          uploaded_data: { plot: "A1", ph: 6.5 },
+          uploaded_data_text: '{"plot":"A1","ph":6.5}',
+          _commit_version: 1,
+          _commit_timestamp: "2026-10-19 13:01:01",
+        },
+      ],
+      format: "JSONEachRow",
+    });
+  }
+
   /** Another backend task over the same store, with caches of its own, as each task has. */
   function otherTask(): ExperimentTableChangesService {
     const cache = createCache();
@@ -135,11 +181,11 @@ describe("Table reads after a change another backend task announced", () => {
     return first.value.tables;
   }
 
-  /** The version of the raw data table, as the page sends what its listing holds. */
-  function rawDataVersions(tables: ExperimentTableVersion[]): string {
+  /** The version of a table, raw data unless named, as the page sends what its listing holds. */
+  function versionsOf(tables: ExperimentTableVersion[], tableName = "raw_data"): string {
     return JSON.stringify(
       tables
-        .filter(({ identifier }) => identifier === "raw_data")
+        .filter(({ identifier }) => identifier === tableName)
         .map(({ identifier, totalRows, latestRowAt, schemaRevision, contentRevision }) => ({
           identifier,
           totalRows,
@@ -218,7 +264,7 @@ describe("Table reads after a change another backend task announced", () => {
     const tables = await announced();
 
     const unversioned = await read({ page: "1", pageSize: "3" });
-    const versioned = await read({ page: "1", pageSize: "3", versions: rawDataVersions(tables) });
+    const versioned = await read({ page: "1", pageSize: "3", versions: versionsOf(tables) });
 
     expect(tables.find(({ identifier }) => identifier === "raw_data")?.totalRows).toBe(4);
     expect(before).toMatchObject({ totalRows: 3, totalPages: 1 });
@@ -230,7 +276,7 @@ describe("Table reads after a change another backend task announced", () => {
   it("returns the columns of a schema the change announced, and plots them", async () => {
     const before = await columnNames();
     await measureVariety();
-    const versions = rawDataVersions(await announced());
+    const versions = versionsOf(await announced());
 
     const after = await columnNames({ versions });
     const page = await read({ page: "1", pageSize: "3", versions });
@@ -244,10 +290,35 @@ describe("Table reads after a change another backend task announced", () => {
     });
   });
 
+  it("pages a macro table and an upload table this task has not listed, at the versions announced", async () => {
+    await read({ page: "1", pageSize: "3" });
+    await addMacroAndUpload();
+    const tables = await announced();
+
+    const macro = await read({
+      tableName: MACRO,
+      page: "1",
+      pageSize: "3",
+      versions: versionsOf(tables, MACRO),
+    });
+    const upload = await read({
+      tableName: UPLOAD,
+      page: "1",
+      pageSize: "3",
+      versions: versionsOf(tables, UPLOAD),
+    });
+
+    expect(tables.map(({ identifier }) => identifier)).toEqual(
+      expect.arrayContaining([MACRO, UPLOAD]),
+    );
+    expect(macro).toMatchObject({ totalRows: 1, totalPages: 1 });
+    expect(upload).toMatchObject({ totalRows: 1, totalPages: 1 });
+  });
+
   it("lists the values of a column the change's schema added, for a filter on it", async () => {
     await read({ page: "1", pageSize: "3" });
     await measureVariety();
-    const versions = rawDataVersions(await announced());
+    const versions = versionsOf(await announced());
 
     const values = await distinctValues({ column: "variety", versions });
 
