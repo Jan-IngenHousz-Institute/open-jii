@@ -82,8 +82,9 @@ export function withSlopedReferenceLines(
   const shapes: Partial<Shape>[] = [];
   const annotations: (Partial<Annotations> & { name: string })[] = [];
   const layoutAxes: AxisLayout = layout;
+  const labeledLines = new Set<number>();
 
-  panels.forEach(({ xaxisId, yaxisId }, index) => {
+  for (const { xaxisId, yaxisId } of panels) {
     const xKey = axisKey(xaxisId);
     const yKey = axisKey(yaxisId);
     const xAxis = axes[xKey];
@@ -94,12 +95,12 @@ export function withSlopedReferenceLines(
       !axisTypeMatches(layoutAxes[xKey], xAxis) ||
       !axisTypeMatches(layoutAxes[yKey], yAxis)
     )
-      return;
+      continue;
 
     // Domain coordinates keep the shape and its label out of Plotly's autorange.
     const xref = `${xaxisId} domain` as Shape["xref"];
     const yref = `${yaxisId} domain` as Shape["yref"];
-    for (const line of lines) {
+    for (const [lineIndex, line] of lines.entries()) {
       const points = visibleSegment(line, xAxis, yAxis);
       if (points.length < 2) continue;
 
@@ -115,9 +116,10 @@ export function withSlopedReferenceLines(
         line: { color, dash: line.dash ?? "dash", width: line.width ?? 1.5 },
       });
 
-      if (index === 0 && line.label) {
+      if (line.label && !labeledLines.has(lineIndex)) {
         const point = xAxis.range[0] < xAxis.range[1] ? points.at(-1) : points[0];
         if (!point) continue;
+        labeledLines.add(lineIndex);
         const nearTop = point.y > 0.9;
         annotations.push({
           name: SLOPED_LINE_NAME,
@@ -135,7 +137,7 @@ export function withSlopedReferenceLines(
         });
       }
     }
-  });
+  }
 
   if (shapes.length === 0) return layout;
   return {

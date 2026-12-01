@@ -67,6 +67,35 @@ describe("sloped reference line geometry", () => {
     ]);
   });
 
+  it("labels each sloped line in the first panel it crosses", () => {
+    const layout = withSlopedReferenceLines(
+      {},
+      [
+        { ...line, slope: 1, intercept: 0 },
+        { ...line, slope: 0, intercept: 8, label: "Upper Target" },
+      ],
+      {
+        xaxis: { type: "linear", range: [0, 3] },
+        yaxis: { type: "linear", range: [7, 10] },
+        xaxis2: { type: "linear", range: [0, 3] },
+        yaxis2: { type: "linear", range: [0, 3] },
+      },
+      [
+        { xaxisId: "x", yaxisId: "y" },
+        { xaxisId: "x2", yaxisId: "y2" },
+      ],
+    );
+
+    expect(layout.shapes).toMatchObject([
+      { xref: "x domain", yref: "y domain" },
+      { xref: "x2 domain", yref: "y2 domain" },
+    ]);
+    expect(layout.annotations).toMatchObject([
+      { text: "Upper Target", xref: "x domain", yref: "y domain" },
+      { text: "Target", xref: "x2 domain", yref: "y2 domain" },
+    ]);
+  });
+
   it.each([
     ["linear", [-1, 10], "log", [-2, 1]],
     ["log", [-2, 1], "linear", [-2, 7]],
