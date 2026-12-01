@@ -104,7 +104,7 @@ describe("branded PNG export", () => {
     });
     expect(canvas.width).toBe(2400);
     expect(canvas.height).toBe(1813);
-    expect(drawImage).toHaveBeenNthCalledWith(1, expect.anything(), 0, 0);
+    expect(drawImage).toHaveBeenNthCalledWith(1, expect.anything(), 0, 0, 2400, 1600);
     expect(fillRect).toHaveBeenCalledWith(0, 1600, 2400, 213);
     expect(drawImage).toHaveBeenNthCalledWith(2, expect.anything(), 1925, 1643, 432, 127);
     expect(downloaded).toEqual({ name: "field-trial.png", href: "blob:chart" });

@@ -53,7 +53,6 @@ export async function renderBrandedPng(
   prepareLayout?: PreparePngLayout,
 ): Promise<Blob> {
   const { Plotly } = await import("./plotly-runtime");
-  const isDark = document.documentElement.classList.contains("dark");
   const width = options.width ?? graph.layout?.width ?? graph.clientWidth;
   const height = options.height ?? graph.layout?.height ?? graph.clientHeight;
   const figure = prepareLayout
@@ -64,18 +63,39 @@ export async function renderBrandedPng(
         config: (graph as PlotlyHTMLElement & { _context?: Partial<Config> })._context,
       }
     : graph;
-  const [chart, logo] = await Promise.all([
-    Plotly.toImage(figure, {
-      format: "png",
-      width: prepareLayout ? width : (options.width ?? null),
-      height: prepareLayout ? height : (options.height ?? null),
-      scale: options.scale ?? 1,
-    }).then(loadImage),
-    loadImage(isDark ? LOGO_DARK : LOGO_LIGHT),
-  ]);
+  const chartImage = Plotly.toImage(figure, {
+    format: "png",
+    width: prepareLayout ? width : (options.width ?? null),
+    height: prepareLayout ? height : (options.height ?? null),
+    scale: options.scale ?? 1,
+  }).then(loadImage);
+  return addPngFooter(chartImage, options);
+}
+
+export async function renderBrandedPngFromSvg(
+  markup: string,
+  options: PngExportOptions,
+): Promise<Blob> {
+  const url = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml" }));
+  try {
+    return await addPngFooter(loadImage(url), options, options.scale);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function addPngFooter(
+  chartImage: Promise<HTMLImageElement>,
+  options: PngExportOptions,
+  imageScale = 1,
+): Promise<Blob> {
+  const isDark = document.documentElement.classList.contains("dark");
+  const [chart, logo] = await Promise.all([chartImage, loadImage(isDark ? LOGO_DARK : LOGO_LIGHT)]);
 
   const canvas = document.createElement("canvas");
-  const logoWidth = Math.round(Math.min(chart.naturalWidth * 0.18, chart.naturalHeight * 0.4));
+  const chartWidth = Math.floor(chart.naturalWidth * imageScale);
+  const chartHeight = Math.floor(chart.naturalHeight * imageScale);
+  const logoWidth = Math.round(Math.min(chartWidth * 0.18, chartHeight * 0.4));
   const logoHeight = Math.round((logoWidth * logo.naturalHeight) / logo.naturalWidth);
   const padding = Math.max(1, Math.round(logoWidth * 0.1));
   const context = canvas.getContext("2d");
@@ -83,18 +103,18 @@ export async function renderBrandedPng(
 
   const scale = options.scale ?? 1;
   const captionLines = options.caption
-    ? getCaptionLines(context, options.caption, chart.naturalWidth, scale)
+    ? getCaptionLines(context, options.caption, chartWidth, scale)
     : [];
   const captionHeight = captionLines.length ? Math.ceil(getCaptionHeight(captionLines) * scale) : 0;
-  canvas.width = chart.naturalWidth;
-  canvas.height = chart.naturalHeight + captionHeight + logoHeight + padding * 2;
+  canvas.width = chartWidth;
+  canvas.height = chartHeight + captionHeight + logoHeight + padding * 2;
 
   // The footer carries the chart's own background, sampled from its corner, so
   // it continues the export instead of banding it white on a dark theme.
-  context.drawImage(chart, 0, 0);
+  context.drawImage(chart, 0, 0, chartWidth, chartHeight);
   const [r = 255, g = 255, b = 255, a = 255] = context.getImageData(0, 0, 1, 1).data;
   context.fillStyle = `rgba(${r},${g},${b},${a / 255})`;
-  context.fillRect(0, chart.naturalHeight, canvas.width, canvas.height - chart.naturalHeight);
+  context.fillRect(0, chartHeight, canvas.width, canvas.height - chartHeight);
   if (captionLines.length) {
     const brightness = (r * 0.299 + g * 0.587 + b * 0.114) * (a / 255) + (255 - a);
     context.fillStyle = brightness < 128 ? "#ffffff" : "#000000";
@@ -102,15 +122,14 @@ export async function renderBrandedPng(
     captionLines.forEach((line, index) => {
       const x = CAPTION_PADDING * scale;
       const y =
-        chart.naturalHeight +
-        (CAPTION_PADDING + CAPTION_FONT_SIZE + index * CAPTION_LINE_HEIGHT) * scale;
+        chartHeight + (CAPTION_PADDING + CAPTION_FONT_SIZE + index * CAPTION_LINE_HEIGHT) * scale;
       context.fillText(line, x, y);
     });
   }
   context.drawImage(
     logo,
     canvas.width - logoWidth - padding,
-    chart.naturalHeight + captionHeight + padding,
+    chartHeight + captionHeight + padding,
     logoWidth,
     logoHeight,
   );

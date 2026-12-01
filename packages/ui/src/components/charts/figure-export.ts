@@ -10,7 +10,8 @@ import {
   getCaptionLines,
 } from "./figure-caption";
 import type { FigureCaption } from "./figure-caption";
-import { renderBrandedPng } from "./png-export";
+import { expandFigureLegend, getOverflowingLegend } from "./figure-legend";
+import { renderBrandedPng, renderBrandedPngFromSvg } from "./png-export";
 
 export const FIGURE_RESOLUTIONS = [150, 300, 600] as const;
 export type FigureResolution = (typeof FIGURE_RESOLUTIONS)[number];
@@ -23,16 +24,19 @@ export interface ChartFigureSource {
   render: (options: FigureExportOptions) => Promise<Blob>;
 }
 
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
 export async function renderChartFigure(
   graph: PlotlyHTMLElement,
   options: FigureExportOptions,
 ): Promise<Blob> {
-  if (options.format === "png") {
-    return renderBrandedPng(graph, {
-      dpi: options.dpi,
-      scale: options.dpi / 96,
-      caption: options.caption,
-    });
+  const overflowingLegend = getOverflowingLegend(graph);
+  const pngOptions =
+    options.format === "png"
+      ? { dpi: options.dpi, scale: options.dpi / 96, caption: options.caption }
+      : undefined;
+  if (pngOptions && !overflowingLegend) {
+    return renderBrandedPng(graph, pngOptions);
   }
 
   const { Plotly } = await import("./plotly-runtime");
@@ -43,8 +47,19 @@ export async function renderChartFigure(
     imageDataOnly: true,
   } as const;
   const markup = await Plotly.toImage(graph, snapshotOptions);
-  const figure = options.caption ? appendSvgCaption(markup, options.caption) : markup;
-  return new Blob([figure], { type: "image/svg+xml" });
+  if (!overflowingLegend && !options.caption) {
+    return new Blob([markup], { type: "image/svg+xml" });
+  }
+
+  const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+  const svg = doc.documentElement;
+  if (svg.namespaceURI !== SVG_NAMESPACE) throw new Error("Could not read the chart SVG.");
+
+  if (overflowingLegend) expandFigureLegend(svg, overflowingLegend);
+  if (pngOptions)
+    return renderBrandedPngFromSvg(new XMLSerializer().serializeToString(doc), pngOptions);
+  if (options.caption) appendSvgCaption(svg, options.caption);
+  return new Blob([new XMLSerializer().serializeToString(doc)], { type: "image/svg+xml" });
 }
 
 export async function downloadChartFigure(
@@ -57,14 +72,12 @@ export async function downloadChartFigure(
   downloadChartImage(figure, `${filename}.${options.format}`);
 }
 
-function appendSvgCaption(markup: string, caption: FigureCaption): string {
-  const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
-  const svg = doc.documentElement;
-  const namespace = "http://www.w3.org/2000/svg";
+function appendSvgCaption(svg: Element, caption: FigureCaption): void {
+  const doc = svg.ownerDocument;
   const width = Number(svg.getAttribute("width"));
   const height = Number(svg.getAttribute("height"));
   const context = document.createElement("canvas").getContext("2d");
-  if (svg.namespaceURI !== namespace || !width || !height || !context) {
+  if (!width || !height || !context) {
     throw new Error("Could not add the chart caption to the SVG.");
   }
 
@@ -72,18 +85,18 @@ function appendSvgCaption(markup: string, caption: FigureCaption): string {
   const captionHeight = getCaptionHeight(lines);
   svg.setAttribute("height", String(height + captionHeight));
   svg.setAttribute("viewBox", `0 0 ${width} ${height + captionHeight}`);
-  const background = doc.createElementNS(namespace, "rect");
+  const background = doc.createElementNS(SVG_NAMESPACE, "rect");
   background.setAttribute("y", String(height));
   background.setAttribute("width", String(width));
   background.setAttribute("height", String(captionHeight));
   background.setAttribute("fill", "#ffffff");
   svg.append(background);
 
-  const text = doc.createElementNS(namespace, "text");
+  const text = doc.createElementNS(SVG_NAMESPACE, "text");
   text.setAttribute("font-family", CAPTION_FONT_FAMILY);
   text.setAttribute("font-size", String(CAPTION_FONT_SIZE));
   lines.forEach((line, index) => {
-    const row = doc.createElementNS(namespace, "tspan");
+    const row = doc.createElementNS(SVG_NAMESPACE, "tspan");
     row.setAttribute("x", String(CAPTION_PADDING));
     row.setAttribute(
       "y",
@@ -93,5 +106,4 @@ function appendSvgCaption(markup: string, caption: FigureCaption): string {
     text.append(row);
   });
   svg.append(text);
-  return new XMLSerializer().serializeToString(doc);
 }
