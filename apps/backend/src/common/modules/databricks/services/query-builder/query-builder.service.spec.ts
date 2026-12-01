@@ -1139,6 +1139,20 @@ describe("number question answers", () => {
     expect(sql).toContain(`(${expression} NOT IN (2) OR ${expression} IS NULL)`);
   });
 
+  it.each([
+    ["FLOAT", "0.1", "CAST(0.1 AS FLOAT)"],
+    ["DECIMAL(24,20)", "1e-20", "0.00000000000000000001"],
+  ])("uses an exact comparison literal in a %s exclusion", (columnType, value, literal) => {
+    const sql = unwrap(
+      service.buildQuery({
+        table: "measurements",
+        filters: [{ column: "dose", columnType, operator: "not_in", value: [value] }],
+      }),
+    );
+
+    expect(sql).toContain(`(\`dose\` NOT IN (${literal}) OR \`dose\` IS NULL)`);
+  });
+
   it("filters a whole scalar macro output when only the id is projected", () => {
     const sql = unwrap(
       service.buildQuery({

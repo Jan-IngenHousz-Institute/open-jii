@@ -4,6 +4,7 @@ import { parseNumericFilterToken } from "./numeric-filter-token";
 
 describe("parseNumericFilterToken", () => {
   it.each([
+    ["-0.00e3", 0, "0", 0],
     ["1", 1, "1", 0],
     ["2.50", 2.5, "25", 1],
     ["-3e2", -300, "-300", 0],
