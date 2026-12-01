@@ -44,6 +44,7 @@ import type {
 } from "../../../metrics/core/ports/metrics-reads.port";
 import type {
   ClientTotalsRow,
+  ExperimentActivityRow,
   ServingStorePort as MetricsServingStorePort,
 } from "../../../metrics/core/ports/serving-store.port";
 import { AppError, failure, success } from "../../utils/fp-utils";
@@ -1020,6 +1021,57 @@ export class ServingStoreAdapter
       result.value.rows.length - mapped.length,
     );
     return success(mapped);
+  }
+
+  /**
+   * One pass over the experiment's view, which holds each capture once, counting as the hourly views
+   * do: a measurement whose clock is plausible, per UTC date. The window's distinct contributors and
+   * devices come on the grand total's row, a blank id naming nobody, as the hourly figures drop it.
+   */
+  async getExperimentActivity(
+    experimentId: string,
+    days: number,
+  ): Promise<Result<ExperimentActivityRow>> {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const from = new Date(Date.now() - (days - 1) * dayMs).toISOString().slice(0, 10);
+    // Blank ids are dropped from the distinct ones rather than tested on every row, which cost a
+    // third more time. Blank is what JavaScript's trim() removes, by which the hourly figures drop
+    // an id; [:space:] is ASCII alone.
+    const named = String.raw`[^\\x{9}-\\x{D}\\x{20}\\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]`;
+    const namedLastMonth = (column: string) =>
+      `length(arrayFilter(id -> match(id, '${named}'), groupUniqArrayIf(${column}, timestamp >= now64(6) - INTERVAL 30 DAY)))`;
+    const result = await this.client.query(
+      [
+        "SELECT grouping(date) = 1 AS is_total, toString(toDate(timestamp)) AS date, count(),",
+        `  ${namedLastMonth("user_id")}, ${namedLastMonth("client_id")},`,
+        // One value for the whole query, taken as it starts; a second call would read the clock again.
+        "  formatDateTime(now64(6), '%Y-%m-%dT%H:%i:%S.%fZ', 'UTC')",
+        `FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
+        `WHERE timestamp >= ${this.time(from)} AND timestamp <= now64(6)`,
+        "GROUP BY GROUPING SETS ((date), ())",
+        "ORDER BY date ASC",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    // The grand total's row comes on an empty read too.
+    const isTotal = (row: unknown[]) => row[0] === 1;
+    const [, , , contributors, devices, readAt] = result.value.rows.find(isTotal) ?? [];
+    const daily = result.value.rows
+      .filter((row) => !isTotal(row))
+      .map(([, date, measurements]) => ({
+        date: String(date),
+        experimentId,
+        measurements: Number(measurements),
+      }));
+    return success({
+      daily,
+      contributors: Number(contributors),
+      devices: Number(devices),
+      readAt: String(readAt),
+    });
   }
 
   /**

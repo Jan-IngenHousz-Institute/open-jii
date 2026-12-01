@@ -1,9 +1,10 @@
 import { useExperimentTableChanges } from "@/hooks/experiment/useExperimentTableChanges/useExperimentTableChanges";
 import { useIsIdle } from "@/hooks/useIsIdle";
+import { useIsVisible } from "@/hooks/useIsVisible";
 import { orpc } from "@/lib/orpc";
-import { focusManager, useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type {
   ExperimentTableMetadata,
@@ -91,14 +92,6 @@ function retryFailedRows(queryClient: QueryClient, experimentId: string): void {
   });
 }
 
-function subscribeToFocus(onChange: () => void): () => void {
-  return focusManager.subscribe(onChange);
-}
-
-function isFocused(): boolean {
-  return focusManager.isFocused();
-}
-
 /**
  * Follows the experiment's table listing while the page is visible and in use, and
  * refetches a table's rows and charts only when its count, newest row, schema or
@@ -140,7 +133,7 @@ export const useExperimentDataFreshness = (experimentId: string, tableNames?: st
   );
   const tables = listing?.body;
 
-  const isVisible = useSyncExternalStore(subscribeToFocus, isFocused, () => true);
+  const isVisible = useIsVisible();
   const isStoreListing = listing?.headers["x-data-source"] === "store";
   const isListening = isPolling && isVisible && isStoreListing;
   const stream = useExperimentTableChanges(experimentId, isListening, setIsStreamOpen);
