@@ -11,6 +11,10 @@ locals {
     single_path = length(var.managed_rules_excluded_paths) == 1 ? [var.managed_rules_excluded_paths[0]] : []
     multi_paths = length(var.managed_rules_excluded_paths) >= 2 ? var.managed_rules_excluded_paths : []
   }] : []
+
+  # A read too long for a URL goes by POST. The provider nests a rate rule's scope-down too shallowly
+  # to pair each method with its own paths, so read_rate_limit.path_regex must name no write route.
+  read_methods_regex = "^(?:GET|POST)$"
 }
 
 # Web Application Firewall (WAF) v2 for comprehensive application-layer protection
@@ -298,9 +302,8 @@ resource "aws_wafv2_web_acl" "main" {
               statement {
                 and_statement {
                   statement {
-                    byte_match_statement {
-                      search_string         = "GET"
-                      positional_constraint = "EXACTLY"
+                    regex_match_statement {
+                      regex_string = local.read_methods_regex
                       field_to_match {
                         method {}
                       }
@@ -367,9 +370,8 @@ resource "aws_wafv2_web_acl" "main" {
           scope_down_statement {
             and_statement {
               statement {
-                byte_match_statement {
-                  search_string         = "GET"
-                  positional_constraint = "EXACTLY"
+                regex_match_statement {
+                  regex_string = local.read_methods_regex
                   field_to_match {
                     method {}
                   }

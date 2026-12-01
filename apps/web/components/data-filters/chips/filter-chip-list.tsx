@@ -84,6 +84,7 @@ export function FilterChipList({
           columns={columns}
           experimentId={experimentId}
           tableName={tableName}
+          filterCount={value.length}
           onAdd={handleAdd}
         />
       </div>

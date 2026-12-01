@@ -49,7 +49,7 @@ describe("DateRangeInput", () => {
     const pending = new Promise<void>((resolve) => {
       unblock = resolve;
     });
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       unblock: pending,
       body: () => [createExperimentDataTable({ filterEvaluatedAt: serverAt })],
     });
@@ -79,7 +79,7 @@ describe("DateRangeInput", () => {
     const label = () =>
       screen.getByRole("button", { name: /dataFilters.presetLast24h/ }).textContent;
     expect(label()).toContain(formatYmdHm(new Date(serverAt)));
-    expect(JSON.parse(spy.calls[0]?.query.filters ?? "[]")).toEqual(filters);
+    expect(spy.calls[0]?.body).toEqual(expect.objectContaining({ filters }));
 
     vi.setSystemTime(new Date("2026-03-29T02:00:00.000Z"));
     view.rerender(<Probe />);
@@ -95,8 +95,8 @@ describe("DateRangeInput", () => {
     const otherFilters: ExperimentDataFilter[] = [
       { ...filters[0], value: { last: 7, unit: "days" } },
     ];
-    const other = orpc.experiments.getExperimentData.queryOptions({
-      input: { id: "exp-1", tableName: "raw_data", filters: JSON.stringify(otherFilters) },
+    const other = orpc.experiments.queryExperimentData.queryOptions({
+      input: { params: { id: "exp-1" }, body: { tableName: "raw_data", filters: otherFilters } },
     });
     await act(() =>
       client.fetchQuery({
