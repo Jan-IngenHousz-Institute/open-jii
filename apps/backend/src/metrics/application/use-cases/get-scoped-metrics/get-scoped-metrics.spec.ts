@@ -1,9 +1,12 @@
+import { createCache } from "cache-manager";
 import { randomUUID } from "crypto";
 import type { MockInstance } from "vitest";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import type { FlagUser } from "@repo/analytics";
 
+import { AuthorizationService } from "../../../../authorization/authorization.service";
+import { CacheAdapter } from "../../../../common/modules/cache/cache.adapter";
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
 import {
   AppError,
@@ -20,6 +23,7 @@ import type { CachePort } from "../../../core/ports/cache.port";
 import { METRICS_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
 import { MetricsRepository } from "../../../core/repositories/metrics.repository";
+import { MetricsDataSourceService } from "../../services/metrics-data-source.service";
 import {
   experimentActivityCacheKey,
   GetScopedMetricsUseCase,
@@ -599,6 +603,66 @@ describe("GetScopedMetricsUseCase", () => {
       expect(duringOutage.every(({ measurements }) => measurements === 12)).toBe(true);
       const aMinuteAfter = shown.filter(({ ms }) => ms >= outageEnds + 60_000);
       expect(aMinuteAfter.every(({ measurements }) => measurements === 13)).toBe(true);
+    });
+
+    it("stamps a count with when it read the store, so a task whose platform figures came back later does not pass its earlier count as newer", async () => {
+      const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
+      const taskA = useCase;
+      const taskB = new GetScopedMetricsUseCase(
+        testApp.module.get(MetricsDataSourceService),
+        testApp.module.get<CachePort>(CACHE_PORT),
+        new CacheAdapter(createCache(), { prefix: "task-b:", ttlMs: 60 * 60 * 1000 }),
+        testApp.module.get(MetricsRepository),
+        testApp.module.get(AuthorizationService),
+        store,
+      );
+      const start = Date.now();
+      const at = (ms: number) => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(start + ms);
+      };
+      let windowsArrive: () => void = () => undefined;
+      vi.spyOn(store, "getActivityWindows").mockReturnValueOnce(
+        new Promise((resolve) => {
+          windowsArrive = () => resolve(success(windows));
+        }),
+      );
+      let aIsCounting: () => void = () => undefined;
+      const aCounts = new Promise<void>((resolve) => {
+        aIsCounting = resolve;
+      });
+      count
+        .mockImplementationOnce(() => {
+          aIsCounting();
+          return Promise.resolve(countOf(orgExperimentId, 10));
+        })
+        .mockResolvedValueOnce(countOf(orgExperimentId, 11));
+
+      // Task A counts 10 at 0:01 and waits for the platform's figures until 0:34. A measurement
+      // arrives, and task B counts 11 at 0:02.
+      at(1_000);
+      const countedByA = taskA.execute("experiment", user, undefined, orgExperimentId);
+      await aCounts;
+      at(2_000);
+      const fromB = await taskB.execute("experiment", user, undefined, orgExperimentId);
+      at(34_000);
+      windowsArrive();
+      await countedByA;
+      // The next poll lands on A within its half minute and gets its held figures.
+      at(35_000);
+      const fromA = await taskA.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(fromA);
+      assertSuccess(fromB);
+      expect(count).toHaveBeenCalledTimes(2);
+      expect([fromA.value.scoped?.measurements30d, fromA.value.computedAt]).toEqual([
+        10,
+        new Date(start + 1_000).toISOString(),
+      ]);
+      expect([fromB.value.scoped?.measurements30d, fromB.value.computedAt]).toEqual([
+        11,
+        new Date(start + 2_000).toISOString(),
+      ]);
     });
 
     it("holds at most a thousand experiments' figures, dropping the least recently asked", async () => {
