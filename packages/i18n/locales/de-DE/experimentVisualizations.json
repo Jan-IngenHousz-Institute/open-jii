@@ -836,6 +836,8 @@
       },
       "traceMeasurement": "Messung {{index}}",
       "traceTime": "Zeit",
+      "traceRowsSkipped_one": "{{count}} Zeile übersprungen, weil ihre Messpunkte ein anderes Format haben.",
+      "traceRowsSkipped_other": "{{count}} Zeilen übersprungen, weil ihre Messpunkte ein anderes Format haben.",
       "descriptions": {
         "trace": "Zeichnet eine Kurve pro Messung aus einer Spalte mit Messreihen",
         "line": "Datenpunkte durch Liniensegmente verbunden",

@@ -16,7 +16,7 @@ import { getCategoryColor } from "../../colors/palettes";
 import { firstDataSourceByRole } from "../../data/data-sources";
 import { useChartData } from "../../hooks/use-chart-data";
 import type { ChartRendererProps } from "../../types";
-import { transformTraceRows } from "./transform";
+import { TRACE_MARKER_SIZE, transformTraceRows } from "./transform";
 
 const TRACE_COLOR = getCategoryColor(0);
 
@@ -31,13 +31,13 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
     data,
     { enabled: Boolean(values) },
   );
-  const { curves, hasPairedValues, xAxisType } = useMemo(
+  const { curves, hasPairedValues, xAxisType, skippedRows } = useMemo(
     () => transformTraceRows(rows, values, times),
     [rows, values, times],
   );
   const plotData = useMemo<PlotlyChartProps["data"]>(
     () =>
-      curves.map(({ x, y, mode, rowIndex }) => ({
+      curves.map(({ x, y, mode, rowIndex, markerSizes }) => ({
         type: "scattergl",
         x,
         y,
@@ -45,7 +45,7 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
         name: t("workspace.charts.traceMeasurement", { index: rowIndex + 1 }),
         opacity: 0.3,
         line: { color: TRACE_COLOR, width: 1.5 },
-        marker: { color: TRACE_COLOR, size: 5 },
+        marker: { color: TRACE_COLOR, size: markerSizes ?? TRACE_MARKER_SIZE },
         showlegend: false,
         connectgaps: false,
       })),
@@ -79,6 +79,11 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
         {hasPairedValues && (
           <p className="text-muted-foreground px-3 py-1 text-xs">
             {t("workspace.shelves.traceEmbeddedTimes")}
+          </p>
+        )}
+        {skippedRows > 0 && (
+          <p className="text-muted-foreground px-3 py-1 text-xs">
+            {t("workspace.charts.traceRowsSkipped", { count: skippedRows })}
           </p>
         )}
       </div>

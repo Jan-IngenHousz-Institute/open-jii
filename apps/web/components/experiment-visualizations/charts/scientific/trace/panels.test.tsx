@@ -10,7 +10,7 @@ import { TraceDataPanel } from "./panels";
 const columns: ExperimentDataColumn[] = [
   { name: "signal", type_name: "ARRAY", type_text: "ARRAY<DOUBLE>" },
   { name: "elapsed", type_name: "ARRAY", type_text: "ARRAY<BIGINT>" },
-  { name: "paired", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: BIGINT, v: DOUBLE>>" },
+  { name: "paired", type_name: "ARRAY", type_text: "ARRAY<STRUCT<T: BIGINT, V: DOUBLE>>" },
   { name: "device", type_name: "STRING", type_text: "STRING" },
 ];
 

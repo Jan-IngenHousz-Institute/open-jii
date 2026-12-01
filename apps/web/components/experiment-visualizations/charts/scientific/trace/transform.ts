@@ -4,12 +4,14 @@ type Time = number | string | null;
 
 const FIRST_EPOCH_TIME = Date.UTC(2000, 0, 1);
 const LAST_PLOTLY_DATE = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+export const TRACE_MARKER_SIZE = 5;
 
 interface Curve {
   x: Time[];
   y: (number | null)[];
   rowIndex: number;
-  mode: "lines" | "markers";
+  mode: "lines" | "markers" | "lines+markers";
+  markerSizes?: number[];
 }
 
 function parseArray(cell: unknown): unknown[] {
@@ -28,8 +30,11 @@ function finiteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function isTimeValuePair(point: unknown): point is { t: unknown; v: unknown } {
-  return typeof point === "object" && point !== null && "t" in point && "v" in point;
+function readPair(point: unknown) {
+  if (typeof point !== "object" || point === null) return null;
+  const time = finiteNumber("t" in point ? point.t : "T" in point ? point.T : undefined);
+  const value = finiteNumber("v" in point ? point.v : "V" in point ? point.V : undefined);
+  return time !== null && value !== null ? { time, value } : null;
 }
 
 function separateTime(value: unknown): Time {
@@ -50,22 +55,20 @@ export function transformTraceRows(
   valuesColumn: string,
   timesColumn: string | undefined,
 ) {
-  const parsed = rows.map((row) => {
-    const values = parseArray(row[valuesColumn]);
-    return { values, paired: values.some(isTimeValuePair) };
-  });
-  const hasPairedValues = parsed.some(({ paired }) => paired);
-  const curves: Curve[] = [];
-  let hasDate = false;
-  let allEmbeddedTimesLookAbsolute = hasPairedValues;
+  const numericCurves: Curve[] = [];
+  const pairedCurves: Curve[] = [];
+  let hasSeparateDates = false;
+  let allEmbeddedTimesLookAbsolute = true;
 
-  for (const [rowIndex, { values, paired }] of parsed.entries()) {
-    if (hasPairedValues && !paired) continue;
+  for (const [rowIndex, row] of rows.entries()) {
+    const values = parseArray(row[valuesColumn]);
+    if (values.length === 0) continue;
+    const paired = values.some((sample) => readPair(sample) !== null);
     const times =
       !paired && timesColumn
         ? timesColumn === valuesColumn
           ? values
-          : parseArray(rows[rowIndex]?.[timesColumn])
+          : parseArray(row[timesColumn])
         : undefined;
     const length = times ? Math.min(values.length, times.length) : values.length;
     const x: Time[] = [];
@@ -79,12 +82,11 @@ export function transformTraceRows(
       let time: Time = null;
       let value: number | null = null;
       if (paired) {
-        if (isTimeValuePair(sample)) {
-          time = finiteNumber(sample.t);
-          value = finiteNumber(sample.v);
-          if (time !== null && (time < FIRST_EPOCH_TIME || time > LAST_PLOTLY_DATE)) {
-            allEmbeddedTimesLookAbsolute = false;
-          }
+        const point = readPair(sample);
+        if (point) {
+          time = point.time;
+          value = point.value;
+          allEmbeddedTimesLookAbsolute &&= time >= FIRST_EPOCH_TIME && time <= LAST_PLOTLY_DATE;
         }
       } else {
         time = times ? separateTime(times[index]) : index;
@@ -92,7 +94,7 @@ export function transformTraceRows(
       }
 
       const hasSample = time !== null && value !== null;
-      hasDate ||= hasSample && typeof time === "string";
+      hasSeparateDates ||= hasSample && typeof time === "string";
       hasPoint ||= hasSample;
       hasSegment ||= previousPoint && hasSample;
       previousPoint = hasSample;
@@ -100,10 +102,16 @@ export function transformTraceRows(
       y.push(time === null ? null : value);
     }
 
-    if (hasPoint) curves.push({ x, y, rowIndex, mode: hasSegment ? "lines" : "markers" });
+    if (hasPoint) {
+      const { mode, markerSizes } = traceMarkers(y, hasSegment);
+      const curves = paired ? pairedCurves : numericCurves;
+      curves.push({ x, y, rowIndex, mode, markerSizes });
+    }
   }
 
-  if (allEmbeddedTimesLookAbsolute) {
+  const hasPairedValues = pairedCurves.length > 0 && pairedCurves.length >= numericCurves.length;
+  const curves = hasPairedValues ? pairedCurves : numericCurves;
+  if (hasPairedValues && allEmbeddedTimesLookAbsolute) {
     for (const curve of curves) {
       curve.x = curve.x.map((time) =>
         typeof time === "number" ? new Date(time).toISOString() : time,
@@ -113,6 +121,27 @@ export function transformTraceRows(
   return {
     curves,
     hasPairedValues,
-    xAxisType: hasDate || allEmbeddedTimesLookAbsolute ? "date" : "linear",
+    xAxisType: (hasPairedValues ? allEmbeddedTimesLookAbsolute : hasSeparateDates)
+      ? "date"
+      : "linear",
+    skippedRows: Math.min(pairedCurves.length, numericCurves.length),
   } as const;
+}
+
+function traceMarkers(
+  y: (number | null)[],
+  hasSegment: boolean,
+): Pick<Curve, "mode" | "markerSizes"> {
+  if (!hasSegment) return { mode: "markers" };
+  if (!y.includes(null)) return { mode: "lines" };
+  const sizes = y.map((value, index) => {
+    const isolated =
+      value !== null &&
+      (index === 0 || y[index - 1] === null) &&
+      (index === y.length - 1 || y[index + 1] === null);
+    return isolated ? TRACE_MARKER_SIZE : 0;
+  });
+  return sizes.some((size) => size > 0)
+    ? { mode: "lines+markers", markerSizes: sizes }
+    : { mode: "lines" };
 }

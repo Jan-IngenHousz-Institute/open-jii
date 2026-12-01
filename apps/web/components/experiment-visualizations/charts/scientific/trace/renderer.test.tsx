@@ -5,10 +5,13 @@ import {
   createVisualization,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen } from "@/test/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { render as renderWithApp, screen } from "@/test/test-utils";
+import type { ReactElement } from "react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { createInstance, I18nextProvider } from "@repo/i18n/client";
+import translations from "@repo/i18n/locales/en-US/experimentVisualizations.json";
 
 import { DashboardFiltersProvider } from "../../../../experiment-dashboards/dashboard-filters-context";
 import { ProvidedChartRead } from "../../provided-read-context";
@@ -17,8 +20,24 @@ import { TraceRenderer } from "./renderer";
 vi.mock("@/components/charts/plotly-chart", () => ({
   PlotlyChart: vi.fn(() => <div data-testid="plotly-chart" />),
 }));
+vi.unmock("@repo/i18n");
+vi.unmock("@repo/i18n/client");
 
 const TABLE = "readings";
+const i18n = createInstance();
+
+beforeAll(async () => {
+  await i18n.init({
+    lng: "en-US",
+    resources: { "en-US": { experimentVisualizations: translations } },
+    defaultNS: "experimentVisualizations",
+    interpolation: { escapeValue: false },
+  });
+});
+
+function render(element: ReactElement) {
+  return renderWithApp(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>);
+}
 
 function trace(times?: string) {
   return createVisualization({
@@ -69,12 +88,12 @@ describe("TraceRenderer", () => {
       filters: JSON.stringify([{ column: "device_id", operator: "equals", value: "sensor-2" }]),
     });
     expect(read.calls[0]?.query).not.toHaveProperty("orderBy");
-    expect(screen.getByText("charts.truncated")).toBeInTheDocument();
+    expect(screen.getByText(/^Showing 2 of 50,001 rows/)).toBeInTheDocument();
 
     const plot = vi.mocked(PlotlyChart).mock.lastCall?.[0];
     expect(plot?.layout.xaxis).toMatchObject({
       type: "linear",
-      title: { text: "workspace.shelves.traceSample" },
+      title: { text: "Sample" },
     });
     expect(plot?.data).toEqual([
       expect.objectContaining({
@@ -108,7 +127,7 @@ describe("TraceRenderer", () => {
       />,
     );
 
-    expect(screen.getByText("workspace.shelves.traceEmbeddedTimes")).toBeInTheDocument();
+    expect(screen.getByText(translations.workspace.shelves.traceEmbeddedTimes)).toBeInTheDocument();
     const plot = vi.mocked(PlotlyChart).mock.lastCall?.[0];
     expect(plot?.layout.xaxis).toMatchObject({ type: "date" });
     expect(plot?.data[0]).toMatchObject({
@@ -131,6 +150,48 @@ describe("TraceRenderer", () => {
     });
   });
 
+  it("draws a marker for an isolated sample beyond a gap on a curve", () => {
+    render(
+      <TraceRenderer
+        visualization={trace()}
+        experimentId="exp-1"
+        data={[{ signal: "[1,2,null,99]" }]}
+      />,
+    );
+
+    expect(vi.mocked(PlotlyChart).mock.lastCall?.[0].data[0]).toMatchObject({
+      mode: "lines+markers",
+      connectgaps: false,
+      marker: { size: [0, 0, 0, 5] },
+      x: [0, 1, 2, 3],
+      y: [1, 2, null, 99],
+    });
+  });
+
+  it("reports the count of mixed-shape rows skipped alongside the row-cap notice", () => {
+    render(
+      <ProvidedChartRead truncation={{ shown: 5, total: 10 }}>
+        <TraceRenderer
+          visualization={trace()}
+          experimentId="exp-1"
+          data={[
+            { signal: "[1,2]" },
+            { signal: "[3,4]" },
+            { signal: '[{"t":5,"v":6}]' },
+            { signal: '[{"t":7,"v":8}]' },
+            { signal: '[{"t":9,"v":10}]' },
+          ]}
+        />
+      </ProvidedChartRead>,
+    );
+
+    expect(
+      screen.getByText("2 rows skipped because their samples have a different shape."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^Showing 5 of 10 rows/)).toBeInTheDocument();
+    expect(vi.mocked(PlotlyChart).mock.lastCall?.[0].data).toHaveLength(3);
+  });
+
   it("shows truncation even if the returned rows contain no drawable samples", () => {
     render(
       <ProvidedChartRead truncation={{ shown: 1, total: 10 }}>
@@ -138,8 +199,8 @@ describe("TraceRenderer", () => {
       </ProvidedChartRead>,
     );
 
-    expect(screen.getByText("errors.noData")).toBeInTheDocument();
-    expect(screen.getByText("charts.truncated")).toBeInTheDocument();
+    expect(screen.getByText(translations.errors.noData)).toBeInTheDocument();
+    expect(screen.getByText(/^Showing 1 of 10 rows/)).toBeInTheDocument();
     expect(screen.queryByTestId("plotly-chart")).not.toBeInTheDocument();
   });
 });

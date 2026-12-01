@@ -29,7 +29,13 @@ describe("transformTraceRows", () => {
     );
 
     expect(curves).toEqual([
-      { rowIndex: 0, mode: "lines", x: [10, 20, null, 40], y: [1, 2, null, 4] },
+      {
+        rowIndex: 0,
+        mode: "lines+markers",
+        markerSizes: [0, 0, 0, 5],
+        x: [10, 20, null, 40],
+        y: [1, 2, null, 4],
+      },
       { rowIndex: 1, mode: "lines", x: [100, 200], y: [2, 4] },
     ]);
   });
@@ -47,13 +53,14 @@ describe("transformTraceRows", () => {
   it("plots embedded epoch milliseconds on a date axis for both wire formats", () => {
     const rows = [
       { trace: '[{"t":946684800000,"v":0.95},{"t":946684800250,"v":1.1}]', times: "[9,10]" },
-      { trace: '[{"t":"946684800000","v":"2.50"},null,{"t":"946684800500","v":"2.75"}]' },
+      { trace: '[{"T":"946684800000","V":"2.50"},null,{"T":"946684800500","V":"2.75"}]' },
     ];
     const result = transformTraceRows(rows, "trace", "times");
 
     expect(result).toEqual({
       hasPairedValues: true,
       xAxisType: "date",
+      skippedRows: 0,
       curves: [
         {
           rowIndex: 0,
@@ -69,6 +76,66 @@ describe("transformTraceRows", () => {
         },
       ],
     });
+  });
+
+  it("keeps a numeric row when the only paired row is unplottable", () => {
+    const result = transformTraceRows(
+      [{ trace: "[1,2]" }, { trace: '[{"t":null,"v":null}]' }],
+      "trace",
+      undefined,
+    );
+
+    expect(result).toEqual({
+      curves: [{ rowIndex: 0, mode: "lines", x: [0, 1], y: [1, 2] }],
+      hasPairedValues: false,
+      xAxisType: "linear",
+      skippedRows: 0,
+    });
+  });
+
+  it("gaps both coordinates of invalid pairs without switching an epoch axis to linear", () => {
+    const result = transformTraceRows(
+      [{ trace: '[{"t":1700000000000,"v":1},{"t":1700000000100,"v":2},{"t":0,"v":null}]' }],
+      "trace",
+      undefined,
+    );
+
+    expect(result.xAxisType).toBe("date");
+    expect(result.curves[0]).toMatchObject({
+      x: ["2023-11-14T22:13:20.000Z", "2023-11-14T22:13:20.100Z", null],
+      y: [1, 2, null],
+    });
+  });
+
+  it("uses the majority shape and counts only drawable rows skipped for their shape", () => {
+    const result = transformTraceRows(
+      [
+        { trace: "[1,2]" },
+        { trace: '[{"t":1700000000000,"v":1}]' },
+        { trace: "[4]" },
+        { trace: '[{"t":null,"v":null}]' },
+      ],
+      "trace",
+      undefined,
+    );
+
+    expect(result.xAxisType).toBe("linear");
+    expect(result.hasPairedValues).toBe(false);
+    expect(result.curves.map((curve) => curve.rowIndex)).toEqual([0, 2]);
+    expect(result.skippedRows).toBe(1);
+  });
+
+  it("chooses paired rows on a tie", () => {
+    const result = transformTraceRows(
+      [{ trace: "[1,2,3]" }, { trace: '[{"t":1700000000000,"v":4}]' }],
+      "trace",
+      undefined,
+    );
+
+    expect(result.xAxisType).toBe("date");
+    expect(result.hasPairedValues).toBe(true);
+    expect(result.curves.map((curve) => curve.rowIndex)).toEqual([1]);
+    expect(result.skippedRows).toBe(1);
   });
 
   it("chooses one numeric axis when any paired row has device-relative times", () => {

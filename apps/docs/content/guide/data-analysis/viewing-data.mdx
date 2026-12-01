@@ -136,6 +136,9 @@ pairs values and times by position up to the end of the shorter array. If the
 values column contains time and value pairs, the chart uses its embedded times.
 The chart shows epoch milliseconds as dates and device-relative times on a
 numeric axis labeled **t**. Missing or invalid samples leave gaps.
+If the column mixes numeric arrays with time and value pairs, Trace uses the
+shape with more plottable rows and reports how many it skips. A tie uses the
+time and value pairs.
 
 Filters on the dashboard narrow the rows drawn. If more rows match than the
 chart can read, it shows how many rows it received out of the matching total.
