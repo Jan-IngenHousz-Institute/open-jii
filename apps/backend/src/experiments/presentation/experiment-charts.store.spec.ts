@@ -213,6 +213,30 @@ describe("A chart read from the serving store", () => {
       .expect(StatusCodes.BAD_REQUEST);
   });
 
+  // An output's own name comes before a path into the contributor, so the read sorts a number.
+  it("sorts by an aggregate named contributor.name beside a running sum by device, as the aggregate", async () => {
+    const rows = await chartRows(ben, {
+      aggregation: JSON.stringify({
+        groupBy: [{ column: "device" }, { column: "contributor" }],
+        functions: [
+          { column: "*", function: "cumsum" },
+          { column: "latitude", function: "max", alias: "contributor.name" },
+        ],
+      }),
+      orderBy: "contributor.name",
+      orderDirection: "DESC",
+    });
+
+    expect(rows.map((row) => row["contributor.name"])).toEqual([
+      "52.10005",
+      "5.5",
+      "3.0",
+      "2.0",
+      "1.0",
+      null,
+    ]);
+  });
+
   it("refuses someone who is not a member", async () => {
     const stranger = await testApp.createTestUser({ name: "Cleo Stranger" });
     const path = testApp.resolveOrpcPath(contract.experiments.getExperimentData, {

@@ -245,10 +245,13 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     if (ordering === undefined || ordering.mode !== undefined) {
       return false;
     }
-    // A payload field's own name comes before a path into a contributor, as the store reads it.
+    // An aggregate's or a payload field's own name comes before a path into a contributor, as the
+    // store reads them.
+    const functions = params.aggregation?.functions ?? [];
+    const isAggregate = functions.some(({ alias }) => alias === ordering.column);
     const isField = this.payloadFields(params).some(({ key }) => key === ordering.column);
     const [column, field] = this.structPath(ordering.column);
-    return !isField && idColumns.get(column) === "contributor" && field === "name";
+    return !isAggregate && !isField && idColumns.get(column) === "contributor" && field === "name";
   }
 
   /**
