@@ -743,7 +743,7 @@ def _type_text(data_type: DataType) -> str:
 
 
 def _columns(spark: SparkSession, sql: str) -> list[dict[str, str]]:
-    """The names and types of the columns Spark resolves a view's SQL to, in their order."""
+    """The names and types of the columns Spark resolves a query to, in their order."""
     frame = spark.sql(sql.replace("${catalog}", _CATALOG))
     return [{"name": field.name, "type": _type_text(field.dataType)} for field in frame.schema.fields]
 
@@ -761,115 +761,84 @@ def test_the_recorded_view_columns_are_those_spark_resolves_each_view_to(
     assert columns == json.loads(_COLUMNS.read_text())
 
 
-def _edited(find: str, by: str, appended: str = "") -> Callable[[str], str]:
-    """An edit of a view that replaces the one place `find` is and appends `appended`."""
-
-    def edit(sql: str) -> str:
-        assert sql.count(find) == 1
-        return sql.replace(find, by) + appended
-
-    return edit
+_SHAPES = "column_shapes"
+_SHAPED = f"SELECT s.id, s.name, s.reading FROM {_SHAPES} AS s"
+_SHAPED_COLUMNS = {("id", "BIGINT"), ("name", "STRING"), ("reading", "DOUBLE")}
 
 
-_RAW_OUTER_SELECT = "\n)\nSELECT\n  m.experiment_id,"
-_RAW_VERSION = "  m.workbook_version_id,\n"
-
-
-def _added_to_raw(line: str) -> Callable[[str], str]:
-    return _edited(_RAW_VERSION, f"{_RAW_VERSION}{line}\n")
+@pytest.fixture(scope="module")
+def column_shapes(spark: SparkSession) -> Iterator[None]:
+    """A small table the shaped queries read, with a column `_SHAPED` leaves out."""
+    spark.createDataFrame(
+        [(1, "a", 1.5, "first")], "id BIGINT, name STRING, reading DOUBLE, note STRING"
+    ).createOrReplaceTempView(_SHAPES)
+    yield
+    spark.catalog.dropTempView(_SHAPES)
 
 
 @pytest.mark.parametrize(
-    ("view", "edit", "changed"),
+    ("sql", "changed"),
     [
+        pytest.param(_SHAPED, set(), id="the-shaped-query"),
         pytest.param(
-            "enriched_experiment_raw_data",
-            _edited(
-                _RAW_OUTER_SELECT,
-                "\n)\nSELECT base.*, CAST(NULL AS STRING) AS capture_origin FROM (\nSELECT\n  m.experiment_id,",
-                "\n) AS base",
-            ),
-            "capture_origin",
+            f"SELECT base.*, CAST(NULL AS STRING) AS capture_origin FROM ({_SHAPED}) AS base",
+            {"capture_origin"},
             id="wrapping-select",
         ),
         pytest.param(
-            "enriched_experiment_raw_data",
-            _edited(
-                _RAW_OUTER_SELECT,
-                "\n),\nprojected AS (\nSELECT\n  m.experiment_id,",
-                "\n)\nSELECT projected.*, 1 AS new_column FROM projected",
-            ),
-            "new_column",
+            f"WITH projected AS ({_SHAPED}) SELECT projected.*, 1 AS new_column FROM projected",
+            {"new_column"},
             id="projection-in-a-cte",
         ),
         pytest.param(
-            "enriched_experiment_uploaded_data",
-            _edited("  contributors.user AS contributor,\n", "  /* contributors.user AS contributor, */\n"),
-            "contributor",
-            id="block-comment",
+            f"SELECT s.id, /* s.name, */ s.reading FROM {_SHAPES} AS s", {"name"}, id="block-comment"
         ),
         pytest.param(
-            "enriched_experiment_uploaded_data",
-            _edited(
-                "  uploaded.uploaded_data,\n",
-                "  uploaded.uploaded_data,\n  uploaded.created_by AS client_id,\n",
-            ),
-            "client_id",
-            id="uploads-client-id",
-        ),
-        pytest.param(
-            "enriched_experiment_raw_data",
-            _added_to_raw("  m.protocol_id AS protocol_copy, -- a trailing comment"),
-            "protocol_copy",
+            f"SELECT s.id, s.name, s.reading, s.note -- a trailing comment\nFROM {_SHAPES} AS s",
+            {"note"},
             id="trailing-comment",
         ),
         pytest.param(
-            "enriched_experiment_raw_data", _added_to_raw("  records,"), "records", id="unqualified-name"
+            f"SELECT s.id, s.name, s.reading, note FROM {_SHAPES} AS s", {"note"}, id="unqualified-name"
         ),
         pytest.param(
-            "enriched_experiment_raw_data",
-            _added_to_raw("  m.device_name AS `device label`,"),
-            "device label",
+            f"SELECT s.id, s.name, s.reading, s.note AS `note text` FROM {_SHAPES} AS s",
+            {"note text"},
             id="backticked-alias",
         ),
         pytest.param(
-            "enriched_experiment_raw_data",
-            _added_to_raw("  m.protocol_id AS protocol_copy, "),
-            "protocol_copy",
-            id="trailing-space",
+            f"SELECT s.id, s.name, s.reading, s.note \nFROM {_SHAPES} AS s", {"note"}, id="trailing-space"
         ),
         pytest.param(
-            "enriched_experiment_raw_data",
-            _added_to_raw("  upper(m.device_name),"),
-            "upper(device_name)",
+            f"SELECT s.id, s.name, s.reading, upper(s.name) FROM {_SHAPES} AS s",
+            {"upper(name)"},
             id="unnamed-expression",
         ),
         pytest.param(
-            "enriched_experiment_raw_data",
-            _added_to_raw('  "it\'s" AS note,'),
-            "note",
+            f'SELECT s.id, s.name, s.reading, "it\'s" AS remark FROM {_SHAPES} AS s',
+            {"remark"},
             id="double-quoted-apostrophe",
         ),
         pytest.param(
-            "enriched_experiment_raw_data",
-            _added_to_raw("  'a -- b' AS dashes,"),
-            "dashes",
+            f"SELECT s.id, s.name, s.reading, 'a -- b' AS dashes FROM {_SHAPES} AS s",
+            {"dashes"},
             id="literal-with-dashes",
         ),
         pytest.param(
-            "enriched_experiment_raw_data",
-            _edited("  m.latitude,\n", "  CAST(m.latitude AS STRING) AS latitude,\n"),
-            "latitude",
+            f"SELECT s.id, s.name, CAST(s.reading AS STRING) AS reading FROM {_SHAPES} AS s",
+            {"reading"},
             id="retyped-column",
+        ),
+        pytest.param(
+            f"SELECT s.id, s.name, -- the row's name\n  s.reading FROM {_SHAPES} AS s",
+            set(),
+            id="comment-changing-nothing",
         ),
     ],
 )
-def test_a_view_edit_that_changes_its_columns_no_longer_matches_the_record(
-    spark: SparkSession, centrum: str, view: str, edit: Callable[[str], str], changed: str
+def test_the_columns_read_from_a_query_are_those_spark_resolves_whatever_its_shape(
+    spark: SparkSession, column_shapes: None, sql: str, changed: set[str]
 ) -> None:
-    recorded = {(column["name"], column["type"]) for column in json.loads(_COLUMNS.read_text())[view]}
-
-    sql = edit((_VIEWS / f"{view}.sql").read_text())
     resolved = {(column["name"], column["type"]) for column in _columns(spark, sql)}
 
-    assert {name for name, _ in resolved ^ recorded} == {changed}
+    assert {name for name, _ in resolved ^ _SHAPED_COLUMNS} == changed
