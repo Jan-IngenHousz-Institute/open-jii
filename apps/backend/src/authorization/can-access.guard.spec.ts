@@ -45,6 +45,7 @@ describe("CanAccessGuard", () => {
     };
 
     return {
+      getType: () => "http",
       getHandler: () => handler,
       getClass: () => class TestController {},
       switchToHttp: () => ({
@@ -52,6 +53,56 @@ describe("CanAccessGuard", () => {
       }),
     } as unknown as ExecutionContext;
   }
+
+  function createToolContext(input: unknown, userId?: string): ExecutionContext {
+    const mcpContext = { authInfo: userId ? { extra: { userId } } : undefined };
+    return {
+      getType: () => "mcp",
+      getArgs: () => [input, mcpContext],
+      getHandler: () => vi.fn(),
+      getClass: () => class TestTools {},
+    } as unknown as ExecutionContext;
+  }
+
+  it("authorizes a tool call as the access token's user against the id argument", async () => {
+    const userId = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    setMetadata({ resource: "experiment", action: "read" });
+    vi.mocked(authorizationService.can).mockResolvedValue({
+      allow: true,
+      reason: "org-role",
+      organizationId: null,
+    });
+
+    await expect(guard.canActivate(createToolContext({ id }, userId))).resolves.toBe(true);
+    expect(authorizationService.can).toHaveBeenCalledWith(userId, {
+      resourceType: "experiment",
+      resourceId: id,
+      action: "read",
+    });
+  });
+
+  it("refuses a tool call the access token's user may not make", async () => {
+    setMetadata({ resource: "experiment", action: "update" });
+    vi.mocked(authorizationService.can).mockResolvedValue({
+      allow: false,
+      reason: "forbidden",
+      organizationId: null,
+    });
+
+    await expect(
+      guard.canActivate(createToolContext({ id: crypto.randomUUID() }, crypto.randomUUID())),
+    ).rejects.toThrow("You cannot update this experiment");
+  });
+
+  it("fails closed on a tool call with no verified user", async () => {
+    setMetadata({ resource: "experiment", action: "read" });
+
+    await expect(
+      guard.canActivate(createToolContext({ id: crypto.randomUUID() })),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(authorizationService.can).not.toHaveBeenCalled();
+  });
 
   it("allows routes without CanAccess metadata", async () => {
     setMetadata(undefined);

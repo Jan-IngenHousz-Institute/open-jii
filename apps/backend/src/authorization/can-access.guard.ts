@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { McpExecutionContext } from "@nestjs/mcp";
 import type { Request } from "express";
 import { z } from "zod";
 
@@ -72,6 +73,18 @@ export class CanAccessGuard implements CanActivate {
       return true;
     }
 
+    // A tool call has no route: the caller is the access token's user and the id is a tool argument.
+    if (context.getType<string>() === "mcp") {
+      const mcp = McpExecutionContext.create(context);
+      const tokenUserId: unknown = mcp.getAuthInfo()?.extra?.userId;
+      if (typeof tokenUserId !== "string") {
+        throw new ForbiddenException("Unauthorized");
+      }
+      const input = asRecord(mcp.getInput<unknown>());
+      await this.decide(tokenUserId, meta, input?.[meta.param ?? "id"]);
+      return true;
+    }
+
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const userId = request.session?.user?.id;
     if (!userId) {
@@ -101,6 +114,17 @@ export class CanAccessGuard implements CanActivate {
       });
       throw new ForbiddenException("Forbidden");
     }
+
+    await this.decide(userId, meta, candidateId);
+    return true;
+  }
+
+  private async decide(
+    userId: string,
+    meta: CanAccessMetadata,
+    candidateId: unknown,
+  ): Promise<void> {
+    const param = meta.param ?? "id";
     const parsed = z.string().guid().safeParse(candidateId);
     if (!parsed.success) {
       throw new BadRequestException(`Invalid ${param}`);
@@ -129,8 +153,6 @@ export class CanAccessGuard implements CanActivate {
       }
       throw new ForbiddenException(`You cannot ${meta.action} this ${meta.resource}`);
     }
-
-    return true;
   }
 
   /**

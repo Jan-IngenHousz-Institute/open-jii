@@ -1,9 +1,16 @@
 import { apiKey } from "@better-auth/api-key";
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { expo } from "@better-auth/expo";
+import { mcp } from "@better-auth/mcp";
+import {
+  oauthProviderAuthServerMetadata,
+  oauthProviderOpenIdConfigMetadata,
+} from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { genericOAuth, lastLoginMethod } from "better-auth/plugins";
+import { genericOAuth, jwt, lastLoginMethod } from "better-auth/plugins";
 
 import { db, ensurePersonalOrganization } from "@repo/database";
 
@@ -11,6 +18,7 @@ import { getApiKeyForSessionCheck } from "./api-key-session.ts";
 import { openJiiEmailOTP } from "./email-otp.ts";
 import { sendConfirmEmailOtpEmail } from "./email/confirmEmailOtpEmail.ts";
 import { sendOtpEmail } from "./email/otpEmail.ts";
+import { MCP_SCOPES, mcpResource } from "./mcp.ts";
 import { authSchema, sharedAuthOptions } from "./options.ts";
 import { openJiiOrganization } from "./organization/plugin.ts";
 import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in.ts";
@@ -55,6 +63,8 @@ export const auth = betterAuth({
   }),
   secret: process.env.AUTH_SECRET,
   baseURL: apiUrl, // Points to the backend where auth runs
+  // The jwt plugin's own session-to-JWT endpoint; the OAuth provider issues tokens instead.
+  disabledPaths: ["/token"],
   trustedOrigins: [
     clientUrl,
     "openjii://", // Primary mobile scheme
@@ -174,6 +184,30 @@ export const auth = betterAuth({
       rpName: "openJII",
       origin: clientUrl,
     }),
+    // Signs the access tokens the MCP endpoint verifies against /jwks.
+    jwt(),
+    // OAuth 2.1 authorization server for MCP clients; tokens are bound to the MCP endpoint.
+    mcp({
+      resource: mcpResource,
+      loginPage: `${clientUrl}/login`,
+      consentPage: `${clientUrl}/oauth/consent`,
+      scopes: ["openid", "profile", "offline_access", MCP_SCOPES.read, MCP_SCOPES.write],
+      // 2025-era clients register themselves; 2026-07-28 clients use a metadata document.
+      allowDynamicClientRegistration: process.env.MCP_ALLOW_DYNAMIC_REGISTRATION === "true",
+      allowUnauthenticatedClientRegistration: process.env.MCP_ALLOW_DYNAMIC_REGISTRATION === "true",
+      clientRegistrationDefaultScopes: ["openid", "offline_access", MCP_SCOPES.read],
+      clientRegistrationAllowedScopes: [
+        "openid",
+        "profile",
+        "offline_access",
+        MCP_SCOPES.read,
+        MCP_SCOPES.write,
+      ],
+    }),
+    cimd({
+      fetchClientMetadataResource,
+      metadataProfile: "mcp-2026-07-28",
+    }),
     lastLoginMethod({
       customResolveMethod: (ctx) => {
         if (ctx.path.startsWith("/callback/")) return ctx.path.split("/callback/")[1];
@@ -216,3 +250,8 @@ export const auth = betterAuth({
 });
 
 export type Auth = typeof auth;
+
+// The issuer has a path, so RFC 8414 puts these documents at the origin's root, outside the
+// base path Better Auth is mounted on; the backend serves them from there.
+export const oauthAuthorizationServerMetadata = oauthProviderAuthServerMetadata(auth);
+export const oauthOpenIdConfigurationMetadata = oauthProviderOpenIdConfigMetadata(auth);
