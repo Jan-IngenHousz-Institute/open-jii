@@ -6,6 +6,11 @@ export const FIGURE_RESOLUTIONS = [150, 300, 600] as const;
 export const FIGURE_SCREEN_DPI = 96;
 export type FigureResolution = (typeof FIGURE_RESOLUTIONS)[number];
 export type FigureFormat = "png" | "svg";
+export interface FigureSize {
+  width: number;
+  height: number;
+}
+
 export type FigureExportOptions = ({ format: "png"; dpi: FigureResolution } | { format: "svg" }) &
   FigureNotes;
 

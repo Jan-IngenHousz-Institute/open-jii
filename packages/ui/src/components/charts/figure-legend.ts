@@ -1,5 +1,7 @@
 import type { PlotlyHTMLElement } from "plotly.js";
 
+import type { FigureSize } from "./figure-export";
+
 interface PlotBounds {
   l: number;
   t: number;
@@ -29,8 +31,20 @@ export function getOverflowingLegend(graph: PlotlyHTMLElement): OverflowingLegen
   }
 }
 
-export function expandFigureLegend(svg: Element, { height, plot }: OverflowingLegend): void {
-  const legend = svg.querySelector(".infolayer .legend");
+export function measureExpandedFigure(
+  root: Element,
+  size: FigureSize,
+  overflowingLegend: OverflowingLegend | undefined,
+): FigureSize {
+  return overflowingLegend ? getLegendExpansion(root, size, overflowingLegend).size : size;
+}
+
+function getLegendExpansion(
+  root: Element,
+  { width, height: chartHeight }: FigureSize,
+  { height, plot }: OverflowingLegend,
+) {
+  const legend = root.querySelector(".infolayer .legend");
   const background = legend?.querySelector(".bg");
   const entries = legend?.querySelector(".scrollbox");
   const translate = legend
@@ -40,8 +54,6 @@ export function expandFigureLegend(svg: Element, { height, plot }: OverflowingLe
     throw new Error("Could not expand the chart legend.");
   }
 
-  const width = Number(svg.getAttribute("width"));
-  const chartHeight = Number(svg.getAttribute("height"));
   const legendWidth = Number(background.getAttribute("width"));
   const visibleHeight = Number(background.getAttribute("height"));
   const legendX = Math.max(0, Number(translate[1]));
@@ -59,19 +71,39 @@ export function expandFigureLegend(svg: Element, { height, plot }: OverflowingLe
       ? legendY + visibleHeight - height + borderWidth
       : chartHeight + 8;
   const offset = Math.ceil(Math.max(0, -top));
-  const figureWidth = Math.ceil(Math.max(width, legendX + legendWidth + borderWidth));
-  const figureHeight = Math.ceil(Math.max(chartHeight, top + height) + offset);
+  return {
+    legend,
+    background,
+    entries,
+    x: legendX,
+    y: top + offset,
+    offset,
+    backgroundHeight: height - borderWidth,
+    size: {
+      width: Math.ceil(Math.max(width, legendX + legendWidth + borderWidth)),
+      height: Math.ceil(Math.max(chartHeight, top + height) + offset),
+    },
+  };
+}
+
+export function expandFigureLegend(svg: Element, overflowingLegend: OverflowingLegend): void {
+  const { legend, background, entries, x, y, offset, backgroundHeight, size } = getLegendExpansion(
+    svg,
+    { width: Number(svg.getAttribute("width")), height: Number(svg.getAttribute("height")) },
+    overflowingLegend,
+  );
+  const { width, height } = size;
   legend.remove();
-  legend.setAttribute("transform", `translate(${legendX},${top + offset})`);
-  background.setAttribute("height", String(height - borderWidth));
+  legend.setAttribute("transform", `translate(${x},${y})`);
+  background.setAttribute("height", String(backgroundHeight));
   entries.removeAttribute("clip-path");
   entries.removeAttribute("transform");
   legend.querySelector(".scrollbar")?.remove();
 
   const paper = svg.firstElementChild;
   if (paper?.localName === "rect") {
-    paper.setAttribute("width", String(figureWidth));
-    paper.setAttribute("height", String(figureHeight));
+    paper.setAttribute("width", String(width));
+    paper.setAttribute("height", String(height));
   }
   if (offset > 0) {
     const chart = svg.ownerDocument.createElementNS(svg.namespaceURI, "g");
@@ -80,7 +112,7 @@ export function expandFigureLegend(svg: Element, { height, plot }: OverflowingLe
     svg.append(chart);
   }
   svg.append(legend);
-  svg.setAttribute("width", String(figureWidth));
-  svg.setAttribute("height", String(figureHeight));
-  svg.setAttribute("viewBox", `0 0 ${figureWidth} ${figureHeight}`);
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
 }

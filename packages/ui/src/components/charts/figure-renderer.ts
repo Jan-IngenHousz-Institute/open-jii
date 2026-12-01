@@ -10,22 +10,39 @@ import {
 } from "./figure-caption";
 import type { FigureNotes } from "./figure-caption";
 import { FIGURE_SCREEN_DPI } from "./figure-export";
-import type { FigureExportOptions } from "./figure-export";
+import type { FigureExportOptions, FigureSize } from "./figure-export";
 import { resolveFigureFonts } from "./figure-fonts";
-import { expandFigureLegend, getOverflowingLegend } from "./figure-legend";
-import { renderBrandedPngFromSvg } from "./png-export";
+import { expandFigureLegend, getOverflowingLegend, measureExpandedFigure } from "./figure-legend";
+import { loadPngLogo, prepareBrandedFigurePng } from "./png-export";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MAX_GL_PIXEL_RATIO = 4;
 
+type LiveGraph = PlotlyHTMLElement & {
+  _fullLayout?: FigureSize;
+  _context?: Partial<Config>;
+};
+
 export async function renderChartFigure(
-  graph: PlotlyHTMLElement,
+  graph: LiveGraph,
   options: FigureExportOptions,
 ): Promise<Blob> {
+  const png = options.format === "png" ? { options, logo: await loadPngLogo() } : undefined;
   const overflowingLegend = getOverflowingLegend(graph);
+  const size = {
+    width: graph._fullLayout?.width ?? graph.layout.width ?? graph.clientWidth,
+    height: graph._fullLayout?.height ?? graph.layout.height ?? graph.clientHeight,
+  };
+  const renderPng =
+    png &&
+    prepareBrandedFigurePng(
+      measureExpandedFigure(graph, size, overflowingLegend),
+      png.logo,
+      png.options,
+    );
   const glPixelRatio =
     options.format === "png" ? options.dpi / FIGURE_SCREEN_DPI : MAX_GL_PIXEL_RATIO;
-  const snapshot = prepareSnapshot(graph, Math.min(MAX_GL_PIXEL_RATIO, glPixelRatio));
+  const snapshot = prepareSnapshot(graph, size, Math.min(MAX_GL_PIXEL_RATIO, glPixelRatio));
 
   const { Plotly } = await import("./plotly-runtime");
   const snapshotOptions = {
@@ -45,28 +62,18 @@ export async function renderChartFigure(
   if (svg.namespaceURI !== SVG_NAMESPACE) throw new Error("Could not read the chart SVG.");
 
   if (overflowingLegend) expandFigureLegend(svg, overflowingLegend);
-  if (options.format === "png") {
-    return renderBrandedPngFromSvg(svg, options);
+  if (renderPng) {
+    return renderPng(svg);
   }
   if (hasNotes) appendSvgCaption(svg, options);
   return new Blob([new XMLSerializer().serializeToString(doc)], { type: "image/svg+xml" });
 }
 
-function prepareSnapshot(graph: PlotlyHTMLElement, plotGlPixelRatio: number): RootOrData {
-  const layout = resolveFigureFonts(graph.layout);
-
-  const { _fullLayout, _context } = graph as PlotlyHTMLElement & {
-    _fullLayout?: { width: number; height: number };
-    _context?: Partial<Config>;
-  };
+function prepareSnapshot(graph: LiveGraph, size: FigureSize, plotGlPixelRatio: number): RootOrData {
   return {
     data: structuredClone(graph.data),
-    layout: {
-      ...layout,
-      width: _fullLayout?.width ?? layout.width ?? graph.clientWidth,
-      height: _fullLayout?.height ?? layout.height ?? graph.clientHeight,
-    },
-    config: { ..._context, plotGlPixelRatio },
+    layout: { ...resolveFigureFonts(graph.layout), ...size },
+    config: { ...graph._context, plotGlPixelRatio },
   };
 }
 

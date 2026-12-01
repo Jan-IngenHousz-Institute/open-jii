@@ -19,16 +19,14 @@ import {
 } from "./figure-caption";
 import type { FigureNotes } from "./figure-caption";
 import { FIGURE_RESOLUTIONS, FIGURE_SCREEN_DPI, PngFigureTooLargeError } from "./figure-export";
-import type { FigureResolution } from "./figure-export";
+import type { FigureResolution, FigureSize } from "./figure-export";
 import { setPngResolution } from "./png-resolution";
 
 const EXPORT_BUTTON = "downloadBrandedPng";
 // The light mark is dark teal, which disappears on a dark export.
 const LOGO_LIGHT = "/openJII_logo_RGB_horizontal_green_yellow_trimmed.svg";
 const LOGO_DARK = "/openJII_logo_RGB_horizontal_yellow_transparentBG.png";
-// Use Chromium's dimension limit and iOS WebKit's stricter area limit.
 const MAX_CANVAS_SIDE = 65_535;
-const MAX_CANVAS_AREA = 8_192 * 8_192;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -49,11 +47,6 @@ type PngExportOptions = NonNullable<Config["toImageButtonOptions"]> &
   FigureNotes & {
     dpi?: number;
   };
-
-interface ImageSize {
-  width: number;
-  height: number;
-}
 
 export async function downloadBrandedPng(
   graph: PlotlyHTMLElement,
@@ -88,26 +81,94 @@ export async function renderBrandedPng(
     height: options.height ?? null,
     scale: options.scale ?? 1,
   }).then(loadImage);
-  return addPngFooter({ image: chartImage }, options);
+  const [chart, logo] = await Promise.all([chartImage, loadPngLogo()]);
+  const context = getPngContext();
+  const size = { width: chart.naturalWidth, height: chart.naturalHeight };
+  const layout = getPngLayout(context, size, logo, options, options.scale ?? 1, 1);
+  return addPngFooter(context, chart, logo, layout, options.dpi);
 }
 
-export async function renderBrandedPngFromSvg(
-  svg: Element,
+export function loadPngLogo(): Promise<HTMLImageElement> {
+  const isDark = document.documentElement.classList.contains("dark");
+  return loadImage(isDark ? LOGO_DARK : LOGO_LIGHT);
+}
+
+function getPngContext(): CanvasRenderingContext2D {
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) throw new Error("Image export is unavailable in this browser.");
+  return context;
+}
+
+function getCanvasLimits() {
+  const { userAgent, platform, maxTouchPoints } = navigator;
+  const isIOS =
+    /iPhone|iPad|iPod/.test(userAgent) || (platform === "MacIntel" && maxTouchPoints > 1);
+
+  if (!isIOS) {
+    const firefox = /Firefox\/(\d+)/.exec(userAgent);
+    if (firefox) {
+      // Firefox 149 raised the side limit. Gecko aligns RGBA rows to 16 bytes and checks the signed 32-bit allocation size.
+      // https://github.com/mozilla-firefox/firefox/blob/FIREFOX_149_0_RELEASE/modules/libpref/init/StaticPrefList.yaml#L6521-L6529
+      // https://github.com/mozilla-firefox/firefox/blob/main/gfx/2d/Factory.cpp#L169-L198
+      return {
+        side: Number(firefox[1]) >= 149 ? MAX_CANVAS_SIDE : 32_767,
+        area: Math.floor(0x7fffffff / 4),
+        rowAlignment: 4,
+      };
+    }
+    if (/\b(?:Chrome|Chromium|HeadlessChrome)\//.test(userAgent)) {
+      // https://chromium.googlesource.com/chromium/src/+/f75a4c7d8963e430a4f3b99c0f1ca3d3476735c6/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.cc#92
+      return { side: MAX_CANVAS_SIDE, area: 32_768 * 8_192, rowAlignment: 1 };
+    }
+  }
+
+  // Keep the iOS WebKit area budget for Safari, iOS browsers, and unrecognized engines.
+  // https://github.com/WebKit/WebKit/blob/main/Source/WebCore/html/CanvasBase.cpp#L110-L122
+  return { side: MAX_CANVAS_SIDE, area: 8_192 * 8_192, rowAlignment: 1 };
+}
+
+export function prepareBrandedFigurePng(
+  size: FigureSize,
+  logo: HTMLImageElement,
   options: FigureNotes & { dpi: FigureResolution },
-): Promise<Blob> {
-  const size = {
-    width: Number(svg.getAttribute("width")),
-    height: Number(svg.getAttribute("height")),
+): (svg: Element) => Promise<Blob> {
+  const context = getPngContext();
+  const limits = getCanvasLimits();
+  const layout = checkPngLayout(size);
+
+  function checkPngLayout(chartSize: FigureSize) {
+    const layoutForDpi = (dpi: FigureResolution) => {
+      const scale = dpi / FIGURE_SCREEN_DPI;
+      return getPngLayout(context, chartSize, logo, options, scale, scale);
+    };
+    const layout = layoutForDpi(options.dpi);
+    if (fitsCanvas(layout, limits)) return layout;
+
+    const lowerDpi = [...FIGURE_RESOLUTIONS]
+      .reverse()
+      .find((dpi) => dpi < options.dpi && fitsCanvas(layoutForDpi(dpi), limits));
+    throw new PngFigureTooLargeError(lowerDpi);
+  }
+
+  return async (svg) => {
+    const width = Number(svg.getAttribute("width"));
+    const height = Number(svg.getAttribute("height"));
+    // A snapshot can reflow if its resolved fonts differ from the live legend's fonts.
+    const finalLayout =
+      width === size.width && height === size.height ? layout : checkPngLayout({ width, height });
+    const markup = new XMLSerializer().serializeToString(svg);
+    const url = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml" }));
+    try {
+      return await addPngFooter(context, await loadImage(url), logo, finalLayout, options.dpi);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   };
-  return addPngFooter(
-    { svg, size, dpi: options.dpi },
-    { ...options, scale: options.dpi / FIGURE_SCREEN_DPI },
-  );
 }
 
 function getPngLayout(
   context: CanvasRenderingContext2D,
-  size: ImageSize,
+  size: FigureSize,
   logo: HTMLImageElement,
   notes: FigureNotes,
   scale: number,
@@ -121,6 +182,7 @@ function getPngLayout(
   const captionLines = getCaptionLines(context, notes, chartWidth, scale);
   const captionHeight = captionLines.length ? Math.ceil(getCaptionHeight(captionLines) * scale) : 0;
   return {
+    scale,
     chartWidth,
     chartHeight,
     logoWidth,
@@ -132,62 +194,44 @@ function getPngLayout(
   };
 }
 
-function fitsCanvas({ chartWidth, chartHeight, height }: ReturnType<typeof getPngLayout>): boolean {
+function fitsCanvas(
+  { chartWidth, chartHeight, height }: ReturnType<typeof getPngLayout>,
+  { side, area, rowAlignment }: ReturnType<typeof getCanvasLimits>,
+): boolean {
+  const alignedWidth = Math.ceil(chartWidth / rowAlignment) * rowAlignment;
   return (
     chartWidth > 0 &&
     chartHeight > 0 &&
-    chartWidth <= MAX_CANVAS_SIDE &&
-    height <= MAX_CANVAS_SIDE &&
-    chartWidth * height <= MAX_CANVAS_AREA
+    chartWidth <= side &&
+    height <= side &&
+    alignedWidth * height <= area
   );
 }
 
 async function addPngFooter(
-  source:
-    | { image: Promise<HTMLImageElement> }
-    | { svg: Element; size: ImageSize; dpi: FigureResolution },
-  options: PngExportOptions,
+  context: CanvasRenderingContext2D,
+  chart: HTMLImageElement,
+  logo: HTMLImageElement,
+  layout: ReturnType<typeof getPngLayout>,
+  dpi?: number,
 ): Promise<Blob> {
-  const isDark = document.documentElement.classList.contains("dark");
-  const [size, logo] = await Promise.all([
-    "svg" in source
-      ? source.size
-      : source.image.then((image) => ({ width: image.naturalWidth, height: image.naturalHeight })),
-    loadImage(isDark ? LOGO_DARK : LOGO_LIGHT),
-  ]);
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Image export is unavailable in this browser.");
-
-  const scale = options.scale ?? 1;
-  const layout = getPngLayout(context, size, logo, options, scale, "svg" in source ? scale : 1);
-  if ("svg" in source && !fitsCanvas(layout)) {
-    const lowerDpi = [...FIGURE_RESOLUTIONS].reverse().find((dpi) => {
-      if (dpi >= source.dpi) return false;
-      const lowerScale = dpi / FIGURE_SCREEN_DPI;
-      return fitsCanvas(getPngLayout(context, size, logo, options, lowerScale, lowerScale));
-    });
-    throw new PngFigureTooLargeError(lowerDpi);
-  }
-
-  const { chartWidth, chartHeight, logoWidth, logoHeight, padding, captionLines, captionHeight } =
-    layout;
+  const {
+    scale,
+    chartWidth,
+    chartHeight,
+    logoWidth,
+    logoHeight,
+    padding,
+    captionLines,
+    captionHeight,
+  } = layout;
+  const canvas = context.canvas;
   canvas.width = chartWidth;
   canvas.height = layout.height;
 
   // The footer carries the chart's own background, sampled from its corner, so
   // it continues the export instead of banding it white on a dark theme.
-  if ("svg" in source) {
-    const markup = new XMLSerializer().serializeToString(source.svg);
-    const url = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml" }));
-    try {
-      context.drawImage(await loadImage(url), 0, 0, chartWidth, chartHeight);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  } else {
-    context.drawImage(await source.image, 0, 0, chartWidth, chartHeight);
-  }
+  context.drawImage(chart, 0, 0, chartWidth, chartHeight);
   const [r = 255, g = 255, b = 255, a = 255] = context.getImageData(0, 0, 1, 1).data;
   context.fillStyle = `rgba(${r},${g},${b},${a / 255})`;
   context.fillRect(0, chartHeight, canvas.width, canvas.height - chartHeight);
@@ -216,7 +260,7 @@ async function addPngFooter(
       else reject(new Error("Could not encode the chart as a PNG."));
     }, "image/png");
   });
-  return options.dpi ? setPngResolution(blob, options.dpi) : blob;
+  return dpi ? setPngResolution(blob, dpi) : blob;
 }
 
 export function withBrandedPngExport(

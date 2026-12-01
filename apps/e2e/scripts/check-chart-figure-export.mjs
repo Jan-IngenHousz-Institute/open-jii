@@ -49,7 +49,12 @@ try {
   });
   await page.goto("http://figure.test/");
   await page.addScriptTag({ path: requireUi.resolve("plotly.js/dist/plotly.min.js") });
-  console.log("Plotly " + (await page.evaluate(() => window.Plotly.version)));
+  console.log(
+    "Chromium " +
+      browser.version() +
+      ", Plotly " +
+      (await page.evaluate(() => window.Plotly.version)),
+  );
 
   for (const position of ["top", "bottom", "right", "inside"]) {
     const result = await page.evaluate(async (position) => {
@@ -205,6 +210,7 @@ try {
         if (type === "pHYs") {
           return {
             size: pngSize(bytes),
+            bytes: blob.size,
             density: [bytes.getUint32(offset + 8), bytes.getUint32(offset + 12)],
             unit: bytes.getUint8(offset + 16),
           };
@@ -230,6 +236,28 @@ try {
       if (blob.type === "image/svg+xml") pngSources.push(blob);
       return createObjectURL.call(this, blob);
     };
+
+    let dataUrlCalls = 0;
+    let webglContexts = 0;
+    const toDataURL = HTMLCanvasElement.prototype.toDataURL;
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      dataUrlCalls++;
+      return toDataURL.apply(this, args);
+    };
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (type.includes("webgl")) webglContexts++;
+      return getContext.call(this, type, ...args);
+    };
+
+    async function withUserAgent(userAgent, run) {
+      Object.defineProperty(navigator, "userAgent", { value: userAgent, configurable: true });
+      try {
+        return await run();
+      } finally {
+        delete navigator.userAgent;
+      }
+    }
 
     const positions = Array.from({ length: 5_001 }, (_, index) => index / 5_000);
     const glTrace = { type: "scattergl", mode: "markers", x: positions, y: positions };
@@ -293,6 +321,8 @@ try {
     );
     async function rejectPng(dpi, options = {}) {
       pngSources.length = 0;
+      const startDataUrls = dataUrlCalls;
+      const startWebglContexts = webglContexts;
       try {
         await renderChartFigure(chart, { format: "png", dpi, ...options });
       } catch (error) {
@@ -301,20 +331,57 @@ try {
           message: error.message,
           lowerDpi: error.lowerDpi,
           rasterizations: pngSources.length,
+          dataUrlCalls: dataUrlCalls - startDataUrls,
+          webglContexts: webglContexts - startWebglContexts,
         };
       }
       throw new Error("Oversized PNG unexpectedly rendered");
     }
     const tallRejection = await rejectPng(600, legendOptions);
+    const firefox148Rejection = await withUserAgent("Mozilla/5.0 Firefox/148.0", () =>
+      rejectPng(300, legendOptions),
+    );
+    Plotly.purge(chart);
+
+    await Plotly.newPlot(
+      chart,
+      [
+        glTrace,
+        ...Array.from({ length: 560 }, (_, i) => ({ ...points, name: "Group " + (i + 1) })),
+      ],
+      {
+        width: 640,
+        height: 400,
+        showlegend: true,
+        legend: { x: 0.9, y: 0.9, xanchor: "right", yanchor: "top", maxheight: 64 },
+      },
+      { plotGlPixelRatio: 1 },
+    );
+    const glTallRejection = await rejectPng(600, legendOptions);
+    const beforeGlExport = dataUrlCalls;
+    const glTall = await pngInfo(
+      await renderChartFigure(chart, { format: "png", dpi: 300, ...legendOptions }),
+    );
+    const glTallExportDataUrls = dataUrlCalls - beforeGlExport;
     Plotly.purge(chart);
 
     await Plotly.newPlot(chart, [points], { width: 11_100, height: 260 });
     const wideRejection = await rejectPng(600);
     Plotly.purge(chart);
 
-    // At 600 dpi the chart and logo fit. The caption puts it over the area cap.
+    // The caption crosses WebKit's area limit. Chromium can encode the same PNG.
     await Plotly.newPlot(chart, [points], { width: 1_300, height: 1_200 });
-    const areaRejection = await rejectPng(600, legendOptions);
+    const captioned = await pngInfo(
+      await renderChartFigure(chart, { format: "png", dpi: 600, ...legendOptions }),
+    );
+    const webkitAreaRejection = await withUserAgent(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15",
+      () => rejectPng(600, legendOptions),
+    );
+    const iosAreaRejection = await withUserAgent(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 CriOS/151.0.0.0 Mobile/15E148 Safari/604.1",
+      () => rejectPng(600, legendOptions),
+    );
     Plotly.purge(chart);
 
     await Plotly.newPlot(chart, [points], { width: 1_500, height: 900 });
@@ -341,7 +408,13 @@ try {
       tall,
       tallRejection,
       wideRejection,
-      areaRejection,
+      firefox148Rejection,
+      glTallRejection,
+      glTall,
+      glTallExportDataUrls,
+      captioned,
+      webkitAreaRejection,
+      iosAreaRejection,
       large,
       truncatedSvg: { size: svgSize(svg), caption },
       drawnText,
@@ -370,12 +443,22 @@ try {
   for (const [rejection, lowerDpi] of [
     [regression.tallRejection, 300],
     [regression.wideRejection, 300],
-    [regression.areaRejection, 300],
+    [regression.firefox148Rejection, 150],
+    [regression.glTallRejection, 300],
+    [regression.webkitAreaRejection, 300],
+    [regression.iosAreaRejection, 300],
   ]) {
     assert.equal(rejection.lowerDpi, lowerDpi);
     assert.ok(rejection.message.includes("Use " + lowerDpi + " dpi or SVG"));
     assert.equal(rejection.rasterizations, 0);
+    assert.equal(rejection.dataUrlCalls, 0);
+    assert.equal(rejection.webglContexts, 0);
   }
+  assert.equal(regression.glTall.size[0], 2000);
+  assert.deepEqual(regression.glTall.density, [11811, 11811]);
+  assert.ok(regression.glTallExportDataUrls > 0);
+  assert.deepEqual(regression.captioned.size, [8125, 8421]);
+  assert.deepEqual(regression.captioned.density, [23622, 23622]);
   assert.equal(regression.large.size[0], 9375);
   assert.deepEqual(regression.large.density, [23622, 23622]);
   assert.deepEqual(regression.truncatedSvg, {

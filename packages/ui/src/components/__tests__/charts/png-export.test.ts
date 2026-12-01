@@ -19,6 +19,7 @@ const fillText = vi.fn();
 const requestedSrcs: string[] = [];
 let cornerPixel: number[];
 let context: {
+  canvas: HTMLCanvasElement;
   drawImage: typeof drawImage;
   fillRect: typeof fillRect;
   fillText: typeof fillText;
@@ -56,6 +57,7 @@ beforeEach(() => {
   ) {
     canvas = this;
     context = {
+      canvas: this,
       drawImage,
       fillRect,
       fillText,
@@ -483,10 +485,13 @@ describe("chart figures", () => {
   });
 
   it("rasterizes the expanded SVG legend for PNG", async () => {
-    toImage.mockResolvedValue(legendSnapshot({ x: 30, y: 4, width: 100 }));
+    const markup = legendSnapshot({ x: 30, y: 4, width: 100 });
+    const graph = graphWithLegend();
+    graph.innerHTML = markup;
+    toImage.mockResolvedValue(markup);
     encodePng();
 
-    const png = await renderChartFigure(graphWithLegend(), { format: "png", dpi: 300 });
+    const png = await renderChartFigure(graph, { format: "png", dpi: 300 });
     const snapshot = vi.mocked(URL.createObjectURL).mock.lastCall?.[0];
     if (!(snapshot instanceof Blob)) throw new Error("Missing SVG snapshot.");
     const svg = await readSvg(snapshot);
@@ -496,6 +501,18 @@ describe("chart figures", () => {
     expect(svg.querySelector(".legend .scrollbox")?.hasAttribute("clip-path")).toBe(false);
     expect(requestedSrcs).toContain("blob:chart");
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:chart");
+  });
+
+  it("checks the snapshot again if the legend reflows after preflight", async () => {
+    const graph = graphWithLegend();
+    graph.innerHTML = legendSnapshot({ x: 30, y: 4, width: 100 });
+    toImage.mockResolvedValue(legendSnapshot({ x: 80_000, y: 4, width: 100 }));
+
+    await expect(renderChartFigure(graph, { format: "png", dpi: 300 })).rejects.toMatchObject({
+      lowerDpi: undefined,
+    });
+    expect(toImage).toHaveBeenCalledOnce();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
   it("rejects an incomplete snapshot of a scrolling legend", async () => {
