@@ -3459,7 +3459,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "JSON-encoded array of filter conditions applied as a WHERE clause"
+              "description": "JSON-encoded array of filter conditions applied as a WHERE clause. not_in supports numeric, text, and Boolean columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded."
             },
             "allowEmptyValue": true,
             "allowReserved": true

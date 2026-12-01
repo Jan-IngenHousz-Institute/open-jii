@@ -518,7 +518,12 @@ describe("QueryBuilderService", () => {
             { column: "d", operator: "less_than_or_equal", value: 10 },
             { column: "e", operator: "contains", value: "foo" },
             { column: "f", operator: "in", value: ["a", "b"] },
-            { column: "plot", operator: "not_in", value: ["Recovery", "O'Brien"] },
+            {
+              column: "plot",
+              columnType: "STRING",
+              operator: "not_in",
+              value: ["Recovery", "O'Brien"],
+            },
           ],
         }),
       );
@@ -1140,8 +1145,9 @@ describe("number question answers", () => {
   });
 
   it.each([
-    ["FLOAT", "0.1", "CAST(0.1 AS FLOAT)"],
-    ["DECIMAL(24,20)", "1e-20", "0.00000000000000000001"],
+    ["FLOAT", "0.1", "CAST('0.1' AS FLOAT)"],
+    ["DECIMAL(24,20)", "1e-20", "CAST('0.00000000000000000001' AS DECIMAL(24,20))"],
+    ["DECIMAL(38,35)", "1", "CAST('1' AS DECIMAL(38,35))"],
   ])("uses an exact comparison literal in a %s exclusion", (columnType, value, literal) => {
     const sql = unwrap(
       service.buildQuery({
@@ -1151,6 +1157,28 @@ describe("number question answers", () => {
     );
 
     expect(sql).toContain(`(\`dose\` NOT IN (${literal}) OR \`dose\` IS NULL)`);
+  });
+
+  it("compares the extracted upload field when it shares its name with the physical column", () => {
+    const sql = unwrap(
+      service.buildQuery({
+        table: "uploads",
+        columns: ["id"],
+        variants: [
+          {
+            columnName: "uploaded_data",
+            schema: "OBJECT<uploaded_data: DOUBLE>",
+            suffix: "upload",
+          },
+        ],
+        filters: [
+          { column: "uploaded_data", columnType: "VARIANT", operator: "not_in", value: [2] },
+        ],
+      }),
+    );
+
+    const value = "try_variant_get(`uploaded_data`, '$[\"uploaded_data\"]', 'DOUBLE')";
+    expect(sql).toContain(`(${value} NOT IN (2) OR ${value} IS NULL)`);
   });
 
   it("filters a whole scalar macro output when only the id is projected", () => {

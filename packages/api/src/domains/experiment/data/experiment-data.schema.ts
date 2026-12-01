@@ -478,7 +478,9 @@ export const zExperimentDataQuery = z.object({
   // the structured filter/aggregation shapes (also reused by persisted viz `dataConfig`).
   filters: jsonQuerySchema(z.array(zExperimentDataFilter))
     .optional()
-    .describe("JSON-encoded array of filter conditions applied as a WHERE clause"),
+    .describe(
+      "JSON-encoded array of filter conditions applied as a WHERE clause. not_in supports numeric, text, and Boolean columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded.",
+    ),
   join: jsonQuerySchema(zExperimentDataJoin)
     .optional()
     .describe(

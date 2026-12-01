@@ -24,6 +24,7 @@ import type {
 } from "../../../common/modules/databricks/services/query-builder/query-builder.types";
 import type { FlattenedField } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
 import { FlattenedFields } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
+import { VariantSchema } from "../../../common/modules/databricks/services/query-builder/schema/variant-schema";
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import { ErrorCodes } from "../../../common/utils/error-codes";
 import { Result, success, failure, AppError, tryCatch } from "../../../common/utils/fp-utils";
@@ -764,6 +765,25 @@ export class ExperimentDataRepository {
     return column === undefined ? undefined : { column, field: name.slice(dot + 1) };
   }
 
+  private warehouseFilterColumnType(shape: TableShape, column: string): string | undefined {
+    const name = column.toLowerCase();
+    const typeOf = (candidate: string) =>
+      shape.columns?.find(({ name }) => name.toLowerCase() === candidate)?.type_text ??
+      shape.baseColumnTypes.get(candidate);
+
+    const type = typeOf(name);
+    if (type !== undefined) return type;
+
+    const dot = name.lastIndexOf(".");
+    if (dot === -1) return undefined;
+    const field = name.slice(dot + 1);
+    const parentType = this.warehouseFilterColumnType(shape, name.slice(0, dot));
+    return parentType === undefined
+      ? undefined
+      : VariantSchema.topLevelFields(parentType).find(({ name }) => name.toLowerCase() === field)
+          ?.type;
+  }
+
   private anonymizedRefusal(name: string): Result<never> {
     return failure(
       AppError.badRequest(
@@ -1209,9 +1229,7 @@ export class ExperimentDataRepository {
             filter.operator === "not_in"
               ? {
                   ...filter,
-                  columnType:
-                    shape.columns?.find(({ name }) => name === filter.column)?.type_text ??
-                    shape.baseColumnTypes.get(filter.column.toLowerCase()),
+                  columnType: this.warehouseFilterColumnType(shape, filter.column),
                 }
               : filter,
           )

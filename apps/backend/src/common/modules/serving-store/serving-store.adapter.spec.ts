@@ -1645,6 +1645,129 @@ describe("ServingStoreAdapter against a store", () => {
     expect(filtered.rows).toEqual([["41"], ["42"], ["43"]]);
   });
 
+  it.each([
+    {
+      tableType: "upload",
+      columnName: "uploaded_data",
+      suffix: "upload",
+      table: "uploads",
+      key: "upload_table_id",
+    },
+    {
+      tableType: "macro",
+      columnName: "macro_output",
+      suffix: "output",
+      table: "macro_results",
+      key: "macro_id",
+    },
+  ] as const)(
+    "excludes exact decimals from $tableType payloads in pages and charts",
+    async ({ tableType, columnName, suffix, table, key }) => {
+      const experimentId = `decimal-${tableType}`;
+      const tableName = "dose-read";
+      const payloads = [
+        { json: { "dose.ml": 2.8, tiny: 1e-7 }, text: '{"dose.ml":2.8,"tiny":1e-7}' },
+        { json: { "dose.ml": 2.83, tiny: 2e-7 }, text: '{"dose.ml":2.83,"tiny":2e-7}' },
+        { json: {}, text: "{}" },
+        { json: { "dose.ml": 2.8, tiny: 1e-7 }, text: null },
+      ];
+      await admin.insert({
+        table,
+        values: payloads.map(({ json, text }, index) => ({
+          experiment_id: experimentId,
+          id: index + 1,
+          [key]: tableName,
+          ...(tableType === "upload"
+            ? { uploaded_at: "2026-09-14 16:56:31" }
+            : { raw_id: index + 1, timestamp: "2026-09-14 16:56:31" }),
+          [columnName]: json,
+          [`${columnName}_text`]: text,
+          _commit_version: 1,
+          _commit_timestamp: "2026-09-14 17:07:00",
+        })),
+        format: "JSONEachRow",
+      });
+
+      for (const isChartRead of [false, true]) {
+        for (const [column, value] of [
+          ["dose.ml", 2.8],
+          ["tiny", "1e-7"],
+        ] as const) {
+          const { rows } = await rowsOf({
+            experimentId,
+            tableName,
+            tableType,
+            variants: [
+              { columnName, schema: "OBJECT<`dose.ml`: DECIMAL(3,2), tiny: DECIMAL(7,7)>", suffix },
+            ],
+            columns: ["id"],
+            filters: [{ column, operator: "not_in", value: [value] }],
+            ordering: { column: "id" },
+            isChartRead,
+          });
+          expect(rows).toEqual([["2"], ["3"]]);
+        }
+      }
+    },
+  );
+
+  it.each([
+    {
+      type: "BOOLEAN",
+      storeType: "Bool",
+      rows: "(1, true), (2, false), (3, NULL)",
+      tokens: [1],
+      expected: [[2], [3]],
+    },
+    {
+      type: "BOOLEAN",
+      storeType: "Bool",
+      rows: "(1, true), (2, false), (3, NULL)",
+      tokens: [" FALSE ", "unknown"],
+      expected: [[1], [3]],
+    },
+    {
+      type: "DOUBLE",
+      storeType: "Float64",
+      rows: "(1, '0.0'), (2, '-0.0'), (3, '0.1'), (4, NULL)",
+      tokens: [0],
+      expected: [[3], [4]],
+    },
+    {
+      type: "FLOAT",
+      storeType: "Float32",
+      rows: "(1, '0.0'), (2, '16777216'), (3, '0.1'), (4, NULL)",
+      tokens: ["1e-50", 16777217, "0.1"],
+      expected: [[1], [2], [4]],
+    },
+    {
+      type: "DECIMAL(38,35)",
+      storeType: "Decimal(38,35)",
+      rows: "(1, '1'), (2, '1.00000000000000000000000000000000001'), (3, NULL)",
+      tokens: [1],
+      expected: [[2], [3]],
+    },
+  ])(
+    "returns the expected rows for $type excluding $tokens",
+    async ({ type, storeType, rows, tokens, expected }) => {
+      const builder = new StoreQueryBuilder().read(
+        { ...MEASUREMENTS_TABLE, columns: [{ name: "dose", type, expression: "dose" }] },
+        EXPERIMENT,
+      );
+      const condition = buildFilterCondition(
+        { column: "dose", operator: "not_in", value: tokens },
+        builder,
+      );
+      const result = await client.query(
+        `SELECT id FROM values('id Int32, dose Nullable(${storeType})', ${rows})
+       WHERE ${condition} ORDER BY id`,
+      );
+
+      assertSuccess(result);
+      expect(result.value.rows).toEqual(expected);
+    },
+  );
+
   it("excludes a scale-20 decimal while keeping its zero neighbour", async () => {
     const builder = new StoreQueryBuilder().read(
       {

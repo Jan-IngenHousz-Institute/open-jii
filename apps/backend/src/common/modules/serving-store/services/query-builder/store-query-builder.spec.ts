@@ -131,7 +131,7 @@ describe("StoreQueryBuilder", () => {
     expect(sql).toContain("ORDER BY if(dynamicType(macro_output.`vH+`) != 'None'");
   });
 
-  it("reads a chart's payload fields as values from the JSON column, never the payload's text", () => {
+  it("reads a chart's double payload field as a value from the JSON column", () => {
     const builder = new StoreQueryBuilder()
       .readForChart(MACRO_RESULTS_TABLE, "e1", "m1")
       .parseVariant("macro_output", "OBJECT<PAR: DOUBLE>", "output")
@@ -202,6 +202,24 @@ describe("StoreQueryBuilder", () => {
     );
     expect(sql).toContain(`AND (${dose} NOT IN (2) OR ${dose} IS NULL)`);
     expect(sql).toContain("AND (id NOT IN (2) OR id IS NULL)");
+  });
+
+  it.each(["macros", "timestamp"])("rejects exclusion on raw_data.%s", (column) => {
+    expect(() => measurements().filter({ column, operator: "not_in", value: ["x"] })).toThrow(
+      QueryBuilderInputError,
+    );
+  });
+
+  it("compares the extracted upload field when it shares its name with the physical column", () => {
+    const sql = new StoreQueryBuilder()
+      .read(UPLOADS_TABLE, "e1", "t1")
+      .parseVariant("uploaded_data", "OBJECT<uploaded_data: DOUBLE>", "upload")
+      .select(["id"])
+      .filter({ column: "uploaded_data", operator: "not_in", value: [2] })
+      .build();
+
+    const value = "(accurateCastOrNull(uploaded_data.`uploaded_data`, 'Float64') + 0)";
+    expect(sql).toContain(`(${value} NOT IN (2) OR ${value} IS NULL)`);
   });
 
   it("does not round an exclusion token to a different decimal", () => {

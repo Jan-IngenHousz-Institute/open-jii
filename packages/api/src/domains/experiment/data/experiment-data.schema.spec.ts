@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { parseNumericExclusionToken } from "../../../transforms/numeric-filter-token";
 import {
   DISTINCT_VALUES_MAX_LIMIT,
   isBivariateAggregate,
@@ -335,6 +336,25 @@ describe("data queries & tables", () => {
     });
     expect(d3.orderBy).toBe("timestamp");
     expect(d3.orderDirection).toBe("DESC");
+  });
+
+  it("preserves exact exclusion tokens supplied as JSON strings in a GET filter", () => {
+    const params = new URLSearchParams();
+    params.set("tableName", "raw_data");
+    params.set(
+      "filters",
+      '[{"column":"id","operator":"not_in","value":[1.0000000000000001,"1.0000000000000001"]}]',
+    );
+    const query = zExperimentDataQuery.parse(
+      Object.fromEntries(new URLSearchParams(params.toString())),
+    );
+    const value = query.filters?.[0]?.value;
+    expect(value).toEqual([1, "1.0000000000000001"]);
+    if (!Array.isArray(value)) throw new Error("Expected an exclusion list");
+    expect(value.map((item) => parseNumericExclusionToken(item, "BIGINT").kind)).toEqual([
+      "number",
+      "precision",
+    ]);
   });
 
   it("zExperimentDataQuery allows pageSize up to 1000, rejects above", () => {

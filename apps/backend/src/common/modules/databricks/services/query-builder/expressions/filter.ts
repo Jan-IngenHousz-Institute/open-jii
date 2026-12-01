@@ -1,26 +1,32 @@
-import { parseNumericFilterToken } from "@repo/api/transforms/numeric-filter-token";
+import { isNumericType } from "@repo/api/transforms/column-type-utils";
+import { parseNumericExclusionToken } from "@repo/api/transforms/numeric-filter-token";
 
 import type { BaseQueryBuilder } from "../query-builder.base";
+import { QueryBuilderInputError } from "../query-builder.types";
 import type { FilterCondition } from "../query-builder.types";
-import { VariantSchema } from "../schema/variant-schema";
 
-const INTEGER = new Set(["BIGINT", "LONG", "INT", "SMALLINT", "TINYINT"]);
+export function exclusionKind(type: string, column: string): "numeric" | "boolean" | "text" {
+  if (isNumericType(type)) return "numeric";
+  if (type === "STRING") return "text";
+  if (type === "BOOLEAN") return "boolean";
+  throw new QueryBuilderInputError(
+    `'not_in' is unavailable for column '${column}' of type ${type || "unknown"}`,
+  );
+}
+
+export function booleanExclusionLiterals(values: (string | number)[]): string[] {
+  return values.flatMap((value) => {
+    const token = String(value).trim().toLowerCase();
+    if (token === "true" || token === "1") return ["true"];
+    if (token === "false" || token === "0") return ["false"];
+    return [];
+  });
+}
 
 export function numericExclusionValues(type: string, values: (string | number)[]) {
-  const decimal = VariantSchema.decimalOf(type);
-  return values.flatMap((value) => {
-    const token = parseNumericFilterToken(value);
-    if (token.kind !== "number") return [];
-    if (INTEGER.has(type) && token.scale !== 0) return [];
-    if (!decimal) return [token];
-
-    // Both databases can round a token that doesn't fit the column's fixed scale.
-    const digits = token.mantissa.replace(/^-/, "").length;
-    const wholeDigits = token.value === 0 ? 0 : Math.max(0, digits - token.scale);
-    return token.scale <= decimal.scale && wholeDigits <= decimal.precision - decimal.scale
-      ? [token]
-      : [];
-  });
+  return values
+    .map((value) => parseNumericExclusionToken(value, type))
+    .filter((token) => token.kind === "number");
 }
 
 export function excludeList(columnSql: string, literals: string[]): string {
@@ -93,7 +99,12 @@ export function buildFilterCondition(filter: FilterCondition, builder: BaseQuery
         const list = value.map((v) => builder.filterLiteral(filter.column, v, value)).join(", ");
         return `${col} IN (${list})`;
       }
-      return builder.exclusionCondition(columnSql, filter.column, value, filter.columnType);
+      return builder.exclusionCondition(
+        columnSql,
+        filter.column,
+        value,
+        filter.contributorPseudonymSalt === undefined ? filter.columnType : "STRING",
+      );
     }
     case "between": {
       if (!Array.isArray(value) || value.length !== 2) {
