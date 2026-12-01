@@ -1,4 +1,7 @@
-import { ORDER_COLUMN_REQUIRED_MESSAGE } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  ORDER_COLUMN_REQUIRED_MESSAGE,
+  WellKnownColumnTypes,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataFlagged } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isNumericType } from "@repo/api/transforms/column-type-utils";
 
@@ -75,6 +78,9 @@ const SAMPLE_SPREADS: Record<"std" | "var", string> = {
 };
 
 const INTEGER_TYPES = new Set(["BIGINT", "INT"]);
+
+/** The functions whose output is one of the values they read. */
+const PICKS = new Set(["min", "max", "latest", "earliest", "previous"]);
 
 const OVERFLOW = "ARITHMETIC_OVERFLOW: a sum passes the range of its type";
 const NOT_A_NUMBER = "CAST_INVALID_INPUT: text that holds no number cannot be read as a double";
@@ -568,8 +574,18 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       case "min":
       case "max": {
         const isDouble = this.rowTypes.get(agg.column) === "DOUBLE";
+        if (isDouble) {
+          return { sql: this.extremeOfDoubles(agg.function, column), alias };
+        }
+        const rank = this.sparkRankOf(agg.column, column);
+        if (rank === undefined) {
+          return { sql: `${agg.function}(${value})`, alias };
+        }
+        // Picked by its rank, as latest picks by its order, so a group with none gives null.
+        const pick = agg.function === "max" ? "argMaxIf" : "argMinIf";
+        const picked = this.nullableValue(agg.column, column);
         return {
-          sql: isDouble ? this.extremeOfDoubles(agg.function, column) : `${agg.function}(${value})`,
+          sql: `tupleElement(${pick}(tuple(${picked}), ${rank}, ${picked} IS NOT NULL), 1)`,
           alias,
         };
       }
@@ -707,10 +723,30 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     { column, direction = "ASC" }: QueryOrdering,
     output?: NamedOutput,
   ): string {
+    // A device or a list an output picks leaves as JSON text, without the rank Spark sorts it by.
+    const picked = output?.kind === "aggregate" ? output.item : undefined;
+    const isPick = picked !== undefined && PICKS.has(picked.function);
+    const isRankedApart =
+      picked !== undefined &&
+      (this.isWholeDevice(picked.column) ||
+        (this.rowTypes.get(picked.column) ?? "").startsWith("ARRAY<"));
+    if (isPick && isRankedApart) {
+      throw new QueryBuilderInputError(
+        `The store cannot sort by '${column}', a device or a list it picked`,
+      );
+    }
+
     const nulls = direction === "ASC" ? "NULLS FIRST" : "NULLS LAST";
     const idOrder = this.orderIds;
-    const [name, path] = this.structPath(column);
-    const idOf = this.rowIdOf(column);
+    // An output sorts as itself, not as an input column its name shadows; only a group keeps the
+    // ids of the column it groups.
+    const group = output?.kind === "group" ? output.item : undefined;
+    const isPlainGroup =
+      group !== undefined && group.timeBucket === undefined && group.widthBucket === undefined;
+    const grouped = isPlainGroup ? group.column : undefined;
+    const source = output === undefined ? column : grouped;
+    const [name, path] = this.structPath(source ?? column);
+    const idOf = source === undefined ? undefined : this.rowIdOf(source);
 
     const isWholeDevice = idOrder !== undefined && idOf === "device" && path === undefined;
     if (isWholeDevice) {
@@ -769,6 +805,75 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     const isDeviceTuple = this.rowIds.get(name) === "device" && !this.rowPairTexts.has(name);
     const isText = isDeviceTuple || this.rowArrays.has(name);
     return isText ? `toNullable(toJSONString(${sql}))` : `toNullable(${sql})`;
+  }
+
+  /**
+   * A whole device or a list as a key the store ranks as Spark's MIN and MAX compare them, or none
+   * for a value the store's own min and max rank alike. A device's struct opens with its registry
+   * id, so it ranks by its place in the order the read sends, an unregistered one first, and then
+   * by its label. A list ranks item by item, a shorter one before any it opens.
+   */
+  private sparkRankOf(name: string, sql: string): string | undefined {
+    const [base] = this.structPath(name);
+    if (this.isWholeDevice(name)) {
+      if (this.orderIds === undefined) {
+        throw new QueryBuilderInputError(
+          `The least or greatest of '${name}' needs the registry's order`,
+        );
+      }
+      const key = this.rowDevicePart(base, sql, 1);
+      const label = this.rowDevicePart(base, sql, 2);
+      return `tuple(isNotNull(${key}), ${this.rowOrderPlace(key)}, ${this.nullsFirst(label)})`;
+    }
+
+    const type = this.rowTypes.get(name) ?? "";
+    if (!type.startsWith("ARRAY<")) {
+      return undefined;
+    }
+    // The warehouse ranks the phone's annotations with those added on the web, which the store lacks.
+    if (type === WellKnownColumnTypes.ANNOTATIONS) {
+      throw new QueryBuilderInputError(
+        `The least or greatest of '${name}' needs the annotations added on the web, which the store does not hold`,
+      );
+    }
+    if (this.rowArrays.has(name)) {
+      return this.listRank(sql, type);
+    }
+    // Any other list is its JSON text, which reads back only as a list of plain values.
+    const element = type.slice("ARRAY<".length, -1);
+    const isPlainValue = element in STORE_SCALARS;
+    if (!isPlainValue) {
+      throw new QueryBuilderInputError(`The store cannot order the lists of '${name}'`);
+    }
+    const items = `JSONExtract(assumeNotNull(${sql}), ${this.escapeValue(`Array(Nullable(${STORE_SCALARS[element]}))`)})`;
+    return this.listRank(items, type);
+  }
+
+  /** Over another's rows, a device whole rather than a path into it. */
+  private isWholeDevice(name: string): boolean {
+    const [, path] = this.structPath(name);
+    return this.rowIdOf(name) === "device" && path === undefined;
+  }
+
+  /** Spark ranks a null item or field below every value, a struct field by field. */
+  private listRank(sql: string, type: string, depth = 0): string {
+    if (type.startsWith("ARRAY<")) {
+      const item = `__item_${depth}`;
+      const element = type.slice("ARRAY<".length, -1);
+      return `arrayMap(${item} -> ${this.listRank(item, element, depth + 1)}, ${sql})`;
+    }
+    if (!VariantSchema.isObject(type)) {
+      return this.nullsFirst(sql);
+    }
+    const fields = VariantSchema.topLevelFields(type).map((field) =>
+      this.listRank(`tupleElement(${sql}, ${this.escapeValue(field.name)})`, field.type, depth),
+    );
+    return `tuple(${fields.join(", ")})`;
+  }
+
+  /** The store's own comparison leaves a null out of a tuple's or a list's ranking. */
+  private nullsFirst(sql: string): string {
+    return `tuple(isNotNull(${sql}), ${sql})`;
   }
 
   /**
@@ -1011,9 +1116,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
         `${label} AS ${this.quoteName(this.matchedLabelName(column.name))}`,
       ];
     }
-    const isField = this.fieldExpressions().has(name);
-    const isNested = column.type.startsWith("ARRAY<") || column.type.startsWith("STRUCT<");
-    const isArray = isNested && !isField && column.idOf === undefined;
+    // A payload's list or object, read whole or as a field, is its JSON text already.
+    const isArray = this.arrayColumns.has(name);
     return [`${isArray ? `toJSONString(${expression})` : expression} AS ${quoted}`];
   }
 
@@ -1487,6 +1591,12 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   /** The place of the group holding an id in the order, which ids that tie share. */
   private orderPlace(idSql: string): string {
     return `arrayElement(${ORDER_RANKS}, indexOf(${ORDER_IDS}, ${idSql}))`;
+  }
+
+  /** The same place by a hash lookup, for a key every row reads: a scan of the list per row costs
+   *  as much as the rest of a read. */
+  private rowOrderPlace(idSql: string): string {
+    return `transform(${idSql}, ${ORDER_IDS}, ${ORDER_RANKS}, 0)`;
   }
 
   /** The warehouse's keys for text that holds a number, in the store's functions. */

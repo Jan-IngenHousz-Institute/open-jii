@@ -587,6 +587,140 @@ describe("StoreAggregation", () => {
     );
   });
 
+  it("picks the least and greatest device or list by a key that ranks as Spark's MIN and MAX compare", () => {
+    const own = adapter.buildExperimentQuery({
+      ...storeRead("rawAnswerStats"),
+      aggregation: {
+        functions: [
+          { column: "device", function: "min" },
+          { column: "macros", function: "max" },
+        ],
+      },
+      ordering: undefined,
+      orderByIds: [["reg-1"]],
+    });
+    const fields = adapter.buildExperimentQuery(storeRead("uploadListExtremes"));
+
+    assertSuccess(own);
+    assertSuccess(fields);
+    const key = "tupleElement(`device`, 1)";
+    const label = "tupleElement(`device`, 2)";
+    expect(own.value.sql).toContain(
+      `argMinIf(tuple(toNullable(toJSONString(\`device\`))), tuple(isNotNull(${key}), transform(${key}, __order_ids, __order_ranks, 0), tuple(isNotNull(${label}), ${label})), `,
+    );
+    expect(own.value.sql).toContain(
+      "argMaxIf(tuple(toNullable(toJSONString(`macros`))), arrayMap(__item_0 -> tuple(tuple(isNotNull(tupleElement(__item_0, 'id')), tupleElement(__item_0, 'id')), ",
+    );
+    expect(fields.value.sql).toContain(
+      "argMinIf(tuple(toNullable(`depths`)), arrayMap(__item_0 -> tuple(isNotNull(__item_0), __item_0), JSONExtract(assumeNotNull(`depths`), 'Array(Nullable(Int64))')), toNullable(`depths`) IS NOT NULL)",
+    );
+    expect(own.value.columns[0]).toMatchObject({
+      name: "device_min",
+      idOf: "device",
+      isPairText: true,
+    });
+  });
+
+  it("refuses the least of a device sent no registry order, and of a list it cannot order as Spark does", () => {
+    const read = (column: string, schema: string) =>
+      adapter.buildExperimentQuery({
+        ...storeRead("groupedStats"),
+        variants: [{ columnName: "macro_output", schema, suffix: "output" }],
+        aggregation: { functions: [{ column, function: "min" }] },
+        ordering: undefined,
+      });
+    const device = read("device", FIXTURE.schema);
+    const lists = [
+      read("steps", "OBJECT<steps: ARRAY<OBJECT<at: BIGINT>>>"),
+      read("steps", "OBJECT<steps: ARRAY<ARRAY<BIGINT>>>"),
+      read("steps", "OBJECT<steps: ARRAY<DECIMAL(3,1)>>"),
+    ];
+
+    assertFailure(device);
+    expect(device.error.code).toBe("INVALID_QUERY_INPUT");
+    for (const list of lists) {
+      assertFailure(list);
+      expect(list.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        message: "The store cannot order the lists of 'steps'",
+      });
+    }
+  });
+
+  // The store holds the phone's annotations alone; the warehouse's views add those made on the web
+  // before Spark ranks them, and an upload's are only those.
+  it("refuses the least and greatest of annotations, which the store holds without those added on the web", () => {
+    const extremes: AggregateExpression["function"][] = ["min", "max"];
+    const reads = ["groupedStats", "rawAnswerStats", "uploadAverages"].flatMap((name) =>
+      extremes.map((fn) =>
+        adapter.buildExperimentQuery({
+          ...storeRead(name),
+          aggregation: { functions: [{ column: "annotations", function: fn }] },
+          ordering: undefined,
+        }),
+      ),
+    );
+
+    for (const read of reads) {
+      assertFailure(read);
+      expect(read.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        message:
+          "The least or greatest of 'annotations' needs the annotations added on the web, which the store does not hold",
+      });
+    }
+  });
+
+  // The pick leaves as JSON text, which sorts [10] below [9] and a device by its text, not its rank.
+  it("refuses a sort by a device or a list an output picks, even for the first row alone", () => {
+    const picks: Pick<AggregateExpression, "function" | "orderColumn">[] = [
+      { function: "max" },
+      { function: "latest", orderColumn: "timestamp" },
+      { function: "earliest", orderColumn: "timestamp" },
+    ];
+    const reads = picks.flatMap((pick) => [
+      {
+        alias: "best",
+        read: adapter.buildExperimentQuery({
+          ...storeRead("uploadListExtremes"),
+          aggregation: {
+            groupBy: [{ column: "plot" }],
+            functions: [{ ...pick, column: "depths", alias: "best", orderColumn: "uploaded_at" }],
+          },
+          ordering: { column: "best", direction: "DESC" },
+          limit: 1,
+        }),
+      },
+      ...["device", "top"].map((alias) => ({
+        alias,
+        read: adapter.buildExperimentQuery({
+          ...storeRead("groupedStats"),
+          aggregation: { functions: [{ ...pick, column: "device", alias }] },
+          ordering: { column: alias, direction: "ASC" },
+          orderByIds: [["reg-1"]],
+        }),
+      })),
+    ]);
+    const plain = adapter.buildExperimentQuery({
+      ...storeRead("uploadListExtremes"),
+      aggregation: {
+        groupBy: [{ column: "plot" }],
+        functions: [{ column: "ph", function: "max", alias: "best" }],
+      },
+      ordering: { column: "best", direction: "DESC" },
+      limit: 1,
+    });
+
+    for (const { alias, read } of reads) {
+      assertFailure(read);
+      expect(read.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        message: `The store cannot sort by '${alias}', a device or a list it picked`,
+      });
+    }
+    assertSuccess(plain);
+  });
+
   it("reads from the table only what a chart's groups, functions, sort and shown columns use", () => {
     const counted = adapter.buildExperimentQuery({
       ...storeRead("rawAnswerStats"),
@@ -1255,6 +1389,247 @@ describe("StoreAggregation against a store", () => {
     ]);
   });
 
+  // The warehouse runs Spark's MIN and MAX on the device (expressions/aggregation.ts), a struct
+  // that is never null and opens with the registry id and then the label
+  // (expressions/device-label.ts). Spark compares it field by field, a null below every value.
+  it("returns the least and greatest device as Spark ranks the warehouse's struct", async () => {
+    const experiment = "device-extremes";
+    const row = { ...emptyMacroRow(experiment), timestamp: "2026-09-07 00:00:00" };
+    const old = { client_id: "reg-1", device_id: "d1", device_name: "Old" };
+    const probe = { client_id: "reg-2", device_id: "d9", device_name: "Probe" };
+    const alpha = { client_id: "reg-2", device_id: "d9", device_name: "Alpha" };
+    const ambit = { client_id: "phone-a", device_id: "d2", device_name: "Ambit" };
+    const zed = { client_id: "phone-b", device_id: "d3", device_name: "Zed" };
+    const devices = [
+      { macro_name: "mixed", ...old },
+      { macro_name: "mixed", ...probe },
+      { macro_name: "mixed", ...ambit },
+      { macro_name: "mixed", ...zed },
+      { macro_name: "registered", ...old },
+      { macro_name: "registered", ...probe },
+      { macro_name: "registered", ...alpha },
+      { macro_name: "unregistered", ...ambit },
+      { macro_name: "unregistered", ...zed },
+      // A row no device sent.
+      { macro_name: "unregistered" },
+    ];
+    await admin.insert({
+      table: "macro_results",
+      values: devices.map((device, index) => ({
+        ...row,
+        ...device,
+        id: index + 1,
+        raw_id: index + 1,
+      })),
+      format: "JSONEachRow",
+    });
+    const read = {
+      ...storeRead("groupedStats", experiment),
+      aggregation: {
+        groupBy: [{ column: "macro_name" }],
+        functions: [
+          { column: "device", function: "min" },
+          { column: "device", function: "max" },
+        ],
+      },
+      ordering: { column: "macro_name", direction: "ASC" },
+      deviceSerials: [
+        ["reg-1", "SN1"],
+        ["reg-2", null],
+      ],
+      // reg-2's registry id sorts before reg-1's, the other way round from their client ids.
+      orderByIds: [["reg-2"], ["reg-1"]],
+    } satisfies StoreQueryParams;
+
+    const extremes = await rowsOf(read);
+    const ofNoRows = await rowsOf({
+      ...read,
+      aggregation: { functions: read.aggregation.functions },
+      filters: [{ column: "id", operator: "greater_than", value: 100 }],
+      ordering: undefined,
+    });
+    // An experiment of phones alone registers no device, and its read sends an empty order.
+    const ofNoneRegistered = await rowsOf({ ...read, deviceSerials: [], orderByIds: [] });
+
+    expect(extremes.rows).toEqual([
+      ["mixed", '[null,"Ambit (d2)"]', '["reg-1","SN1"]'],
+      ["registered", '["reg-2","Alpha (d9)"]', '["reg-1","SN1"]'],
+      ["unregistered", "[null,null]", '[null,"Zed (d3)"]'],
+    ]);
+    expect(ofNoRows.rows).toEqual([[null, null]]);
+    expect(ofNoneRegistered.rows).toEqual([
+      ["mixed", '[null,"Ambit (d2)"]', '[null,"Zed (d3)"]'],
+      ["registered", '[null,"Alpha (d9)"]', '[null,"Probe (d9)"]'],
+      ["unregistered", "[null,null]", '[null,"Zed (d3)"]'],
+    ]);
+  });
+
+  // Spark sorts by the output a read names, whatever input column the output's name shadows, and a
+  // device group under another name by its struct.
+  it("sorts by an output as its own type where its name shadows an input column, as Spark does", async () => {
+    const experiment = "shadowed-sorts";
+    const row = { ...emptyMacroRow(experiment), timestamp: "2026-09-07 00:00:00" };
+    await admin.insert({
+      table: "macro_results",
+      values: [
+        ["A", "reg-1", "d1", "Old", 1, ADA],
+        ["A", "phone-a", "d2", "Ambit", 5, BEN],
+        ["B", "reg-2", "d9", "Probe", 10, ADA],
+        ["B", "phone-b", "d3", "Zed", 2, BEN],
+      ].map(([macro_name, client_id, device_id, device_name, latitude, user_id], index) => ({
+        ...row,
+        macro_name,
+        client_id,
+        device_id,
+        device_name,
+        latitude,
+        user_id,
+        id: index + 1,
+        raw_id: index + 1,
+      })),
+      format: "JSONEachRow",
+    });
+    const read = (
+      aggregation: StoreQueryParams["aggregation"],
+      ordering: StoreQueryParams["ordering"],
+      limit = CHART_LIMIT,
+    ) =>
+      rowsOf({
+        ...storeRead("groupedStats", experiment),
+        aggregation,
+        ordering,
+        limit,
+        deviceSerials: [
+          ["reg-1", "SN1"],
+          ["reg-2", null],
+        ],
+        // reg-2's registry id sorts before reg-1's.
+        orderByIds: [["reg-2"], ["reg-1"]],
+      });
+    const byPlot = (functions: AggregateExpression[]) => ({
+      groupBy: [{ column: "macro_name" }],
+      functions,
+    });
+
+    const shadowsDevice = await read(
+      byPlot([
+        { column: "device", function: "max", alias: "best_device" },
+        { column: "latitude", function: "max", alias: "device" },
+      ]),
+      { column: "device", direction: "DESC" },
+      1,
+    );
+    const shadowsList = await read(
+      byPlot([{ column: "latitude", function: "max", alias: "annotations" }]),
+      { column: "annotations", direction: "ASC" },
+    );
+    const shadowsContributor = await read(
+      byPlot([{ column: "latitude", function: "max", alias: "contributor" }]),
+      { column: "contributor", direction: "DESC" },
+    );
+    const directions: ("ASC" | "DESC")[] = ["ASC", "DESC"];
+    const otherTypes = await Promise.all(
+      directions.map((direction) =>
+        read(byPlot([{ column: "device_name", function: "min", alias: "latitude" }]), {
+          column: "latitude",
+          direction,
+        }),
+      ),
+    );
+    const renamedDevice = await read(
+      {
+        groupBy: [{ column: "device", alias: "dev" }],
+        functions: [{ column: "*", function: "count" }],
+      },
+      { column: "device", direction: "ASC" },
+    );
+
+    expect(shadowsDevice.rows).toEqual([["B", '["reg-2","Probe (d9)"]', "10.0"]]);
+    expect(shadowsList.rows).toEqual([
+      ["A", "5.0"],
+      ["B", "10.0"],
+    ]);
+    expect(shadowsContributor.rows).toEqual([
+      ["B", "10.0"],
+      ["A", "5.0"],
+    ]);
+    expect(otherTypes.map(({ rows }) => rows)).toEqual([
+      [
+        ["A", "Ambit"],
+        ["B", "Probe"],
+      ],
+      [
+        ["B", "Probe"],
+        ["A", "Ambit"],
+      ],
+    ]);
+    expect(renamedDevice.rows).toEqual([
+      ['[null,"Ambit (d2)"]', "1"],
+      ['[null,"Zed (d3)"]', "1"],
+      ['["reg-2","Probe (d9)"]', "1"],
+      ['["reg-1","SN1"]', "1"],
+    ]);
+  });
+
+  // Spark compares two lists item by item and a struct field by field, a null below every value,
+  // and ranks a list below any longer one it opens.
+  it("returns the least and greatest of a table's own list as Spark's MIN and MAX rank lists", async () => {
+    const experiment = "list-extremes";
+    const macro = (id: string | null, name: string) => ({ id, name, filename: name });
+    const lists = [
+      { device_name: "macros", macros: [macro("a", "x")] },
+      { device_name: "macros", macros: [macro("a", "x"), macro("b", "x")] },
+      { device_name: "macros", macros: [macro(null, "z")] },
+      { device_name: "macros", macros: [macro("a", "z")] },
+      { device_name: "one empty", macros: [] },
+      { device_name: "one empty", macros: [macro(null, "z")] },
+    ];
+    await admin.insert({
+      table: "measurements",
+      values: lists.map((list, index) => ({
+        ...list,
+        experiment_id: experiment,
+        id: index + 1,
+        timestamp: "2026-09-07 00:00:00",
+        questions_data: {},
+        annotations: [],
+        _commit_version: 1,
+        _commit_timestamp: "2026-09-07 00:00:01",
+      })),
+      format: "JSONEachRow",
+    });
+    const read = {
+      ...storeRead("rawAnswerStats", experiment),
+      aggregation: {
+        groupBy: [{ column: "device_name" }],
+        functions: [
+          { column: "macros", function: "min" },
+          { column: "macros", function: "max" },
+        ],
+      },
+      ordering: { column: "device_name", direction: "ASC" },
+    } satisfies StoreQueryParams;
+
+    const extremes = await rowsOf(read);
+    const ofNoRows = await rowsOf({
+      ...read,
+      aggregation: { functions: read.aggregation.functions },
+      filters: [{ column: "id", operator: "greater_than", value: 100 }],
+      ordering: undefined,
+    });
+
+    const zMacros = z.array(z.object({ id: z.string().nullable(), name: z.string() }));
+    const macrosOf = (cell: string | null) =>
+      zMacros.parse(JSON.parse(cell ?? "null")).map(({ id, name }) => [id, name]);
+    expect(
+      extremes.rows.map(([group, least, greatest]) => [group, macrosOf(least), macrosOf(greatest)]),
+    ).toEqual([
+      ["macros", [[null, "z"]], [["a", "z"]]],
+      ["one empty", [], [[null, "z"]]],
+    ]);
+    expect(ofNoRows.rows).toEqual([[null, null]]);
+  });
+
   it("filters a chart by contributor as a page filters", async () => {
     const row = {
       ...emptyMacroRow("contributors"),
@@ -1376,6 +1751,68 @@ describe("StoreAggregation against a store", () => {
         ['[null,"Ambit (d2)"]', "1"],
         ['["reg-1","SN1"]', "1"],
       ]);
+    });
+
+    it("returns the least and greatest of the second table's devices, skipping rows no row matched", async () => {
+      const data = await rowsOf(
+        joinedRead({
+          aggregation: {
+            functions: [
+              { column: "second__device", function: "min" },
+              { column: "second__device", function: "max" },
+            ],
+          },
+          ordering: undefined,
+          orderByIds: [["reg-1"]],
+        }),
+      );
+
+      expect(data.rows).toEqual([['[null,"Ambit (d2)"]', '["reg-1","SN1"]']]);
+    });
+
+    // Spark's MIN and MAX of the whole lists [9] and [10] are [9] and [10].
+    it("reads the second table's whole list and its least and greatest as Spark does", async () => {
+      const second = { ...emptyMacroRow("joined"), macro_id: "m3" };
+      await admin.insert({
+        table: "macro_results",
+        values: [
+          { id: 21, device_id: "d1", timestamp: "2026-09-07 09:30:00", items: [9] },
+          { id: 22, device_id: "d2", timestamp: "2026-09-07 09:45:00", items: [10] },
+        ].map(({ items, ...row }) => ({
+          ...second,
+          ...row,
+          raw_id: row.id,
+          macro_output: { _items: items },
+          macro_output_text: JSON.stringify(items),
+        })),
+        format: "JSONEachRow",
+      });
+      const listRead = (read: Partial<StoreQueryParams>) =>
+        joinedRead(read, {
+          tableName: "m3",
+          schema: "ARRAY<BIGINT>",
+          columns: [{ name: "macro_output", alias: "second__list" }],
+        });
+
+      const rows = await rowsOf(listRead({ columns: ["id", "second__list"] }));
+      const extremes = await rowsOf(
+        listRead({
+          aggregation: {
+            functions: [
+              { column: "second__list", function: "min" },
+              { column: "second__list", function: "max" },
+            ],
+          },
+          ordering: undefined,
+        }),
+      );
+
+      expect(rows.rows).toEqual([
+        ["1", '["9"]'],
+        ["2", '["10"]'],
+        ["3", null],
+      ]);
+      expect(extremes.rows).toEqual([['["9"]', '["10"]']]);
     });
   });
 
@@ -1926,7 +2363,18 @@ function emptyMacroRow(experimentId: string) {
 }
 
 /** A read of the joined experiment's first table matched to its second by device and time. */
-function joinedRead(read: Partial<StoreQueryParams>): StoreQueryParams {
+function joinedRead(
+  read: Partial<StoreQueryParams>,
+  second: { tableName: string; schema: string; columns: { name: string; alias: string }[] } = {
+    tableName: "m2",
+    schema: FIXTURE.matchSchema,
+    columns: [
+      { name: "contributor", alias: "second__contributor" },
+      { name: "device", alias: "second__device" },
+      { name: "w", alias: "w" },
+    ],
+  },
+): StoreQueryParams {
   return {
     tableName: "m1",
     tableType: "macro",
@@ -1940,17 +2388,13 @@ function joinedRead(read: Partial<StoreQueryParams>): StoreQueryParams {
       matchColumn: "device_id",
       toleranceMinutes: 60,
       secondary: {
-        tableName: "m2",
+        tableName: second.tableName,
         tableType: "macro",
-        variants: MATCH_VARIANTS,
+        variants: [{ columnName: "macro_output", schema: second.schema, suffix: "output" }],
         reservedColumns: STORE_COLUMNS,
       },
       primaryColumns: STORE_COLUMNS,
-      secondaryColumns: [
-        { name: "contributor", alias: "second__contributor" },
-        { name: "device", alias: "second__device" },
-        { name: "w", alias: "w" },
-      ],
+      secondaryColumns: second.columns,
       primaryTimeColumn: "timestamp",
       primaryTimeType: "TIMESTAMP",
       secondaryTimeColumn: "timestamp",
