@@ -672,25 +672,35 @@ describe("StoreAggregation", () => {
   });
 
   // The pick leaves as JSON text, which sorts [10] below [9] and a device by its text, not its rank.
-  it("refuses a sort by the least or greatest of a device or a list, even for the first row alone", () => {
-    const best = adapter.buildExperimentQuery({
-      ...storeRead("uploadListExtremes"),
-      aggregation: {
-        groupBy: [{ column: "plot" }],
-        functions: [{ column: "depths", function: "max", alias: "best" }],
+  it("refuses a sort by a device or a list an output picks, even for the first row alone", () => {
+    const picks: Pick<AggregateExpression, "function" | "orderColumn">[] = [
+      { function: "max" },
+      { function: "latest", orderColumn: "timestamp" },
+      { function: "earliest", orderColumn: "timestamp" },
+    ];
+    const reads = picks.flatMap((pick) => [
+      {
+        alias: "best",
+        read: adapter.buildExperimentQuery({
+          ...storeRead("uploadListExtremes"),
+          aggregation: {
+            groupBy: [{ column: "plot" }],
+            functions: [{ ...pick, column: "depths", alias: "best", orderColumn: "uploaded_at" }],
+          },
+          ordering: { column: "best", direction: "DESC" },
+          limit: 1,
+        }),
       },
-      ordering: { column: "best", direction: "DESC" },
-      limit: 1,
-    });
-    const devices = ["device", "top"].map((alias) => ({
-      alias,
-      read: adapter.buildExperimentQuery({
-        ...storeRead("groupedStats"),
-        aggregation: { functions: [{ column: "device", function: "max", alias }] },
-        ordering: { column: alias, direction: "ASC" },
-        orderByIds: [["reg-1"]],
-      }),
-    }));
+      ...["device", "top"].map((alias) => ({
+        alias,
+        read: adapter.buildExperimentQuery({
+          ...storeRead("groupedStats"),
+          aggregation: { functions: [{ ...pick, column: "device", alias }] },
+          ordering: { column: alias, direction: "ASC" },
+          orderByIds: [["reg-1"]],
+        }),
+      })),
+    ]);
     const plain = adapter.buildExperimentQuery({
       ...storeRead("uploadListExtremes"),
       aggregation: {
@@ -701,16 +711,11 @@ describe("StoreAggregation", () => {
       limit: 1,
     });
 
-    assertFailure(best);
-    expect(best.error).toMatchObject({
-      code: "INVALID_QUERY_INPUT",
-      message: "The store cannot sort by 'best', the least or greatest of a device or a list",
-    });
-    for (const { alias, read } of devices) {
+    for (const { alias, read } of reads) {
       assertFailure(read);
       expect(read.error).toMatchObject({
         code: "INVALID_QUERY_INPUT",
-        message: `The store cannot sort by '${alias}', the least or greatest of a device or a list`,
+        message: `The store cannot sort by '${alias}', a device or a list it picked`,
       });
     }
     assertSuccess(plain);
@@ -1456,6 +1461,113 @@ describe("StoreAggregation against a store", () => {
       ["mixed", '[null,"Ambit (d2)"]', '[null,"Zed (d3)"]'],
       ["registered", '[null,"Alpha (d9)"]', '[null,"Probe (d9)"]'],
       ["unregistered", "[null,null]", '[null,"Zed (d3)"]'],
+    ]);
+  });
+
+  // Spark sorts by the output a read names, whatever input column the output's name shadows, and a
+  // device group under another name by its struct.
+  it("sorts by an output as its own type where its name shadows an input column, as Spark does", async () => {
+    const experiment = "shadowed-sorts";
+    const row = { ...emptyMacroRow(experiment), timestamp: "2026-09-07 00:00:00" };
+    await admin.insert({
+      table: "macro_results",
+      values: [
+        ["A", "reg-1", "d1", "Old", 1, ADA],
+        ["A", "phone-a", "d2", "Ambit", 5, BEN],
+        ["B", "reg-2", "d9", "Probe", 10, ADA],
+        ["B", "phone-b", "d3", "Zed", 2, BEN],
+      ].map(([macro_name, client_id, device_id, device_name, latitude, user_id], index) => ({
+        ...row,
+        macro_name,
+        client_id,
+        device_id,
+        device_name,
+        latitude,
+        user_id,
+        id: index + 1,
+        raw_id: index + 1,
+      })),
+      format: "JSONEachRow",
+    });
+    const read = (
+      aggregation: StoreQueryParams["aggregation"],
+      ordering: StoreQueryParams["ordering"],
+      limit = CHART_LIMIT,
+    ) =>
+      rowsOf({
+        ...storeRead("groupedStats", experiment),
+        aggregation,
+        ordering,
+        limit,
+        deviceSerials: [
+          ["reg-1", "SN1"],
+          ["reg-2", null],
+        ],
+        // reg-2's registry id sorts before reg-1's.
+        orderByIds: [["reg-2"], ["reg-1"]],
+      });
+    const byPlot = (functions: AggregateExpression[]) => ({
+      groupBy: [{ column: "macro_name" }],
+      functions,
+    });
+
+    const shadowsDevice = await read(
+      byPlot([
+        { column: "device", function: "max", alias: "best_device" },
+        { column: "latitude", function: "max", alias: "device" },
+      ]),
+      { column: "device", direction: "DESC" },
+      1,
+    );
+    const shadowsList = await read(
+      byPlot([{ column: "latitude", function: "max", alias: "annotations" }]),
+      { column: "annotations", direction: "ASC" },
+    );
+    const shadowsContributor = await read(
+      byPlot([{ column: "latitude", function: "max", alias: "contributor" }]),
+      { column: "contributor", direction: "DESC" },
+    );
+    const directions: ("ASC" | "DESC")[] = ["ASC", "DESC"];
+    const otherTypes = await Promise.all(
+      directions.map((direction) =>
+        read(byPlot([{ column: "device_name", function: "min", alias: "latitude" }]), {
+          column: "latitude",
+          direction,
+        }),
+      ),
+    );
+    const renamedDevice = await read(
+      {
+        groupBy: [{ column: "device", alias: "dev" }],
+        functions: [{ column: "*", function: "count" }],
+      },
+      { column: "device", direction: "ASC" },
+    );
+
+    expect(shadowsDevice.rows).toEqual([["B", '["reg-2","Probe (d9)"]', "10.0"]]);
+    expect(shadowsList.rows).toEqual([
+      ["A", "5.0"],
+      ["B", "10.0"],
+    ]);
+    expect(shadowsContributor.rows).toEqual([
+      ["B", "10.0"],
+      ["A", "5.0"],
+    ]);
+    expect(otherTypes.map(({ rows }) => rows)).toEqual([
+      [
+        ["A", "Ambit"],
+        ["B", "Probe"],
+      ],
+      [
+        ["B", "Probe"],
+        ["A", "Ambit"],
+      ],
+    ]);
+    expect(renamedDevice.rows).toEqual([
+      ['[null,"Ambit (d2)"]', "1"],
+      ['[null,"Zed (d3)"]', "1"],
+      ['["reg-2","Probe (d9)"]', "1"],
+      ['["reg-1","SN1"]', "1"],
     ]);
   });
 

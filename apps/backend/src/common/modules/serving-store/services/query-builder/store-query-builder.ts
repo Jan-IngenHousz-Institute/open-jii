@@ -79,6 +79,9 @@ const SAMPLE_SPREADS: Record<"std" | "var", string> = {
 
 const INTEGER_TYPES = new Set(["BIGINT", "INT"]);
 
+/** The functions whose output is one of the values they read. */
+const PICKS = new Set(["min", "max", "latest", "earliest", "previous"]);
+
 const OVERFLOW = "ARITHMETIC_OVERFLOW: a sum passes the range of its type";
 const NOT_A_NUMBER = "CAST_INVALID_INPUT: text that holds no number cannot be read as a double";
 const OUT_OF_RANGE = "NUMERIC_VALUE_OUT_OF_RANGE: a mean passes the range of its type";
@@ -676,23 +679,30 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     { column, direction = "ASC" }: QueryOrdering,
     output?: NamedOutput,
   ): string {
-    // A device's or a list's least or greatest leaves as JSON text, without the rank it was picked by.
+    // A device or a list an output picks leaves as JSON text, without the rank Spark sorts it by.
     const picked = output?.kind === "aggregate" ? output.item : undefined;
-    const isExtreme = picked?.function === "min" || picked?.function === "max";
+    const isPick = picked !== undefined && PICKS.has(picked.function);
     const isRankedApart =
       picked !== undefined &&
       (this.isWholeDevice(picked.column) ||
         (this.rowTypes.get(picked.column) ?? "").startsWith("ARRAY<"));
-    if (isExtreme && isRankedApart) {
+    if (isPick && isRankedApart) {
       throw new QueryBuilderInputError(
-        `The store cannot sort by '${column}', the least or greatest of a device or a list`,
+        `The store cannot sort by '${column}', a device or a list it picked`,
       );
     }
 
     const nulls = direction === "ASC" ? "NULLS FIRST" : "NULLS LAST";
     const idOrder = this.orderIds;
-    const [name, path] = this.structPath(column);
-    const idOf = this.rowIdOf(column);
+    // An output sorts as itself, not as an input column its name shadows; only a group keeps the
+    // ids of the column it groups.
+    const group = output?.kind === "group" ? output.item : undefined;
+    const isPlainGroup =
+      group !== undefined && group.timeBucket === undefined && group.widthBucket === undefined;
+    const grouped = isPlainGroup ? group.column : undefined;
+    const source = output === undefined ? column : grouped;
+    const [name, path] = this.structPath(source ?? column);
+    const idOf = source === undefined ? undefined : this.rowIdOf(source);
 
     const isWholeDevice = idOrder !== undefined && idOf === "device" && path === undefined;
     if (isWholeDevice) {
