@@ -88,7 +88,7 @@ export function ReferenceLinesSection({
       {referenceLines.length === 0 && (
         <p className="text-muted-foreground text-xs">{t("workspace.style.referenceLinesEmpty")}</p>
       )}
-      {needsNumericAxes && (
+      {needsNumericAxes && referenceLines.some((line) => line.axis === "sloped") && (
         <p className="text-muted-foreground text-xs">
           {t("workspace.style.referenceLineSlopedRequiresNumericAxes")}
         </p>

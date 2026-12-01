@@ -124,6 +124,23 @@ describe("ReferenceLinesSection", () => {
     ]);
   });
 
+  it.each<{ state: string; lines: ReferenceLine[] }>([
+    { state: "no reference lines", lines: [] },
+    { state: "only an axis-aligned line", lines: [{ axis: "y", value: 0 }] },
+  ])("omits the numeric-axes note with $state", ({ lines }) => {
+    const initial = defaults(lines);
+    renderWithForm<ChartFormValues>((form) => <ReferenceLinesSection form={form} flat />, {
+      useFormProps: {
+        defaultValues: { ...initial, config: { ...initial.config, xAxisType: "date" } },
+      },
+    });
+
+    expect(screen.getByRole("button", { name: "workspace.style.referenceLineAdd" })).toBeVisible();
+    expect(
+      screen.queryByText("workspace.style.referenceLineSlopedRequiresNumericAxes"),
+    ).not.toBeInTheDocument();
+  });
+
   it.each([{ xAxisType: "date" }, { yAxisType: "category" }] as const)(
     "disables Sloped and explains why on a non-numeric axis (%o)",
     async (axes) => {
