@@ -93,7 +93,7 @@ Where an ACL sets `read_rate_limit`, each rule counts its own requests, so size 
 | filter httpRequest.httpMethod = "GET" and httpRequest.uri like /<path_regex>/
 ```
 
-The peak is per clock-aligned bin and WAF's window slides, so one WAF window can hold up to twice the peak: 320 and 330 requests in adjacent bins read as 330 and can be 650 to WAF. Size from twice the peak. The list is ranked by single bins, so an address busy across a boundary can fall below the 50. For one of our own servers' addresses, list its bins in order and take the largest sum of two consecutive bins within a log group:
+The peak is per clock-aligned bin and WAF's window slides, so one WAF window can hold up to twice the peak: 320 and 330 requests in adjacent bins read as 330 and can be 650 to WAF. Size from twice the peak. The list is ranked by single bins, so an address busy across a boundary can fall below the 50. For one of our own servers' addresses, list its bins in order. A bin with no requests has no row, so count a missing bin as zero: within a log group, take the larger of the busiest single bin and the busiest sum of two bins exactly five minutes apart. Where the ACL sets `read_rate_limit`, add the method-and-path line, or its `not (...)`, after the rule-name filter here too:
 
 ```
 fields httpRequest.clientIp as ip
