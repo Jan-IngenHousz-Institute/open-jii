@@ -8,7 +8,10 @@ import { isNumericType } from "@repo/api/transforms/column-type-utils";
 import type { StoreMetadataSheet } from "../../../../../experiments/core/ports/serving-store.port";
 import type { NamedOutput } from "../../../databricks/services/query-builder/expressions/aggregation";
 import { deviceLabel } from "../../../databricks/services/query-builder/expressions/device-label";
-import { decimalPlacesOfFilterValue } from "../../../databricks/services/query-builder/expressions/filter";
+import {
+  excludeList,
+  numericExclusionValues,
+} from "../../../databricks/services/query-builder/expressions/filter";
 import { numericStringOrdering } from "../../../databricks/services/query-builder/expressions/numeric-string-order";
 import type { NumericStringKeys } from "../../../databricks/services/query-builder/expressions/numeric-string-order";
 import { buildWindowSpec } from "../../../databricks/services/query-builder/expressions/window";
@@ -489,22 +492,25 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     return this.escapeScalarValue(value);
   }
 
-  exclusionLiteral(_columnSql: string, column: string, value: string | number): string {
+  exclusionCondition(columnSql: string, column: string, values: (string | number)[]): string {
     const type = this.typeOf(column);
     if (!isNumericType(type)) {
-      return this.filterLiteral(column, value);
+      return excludeList(
+        columnSql,
+        values.map((value) => this.filterLiteral(column, value)),
+      );
     }
 
     const decimal = VariantSchema.decimalOf(type);
-    const text = String(value);
-    const literal = this.escapeValue(text);
-    if (decimal === null) {
-      return this.typedScalar(literal, type);
-    }
-    if (decimalPlacesOfFilterValue(text) > decimal.scale) return "NULL";
+    const literals = numericExclusionValues(type, values).map(({ value, mantissa, scale }) => {
+      if (!decimal) return this.escapeScalarValue(value);
 
-    const storeType = this.escapeValue(`Decimal(${decimal.precision}, ${decimal.scale})`);
-    return `accurateCastOrNull(${literal}, ${storeType})`;
+      // Parsing a dotted numeric literal as Float64 can shift a fixed-scale decimal.
+      const integer = `toDecimal256(${mantissa}, 0)`;
+      if (scale === 0) return integer;
+      return `divideDecimal(${integer}, toDecimal256(1${"0".repeat(scale)}, 0), ${scale})`;
+    });
+    return excludeList(columnSql, literals);
   }
 
   /** Spark compares a payload's integer or decimal with text as two doubles, so text past 2^53

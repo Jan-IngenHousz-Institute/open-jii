@@ -1725,16 +1725,18 @@ describe("ServingStoreAdapter against a store", () => {
     async function readIds(operator: FilterCondition["operator"], value: FilterCondition["value"]) {
       const condition = buildFilterCondition({ column: "id", operator, value }, builder);
       const result = await client.query(
-        `SELECT toString(id) FROM values('id Nullable(Int64)', 2, 3, NULL) WHERE ${condition} ORDER BY id ASC NULLS LAST`,
+        `SELECT toString(id) FROM values('id Nullable(Int64)', 1, 2, 3, NULL) WHERE ${condition} ORDER BY id ASC NULLS LAST`,
       );
       assertSuccess(result);
       return result.value.rows;
     }
 
-    expect(await readIds("not_in", [2, "bad"])).toEqual([["3"], [null]]);
-    expect(await readIds("not_in", ["bad"])).toEqual([["2"], ["3"], [null]]);
+    for (const token of ["bad", "1d", "Infinity", "1e400"]) {
+      expect(await readIds("not_in", [2, token])).toEqual([["1"], ["3"], [null]]);
+    }
+    expect(await readIds("not_in", ["bad"])).toEqual([["1"], ["2"], ["3"], [null]]);
     expect(await readIds("in", [2])).toEqual([["2"]]);
-    expect(await readIds("not_equals", 2)).toEqual([["3"]]);
+    expect(await readIds("not_equals", 2)).toEqual([["1"], ["3"]]);
   });
 
   it("sorts text answers by the number they hold, then text, then empty ones, as the warehouse does", async () => {
@@ -1861,22 +1863,25 @@ describe("ServingStoreAdapter against a store", () => {
       expect(await ids([{ column: "plot", operator: "equals", value: "007" }])).toHaveLength(8);
     });
 
-    it("keeps nulls and unlisted numbers when a not-in list contains uncastable text", async () => {
-      const { rows } = await rowsOf({
-        ...read,
-        columns: ["id", "height"],
-        filters: [{ column: "height", operator: "not_in", value: [10, "bad"] }],
-        ordering: { column: "id" },
-      });
+    it.each(["bad", "1d", "Infinity", "1e400"])(
+      "keeps nulls and unlisted numbers when a not-in list contains %s",
+      async (token) => {
+        const { rows } = await rowsOf({
+          ...read,
+          columns: ["id", "height"],
+          filters: [{ column: "height", operator: "not_in", value: [10, token] }],
+          ordering: { column: "id" },
+        });
 
-      expect(rows).toEqual([
-        ["200", "20.0"],
-        ["202", null],
-        ["203", null],
-        ["206", "1000.0"],
-        ["207", "51.986383"],
-      ]);
-    });
+        expect(rows).toEqual([
+          ["200", "20.0"],
+          ["202", null],
+          ["203", null],
+          ["206", "1000.0"],
+          ["207", "51.986383"],
+        ]);
+      },
+    );
 
     it("reads an answer of no finite number as Spark does, not as no value", async () => {
       const unbounded: [string, string][] = [
@@ -2183,6 +2188,7 @@ describe("ServingStoreAdapter against a store", () => {
     expect(await ids([{ column: "plot", operator: "in", value: [text] }])).toEqual([["1"], ["2"]]);
     expect(await ids([{ column: "plot", operator: "not_in", value: [text, "bad"] }])).toEqual([
       ["1"],
+      ["2"],
     ]);
   });
 

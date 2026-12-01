@@ -191,21 +191,17 @@ describe("StoreQueryBuilder", () => {
       .parseVariant("uploaded_data", "OBJECT<treatment: STRING, dose: BIGINT>", "upload")
       .select(["id"])
       .filter({ column: "treatment", operator: "not_in", value: ["Recovery", "O'Brien"] })
-      .filter({ column: "dose", operator: "not_in", value: [2, "bad"] })
-      .filter({ column: "id", operator: "not_in", value: [2, "bad"] })
+      .filter({ column: "dose", operator: "not_in", value: [2, "bad", "1d", "Infinity", "1e400"] })
+      .filter({ column: "id", operator: "not_in", value: [2, "bad", "1d", "Infinity", "1e400"] })
       .build();
 
     const dose = "accurateCastOrNull(uploaded_data.`dose`, 'Int64')";
     const treatment = "accurateCastOrNull(uploaded_data.`treatment`, 'String')";
     expect(sql).toContain(
-      `AND (COALESCE(${treatment} NOT IN ('Recovery', 'O\\'Brien'), true) OR ${treatment} IS NULL)`,
+      `AND (${treatment} NOT IN ('Recovery', 'O\\'Brien') OR ${treatment} IS NULL)`,
     );
-    expect(sql).toContain(
-      `AND (COALESCE(${dose} NOT IN (accurateCastOrNull('2', 'Int64'), accurateCastOrNull('bad', 'Int64')), true) OR ${dose} IS NULL)`,
-    );
-    expect(sql).toContain(
-      "AND (COALESCE(id NOT IN (accurateCastOrNull('2', 'Int64'), accurateCastOrNull('bad', 'Int64')), true) OR id IS NULL)",
-    );
+    expect(sql).toContain(`AND (${dose} NOT IN (2) OR ${dose} IS NULL)`);
+    expect(sql).toContain("AND (id NOT IN (2) OR id IS NULL)");
   });
 
   it("does not round an exclusion token to a different decimal", () => {
@@ -213,10 +209,10 @@ describe("StoreQueryBuilder", () => {
       .read(UPLOADS_TABLE, "e1", "t1")
       .parseVariant("uploaded_data", "OBJECT<dose: DECIMAL(4,2)>", "upload")
       .select(["id"])
-      .filter({ column: "dose", operator: "not_in", value: [2.835, "2.00"] })
+      .filter({ column: "dose", operator: "not_in", value: [2.835, "2.80", "2.8300000000000001"] })
       .build();
 
-    expect(sql).toContain("NOT IN (NULL, accurateCastOrNull('2.00', 'Decimal(4, 2)'))");
+    expect(sql).toContain("NOT IN (divideDecimal(toDecimal256(28, 0), toDecimal256(10, 0), 1))");
   });
 
   it("filters a contributor by id, and by the pseudonym an anonymized picker sends", () => {

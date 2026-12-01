@@ -7,7 +7,7 @@ import { isNumericType } from "@repo/api/transforms/column-type-utils";
 import { buildAggregateExpression } from "./expressions/aggregation";
 import type { NamedOutput } from "./expressions/aggregation";
 import { buildCumsumExpression } from "./expressions/cumsum";
-import { buildFilterCondition, decimalPlacesOfFilterValue } from "./expressions/filter";
+import { buildFilterCondition, excludeList, numericExclusionValues } from "./expressions/filter";
 import {
   numericStringKeys,
   numericStringOrder,
@@ -157,17 +157,30 @@ export abstract class BaseQueryBuilder {
     return this.escapeScalarValue(value);
   }
 
-  /** Spark resolves typeof at analysis time. A token that cannot take the column's type is null. */
-  exclusionLiteral(columnSql: string, _column: string, value: string | number): string {
-    const text = String(value);
-    const type = `typeof(${columnSql})`;
-    const literal = `try_variant_get(CAST(${this.escapeValue(text)} AS VARIANT), '$', ${type})`;
-    const scale = decimalPlacesOfFilterValue(text);
-    if (scale === 0) return literal;
+  exclusionCondition(
+    columnSql: string,
+    _column: string,
+    values: (string | number)[],
+    columnType?: string,
+  ): string {
+    const type = columnType?.toUpperCase().replaceAll(" ", "") ?? "";
+    if (!isNumericType(type)) {
+      return excludeList(
+        `CAST(${columnSql} AS STRING)`,
+        values.map((value) => this.escapeValue(String(value))),
+      );
+    }
 
-    // Decimal casts can round a token to a different stored value.
-    const columnScale = `try_cast(regexp_extract(${type}, '^decimal[(][0-9]+, *([0-9]+)[)]$', 1) AS INT)`;
-    return `IF(${columnScale} < ${scale}, NULL, ${literal})`;
+    const literals = numericExclusionValues(type, values).map(({ value, mantissa, scale }) => {
+      if (type === "FLOAT" || type === "REAL")
+        return `CAST(${this.escapeScalarValue(value)} AS FLOAT)`;
+      if (scale === 0 || !VariantSchema.decimalOf(type)) return this.escapeScalarValue(value);
+
+      const sign = mantissa.startsWith("-") ? "-" : "";
+      const digits = mantissa.slice(sign.length).padStart(scale + 1, "0");
+      return `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+    });
+    return excludeList(columnSql, literals);
   }
 
   /** The column side of a filter comparing `column` with `value`. Spark coerces it itself. */
@@ -489,6 +502,16 @@ export class VariantQueryBuilder extends BaseQueryBuilder {
 
   columnExpression(column: string): string {
     return this.fieldExpressions().get(column) ?? super.columnExpression(column);
+  }
+
+  exclusionCondition(
+    columnSql: string,
+    column: string,
+    values: (string | number)[],
+    columnType?: string,
+  ): string {
+    const field = this.flattenedFields().find(({ key }) => key === column);
+    return super.exclusionCondition(columnSql, column, values, columnType ?? field?.field.type);
   }
 
   /** Text compared with a numeric field casts to a number, so text that is not one matches no row

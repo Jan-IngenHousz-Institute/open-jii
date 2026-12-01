@@ -1,19 +1,32 @@
+import { parseNumericFilterToken } from "@repo/api/transforms/numeric-filter-token";
+
 import type { BaseQueryBuilder } from "../query-builder.base";
 import type { FilterCondition } from "../query-builder.types";
+import { VariantSchema } from "../schema/variant-schema";
 
-export function decimalPlacesOfFilterValue(value: string): number {
-  const match = /^[+-]?(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(value.trim());
-  if (!match) return 0;
+const INTEGER = new Set(["BIGINT", "LONG", "INT", "SMALLINT", "TINYINT"]);
 
-  const [, whole, fraction = "", exponent = "0"] = match;
-  const digits = whole + fraction;
-  let end = digits.length;
-  while (digits[end - 1] === "0") end--;
-  if (end === 0) return 0;
+export function numericExclusionValues(type: string, values: (string | number)[]) {
+  const decimal = VariantSchema.decimalOf(type);
+  return values.flatMap((value) => {
+    const token = parseNumericFilterToken(value);
+    if (token.kind !== "number") return [];
+    if (INTEGER.has(type) && token.scale !== 0) return [];
+    if (!decimal) return [token];
 
-  const scale = fraction.length - (digits.length - end) - Number(exponent);
-  // Spark decimals stop at scale 38. Cap even exponents that overflow a JavaScript number.
-  return Math.max(0, Math.min(39, scale));
+    // Both databases can round a token that doesn't fit the column's fixed scale.
+    const digits = token.mantissa.replace(/^-/, "").length;
+    const wholeDigits = token.value === 0 ? 0 : Math.max(0, digits - token.scale);
+    return token.scale <= decimal.scale && wholeDigits <= decimal.precision - decimal.scale
+      ? [token]
+      : [];
+  });
+}
+
+export function excludeList(columnSql: string, literals: string[]): string {
+  return literals.length === 0
+    ? "TRUE"
+    : `(${columnSql} NOT IN (${literals.join(", ")}) OR ${columnSql} IS NULL)`;
 }
 
 /**
@@ -73,11 +86,7 @@ export function buildFilterCondition(filter: FilterCondition, builder: BaseQuery
         const list = value.map((v) => builder.filterLiteral(filter.column, v, value)).join(", ");
         return `${col} IN (${list})`;
       }
-      const list = value
-        .map((v) => builder.exclusionLiteral(columnSql, filter.column, v))
-        .join(", ");
-      // A failed numeric cast can put NULL in the list. Only a definite match excludes a row.
-      return `(COALESCE(${columnSql} NOT IN (${list}), true) OR ${columnSql} IS NULL)`;
+      return builder.exclusionCondition(columnSql, filter.column, value, filter.columnType);
     }
     case "between": {
       if (!Array.isArray(value) || value.length !== 2) {

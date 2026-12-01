@@ -16,6 +16,7 @@ export interface FilterCondition {
   column: string;
   operator: FilterOperator;
   value: FilterValue;
+  columnType?: string;
   /**
    * Experiment id salt. When set, the filter compares the contributor
    * pseudonym derived from `column` (a `<contributor>.id` path) instead of the

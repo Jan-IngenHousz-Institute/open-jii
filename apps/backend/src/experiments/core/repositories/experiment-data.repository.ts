@@ -44,6 +44,7 @@ import type {
   ExperimentQueryParams,
   ExperimentTableMetadata,
   ExperimentTableType,
+  ExperimentViewColumn,
   FlaggedRows,
   SchemaDataDto,
   TableDataDto,
@@ -135,6 +136,7 @@ interface TableShape {
   exceptColumns: string[];
   reservedColumns: string[];
   baseColumns?: string[];
+  baseColumnTypes: ReadonlyMap<string, string>;
   /**
    * The column a read's phone annotations come from: the store's own annotations, the warehouse
    * view's payload_annotations, or none, as on an upload table. Annotations added later come from Postgres.
@@ -878,14 +880,15 @@ export class ExperimentDataRepository {
       return viewColumnsResult;
     }
 
-    const deviceClientIdAvailable = viewColumnsResult.value.includes("client_id");
+    const baseColumns = viewColumnsResult.value.map(({ name }) => name);
+    const deviceClientIdAvailable = baseColumns.includes("client_id");
     if (!deviceClientIdAvailable && exceptColumns.includes("client_id")) {
       exceptColumns.splice(exceptColumns.indexOf("client_id"), 1);
     }
     const hidden = new Set<string>([...config.variantColumns, ...exceptColumns]);
     // The store has no column of the phone's annotations, but holds its name as the warehouse view
     // does, so a payload field named like it reads under the same name from either.
-    const named = new Set(viewColumnsResult.value);
+    const named = new Set(baseColumns);
     const phoneColumn = config.phoneAnnotationsColumn;
     if (source === "store" && phoneColumn !== undefined) {
       named.add(phoneColumn);
@@ -898,7 +901,10 @@ export class ExperimentDataRepository {
       variants,
       exceptColumns,
       reservedColumns,
-      baseColumns: viewColumnsResult.value,
+      baseColumns,
+      baseColumnTypes: new Map(
+        viewColumnsResult.value.map(({ name, type }) => [name.toLowerCase(), type]),
+      ),
       phoneAnnotationsFrom,
     });
   }
@@ -934,12 +940,12 @@ export class ExperimentDataRepository {
     source: ExperimentDataSource,
     tableType: ExperimentTableType,
     identifier: string,
-  ): Promise<Result<string[]>> {
+  ): Promise<Result<ExperimentViewColumn[]>> {
     // Macro and upload tables each read one shared view; every static table has its own.
     const view = tableType === "static" ? `static:${identifier}` : tableType;
     return tryCatch(async () => {
       const columns = await this.schemaCache.tryCache(
-        `view-columns:${source}:${view}`,
+        `view-column-types:${source}:${view}`,
         async () => {
           const result = await this.dataSource.readsFor(source).viewColumns(tableType, identifier);
           if (result.isFailure()) {
@@ -1197,6 +1203,20 @@ export class ExperimentDataRepository {
       };
     }
 
+    const effectiveFilters =
+      shape.source === "warehouse"
+        ? filters?.map((filter) =>
+            filter.operator === "not_in"
+              ? {
+                  ...filter,
+                  columnType:
+                    shape.columns?.find(({ name }) => name === filter.column)?.type_text ??
+                    shape.baseColumnTypes.get(filter.column.toLowerCase()),
+                }
+              : filter,
+          )
+        : filters;
+
     return this.reads(shape).buildQuery({
       join: shape.join,
       tableName: metadata.identifier,
@@ -1207,7 +1227,7 @@ export class ExperimentDataRepository {
       reservedColumns: reservedColumns.length > 0 ? reservedColumns : undefined,
       baseColumns: shape.baseColumns,
       exceptColumns: exceptColumns.length > 0 ? exceptColumns : undefined,
-      filters,
+      filters: effectiveFilters,
       aggregation: effectiveAggregation,
       distinct,
       ordering: effectiveOrdering,

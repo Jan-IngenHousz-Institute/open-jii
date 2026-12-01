@@ -1,18 +1,6 @@
 import { SqlQueryBuilder } from "../query-builder.base";
 import type { FilterCondition } from "../query-builder.types";
-import { buildFilterCondition, decimalPlacesOfFilterValue } from "./filter";
-
-describe("decimalPlacesOfFilterValue", () => {
-  it.each([
-    ["2.835", 3],
-    ["2.8300", 2],
-    ["200e-3", 1],
-    ["999.10e3", 0],
-    ["bad", 0],
-  ])("gets the exact scale of %s", (value, scale) => {
-    expect(decimalPlacesOfFilterValue(value)).toBe(scale);
-  });
-});
+import { buildFilterCondition } from "./filter";
 
 describe("buildFilterCondition", () => {
   // The expression functions take a builder solely for escape primitives;
