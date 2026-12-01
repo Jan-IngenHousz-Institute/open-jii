@@ -417,8 +417,8 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 44052,
-      "sha256": "e0ecb705eb5cbc949fe8f06f2ac8a3fd872c6582a795f9414f3f70a4ee483119",
+      "bytes": 43058,
+      "sha256": "00abe71c2ab65b81218d9757eccb53093b50ef8390a2742f97cac698a53e6f3f",
       "disposition": "published",
       "scope": "Security tab listing one registered, named passkey"
     },
@@ -428,8 +428,8 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 45898,
-      "sha256": "5c3c5993ebb38423edd18b9a47ba57f9d35749f04306a010a6ffed749e674e75",
+      "bytes": 45160,
+      "sha256": "b5ece5a7ffc97aa2ac2b992b941068f53a0ec48fbd49069e36e2dfcabe6b1d89",
       "disposition": "published",
       "scope": "The first step of changing the account's email address: the new address typed, before any code is sent"
     },
@@ -461,8 +461,8 @@
       "kind": "recording",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 501709,
-      "sha256": "6d00ca696831be7588292cd60a54512076aa65636b5edaf29952aebd3839bf10",
+      "bytes": 456830,
+      "sha256": "d2ddd1d2591e4037bb3f1766a30291e57fa4cbe5e1bd90543cf384fed4e32feb",
       "disposition": "published",
       "scope": "Registering a passkey with a platform authenticator, then naming it"
     },
@@ -472,8 +472,8 @@
       "kind": "poster",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 52446,
-      "sha256": "3e64fc32360f84b174c842a4771274b0a1f9eca8ab54c3d70db0069f819d4860",
+      "bytes": 52068,
+      "sha256": "84b920a37cb79964d734931606b8d67a2306f3f0daaf6d2b19f11e02dd0c4bba",
       "disposition": "published",
       "scope": "First frame of passkey-flows.webm"
     },
