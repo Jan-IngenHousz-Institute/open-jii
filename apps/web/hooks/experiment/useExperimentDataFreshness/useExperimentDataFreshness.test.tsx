@@ -13,7 +13,9 @@ import type {
   ExperimentTablesEvent,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
+import { useColumnMetadata } from "../useColumnMetadata/useColumnMetadata";
 import { useExperimentData } from "../useExperimentData/useExperimentData";
+import { useExperimentDistinctValues } from "../useExperimentDistinctValues/useExperimentDistinctValues";
 import { useExperimentDataFreshness } from "./useExperimentDataFreshness";
 
 const RAW = createExperimentTable({
@@ -139,6 +141,55 @@ function dataKey(tableName: string) {
   });
 }
 
+/** A page of raw data as a server answers it from the version it holds. */
+function rowsAt(totalRows: number, schemaRevision: string) {
+  return [
+    {
+      name: "raw_data",
+      catalog_name: "experiment",
+      schema_name: "centrum",
+      data: { columns: [], rows: [], totalRows: 0, truncated: false },
+      page: 1,
+      pageSize: 10,
+      totalPages: Math.ceil(totalRows / 10),
+      totalRows,
+      versions: [
+        {
+          identifier: "raw_data",
+          totalRows,
+          latestRowAt: RAW.latestRowAt,
+          schemaRevision,
+          contentRevision: null,
+        },
+      ],
+    },
+  ];
+}
+
+/** The columns of the schema a version names, as a server holding that version answers. */
+function columnsFor(versions: string | undefined) {
+  const isWidened = versions?.includes("schema-2") ?? false;
+  const schemaRevision = isWidened ? "schema-2" : "schema-1";
+  const column = (name: string, position: number) => ({
+    name,
+    type_name: "STRING",
+    type_text: "STRING",
+    position,
+  });
+  return {
+    columns: isWidened ? [column("plot", 0), column("variety", 1)] : [column("plot", 0)],
+    versions: [
+      {
+        identifier: "raw_data",
+        totalRows: isWidened ? 11 : 10,
+        latestRowAt: RAW.latestRowAt,
+        schemaRevision,
+        contentRevision: null,
+      },
+    ],
+  };
+}
+
 function columnsKey(tableName: string) {
   return orpc.experiments.getExperimentTableColumns.queryKey({
     input: { id: "exp-1", tableName },
@@ -146,7 +197,7 @@ function columnsKey(tableName: string) {
 }
 
 describe("useExperimentDataFreshness", () => {
-  it("invalidates joined reads and metadata when the secondary schema changes", async () => {
+  it("invalidates joined reads when the secondary schema changes, and leaves columns to their key", async () => {
     const queryClient = createTestQueryClient();
     const join = JSON.stringify({
       tableName: "macro-1",
@@ -179,7 +230,7 @@ describe("useExperimentDataFreshness", () => {
       queryClient.refetchQueries({ queryKey: orpc.experiments.getExperimentTables.key() }),
     );
     await waitFor(() => expect(queryClient.getQueryState(rows)?.isInvalidated).toBe(true));
-    expect(queryClient.getQueryState(columns)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(columns)?.isInvalidated).toBe(false);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -216,23 +267,28 @@ describe("useExperimentDataFreshness", () => {
     expect(queryClient.getQueryState(columnsKey("raw_data"))?.isInvalidated).toBe(false);
   });
 
-  it("refetches a table and its columns when its schema changed after its rows did", async () => {
+  it("refetches a table and reads its columns under the new schema when it changed after its rows did", async () => {
     const queryClient = createTestQueryClient();
     queryClient.setQueryDefaults(orpc.experiments.getExperimentData.key(), { gcTime: Infinity });
-    queryClient.setQueryDefaults(orpc.experiments.getExperimentTableColumns.key(), {
-      gcTime: Infinity,
-    });
     queryClient.setQueryData(dataKey("raw_data"), []);
-    queryClient.setQueryData(columnsKey("raw_data"), { columns: [] });
     const widened = { ...RAW, schemaRevision: "schema-2" };
     const spy = server.mount(contract.experiments.getExperimentTables, {
       body: () => (spy.callCount > 1 ? [widened] : [RAW]),
     });
-
-    const { result } = renderHook(() => useExperimentDataFreshness("exp-1"), {
-      queryClient,
+    const columnReads = server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [] },
     });
+
+    const { result } = renderHook(
+      () => {
+        const freshness = useExperimentDataFreshness("exp-1");
+        useColumnMetadata("exp-1", freshness.hasLoaded ? "raw_data" : undefined);
+        return freshness;
+      },
+      { queryClient },
+    );
     await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+    await waitFor(() => expect(columnReads.callCount).toBe(1));
 
     await act(() =>
       queryClient.refetchQueries({ queryKey: orpc.experiments.getExperimentTables.key() }),
@@ -241,7 +297,7 @@ describe("useExperimentDataFreshness", () => {
     await waitFor(() =>
       expect(queryClient.getQueryState(dataKey("raw_data"))?.isInvalidated).toBe(true),
     );
-    expect(queryClient.getQueryState(columnsKey("raw_data"))?.isInvalidated).toBe(true);
+    await waitFor(() => expect(columnReads.callCount).toBe(2));
   });
 
   it("retries rows whose refresh failed on the next poll, though nothing moved", async () => {
@@ -467,6 +523,161 @@ describe("useExperimentDataFreshness", () => {
       expect(rowQueries).toHaveLength(1);
     });
 
+    it("asks again for rows a server answered from an older version, until they show the announced one", async () => {
+      mountStoreListing([RAW]);
+      const served = { totalRows: 10, schemaRevision: "schema-1" };
+      const rowReads = server.mount(contract.experiments.getExperimentData, {
+        body: () => rowsAt(served.totalRows, served.schemaRevision),
+      });
+      const columnReads = server.mount(contract.experiments.getExperimentTableColumns, {
+        body: (call: SpyCall) => columnsFor(call.query.versions),
+      });
+      const stream = mountChangeStream();
+      const { result } = renderHook(() => {
+        const freshness = useExperimentDataFreshness("exp-1");
+        const rows = useExperimentData({
+          experimentId: "exp-1",
+          tableName: "raw_data",
+          page: 1,
+          pageSize: 10,
+        });
+        const columns = useColumnMetadata("exp-1", freshness.hasLoaded ? "raw_data" : undefined);
+        return { freshness, rows, columns };
+      });
+      await goLive(stream);
+      await waitFor(() => expect(rowReads.callCount).toBe(1));
+      await waitFor(() => expect(columnReads.callCount).toBe(1));
+
+      await beat(stream, 1);
+      await act(() =>
+        stream.send({
+          type: "changed",
+          tables: [{ ...RAW_VERSION, totalRows: 11, schemaRevision: "schema-2" }],
+        }),
+      );
+      await waitFor(() => expect(rowReads.callCount).toBe(2));
+      await waitFor(() => expect(result.current.rows.tableMetadata?.totalRows).toBe(10));
+      await waitFor(() => expect(result.current.columns.columns).toHaveLength(2));
+      Object.assign(served, { totalRows: 11, schemaRevision: "schema-2" });
+      await beat(stream, 6);
+
+      expect(result.current.rows.tableMetadata?.totalRows).toBe(11);
+      expect(rowReads.callCount).toBe(3);
+      expect(columnReads.callCount).toBe(2);
+      expect(result.current.freshness.status).toBe("live");
+    });
+
+    it("asks again for columns a server answered from the schema before the one announced", async () => {
+      mountStoreListing([RAW]);
+      server.mount(contract.experiments.getExperimentData, { body: [] });
+      const served = { schemaRevision: "schema-1" };
+      const columnReads = server.mount(contract.experiments.getExperimentTableColumns, {
+        body: () => columnsFor(served.schemaRevision),
+      });
+      const stream = mountChangeStream();
+      const { result } = renderHook(() => {
+        const freshness = useExperimentDataFreshness("exp-1");
+        return useColumnMetadata("exp-1", freshness.hasLoaded ? "raw_data" : undefined);
+      });
+      await goLive(stream);
+      await waitFor(() => expect(columnReads.callCount).toBe(1));
+
+      await act(() =>
+        stream.send({
+          type: "changed",
+          tables: [{ ...RAW_VERSION, totalRows: 11, schemaRevision: "schema-2" }],
+        }),
+      );
+      await waitFor(() => expect(columnReads.callCount).toBe(2));
+      served.schemaRevision = "schema-2";
+      await beat(stream, 1);
+
+      expect(result.current.columns.map(({ name }) => name)).toEqual(["plot", "variety"]);
+      expect(columnReads.callCount).toBe(3);
+    });
+
+    it("asks again at most three times for rows a server keeps answering from an older version", async () => {
+      mountStoreListing([RAW]);
+      const rowReads = server.mount(contract.experiments.getExperimentData, {
+        body: () => rowsAt(10, "schema-1"),
+      });
+      const stream = mountChangeStream();
+      renderHook(() => {
+        useExperimentDataFreshness("exp-1");
+        useExperimentData({ experimentId: "exp-1", tableName: "raw_data", page: 1, pageSize: 10 });
+      });
+      await goLive(stream);
+      await waitFor(() => expect(rowReads.callCount).toBe(1));
+
+      await act(() =>
+        stream.send({ type: "changed", tables: [{ ...RAW_VERSION, totalRows: 11 }] }),
+      );
+      await waitFor(() => expect(rowReads.callCount).toBe(2));
+      await beat(stream, 6);
+      expect(rowReads.callCount).toBe(2 + 3);
+
+      await act(() =>
+        stream.send({ type: "changed", tables: [{ ...RAW_VERSION, totalRows: 12 }] }),
+      );
+      await waitFor(() => expect(rowReads.callCount).toBe(6));
+    });
+
+    it("shows the columns of a schema announced while an older columns read was under way", async () => {
+      mountStoreListing([RAW]);
+      server.mount(contract.experiments.getExperimentData, { body: [] });
+      let release: () => void = () => undefined;
+      const columnReads = server.mount(contract.experiments.getExperimentTableColumns, {
+        body: (call: SpyCall) => columnsFor(call.query.versions),
+        unblock: new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      });
+      const stream = mountChangeStream();
+      const { result } = renderHook(() => {
+        const freshness = useExperimentDataFreshness("exp-1");
+        return useColumnMetadata("exp-1", freshness.hasLoaded ? "raw_data" : undefined);
+      });
+      await goLive(stream);
+      await waitFor(() => expect(columnReads.callCount).toBe(1));
+
+      await act(() =>
+        stream.send({
+          type: "changed",
+          tables: [{ ...RAW_VERSION, totalRows: 11, schemaRevision: "schema-2" }],
+        }),
+      );
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      act(() => release());
+
+      await waitFor(() =>
+        expect(result.current.columns.map(({ name }) => name)).toEqual(["plot", "variety"]),
+      );
+    });
+
+    it("reads a filter's values again when its table changes", async () => {
+      mountStoreListing([RAW]);
+      const valueReads = server.mount(contract.experiments.getDistinctColumnValues, {
+        body: { values: ["A1"], truncated: false },
+      });
+      const stream = mountChangeStream();
+      renderHook(() => {
+        useExperimentDataFreshness("exp-1");
+        useExperimentDistinctValues({
+          experimentId: "exp-1",
+          tableName: "raw_data",
+          column: "plot",
+        });
+      });
+      await goLive(stream);
+      await waitFor(() => expect(valueReads.callCount).toBe(1));
+
+      await act(() =>
+        stream.send({ type: "changed", tables: [{ ...RAW_VERSION, totalRows: 11 }] }),
+      );
+
+      await waitFor(() => expect(valueReads.callCount).toBe(2));
+    });
+
     it("refetches a table's rows when only its content revision moves, as rows replaced in place do", async () => {
       mountStoreListing([{ ...RAW, contentRevision: "arrived-1" }]);
       const rowReads = server.mount(contract.experiments.getExperimentData, { body: [] });
@@ -503,26 +714,13 @@ describe("useExperimentDataFreshness", () => {
     it("refetches a table's rows at most once every 5 s, and the last change of a burst at its end", async () => {
       mountStoreListing([RAW]);
       const rowReads = server.mount(contract.experiments.getExperimentData, { body: [] });
-      const columnReads = server.mount(contract.experiments.getExperimentTableColumns, {
-        body: { columns: [] },
-      });
       const stream = mountChangeStream();
       renderHook(() => {
         useExperimentDataFreshness("exp-1");
-        useQuery(
-          orpc.experiments.getExperimentData.queryOptions({
-            input: { id: "exp-1", tableName: "raw_data", page: 1, pageSize: 10 },
-          }),
-        );
-        useQuery(
-          orpc.experiments.getExperimentTableColumns.queryOptions({
-            input: { id: "exp-1", tableName: "raw_data" },
-          }),
-        );
+        useExperimentData({ experimentId: "exp-1", tableName: "raw_data", page: 1, pageSize: 10 });
       });
       await goLive(stream);
       await waitFor(() => expect(rowReads.callCount).toBe(1));
-      await waitFor(() => expect(columnReads.callCount).toBe(1));
 
       await act(() =>
         stream.send({ type: "changed", tables: [{ ...RAW_VERSION, totalRows: 11 }] }),
@@ -531,22 +729,18 @@ describe("useExperimentDataFreshness", () => {
       await act(() =>
         stream.send({ type: "changed", tables: [{ ...RAW_VERSION, totalRows: 12 }] }),
       );
-      // Only the burst's last change moves the schema, so a columns read shows it was the one refreshed.
       await act(() =>
-        stream.send({
-          type: "changed",
-          tables: [{ ...RAW_VERSION, totalRows: 13, schemaRevision: "schema-2" }],
-        }),
+        stream.send({ type: "changed", tables: [{ ...RAW_VERSION, totalRows: 13 }] }),
       );
       await act(() => vi.advanceTimersByTimeAsync(5_000 - BEFORE_DEADLINE_MS));
       expect(rowReads.callCount).toBe(2);
 
       await act(() => vi.advanceTimersByTimeAsync(BEFORE_DEADLINE_MS));
       await waitFor(() => expect(rowReads.callCount).toBe(3));
-      await waitFor(() => expect(columnReads.callCount).toBe(2));
       await act(() => vi.advanceTimersByTimeAsync(10_000));
       expect(rowReads.callCount).toBe(3);
-      expect(columnReads.callCount).toBe(2);
+      // The read at the gap's end asks for the burst's last change.
+      expect(rowReads.calls[2]?.query.versions).toContain('"totalRows":13');
     });
 
     it("lets a rows read under way finish when a change arrives, then reads the newest version once", async () => {

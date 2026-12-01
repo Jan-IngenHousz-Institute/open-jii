@@ -2,12 +2,14 @@ import { useExperimentTableChanges } from "@/hooks/experiment/useExperimentTable
 import { useIsIdle } from "@/hooks/useIsIdle";
 import { orpc } from "@/lib/orpc";
 import { focusManager, useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { QueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient, QueryFilters } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { z } from "zod";
 
+import { zExperimentTableHeldVersion } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type {
+  ExperimentTableHeldVersion,
   ExperimentTableMetadata,
-  ExperimentTableVersion,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 const POLL_MS = 30_000;
@@ -16,13 +18,24 @@ const BACKEND_CACHE_MS = 15_000;
 const BEHIND_AFTER_MS = 2 * 60_000;
 /** Keeps a page under steady ingest inside the backend's per-address request limit. */
 const REFRESH_GAP_MS = 5_000;
+/**
+ * A read a server answered from a version other than the one the list holds is asked again at
+ * most this many times: this long after the version was asked for, then after twice the last wait.
+ */
+const FOLLOW_UPS = 3;
+const FOLLOW_UP_MS = 2_000;
 
 export type DataFreshnessStatus = "live" | "paused" | "behind";
 
 interface RefreshedTable {
   table: ExperimentTableMetadata;
   at: number;
+  /** How many of the version's follow-ups have run. */
+  followUps: number;
 }
+
+const zAnswered = z.object({ versions: z.array(zExperimentTableHeldVersion) });
+const zPages = z.object({ pages: z.array(z.unknown()) });
 
 function newestOf(
   tables: ExperimentTableMetadata[],
@@ -34,15 +47,42 @@ function newestOf(
   return times.length > 0 ? times.reduce((a, b) => (a > b ? a : b)) : null;
 }
 
-function versionOf(table: ExperimentTableVersion): string {
+function versionOf(table: ExperimentTableHeldVersion): string {
   return `${table.totalRows}|${table.latestRowAt}|${table.schemaRevision}|${table.contentRevision ?? ""}`;
 }
 
+/** The versions a table read's answer came from, whether rows, a column list or pages of values. */
+function answeredFrom(data: unknown): ExperimentTableHeldVersion[] {
+  const pages = zPages.safeParse(data);
+  const parts: unknown[] = Array.isArray(data) ? data : pages.success ? pages.data.pages : [data];
+  return parts.flatMap((part) => zAnswered.safeParse(part).data?.versions ?? []);
+}
+
+/** The table's reads, settled since `since`, that a server answered from another version. */
+function answeredElsewhere(
+  experimentId: string,
+  table: ExperimentTableMetadata,
+  since: number,
+): QueryFilters {
+  const isElsewhere = (query: Query) =>
+    query.state.fetchStatus === "idle" &&
+    query.state.dataUpdatedAt >= since &&
+    answeredFrom(query.state.data).some(
+      (version) =>
+        version.identifier === table.identifier && versionOf(version) !== versionOf(table),
+    );
+  return {
+    queryKey: orpc.experiments.key({ input: { id: experimentId } }),
+    type: "active",
+    predicate: isElsewhere,
+  };
+}
+
+/** Columns follow a new schema by their own key, so a change refreshes rows and values. */
 function refreshTable(
   queryClient: QueryClient,
   experimentId: string,
   table: ExperimentTableMetadata,
-  before: ExperimentTableMetadata | undefined,
 ): void {
   void queryClient.invalidateQueries({
     queryKey: orpc.experiments.getExperimentData.key({
@@ -55,18 +95,11 @@ function refreshTable(
     predicate: (query) => query.meta?.secondaryTableName === table.identifier,
   });
 
-  const hasNewSchema = before?.schemaRevision !== table.schemaRevision;
-  if (hasNewSchema) {
-    void queryClient.invalidateQueries({
-      queryKey: orpc.experiments.getExperimentTableColumns.key({
-        input: { id: experimentId, tableName: table.identifier },
-      }),
-    });
-    void queryClient.invalidateQueries({
-      queryKey: orpc.experiments.getExperimentTableColumns.key({ input: { id: experimentId } }),
-      predicate: (query) => query.meta?.secondaryTableName === table.identifier,
-    });
-  }
+  void queryClient.invalidateQueries({
+    queryKey: orpc.experiments.getDistinctColumnValues.key({
+      input: { id: experimentId, tableName: table.identifier },
+    }),
+  });
 }
 
 /** Whether a read of a table's rows, its own or joined to another table's, is under way. */
@@ -157,9 +190,24 @@ export const useExperimentDataFreshness = (experimentId: string, tableNames?: st
     }
     const refreshedTables = refreshed.current;
     if (refreshedTables === null) {
-      refreshed.current = new Map(tables.map((table) => [table.identifier, { table, at: 0 }]));
+      const loaded = (table: ExperimentTableMetadata) => ({ table, at: 0, followUps: FOLLOW_UPS });
+      refreshed.current = new Map(tables.map((table) => [table.identifier, loaded(table)]));
       return;
     }
+
+    // A version counts as refreshed once its reads answered from it, so at set times after it was
+    // asked for, the reads a server answered from another version are asked again.
+    const held: ReturnType<typeof setTimeout>[] = [];
+    const followUp = (table: ExperimentTableMetadata, at: number, followUps: number) => {
+      void queryClient.invalidateQueries(answeredElsewhere(experimentId, table, at));
+      refreshedTables.set(table.identifier, { table, at, followUps });
+    };
+    const followUpLater = ({ table, at, followUps: done }: RefreshedTable) => {
+      for (let followUps = done + 1; followUps <= FOLLOW_UPS; followUps++) {
+        const waitMs = at + FOLLOW_UP_MS * (2 ** followUps - 1) - Date.now();
+        held.push(setTimeout(() => followUp(table, at, followUps), waitMs));
+      }
+    };
 
     // A refresh would cancel a read under way, so a slow read could never finish. The table stays
     // moved instead, and is refreshed once more when this effect runs again as any read ends.
@@ -167,16 +215,18 @@ export const useExperimentDataFreshness = (experimentId: string, tableNames?: st
       if (isReadingRows(queryClient, experimentId, table.identifier)) {
         return;
       }
-      refreshTable(queryClient, experimentId, table, refreshedTables.get(table.identifier)?.table);
-      refreshedTables.set(table.identifier, { table, at: Date.now() });
+      refreshTable(queryClient, experimentId, table);
+      const asked = { table, at: Date.now(), followUps: 0 };
+      refreshedTables.set(table.identifier, asked);
+      followUpLater(asked);
     };
 
     // A change inside the gap is held to its end rather than dropped, so a burst's last one lands.
-    const held: ReturnType<typeof setTimeout>[] = [];
     for (const table of tables) {
       const last = refreshedTables.get(table.identifier);
       const hasMoved = last === undefined || versionOf(last.table) !== versionOf(table);
       if (!hasMoved) {
+        followUpLater(last);
         continue;
       }
 
@@ -193,7 +243,7 @@ export const useExperimentDataFreshness = (experimentId: string, tableNames?: st
     // An unchanged listing keeps its reference, so each poll is told apart by its time.
   }, [tables, dataUpdatedAt, isPaused, rowReadsUnderWay, experimentId, queryClient]);
 
-  // A version counts as refreshed once asked for, so rows whose refresh failed are retried
+  // A failed read leaves no answer to compare, so rows whose refresh failed are retried
   // at every poll and stream event until they load, whether or not anything moved. This runs
   // apart from the refresh, which also runs as reads end, so a failing read is not retried in a
   // loop.

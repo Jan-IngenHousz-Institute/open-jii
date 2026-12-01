@@ -20,8 +20,8 @@ const NO_COLUMNS: ExperimentDataColumn[] = [];
 
 /**
  * The columns of a table, without its rows. Columns change only with the table's schema
- * revision, and the experiment's freshness poll refreshes them when it moves, so the answer
- * never goes stale on its own.
+ * revision, so the answer is kept under the revisions the experiment's table list holds and never
+ * goes stale on its own: a new revision is a new read, whatever read of the old one is under way.
  */
 export function useColumnMetadata(
   experimentId: string,
@@ -36,10 +36,23 @@ export function useColumnMetadata(
     tableName: tableName ?? "",
     join: validJoin && join ? JSON.stringify(join) : undefined,
   };
+  // The table list as other hooks fetched it; this one never fetches it.
+  const { data: schemaRevisions } = useQuery({
+    ...orpc.experiments.getExperimentTables.queryOptions({ input: { id: experimentId } }),
+    enabled: false,
+    select: (listing) =>
+      listing.body
+        .filter(({ identifier }) => identifier === tableName || identifier === secondaryTableName)
+        .map(({ schemaRevision }) => schemaRevision),
+  });
 
   const { data, isLoading, error } = useQuery(
     orpc.experiments.getExperimentTableColumns.queryOptions({
       input,
+      queryKey: [
+        ...orpc.experiments.getExperimentTableColumns.queryKey({ input }),
+        { schemaRevisions },
+      ],
       queryFn: ({ signal }) =>
         orpc.experiments.getExperimentTableColumns.call(
           { ...input, versions: versionsOf([tableName, secondaryTableName]) },
