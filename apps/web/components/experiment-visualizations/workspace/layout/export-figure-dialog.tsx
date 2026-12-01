@@ -12,6 +12,7 @@ import type {
 } from "@repo/ui/components/charts/figure-export";
 import {
   FIGURE_RESOLUTIONS,
+  PngFigureAllocationError,
   PngFigureTooLargeError,
   downloadChartFigure,
 } from "@repo/ui/components/charts/figure-export";
@@ -55,7 +56,9 @@ export function ExportFigureDialog({
   const [dpi, setDpi] = useState<FigureResolution>(300);
   const [includeCaption, setIncludeCaption] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [failure, setFailure] = useState<PngFigureTooLargeError | "generic" | null>(null);
+  const [failure, setFailure] = useState<
+    PngFigureTooLargeError | PngFigureAllocationError | "generic" | null
+  >(null);
   const exporting = useRef(false);
 
   const handleDownload = async () => {
@@ -73,12 +76,27 @@ export function ExportFigureDialog({
       await downloadChartFigure(source, name, options);
       onClose();
     } catch (error) {
-      setFailure(error instanceof PngFigureTooLargeError ? error : "generic");
+      setFailure(
+        error instanceof PngFigureTooLargeError || error instanceof PngFigureAllocationError
+          ? error
+          : "generic",
+      );
     } finally {
       exporting.current = false;
       setIsExporting(false);
     }
   };
+
+  let failureMessage: string | undefined;
+  if (failure === "generic") {
+    failureMessage = t("workspace.exportFigure.error");
+  } else if (failure instanceof PngFigureAllocationError) {
+    failureMessage = t("workspace.exportFigure.pngAllocationError");
+  } else if (failure) {
+    failureMessage = failure.lowerDpi
+      ? t("workspace.exportFigure.useLowerDpi", { dpi: failure.lowerDpi })
+      : t("workspace.exportFigure.useSvg");
+  }
 
   return (
     <Dialog
@@ -167,13 +185,9 @@ export function ExportFigureDialog({
             />
             {t("workspace.exportFigure.caption")}
           </Label>
-          {failure && (
+          {failureMessage && (
             <p role="alert" className="text-destructive text-sm">
-              {failure === "generic"
-                ? t("workspace.exportFigure.error")
-                : failure.lowerDpi
-                  ? t("workspace.exportFigure.useLowerDpi", { dpi: failure.lowerDpi })
-                  : t("workspace.exportFigure.useSvg")}
+              {failureMessage}
             </p>
           )}
         </div>

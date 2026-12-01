@@ -9,11 +9,16 @@ import {
   getCaptionLines,
 } from "./figure-caption";
 import type { FigureNotes } from "./figure-caption";
-import { FIGURE_SCREEN_DPI } from "./figure-export";
+import { FIGURE_SCREEN_DPI, PngFigureAllocationError } from "./figure-export";
 import type { FigureExportOptions, FigureSize } from "./figure-export";
 import { resolveFigureFonts } from "./figure-fonts";
 import { expandFigureLegend, getOverflowingLegend, measureExpandedFigure } from "./figure-legend";
-import { loadPngLogo, prepareBrandedFigurePng } from "./png-export";
+import {
+  EMPTY_CANVAS_DATA_URL,
+  loadPngLogo,
+  pngCanvasError,
+  prepareBrandedFigurePng,
+} from "./png-export";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MAX_GL_PIXEL_RATIO = 4;
@@ -51,7 +56,13 @@ export async function renderChartFigure(
     height: null,
     imageDataOnly: true,
   } as const;
-  const markup = await Plotly.toImage(snapshot, snapshotOptions);
+  let markup: string;
+  try {
+    markup = await Plotly.toImage(snapshot, snapshotOptions);
+  } catch (error) {
+    throw renderPng ? pngCanvasError(error) : error;
+  }
+  if (renderPng && markup === EMPTY_CANVAS_DATA_URL) throw new PngFigureAllocationError();
   const hasNotes = Boolean(options.caption || options.truncationNotice);
   if (options.format === "svg" && !overflowingLegend && !hasNotes) {
     return new Blob([markup], { type: "image/svg+xml" });

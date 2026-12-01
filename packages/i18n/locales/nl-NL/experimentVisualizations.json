@@ -254,6 +254,7 @@
       "webglPngNotice": "Punten die met WebGL zijn getekend, hebben maximaal 4× de schermresolutie, ongeveer 384 dpi.",
       "useLowerDpi": "Deze figuur is te groot voor PNG bij de gekozen resolutie. Kies {{dpi}} dpi of SVG.",
       "useSvg": "Deze figuur is te groot voor PNG bij alle beschikbare resoluties. Kies SVG.",
+      "pngAllocationError": "Je browser kon geen PNG van dit formaat maken. Probeer een lagere resolutie of kies SVG.",
       "download": "Downloaden",
       "downloading": "Download voorbereiden…",
       "error": "De figuur kon niet worden geëxporteerd. Probeer opnieuw te downloaden."

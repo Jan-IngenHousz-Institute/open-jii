@@ -2,7 +2,7 @@ import type { ModeBarButton, PlotlyHTMLElement } from "plotly.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toast } from "../../../hooks/use-toast";
-import { downloadChartFigure } from "../../charts/figure-export";
+import { PngFigureAllocationError, downloadChartFigure } from "../../charts/figure-export";
 import { renderChartFigure } from "../../charts/figure-renderer";
 import { downloadBrandedPng, withBrandedPngExport } from "../../charts/png-export";
 import type { PreparePngLayout } from "../../charts/png-export";
@@ -316,6 +316,64 @@ describe("chart figures", () => {
     expect(updated.byteLength).toBe(encoded.byteLength);
     expect(density).toBe(chunkType.lastIndexOf("pHYs"));
     expect(new DataView(updated).getUint32(density + 4)).toBe(23622);
+  });
+
+  it("reports a size refusal when the browser cannot draw the PNG canvas", async () => {
+    const cause = new DOMException("Canvas exceeds max size.", "InvalidStateError");
+    drawImage.mockImplementationOnce(() => {
+      throw cause;
+    });
+
+    await expect(renderChartFigure(graph, { format: "png", dpi: 600 })).rejects.toMatchObject({
+      cause,
+      message: "Could not encode the chart as a PNG at this size. Try a lower resolution or SVG.",
+    });
+    expect(HTMLCanvasElement.prototype.toBlob).not.toHaveBeenCalled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:chart");
+  });
+
+  it("reports a size refusal when allocating the PNG canvas raises a RangeError", async () => {
+    const cause = new RangeError("Could not allocate the canvas");
+    vi.spyOn(HTMLCanvasElement.prototype, "width", "set").mockImplementationOnce(() => {
+      throw cause;
+    });
+
+    await expect(renderChartFigure(graph, { format: "png", dpi: 600 })).rejects.toBeInstanceOf(
+      PngFigureAllocationError,
+    );
+    expect(drawImage).not.toHaveBeenCalled();
+  });
+
+  it("reports a size refusal when the browser returns no encoded PNG", async () => {
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((callback) => callback(null));
+
+    await expect(renderChartFigure(graph, { format: "png", dpi: 600 })).rejects.toBeInstanceOf(
+      PngFigureAllocationError,
+    );
+    expect(drawImage).toHaveBeenCalled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:chart");
+  });
+
+  it.each([
+    "data:,",
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="400"><image xlink:href="data:,"/></svg>',
+  ])("reports a size refusal when Plotly returns an empty bitmap", async (markup) => {
+    toImage.mockResolvedValue(markup);
+
+    await expect(renderChartFigure(graph, { format: "png", dpi: 600 })).rejects.toBeInstanceOf(
+      PngFigureAllocationError,
+    );
+    expect(HTMLCanvasElement.prototype.toBlob).not.toHaveBeenCalled();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("preserves unrelated canvas failures", async () => {
+    const error = new DOMException("The canvas is tainted.", "SecurityError");
+    drawImage.mockImplementationOnce(() => {
+      throw error;
+    });
+
+    await expect(renderChartFigure(graph, { format: "png", dpi: 600 })).rejects.toBe(error);
   });
 
   it("rejects a PNG that has no image data or density chunk", async () => {

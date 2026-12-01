@@ -18,7 +18,12 @@ import {
   getCaptionLines,
 } from "./figure-caption";
 import type { FigureNotes } from "./figure-caption";
-import { FIGURE_RESOLUTIONS, FIGURE_SCREEN_DPI, PngFigureTooLargeError } from "./figure-export";
+import {
+  FIGURE_RESOLUTIONS,
+  FIGURE_SCREEN_DPI,
+  PngFigureAllocationError,
+  PngFigureTooLargeError,
+} from "./figure-export";
 import type { FigureResolution, FigureSize } from "./figure-export";
 import { setPngResolution } from "./png-resolution";
 
@@ -27,14 +32,27 @@ const EXPORT_BUTTON = "downloadBrandedPng";
 const LOGO_LIGHT = "/openJII_logo_RGB_horizontal_green_yellow_trimmed.svg";
 const LOGO_DARK = "/openJII_logo_RGB_horizontal_yellow_transparentBG.png";
 const MAX_CANVAS_SIDE = 65_535;
+const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
+export const EMPTY_CANVAS_DATA_URL = "data:,";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
+  if (src === EMPTY_CANVAS_DATA_URL) return Promise.reject(new PngFigureAllocationError());
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error("Could not load the chart export image."));
     image.src = src;
   });
+}
+
+export function pngCanvasError(error: unknown): unknown {
+  if (
+    error instanceof RangeError ||
+    (error instanceof DOMException && error.name === "InvalidStateError")
+  ) {
+    return new PngFigureAllocationError(error);
+  }
+  return error;
 }
 
 export type PreparePngLayout = (
@@ -101,8 +119,10 @@ function getPngContext(): CanvasRenderingContext2D {
 
 function getCanvasLimits() {
   const { userAgent, platform, maxTouchPoints } = navigator;
+  const macUserAgent = /\bMacintosh\b/.test(userAgent);
   const isIOS =
-    /iPhone|iPad|iPod/.test(userAgent) || (platform === "MacIntel" && maxTouchPoints > 1);
+    /iPhone|iPad|iPod/.test(userAgent) ||
+    ((macUserAgent || platform === "MacIntel") && maxTouchPoints > 0);
 
   if (!isIOS) {
     const firefox = /Firefox\/(\d+)/.exec(userAgent);
@@ -122,9 +142,14 @@ function getCanvasLimits() {
     }
   }
 
-  // Keep the iOS WebKit area budget for Safari, iOS browsers, and unrecognized engines.
+  // WebKit uses a smaller area budget on iOS. Use it when the platform is ambiguous.
   // https://github.com/WebKit/WebKit/blob/main/Source/WebCore/html/CanvasBase.cpp#L110-L122
-  return { side: MAX_CANVAS_SIDE, area: 8_192 * 8_192, rowAlignment: 1 };
+  const isDesktopWebKit =
+    !isIOS &&
+    /AppleWebKit\/.*\bVersion\/.*\bSafari\//.test(userAgent) &&
+    ((macUserAgent && maxTouchPoints === 0) || /\bX11;\s*Linux\b/.test(userAgent));
+  const area = isDesktopWebKit ? 16_384 * 16_384 : 8_192 * 8_192;
+  return { side: MAX_CANVAS_SIDE, area, rowAlignment: 1 };
 }
 
 export function prepareBrandedFigurePng(
@@ -156,10 +181,18 @@ export function prepareBrandedFigurePng(
     // A snapshot can reflow if its resolved fonts differ from the live legend's fonts.
     const finalLayout =
       width === size.width && height === size.height ? layout : checkPngLayout({ width, height });
+    const emptyBitmap = Array.from(svg.querySelectorAll("image")).some(
+      (image) =>
+        image.getAttribute("href") === EMPTY_CANVAS_DATA_URL ||
+        image.getAttributeNS(XLINK_NAMESPACE, "href") === EMPTY_CANVAS_DATA_URL,
+    );
+    if (emptyBitmap) throw new PngFigureAllocationError();
     const markup = new XMLSerializer().serializeToString(svg);
     const url = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml" }));
     try {
       return await addPngFooter(context, await loadImage(url), logo, finalLayout, options.dpi);
+    } catch (error) {
+      throw pngCanvasError(error);
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -257,7 +290,7 @@ async function addPngFooter(
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((result) => {
       if (result) resolve(result);
-      else reject(new Error("Could not encode the chart as a PNG."));
+      else reject(new PngFigureAllocationError());
     }, "image/png");
   });
   return dpi ? setPngResolution(blob, dpi) : blob;

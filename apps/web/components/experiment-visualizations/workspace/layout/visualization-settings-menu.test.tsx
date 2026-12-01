@@ -9,7 +9,10 @@ import { contract } from "@repo/api/contract";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useSession } from "@repo/auth/client";
 import type { ChartFigureSource } from "@repo/ui/components/charts/figure-export";
-import { PngFigureTooLargeError } from "@repo/ui/components/charts/figure-export";
+import {
+  PngFigureAllocationError,
+  PngFigureTooLargeError,
+} from "@repo/ui/components/charts/figure-export";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { lineChartType } from "../../charts/basic/line";
@@ -147,26 +150,22 @@ describe("VisualizationSettingsMenu", () => {
   });
 
   it.each([
-    [150, "workspace.exportFigure.useLowerDpi"],
-    [undefined, "workspace.exportFigure.useSvg"],
-  ] as const)(
-    "offers a fitting PNG resolution or SVG when the PNG is too large",
-    async (lowerDpi, message) => {
-      const user = userEvent.setup();
-      const renderFigure = vi
-        .fn<ChartFigureSource["render"]>()
-        .mockRejectedValue(new PngFigureTooLargeError(lowerDpi));
-      render(<Harness figureSource={{ render: renderFigure }} />);
+    [new PngFigureTooLargeError(150), "workspace.exportFigure.useLowerDpi"],
+    [new PngFigureTooLargeError(undefined), "workspace.exportFigure.useSvg"],
+    [new PngFigureAllocationError(), "workspace.exportFigure.pngAllocationError"],
+  ] as const)("shows the advice for a PNG size refusal (%s)", async (error, message) => {
+    const user = userEvent.setup();
+    const renderFigure = vi.fn<ChartFigureSource["render"]>().mockRejectedValue(error);
+    render(<Harness figureSource={{ render: renderFigure }} />);
 
-      await user.click(screen.getByRole("button", { name: "ui.actions.title" }));
-      await user.click(screen.getByRole("menuitem", { name: "workspace.exportFigure.title" }));
-      const dialog = within(screen.getByRole("dialog"));
-      await user.click(dialog.getByRole("button", { name: "workspace.exportFigure.download" }));
-      expect(dialog.getByRole("alert")).toHaveTextContent(message);
-      await user.click(dialog.getByRole("radio", { name: "SVG" }));
-      expect(dialog.queryByRole("alert")).toBeNull();
-    },
-  );
+    await user.click(screen.getByRole("button", { name: "ui.actions.title" }));
+    await user.click(screen.getByRole("menuitem", { name: "workspace.exportFigure.title" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: "workspace.exportFigure.download" }));
+    expect(dialog.getByRole("alert")).toHaveTextContent(message);
+    await user.click(dialog.getByRole("radio", { name: "SVG" }));
+    expect(dialog.queryByRole("alert")).toBeNull();
+  });
 
   it("keeps the dialog open while exporting and closes it when the download starts", async () => {
     const user = userEvent.setup();

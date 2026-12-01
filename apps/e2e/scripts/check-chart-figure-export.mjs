@@ -196,7 +196,9 @@ try {
 
   const regression = await page.evaluate(async () => {
     const { renderChartFigure } = await import("/charts/figure-renderer");
-    const { PngFigureTooLargeError } = await import("/charts/figure-export");
+    const { PngFigureAllocationError, PngFigureTooLargeError } = await import(
+      "/charts/figure-export"
+    );
     const chart = document.getElementById("chart");
     const Plotly = window.Plotly;
     const parseSvg = (markup) => new DOMParser().parseFromString(markup, "image/svg+xml");
@@ -250,12 +252,17 @@ try {
       return getContext.call(this, type, ...args);
     };
 
-    async function withUserAgent(userAgent, run) {
+    async function withUserAgent(userAgent, run, maxTouchPoints = 0) {
       Object.defineProperty(navigator, "userAgent", { value: userAgent, configurable: true });
+      Object.defineProperty(navigator, "maxTouchPoints", {
+        value: maxTouchPoints,
+        configurable: true,
+      });
       try {
         return await run();
       } finally {
         delete navigator.userAgent;
+        delete navigator.maxTouchPoints;
       }
     }
 
@@ -369,19 +376,69 @@ try {
     const wideRejection = await rejectPng(600);
     Plotly.purge(chart);
 
-    // The caption crosses WebKit's area limit. Chromium can encode the same PNG.
+    // The caption crosses the iOS WebKit area limit. Desktop browsers can encode the same PNG.
     await Plotly.newPlot(chart, [points], { width: 1_300, height: 1_200 });
-    const captioned = await pngInfo(
-      await renderChartFigure(chart, { format: "png", dpi: 600, ...legendOptions }),
+    const captionedPng = (dpi) =>
+      renderChartFigure(chart, { format: "png", dpi, ...legendOptions });
+    const captioned = await pngInfo(await captionedPng(600));
+    const safariUserAgent =
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15";
+    const desktopSafari = await withUserAgent(safariUserAgent, async () =>
+      pngInfo(await captionedPng(600)),
     );
-    const webkitAreaRejection = await withUserAgent(
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15",
+    const ipadAreaRejection = await withUserAgent(
+      safariUserAgent,
       () => rejectPng(600, legendOptions),
+      5,
     );
     const iosAreaRejection = await withUserAgent(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 CriOS/151.0.0.0 Mobile/15E148 Safari/604.1",
       () => rejectPng(600, legendOptions),
     );
+    const unknownAreaRejection = await withUserAgent("Mozilla/5.0", () =>
+      rejectPng(600, legendOptions),
+    );
+
+    async function rejectPngAtRuntime(dpi) {
+      pngSources.length = 0;
+      try {
+        await captionedPng(dpi);
+      } catch (error) {
+        if (!(error instanceof PngFigureAllocationError)) throw error;
+        return {
+          message: error.message,
+          cause: error.cause?.name,
+          rasterizations: pngSources.length,
+        };
+      }
+      throw new Error("PNG unexpectedly rendered after a canvas refusal");
+    }
+
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+      if (this.canvas.width === 8125) {
+        throw new DOMException("Canvas exceeds max size.", "InvalidStateError");
+      }
+      return drawImage.apply(this, args);
+    };
+    let drawRefusal;
+    try {
+      drawRefusal = await rejectPngAtRuntime(600);
+    } finally {
+      CanvasRenderingContext2D.prototype.drawImage = drawImage;
+    }
+
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+      if (this.width === 4062) return queueMicrotask(() => callback(null));
+      return toBlob.call(this, callback, ...args);
+    };
+    let encodeRefusal;
+    try {
+      encodeRefusal = await rejectPngAtRuntime(300);
+    } finally {
+      HTMLCanvasElement.prototype.toBlob = toBlob;
+    }
     Plotly.purge(chart);
 
     await Plotly.newPlot(chart, [points], { width: 1_500, height: 900 });
@@ -413,8 +470,12 @@ try {
       glTall,
       glTallExportDataUrls,
       captioned,
-      webkitAreaRejection,
+      desktopSafari,
+      ipadAreaRejection,
       iosAreaRejection,
+      unknownAreaRejection,
+      drawRefusal,
+      encodeRefusal,
       large,
       truncatedSvg: { size: svgSize(svg), caption },
       drawnText,
@@ -445,8 +506,9 @@ try {
     [regression.wideRejection, 300],
     [regression.firefox148Rejection, 150],
     [regression.glTallRejection, 300],
-    [regression.webkitAreaRejection, 300],
+    [regression.ipadAreaRejection, 300],
     [regression.iosAreaRejection, 300],
+    [regression.unknownAreaRejection, 300],
   ]) {
     assert.equal(rejection.lowerDpi, lowerDpi);
     assert.ok(rejection.message.includes("Use " + lowerDpi + " dpi or SVG"));
@@ -459,6 +521,13 @@ try {
   assert.ok(regression.glTallExportDataUrls > 0);
   assert.deepEqual(regression.captioned.size, [8125, 8421]);
   assert.deepEqual(regression.captioned.density, [23622, 23622]);
+  assert.deepEqual(regression.desktopSafari.size, regression.captioned.size);
+  assert.deepEqual(regression.desktopSafari.density, regression.captioned.density);
+  for (const refusal of [regression.drawRefusal, regression.encodeRefusal]) {
+    assert.match(refusal.message, /at this size\. Try a lower resolution or SVG/);
+    assert.equal(refusal.rasterizations, 1);
+  }
+  assert.equal(regression.drawRefusal.cause, "InvalidStateError");
   assert.equal(regression.large.size[0], 9375);
   assert.deepEqual(regression.large.density, [23622, 23622]);
   assert.deepEqual(regression.truncatedSvg, {

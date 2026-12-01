@@ -24,6 +24,14 @@ export class PngFigureTooLargeError extends Error {
   }
 }
 
+export class PngFigureAllocationError extends Error {
+  constructor(cause?: unknown) {
+    super("Could not encode the chart as a PNG at this size. Try a lower resolution or SVG.", {
+      cause,
+    });
+  }
+}
+
 export interface ChartFigureSource {
   render: (options: FigureExportOptions) => Promise<Blob>;
 }
