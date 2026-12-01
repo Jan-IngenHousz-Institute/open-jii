@@ -76,7 +76,7 @@ fields httpRequest.clientIp as ip
 | sort windows desc
 ```
 
-Size the limits from every request, which the same log groups hold, not from the matches above. This lists each address's busiest 5 minutes; narrow it to the read paths to size the read limit:
+Size the limits from every request, which the same log groups hold, not from the matches above. This lists each address's busiest 5 minutes:
 
 ```
 fields httpRequest.clientIp as ip
@@ -86,6 +86,14 @@ fields httpRequest.clientIp as ip
 | limit 50
 ```
 
-Set each limit above the peaks it must allow, with headroom, and check the top addresses for our own servers. Counted by source address, server-to-server calls share one budget per AWS or Databricks egress address: the web app's server rendering calls the backend through the public API domain, the Databricks jobs call the backend's webhooks there, and OpenNext's revalidation requests pass the web ACL. Exempt those callers, with a scope-down or an IP set, and confirm the exemption covers each of them, or set the limit above their peak first, or a busy rendering instance is blocked and its pages fail for everyone it serves.
+Where an ACL sets `read_rate_limit`, each rule counts its own requests, so size each from those alone. For the read limit add this line after `fields`, with the ACL's `path_regex` and its slashes escaped; for the general limit wrap the same condition in `not (...)`:
+
+```
+| filter httpRequest.httpMethod = "GET" and httpRequest.uri like /<path_regex>/
+```
+
+The peak is per clock-aligned bin and WAF's window slides, so one WAF window can hold up to twice the peak: 320 and 330 requests in adjacent bins read as 330 and can be 650 to WAF. Size from twice the peak, or from the address's two busiest adjacent bins.
+
+Set each limit above what it must allow, with headroom, and check the top addresses for our own servers. Counted by source address, server-to-server calls share one budget per AWS or Databricks egress address: the web app's server rendering calls the backend through the public API domain, the Databricks jobs call the backend's webhooks there, and OpenNext's revalidation requests pass the web ACL. Exempt those callers, with a scope-down or an IP set, and confirm the exemption covers each of them, or set the limit above their peak first, or a busy rendering instance is blocked and its pages fail for everyone it serves.
 
 To block, set `rate_limit_action = "block"`, the default, on the environment's WAF modules in `infrastructure/env/<environment>/main.tf`.
