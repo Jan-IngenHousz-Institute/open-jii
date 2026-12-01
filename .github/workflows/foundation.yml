@@ -75,17 +75,28 @@ jobs:
       # An import or a change to the workspace prints its URL and deployment name, and an import of a
       # service principal prints its application ID, a client ID. This public log must show none of
       # them. They are secrets, but only the ones a job reads are masked, so this reads them here.
+      # An unset secret reads as empty and would skip its mask, so dev, whose foundation holds the
+      # workspace, stops here instead. Prod's foundation holds no Databricks object yet.
       - name: Mask the workspace's address and the principals' IDs
         env:
-          WORKSPACE_HOST: ${{ secrets.DATABRICKS_HOST }}
-          NODE_CLIENT_ID: ${{ secrets.DATABRICKS_NODE_CLIENT_ID }}
-          GHA_CLIENT_ID: ${{ secrets.DATABRICKS_GHA_CLIENT_ID }}
+          TARGET_ENV: ${{ inputs.environment }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_NODE_CLIENT_ID: ${{ secrets.DATABRICKS_NODE_CLIENT_ID }}
+          DATABRICKS_GHA_CLIENT_ID: ${{ secrets.DATABRICKS_GHA_CLIENT_ID }}
         run: |
-          if [[ -n "$WORKSPACE_HOST" ]]; then
-            deployment="${WORKSPACE_HOST#https://}"
+          if [[ "$TARGET_ENV" == dev ]]; then
+            for name in DATABRICKS_HOST DATABRICKS_NODE_CLIENT_ID DATABRICKS_GHA_CLIENT_ID; do
+              if [[ -z "${!name}" ]]; then
+                echo "::error::The dev environment has no $name secret, so the plan would print it unmasked."
+                exit 1
+              fi
+            done
+          fi
+          if [[ -n "$DATABRICKS_HOST" ]]; then
+            deployment="${DATABRICKS_HOST#https://}"
             echo "::add-mask::${deployment%%.*}"
           fi
-          for id in "$NODE_CLIENT_ID" "$GHA_CLIENT_ID"; do
+          for id in "$DATABRICKS_NODE_CLIENT_ID" "$DATABRICKS_GHA_CLIENT_ID"; do
             if [[ -n "$id" ]]; then
               echo "::add-mask::$id"
             fi
@@ -166,13 +177,19 @@ jobs:
     steps:
       # The apply prints each import's ID, and an account object's ID starts with the account ID,
       # which reaches this job only inside the saved plan. GitHub masks only the secrets a job reads,
-      # so this reads it here, for the mask alone.
+      # so this reads it here, for the mask alone. In dev an unset secret stops the apply instead of
+      # skipping the mask.
       - name: Mask the Databricks account ID
         env:
-          ACCOUNT_ID: ${{ secrets.DATABRICKS_ACCOUNT_ID }}
+          TARGET_ENV: ${{ inputs.environment }}
+          DATABRICKS_ACCOUNT_ID: ${{ secrets.DATABRICKS_ACCOUNT_ID }}
         run: |
-          if [[ -n "$ACCOUNT_ID" ]]; then
-            echo "::add-mask::$ACCOUNT_ID"
+          if [[ "$TARGET_ENV" == dev && -z "$DATABRICKS_ACCOUNT_ID" ]]; then
+            echo "::error::The foundation-dev environment has no DATABRICKS_ACCOUNT_ID secret, so the apply would print it unmasked."
+            exit 1
+          fi
+          if [[ -n "$DATABRICKS_ACCOUNT_ID" ]]; then
+            echo "::add-mask::$DATABRICKS_ACCOUNT_ID"
           fi
 
       - name: Checkout Repository
