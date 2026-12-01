@@ -64,9 +64,10 @@ fields @timestamp, operation, deviceId
   every row of the experiment; measured locally, that took about a second for 20 million rows.
 - **A filter or sort on a payload field,** which reads the JSON column of every row in the
   experiment.
-- **Overviews open on a large experiment that is receiving measurements.** Each task counts the
-  experiment's last 60 days at most twice a minute, a read of `experiment_measurements` grouped by
-  date; measured locally, that took about a second for 42 million rows.
+- **Overviews open on a large experiment that is receiving measurements.** Each task starts at most
+  two counts a minute of the experiment's last 60 days, failed ones included, a read of
+  `experiment_measurements` grouped by date; measured locally, one took about a second for 42
+  million rows.
 - **A device page for a device with many rows in its window.** Its measurement reads
   (`device_measurements`, `device_newest_measurements`, `device_last_activity` and
   `device_experiment_ids`) take the device's rows from `measurements_by_device` alone, where the

@@ -36,8 +36,8 @@ const WINDOW_DAYS = 30;
 // Two windows in one read: every figure is stated against the previous one.
 const LOADED_DAYS = WINDOW_DAYS * 2;
 
-// A count of a 42M-row experiment takes 0.9 to 3.0 s of a store's 2 threads, so one task counts one
-// experiment at most twice a minute, however many overviews ask.
+// A count of a 42M-row experiment takes 0.9 to 3.0 s of a store's 2 threads, so one task starts at
+// most two counts of one experiment a minute, failed ones included, however many overviews ask.
 const RECOUNT_FLOOR_MS = 30_000;
 
 // A delete moves no change mark, so figures this old are counted again when asked, as the tables'
@@ -68,6 +68,12 @@ interface ExperimentActivity extends ExperimentActivityRow {
   mark: ChangeMarkRow;
   windows: ActivityWindowsRow | null;
   countedAt: number;
+}
+
+/** The last figures counted, or none yet, and when a count was last tried, failed or not. */
+interface HeldActivity {
+  activity: ExperimentActivity | null;
+  attemptedAt: number;
 }
 
 /**
@@ -227,30 +233,30 @@ export class GetScopedMetricsUseCase {
   }
 
   /**
-   * The held figures for half a minute after they were counted, whatever arrived since; then until
-   * the store's change mark moves, which it tells without counting, for at most a minute; otherwise
-   * counted again. A request that joins a count already running takes its figures.
+   * The held figures for half a minute after a count was tried; then until the store's change mark
+   * moves, which it tells without counting, for a minute after they were counted; otherwise counted
+   * again. A request that joins a count already running takes its figures.
    */
   private async currentExperimentActivity(
     experimentId: string,
   ): Promise<ExperimentActivity | null> {
     const key = experimentActivityCacheKey(experimentId);
     const held = await this.activityCache.tryCache(key, () =>
-      this.loadExperimentActivity(experimentId),
+      this.countActivity(experimentId, null),
     );
     if (held === null) {
       return null;
     }
 
-    const age = Date.now() - held.countedAt;
-    const isWithinFloor = age < RECOUNT_FLOOR_MS;
+    const { activity, attemptedAt } = held;
+    const isWithinFloor = Date.now() - attemptedAt < RECOUNT_FLOOR_MS;
     if (isWithinFloor) {
-      return held;
+      return activity;
     }
 
-    const isRecountDue = age >= RECOUNT_DUE_MS;
+    const isRecountDue = activity === null || Date.now() - activity.countedAt >= RECOUNT_DUE_MS;
     if (!isRecountDue) {
-      const mark = await this.store.getExperimentChangeMark(experimentId, held.mark.since);
+      const mark = await this.store.getExperimentChangeMark(experimentId, activity.mark.since);
       if (mark.isFailure()) {
         // What was counted last still stands while the store cannot say what arrived since.
         this.logger.warn({
@@ -258,18 +264,36 @@ export class GetScopedMetricsUseCase {
           operation: "currentExperimentActivity",
           experimentId,
         });
-        return held;
+        return activity;
       }
-      if (mark.value.revision === held.mark.revision) {
-        return held;
+      if (mark.value.revision === activity.mark.revision) {
+        return activity;
+      }
+
+      // Another request may have counted while this one read the mark.
+      const latest = await this.activityCache.tryCache(key, () =>
+        this.countActivity(experimentId, activity),
+      );
+      const isCountedMeanwhile =
+        latest !== null && Date.now() - latest.attemptedAt < RECOUNT_FLOOR_MS;
+      if (isCountedMeanwhile) {
+        return latest.activity;
       }
     }
 
-    // A failed count, which the load reports, leaves the last figures standing too.
-    const counted = await this.activityCache.refresh(key, () =>
-      this.loadExperimentActivity(experimentId),
+    const recounted = await this.activityCache.refresh(key, () =>
+      this.countActivity(experimentId, activity),
     );
-    return counted ?? held;
+    return recounted.activity;
+  }
+
+  /** A failed count keeps the figures counted before, and still starts the floor. */
+  private async countActivity(
+    experimentId: string,
+    previous: ExperimentActivity | null,
+  ): Promise<HeldActivity> {
+    const counted = await this.loadExperimentActivity(experimentId);
+    return { activity: counted ?? previous, attemptedAt: Date.now() };
   }
 
   private async loadExperimentActivity(experimentId: string): Promise<ExperimentActivity | null> {

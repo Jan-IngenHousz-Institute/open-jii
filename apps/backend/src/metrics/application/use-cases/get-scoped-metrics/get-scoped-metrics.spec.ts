@@ -500,11 +500,15 @@ describe("GetScopedMetricsUseCase", () => {
       expect(result.value.scoped?.measurements30d).toBe(12);
     });
 
-    it("degrades to empty slots, uncached, while the store cannot count", async () => {
+    it("degrades to empty slots while the store cannot count, and counts again half a minute on", async () => {
       count.mockResolvedValue(failure(AppError.internal("store down")));
 
       const first = await useCase.execute("experiment", user, undefined, orgExperimentId);
       const second = await useCase.execute("experiment", user, undefined, orgExperimentId);
+      expect(count).toHaveBeenCalledTimes(1);
+      count.mockResolvedValue(countOf(orgExperimentId));
+      after(30_000);
+      const recovered = await useCase.execute("experiment", user, undefined, orgExperimentId);
 
       assertSuccess(first);
       expect(first.value).toEqual({
@@ -514,7 +518,27 @@ describe("GetScopedMetricsUseCase", () => {
         computedAt: null,
       });
       assertSuccess(second);
+      expect(second.value.scoped).toBeNull();
+      assertSuccess(recovered);
+      expect(recovered.value.scoped?.measurements30d).toBe(12);
+    });
+
+    it("starts no count within half a minute of one that failed, however many ask", async () => {
+      await useCase.execute("experiment", user, undefined, orgExperimentId);
+      markRead.mockResolvedValue(success(moved));
+      count.mockResolvedValue(failure(AppError.internal("store down")));
+      after(30_000);
+
+      for (let ask = 0; ask < 20; ask++) {
+        const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+        assertSuccess(result);
+        expect(result.value.scoped?.measurements30d).toBe(12);
+      }
       expect(count).toHaveBeenCalledTimes(2);
+
+      after(30_000);
+      await useCase.execute("experiment", user, undefined, orgExperimentId);
+      expect(count).toHaveBeenCalledTimes(3);
     });
 
     it("keeps the experiment's figures when only the platform's hourly ones are missing", async () => {
