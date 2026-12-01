@@ -289,7 +289,7 @@ describe("transformHeatmapData", () => {
         colorbar: {
           tickmode: "array",
           tickvals: [0, 1, 2, 3],
-          ticktext: ["< -5", "-5 ≤ z < 2.5", "2.5 ≤ z < 20", "≥ 20"],
+          ticktext: ["< -5", "≥ -5, < 2.5", "≥ 2.5, < 20", "≥ 20"],
         },
         customdata: [
           [-10, 2.5],

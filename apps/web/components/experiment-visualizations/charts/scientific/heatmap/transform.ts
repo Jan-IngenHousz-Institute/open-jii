@@ -203,5 +203,5 @@ function discreteColorEncoding(
 function bandLabel(index: number, cuts: number[], format: (cut: number) => string): string {
   if (index === 0) return `< ${format(cuts[0])}`;
   if (index === cuts.length) return `≥ ${format(cuts[index - 1])}`;
-  return `${format(cuts[index - 1])} ≤ z < ${format(cuts[index])}`;
+  return `≥ ${format(cuts[index - 1])}, < ${format(cuts[index])}`;
 }
