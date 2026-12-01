@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { createHash } from "crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import type {
   ExperimentAsOfJoin,
@@ -53,10 +54,12 @@ import { VariantSchema } from "../databricks/services/query-builder/schema/varia
 import type { SchemaData } from "../databricks/services/sql/sql.types";
 import { CellValues } from "./services/client/cell-values";
 import { ServingStoreClientService } from "./services/client/client.service";
+import type { StoreResult } from "./services/client/client.service";
 import { StoreAggregation } from "./services/query-builder/store-aggregation";
 import { StoreQueryBuilder } from "./services/query-builder/store-query-builder";
 import type { StoreAsOfSecondary } from "./services/query-builder/store-query-builder";
 import { StoreTables } from "./services/query-builder/store-tables";
+import type { StoreColumn } from "./services/query-builder/store-tables";
 
 /** The setting the reader's row policy on each table reads (infrastructure/modules/serving-store). */
 export const EXPERIMENT_SETTING = "SQL_experiment";
@@ -81,12 +84,11 @@ export class ServingStoreAdapter
 
   // Every device page asks, and the answer changes once, when the events reload lands.
   private static readonly DEVICE_EVENTS_CHECK_TTL_MS = 60_000;
-  // A hanging store makes a check wait out the client's timeout. A failed check answers for this
-  // long without asking, so the wait is paid once per task, not per request.
-  private static readonly DEVICE_EVENTS_PAUSE_MS = 10_000;
-  private deviceEventsCheck: { result: Result<boolean>; expiresAt: number } | null = null;
-  // A page load asks for several reads at once; they share one check.
-  private pendingDeviceEventsCheck: Promise<Result<boolean>> | null = null;
+  private deviceEventsLoaded: { value: boolean; check: number; expiresAt: number } | null = null;
+  // Numbers each check as it starts, since two can start in the same millisecond.
+  private deviceEventsChecksStarted = 0;
+  // The signal of the device page request whose reads run inside `readUntil`.
+  private static readonly deviceRequest = new AsyncLocalStorage<AbortSignal>();
 
   constructor(private readonly client: ServingStoreClientService) {}
 
@@ -94,39 +96,48 @@ export class ServingStoreAdapter
     return this.client.isConfigured();
   }
 
-  hasDeviceEventsLoaded(): Promise<Result<boolean>> {
-    const cached = this.deviceEventsCheck;
-    if (cached !== null && cached.expiresAt > Date.now()) {
-      return Promise.resolve(cached.result);
-    }
-
-    this.pendingDeviceEventsCheck ??= this.checkDeviceEventsLoaded().finally(() => {
-      this.pendingDeviceEventsCheck = null;
-    });
-    return this.pendingDeviceEventsCheck;
+  isStoreFailure(error: AppError): boolean {
+    return this.client.isStoreFailure(error);
   }
 
-  private async checkDeviceEventsLoaded(): Promise<Result<boolean>> {
-    const read = await this.client.query("SELECT reloaded FROM device_events_reloaded");
+  async hasDeviceEventsLoaded(): Promise<Result<boolean>> {
+    const cached = this.deviceEventsLoaded;
+    if (cached !== null && cached.expiresAt > Date.now()) {
+      return success(cached.value);
+    }
+
+    this.deviceEventsChecksStarted += 1;
+    const check = this.deviceEventsChecksStarted;
+    const read = await this.deviceQuery("SELECT reloaded FROM device_events_reloaded");
     if (read.isFailure()) {
       this.logger.warn({
         msg: "Device events check failed; device pages read from the warehouse",
         operation: "hasDeviceEventsLoaded",
         errorCode: read.error.code,
       });
-      this.deviceEventsCheck = {
-        result: read,
-        expiresAt: Date.now() + ServingStoreAdapter.DEVICE_EVENTS_PAUSE_MS,
-      };
       return read;
     }
 
-    const result = success(read.value.rows.length > 0);
-    this.deviceEventsCheck = {
-      result,
-      expiresAt: Date.now() + ServingStoreAdapter.DEVICE_EVENTS_CHECK_TTL_MS,
-    };
-    return result;
+    const loaded = read.value.rows.length > 0;
+    // Checks across a reload can finish out of order, and the one started last saw the store last.
+    const isLatestStarted =
+      this.deviceEventsLoaded === null || check > this.deviceEventsLoaded.check;
+    if (isLatestStarted) {
+      this.deviceEventsLoaded = {
+        value: loaded,
+        check,
+        expiresAt: Date.now() + ServingStoreAdapter.DEVICE_EVENTS_CHECK_TTL_MS,
+      };
+    }
+    return success(loaded);
+  }
+
+  readUntil<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T> {
+    return ServingStoreAdapter.deviceRequest.run(signal, read);
+  }
+
+  private deviceQuery(sql: string): Promise<Result<StoreResult>> {
+    return this.client.query(sql, {}, ServingStoreAdapter.deviceRequest.getStore());
   }
 
   holdsTable(tableName: string): boolean {
@@ -198,13 +209,17 @@ export class ServingStoreAdapter
         const macroSchema = type === "macro" ? schemaOf("macro_output") : null;
         const questionsSchema = type === "upload" ? null : schemaOf("questions_data");
         const uploadSchema = type === "upload" ? schemaOf("uploaded_data") : null;
+        const columns = StoreTables.of(type, name)?.columns ?? [];
         return {
           identifier: name,
           tableType: type,
           displayName: typeof displayName === "string" ? displayName : null,
           rowCount: Number(rowCount),
           latestRowAt: CellValues.text(latestRowAt, "TIMESTAMP"),
-          schemaRevision: this.schemaRevision([macroSchema, questionsSchema, null, uploadSchema]),
+          schemaRevision: this.schemaRevision(
+            [macroSchema, questionsSchema, null, uploadSchema],
+            columns,
+          ),
           contentRevision: typeof revision === "string" ? revision : null,
           macroSchema,
           questionsSchema,
@@ -557,7 +572,7 @@ export class ServingStoreAdapter
   ): Promise<Result<{ lastDataAt: string | null }>> {
     const device = this.deviceArgument(thingName);
     const experiments = `experiments = ${this.experimentList(experimentIds)}`;
-    const result = await this.client.query(
+    const result = await this.deviceQuery(
       `SELECT last_data_at FROM device_last_activity(${device}, ${experiments})`,
     );
     if (result.isFailure()) {
@@ -572,7 +587,7 @@ export class ServingStoreAdapter
     thingName: string,
     window?: DeviceWindow,
   ): Promise<Result<string[]>> {
-    const result = await this.client.query(
+    const result = await this.deviceQuery(
       [
         "SELECT experiment_id",
         `FROM device_experiment_ids(${this.deviceWindowArguments(thingName, window ?? WHOLE_HISTORY)})`,
@@ -592,7 +607,7 @@ export class ServingStoreAdapter
     to: string,
     limit: number,
   ): Promise<Result<DeviceLifecycleEventRow[]>> {
-    const result = await this.client.query(
+    const result = await this.deviceQuery(
       [
         "SELECT event_type, event_timestamp, disconnect_reason, session_identifier",
         `FROM device_lifecycle_events(${this.deviceArgument(thingName)})`,
@@ -622,7 +637,7 @@ export class ServingStoreAdapter
     to: string,
     bucket: "hour" | "day",
   ): Promise<Result<DeviceThroughputRow[]>> {
-    const result = await this.client.query(
+    const result = await this.deviceQuery(
       [
         `SELECT ${this.timeBucket(bucket)} AS bucket_start, experiment_id, count()`,
         `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
@@ -652,7 +667,7 @@ export class ServingStoreAdapter
     to: string,
     bucket: "hour" | "day",
   ): Promise<Result<DeviceBatteryRow[]>> {
-    const result = await this.client.query(
+    const result = await this.deviceQuery(
       [
         `SELECT ${this.timeBucket(bucket)} AS bucket_start, avg(device_battery)`,
         `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
@@ -680,7 +695,7 @@ export class ServingStoreAdapter
     from: string,
     to: string,
   ): Promise<Result<DevicePayloadBreakdownRow[]>> {
-    const result = await this.client.query(
+    const result = await this.deviceQuery(
       [
         "SELECT device_version, protocol_id, workbook_version_id, workbook_run_id, count(),",
         "  count(latitude), count(device_battery)",
@@ -715,7 +730,7 @@ export class ServingStoreAdapter
     from: string,
     to: string,
   ): Promise<Result<DeviceMacroRow[]>> {
-    const result = await this.client.query(
+    const result = await this.deviceQuery(
       [
         "SELECT tupleElement(macro, 'id') AS macro_id, count()",
         `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
@@ -744,7 +759,7 @@ export class ServingStoreAdapter
     to: string,
     bucket: "hour" | "day",
   ): Promise<Result<DeviceFirmwareVersionRow[]>> {
-    const result = await this.client.query(
+    const result = await this.deviceQuery(
       [
         "SELECT device_version, min(timestamp) AS first_seen, max(timestamp), count()",
         `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
@@ -776,7 +791,7 @@ export class ServingStoreAdapter
     limit: number,
   ): Promise<Result<DeviceMeasurementRow[]>> {
     const builder = new StoreQueryBuilder();
-    const result = await this.client.query(
+    const result = await this.deviceQuery(
       [
         "SELECT timestamp, experiment_id, protocol_id, workbook_version_id, device_version,",
         "  device_battery, latitude, longitude, data",
@@ -1097,11 +1112,12 @@ export class ServingStoreAdapter
   }
 
   /**
-   * Gold's listing fingerprints the macro, questions, custom metadata and upload schemas the same
-   * way, so the two revisions agree.
+   * The macro, questions, custom metadata and upload schemas, as gold's listing fingerprints them,
+   * and the columns the store reads for the table, which a deploy changes with no schema moving.
    */
-  private schemaRevision(schemas: (string | null)[]): string {
-    const joined = schemas.map((schema) => schema ?? "").join("|");
+  private schemaRevision(schemas: (string | null)[], columns: StoreColumn[]): string {
+    const named = columns.map(({ name, type }) => `${name} ${type}`).join(", ");
+    const joined = [...schemas.map((schema) => schema ?? ""), named].join("|");
     return createHash("md5").update(joined).digest("hex");
   }
 
