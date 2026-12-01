@@ -229,6 +229,68 @@ describe("identifyDevice", () => {
     expect(transport.sent).not.toContain(INFO);
   });
 
+  it("drains a port-open boot and identifies the Ambit once its console is up", async () => {
+    // Bench timing (fw 1.4.0): ROM banner, BOOT after Serial.begin + 250 ms, hello answered ~0.9 s after reset.
+    vi.useFakeTimers();
+    const readyHello = "NEW AD89 Ready FW:1.4.0-rc.1\r\n";
+    const bootedAt = Date.now();
+    const transport = createMockTransport((payload, reply) => {
+      if (payload.startsWith("hello") && Date.now() - bootedAt >= 900) reply(readyHello);
+    });
+
+    const promise = identifyDevice(transport, { probeTimeoutMs: 2000 });
+    transport.simulateData("ESP-ROM:esp32c3-api1-20210207\r\nBuild:Feb  7 2021\r\n");
+    setTimeout(
+      () => transport.simulateData("rst:0x1 (POWERON),boot:0xc (SPI_FAST_FLASH_BOOT)\r\n"),
+      20,
+    );
+    setTimeout(() => transport.simulateData("entry 0x403ce000\r\n"), 40);
+    setTimeout(() => transport.simulateData("BOOT\r\n312045\r\n"), 300);
+    await vi.advanceTimersByTimeAsync(5000);
+    const identified = await promise;
+
+    expect(identified.family).toBe("ambit");
+    expect(identified.connector).toBeInstanceOf(AmbitDriver);
+    expect(identified.info.firmwareVersion).toBe("1.4.0");
+    expect(identified.info.raw.helloReply).toBe("NEW AD89 Ready FW:1.4.0-rc.1");
+    expect(transport.sent.filter((payload) => payload === HELLO)).toHaveLength(2);
+    expect(transport.sent).not.toContain(INFO);
+  });
+
+  it("does not let a buffered boot log's 'ready' classify an INFO-only device as an Ambit", async () => {
+    vi.useFakeTimers();
+    const transport = createMockTransport(infoReply(GENERIC_INFO));
+
+    const promise = identifyDevice(transport, { probeTimeoutMs: 30 });
+    transport.simulateData("I (812) app: sensors ready\r\n");
+    await vi.advanceTimersByTimeAsync(10_000);
+    const identified = await promise;
+
+    expect(identified.family).toBe("generic");
+    expect(identified.connector).toBeInstanceOf(GenericDeviceDriver);
+  });
+
+  it("probes within the settle cap when a device never stops logging", async () => {
+    vi.useFakeTimers();
+    const start = Date.now();
+    let firstHelloAt: number | undefined;
+    const chatter = setInterval(() => transport.simulateData("I (1) tick\r\n"), 50);
+    const transport = createMockTransport((payload, reply) => {
+      if (payload === "device_info\r\n") reply(MULTISPEQ_DEVICE_INFO);
+      if (payload !== HELLO) return;
+      firstHelloAt ??= Date.now() - start;
+      clearInterval(chatter);
+      reply("MultispeQ Ready\n");
+    });
+
+    const promise = identifyDevice(transport, { probeTimeoutMs: 100 });
+    await vi.advanceTimersByTimeAsync(3000);
+    const identified = await promise;
+
+    expect(identified.family).toBe("multispeq");
+    expect(firstHelloAt).toBeLessThanOrEqual(1000);
+  });
+
   it("classifies a JSON hello by its device key case-insensitively, capturing name and version", async () => {
     const jsonHello = '{"device":"Ambit","version":"2.0","name":"Greenhouse A"}\nAmbit Ready\n';
     const transport = createMockTransport((payload, reply) => {
@@ -295,7 +357,8 @@ describe("identifyDevice", () => {
     const transport = createMockTransport();
 
     const promise = identifyDevice(transport);
-    // Default budgets: hello (2000), hello retry (2000), INFO (2000).
+    // Default budgets: settle (150), hello (2000), hello retry (2000), INFO (2000).
+    await vi.advanceTimersByTimeAsync(150);
     for (let i = 0; i < 3; i++) await vi.advanceTimersByTimeAsync(2000);
 
     const identified = await promise;
