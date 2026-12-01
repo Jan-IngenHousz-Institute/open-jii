@@ -3356,6 +3356,7 @@ describe("ServingStoreAdapter against a store", () => {
   describe("a chart's rows read from the table", () => {
     const CHARTED = "chart-rows";
     const BLANKED = "chart-rows-blank";
+    const WINDOWED = "chart-window";
     // Its own month, so its parts hold no other test's rows.
     const at = (second: number) => `2025-03-10 10:00:0${second}.000000`;
     const processedAt = (time: string) => `2025-03-10 ${time}.000000`;
@@ -3489,7 +3490,7 @@ describe("ServingStoreAdapter against a store", () => {
     afterAll(async () => {
       await admin.command({ query: "SYSTEM START MERGES store.measurements" });
       await admin.command({
-        query: `DELETE FROM measurements WHERE experiment_id IN ('${CHARTED}', 'chart-rows-other', '${BLANKED}')`,
+        query: `DELETE FROM measurements WHERE experiment_id IN ('${CHARTED}', 'chart-rows-other', '${BLANKED}', '${WINDOWED}')`,
       });
     });
 
@@ -3677,33 +3678,313 @@ describe("ServingStoreAdapter against a store", () => {
       },
     );
 
-    it("skips the granules a window of processed times cannot meet, on both tables that hold them", async () => {
-      const window = read({
-        filters: [
-          {
-            column: "processed_timestamp",
-            operator: "between",
-            value: [processedAt("11:00:05"), processedAt("11:00:06")],
-          },
-        ],
-        isChartRead: true,
+    describe("of a macro and of an upload table", () => {
+      const TABLES = "chart-tables";
+      // Its own month, so its parts hold no other test's rows.
+      const tableAt = (second: number) => `2025-05-10 10:00:0${second}.000000`;
+      const result = {
+        experiment_id: TABLES,
+        macro_id: "m1",
+        macro_filename: "a.js",
+        device_id: "d1",
+        questions_data: {},
+        annotations: [],
+        _commit_version: 1,
+        _commit_timestamp: "2025-05-10 13:00:00",
+      };
+      const RESULTS = [
+        { ...result, id: 1, raw_id: 1, timestamp: tableAt(0), latitude: 1 },
+        { ...result, id: 2, raw_id: 2, timestamp: tableAt(1), latitude: 2 },
+        // Another client's capture at the same time under the same id.
+        { ...result, id: 2, raw_id: 2, timestamp: tableAt(1), device_id: "d2", latitude: 3 },
+        { ...result, id: 4, raw_id: 4, timestamp: tableAt(2), device_id: null, latitude: 4 },
+        { ...result, id: 5, raw_id: 5, timestamp: tableAt(3), device_id: "", latitude: 5 },
+        { ...result, id: 6, raw_id: 1, timestamp: tableAt(0), macro_id: "m2", latitude: 6 },
+      ];
+      // Stored again in a second part: a newer value, and no device spelled the other way.
+      const RESULTS_AGAIN = [
+        { ...result, id: 2, raw_id: 2, timestamp: tableAt(1), latitude: 20, _commit_version: 2 },
+        {
+          ...result,
+          id: 4,
+          raw_id: 4,
+          timestamp: tableAt(2),
+          device_id: "",
+          latitude: 4,
+          _commit_version: 2,
+        },
+        {
+          ...result,
+          id: 5,
+          raw_id: 5,
+          timestamp: tableAt(3),
+          device_id: null,
+          latitude: 5,
+          _commit_version: 2,
+        },
+      ];
+      const uploaded = {
+        experiment_id: TABLES,
+        upload_table_id: "t1",
+        _commit_version: 1,
+        _commit_timestamp: "2025-05-10 13:00:00",
+      };
+      const UPLOADED = [
+        { ...uploaded, id: 1, uploaded_at: tableAt(0), upload_id: "u1" },
+        { ...uploaded, id: 2, uploaded_at: tableAt(0), upload_id: "u1" },
+        // A later upload's rows under the same ids.
+        { ...uploaded, id: 1, uploaded_at: tableAt(1), upload_id: "u2" },
+        { ...uploaded, id: 2, uploaded_at: tableAt(1), upload_id: "u2" },
+        { ...uploaded, id: 1, uploaded_at: tableAt(0), upload_table_id: "t2", upload_id: "u3" },
+      ];
+      const UPLOADED_AGAIN = [
+        { ...uploaded, id: 2, uploaded_at: tableAt(0), upload_id: "u9", _commit_version: 2 },
+      ];
+
+      const ofMacro = (params: Partial<StoreQueryParams>): StoreQueryParams => ({
+        tableName: "m1",
+        tableType: "macro",
+        experimentId: TABLES,
+        columns: ["id", "device_id", "latitude"],
+        ...params,
       });
-      const indexes = await admin.query({
-        query:
-          "SELECT table, type_full, expr FROM system.data_skipping_indices WHERE database = 'store' AND name = 'processed_times' ORDER BY table",
-        format: "JSONEachRow",
-      });
-      const plan = await admin.query({
-        query: `EXPLAIN indexes = 1 ${sqlOf(window)}`,
-        format: "JSONEachRow",
+      const ofUpload = (params: Partial<StoreQueryParams>): StoreQueryParams => ({
+        tableName: "t1",
+        tableType: "upload",
+        experimentId: TABLES,
+        columns: ["id", "upload_id"],
+        ...params,
       });
 
-      expect(await indexes.json()).toEqual([
-        { table: "macro_results", type_full: "minmax", expr: "processed_timestamp" },
-        { table: "measurements", type_full: "minmax", expr: "processed_timestamp" },
-      ]);
-      const steps = (await plan.json<{ explain: string }>()).map(({ explain }) => explain.trim());
-      expect(steps).toContain("Name: processed_times");
+      beforeAll(async () => {
+        await admin.command({ query: "SYSTEM STOP MERGES store.macro_results" });
+        await admin.command({ query: "SYSTEM STOP MERGES store.uploads" });
+        await admin.insert({ table: "macro_results", values: RESULTS, format: "JSONEachRow" });
+        await admin.insert({
+          table: "macro_results",
+          values: RESULTS_AGAIN,
+          format: "JSONEachRow",
+        });
+        await admin.insert({ table: "uploads", values: UPLOADED, format: "JSONEachRow" });
+        await admin.insert({ table: "uploads", values: UPLOADED_AGAIN, format: "JSONEachRow" });
+      });
+
+      afterAll(async () => {
+        await admin.command({ query: "SYSTEM START MERGES store.macro_results" });
+        await admin.command({ query: "SYSTEM START MERGES store.uploads" });
+        await admin.command({
+          query: `DELETE FROM macro_results WHERE experiment_id = '${TABLES}'`,
+        });
+        await admin.command({ query: `DELETE FROM uploads WHERE experiment_id = '${TABLES}'` });
+      });
+
+      it("holds the rows stored twice as copies the store has not merged", async () => {
+        const parts = await admin.query({
+          query: `SELECT 'macro_results' AS held, uniqExact(_part) AS parts FROM macro_results WHERE experiment_id = '${TABLES}' UNION ALL SELECT 'uploads' AS held, uniqExact(_part) AS parts FROM uploads WHERE experiment_id = '${TABLES}'`,
+          format: "JSONEachRow",
+        });
+
+        expect(await parts.json()).toEqual(
+          expect.arrayContaining([
+            { held: "macro_results", parts: 2 },
+            { held: "uploads", parts: 2 },
+          ]),
+        );
+      });
+
+      it.each<[string, StoreQueryParams, string[]]>([
+        [
+          "a macro's devices by a value a newer copy changed, cut at the limit",
+          ofMacro({
+            filters: [{ column: "device_id", operator: "in", value: ["d1", "d2"] }],
+            ordering: { column: "latitude", direction: "DESC", rowId: "id" },
+            limit: 2,
+          }),
+          ["2@d1", "2@d2"],
+        ],
+        [
+          "an upload table's rows by id, by a value a newer copy changed",
+          ofUpload({
+            filters: [{ column: "id", operator: "in", value: [1, 2] }],
+            ordering: { column: "upload_id", direction: "DESC", rowId: "id" },
+            limit: 3,
+          }),
+          ["2@u9", "1@u2", "2@u2"],
+        ],
+      ])(
+        "returns the rows, order and cut of the keys-first statement for %s",
+        async (_, params, ids) => {
+          const chart = { ...params, isChartRead: true };
+
+          expect(sqlOf(chart)).not.toContain("IN (SELECT");
+          const oneStatement = await rowsOf(chart);
+          const keysFirst = await rowsOf(params);
+          expect(idsOf(oneStatement.rows)).toEqual(ids);
+          expect(oneStatement.rows).toEqual(keysFirst.rows);
+          expect(oneStatement.truncated).toBe(keysFirst.truncated);
+        },
+      );
+
+      it.each<[string, StoreQueryParams, string[]]>([
+        [
+          "a macro's raw ids by capture time",
+          ofMacro({
+            filters: [{ column: "raw_id", operator: "in", value: [1, 2] }],
+            ordering: { column: "timestamp", rowId: "id" },
+            limit: 3,
+          }),
+          ["1@d1", "2@d1", "2@d2"],
+        ],
+        [
+          "an upload table's range of upload times by id",
+          ofUpload({
+            filters: [
+              { column: "uploaded_at", operator: "between", value: [tableAt(0), tableAt(1)] },
+            ],
+            ordering: { column: "id", rowId: "id" },
+            limit: 3,
+          }),
+          ["1@u1", "1@u2", "2@u9"],
+        ],
+      ])(
+        "returns the keys-first statement's rows for %s, tied rows by key",
+        async (_, params, ids) => {
+          const chart = { ...params, isChartRead: true };
+          const sorted = (rows: (string | null)[][]) =>
+            rows.map((row) => JSON.stringify(row)).sort();
+
+          expect(sqlOf(chart)).not.toContain("IN (SELECT");
+          const oneStatement = await rowsOf(chart);
+          const keysFirst = await rowsOf(params);
+          expect(idsOf(oneStatement.rows)).toEqual(ids);
+          expect(sorted(oneStatement.rows)).toEqual(sorted(keysFirst.rows));
+        },
+      );
+
+      it.each<[string, StoreQueryParams, string, string[]]>([
+        [
+          "a macro filtered again by itself",
+          ofMacro({
+            filters: [{ column: "macro_id", operator: "equals", value: "m1" }],
+            ordering: { column: "latitude", direction: "DESC", rowId: "id" },
+            limit: 3,
+          }),
+          "IN (SELECT ifNull(macro_id, '')",
+          ["2@d1", "5@null", "4@"],
+        ],
+        [
+          "an upload table filtered again by itself",
+          ofUpload({
+            filters: [{ column: "upload_table_id", operator: "equals", value: "t1" }],
+            ordering: { column: "upload_id", direction: "DESC", rowId: "id" },
+            limit: 2,
+          }),
+          "IN (SELECT ifNull(upload_table_id, '')",
+          ["2@u9", "1@u2"],
+        ],
+      ])("finds the keys first for %s, as the page does", async (_, params, keysFirst, ids) => {
+        const chart = { ...params, isChartRead: true };
+
+        expect(sqlOf(chart)).toContain(keysFirst);
+        const fromTable = await rowsOf(chart);
+        const fromView = await rowsOf(params);
+        expect(idsOf(fromTable.rows)).toEqual(ids);
+        expect(fromTable.rows).toEqual(fromView.rows);
+        expect(fromTable.truncated).toBe(fromView.truncated);
+      });
+
+      it("returns a macro's newest copies for no device, where copies differ between null and ''", async () => {
+        const params = ofMacro({
+          filters: [{ column: "device_id", operator: "equals", value: "" }],
+        });
+        const chart = { ...params, isChartRead: true };
+
+        expect(sqlOf(chart)).not.toMatch(/PREWHERE[^\n]*device_id/);
+        expect(idsOf((await rowsOf(chart)).rows)).toEqual(["4@"]);
+        expect(idsOf((await rowsOf(params)).rows)).toEqual(["4@"]);
+      });
+    });
+
+    describe("of a window of processed times", () => {
+      const dayAt = (time: string) => `2025-04-10 ${time}.000000`;
+      const captured = (second: number, processed: string, version = 1) => ({
+        experiment_id: WINDOWED,
+        id: second,
+        device_id: "d1",
+        timestamp: dayAt(`10:00:0${second}`),
+        processed_timestamp: dayAt(processed),
+        questions_data: {},
+        annotations: [],
+        _commit_version: version,
+        _commit_timestamp: "2025-04-10 13:00:00",
+      });
+      // Each inserted as a part of one granule.
+      const PARTS = [
+        [captured(0, "11:00:00"), captured(1, "11:00:00"), captured(2, "11:00:00")],
+        // Captured and processed after the window's part, so no key of it reaches this one.
+        [captured(7, "13:00:00"), captured(8, "13:00:00")],
+        // A newer copy of capture 1, processed after the window.
+        [captured(1, "12:00:00", 2)],
+      ];
+      const window: FilterCondition = {
+        column: "processed_timestamp",
+        operator: "between",
+        value: [dayAt("11:00:00"), dayAt("11:59:59")],
+      };
+      // A month no other test writes, so the plan counts only these parts.
+      const capturedThatDay: FilterCondition = {
+        column: "timestamp",
+        operator: "between",
+        value: [dayAt("00:00:00"), dayAt("23:59:59")],
+      };
+
+      beforeAll(async () => {
+        await admin.command({ query: "SYSTEM STOP MERGES store.macro_results" });
+        for (const part of PARTS) {
+          await admin.insert({ table: "measurements", values: part, format: "JSONEachRow" });
+          const results = part.map((row) => ({ ...row, raw_id: row.id, macro_id: "m1" }));
+          await admin.insert({ table: "macro_results", values: results, format: "JSONEachRow" });
+        }
+      });
+
+      afterAll(async () => {
+        await admin.command({ query: "SYSTEM START MERGES store.macro_results" });
+        await admin.command({
+          query: `DELETE FROM macro_results WHERE experiment_id = '${WINDOWED}'`,
+        });
+      });
+
+      // The index keeps the window's part; FINAL reads the part holding capture 1's newer copy too,
+      // since its key meets that part's, and the later part not at all.
+      it.each<[string, Pick<StoreQueryParams, "tableName" | "tableType">]>([
+        ["measurements", { tableName: "raw_data", tableType: "static" }],
+        ["macro_results", { tableName: "m1", tableType: "macro" }],
+      ])(
+        "reads from %s only the granules the window can meet, without a replaced copy",
+        async (_, table) => {
+          const params: StoreQueryParams = {
+            ...table,
+            experimentId: WINDOWED,
+            columns: ["id"],
+            filters: [capturedThatDay, window],
+            isChartRead: true,
+          };
+          const plan = await admin.query({
+            query: `EXPLAIN indexes = 1 ${sqlOf(params)}`,
+            format: "JSONEachRow",
+          });
+          const steps = (await plan.json<{ explain: string }>()).map(({ explain }) =>
+            explain.trim(),
+          );
+          const granulesAfter = (step: string) =>
+            steps.slice(steps.indexOf(step)).find((line) => line.startsWith("Granules:"));
+
+          expect(granulesAfter("PrimaryKey")).toBe("Granules: 3/3");
+          expect(granulesAfter("PrimaryKeyExpand")).toBe("Granules: 2/1");
+          const { rows } = await rowsOf(params);
+          expect(rows.map(([id]) => id).sort()).toEqual(["0", "2"]);
+        },
+      );
     });
   });
 
