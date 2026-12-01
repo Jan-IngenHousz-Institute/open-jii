@@ -5,6 +5,13 @@ import { useForm } from "react-hook-form";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  MAX_CHART_FILTERS,
+  MAX_READ_FILTERS,
+  zExperimentDataReadBody,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { lineChartType } from "../charts/basic/line";
 import type { ChartFormValues } from "../charts/chart-config";
@@ -164,6 +171,67 @@ describe("WorkspaceCanvas", () => {
 
     expect(await screen.findByText("charts.truncated")).toBeInTheDocument();
   });
+});
+
+describe("WorkspaceCanvas filters past a read's limits", () => {
+  const equalsFilters = (count: number): ExperimentDataFilter[] =>
+    Array.from({ length: count }, (_, index) => ({
+      column: `column_${index}`,
+      operator: "equals",
+      value: index,
+    }));
+  const longList: ExperimentDataFilter = {
+    column: "device_id",
+    operator: "in",
+    value: Array.from({ length: DISTINCT_VALUES_MAX_LIMIT + 1 }, (_, index) => `SN-${index}`),
+  };
+
+  it.each([
+    { saved: "51 filters", filters: equalsFilters(MAX_CHART_FILTERS + 1), sent: MAX_CHART_FILTERS },
+    { saved: "101 filters", filters: equalsFilters(MAX_READ_FILTERS + 1), sent: MAX_CHART_FILTERS },
+    { saved: "a 1,001-value list", filters: [longList, ...equalsFilters(1)], sent: 1 },
+  ])(
+    "previews $saved with the read a viewer sends, names what it leaves out, and keeps the draft",
+    async ({ filters, sent }) => {
+      const spy = server.mount(contract.experiments.queryExperimentData, {
+        body: [
+          createExperimentDataTable({
+            data: { columns: [], rows: [{ time: 1, temp: 21 }], totalRows: 1, truncated: false },
+          }),
+        ],
+      });
+      let watched: ExperimentDataFilter[] | undefined;
+      function FilterHarness() {
+        const form = useForm<ChartFormValues>({
+          defaultValues: defaults({
+            dataConfig: {
+              tableName: "readings",
+              dataSources: [
+                { tableName: "readings", columnName: "time", role: "x" },
+                { tableName: "readings", columnName: "temp", role: "y" },
+              ],
+              filters,
+            },
+          }),
+        });
+        watched = form.watch("dataConfig.filters");
+        return (
+          <WorkspaceCanvas control={form.control} experimentId="exp-1" visualizationId="viz-1" />
+        );
+      }
+
+      render(<FilterHarness />);
+
+      expect(await screen.findByText("widget.filtersSkipped")).toBeInTheDocument();
+      expect(spy.calls.length).toBeGreaterThan(0);
+      for (const call of spy.calls) {
+        const read = zExperimentDataReadBody.safeParse(call.body);
+        expect(read.success).toBe(true);
+        expect(read.data?.filters).toHaveLength(sent);
+      }
+      expect(watched).toEqual(filters);
+    },
+  );
 });
 
 describe("ordered calculation preview validation", () => {

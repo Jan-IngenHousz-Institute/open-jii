@@ -14,6 +14,7 @@ import { Card } from "@repo/ui/components/card";
 
 import { useExperimentVisualizationData } from "../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
 import "../../../styles/plotly-chart.css";
+import { useReadFilters } from "../../experiment-dashboards/dashboard-filters-context";
 import type { ChartFormValues } from "../charts/chart-config";
 import { getChartTypeDef } from "../charts/chart-registry";
 import { sanitizeDataConfigForSave } from "../charts/data/aggregation";
@@ -64,7 +65,8 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
     dataConfigReady && joinReady && Boolean(def) && Boolean(tableName) && hasAnyColumn;
 
   const aggregation = dataConfig.aggregation;
-  const filters = dataConfig.filters;
+  // The filters a viewer of the saved chart reads; the frame names any it leaves out.
+  const { filters } = useReadFilters(tableName, dataConfig.filters);
   // Keep color/facet columns through aggregation so renderer can split traces.
   const colorColumn = dataSourcesByRole(configuredSources, "color")[0]?.source.columnName;
   const facetColumn = dataSourcesByRole(configuredSources, "facet")[0]?.source.columnName;
