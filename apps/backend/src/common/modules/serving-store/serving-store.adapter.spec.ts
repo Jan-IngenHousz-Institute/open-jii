@@ -1843,6 +1843,23 @@ describe("ServingStoreAdapter against a store", () => {
       expect(await ids([{ column: "plot", operator: "equals", value: "007" }])).toHaveLength(8);
     });
 
+    it("keeps nulls and unlisted numbers when a not-in list contains uncastable text", async () => {
+      const { rows } = await rowsOf({
+        ...read,
+        columns: ["id", "height"],
+        filters: [{ column: "height", operator: "not_in", value: [10, "bad"] }],
+        ordering: { column: "id" },
+      });
+
+      expect(rows).toEqual([
+        ["200", "20.0"],
+        ["202", null],
+        ["203", null],
+        ["206", "1000.0"],
+        ["207", "51.986383"],
+      ]);
+    });
+
     it("reads an answer of no finite number as Spark does, not as no value", async () => {
       const unbounded: [string, string][] = [
         ["NaN", "NaN"],

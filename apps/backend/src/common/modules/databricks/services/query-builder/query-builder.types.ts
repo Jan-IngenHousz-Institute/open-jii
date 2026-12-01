@@ -7,7 +7,8 @@ export type FilterOperator =
   | "less_than_or_equal"
   | "between"
   | "contains"
-  | "in";
+  | "in"
+  | "not_in";
 
 export type FilterValue = string | number | boolean | (string | number)[];
 

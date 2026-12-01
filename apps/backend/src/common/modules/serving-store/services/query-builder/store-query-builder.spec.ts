@@ -185,6 +185,27 @@ describe("StoreQueryBuilder", () => {
     expect(sql).toContain("toString(protocol_id) LIKE '%50%%'");
   });
 
+  it("excludes listed values and keeps nulls without bypassing the table scope", () => {
+    const sql = new StoreQueryBuilder()
+      .read(UPLOADS_TABLE, "e1", "t1")
+      .parseVariant("uploaded_data", "OBJECT<treatment: STRING, dose: BIGINT>", "upload")
+      .select(["id"])
+      .filter({ column: "treatment", operator: "not_in", value: ["Recovery", "O'Brien"] })
+      .filter({ column: "dose", operator: "not_in", value: [2, "bad"] })
+      .build();
+
+    const dose = "accurateCastOrNull(uploaded_data.`dose`, 'Int64')";
+    const treatment = "accurateCastOrNull(uploaded_data.`treatment`, 'String')";
+    expect(sql).toContain(
+      `AND (COALESCE(${treatment} NOT IN ('Recovery', 'O\\'Brien'), true) OR ${treatment} IS NULL)`,
+    );
+    expect(sql).toContain(
+      `AND (COALESCE(toFloat64(${dose}) NOT IN (toFloat64(2), toFloat64OrNull(`,
+    );
+    expect(sql).toContain("replaceRegexpAll('bad',");
+    expect(sql).toContain(`), true) OR ${dose} IS NULL)`);
+  });
+
   it("filters a contributor by id, and by the pseudonym an anonymized picker sends", () => {
     const sql = measurements()
       .select(["id"])

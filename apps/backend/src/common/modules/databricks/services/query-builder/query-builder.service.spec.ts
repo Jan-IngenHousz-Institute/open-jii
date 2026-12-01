@@ -506,7 +506,7 @@ describe("QueryBuilderService", () => {
       );
     });
 
-    it("supports all six filter operators", () => {
+    it("combines filter operators with mandatory conditions", () => {
       const sql = unwrap(
         service.buildQuery({
           table: "t",
@@ -518,6 +518,7 @@ describe("QueryBuilderService", () => {
             { column: "d", operator: "less_than_or_equal", value: 10 },
             { column: "e", operator: "contains", value: "foo" },
             { column: "f", operator: "in", value: ["a", "b"] },
+            { column: "plot", operator: "not_in", value: ["Recovery", "O'Brien"] },
           ],
         }),
       );
@@ -528,6 +529,9 @@ describe("QueryBuilderService", () => {
       expect(sql).toContain("`d` <= 10");
       expect(sql).toContain("`e` LIKE '%foo%'");
       expect(sql).toContain("`f` IN ('a', 'b')");
+      expect(sql).toContain(
+        "AND (COALESCE(`plot` NOT IN ('Recovery', 'O\\'Brien'), true) OR `plot` IS NULL)",
+      );
     });
 
     it("escapes single quotes in filter values", () => {
@@ -1116,5 +1120,19 @@ describe("number question answers", () => {
     expect(sql).toContain(`${height} IN (try_cast('10' AS DOUBLE), try_cast('' AS DOUBLE))`);
     expect(sql).toContain(`${height} > 10`);
     expect(sql).toContain(`${plot} = '007'`);
+  });
+
+  it("keeps other rows when a numeric exclusion contains uncastable text", () => {
+    const sql = unwrap(
+      service.buildQuery({
+        table: "measurements",
+        variants,
+        filters: [{ column: "height", operator: "not_in", value: [2, "bad"] }],
+      }),
+    );
+
+    expect(sql).toContain(
+      `(COALESCE(${height} NOT IN (2, try_cast('bad' AS DOUBLE)), true) OR ${height} IS NULL)`,
+    );
   });
 });

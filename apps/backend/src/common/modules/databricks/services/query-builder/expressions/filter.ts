@@ -48,13 +48,18 @@ export function buildFilterCondition(filter: FilterCondition, builder: BaseQuery
       // % and _ in user input are intentionally treated as wildcards.
       return `${builder.textOf(columnSql, filter.column)} LIKE ${builder.escapeValue(`%${value}%`)}`;
     }
-    case "in": {
+    case "in":
+    case "not_in": {
       if (!Array.isArray(value) || value.length === 0) {
-        throw new Error("'in' operator requires a non-empty array of values");
+        throw new Error(`'${operator}' operator requires a non-empty array of values`);
       }
 
       const list = value.map((v) => builder.filterLiteral(filter.column, v, value)).join(", ");
-      return `${col} IN (${list})`;
+      if (operator === "in") {
+        return `${col} IN (${list})`;
+      }
+      // A failed numeric cast can put NULL in the list. Only a definite match excludes a row.
+      return `(COALESCE(${col} NOT IN (${list}), true) OR ${columnSql} IS NULL)`;
     }
     case "between": {
       if (!Array.isArray(value) || value.length !== 2) {
