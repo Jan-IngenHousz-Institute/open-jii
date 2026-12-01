@@ -431,6 +431,29 @@ describe("useZoomRead", () => {
     },
   );
 
+  it("hangs up a window's runs once the chart has zoomed past it", async () => {
+    const yColumns = seriesNamed(100);
+    server.mount(contract.experiments.queryExperimentData, { body: namedSeriesAnswer });
+    const { result, rerender } = renderHook(
+      (window: AxisRange) => useZoomRead({ ...INPUT, yColumns, window }),
+      { initialProps: FIRST_WINDOW, queryClient: appQueryClient() },
+    );
+    await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(yColumns)));
+
+    const held = server.mount(contract.experiments.queryExperimentData, {
+      body: namedSeriesAnswer,
+      delay: "infinite",
+    });
+    rerender(NEXT_WINDOW);
+    await waitFor(() => expect(bucketCallsOf(held)).toHaveLength(5));
+    rerender(FIRST_WINDOW);
+
+    await waitFor(() =>
+      expect(bucketCallsOf(held).map((call) => call.signal.aborted)).toEqual(Array(5).fill(true)),
+    );
+    expect(result.current.rows).toEqual(namedSeriesRows(yColumns));
+  });
+
   it("fails the read when the runs still disagree after the retries", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const spy = server.mount(contract.experiments.queryExperimentData, {
