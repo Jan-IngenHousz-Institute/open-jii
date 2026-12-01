@@ -113,13 +113,23 @@ export function LoadedTableView({
     autoResetPageIndex: false,
   });
 
+  // A failed read names the filters it left out as well as a loaded one does.
+  const skippedNotice = skippedFilters.length > 0 && (
+    <SkippedFiltersNotice skippedFilters={skippedFilters} />
+  );
+
   if (error) {
     return (
-      <WidgetEmptyState
-        icon={AlertCircle}
-        title={t("widget.tableLoadFailed")}
-        description={t("widget.tableLoadFailedDescription")}
-      />
+      <div className="flex h-full min-h-0 flex-col text-xs">
+        <div className="min-h-0 flex-1">
+          <WidgetEmptyState
+            icon={AlertCircle}
+            title={t("widget.tableLoadFailed")}
+            description={t("widget.tableLoadFailedDescription")}
+          />
+        </div>
+        {skippedNotice}
+      </div>
     );
   }
 
@@ -150,7 +160,7 @@ export function LoadedTableView({
           </TableBody>
         </Table>
       </div>
-      {skippedFilters.length > 0 && <SkippedFiltersNotice skippedFilters={skippedFilters} />}
+      {skippedNotice}
       {showFooter && (
         <TablePaginationFooter
           page={page}

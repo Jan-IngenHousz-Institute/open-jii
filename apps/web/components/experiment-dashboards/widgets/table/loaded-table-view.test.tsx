@@ -9,7 +9,11 @@ import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  zExperimentDataReadBody,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { DashboardFiltersProvider } from "../../dashboard-filters-context";
 import { LoadedTableView } from "./loaded-table-view";
@@ -261,4 +265,61 @@ describe("LoadedTableView", () => {
     await waitFor(() => expect(screen.getByText("11")).toBeInTheDocument());
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
+
+  const tooLong: ExperimentDataFilter = {
+    column: "device_id",
+    operator: "in",
+    value: Array.from({ length: DISTINCT_VALUES_MAX_LIMIT + 1 }, (_, index) => `SN-${index}`),
+  };
+  const answers: {
+    state: string;
+    answer: { delay?: "infinite"; status?: number; rows?: Record<string, unknown>[] };
+    says?: string;
+  }[] = [
+    { state: "loading", answer: { delay: "infinite" } },
+    { state: "failed", answer: { status: 400 }, says: "widget.tableLoadFailed" },
+    { state: "empty", answer: { rows: [] } },
+    { state: "showing rows", answer: { rows: [{ id: "r1", value: 11 }] }, says: "11" },
+  ];
+
+  it.each(answers)(
+    "names a filter of its own it leaves out while $state",
+    async ({ answer, says }) => {
+      server.mount(contract.experiments.getExperimentTables, {
+        body: [createExperimentTable({ identifier: "raw_data" })],
+      });
+      const rows = answer.rows ?? [];
+      server.mount(contract.experiments.queryExperimentData, {
+        delay: answer.delay,
+        status: answer.status,
+        body: answer.status
+          ? { message: "Bad request" }
+          : [
+              createExperimentDataTable({
+                name: "raw_data",
+                data: {
+                  columns: [{ name: "value", type_name: "DOUBLE", type_text: "DOUBLE" }],
+                  rows,
+                  totalRows: rows.length,
+                  truncated: false,
+                },
+              }),
+            ],
+      });
+
+      render(
+        <LoadedTableView
+          tableName="raw_data"
+          pageSize={25}
+          experimentId="exp-1"
+          widgetFilters={[tooLong]}
+        />,
+      );
+
+      if (says) {
+        expect(await screen.findByText(says)).toBeInTheDocument();
+      }
+      expect(await screen.findByText("widget.filtersSkipped")).toBeInTheDocument();
+    },
+  );
 });
