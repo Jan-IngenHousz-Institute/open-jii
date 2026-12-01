@@ -1,6 +1,6 @@
 import type { Annotations, Layout, LayoutAxis, PlotlyHTMLElement, Shape } from "plotly.js";
 
-import type { ReferenceLineSpec } from "./types";
+import type { CartesianAxisTypes, ReferenceLineSpec } from "./types";
 import { referenceLineColor } from "./utils";
 
 export type SlopedReferenceLine = Extract<ReferenceLineSpec, { axis: "sloped" }>;
@@ -18,15 +18,28 @@ type Point = { x: number; y: number };
 
 const SINGLE_PANEL: readonly Panel[] = [{ xaxisId: "x", yaxisId: "y" }];
 const LOG_STEPS = 64;
+const SLOPED_SHAPE_NAME = "openJII sloped reference line";
 
-export function resolvedNumericAxes(graph: Readonly<PlotlyHTMLElement>): NumericAxes {
+function resolvedLayout(graph: Readonly<PlotlyHTMLElement>): AxisLayout {
   // Plotly's input layout can omit ranges or contain a previous autorange.
   const { _fullLayout = {} } = graph as PlotlyHTMLElement & {
-    _fullLayout?: Record<string, Partial<LayoutAxis>>;
+    _fullLayout?: AxisLayout;
   };
+  return _fullLayout;
+}
+
+export function resolvedPrimaryAxisTypes(
+  graph: Readonly<PlotlyHTMLElement>,
+): CartesianAxisTypes | undefined {
+  const { xaxis, yaxis } = resolvedLayout(graph);
+  if (!xaxis?.type || !yaxis?.type || xaxis.type === "-" || yaxis.type === "-") return undefined;
+  return { x: xaxis.type, y: yaxis.type };
+}
+
+export function resolvedNumericAxes(graph: Readonly<PlotlyHTMLElement>): NumericAxes {
   const axes: NumericAxes = {};
-  for (const [key, axis] of Object.entries(_fullLayout)) {
-    if (!isAxisKey(key) || (axis.type !== "linear" && axis.type !== "log")) continue;
+  for (const [key, axis] of Object.entries(resolvedLayout(graph))) {
+    if (!isAxisKey(key) || (axis?.type !== "linear" && axis?.type !== "log")) continue;
     const [start, end] = axis.range ?? [];
     if (
       typeof start === "number" &&
@@ -74,6 +87,7 @@ export function withSlopedReferenceLines(
       const color = line.color ?? referenceLineColor();
       const path = points.map(({ x, y }, i) => `${i === 0 ? "M" : "L"} ${x},${y}`).join(" ");
       shapes.push({
+        name: SLOPED_SHAPE_NAME,
         type: "path",
         path,
         xref,
@@ -115,11 +129,13 @@ export function withSlopedReferenceLines(
 
 export function withFixedReferenceLineAxes(
   layout: Partial<Layout>,
-  axes: NumericAxes,
+  graph: PlotlyHTMLElement,
   panels: readonly Panel[] = SINGLE_PANEL,
 ): Partial<Layout> {
   // The domain paths were measured at the displayed ranges. A different export
-  // size can change Plotly's autorange padding, so retain those ranges in the PNG.
+  // size can change Plotly's autorange padding, so retain those ranges in the snapshot.
+  if (!graph.layout.shapes?.some((shape) => shape.name === SLOPED_SHAPE_NAME)) return layout;
+  const axes = resolvedNumericAxes(graph);
   const result = { ...layout };
   const layoutAxes: AxisLayout = result;
   for (const { xaxisId, yaxisId } of panels) {

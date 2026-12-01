@@ -1,4 +1,6 @@
-import type { Config, Layout, PlotData } from "plotly.js";
+import type { AxisType, Config, Layout, PlotData } from "plotly.js";
+
+export type CartesianAxisTypes = { x: AxisType; y: AxisType };
 
 export type ReferenceLineSpec = {
   label?: string;

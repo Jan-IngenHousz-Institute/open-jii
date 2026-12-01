@@ -18,7 +18,7 @@ import { useDrawTurn } from "./draw-queue";
 import { PlotlyErrorBoundary } from "./plotly-error-boundary";
 import { loadPlotlyRuntime, loadedPlotlyRuntime, pendingTraceTypes } from "./plotly-loader";
 import { PlotlyTraceGate } from "./plotly-trace-gate";
-import { withBrandedPngExport, type PreparePngLayout } from "./png-export";
+import { withBrandedPngExport, type PrepareImageLayout, type PreparePngLayout } from "./png-export";
 
 // Type definitions for better type safety
 interface SafeDimensions {
@@ -103,6 +103,7 @@ const useIsClient = () =>
 
 export interface PlotlyChartProps extends Omit<PlotParams, "className"> {
   preparePngLayout?: PreparePngLayout;
+  prepareImageLayout?: PrepareImageLayout;
   onLayoutResolved?: (graph: PlotlyHTMLElement) => void;
   className?: string;
   loading?: boolean;
@@ -348,6 +349,7 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       onRelayout,
       onRestyle,
       preparePngLayout,
+      prepareImageLayout,
       onLayoutResolved,
       ...plotProps
     },
@@ -643,14 +645,21 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
     }, [layout]);
 
     const preparePngLayoutRef = useRef(preparePngLayout);
+    const prepareImageLayoutRef = useRef(prepareImageLayout);
     useEffect(() => {
       preparePngLayoutRef.current = preparePngLayout;
-    }, [preparePngLayout]);
+      prepareImageLayoutRef.current = prepareImageLayout;
+    }, [preparePngLayout, prepareImageLayout]);
 
     // Plotly compares modebar handlers as part of the figure configuration.
+    const preparesImageLayout = prepareImageLayout !== undefined;
     const safeConfig = React.useMemo(() => {
-      return withBrandedPngExport(createSafeConfig(config), () => preparePngLayoutRef.current);
-    }, [config]);
+      return withBrandedPngExport(
+        createSafeConfig(config),
+        () => preparePngLayoutRef.current,
+        preparesImageLayout ? () => prepareImageLayoutRef.current : undefined,
+      );
+    }, [config, preparesImageLayout]);
 
     // Handle errors
     const displayError = error || localError;

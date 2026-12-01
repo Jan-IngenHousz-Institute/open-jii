@@ -15,6 +15,7 @@ import type { ReferenceLine } from "../../charts/chart-options";
 import { supportsSlopedReferenceLines } from "../../charts/chart-options";
 import { forcesLinearAxis } from "../../charts/data/aggregation";
 import { dataSourcesByRole, firstDataSourceByRole } from "../../charts/data/data-sources";
+import { useChartAxisPreview } from "../context/chart-axis-preview-context";
 import { ReferenceLineRow } from "./reference-line-row";
 import { CollapsibleStyleSection } from "./shared/collapsible-style-section";
 
@@ -47,6 +48,7 @@ export function ReferenceLinesSection({
   });
   const referenceLines = lines ?? [];
   const supportsSloped = supportsSlopedReferenceLines(chartType);
+  const displayedAxes = useChartAxisPreview();
   const x = firstDataSourceByRole(sources, "x")?.source.columnName;
   const typeOfColumn = (name: string | undefined) =>
     defaultAxisTypeFor(columns.find((column) => column.name === name)?.type_text);
@@ -59,10 +61,12 @@ export function ReferenceLinesSection({
     yTypes.includes("category") || (yTypes.length > 0 && yTypes.every((type) => type === "date"));
   const needsNumericAxes =
     supportsSloped &&
-    (isNonNumericAxis(xType) ||
-      isNonNumericAxis(yType) ||
-      (xType !== "log" && isNonNumericAxis(typeOfColumn(x))) ||
-      (yType !== "log" && inferredNonNumericY));
+    (displayedAxes
+      ? isNonNumericAxis(displayedAxes.x) || isNonNumericAxis(displayedAxes.y)
+      : isNonNumericAxis(xType) ||
+        isNonNumericAxis(yType) ||
+        (xType !== "log" && isNonNumericAxis(typeOfColumn(x))) ||
+        (yType !== "log" && inferredNonNumericY));
 
   const setReferenceLines = (next: ReferenceLine[]) => {
     form.setValue("config.referenceLines", next, { shouldDirty: true });
@@ -110,6 +114,6 @@ export function ReferenceLinesSection({
   );
 }
 
-function isNonNumericAxis(type: ChartFormValues["config"]["xAxisType"]): boolean {
+function isNonNumericAxis(type: string | undefined): boolean {
   return type === "date" || type === "category" || type === "multicategory";
 }

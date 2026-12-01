@@ -31,9 +31,10 @@ import {
   withBoundedRightLegend,
 } from "./outer-labels";
 import { PlotlyChart } from "./plotly-chart";
-import type { PreparePngLayout } from "./png-export";
+import type { PrepareImageLayout, PreparePngLayout } from "./png-export";
 import {
   resolvedNumericAxes,
+  resolvedPrimaryAxisTypes,
   withFixedReferenceLineAxes,
   withSlopedReferenceLines,
   type SlopedReferenceLine,
@@ -41,6 +42,7 @@ import {
 import type {
   BaseChartProps,
   BaseSeries,
+  CartesianAxisTypes,
   ErrorBarConfig,
   LineConfig,
   MarkerConfig,
@@ -237,6 +239,7 @@ export interface CartesianChartProps extends BaseChartProps {
   /** Called when the user zooms, pans or resets the view, with the layout keys that changed. */
   onRelayout?: (event: Readonly<Record<string, unknown>>) => void;
   onRestyle?: (event: Readonly<PlotRestyleEvent>) => void;
+  onPrimaryAxisTypes?: (types: CartesianAxisTypes | undefined) => void;
 }
 
 /**
@@ -255,6 +258,7 @@ export function CartesianChart({
   uirevision,
   onRelayout,
   onRestyle,
+  onPrimaryAxisTypes,
   ...eventHandlers
 }: CartesianChartProps) {
   // Faceted charts pass their grid so the sizing tier compares against
@@ -638,12 +642,19 @@ export function CartesianChart({
     [config.referenceLines],
   );
   const [numericAxes, setNumericAxes] = React.useState<ReturnType<typeof resolvedNumericAxes>>({});
-  const handleLayoutResolved = React.useCallback((graph: PlotlyHTMLElement) => {
-    const next = resolvedNumericAxes(graph);
-    setNumericAxes((current) =>
-      JSON.stringify(current) === JSON.stringify(next) ? current : next,
-    );
-  }, []);
+  const hasSlopedLines = slopedLines.length > 0;
+  const handleLayoutResolved = React.useCallback(
+    (graph: PlotlyHTMLElement) => {
+      onPrimaryAxisTypes?.(resolvedPrimaryAxisTypes(graph));
+      if (hasSlopedLines) {
+        const next = resolvedNumericAxes(graph);
+        setNumericAxes((current) =>
+          JSON.stringify(current) === JSON.stringify(next) ? current : next,
+        );
+      }
+    },
+    [hasSlopedLines, onPrimaryAxisTypes],
+  );
   const panelCells = subplots?.cells;
   const layoutWithSlope = useMemo(
     () =>
@@ -652,15 +663,9 @@ export function CartesianChart({
         : bounded.layout,
     [bounded.layout, slopedLines, numericAxes, panelCells],
   );
-  const prepareExportLayout: PreparePngLayout | undefined =
-    layoutWithSlope === bounded.layout
-      ? preparePngLayout
-      : (current, width, height) =>
-          withFixedReferenceLineAxes(
-            preparePngLayout?.(current, width, height) ?? current,
-            numericAxes,
-            panelCells,
-          );
+  const prepareImageLayout: PrepareImageLayout | undefined = hasSlopedLines
+    ? (current, graph) => withFixedReferenceLineAxes(current, graph, panelCells)
+    : undefined;
   const plotConfig = useMemo(() => createPlotlyConfig(config, sizing), [config, sizing]);
   const handleRelayout = React.useCallback(
     (event: Readonly<PlotRelayoutEvent>) => {
@@ -687,8 +692,10 @@ export function CartesianChart({
         onRelayout={onRelayout || trackYZoom ? handleRelayout : undefined}
         {...eventHandlers}
         onRestyle={handleRestyle}
-        onLayoutResolved={slopedLines.length > 0 ? handleLayoutResolved : undefined}
-        preparePngLayout={prepareExportLayout}
+        onLayoutResolved={hasSlopedLines || onPrimaryAxisTypes ? handleLayoutResolved : undefined}
+        onPurge={onPrimaryAxisTypes ? () => onPrimaryAxisTypes(undefined) : undefined}
+        preparePngLayout={preparePngLayout}
+        prepareImageLayout={prepareImageLayout}
       />
     </div>
   );

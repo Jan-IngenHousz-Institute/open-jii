@@ -3,6 +3,7 @@ import type { Config, Layout, ModeBarButton, ModeBarButtonAny, PlotlyHTMLElement
 import { toast } from "../../hooks/use-toast";
 
 const EXPORT_BUTTON = "downloadBrandedPng";
+const PREPARED_EXPORT_BUTTON = "downloadPreparedImage";
 // The light mark is dark teal, which disappears on a dark export.
 const LOGO_LIGHT = "/openJII_logo_RGB_horizontal_green_yellow_trimmed.svg";
 const LOGO_DARK = "/openJII_logo_RGB_horizontal_yellow_transparentBG.png";
@@ -22,28 +23,49 @@ export type PreparePngLayout = (
   height: number,
 ) => Partial<Layout>;
 
+export type PrepareImageLayout = (
+  layout: Partial<Layout>,
+  graph: PlotlyHTMLElement,
+) => Partial<Layout>;
+
+function imageFigure(
+  graph: PlotlyHTMLElement,
+  options: Config["toImageButtonOptions"] | undefined,
+  prepareLayout: PreparePngLayout | undefined,
+  prepareImageLayout: PrepareImageLayout | undefined,
+) {
+  const width = options?.width ?? graph.layout?.width ?? graph.clientWidth;
+  const height = options?.height ?? graph.layout?.height ?? graph.clientHeight;
+  const shouldPrepare = Boolean(prepareLayout || prepareImageLayout);
+  const layout = prepareLayout?.(graph.layout, width, height) ?? graph.layout;
+  return {
+    figure: shouldPrepare
+      ? {
+          data: graph.data,
+          layout: prepareImageLayout?.(layout, graph) ?? layout,
+          // Plotly stores the current locale and render options in the graph context.
+          config: (graph as PlotlyHTMLElement & { _context?: Partial<Config> })._context,
+        }
+      : graph,
+    width: shouldPrepare ? width : (options?.width ?? null),
+    height: shouldPrepare ? height : (options?.height ?? null),
+  };
+}
+
 export async function downloadBrandedPng(
   graph: PlotlyHTMLElement,
   options: Config["toImageButtonOptions"] = {},
   prepareLayout?: PreparePngLayout,
+  prepareImageLayout?: PrepareImageLayout,
 ): Promise<void> {
   const { Plotly } = await import("./plotly-runtime");
   const isDark = document.documentElement.classList.contains("dark");
-  const width = options.width ?? graph.layout?.width ?? graph.clientWidth;
-  const height = options.height ?? graph.layout?.height ?? graph.clientHeight;
-  const figure = prepareLayout
-    ? {
-        data: graph.data,
-        layout: prepareLayout(graph.layout, width, height),
-        // Plotly stores the current locale and render options in the graph context.
-        config: (graph as PlotlyHTMLElement & { _context?: Partial<Config> })._context,
-      }
-    : graph;
+  const { figure, width, height } = imageFigure(graph, options, prepareLayout, prepareImageLayout);
   const [chart, logo] = await Promise.all([
     Plotly.toImage(figure, {
       format: "png",
-      width: prepareLayout ? width : (options.width ?? null),
-      height: prepareLayout ? height : (options.height ?? null),
+      width,
+      height,
       scale: options.scale ?? 1,
     }).then(loadImage),
     loadImage(isDark ? LOGO_DARK : LOGO_LIGHT),
@@ -96,31 +118,34 @@ export async function downloadBrandedPng(
 export function withBrandedPngExport(
   config: Partial<Config>,
   getPrepareLayout?: () => PreparePngLayout | undefined,
+  getPrepareImageLayout?: () => PrepareImageLayout | undefined,
 ): Partial<Config> {
   const options = config.toImageButtonOptions;
-  const isBranded = (item: ModeBarButtonAny) =>
-    typeof item !== "string" && item.name === EXPORT_BUTTON;
-  if (options?.format && options.format !== "png") {
+  const format = options?.format ?? "png";
+  const isCustomExport = (item: ModeBarButtonAny) =>
+    typeof item !== "string" &&
+    (item.name === EXPORT_BUTTON || item.name === PREPARED_EXPORT_BUTTON);
+  if (format !== "png" && !getPrepareImageLayout) {
     if (config.modeBarButtons && config.modeBarButtons.length > 0) {
       return {
         ...config,
         modeBarButtons: config.modeBarButtons.map((group) =>
-          group.map((item) => (isBranded(item) ? "toImage" : item)),
+          group.map((item) => (isCustomExport(item) ? "toImage" : item)),
         ),
       };
     }
-    if (!config.modeBarButtonsToAdd?.some(isBranded)) return config;
+    if (!config.modeBarButtonsToAdd?.some(isCustomExport)) return config;
     return {
       ...config,
-      modeBarButtonsToAdd: config.modeBarButtonsToAdd.filter((item) => !isBranded(item)),
+      modeBarButtonsToAdd: config.modeBarButtonsToAdd.filter((item) => !isCustomExport(item)),
       modeBarButtonsToRemove: config.modeBarButtonsToRemove?.filter((item) => item !== "toImage"),
     };
   }
 
   let exporting = false;
   const button: ModeBarButton = {
-    name: EXPORT_BUTTON,
-    title: "Download plot as a PNG",
+    name: format === "png" ? EXPORT_BUTTON : PREPARED_EXPORT_BUTTON,
+    title: format === "png" ? "Download plot as a PNG" : "Download plot",
     // Plotly camera icon, kept inline to avoid loading Plotly until export.
     icon: {
       width: 1000,
@@ -132,7 +157,25 @@ export function withBrandedPngExport(
       if (exporting) return;
       exporting = true;
       try {
-        await downloadBrandedPng(graph, options, getPrepareLayout?.());
+        if (format === "png") {
+          await downloadBrandedPng(graph, options, getPrepareLayout?.(), getPrepareImageLayout?.());
+        } else {
+          const { Plotly } = await import("./plotly-runtime");
+          const { figure, width, height } = imageFigure(
+            graph,
+            options,
+            getPrepareLayout?.(),
+            getPrepareImageLayout?.(),
+          );
+          const downloadOptions = {
+            format,
+            width,
+            height,
+            filename: options?.filename ?? "newplot",
+            scale: options?.scale,
+          };
+          await Plotly.downloadImage(figure, downloadOptions);
+        }
       } catch {
         toast({
           variant: "destructive",
@@ -144,14 +187,14 @@ export function withBrandedPngExport(
     },
   };
   const replace = (item: ModeBarButtonAny) =>
-    item === "toImage" || (typeof item !== "string" && item.name === EXPORT_BUTTON) ? button : item;
+    item === "toImage" || isCustomExport(item) ? button : item;
 
   if (config.modeBarButtons && config.modeBarButtons.length > 0) {
     return { ...config, modeBarButtons: config.modeBarButtons.map((group) => group.map(replace)) };
   }
 
   const additions = config.modeBarButtonsToAdd ?? [];
-  const hasExport = additions.some(isBranded);
+  const hasExport = additions.some(isCustomExport);
   if (config.modeBarButtonsToRemove?.includes("toImage") && !hasExport) return config;
 
   return {

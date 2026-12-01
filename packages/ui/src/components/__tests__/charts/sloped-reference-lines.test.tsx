@@ -1,6 +1,6 @@
 import { act, render, waitFor } from "@testing-library/react";
 import type { Layout, PlotlyHTMLElement } from "plotly.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CartesianChart, type CartesianSeries } from "../../charts/cartesian-chart";
 import {
@@ -21,7 +21,7 @@ const line: SlopedReferenceLine = {
 };
 
 function pointsFromPath(path: string | undefined): [number, number][] {
-  return Array.from(path?.matchAll(/[ML] ([^,]+),([^\s]+)/g) ?? [], ([, x, y]) => [
+  return Array.from(path?.matchAll(/[ML]\s*([^,\s]+),([^\sML]+)/g) ?? [], ([, x, y]) => [
     Number(x),
     Number(y),
   ]);
@@ -107,6 +107,21 @@ describe("sloped reference line geometry", () => {
   });
 });
 
+function translationOf(element: Element | null): [number, number] {
+  let x = 0;
+  let y = 0;
+  for (let node = element; node; node = node.parentElement) {
+    const translation = node
+      .getAttribute("transform")
+      ?.match(/translate\(([^,\s]+)[,\s]+([^)]*)\)/);
+    if (translation) {
+      x += Number(translation[1]);
+      y += Number(translation[2]);
+    }
+  }
+  return [x, y];
+}
+
 describe("sloped reference lines in Plotly", () => {
   const series: CartesianSeries[] = [{ traceType: "scatter", x: [1, 2, 3], y: [3, 5, 6] }];
   const config: PlotlyChartConfig = { width: 600, height: 400 };
@@ -170,5 +185,75 @@ describe("sloped reference lines in Plotly", () => {
     );
     expect(container.querySelector(".shapelayer path")).not.toBeInTheDocument();
     expect(container).not.toHaveTextContent("Target");
+  });
+  it("keeps equation markers on the line in a larger SVG downloaded from the modebar", async () => {
+    const data: CartesianSeries[] = [
+      { traceType: "scatter", x: [1, 2, 3], y: [1, 2, 6], marker: { size: 26 } },
+    ];
+    const { container } = render(
+      <CartesianChart
+        data={data}
+        config={{
+          width: 430,
+          height: 335,
+          displayModeBar: true,
+          referenceLines: [{ axis: "sloped", slope: 1, intercept: 0 }],
+          toImageButtonOptions: { format: "svg", width: 1200, height: 800, scale: 1 },
+        }}
+      />,
+    );
+    const button = await waitFor(() => {
+      expect(container.querySelector(".shapelayer path")).toBeInTheDocument();
+      const download = container.querySelector<HTMLButtonElement>(
+        '.modebar-btn[data-title="Download plot"]',
+      );
+      if (!download) throw new Error("The SVG download button has not rendered.");
+      return download;
+    });
+
+    const objectUrl = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
+    const revokeUrl = Object.getOwnPropertyDescriptor(URL, "revokeObjectURL");
+    const capture = vi.fn((_blob: Blob) => "blob:svg");
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: capture });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: () => undefined });
+    try {
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      const blob = await waitFor(() => {
+        const saved = capture.mock.calls[0]?.[0];
+        if (!saved) throw new Error("The SVG has not been downloaded.");
+        return saved;
+      });
+      const text = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsText(blob);
+      });
+      const svg = new DOMParser().parseFromString(text, "image/svg+xml");
+      expect(svg.documentElement.getAttribute("width")).toBe("1200");
+      const points = Array.from(svg.querySelectorAll(".scatterlayer .point")).slice(0, 2);
+      const path = svg.querySelector(".shapelayer path");
+      const [start, end] = pointsFromPath(path?.getAttribute("d") ?? undefined);
+      if (!start || !end) throw new Error("The SVG has no visible reference line.");
+      const [left, top] = translationOf(path);
+      const dx = end[0] - start[0];
+      const dy = end[1] - start[1];
+      expect(points).toHaveLength(2);
+      for (const point of points) {
+        const [x, y] = translationOf(point);
+        const distance =
+          Math.abs(dx * (y - top - start[1]) - dy * (x - left - start[0])) / Math.hypot(dx, dy);
+        expect(distance).toBeLessThan(0.1);
+      }
+    } finally {
+      click.mockRestore();
+      if (objectUrl) Object.defineProperty(URL, "createObjectURL", objectUrl);
+      else Reflect.deleteProperty(URL, "createObjectURL");
+      if (revokeUrl) Object.defineProperty(URL, "revokeObjectURL", revokeUrl);
+      else Reflect.deleteProperty(URL, "revokeObjectURL");
+    }
   });
 });

@@ -28,6 +28,7 @@ import { DataFreshness } from "../../experiment-data/data-freshness";
 import type { ChartFormValues } from "../charts/chart-config";
 import { getChartTypeDef } from "../charts/chart-registry";
 import { ChartTypePicker } from "./chart-type-picker";
+import { ChartAxisPreviewProvider } from "./context/chart-axis-preview-context";
 import { WorkspaceCanvas } from "./workspace-canvas";
 import { WorkspaceInspector } from "./workspace-inspector";
 
@@ -36,7 +37,15 @@ interface VisualizationWorkspaceProps {
   visualizationId: string;
 }
 
-export function VisualizationWorkspace({
+export function VisualizationWorkspace(props: VisualizationWorkspaceProps) {
+  return (
+    <ChartAxisPreviewProvider>
+      <VisualizationWorkspaceContent {...props} />
+    </ChartAxisPreviewProvider>
+  );
+}
+
+function VisualizationWorkspaceContent({
   experimentId,
   visualizationId,
 }: VisualizationWorkspaceProps) {

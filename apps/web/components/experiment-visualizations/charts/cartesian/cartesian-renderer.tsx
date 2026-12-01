@@ -9,6 +9,7 @@ import type { ExperimentSeriesTraceType } from "@repo/api/domains/experiment/vis
 import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
+import { useChartAxisPreviewPublisher } from "../../workspace/context/chart-axis-preview-context";
 import { narrowChartConfig } from "../chart-config";
 import { ChartFrame } from "../chart-frame";
 import { supportsSlopedReferenceLines } from "../chart-options";
@@ -65,6 +66,8 @@ export function CartesianRenderer({
   const rowCountOf = useTableRowCounts(experimentId);
 
   const chartConfig = narrowChartConfig(visualization);
+  const supportsSloped = supportsSlopedReferenceLines(visualization.chartType);
+  const publishAxisTypes = useChartAxisPreviewPublisher();
 
   const [isShowingAll, setIsShowingAll] = useState(false);
   const toggleShowingAll = useCallback(() => setIsShowingAll((showing) => !showing), []);
@@ -207,11 +210,11 @@ export function CartesianRenderer({
       ...chartConfig,
       xAxisType: useIndexForX ? "linear" : chartConfig.xAxisType,
       useWebGL: chartConfig.useWebGL === true || isLargeChart,
-      referenceLines: supportsSlopedReferenceLines(visualization.chartType)
+      referenceLines: supportsSloped
         ? chartConfig.referenceLines
         : chartConfig.referenceLines?.filter((line) => line.axis !== "sloped"),
     }),
-    [chartConfig, useIndexForX, isLargeChart, visualization.chartType],
+    [chartConfig, useIndexForX, isLargeChart, supportsSloped],
   );
 
   return (
@@ -233,6 +236,7 @@ export function CartesianRenderer({
           colorAxis={colorAxis}
           uirevision={`${visualization.id}:${xColumn ?? ""}`}
           onRelayout={onRelayout}
+          onPrimaryAxisTypes={supportsSloped ? publishAxisTypes : undefined}
         />
       </div>
     </ChartFrame>
