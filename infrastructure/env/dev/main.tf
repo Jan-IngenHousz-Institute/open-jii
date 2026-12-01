@@ -391,49 +391,19 @@ module "databricks_workspace_s3" {
   }
 }
 
+# The workspace, its configurations and the service principals are in foundation/dev
+# (foundation.tf). This keeps the role Databricks assumes and the workspace's Kinesis credential.
 module "databricks_workspace" {
-  source = "../../modules/databricks/workspace"
+  source = "../../modules/databricks/workspace-environment"
 
-  aws_region            = var.aws_region
   environment           = var.environment
   databricks_account_id = var.databricks_account_id
-
-  bucket_name     = module.databricks_workspace_s3.bucket_id
-  vpc_id          = module.vpc.vpc_id
-  private_subnets = module.vpc.private_subnets
-  sg_id           = module.vpc.default_sg_id
 
   kinesis_role_arn  = module.kinesis.role_arn
   kinesis_role_name = module.kinesis.role_name
 
-  principal_ids = [
-    module.node_service_principal.service_principal_id,
-    module.github_cicd_service_principal.service_principal_id
-  ]
-
   providers = {
-    databricks.mws       = databricks.mws
     databricks.workspace = databricks.workspace
-  }
-}
-
-module "node_service_principal" {
-  source = "../../modules/databricks/service_principal"
-
-  display_name = "node-service-principal-${var.environment}"
-
-  providers = {
-    databricks.mws = databricks.mws
-  }
-}
-
-module "github_cicd_service_principal" {
-  source = "../../modules/databricks/service_principal"
-
-  display_name = "github-cicd-service-principal-${var.environment}"
-
-  providers = {
-    databricks.mws = databricks.mws
   }
 }
 
@@ -505,7 +475,7 @@ module "node_cluster_policy" {
 
   permissions = [
     {
-      service_principal_name = module.node_service_principal.service_principal_application_id
+      service_principal_name = local.node_service_principal_application_id
       permission_level       = "CAN_USE"
     }
   ]
@@ -566,7 +536,7 @@ module "macro_cluster_policy" {
 
   permissions = [
     {
-      service_principal_name = module.node_service_principal.service_principal_application_id
+      service_principal_name = local.node_service_principal_application_id
       permission_level       = "CAN_USE"
     }
   ]
@@ -600,11 +570,11 @@ module "event_hooks_secret_scope" {
 
   secrets = {
     "slack-webhook-url" = local.slack_webhooks.databricks
-    "databricks-host"   = module.databricks_workspace.workspace_url
+    "databricks-host"   = var.databricks_host
   }
 
   # Grant access to service principal for Event Hooks
-  acl_principals  = [module.node_service_principal.service_principal_application_id]
+  acl_principals  = [local.node_service_principal_application_id]
   acl_permissions = ["READ"]
 
   providers = {
@@ -654,7 +624,7 @@ module "external_location" {
 
   grants = {
     node_service_principal = {
-      principal = module.node_service_principal.service_principal_application_id
+      principal = local.node_service_principal_application_id
       privileges = [
         "READ_FILES",
         "WRITE_FILES"
@@ -683,7 +653,7 @@ module "large_iot_external_location" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["READ_FILES"]
     }
   }
@@ -709,7 +679,7 @@ module "device_lifecycle_external_location" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["READ_FILES"]
     }
   }
@@ -730,7 +700,7 @@ module "experiment_secret_scope" {
     webhook_base_url = "https://${module.route53.api_domain}"
   }
 
-  acl_principals  = [module.node_service_principal.service_principal_application_id]
+  acl_principals  = [local.node_service_principal_application_id]
   acl_permissions = ["READ"]
 
   providers = {
@@ -770,7 +740,7 @@ module "databricks_catalog" {
 
   grants = {
     node_service_principal = {
-      principal = module.node_service_principal.service_principal_application_id
+      principal = local.node_service_principal_application_id
       privileges = [
         "BROWSE",
         "CREATE_FUNCTION",
@@ -812,8 +782,6 @@ module "databricks_catalog" {
   providers = {
     databricks.workspace = databricks.workspace
   }
-
-  depends_on = [module.node_service_principal]
 }
 
 resource "databricks_grants" "centrum_schema" {
@@ -821,7 +789,7 @@ resource "databricks_grants" "centrum_schema" {
   schema   = "${module.databricks_catalog.catalog_name}.centrum"
 
   grant {
-    principal = module.node_service_principal.service_principal_application_id
+    principal = local.node_service_principal_application_id
     privileges = [
       "USE_SCHEMA",
       "CREATE_TABLE",
@@ -918,16 +886,16 @@ module "centrum_pipeline" {
   cluster_log_volume_path = "${module.pipeline_logs_volume.volume_path}/centrum"
 
   run_as = {
-    service_principal_name = module.node_service_principal.service_principal_application_id
+    service_principal_name = local.node_service_principal_application_id
   }
 
   permissions = [
     {
-      principal_application_id = module.node_service_principal.service_principal_application_id
+      principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_RUN"
     },
     {
-      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      principal_application_id = local.github_cicd_service_principal_application_id
       permission_level         = "CAN_MANAGE"
     }
   ]
@@ -993,16 +961,16 @@ module "macro_execution_pipeline" {
   cluster_log_volume_path = "${module.pipeline_logs_volume.volume_path}/macro"
 
   run_as = {
-    service_principal_name = module.node_service_principal.service_principal_application_id
+    service_principal_name = local.node_service_principal_application_id
   }
 
   permissions = [
     {
-      principal_application_id = module.node_service_principal.service_principal_application_id
+      principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_RUN"
     },
     {
-      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      principal_application_id = local.github_cicd_service_principal_application_id
       permission_level         = "CAN_MANAGE"
     }
   ]
@@ -1054,16 +1022,16 @@ module "metrics_pipeline" {
   serverless       = true
 
   run_as = {
-    service_principal_name = module.node_service_principal.service_principal_application_id
+    service_principal_name = local.node_service_principal_application_id
   }
 
   permissions = [
     {
-      principal_application_id = module.node_service_principal.service_principal_application_id
+      principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_RUN"
     },
     {
-      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      principal_application_id = local.github_cicd_service_principal_application_id
       permission_level         = "CAN_MANAGE"
     }
   ]
@@ -1091,7 +1059,7 @@ module "metrics_pipeline_scheduler" {
   serverless_performance_target = "PERFORMANCE_OPTIMIZED"
 
   run_as = {
-    service_principal_name = module.node_service_principal.service_principal_application_id
+    service_principal_name = local.node_service_principal_application_id
   }
 
   task_retry_config = {
@@ -1118,7 +1086,7 @@ module "metrics_pipeline_scheduler" {
 
   permissions = [
     {
-      principal_application_id = module.node_service_principal.service_principal_application_id
+      principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
     }
   ]
@@ -1157,7 +1125,7 @@ module "metrics_heartbeat_export" {
   serverless_performance_target = "STANDARD"
 
   run_as = {
-    service_principal_name = module.node_service_principal.service_principal_application_id
+    service_principal_name = local.node_service_principal_application_id
   }
 
   task_retry_config = {
@@ -1195,7 +1163,7 @@ module "metrics_heartbeat_export" {
         "HEARTBEAT_LOCATION" = "s3://${module.heartbeat_metrics_s3.bucket_id}"
         "PIPELINE_LOGS_PATH" = module.pipeline_logs_volume.volume_path
         "COST_COMPONENTS"    = jsonencode(local.databricks_cost_components)
-        "WORKSPACE_ID"       = tostring(module.databricks_workspace.workspace_id)
+        "WORKSPACE_ID"       = tostring(local.databricks_workspace_id)
       }
     }
   ]
@@ -1210,7 +1178,7 @@ module "metrics_heartbeat_export" {
 
   permissions = [
     {
-      principal_application_id = module.node_service_principal.service_principal_application_id
+      principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
     }
   ]
@@ -1226,14 +1194,14 @@ module "metrics_heartbeat_export" {
 resource "databricks_grant" "node_system_catalog" {
   provider   = databricks.workspace
   catalog    = "system"
-  principal  = module.node_service_principal.service_principal_application_id
+  principal  = local.node_service_principal_application_id
   privileges = ["USE_CATALOG"]
 }
 
 resource "databricks_grant" "node_system_billing" {
   provider   = databricks.workspace
   schema     = "system.billing"
-  principal  = module.node_service_principal.service_principal_application_id
+  principal  = local.node_service_principal_application_id
   privileges = ["USE_SCHEMA", "SELECT"]
 }
 
@@ -1279,7 +1247,7 @@ module "lakehouse_backup_external_location" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["READ_FILES", "WRITE_FILES"]
     }
   }
@@ -1307,7 +1275,7 @@ module "centrum_backup_job" {
   serverless_performance_target = "STANDARD"
 
   run_as = {
-    service_principal_name = module.node_service_principal.service_principal_application_id
+    service_principal_name = local.node_service_principal_application_id
   }
 
   # Configure task retries
@@ -1346,7 +1314,7 @@ module "centrum_backup_job" {
 
   permissions = [
     {
-      principal_application_id = module.node_service_principal.service_principal_application_id
+      principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
     }
   ]
@@ -1375,7 +1343,7 @@ module "data_upload_job" {
   }
 
   run_as = {
-    service_principal_name = module.node_service_principal.service_principal_application_id
+    service_principal_name = local.node_service_principal_application_id
   }
 
   # Environment configuration for serverless compute dependencies
@@ -1433,7 +1401,7 @@ module "data_upload_job" {
 
   permissions = [
     {
-      principal_application_id = module.node_service_principal.service_principal_application_id
+      principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
     }
   ]
@@ -1453,7 +1421,7 @@ module "data_downloads_volume" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["READ_VOLUME", "WRITE_VOLUME"]
     }
   }
@@ -1533,7 +1501,7 @@ module "data_exports_volume" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["READ_VOLUME", "WRITE_VOLUME"]
     }
   }
@@ -1555,7 +1523,7 @@ module "data_imports_volume" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["READ_VOLUME", "WRITE_VOLUME"]
     }
   }
@@ -1577,7 +1545,7 @@ module "data_legacy_volume" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["READ_VOLUME", "WRITE_VOLUME"]
     }
   }
@@ -1599,7 +1567,7 @@ module "pipeline_logs_volume" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["READ_VOLUME", "WRITE_VOLUME"]
     }
   }
@@ -1643,7 +1611,7 @@ module "openjii_project_transfer_requests_table" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["SELECT", "MODIFY"]
     }
   }
@@ -1681,7 +1649,7 @@ module "experiment_annotations_table" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["SELECT", "MODIFY"]
     }
   }
@@ -1711,7 +1679,7 @@ module "contributor_profiles_table" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["SELECT", "MODIFY"]
     }
   }
@@ -1744,7 +1712,7 @@ module "device_registry_table" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["SELECT", "MODIFY"]
     }
   }
@@ -1781,7 +1749,7 @@ module "experiment_export_metadata_table" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["SELECT", "MODIFY"]
     }
   }
@@ -1819,7 +1787,7 @@ module "experiment_upload_metadata_table" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["SELECT", "MODIFY"]
     }
   }
@@ -1858,7 +1826,7 @@ module "experiment_custom_metadata_table" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["SELECT", "MODIFY"]
     }
   }
@@ -1970,7 +1938,7 @@ module "data_export_job" {
   }
 
   run_as = {
-    service_principal_name = module.node_service_principal.service_principal_application_id
+    service_principal_name = local.node_service_principal_application_id
   }
 
   # Environment configuration for serverless compute dependencies
@@ -2022,7 +1990,7 @@ module "data_export_job" {
 
   permissions = [
     {
-      principal_application_id = module.node_service_principal.service_principal_application_id
+      principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
     }
   ]
@@ -2049,7 +2017,7 @@ module "project_transfer_job" {
   }
 
   run_as = {
-    service_principal_name = module.node_service_principal.service_principal_application_id
+    service_principal_name = local.node_service_principal_application_id
   }
 
   # Trigger on transfer_requests table changes
@@ -2105,7 +2073,7 @@ module "project_transfer_job" {
 
   permissions = [
     {
-      principal_application_id = module.node_service_principal.service_principal_application_id
+      principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
     }
   ]
@@ -2166,7 +2134,7 @@ module "serving_store_secret_scope" {
     "reloader-username" = module.serving_store.usernames.reloader
   }
 
-  acl_principals  = [module.node_service_principal.service_principal_application_id]
+  acl_principals  = [local.node_service_principal_application_id]
   acl_permissions = ["READ"]
 
   providers = {
@@ -2226,7 +2194,7 @@ module "serving_store_reload_cluster_policy" {
 
   permissions = [
     {
-      service_principal_name = module.node_service_principal.service_principal_application_id
+      service_principal_name = local.node_service_principal_application_id
       permission_level       = "CAN_USE"
     }
   ]
@@ -2251,7 +2219,7 @@ module "serving_store_reload_job" {
   continuous          = false
 
   run_as = {
-    service_principal_name = module.node_service_principal.service_principal_application_id
+    service_principal_name = local.node_service_principal_application_id
   }
 
   # Whoever started the run reads why it failed before running it again.
@@ -2271,7 +2239,7 @@ module "serving_store_reload_job" {
       driver_node_type_id = "r6id.large"
       num_workers         = 1
       data_security_mode  = "SINGLE_USER"
-      single_user_name    = module.node_service_principal.service_principal_application_id
+      single_user_name    = local.node_service_principal_application_id
       policy_id           = module.serving_store_reload_cluster_policy.policy_id
 
       parameters = {
@@ -2295,7 +2263,7 @@ module "serving_store_reload_job" {
 
   permissions = [
     {
-      principal_application_id = module.node_service_principal.service_principal_application_id
+      principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
     }
   ]
@@ -2859,11 +2827,11 @@ module "backend_ecs" {
     },
     {
       name  = "DATABRICKS_CLIENT_ID"
-      value = module.node_service_principal.service_principal_application_id
+      value = local.node_service_principal_application_id
     },
     {
       name  = "DATABRICKS_HOST"
-      value = module.databricks_workspace.workspace_url
+      value = var.databricks_host
     },
     {
       name  = "DATABRICKS_DATA_UPLOAD_JOB_ID"
@@ -3685,7 +3653,7 @@ module "heartbeat_external_location" {
 
   grants = {
     node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
+      principal  = local.node_service_principal_application_id
       privileges = ["READ_FILES", "WRITE_FILES"]
     }
   }

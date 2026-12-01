@@ -20,6 +20,13 @@ locals {
     posthog    = var.slack_webhook_url_posthog != "" ? var.slack_webhook_url_posthog : var.slack_webhook_url
   }
 
+  # The workspace and the service principals belong to foundation/dev (foundation.tf). The
+  # application IDs are sensitive there, to keep them out of the foundation's logs; the grants here
+  # name them, so they are unwrapped.
+  databricks_workspace_id                      = data.terraform_remote_state.foundation.outputs.databricks_workspace_id
+  node_service_principal_application_id        = nonsensitive(data.terraform_remote_state.foundation.outputs.node_service_principal_application_id)
+  github_cicd_service_principal_application_id = nonsensitive(data.terraform_remote_state.foundation.outputs.github_cicd_service_principal_application_id)
+
   databricks_cost_components = {
     centrum        = { dlt_pipeline_id = module.centrum_pipeline.pipeline_id }
     macro          = { dlt_pipeline_id = module.macro_execution_pipeline.pipeline_id }
