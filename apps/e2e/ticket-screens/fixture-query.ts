@@ -23,6 +23,7 @@ import type {
 import type { ExperimentDataJoin } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isNumericType } from "@repo/api/transforms/column-type-utils";
 import { joinedColumns } from "@repo/api/transforms/joined-columns";
+import { parseNumericFilterToken } from "@repo/api/transforms/numeric-filter-token";
 import {
   hasRelativeTimeFilters,
   relativeTimeMinute,
@@ -314,7 +315,7 @@ export class FixtureQuery {
 
     const { value } = filter;
     const scalar = Array.isArray(value) ? null : value;
-    const list: Scalar[] = Array.isArray(value) ? value : [];
+    const list = Array.isArray(value) ? value : [];
 
     switch (filter.operator) {
       case "equals":
@@ -340,7 +341,11 @@ export class FixtureQuery {
       case "in":
         return list.some((item) => this.equal(cell, item));
       case "not_in":
-        return !list.some((item) => this.equal(cell, item));
+        return !list.some((item) => {
+          if (typeof cell !== "number") return String(cell) === String(item);
+          const token = parseNumericFilterToken(item);
+          return token.kind === "number" && token.value === cell;
+        });
     }
   }
 

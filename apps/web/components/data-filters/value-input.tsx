@@ -69,14 +69,7 @@ export function FilterValueInput({
         />
       );
     }
-    return (
-      <CommaSeparatedInput
-        value={value}
-        onChange={onChange}
-        kind={kind}
-        warnAboutNonNumbers={operator === "not_in"}
-      />
-    );
+    return <CommaSeparatedInput value={value} onChange={onChange} kind={kind} />;
   }
 
   if (kind === "temporal") {

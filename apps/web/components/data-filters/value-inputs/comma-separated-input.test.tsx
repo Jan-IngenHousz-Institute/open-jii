@@ -36,13 +36,14 @@ describe("CommaSeparatedInput", () => {
     expect(onChange).toHaveBeenLastCalledWith(["foo", "bar", "baz"]);
   });
 
-  it("converts numeric-looking entries to numbers when kind is numeric", () => {
+  it("converts strict decimal tokens and reports the ignored text", () => {
     const onChange = vi.fn();
     render(<CommaSeparatedInput value={[]} onChange={onChange} kind="numeric" />);
     fireEvent.change(screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated"), {
-      target: { value: "1,2.5,foo" },
+      target: { value: "1,2.5,-3e2,1d,Infinity,1e400" },
     });
-    expect(onChange).toHaveBeenLastCalledWith([1, 2.5, "foo"]);
+    expect(onChange).toHaveBeenLastCalledWith([1, 2.5, -300]);
+    expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredNonNumbers");
   });
 
   it("drops empty entries", () => {

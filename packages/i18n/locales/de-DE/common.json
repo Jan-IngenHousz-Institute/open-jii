@@ -1465,7 +1465,7 @@
   "dataFilters": {
     "operatorNotIn": "nicht in",
     "ignoredNonNumbers": "Werte, die keine Zahlen sind, wurden ignoriert ({{values}}).",
-    "ignoredUnsafeIntegers": "Ganze Zahlen außerhalb des sicheren Bereichs wurden ignoriert ({{values}}).",
+    "ignoredPreciseNumbers": "Werte, die für einen exakten Vergleich zu genau sind, wurden ignoriert ({{values}}).",
     "placeholderSubstring": "Teilstring",
     "placeholderValue": "Wert",
     "placeholderCommaSeparated": "Wert1, Wert2, …",

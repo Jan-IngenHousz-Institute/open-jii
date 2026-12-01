@@ -104,7 +104,7 @@ describe("FilterValueInput", () => {
   );
 
   it.each(["in", "not_in"] as const)(
-    "ignores unsafe BIGINT tokens for %s without changing the adjacent safe id",
+    "ignores BIGINT tokens beyond the precision limit for %s",
     async (operator) => {
       const onChange = vi.fn();
       const user = userEvent.setup();
@@ -120,11 +120,40 @@ describe("FilterValueInput", () => {
       );
       const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
       await user.click(input);
-      const text = "9007199254740991, 9007199254740992, 9007199254740993";
+      const text = "999999999999999, 9007199254740991, 9007199254740992, 9007199254740993";
       await user.paste(text);
       expect(input).toHaveValue(text);
-      expect(onChange).toHaveBeenLastCalledWith([9007199254740991]);
-      expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredUnsafeIntegers");
+      expect(onChange).toHaveBeenLastCalledWith([999999999999999]);
+      expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredPreciseNumbers");
+    },
+  );
+
+  it.each(["in", "not_in"] as const)(
+    "ignores exact decimal tokens that %s would otherwise round to a different value",
+    async (operator) => {
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <FilterValueInput
+          column={{ name: "dose", type_name: "DECIMAL", type_text: "DECIMAL(20,18)" }}
+          operator={operator}
+          value={[]}
+          onChange={onChange}
+          experimentId="exp-1"
+          tableName="raw_data"
+        />,
+      );
+      const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+      await user.click(input);
+      await user.paste("1.0000000000000001, 2.8300000000000001");
+      expect(input).toHaveValue("1.0000000000000001, 2.8300000000000001");
+      expect(onChange).toHaveBeenLastCalledWith([]);
+      expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredPreciseNumbers");
+
+      await user.clear(input);
+      await user.paste("1, 2.5, -3e2");
+      expect(onChange).toHaveBeenLastCalledWith([1, 2.5, -300]);
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
     },
   );
 

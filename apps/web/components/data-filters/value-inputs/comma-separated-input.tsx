@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 
 import type { ExperimentDataFilterValue } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { getColumnKind } from "@repo/api/transforms/column-type-utils";
+import { parseNumericFilterToken } from "@repo/api/transforms/numeric-filter-token";
 import { useTranslation } from "@repo/i18n";
 import { Input } from "@repo/ui/components/input";
 
@@ -14,7 +15,6 @@ export interface CommaSeparatedInputProps {
   value: ExperimentDataFilterValue;
   onChange: (value: ExperimentDataFilterValue) => void;
   kind: ReturnType<typeof getColumnKind>;
-  warnAboutNonNumbers?: boolean;
 }
 
 function commaSeparatedParts(text: string): string[] {
@@ -24,17 +24,20 @@ function commaSeparatedParts(text: string): string[] {
     .filter(Boolean);
 }
 
-function isUnsafeInteger(part: string): boolean {
-  const number = Number(part);
-  return (/^[+-]?\d+$/.test(part) || Number.isInteger(number)) && !Number.isSafeInteger(number);
+function numericParts(parts: string[]) {
+  const values: number[] = [];
+  const notNumbers: string[] = [];
+  const tooPrecise: string[] = [];
+  for (const part of parts) {
+    const result = parseNumericFilterToken(part);
+    if (result.kind === "number") values.push(result.value);
+    else if (result.kind === "notNumber") notNumbers.push(part);
+    else tooPrecise.push(part);
+  }
+  return { values, notNumbers, tooPrecise };
 }
 
-export function CommaSeparatedInput({
-  value,
-  onChange,
-  kind,
-  warnAboutNonNumbers = false,
-}: CommaSeparatedInputProps) {
+export function CommaSeparatedInput({ value, onChange, kind }: CommaSeparatedInputProps) {
   const { t } = useTranslation("common");
   const warningId = useId();
   const formatted = scalarFilterDisplay(value);
@@ -42,7 +45,6 @@ export function CommaSeparatedInput({
     text: formatted,
     source: formatted,
     pending: formatted,
-    ignoredIntegers: [] as string[],
   });
 
   if (draft.source !== formatted) {
@@ -50,30 +52,20 @@ export function CommaSeparatedInput({
       text: draft.pending === formatted ? draft.text : formatted,
       source: formatted,
       pending: formatted,
-      ignoredIntegers: draft.pending === formatted ? draft.ignoredIntegers : [],
     });
   }
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const text = e.target.value;
     const parts = commaSeparatedParts(text);
-    const ignoredIntegers = kind === "numeric" ? parts.filter(isUnsafeInteger) : [];
-    const nextValue =
-      kind === "numeric"
-        ? parts
-            .filter((part) => !isUnsafeInteger(part))
-            .map((part) => (Number.isFinite(Number(part)) ? Number(part) : part))
-        : parts;
+    const nextValue = kind === "numeric" ? numericParts(parts).values : parts;
     // Keep separators in the input when the parent echoes the parsed list back.
-    setDraft({ text, source: formatted, pending: scalarFilterDisplay(nextValue), ignoredIntegers });
+    setDraft({ text, source: formatted, pending: scalarFilterDisplay(nextValue) });
     onChange(nextValue);
   };
 
-  const ignoredNonNumbers =
-    warnAboutNonNumbers && kind === "numeric"
-      ? commaSeparatedParts(draft.text).filter((part) => !Number.isFinite(Number(part)))
-      : [];
-  const hasWarning = ignoredNonNumbers.length > 0 || draft.ignoredIntegers.length > 0;
+  const warnings = kind === "numeric" ? numericParts(commaSeparatedParts(draft.text)) : undefined;
+  const hasWarning = warnings && (warnings.notNumbers.length > 0 || warnings.tooPrecise.length > 0);
 
   return (
     <>
@@ -86,12 +78,12 @@ export function CommaSeparatedInput({
       />
       {hasWarning && (
         <div id={warningId} role="status" className="text-status-stale-foreground text-xs">
-          {ignoredNonNumbers.length > 0 && (
-            <p>{t("dataFilters.ignoredNonNumbers", { values: ignoredNonNumbers.join(", ") })}</p>
+          {warnings.notNumbers.length > 0 && (
+            <p>{t("dataFilters.ignoredNonNumbers", { values: warnings.notNumbers.join(", ") })}</p>
           )}
-          {draft.ignoredIntegers.length > 0 && (
+          {warnings.tooPrecise.length > 0 && (
             <p>
-              {t("dataFilters.ignoredUnsafeIntegers", { values: draft.ignoredIntegers.join(", ") })}
+              {t("dataFilters.ignoredPreciseNumbers", { values: warnings.tooPrecise.join(", ") })}
             </p>
           )}
         </div>

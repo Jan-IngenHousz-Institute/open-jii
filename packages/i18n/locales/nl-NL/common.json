@@ -1464,7 +1464,7 @@
   "dataFilters": {
     "operatorNotIn": "niet in",
     "ignoredNonNumbers": "Waarden die geen getallen zijn, zijn genegeerd ({{values}}).",
-    "ignoredUnsafeIntegers": "Gehele getallen buiten het veilige bereik zijn genegeerd ({{values}}).",
+    "ignoredPreciseNumbers": "Waarden die te precies zijn voor een exacte vergelijking, zijn genegeerd ({{values}}).",
     "placeholderSubstring": "Tekenreeks",
     "placeholderValue": "Waarde",
     "placeholderCommaSeparated": "waarde1, waarde2, …",
