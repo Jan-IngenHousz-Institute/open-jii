@@ -65,7 +65,7 @@ module "backend_waf" {
 
 ## Counting before blocking
 
-With `rate_limit_action = "count"` the rate rules let every request through and log each one over the limit under `nonTerminatingMatchingRules`; their metrics, `RateLimitRuleMetric` and `ReadRateLimitRuleMetric`, report it as `CountedRequests`. This CloudWatch Logs Insights query, run in us-east-1 on the `aws-waf-logs-<service_name>-<environment>` log groups, lists for each source address in how many 5-minute windows each rule would have blocked it. The windows are clock-aligned, while WAF's own window slides.
+With `rate_limit_action = "count"` the rate rules let every request through and log each one over the limit under `nonTerminatingMatchingRules`; their metrics, `RateLimitRuleMetric` and `ReadRateLimitRuleMetric`, report it as `CountedRequests`. This CloudWatch Logs Insights query, run in us-east-1 on the `aws-waf-logs-<service_name>-<environment>` log groups, lists for each source address the requests WAF counted over a limit, and in how many 5-minute windows. It is not the address's traffic: WAF takes some seconds to detect a burst and never flags a short one. The windows are clock-aligned, while WAF's own window slides.
 
 ```
 fields httpRequest.clientIp as ip
@@ -76,6 +76,16 @@ fields httpRequest.clientIp as ip
 | sort windows desc
 ```
 
-Before blocking, check the query's top addresses for our own servers. Counted by source address, server-to-server calls share one budget per AWS or Databricks egress address: the web app's server rendering calls the backend through the public API domain, the Databricks jobs call the backend's webhooks there, and OpenNext's revalidation requests pass the web ACL. Exempt those callers, with a scope-down or an IP set, or set the limit above their peak first, or a busy rendering instance is blocked and its pages fail for everyone it serves.
+Size the limits from every request, which the same log groups hold, not from the matches above. This lists each address's busiest 5 minutes; narrow it to the read paths to size the read limit:
+
+```
+fields httpRequest.clientIp as ip
+| stats count(*) as requests by @log, ip, bin(5m)
+| stats max(requests) as peak by @log, ip
+| sort peak desc
+| limit 50
+```
+
+Set each limit above the peaks it must allow, with headroom, and check the top addresses for our own servers. Counted by source address, server-to-server calls share one budget per AWS or Databricks egress address: the web app's server rendering calls the backend through the public API domain, the Databricks jobs call the backend's webhooks there, and OpenNext's revalidation requests pass the web ACL. Exempt those callers, with a scope-down or an IP set, and confirm the exemption covers each of them, or set the limit above their peak first, or a busy rendering instance is blocked and its pages fail for everyone it serves.
 
 To block, set `rate_limit_action = "block"`, the default, on the environment's WAF modules in `infrastructure/env/<environment>/main.tf`.
