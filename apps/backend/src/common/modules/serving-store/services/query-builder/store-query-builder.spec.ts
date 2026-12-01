@@ -60,6 +60,7 @@ describe("StoreQueryBuilder", () => {
       "device",
       "protocol_id",
       "workbook_run_id",
+      "workbook_version_id",
       "latitude",
       "longitude",
       "data",
@@ -70,6 +71,21 @@ describe("StoreQueryBuilder", () => {
       "plot",
     ]);
     expect(builder.build()).toContain("questions_data['plot'] AS `plot`");
+  });
+
+  it("reads and filters the workbook version of a measurement and of a macro result", () => {
+    for (const table of [MEASUREMENTS_TABLE, MACRO_RESULTS_TABLE]) {
+      const sql = new StoreQueryBuilder()
+        .read(table, "e1")
+        .select(["id", "workbook_version_id"])
+        .filter({ column: "workbook_version_id", operator: "equals", value: "wv1" })
+        .build();
+
+      expect(sql).toContain(
+        "SELECT toString(id) AS `id`, workbook_version_id AS `workbook_version_id`",
+      );
+      expect(sql).toContain("workbook_version_id = 'wv1'");
+    }
   });
 
   it("types contributors and devices as the warehouse does, holding their ids", () => {
