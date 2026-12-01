@@ -135,6 +135,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   private keyConditions: string[] = [];
   /** The columns those filters read. */
   private keyFiltered: string[] = [];
+  /** The key column the scope holds to one macro or upload table. */
+  private heldKey?: string;
   private deviceSerials: [string, string | null][] = [];
   private flaggedRowIds?: string[];
   private sheets: (StoreMetadataSheet & {
@@ -195,6 +197,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     this.forgetFields();
     if (table.identifierColumn !== undefined && identifier !== undefined) {
       this.scopeTo(`${table.identifierColumn} = ${this.escapeValue(identifier)}`);
+      this.heldKey = `ifNull(${table.identifierColumn}, '')`;
     }
   }
 
@@ -1220,23 +1223,33 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   /**
    * Whether the read's filters are all on the key and narrow what FINAL merges. A filter on the
-   * key's first column does not narrow a sort along it: the key's index bounds the keys-first
-   * statement to what it keeps as well, and that statement reads only the page's end of it.
+   * key column the rows run along does not narrow a sort along it: the key's index bounds the
+   * keys-first statement to what it keeps as well, and that statement reads only the page's end.
    */
   private narrowsByKey(): boolean {
     const isKeyAlone = this.whereConditions.every(
       (condition) => this.scope.includes(condition) || this.keyConditions.includes(condition),
     );
-    const isSortWalked = (expression: string) => this.sortsAlongKey() && expression === this.key[0];
+    const isSortWalked = (expression: string) =>
+      this.sortsAlongKey() && expression === this.walkedKey();
     return isKeyAlone && this.keyFiltered.some((expression) => !isSortWalked(expression));
   }
 
-  /** Whether the read sorts by the first column of the table's sorting key after the experiment. */
+  /** Whether the read sorts by the key column its rows run along. */
   private sortsAlongKey(): boolean {
     const { ordering } = this;
     const isPlainSort =
       ordering !== undefined && ordering.mode === undefined && this.orderIds === undefined;
-    return isPlainSort && this.projectedExpression(ordering.column) === this.key[0];
+    return isPlainSort && this.projectedExpression(ordering.column) === this.walkedKey();
+  }
+
+  /**
+   * The key column a read's rows run along after the experiment: the first one its scope leaves
+   * free, so a macro's rows run along their capture time and an upload table's along its upload
+   * time.
+   */
+  private walkedKey(): string | undefined {
+    return this.key.find((expression) => expression !== this.heldKey);
   }
 
   /** The key's filters before FINAL merges a row's copies, and every other condition after. */

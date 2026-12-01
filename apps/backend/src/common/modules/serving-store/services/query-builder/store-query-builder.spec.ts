@@ -881,6 +881,51 @@ describe("StoreQueryBuilder", () => {
       expect(sql).not.toContain("PREWHERE");
     });
 
+    // One macro's or upload table's rows run along their time, as a whole experiment's do.
+    it.each([
+      ["a macro", MACRO_RESULTS_TABLE, "m1", "timestamp"],
+      ["an upload table", UPLOADS_TABLE, "t1", "uploaded_at"],
+    ])(
+      "finds the keys first for %s's range of times sorted by its time",
+      (_, table, name, time) => {
+        const scopedKey = table.key.join(", ");
+        const sql = new StoreQueryBuilder()
+          .readForChart(table, "e1", name)
+          .select([time, "id"])
+          .filter({ column: time, operator: "greater_than", value: "2026-07-01" })
+          .orderBy({ column: time, direction: "DESC" })
+          .limit(100_001)
+          .build();
+
+        expect(sql).toContain(`(${scopedKey}) IN (SELECT ${scopedKey}`);
+        expect(sql).not.toContain("PREWHERE");
+      },
+    );
+
+    it.each([
+      ["a macro", MACRO_RESULTS_TABLE, "m1", "timestamp"],
+      ["an upload table", UPLOADS_TABLE, "t1", "uploaded_at"],
+    ])(
+      "reads %s's range of times sorted by another column as one statement",
+      (_, table, name, time) => {
+        const range: FilterCondition = {
+          column: time,
+          operator: "greater_than",
+          value: "2026-07-01",
+        };
+        const builder = new StoreQueryBuilder().readForChart(table, "e1", name);
+        const sql = builder
+          .select([time, "id"])
+          .filter(range)
+          .orderBy({ column: "id", direction: "DESC" })
+          .limit(100_001)
+          .build();
+
+        expect(sql).not.toContain("IN (SELECT");
+        expect(sql).toContain(`\nPREWHERE ${builder.buildFilterCondition(range)}\n`);
+      },
+    );
+
     it("finds the keys first beside a second table, and on a page through the view", () => {
       const secondary = new StoreQueryBuilder()
         .readForChart(MACRO_RESULTS_TABLE, "e1", "m2")
