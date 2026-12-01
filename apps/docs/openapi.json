@@ -32005,6 +32005,13 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "source": {
+                      "enum": [
+                        "warehouse",
+                        "store"
+                      ],
+                      "type": "string"
                     }
                   },
                   "required": [
