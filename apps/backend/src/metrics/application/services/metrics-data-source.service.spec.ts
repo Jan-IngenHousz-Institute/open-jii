@@ -59,6 +59,37 @@ describe("MetricsDataSourceService", () => {
     expect(flag).not.toHaveBeenCalled();
   });
 
+  describe("for one user's experiment pages", () => {
+    const user = { id: "u1", email: "ada@example.com" };
+
+    it("reads from the store once the flag is on for the user, whatever the platform's says", async () => {
+      vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
+      vi.spyOn(analyticsPort, "isEnvironmentFeatureFlagEnabled").mockResolvedValue(false);
+      const flag = vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(true);
+
+      const source = await service.sourceForUser(user);
+
+      expect(source).toBe("store");
+      expect(flag).toHaveBeenCalledWith(FEATURE_FLAGS.STORE_EXPERIMENT_READS, user);
+    });
+
+    it("reads from the warehouse while the flag is off for the user", async () => {
+      vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
+      vi.spyOn(analyticsPort, "isEnvironmentFeatureFlagEnabled").mockResolvedValue(true);
+      vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(false);
+
+      expect(await service.sourceForUser(user)).toBe("warehouse");
+    });
+
+    it("reads from the warehouse without a store, whatever the flag says", async () => {
+      vi.spyOn(servingStore, "isConfigured").mockReturnValue(false);
+      const flag = vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(true);
+
+      expect(await service.sourceForUser(user)).toBe("warehouse");
+      expect(flag).not.toHaveBeenCalled();
+    });
+  });
+
   it("reads each source through its own reads", () => {
     expect(service.readsFor("warehouse")).toBe(testApp.module.get(DatabricksAdapter));
     expect(service.readsFor("store")).toBe(testApp.module.get(MetricsStoreReadsService));

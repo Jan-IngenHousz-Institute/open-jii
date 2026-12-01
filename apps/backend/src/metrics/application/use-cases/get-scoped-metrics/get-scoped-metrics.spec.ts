@@ -1,3 +1,9 @@
+import { randomUUID } from "crypto";
+import type { MockInstance } from "vitest";
+
+import { FEATURE_FLAGS } from "@repo/analytics";
+import type { FlagUser } from "@repo/analytics";
+
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
 import {
   AppError,
@@ -14,7 +20,11 @@ import type { CachePort } from "../../../core/ports/cache.port";
 import { METRICS_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
 import { MetricsRepository } from "../../../core/repositories/metrics.repository";
-import { GetScopedMetricsUseCase, scopedInputsCacheKey } from "./get-scoped-metrics";
+import {
+  experimentActivityCacheKey,
+  GetScopedMetricsUseCase,
+  scopedInputsCacheKey,
+} from "./get-scoped-metrics";
 
 // The window slides, so fixtures are anchored to today rather than to dates
 // that would drift out of range.
@@ -35,10 +45,16 @@ describe("GetScopedMetricsUseCase", () => {
   const testApp = TestHarness.App;
   let useCase: GetScopedMetricsUseCase;
   let adapter: DatabricksAdapter;
-  let userId: string;
-  let outsiderId: string;
+  let user: FlagUser;
+  let outsider: FlagUser;
   let organizationId: string;
   let orgExperimentId: string;
+
+  /** A signed-in user as the flags see them. */
+  async function signedInUser(): Promise<FlagUser> {
+    const email = `${randomUUID()}@example.com`;
+    return { id: await testApp.createTestUser({ email }), email };
+  }
 
   beforeAll(async () => {
     await testApp.setup();
@@ -50,14 +66,14 @@ describe("GetScopedMetricsUseCase", () => {
     adapter = testApp.module.get(DatabricksAdapter);
     useCase = testApp.module.get(GetScopedMetricsUseCase);
 
-    userId = await testApp.createTestUser({});
-    outsiderId = await testApp.createTestUser({});
+    user = await signedInUser();
+    outsider = await signedInUser();
     organizationId = await testApp.createOrganization();
-    await testApp.addOrganizationMember(organizationId, userId, "member");
+    await testApp.addOrganizationMember(organizationId, user.id, "member");
 
     const { experiment } = await testApp.createExperiment({
       name: "Org experiment",
-      userId,
+      userId: user.id,
       organizationId,
     });
     orgExperimentId = experiment.id;
@@ -99,7 +115,7 @@ describe("GetScopedMetricsUseCase", () => {
   });
 
   it("aggregates the organization's experiments against the platform baseline", async () => {
-    const result = await useCase.execute("organization", userId, organizationId);
+    const result = await useCase.execute("organization", user, organizationId);
 
     assertSuccess(result);
     expect(result.value.scoped?.measurements30d).toBe(1_000);
@@ -115,7 +131,7 @@ describe("GetScopedMetricsUseCase", () => {
   });
 
   it("draws the window dense so a silent day is a zero rather than a gap", async () => {
-    const result = await useCase.execute("organization", userId, organizationId);
+    const result = await useCase.execute("organization", user, organizationId);
 
     assertSuccess(result);
     expect(result.value.scoped?.activity).toHaveLength(30);
@@ -130,7 +146,7 @@ describe("GetScopedMetricsUseCase", () => {
       failure(AppError.internal("table not found")),
     );
 
-    const result = await useCase.execute("organization", userId, organizationId);
+    const result = await useCase.execute("organization", user, organizationId);
 
     assertSuccess(result);
     // Unknown, not none: the band still states what it does know.
@@ -144,8 +160,8 @@ describe("GetScopedMetricsUseCase", () => {
       .spyOn(adapter, "getContributorPairs")
       .mockResolvedValue(failure(AppError.internal("warehouse down")));
 
-    const first = await useCase.execute("mine", userId);
-    const second = await useCase.execute("mine", userId);
+    const first = await useCase.execute("mine", user);
+    const second = await useCase.execute("mine", user);
 
     assertSuccess(first);
     expect(first.value.scoped).toBeNull();
@@ -159,16 +175,16 @@ describe("GetScopedMetricsUseCase", () => {
   it("counts experiments the user joined through a grant in mine scope", async () => {
     const { experiment: joined } = await testApp.createExperiment({
       name: "Joined experiment",
-      userId: outsiderId,
+      userId: outsider.id,
       organizationId,
     });
     await testApp.addResourceGrant({
       resourceType: "experiment",
       resourceId: joined.id,
       granteeType: "user",
-      granteeId: userId,
+      granteeId: user.id,
       role: "viewer",
-      createdBy: outsiderId,
+      createdBy: outsider.id,
     });
     vi.spyOn(adapter, "getScopedDailyActivity").mockResolvedValue(
       success([
@@ -177,7 +193,7 @@ describe("GetScopedMetricsUseCase", () => {
       ]),
     );
 
-    const result = await useCase.execute("mine", userId);
+    const result = await useCase.execute("mine", user);
 
     assertSuccess(result);
     expect(result.value.scoped?.measurements30d).toBe(342);
@@ -190,7 +206,7 @@ describe("GetScopedMetricsUseCase", () => {
       failure(AppError.internal("database down")),
     );
 
-    const result = await useCase.execute("organization", userId, organizationId);
+    const result = await useCase.execute("organization", user, organizationId);
 
     assertFailure(result);
   });
@@ -201,13 +217,13 @@ describe("GetScopedMetricsUseCase", () => {
       failure(AppError.internal("database down")),
     );
 
-    const result = await useCase.execute("mine", userId);
+    const result = await useCase.execute("mine", user);
 
     assertFailure(result);
   });
 
   it("scopes to a single experiment the caller may read", async () => {
-    const result = await useCase.execute("experiment", userId, undefined, orgExperimentId);
+    const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
 
     assertSuccess(result);
     expect(result.value.scoped?.measurements30d).toBe(1_000);
@@ -216,41 +232,41 @@ describe("GetScopedMetricsUseCase", () => {
   });
 
   it("denies experiment scope to a user without read access", async () => {
-    const result = await useCase.execute("experiment", outsiderId, undefined, orgExperimentId);
+    const result = await useCase.execute("experiment", outsider, undefined, orgExperimentId);
 
     assertFailure(result);
     expect(result.error.code).toBe("FORBIDDEN");
   });
 
   it("requires an experimentId for experiment scope", async () => {
-    const result = await useCase.execute("experiment", userId);
+    const result = await useCase.execute("experiment", user);
 
     assertFailure(result);
     expect(result.error.code).toBe("BAD_REQUEST");
   });
 
   it("denies organization scope to non-members", async () => {
-    const result = await useCase.execute("organization", outsiderId, organizationId);
+    const result = await useCase.execute("organization", outsider, organizationId);
 
     assertFailure(result);
     expect(result.error.code).toBe("FORBIDDEN");
   });
 
   it("requires an organizationId for organization scope", async () => {
-    const result = await useCase.execute("organization", userId);
+    const result = await useCase.execute("organization", user);
 
     assertFailure(result);
   });
 
   it("scopes to the user's created experiments for mine", async () => {
-    const result = await useCase.execute("mine", userId);
+    const result = await useCase.execute("mine", user);
 
     assertSuccess(result);
     expect(result.value.scoped?.measurements30d).toBe(1_000);
   });
 
   it("aggregates the store's rows alike once its flag is on, without a warehouse round trip or an id", async () => {
-    const fromWarehouse = await useCase.execute("organization", userId, organizationId);
+    const fromWarehouse = await useCase.execute("organization", user, organizationId);
     const [windowsRows, dailyRows, contributorRows, deviceRows] = await Promise.all([
       adapter.getActivityWindows(),
       adapter.getScopedDailyActivity(60),
@@ -274,7 +290,7 @@ describe("GetScopedMetricsUseCase", () => {
       .spyOn(adapter, "executeSqlQuery")
       .mockResolvedValue(failure(AppError.internal("no warehouse here")));
 
-    const fromStore = await useCase.execute("organization", userId, organizationId);
+    const fromStore = await useCase.execute("organization", user, organizationId);
 
     assertSuccess(fromWarehouse);
     assertSuccess(fromStore);
@@ -287,7 +303,7 @@ describe("GetScopedMetricsUseCase", () => {
   });
 
   it("returns an empty mine scope for a user with no experiments", async () => {
-    const result = await useCase.execute("mine", outsiderId);
+    const result = await useCase.execute("mine", outsider);
 
     assertSuccess(result);
     expect(result.value.scoped?.measurements30d).toBe(0);
@@ -295,5 +311,160 @@ describe("GetScopedMetricsUseCase", () => {
     expect(result.value.scoped?.activeDays).toBe(0);
     expect(result.value.scoped?.peak).toBeNull();
     expect(result.value.scoped?.lastActivityDate).toBeNull();
+  });
+
+  describe("for a user whose experiment pages read the store", () => {
+    const mark = { since: "2026-12-01 09:00:00.000000", revision: "3:2026-12-01 09:05:00|0|0:0" };
+    let userFlag: MockInstance<AnalyticsPort["isFeatureFlagEnabled"]>;
+    let markRead: MockInstance<ServingStorePort["getExperimentChangeMark"]>;
+    let count: MockInstance<ServingStorePort["getExperimentActivity"]>;
+
+    /** The store's count of the experiment: `yesterday` a day ago, 5 in the window before. */
+    function countOf(experimentId: string, yesterday = 12) {
+      return success({
+        daily: [
+          { date: dayAt(1), experimentId, measurements: yesterday },
+          { date: dayAt(40), experimentId, measurements: 5 },
+        ],
+        contributors: 3,
+        devices: 4,
+      });
+    }
+
+    beforeEach(async () => {
+      const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
+      const analytics = testApp.module.get<AnalyticsPort>(ANALYTICS_PORT);
+      vi.spyOn(store, "isConfigured").mockReturnValue(true);
+      // Per user: the platform-wide reads stay on the warehouse.
+      vi.spyOn(analytics, "isEnvironmentFeatureFlagEnabled").mockResolvedValue(false);
+      userFlag = vi.spyOn(analytics, "isFeatureFlagEnabled").mockResolvedValue(true);
+      markRead = vi.spyOn(store, "getExperimentChangeMark").mockResolvedValue(success(mark));
+      count = vi.spyOn(store, "getExperimentActivity").mockResolvedValue(countOf(orgExperimentId));
+      vi.spyOn(store, "getActivityWindows").mockResolvedValue(success(windows));
+      await testApp.module
+        .get<CachePort>(CACHE_PORT)
+        .invalidate(experimentActivityCacheKey(orgExperimentId));
+    });
+
+    it("counts the experiment from its rows in the store, without a warehouse round trip", async () => {
+      const warehouseRead = vi
+        .spyOn(adapter, "executeSqlQuery")
+        .mockResolvedValue(failure(AppError.internal("no warehouse here")));
+      const hourlyRead = vi.spyOn(adapter, "getScopedDailyActivity");
+
+      const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(result);
+      expect(result.value.scoped).toMatchObject({
+        measurements30d: 12,
+        previousMeasurements: 5,
+        activeExperiments30d: 1,
+        contributors30d: 3,
+        devices30d: 4,
+        activeDays: 1,
+        lastActivityDate: dayAt(1),
+      });
+      expect(result.value.scoped?.activity).toHaveLength(30);
+      expect(result.value.baseline).toEqual({ measurements30d: 4_000, activeExperiments30d: 23 });
+      expect(userFlag).toHaveBeenCalledWith(FEATURE_FLAGS.STORE_EXPERIMENT_READS, user);
+      expect(warehouseRead).not.toHaveBeenCalled();
+      expect(hourlyRead).not.toHaveBeenCalled();
+    });
+
+    it("reads no new figures while no row has arrived since they were counted", async () => {
+      await useCase.execute("experiment", user, undefined, orgExperimentId);
+      const reloaded = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(reloaded);
+      expect(reloaded.value.scoped?.measurements30d).toBe(12);
+      expect(count).toHaveBeenCalledTimes(1);
+      expect(markRead).toHaveBeenLastCalledWith(orgExperimentId, mark.since);
+    });
+
+    it("counts again once a row has arrived, and serves the new figures", async () => {
+      await useCase.execute("experiment", user, undefined, orgExperimentId);
+      markRead.mockResolvedValue(success({ ...mark, revision: "4:2026-12-01 09:06:00|0|0:0" }));
+      count.mockResolvedValue(countOf(orgExperimentId, 13));
+
+      const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(result);
+      expect(result.value.scoped?.measurements30d).toBe(13);
+    });
+
+    it("serves the last figures while the store cannot say what arrived since", async () => {
+      await useCase.execute("experiment", user, undefined, orgExperimentId);
+      markRead.mockResolvedValue(failure(AppError.internal("store down")));
+
+      const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(result);
+      expect(result.value.scoped?.measurements30d).toBe(12);
+    });
+
+    it("degrades to empty slots, uncached, while the store cannot count", async () => {
+      count.mockResolvedValue(failure(AppError.internal("store down")));
+
+      const first = await useCase.execute("experiment", user, undefined, orgExperimentId);
+      const second = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(first);
+      expect(first.value).toEqual({
+        scope: "experiment",
+        scoped: null,
+        baseline: null,
+        computedAt: null,
+      });
+      assertSuccess(second);
+      expect(count).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the experiment's figures when only the platform's hourly ones are missing", async () => {
+      const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
+      vi.spyOn(store, "getActivityWindows").mockResolvedValue(success(null));
+
+      const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(result);
+      expect(result.value.scoped?.measurements30d).toBe(12);
+      expect(result.value.baseline).toBeNull();
+    });
+
+    it("refuses an outsider before asking the flag or the store", async () => {
+      const result = await useCase.execute("experiment", outsider, undefined, orgExperimentId);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("FORBIDDEN");
+      expect(userFlag).not.toHaveBeenCalled();
+      expect(count).not.toHaveBeenCalled();
+    });
+
+    it("keeps organization and mine scopes on the hourly figures", async () => {
+      const organization = await useCase.execute("organization", user, organizationId);
+      const mine = await useCase.execute("mine", user);
+
+      assertSuccess(organization);
+      assertSuccess(mine);
+      expect(organization.value.scoped?.measurements30d).toBe(1_000);
+      expect(mine.value.scoped?.measurements30d).toBe(1_000);
+      expect(count).not.toHaveBeenCalled();
+    });
+  });
+
+  it("keeps an experiment on the hourly figures for a user whose pages read the warehouse", async () => {
+    const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
+    vi.spyOn(store, "isConfigured").mockReturnValue(true);
+    vi.spyOn(
+      testApp.module.get<AnalyticsPort>(ANALYTICS_PORT),
+      "isFeatureFlagEnabled",
+    ).mockResolvedValue(false);
+    const storeCount = vi.spyOn(store, "getExperimentActivity");
+
+    const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+    assertSuccess(result);
+    expect(result.value.scoped?.measurements30d).toBe(1_000);
+    expect(result.value.computedAt).toBe(windows.computedAt);
+    expect(storeCount).not.toHaveBeenCalled();
   });
 });

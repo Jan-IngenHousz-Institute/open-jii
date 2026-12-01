@@ -11,6 +11,7 @@ import type {
 } from "@repo/api/domains/metrics/metrics.schema";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
+import { ServingStoreAdapter } from "../../common/modules/serving-store/serving-store.adapter";
 import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import { emptyStore } from "../../test/store-admin";
 import { storeRefreshedViews } from "../../test/store-migrations";
@@ -31,11 +32,12 @@ function storeTime(time: Date): string {
   return time.toISOString().replace("T", " ").replace("Z", "");
 }
 
-describe("The platform metrics, read from the serving store's hourly views", () => {
+describe("The platform metrics, read from the serving store", () => {
   const testApp = TestHarness.App;
   let ada: string;
   let ben: string;
   let plots: string;
+  let adasCapture: ReturnType<typeof measurement>;
 
   /** A measurement as the feed writes it, the metrics' windows counting back from now. */
   function measurement(experimentId: string, id: number, userId: string, hoursAgo: number) {
@@ -125,13 +127,10 @@ describe("The platform metrics, read from the serving store's hourly views", () 
 
     // Two measurements in Ada's experiment, by both of them, and one in Ben's, two of the three
     // within the last day.
+    adasCapture = measurement(plots, 1, ada, 1);
     await testApp.store.insert({
       table: "measurements",
-      values: [
-        measurement(plots, 1, ada, 1),
-        measurement(plots, 2, ben, 72),
-        measurement(leaves, 3, ben, 2),
-      ],
+      values: [adasCapture, measurement(plots, 2, ben, 72), measurement(leaves, 3, ben, 2)],
       format: "JSONEachRow",
     });
     await refreshMetricsViews();
@@ -199,6 +198,51 @@ describe("The platform metrics, read from the serving store's hourly views", () 
       contributors30d: 2,
     });
     expect(response.body.baseline).toEqual({ measurements30d: 3, activeExperiments30d: 2 });
+  });
+
+  it("counts a measurement in an experiment's figures once the store holds it, and a capture sent twice once", async () => {
+    const path = testApp.resolveOrpcPath(contract.metrics.getScopedMetrics);
+    const figures = async () => {
+      const response: SuperTestResponse<ScopedMetricsResponse> = await testApp
+        .get(path)
+        .query({ scope: "experiment", experimentId: plots })
+        .withAuth(ben)
+        .expect(StatusCodes.OK);
+      return response.body.scoped;
+    };
+    const before = await figures();
+
+    // Neither reaches the hourly views, which are not refreshed again here.
+    await testApp.store.insert({
+      table: "measurements",
+      values: [measurement(plots, 4, ben, 0.5)],
+      format: "JSONEachRow",
+    });
+    await testApp.store.insert({
+      table: "measurements",
+      values: [adasCapture],
+      format: "JSONEachRow",
+    });
+    const after = await figures();
+
+    expect(before?.measurements30d).toBe(2);
+    expect(after?.measurements30d).toBe(3);
+    expect(after?.devices30d).toBe(3);
+  });
+
+  it("reads no new figures for an experiment while no row has arrived", async () => {
+    const path = testApp.resolveOrpcPath(contract.metrics.getScopedMetrics);
+    const count = vi.spyOn(testApp.module.get(ServingStoreAdapter), "getExperimentActivity");
+
+    for (let open = 0; open < 3; open++) {
+      await testApp
+        .get(path)
+        .query({ scope: "experiment", experimentId: plots })
+        .withAuth(ada)
+        .expect(StatusCodes.OK);
+    }
+
+    expect(count).toHaveBeenCalledTimes(1);
   });
 
   it("refuses an experiment's figures to someone who is not a member", async () => {

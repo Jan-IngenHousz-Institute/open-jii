@@ -64,6 +64,11 @@ fields @timestamp, operation, deviceId
   every row of the experiment; measured locally, that took about a second for 20 million rows.
 - **A filter or sort on a payload field,** which reads the JSON column of every row in the
   experiment.
+- **An experiment's overview open while measurements arrive in a large experiment.** Each arrival
+  the overview hears of has the store count the experiment's last 60 days through
+  `experiment_measurements`, merging every copy. While nothing arrives, the overview reads only the
+  experiment's change mark. Measured locally at 2 threads, the count took about 0.3 s for 12 million
+  rows in the window, and 0.43 s with 2 million of them stored twice and not yet merged.
 - **A device page for a device with many rows in its window.** Its measurement reads
   (`device_measurements`, `device_newest_measurements`, `device_last_activity` and
   `device_experiment_ids`) take the device's rows from `measurements_by_device` alone, where the

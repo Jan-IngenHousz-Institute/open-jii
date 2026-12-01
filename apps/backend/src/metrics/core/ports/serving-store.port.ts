@@ -1,11 +1,25 @@
 import type { Result } from "../../../common/utils/fp-utils";
-import type { MetricsReads } from "./metrics-reads.port";
+import type { MetricsReads, ScopedDailyRow } from "./metrics-reads.port";
 
 export const METRICS_SERVING_STORE_PORT = Symbol("METRICS_SERVING_STORE_PORT");
 
 export interface ClientTotalsRow {
   clientId: string | null;
   measurements: number;
+}
+
+/** What moves with every row that arrives for an experiment from `since` on. */
+export interface ChangeMarkRow {
+  since: string;
+  revision: string;
+}
+
+/** One experiment's own figures from the rows held now, each capture once. */
+export interface ExperimentActivityRow {
+  daily: ScopedDailyRow[];
+  /** Distinct over the last 30 days, as the hourly views count them. */
+  contributors: number;
+  devices: number;
 }
 
 /**
@@ -17,4 +31,16 @@ export interface ServingStorePort extends Omit<MetricsReads, "getPublicFamilyTot
   isConfigured(): boolean;
 
   getClientTotals(): Promise<Result<ClientTotalsRow[]>>;
+
+  /**
+   * The experiment's change mark, counting the rows that arrived from `since`, a start an earlier
+   * mark gave, or from its next start without one.
+   */
+  getExperimentChangeMark(
+    experimentId: string,
+    since: string | null,
+  ): Promise<Result<ChangeMarkRow>>;
+
+  /** The experiment's measurements on each of the last `days` dates, read through its own view. */
+  getExperimentActivity(experimentId: string, days: number): Promise<Result<ExperimentActivityRow>>;
 }

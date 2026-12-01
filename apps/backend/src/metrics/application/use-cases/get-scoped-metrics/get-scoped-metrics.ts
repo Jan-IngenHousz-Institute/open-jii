@@ -1,6 +1,11 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
-import type { MetricsScope, ScopedMetricsResponse } from "@repo/api/domains/metrics/metrics.schema";
+import type { FlagUser } from "@repo/analytics";
+import type {
+  MetricsScope,
+  ScopedActivity,
+  ScopedMetricsResponse,
+} from "@repo/api/domains/metrics/metrics.schema";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { AppError, failure, success } from "../../../../common/utils/fp-utils";
@@ -13,6 +18,12 @@ import type {
   DevicePairRow,
   ScopedDailyRow,
 } from "../../../core/ports/metrics-reads.port";
+import { METRICS_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
+import type {
+  ChangeMarkRow,
+  ExperimentActivityRow,
+  ServingStorePort,
+} from "../../../core/ports/serving-store.port";
 import { MetricsRepository } from "../../../core/repositories/metrics.repository";
 import { MetricsDataSourceService } from "../../services/metrics-data-source.service";
 
@@ -28,6 +39,10 @@ const LOADED_DAYS = WINDOW_DAYS * 2;
  */
 export const scopedInputsCacheKey = (source: MetricsDataSource) => `scoped-inputs:${source}`;
 
+/** By experiment alone: the store's change mark, not the key, says when the figures have lapsed. */
+export const experimentActivityCacheKey = (experimentId: string) =>
+  `experiment-activity:${experimentId}`;
+
 interface ScopedInputs {
   daily: ScopedDailyRow[];
   contributorPairs: ContributorPairRow[];
@@ -36,11 +51,20 @@ interface ScopedInputs {
   windows: ActivityWindowsRow;
 }
 
+interface ExperimentActivity extends ExperimentActivityRow {
+  /** Read before the figures, so a row that arrives while they are counted moves it. */
+  mark: ChangeMarkRow;
+  windows: ActivityWindowsRow | null;
+  computedAt: string;
+}
+
 /**
  * Org- and user-scoped activity: per-experiment rows are joined
  * against Postgres ownership/grants here, aggregated to the requested scope,
  * and served with the platform baseline for comparison. The experiment- and
- * user-grain inputs never leave this use case unaggregated.
+ * user-grain inputs never leave this use case unaggregated. An experiment whose
+ * pages read the store for this user is counted from its own rows there, as
+ * fresh as its Data tab.
  */
 @Injectable()
 export class GetScopedMetricsUseCase {
@@ -52,17 +76,25 @@ export class GetScopedMetricsUseCase {
     private readonly cachePort: CachePort,
     private readonly metricsRepository: MetricsRepository,
     private readonly authz: AuthorizationService,
+    @Inject(METRICS_SERVING_STORE_PORT) private readonly store: ServingStorePort,
   ) {}
 
   async execute(
     scope: MetricsScope,
-    userId: string,
+    user: FlagUser,
     organizationId?: string,
     experimentId?: string,
   ): Promise<Result<ScopedMetricsResponse>> {
-    const scopeIds = await this.resolveScopeIds(scope, userId, organizationId, experimentId);
+    const scopeIds = await this.resolveScopeIds(scope, user.id, organizationId, experimentId);
     if (scopeIds.isFailure()) {
       return failure(scopeIds.error);
+    }
+
+    if (scope === "experiment" && experimentId !== undefined) {
+      const pagesSource = await this.dataSource.sourceForUser(user);
+      if (pagesSource === "store") {
+        return success(await this.experimentMetricsFromStore(experimentId));
+      }
     }
 
     const source = await this.dataSource.sourceFor();
@@ -165,11 +197,141 @@ export class GetScopedMetricsUseCase {
     };
   }
 
+  private async experimentMetricsFromStore(experimentId: string): Promise<ScopedMetricsResponse> {
+    const activity = await this.currentExperimentActivity(experimentId);
+    if (activity === null) {
+      return { scope: "experiment", scoped: null, baseline: null, computedAt: null };
+    }
+
+    const { daily, contributors, devices, windows, computedAt } = activity;
+    return {
+      scope: "experiment",
+      scoped: this.activityOf(daily, new Set([experimentId]), contributors, devices),
+      baseline: windows === null ? null : this.baselineOf(windows),
+      computedAt,
+    };
+  }
+
+  /**
+   * The held figures while no row has arrived since they were counted, which the store's change
+   * mark tells without counting; otherwise counted again. A delete moves no mark, so held figures
+   * past the cache's hour are counted again behind the reply.
+   */
+  private async currentExperimentActivity(
+    experimentId: string,
+  ): Promise<ExperimentActivity | null> {
+    const key = experimentActivityCacheKey(experimentId);
+    const held = await this.cachePort.tryCache(key, () =>
+      this.loadExperimentActivity(experimentId),
+    );
+    if (held === null) {
+      return null;
+    }
+
+    const mark = await this.store.getExperimentChangeMark(experimentId, held.mark.since);
+    if (mark.isFailure()) {
+      // What was counted last still stands while the store cannot say what arrived since.
+      this.logger.warn({
+        msg: "Store change mark unavailable; serving the experiment's last figures",
+        operation: "currentExperimentActivity",
+        experimentId,
+      });
+      return held;
+    }
+    if (mark.value.revision === held.mark.revision) {
+      return held;
+    }
+
+    // A load already running may have read its mark before the row this one saw, so a call that
+    // joined one counts once more after it.
+    const ownLoad = { hasStarted: false };
+    const counted = await this.cachePort.refresh(key, () => {
+      ownLoad.hasStarted = true;
+      return this.loadExperimentActivity(experimentId);
+    });
+    if (ownLoad.hasStarted) {
+      return counted;
+    }
+    return this.cachePort.refresh(key, () => this.loadExperimentActivity(experimentId));
+  }
+
+  private async loadExperimentActivity(experimentId: string): Promise<ExperimentActivity | null> {
+    const mark = await this.store.getExperimentChangeMark(experimentId, null);
+    if (mark.isFailure()) {
+      this.warnStoreUnavailable(experimentId);
+      return null;
+    }
+
+    const [activity, windows] = await Promise.all([
+      this.store.getExperimentActivity(experimentId, LOADED_DAYS),
+      this.store.getActivityWindows(),
+    ]);
+    if (activity.isFailure()) {
+      this.warnStoreUnavailable(experimentId);
+      return null;
+    }
+
+    return {
+      ...activity.value,
+      mark: mark.value,
+      // The platform's own figures stay hourly; the experiment's stand without them.
+      windows: windows.isSuccess() ? windows.value : null,
+      computedAt: new Date().toISOString(),
+    };
+  }
+
+  private warnStoreUnavailable(experimentId: string): void {
+    this.logger.warn({
+      msg: "Store unavailable for an experiment's metrics",
+      operation: "loadExperimentActivity",
+      experimentId,
+    });
+  }
+
   private aggregate(
     scope: MetricsScope,
     scopeIds: Set<string>,
     inputs: ScopedInputs,
   ): ScopedMetricsResponse {
+    const contributors = new Set(
+      inputs.contributorPairs
+        .filter((pair) => scopeIds.has(pair.experimentId))
+        .map((pair) => pair.userId),
+    ).size;
+
+    // A logger names no contributor, so people alone credit none of what it
+    // recorded. Distinct publishers, resolvable to a registered device or not.
+    const devicePairs = inputs.devicePairs;
+    const devices =
+      devicePairs === null
+        ? null
+        : new Set(
+            devicePairs
+              .filter((pair) => scopeIds.has(pair.experimentId))
+              .map((pair) => pair.clientId),
+          ).size;
+
+    return {
+      scope,
+      scoped: this.activityOf(inputs.daily, scopeIds, contributors, devices),
+      baseline: this.baselineOf(inputs.windows),
+      computedAt: inputs.windows.computedAt,
+    };
+  }
+
+  private baselineOf(windows: ActivityWindowsRow): NonNullable<ScopedMetricsResponse["baseline"]> {
+    return {
+      measurements30d: windows.measurements30d,
+      activeExperiments30d: windows.experiments30d,
+    };
+  }
+
+  private activityOf(
+    daily: ScopedDailyRow[],
+    scopeIds: Set<string>,
+    contributors: number,
+    devices: number | null,
+  ): ScopedActivity {
     // Cached rows outlive midnight, so a date is matched against both windows
     // rather than treated as current by not being previous.
     const currentDates = new Set(this.windowDates());
@@ -179,7 +341,7 @@ export class GetScopedMetricsUseCase {
     const activeExperiments = new Set<string>();
     let previousMeasurements = 0;
 
-    for (const row of inputs.daily) {
+    for (const row of daily) {
       if (!scopeIds.has(row.experimentId)) {
         continue;
       }
@@ -209,42 +371,16 @@ export class GetScopedMetricsUseCase {
       null,
     );
 
-    const contributors = new Set(
-      inputs.contributorPairs
-        .filter((pair) => scopeIds.has(pair.experimentId))
-        .map((pair) => pair.userId),
-    ).size;
-
-    // A logger names no contributor, so people alone credit none of what it
-    // recorded. Distinct publishers, resolvable to a registered device or not.
-    const devicePairs = inputs.devicePairs;
-    const devices =
-      devicePairs === null
-        ? null
-        : new Set(
-            devicePairs
-              .filter((pair) => scopeIds.has(pair.experimentId))
-              .map((pair) => pair.clientId),
-          ).size;
-
     return {
-      scope,
-      scoped: {
-        measurements30d: activity.reduce((sum, day) => sum + day.measurements, 0),
-        activeExperiments30d: activeExperiments.size,
-        contributors30d: contributors,
-        devices30d: devices,
-        activity,
-        previousMeasurements,
-        activeDays: activeDays.length,
-        peak,
-        lastActivityDate: activeDays.length > 0 ? activeDays[activeDays.length - 1].date : null,
-      },
-      baseline: {
-        measurements30d: inputs.windows.measurements30d,
-        activeExperiments30d: inputs.windows.experiments30d,
-      },
-      computedAt: inputs.windows.computedAt,
+      measurements30d: activity.reduce((sum, day) => sum + day.measurements, 0),
+      activeExperiments30d: activeExperiments.size,
+      contributors30d: contributors,
+      devices30d: devices,
+      activity,
+      previousMeasurements,
+      activeDays: activeDays.length,
+      peak,
+      lastActivityDate: activeDays.length > 0 ? activeDays[activeDays.length - 1].date : null,
     };
   }
 

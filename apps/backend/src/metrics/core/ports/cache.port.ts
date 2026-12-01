@@ -13,6 +13,9 @@ export abstract class CachePort {
     isComplete?: (value: T) => boolean,
   ): Promise<T | null>;
 
+  /** Loads the key whatever it holds, joining a load already running, and stores the result. */
+  abstract refresh<T>(key: string, fetchFn: () => Promise<T>): Promise<T>;
+
   /** Invalidate a single cached entry. */
   abstract invalidate(key: string): Promise<void>;
 }

@@ -43,6 +43,7 @@ import type {
 } from "../../../metrics/core/ports/metrics-reads.port";
 import type {
   ClientTotalsRow,
+  ExperimentActivityRow,
   ServingStorePort as MetricsServingStorePort,
 } from "../../../metrics/core/ports/serving-store.port";
 import { AppError, failure, success } from "../../utils/fp-utils";
@@ -1005,6 +1006,45 @@ export class ServingStoreAdapter
       result.value.rows.length - mapped.length,
     );
     return success(mapped);
+  }
+
+  /**
+   * One pass over the experiment's view, which holds each capture once, counting as the hourly views
+   * do: a measurement whose clock is plausible, per UTC date. The window's distinct contributors and
+   * devices come on the grand total's row.
+   */
+  async getExperimentActivity(
+    experimentId: string,
+    days: number,
+  ): Promise<Result<ExperimentActivityRow>> {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const from = new Date(Date.now() - (days - 1) * dayMs).toISOString().slice(0, 10);
+    const lastMonth = "timestamp >= now64(6) - INTERVAL 30 DAY";
+    const result = await this.client.query(
+      [
+        "SELECT grouping(date) = 1 AS is_total, toString(toDate(timestamp)) AS date, count(),",
+        `  uniqExactIf(user_id, ${lastMonth}), uniqExactIf(client_id, ${lastMonth})`,
+        `FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
+        `WHERE timestamp >= ${this.time(from)} AND timestamp <= now64(6)`,
+        "GROUP BY GROUPING SETS ((date), ())",
+        "ORDER BY date ASC",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    // The grand total's row comes on an empty read too.
+    const isTotal = (row: unknown[]) => row[0] === 1;
+    const [, , , contributors, devices] = result.value.rows.find(isTotal) ?? [];
+    const daily = result.value.rows
+      .filter((row) => !isTotal(row))
+      .map(([, date, measurements]) => ({
+        date: String(date),
+        experimentId,
+        measurements: Number(measurements),
+      }));
+    return success({ daily, contributors: Number(contributors), devices: Number(devices) });
   }
 
   /**
