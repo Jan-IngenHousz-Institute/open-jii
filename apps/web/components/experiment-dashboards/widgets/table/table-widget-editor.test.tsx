@@ -22,7 +22,7 @@ describe("TableWidgetEditor", () => {
   });
 
   it("delegates to the view component once a table is selected", async () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           name: "raw_data",

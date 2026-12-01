@@ -119,7 +119,11 @@ def _uploads(spark: SparkSession) -> DataFrame:
 
 def _value(value: object) -> object:
     """A cell as the store's spec compares it: a double as a number it allows rounding in, and an
-    integer or a decimal as its exact text, a decimal at its scale."""
+    integer or a decimal as its exact text, a decimal at its scale. A list is its JSON text with
+    every item as text, as the warehouse writes a list's cell."""
+    if isinstance(value, list):
+        items = [None if item is None else str(item) for item in value]
+        return json.dumps(items, separators=(",", ":"))
     if isinstance(value, float):
         return "NaN" if math.isnan(value) else value
     if isinstance(value, Decimal):

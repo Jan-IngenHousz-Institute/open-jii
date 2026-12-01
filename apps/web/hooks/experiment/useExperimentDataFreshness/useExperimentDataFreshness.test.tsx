@@ -133,8 +133,8 @@ function readListing(queryClient: QueryClient) {
 }
 
 function dataKey(tableName: string) {
-  return orpc.experiments.getExperimentData.queryKey({
-    input: { id: "exp-1", tableName, page: 1, pageSize: 10 },
+  return orpc.experiments.queryExperimentData.queryKey({
+    input: { params: { id: "exp-1" }, body: { tableName, page: 1, pageSize: 10 } },
   });
 }
 
@@ -147,18 +147,18 @@ function columnsKey(tableName: string) {
 describe("useExperimentDataFreshness", () => {
   it("invalidates joined reads and metadata when the secondary schema changes", async () => {
     const queryClient = createTestQueryClient();
-    const join = JSON.stringify({
+    const join = {
       tableName: "macro-1",
       matchColumn: "station",
       primaryTimeColumn: "timestamp",
       secondaryTimeColumn: "timestamp",
       toleranceMinutes: 5,
-    });
-    const rows = orpc.experiments.getExperimentData.queryKey({
-      input: { id: "exp-1", tableName: "raw_data", join },
+    };
+    const rows = orpc.experiments.queryExperimentData.queryKey({
+      input: { params: { id: "exp-1" }, body: { tableName: "raw_data", join } },
     });
     const columns = orpc.experiments.getExperimentTableColumns.queryKey({
-      input: { id: "exp-1", tableName: "raw_data", join },
+      input: { id: "exp-1", tableName: "raw_data", join: JSON.stringify(join) },
     });
     for (const key of [rows, columns]) {
       queryClient.setQueryDefaults(key, {
@@ -187,7 +187,7 @@ describe("useExperimentDataFreshness", () => {
   it("refetches only the tables whose count or newest row moved, and leaves their columns", async () => {
     const queryClient = createTestQueryClient();
     // Nothing observes the seeded reads, so keep them past the test client's gcTime of 0.
-    queryClient.setQueryDefaults(orpc.experiments.getExperimentData.key(), { gcTime: Infinity });
+    queryClient.setQueryDefaults(orpc.experiments.queryExperimentData.key(), { gcTime: Infinity });
     queryClient.setQueryDefaults(orpc.experiments.getExperimentTableColumns.key(), {
       gcTime: Infinity,
     });
@@ -217,7 +217,7 @@ describe("useExperimentDataFreshness", () => {
 
   it("refetches a table and its columns when its schema changed after its rows did", async () => {
     const queryClient = createTestQueryClient();
-    queryClient.setQueryDefaults(orpc.experiments.getExperimentData.key(), { gcTime: Infinity });
+    queryClient.setQueryDefaults(orpc.experiments.queryExperimentData.key(), { gcTime: Infinity });
     queryClient.setQueryDefaults(orpc.experiments.getExperimentTableColumns.key(), {
       gcTime: Infinity,
     });
@@ -246,14 +246,17 @@ describe("useExperimentDataFreshness", () => {
   it("retries rows whose refresh failed on the next poll, though nothing moved", async () => {
     const queryClient = createTestQueryClient();
     server.mount(contract.experiments.getExperimentTables, { body: [RAW] });
-    server.mount(contract.experiments.getExperimentData, { status: 500 });
+    server.mount(contract.experiments.queryExperimentData, { status: 500 });
 
     const { result } = renderHook(
       () => {
         const freshness = useExperimentDataFreshness("exp-1");
         const rows = useQuery(
-          orpc.experiments.getExperimentData.queryOptions({
-            input: { id: "exp-1", tableName: "raw_data", page: 1, pageSize: 10 },
+          orpc.experiments.queryExperimentData.queryOptions({
+            input: {
+              params: { id: "exp-1" },
+              body: { tableName: "raw_data", page: 1, pageSize: 10 },
+            },
           }),
         );
         return { freshness, rows };
@@ -262,7 +265,7 @@ describe("useExperimentDataFreshness", () => {
     );
     await waitFor(() => expect(result.current.rows.isError).toBe(true));
 
-    const rowsSpy = server.mount(contract.experiments.getExperimentData, { body: [] });
+    const rowsSpy = server.mount(contract.experiments.queryExperimentData, { body: [] });
     await act(() =>
       queryClient.refetchQueries({ queryKey: orpc.experiments.getExperimentTables.key() }),
     );
@@ -273,7 +276,7 @@ describe("useExperimentDataFreshness", () => {
 
   it("holds the rows and their newest time still while paused, and applies what moved on resume", async () => {
     const queryClient = createTestQueryClient();
-    queryClient.setQueryDefaults(orpc.experiments.getExperimentData.key(), { gcTime: Infinity });
+    queryClient.setQueryDefaults(orpc.experiments.queryExperimentData.key(), { gcTime: Infinity });
     queryClient.setQueryData(dataKey("raw_data"), []);
     const moved = { ...RAW, totalRows: 11, latestRowAt: "2026-09-22T10:09:00.000Z" };
     const spy = server.mount(contract.experiments.getExperimentTables, {
@@ -398,13 +401,16 @@ describe("useExperimentDataFreshness", () => {
 
     it("applies a change to the listing it holds, refetching the moved rows but not the listing", async () => {
       const listing = mountStoreListing([RAW]);
-      const rowReads = server.mount(contract.experiments.getExperimentData, { body: [] });
+      const rowReads = server.mount(contract.experiments.queryExperimentData, { body: [] });
       const stream = mountChangeStream();
       const { result } = renderHook(() => {
         const freshness = useExperimentDataFreshness("exp-1");
         useQuery(
-          orpc.experiments.getExperimentData.queryOptions({
-            input: { id: "exp-1", tableName: "raw_data", page: 1, pageSize: 10 },
+          orpc.experiments.queryExperimentData.queryOptions({
+            input: {
+              params: { id: "exp-1" },
+              body: { tableName: "raw_data", page: 1, pageSize: 10 },
+            },
           }),
         );
         return freshness;
@@ -428,13 +434,16 @@ describe("useExperimentDataFreshness", () => {
 
     it("refetches a table's rows when only its content revision moves, as rows replaced in place do", async () => {
       mountStoreListing([{ ...RAW, contentRevision: "arrived-1" }]);
-      const rowReads = server.mount(contract.experiments.getExperimentData, { body: [] });
+      const rowReads = server.mount(contract.experiments.queryExperimentData, { body: [] });
       const stream = mountChangeStream();
       renderHook(() => {
         useExperimentDataFreshness("exp-1");
         useQuery(
-          orpc.experiments.getExperimentData.queryOptions({
-            input: { id: "exp-1", tableName: "raw_data", page: 1, pageSize: 10 },
+          orpc.experiments.queryExperimentData.queryOptions({
+            input: {
+              params: { id: "exp-1" },
+              body: { tableName: "raw_data", page: 1, pageSize: 10 },
+            },
           }),
         );
       });
@@ -461,7 +470,7 @@ describe("useExperimentDataFreshness", () => {
 
     it("refetches a table's rows at most once every 5 s, and the last change of a burst at its end", async () => {
       mountStoreListing([RAW]);
-      const rowReads = server.mount(contract.experiments.getExperimentData, { body: [] });
+      const rowReads = server.mount(contract.experiments.queryExperimentData, { body: [] });
       const columnReads = server.mount(contract.experiments.getExperimentTableColumns, {
         body: { columns: [] },
       });
@@ -469,8 +478,11 @@ describe("useExperimentDataFreshness", () => {
       renderHook(() => {
         useExperimentDataFreshness("exp-1");
         useQuery(
-          orpc.experiments.getExperimentData.queryOptions({
-            input: { id: "exp-1", tableName: "raw_data", page: 1, pageSize: 10 },
+          orpc.experiments.queryExperimentData.queryOptions({
+            input: {
+              params: { id: "exp-1" },
+              body: { tableName: "raw_data", page: 1, pageSize: 10 },
+            },
           }),
         );
         useQuery(
@@ -510,13 +522,16 @@ describe("useExperimentDataFreshness", () => {
 
     it("lets a rows read under way finish when a change arrives, then reads the newest version once", async () => {
       mountStoreListing([RAW]);
-      const firstReads = server.mount(contract.experiments.getExperimentData, { body: [] });
+      const firstReads = server.mount(contract.experiments.queryExperimentData, { body: [] });
       const stream = mountChangeStream();
       renderHook(() => {
         useExperimentDataFreshness("exp-1");
         useQuery(
-          orpc.experiments.getExperimentData.queryOptions({
-            input: { id: "exp-1", tableName: "raw_data", page: 1, pageSize: 10 },
+          orpc.experiments.queryExperimentData.queryOptions({
+            input: {
+              params: { id: "exp-1" },
+              body: { tableName: "raw_data", page: 1, pageSize: 10 },
+            },
           }),
         );
       });
@@ -524,7 +539,7 @@ describe("useExperimentDataFreshness", () => {
       await waitFor(() => expect(firstReads.callCount).toBe(1));
 
       let release: () => void = () => undefined;
-      const slowRead = server.mount(contract.experiments.getExperimentData, {
+      const slowRead = server.mount(contract.experiments.queryExperimentData, {
         body: [],
         unblock: new Promise<void>((resolve) => {
           release = resolve;
@@ -537,7 +552,7 @@ describe("useExperimentDataFreshness", () => {
       await act(() =>
         stream.send({ type: "changed", tables: [{ ...RAW_VERSION, totalRows: 12 }] }),
       );
-      const followUps = server.mount(contract.experiments.getExperimentData, { body: [] });
+      const followUps = server.mount(contract.experiments.queryExperimentData, { body: [] });
       await beat(stream, 1);
       expect(followUps.callCount).toBe(0);
 
@@ -559,25 +574,31 @@ describe("useExperimentDataFreshness", () => {
         schemaRevision: MACRO.schemaRevision,
       };
       mountStoreListing([RAW, MACRO]);
-      server.mount(contract.experiments.getExperimentData, { body: [] });
+      server.mount(contract.experiments.queryExperimentData, { body: [] });
       const stream = mountChangeStream();
       renderHook(() => {
         useExperimentDataFreshness("exp-1");
         useQuery(
-          orpc.experiments.getExperimentData.queryOptions({
-            input: { id: "exp-1", tableName: "raw_data", page: 1, pageSize: 10 },
+          orpc.experiments.queryExperimentData.queryOptions({
+            input: {
+              params: { id: "exp-1" },
+              body: { tableName: "raw_data", page: 1, pageSize: 10 },
+            },
           }),
         );
         useQuery(
-          orpc.experiments.getExperimentData.queryOptions({
-            input: { id: "exp-1", tableName: "macro-1", page: 1, pageSize: 10 },
+          orpc.experiments.queryExperimentData.queryOptions({
+            input: {
+              params: { id: "exp-1" },
+              body: { tableName: "macro-1", page: 1, pageSize: 10 },
+            },
           }),
         );
       });
       await waitFor(() => expect(stream.opened()).toBe(1));
       await act(() => stream.send({ type: "changed", tables: [RAW_VERSION, macroVersion] }));
 
-      const macroRead = server.mount(contract.experiments.getExperimentData, {
+      const macroRead = server.mount(contract.experiments.queryExperimentData, {
         body: [],
         unblock: new Promise<void>(() => undefined),
       });
@@ -587,7 +608,7 @@ describe("useExperimentDataFreshness", () => {
       await waitFor(() => expect(macroRead.callCount).toBe(1));
 
       let releaseRaw: () => void = () => undefined;
-      const rawRead = server.mount(contract.experiments.getExperimentData, {
+      const rawRead = server.mount(contract.experiments.queryExperimentData, {
         body: [],
         unblock: new Promise<void>((resolve) => {
           releaseRaw = resolve;
@@ -603,13 +624,15 @@ describe("useExperimentDataFreshness", () => {
       await act(() =>
         stream.send({ type: "changed", tables: [{ ...RAW_VERSION, totalRows: 12 }, moved] }),
       );
-      const followUps = server.mount(contract.experiments.getExperimentData, { body: [] });
+      const followUps = server.mount(contract.experiments.queryExperimentData, { body: [] });
 
       act(() => releaseRaw());
       await act(() => vi.advanceTimersByTimeAsync(1_000));
 
       await waitFor(() =>
-        expect(followUps.calls.map(({ query }) => query.tableName)).toEqual(["raw_data"]),
+        expect(followUps.calls.map(({ body }) => body)).toEqual([
+          expect.objectContaining({ tableName: "raw_data" }),
+        ]),
       );
     });
 
@@ -800,13 +823,16 @@ describe("useExperimentDataFreshness", () => {
 
     it("retries rows whose refresh failed at a heartbeat, though nothing moved", async () => {
       const listing = mountStoreListing([RAW]);
-      const firstReads = server.mount(contract.experiments.getExperimentData, { body: [] });
+      const firstReads = server.mount(contract.experiments.queryExperimentData, { body: [] });
       const stream = mountChangeStream();
       const { result } = renderHook(() => {
         useExperimentDataFreshness("exp-1");
         return useQuery(
-          orpc.experiments.getExperimentData.queryOptions({
-            input: { id: "exp-1", tableName: "raw_data", page: 1, pageSize: 10 },
+          orpc.experiments.queryExperimentData.queryOptions({
+            input: {
+              params: { id: "exp-1" },
+              body: { tableName: "raw_data", page: 1, pageSize: 10 },
+            },
           }),
         );
       });
@@ -814,7 +840,7 @@ describe("useExperimentDataFreshness", () => {
       await waitFor(() => expect(firstReads.callCount).toBe(1));
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-      const failedReads = server.mount(contract.experiments.getExperimentData, { status: 500 });
+      const failedReads = server.mount(contract.experiments.queryExperimentData, { status: 500 });
       await act(() =>
         stream.send({ type: "changed", tables: [{ ...RAW_VERSION, totalRows: 11 }] }),
       );
@@ -822,7 +848,7 @@ describe("useExperimentDataFreshness", () => {
       await waitFor(() => expect(result.current.isError).toBe(true));
       const listingCalls = listing.callCount;
 
-      const rowReads = server.mount(contract.experiments.getExperimentData, { body: [] });
+      const rowReads = server.mount(contract.experiments.queryExperimentData, { body: [] });
       await act(() => stream.send({ type: "heartbeat" }));
 
       await waitFor(() => expect(rowReads.callCount).toBe(1));

@@ -146,6 +146,36 @@ def test_whole_devices_sort_by_registry_id_then_label_as_the_store_sorts_them(
     assert [1 if row_id == 11 else row_id for row_id in ids] == order
 
 
+@pytest.mark.parametrize(
+    ("query", "least", "greatest"),
+    [
+        ("extremes", (None, None), ("registered-blank", "Probe (blank)")),
+        ("extremesOfRegistered", ("registered", " SN1 "), ("registered-blank", "Probe (blank)")),
+        ("extremesOfUnregistered", (None, "Ambit (d2)"), (None, "phone-only")),
+    ],
+)
+def test_the_least_and_greatest_device_rank_by_registry_id_then_label_as_the_store_picks_them(
+    spark: SparkSession,
+    display_measurements: None,
+    query: str,
+    least: tuple[str | None, str | None],
+    greatest: tuple[str | None, str | None],
+) -> None:
+    # A device no registry row names has a null id, which ranks below every id; the store's spec
+    # expects the same devices of the same rows.
+    row = spark.sql(_QUERIES[query]).first()
+    assert row is not None
+    assert (row.least.id, row.least.serial_number) == least
+    assert (row.greatest.id, row.greatest.serial_number) == greatest
+
+
+def test_no_rows_have_no_least_or_greatest_device(spark: SparkSession, display_measurements: None) -> None:
+    row = spark.sql(_QUERIES["extremesOfNoRows"]).first()
+    assert row is not None
+    assert row.least is None
+    assert row.greatest is None
+
+
 def test_star_and_variant_reads_keep_user_device_fields_separate(
     spark: SparkSession, display_measurements: None
 ) -> None:

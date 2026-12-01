@@ -11,6 +11,10 @@ locals {
     single_path = length(var.managed_rules_excluded_paths) == 1 ? [var.managed_rules_excluded_paths[0]] : []
     multi_paths = length(var.managed_rules_excluded_paths) >= 2 ? var.managed_rules_excluded_paths : []
   }] : []
+
+  # A read too long for a URL goes by POST. The provider nests a rate rule's scope-down too shallowly
+  # to pair each method with its own paths, so read_rate_limit.path_regex must name no write route.
+  read_methods_regex = "^(?:GET|POST)$"
 }
 
 # Web Application Firewall (WAF) v2 for comprehensive application-layer protection
@@ -266,26 +270,29 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
-  # Rate limiting protection against DDoS and brute force attacks
-  # Blocks IP addresses that exceed the specified request rate within 5-minute windows
-  # aggregate_key_type = "IP" means rate limit is per source IP address
+  # Keyed on the source address, which at CloudFront is the viewer's. Not X-Forwarded-For: CloudFront
+  # adds it only towards the origin, WAF skips a forwarded-IP rule for a request without it, and a
+  # client can send its own.
   rule {
     name     = "RateLimitRule"
     priority = 4
 
     action {
-      block {} # Block requests that exceed the rate limit
+      dynamic "block" {
+        for_each = var.rate_limit_action == "block" ? [1] : []
+        content {}
+      }
+
+      dynamic "count" {
+        for_each = var.rate_limit_action == "count" ? [1] : []
+        content {}
+      }
     }
 
     statement {
       rate_based_statement {
         limit              = var.rate_limit # Requests per 5-minute window per IP
-        aggregate_key_type = "FORWARDED_IP" # Use forwarded IP from header
-        # Alternative: "IP" for X-Forwarded-For header (behind proxy/CDN)
-        forwarded_ip_config {
-          header_name       = "X-Forwarded-For"
-          fallback_behavior = "MATCH" # Use IP from request if header is missing
-        }
+        aggregate_key_type = "IP"
 
         # The reads read_rate_limit names are counted by ReadRateLimitRule instead.
         dynamic "scope_down_statement" {
@@ -295,9 +302,8 @@ resource "aws_wafv2_web_acl" "main" {
               statement {
                 and_statement {
                   statement {
-                    byte_match_statement {
-                      search_string         = "GET"
-                      positional_constraint = "EXACTLY"
+                    regex_match_statement {
+                      regex_string = local.read_methods_regex
                       field_to_match {
                         method {}
                       }
@@ -335,8 +341,8 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
-  # The reads RateLimitRule leaves out, under their own higher limit. Each rate rule blocks only the
-  # requests it counts, so the two never overlap. Its priority is last only because the others are
+  # The reads RateLimitRule leaves out, under their own higher limit. Each rate rule acts only on the
+  # requests in its scope, so the two never overlap. Its priority is last only because the others are
   # taken; the allow rule before it takes only the large-body routes, none of them these reads.
   dynamic "rule" {
     for_each = var.read_rate_limit == null ? [] : [var.read_rate_limit]
@@ -345,24 +351,27 @@ resource "aws_wafv2_web_acl" "main" {
       priority = 8
 
       action {
-        block {}
+        dynamic "block" {
+          for_each = var.rate_limit_action == "block" ? [1] : []
+          content {}
+        }
+
+        dynamic "count" {
+          for_each = var.rate_limit_action == "count" ? [1] : []
+          content {}
+        }
       }
 
       statement {
         rate_based_statement {
           limit              = rule.value.limit
-          aggregate_key_type = "FORWARDED_IP"
-          forwarded_ip_config {
-            header_name       = "X-Forwarded-For"
-            fallback_behavior = "MATCH"
-          }
+          aggregate_key_type = "IP"
 
           scope_down_statement {
             and_statement {
               statement {
-                byte_match_statement {
-                  search_string         = "GET"
-                  positional_constraint = "EXACTLY"
+                regex_match_statement {
+                  regex_string = local.read_methods_regex
                   field_to_match {
                     method {}
                   }

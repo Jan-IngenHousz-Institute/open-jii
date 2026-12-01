@@ -2457,6 +2457,7 @@ module "opennext_waf" {
   service_name       = "opennext"
   environment        = var.environment
   rate_limit         = 500
+  rate_limit_action  = "count"
   log_retention_days = 365
   enable_bot_control = true
 
@@ -3123,11 +3124,13 @@ module "backend_waf" {
   service_name       = "backend"
   environment        = var.environment
   rate_limit         = 500
+  rate_limit_action  = "count"
   log_retention_days = 365
-  # A live experiment page repeats its table listing, rows, columns and change stream reads.
+  # A live experiment page repeats its table listing, rows, columns and change stream reads; it
+  # sends its rows by POST to data/query.
   read_rate_limit = {
     limit      = 2500
-    path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct)?)$"
+    path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
   enable_bot_control = true
 
@@ -3191,6 +3194,7 @@ module "docs_waf" {
   service_name       = "docs"
   environment        = var.environment
   rate_limit         = 500
+  rate_limit_action  = "count"
   log_retention_days = 365
 
   tags = {
@@ -3226,6 +3230,7 @@ module "status_waf" {
   environment  = var.environment
   # Every visitor polls the page each minute, and a campus NAT shares one IP.
   rate_limit         = 2000
+  rate_limit_action  = "count"
   log_retention_days = 365
 
   tags = {

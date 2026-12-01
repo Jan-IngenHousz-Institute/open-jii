@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  MAX_CHART_FILTERS,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { AddFilterPopover } from "./add-filter-popover";
 
@@ -33,10 +37,50 @@ describe("AddFilterPopover", () => {
         columns={columns}
         experimentId="exp-1"
         tableName="raw_data"
+        filterCount={0}
         onAdd={vi.fn()}
       />,
     );
     expect(screen.getByRole("button", { name: /dataFilters.addFilter/ })).toBeInTheDocument();
+  });
+
+  it("offers no new filter once the list holds a chart's share, and says why", () => {
+    render(
+      <AddFilterPopover
+        columns={columns}
+        experimentId="exp-1"
+        tableName="raw_data"
+        filterCount={MAX_CHART_FILTERS}
+        onAdd={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /dataFilters.addFilter/ })).not.toBeInTheDocument();
+    expect(screen.getByText("dataFilters.filterLimit")).toBeInTheDocument();
+  });
+
+  it("refuses an in list longer than a read takes, saying why", async () => {
+    mountDistinct();
+    const onAdd = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <AddFilterPopover
+        columns={columns}
+        experimentId="exp-1"
+        tableName="raw_data"
+        filterCount={0}
+        onAdd={onAdd}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /dataFilters.addFilter/ }));
+    await user.click(screen.getByText("value"));
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "in" }));
+    const values = Array.from({ length: DISTINCT_VALUES_MAX_LIMIT + 1 }, (_, index) => index);
+    await user.click(screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated"));
+    await user.paste(values.join(","));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("dataFilters.tooManyValues");
+    expect(screen.getByRole("button", { name: "dataFilters.apply" })).toBeDisabled();
   });
 
   it("opens the column picker when the trigger is clicked", async () => {
@@ -47,6 +91,7 @@ describe("AddFilterPopover", () => {
         columns={columns}
         experimentId="exp-1"
         tableName="raw_data"
+        filterCount={0}
         onAdd={vi.fn()}
       />,
     );
@@ -64,6 +109,7 @@ describe("AddFilterPopover", () => {
         columns={columns}
         experimentId="exp-1"
         tableName="raw_data"
+        filterCount={0}
         onAdd={vi.fn()}
       />,
     );
@@ -83,6 +129,7 @@ describe("AddFilterPopover", () => {
         columns={columns}
         experimentId="exp-1"
         tableName="raw_data"
+        filterCount={0}
         onAdd={onAdd}
       />,
     );
@@ -103,6 +150,7 @@ describe("AddFilterPopover", () => {
         columns={columns}
         experimentId="exp-1"
         tableName="raw_data"
+        filterCount={0}
         onAdd={onAdd}
       />,
     );
@@ -129,6 +177,7 @@ describe("AddFilterPopover", () => {
         columns={columns}
         experimentId="exp-1"
         tableName="raw_data"
+        filterCount={0}
         onAdd={onAdd}
       />,
     );
@@ -151,6 +200,7 @@ describe("AddFilterPopover", () => {
         columns={columns}
         experimentId="exp-1"
         tableName="raw_data"
+        filterCount={0}
         onAdd={onAdd}
       />,
     );

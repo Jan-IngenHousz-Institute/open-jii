@@ -48,7 +48,7 @@ function dataTable(truncated = false) {
 
 function mountChartRead(truncated = false) {
   const table = dataTable(truncated);
-  server.mount(contract.experiments.getExperimentData, { body: [table] });
+  server.mount(contract.experiments.queryExperimentData, { body: [table] });
   server.mount(contract.experiments.getExperimentTableColumns, {
     body: { columns: table.data?.columns ?? [] },
   });
