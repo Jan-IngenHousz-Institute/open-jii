@@ -3312,30 +3312,34 @@ describe("ServingStoreAdapter against a store", () => {
         await adminClient.onModuleDestroy();
       });
 
+      const statementsWith = async (table: string, name: string) => {
+        const rows = await admin.query({
+          query: `SELECT query FROM ${table} WHERE query LIKE '%${name}%' AND query NOT LIKE '%${table}%'`,
+          format: "JSONEachRow",
+        });
+        return (await rows.json()).length;
+      };
+
+      const waitUntil = async (isDone: () => Promise<boolean>) => {
+        const startedAt = Date.now();
+        while (!(await isDone()) && Date.now() - startedAt < 5_000) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return Date.now() - startedAt;
+      };
+
       it("stops a read on the store once its request gives up on it, and sends none after", async () => {
         const marker = `gave_up_${Date.now()}`;
-        const statementsWith = async (table: string, name: string) => {
-          const rows = await admin.query({
-            query: `SELECT query FROM ${table} WHERE query LIKE '%${name}%' AND query NOT LIKE '%${table}%'`,
-            format: "JSONEachRow",
-          });
-          return (await rows.json()).length;
-        };
-        const waitUntil = async (isDone: () => Promise<boolean>) => {
-          const startedAt = Date.now();
-          while (!(await isDone()) && Date.now() - startedAt < 5_000) {
-            await new Promise((resolve) => setTimeout(resolve, 20));
-          }
-          return Date.now() - startedAt;
-        };
-        // Runs for minutes unless stopped, well past the reader's 30 s limit.
-        const long = `SELECT count() AS ${marker} FROM (SELECT arrayJoin(range(200000)) AS a) AS l CROSS JOIN (SELECT arrayJoin(range(200000)) AS b) AS r WHERE cityHash64(a, b) = 0`;
+        // Scans for minutes unless stopped, past the reader's 30 s limit. The store looks for a
+        // closed connection only while it reads rows, which a scan does throughout.
+        const scan = `SELECT count() AS ${marker} FROM numbers(1e11) WHERE cityHash64(number) = 0`;
         const deadline = new AbortController();
 
-        const reading = readerClient.query(long, {}, deadline.signal);
+        const reading = readerClient.query(scan, {}, deadline.signal);
         const startedWithinMs = await waitUntil(
           async () => (await statementsWith("system.processes", marker)) === 1,
         );
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
         deadline.abort();
         const read = await reading;
         const stoppedWithinMs = await waitUntil(
@@ -3359,6 +3363,51 @@ describe("ServingStoreAdapter against a store", () => {
         expect(await statementsWith("system.query_log", `${marker}_after`)).toBe(0);
         expect(await statementsWith("system.query_log", `${marker}_sent`)).toBeGreaterThan(0);
       }, 15_000);
+
+      it("stops a read whose answer is still arriving once its request gives up on it, and runs nothing after it", async () => {
+        const marker = `still_arriving_${Date.now()}`;
+        // The headers come with the first row and each later row a tenth of a second after the
+        // last, as a large answer does over a slow network.
+        const slowAnswer = `SELECT number AS ${marker}, sleepEachRow(0.1) FROM numbers(100)`;
+        const rowByRow = { wait_end_of_query: "0", max_block_size: "1" };
+        const deadline = new AbortController();
+        let rowsTaken = 0;
+        // Stands in for the Postgres lookup a device page makes with its first store read's rows.
+        const lookUp = vi.fn();
+        const takeRow = () => {
+          rowsTaken += 1;
+          return true;
+        };
+        const request = async () => {
+          const read = await readerClient.stream(slowAnswer, rowByRow, takeRow, deadline.signal);
+          if (read.isFailure()) {
+            return read;
+          }
+          lookUp();
+          return readerClient.query(`SELECT 1 AS ${marker}_after`, {}, deadline.signal);
+        };
+
+        const answering = request();
+        await waitUntil(() => Promise.resolve(rowsTaken >= 5));
+        const rowsBeforeAbort = rowsTaken;
+        deadline.abort();
+        const abortedAt = Date.now();
+        const answer = await answering;
+        const endedWithinMs = Date.now() - abortedAt;
+        const stoppedWithinMs = await waitUntil(
+          async () => (await statementsWith("system.processes", marker)) === 0,
+        );
+        await admin.command({ query: "SYSTEM FLUSH LOGS" });
+
+        expect(rowsBeforeAbort).toBeGreaterThanOrEqual(5);
+        assertFailure(answer);
+        expect(answer.error.code).toBe("STORE_CANCELLED");
+        expect(endedWithinMs).toBeLessThan(500);
+        expect(rowsTaken).toBe(rowsBeforeAbort);
+        expect(stoppedWithinMs).toBeLessThan(1_000);
+        expect(lookUp).not.toHaveBeenCalled();
+        expect(await statementsWith("system.query_log", `${marker}_after`)).toBe(0);
+      }, 20_000);
 
       function answers(results: Result<unknown>[]): unknown[] {
         return results.map((result) => {

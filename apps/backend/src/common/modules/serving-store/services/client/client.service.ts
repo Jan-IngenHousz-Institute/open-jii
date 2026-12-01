@@ -139,7 +139,8 @@ export class ServingStoreClientService implements OnModuleDestroy {
   /**
    * Hands the result's rows to `take` as they arrive. Once `take` returns false the client stops
    * reading and closes the connection, so the rows the store had not sent are never held. Once
-   * `signal` aborts, the store stops the read, and a read asked for after that is never sent.
+   * `signal` aborts, the store stops the read, which ends as cancelled even when its answer has
+   * begun arriving, and a read asked for after that is never sent.
    */
   async stream(
     sql: string,
@@ -169,15 +170,28 @@ export class ServingStoreClientService implements OnModuleDestroy {
           clickhouse_settings: cancellable,
           abort_signal: signal,
         });
-        for await (const rows of resultSet.stream()) {
-          for (const row of rows) {
-            if (!take(zRow.parse(row.json()))) {
-              resultSet.close();
-              return { complete: false };
+
+        // The driver stops listening to `signal` once the headers arrive, so closing the result
+        // set is what stops the rest of the answer.
+        const close = () => resultSet.close();
+        signal?.addEventListener("abort", close);
+        try {
+          if (signal?.aborted) {
+            close();
+          }
+          for await (const rows of resultSet.stream()) {
+            for (const row of rows) {
+              if (!take(zRow.parse(row.json()))) {
+                resultSet.close();
+                return { complete: false };
+              }
             }
           }
+          signal?.throwIfAborted();
+          return { complete: true };
+        } finally {
+          signal?.removeEventListener("abort", close);
         }
-        return { complete: true };
       },
       (error) => this.failed(signal?.aborted ? "STORE_CANCELLED" : this.failureCode(error)),
     );
