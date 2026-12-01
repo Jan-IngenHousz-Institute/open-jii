@@ -339,6 +339,15 @@ describe("transformHeatmapData", () => {
       });
     });
 
+    it("uses the configured discrete colorbar title", () => {
+      const result = transformHeatmapData(rows, sources, {
+        heatmapColorMode: "threshold",
+        heatmapColorbarTitle: "Battery voltage",
+      });
+
+      expect(result.series[0].colorbar?.title?.text).toBe("Battery voltage");
+    });
+
     it("uses the canonical RdBu midpoint for the middle of three bands", () => {
       const result = transformHeatmapData(rows, sources, {
         heatmapColorMode: "threshold",
