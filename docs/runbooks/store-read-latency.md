@@ -37,7 +37,9 @@ LIMIT 10;
 
 The store masks every string value in its logs, so the example shows the read's shape with `'***'`
 for the experiment and the values it filters or sorts by. To run one again, put those values back
-and first run `USE store` and `SET prefer_column_name_to_alias = 1`, as the backend's client does.
+and first run `USE store`, `SET prefer_column_name_to_alias = 1` and
+`SET do_not_merge_across_partitions_select_final = 1`, as the backend's client does. Without the
+last, FINAL merges across months and the plan is not the backend's.
 The backend logs which experiment and table each page read was for. In CloudWatch Logs Insights,
 on `/aws/ecs/backend-service-<env>`:
 
@@ -66,22 +68,24 @@ fields @timestamp, operation, deviceId
   every row of the experiment; measured locally, that took about a second for 20 million rows.
 - **A filter or sort on a payload field,** which reads the JSON column of every row in the
   experiment.
-- **A chart's raw series on a large experiment.** Filtered only on sorting-key columns (a device,
-  a row id, or a time range sorted by another column), and showing, filtering and sorting only
-  columns the table stores, not payload or sheet fields, it is one statement with those filters in
-  `PREWHERE`. Any other sorted series finds its keys first and reads the table twice; its statement
-  shows `IN (SELECT`. On dev on 30 November 2026, one device of a 37.8 million row experiment took
-  0.45 to 0.54 s sorted by capture time. A key filter that keeps most of the experiment is slower as
-  one statement when the series shows many columns: 1.6 to 2.1 times with 11 columns, measured
-  locally.
+- **A chart's raw series on a large experiment.** A sorted series is one statement, with its
+  filters in `PREWHERE`, only when it shows, filters and sorts only columns the table stores, every
+  filter is safe to apply before FINAL (a sorting-key column; a device, macro or upload table only by
+  `equals` or `in` to text other than ''), and at least one filter narrows beyond the read's own
+  scope and the key its sort already walks. Any other sorted series finds its keys first and reads
+  the table twice; its statement shows `IN (SELECT`, which is not a fault. On dev on 30 November
+  2026, one device of a 37.8 million row experiment took 0.45 to 0.54 s sorted by capture time. A
+  key filter that keeps most of the experiment is slower as one statement when the series shows
+  many columns: 1.6 to 2.1 times with 11 columns, measured locally.
 - **The count of a series cut at its ceiling,** a second statement that passes over the
   experiment: 0.46 to 0.83 s in the same measurement.
 - **A window of `processed_timestamp` on rows processed out of capture order.** The
   `processed_times` index keeps each granule whose lowest to highest stored processed time meets the
   window, a range that rows processed again widen once merged among older ones, and FINAL then adds
   back granules whose keys overlap those kept. `EXPLAIN indexes = 1` in front of the read gives what
-  FINAL reads under `PrimaryKeyExpand`; parts the index is not yet built for (`serving-store-reload`)
-  show `Skip` n/n, which is not a fault.
+  FINAL reads under `PrimaryKeyExpand`. `Skip` is one figure for every part read: parts the index is
+  not yet built for (`serving-store-reload`) pass all their granules, so only a read of such parts
+  alone shows n/n, and a ratio below that does not show that older parts are indexed.
 - **A device page for a device with many rows in its window.** Its measurement reads
   (`device_measurements`, `device_newest_measurements`, `device_last_activity` and
   `device_experiment_ids`) take the device's rows from `measurements_by_device` alone, where the
