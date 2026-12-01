@@ -1,6 +1,6 @@
 # JavaScript macro sandbox Lambda
 
-FROM public.ecr.aws/lambda/nodejs:24
+FROM public.ecr.aws/lambda/nodejs:26
 
 # Takes AL2023 security fixes the base image lacks. The repos are locked to the
 # base image's release, so only --releasever=latest reaches them:
@@ -10,9 +10,13 @@ FROM public.ecr.aws/lambda/nodejs:24
 RUN dnf upgrade -y --releasever=latest glibc glibc-common glibc-langpack-en glibc-minimal-langpack rpm rpm-libs sqlite-libs \
  && dnf clean all
 
-# Remove npm/corepack so sandbox code cannot install packages.
+# Remove npm/corepack so sandbox code cannot install packages, and the AWS SDK the
+# runtime bundles for handlers to require. The runtime itself imports nothing from it,
+# this handler never loads it and macro code has no require, so all it adds is the
+# CVEs of its own dependencies (axios, undici, follow-redirects, brace-expansion).
 RUN rm -rf /var/lang/lib/node_modules/npm /var/lang/lib/node_modules/corepack \
-           /var/lang/bin/npm /var/lang/bin/npx /var/lang/bin/corepack
+           /var/lang/bin/npm /var/lang/bin/npx /var/lang/bin/corepack \
+           /var/runtime/node_modules
 
 # Wrapper and helpers
 COPY lib/wrappers/wrapper.js ${LAMBDA_TASK_ROOT}/wrappers/wrapper.js
