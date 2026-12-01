@@ -186,6 +186,9 @@ function discreteColorEncoding(
     zsmooth: false,
     connectgaps: false,
     hoverongaps: false,
+    // A one-pixel gap can erase every cell on a wide grid.
+    xgap: 0,
+    ygap: 0,
     customdata: values,
     hovertemplate: "x: %{x}<br>y: %{y}<br>z: %{customdata}<extra></extra>",
     colorbar: {

@@ -180,6 +180,8 @@ describe("transformHeatmapData", () => {
         zsmooth: false,
         connectgaps: false,
         hoverongaps: false,
+        xgap: 0,
+        ygap: 0,
         colorbar: { tickmode: "array", tickvals: [0], ticktext: ["Data present"] },
         text: [
           ["0", "3"],
@@ -272,6 +274,8 @@ describe("transformHeatmapData", () => {
         zauto: false,
         zsmooth: false,
         connectgaps: false,
+        xgap: 0,
+        ygap: 0,
         colorscale: [
           [0, "rgb(255,255,255)"],
           [0.25, "rgb(255,255,255)"],
