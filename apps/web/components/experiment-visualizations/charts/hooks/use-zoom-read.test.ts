@@ -5,8 +5,7 @@ import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import { zExperimentDataAggregation } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import type { ExperimentDataAggregation } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { useZoomRead } from "./use-zoom-read";
 import type { ZoomReadInput } from "./use-zoom-read";
@@ -35,10 +34,12 @@ function table(rows: Record<string, unknown>[]) {
   ];
 }
 
-function aggregationOf(call: SpyCall): ExperimentDataAggregation | undefined {
-  return call.query.aggregation
-    ? zExperimentDataAggregation.parse(JSON.parse(call.query.aggregation))
-    : undefined;
+function readOf(call: SpyCall) {
+  return zExperimentDataReadBody.parse(call.body);
+}
+
+function aggregationOf(call: SpyCall) {
+  return readOf(call).aggregation;
 }
 
 function answer(bucketCounts: number[]) {
@@ -66,7 +67,9 @@ function answer(bucketCounts: number[]) {
 
 describe("useZoomRead", () => {
   it("keeps relative filters on extent, bucket and row reads and refreshes them on revisit", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, { body: answer([300, 200]) });
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: answer([300, 200]),
+    });
     const client = createTestQueryClient();
     client.setDefaultOptions({ queries: { gcTime: Infinity, retry: false } });
     const relative = {
@@ -83,12 +86,12 @@ describe("useZoomRead", () => {
     const second = renderHook(useRead, { queryClient: client });
     await waitFor(() => expect(spy.callCount).toBeGreaterThan(initialCount));
     await waitFor(() => expect(second.result.current.rows).toBeDefined());
-    for (const call of spy.calls) expect(JSON.parse(call.query.filters)).toContainEqual(relative);
+    for (const call of spy.calls) expect(readOf(call).filters).toContainEqual(relative);
     second.unmount();
     client.clear();
   });
   it("draws the whole series from buckets when it is longer than one read", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: answer([150_000, 100_000]),
     });
 
@@ -114,14 +117,14 @@ describe("useZoomRead", () => {
       width: (Date.parse(DAY_END) - Date.parse(DAY_START)) / 2_000,
       scale: "time",
     });
-    expect(JSON.parse(bucketCall.query.filters)).toEqual([
+    expect(readOf(bucketCall).filters).toEqual([
       { column: "device_id", operator: "equals", value: "d1" },
       { column: "timestamp", operator: "between", value: [DAY_START, DAY_END] },
     ]);
   });
 
   it("keeps a window denser than the plot's pixels in buckets, though one read could hold it", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: answer([3_000, 2_000]),
     });
 
@@ -134,7 +137,7 @@ describe("useZoomRead", () => {
   });
 
   it("reads the window's rows whole once they fit in one read", async () => {
-    server.mount(contract.experiments.getExperimentData, { body: answer([300, 200]) });
+    server.mount(contract.experiments.queryExperimentData, { body: answer([300, 200]) });
 
     const { result } = renderHook(() =>
       useZoomRead({
@@ -153,7 +156,7 @@ describe("useZoomRead", () => {
   });
 
   it("buckets a numeric axis from its true extent", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: (call: SpyCall) =>
         aggregationOf(call)?.groupBy ? table([]) : table([{ x_from: "0.5", x_to: "100.5" }]),
     });
@@ -181,9 +184,9 @@ describe("useZoomRead", () => {
     ];
     const wide: [number, number] = [Date.parse(DAY_START), Date.parse(DAY_END)];
     const wideStart = new Date(wide[0]).toISOString();
-    const isWide = (call: SpyCall) => String(call.query.filters).includes(wideStart);
+    const isWide = (call: SpyCall) => JSON.stringify(readOf(call).filters).includes(wideStart);
 
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       delay: 50,
       body: (call: SpyCall) => {
         const aggregation = aggregationOf(call);
@@ -204,13 +207,33 @@ describe("useZoomRead", () => {
     rerender(wide);
     await waitFor(() => expect(result.current.total).toBe(250_000));
 
-    const wideRowReads = spy.calls.filter((call) => !call.query.aggregation && isWide(call));
+    const wideRowReads = spy.calls.filter((call) => !aggregationOf(call) && isWide(call));
     expect(wideRowReads).toHaveLength(0);
     expect(result.current.isBucketed).toBe(true);
   });
 
+  it("sends a ten-series chart's reads by POST, with nothing but the experiment id in the URL", async () => {
+    const yColumns = Array.from({ length: 10 }, (_, index) => `series_${index}`);
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: answer([150_000, 100_000]),
+    });
+
+    renderHook(() => useZoomRead({ ...INPUT, yColumns }));
+
+    await waitFor(() =>
+      expect(spy.calls.some((call) => aggregationOf(call)?.groupBy !== undefined)).toBe(true),
+    );
+    for (const call of spy.calls) {
+      const url = new URL(call.url);
+      expect(url.pathname).toBe("/api/v1/experiments/exp-1/data/query");
+      expect(url.search).toBe("");
+    }
+    const bucketCall = spy.calls.find((call) => aggregationOf(call)?.groupBy !== undefined);
+    expect(bucketCall && aggregationOf(bucketCall)?.functions).toHaveLength(23);
+  });
+
   it("reads nothing while disabled", () => {
-    const spy = server.mount(contract.experiments.getExperimentData, { body: answer([1]) });
+    const spy = server.mount(contract.experiments.queryExperimentData, { body: answer([1]) });
 
     const { result } = renderHook(() => useZoomRead({ ...INPUT, enabled: false }));
 

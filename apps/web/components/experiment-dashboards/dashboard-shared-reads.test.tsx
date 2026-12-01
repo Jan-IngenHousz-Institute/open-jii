@@ -8,17 +8,22 @@ import {
   createTableWidget,
 } from "@/test/factories";
 import { stubIntersectionObserver } from "@/test/intersection-observer";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type {
   ExperimentRole,
   ExperimentVisualization,
 } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import { DashboardRenderer } from "./dashboard-renderer";
+
+/** The read a request carried in its body. */
+const readOf = (call: SpyCall | undefined) => zExperimentDataReadBody.parse(call?.body);
 
 // The chart itself is Plotly; this test is about what the widgets request.
 vi.mock("@/components/charts/cartesian-chart", () => ({
@@ -87,7 +92,7 @@ function mountEndpoints(filterEvaluatedAt?: string) {
     body: { columns: [{ name: "timestamp", type_name: "TIMESTAMP", type_text: "TIMESTAMP" }] },
   });
   server.mount(contract.experiments.listExperimentVisualizations, { body: vizes });
-  return server.mount(contract.experiments.getExperimentData, {
+  return server.mount(contract.experiments.queryExperimentData, {
     body: [
       createExperimentDataTable({
         filterEvaluatedAt,
@@ -123,15 +128,15 @@ describe("dashboard shared reads", () => {
     expect(await screen.findAllByTestId("chart", {}, { timeout: 10000 })).toHaveLength(3);
     // The filter widget makes its own page-size-1 read for column types; only
     // projected reads are chart reads.
-    const chartReads = dataSpy.calls.filter((call) => "columns" in call.query);
+    const chartReads = dataSpy.calls.filter((call) => readOf(call).columns !== undefined);
     expect(chartReads).toHaveLength(1);
-    expect(chartReads[0]?.query).toMatchObject({
+    expect(readOf(chartReads[0])).toMatchObject({
       tableName: "macro",
       columns: "channel,f0,fm,signal,timestamp",
       orderBy: "timestamp",
       orderDirection: "ASC",
     });
-    expect(JSON.parse(chartReads[0]?.query.filters ?? "[]")).toEqual([
+    expect(readOf(chartReads[0]).filters).toEqual([
       { column: "device_id", operator: "equals", value: "dev-1" },
     ]);
   });
@@ -163,11 +168,11 @@ describe("dashboard shared reads", () => {
     render(<DashboardRenderer dashboard={dashboard} experimentId={EXPERIMENT_ID} />);
     expect(await screen.findAllByTestId("chart", {}, { timeout: 10000 })).toHaveLength(3);
     await screen.findByRole("table");
-    const projected = dataSpy.calls.filter((call) => "columns" in call.query);
-    expect(projected.filter((call) => !("page" in call.query))).toHaveLength(1);
-    expect(projected.some((call) => "page" in call.query)).toBe(true);
+    const projected = dataSpy.calls.filter((call) => readOf(call).columns !== undefined);
+    expect(projected.filter((call) => readOf(call).page === undefined)).toHaveLength(1);
+    expect(projected.some((call) => readOf(call).page !== undefined)).toBe(true);
     for (const call of projected)
-      expect(JSON.parse(call.query.filters)).toEqual([
+      expect(readOf(call).filters).toEqual([
         { column: "timestamp", operator: "between", value: { last: 24, unit: "hours" } },
       ]);
   });
@@ -205,7 +210,7 @@ describe("dashboard shared reads", () => {
       />,
     );
     await waitFor(() => expect(screen.getAllByTestId("chart")).toHaveLength(12));
-    expect(dataSpy.calls.filter((call) => "columns" in call.query)).toHaveLength(1);
+    expect(dataSpy.calls.filter((call) => readOf(call).columns !== undefined)).toHaveLength(1);
   });
 
   it("requests nothing while every widget is still below the fold", async () => {

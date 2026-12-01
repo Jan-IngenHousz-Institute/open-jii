@@ -51,17 +51,19 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
     input;
 
   const extent = useQuery(
-    orpc.experiments.getExperimentData.queryOptions({
+    orpc.experiments.queryExperimentData.queryOptions({
       input: {
-        id: experimentId,
-        tableName,
-        filters: filtersParam(filters),
-        aggregation: JSON.stringify({
-          functions: [
-            { column: xColumn, function: "min", alias: "x_from" },
-            { column: xColumn, function: "max", alias: "x_to" },
-          ],
-        } satisfies ExperimentDataAggregation),
+        params: { id: experimentId },
+        body: {
+          tableName,
+          filters: filtersParam(filters),
+          aggregation: {
+            functions: [
+              { column: xColumn, function: "min", alias: "x_from" },
+              { column: xColumn, function: "max", alias: "x_to" },
+            ],
+          },
+        },
       },
       enabled,
       ...relativeFilterQueryOptions(filters, STALE_TIME),
@@ -77,14 +79,16 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   const windowFilters = window ? [...(filters ?? []), windowFilter(xColumn, scale, window)] : [];
 
   const buckets = useQuery(
-    orpc.experiments.getExperimentData.queryOptions({
+    orpc.experiments.queryExperimentData.queryOptions({
       input: {
-        id: experimentId,
-        tableName,
-        filters: filtersParam(windowFilters),
-        aggregation: JSON.stringify(
-          window ? bucketAggregation(xColumn, scale, yColumns, splitColumns, window) : {},
-        ),
+        params: { id: experimentId },
+        body: {
+          tableName,
+          filters: filtersParam(windowFilters),
+          aggregation: window
+            ? bucketAggregation(xColumn, scale, yColumns, splitColumns, window)
+            : undefined,
+        },
       },
       enabled: enabled && window !== undefined,
       placeholderData: keepPreviousData,
@@ -127,8 +131,10 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   };
 }
 
-function filtersParam(filters: ExperimentDataFilter[] | undefined): string | undefined {
-  return filters && filters.length > 0 ? JSON.stringify(filters) : undefined;
+function filtersParam(
+  filters: ExperimentDataFilter[] | undefined,
+): ExperimentDataFilter[] | undefined {
+  return filters && filters.length > 0 ? filters : undefined;
 }
 
 function rangeOf(from: unknown, to: unknown): AxisRange | undefined {

@@ -60,7 +60,7 @@ describe("WorkspaceCanvas", () => {
   });
 
   it("shows the loading state while data is in flight (table + columns set)", () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: { columns: [], rows: [], totalRows: 0, truncated: false },
@@ -87,7 +87,7 @@ describe("WorkspaceCanvas", () => {
   });
 
   it("renders the chart-area container once data resolves", async () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: {
@@ -129,7 +129,7 @@ describe("WorkspaceCanvas", () => {
   });
 
   it("says the preview holds part of the data when its read was stopped short", async () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: {
@@ -170,7 +170,7 @@ describe("ordered calculation preview validation", () => {
   it.each([false, true])(
     "holds an incomplete or grouped row window without issuing a request, grouped=%s",
     (grouped) => {
-      const spy = server.mount(contract.experiments.getExperimentData, {
+      const spy = server.mount(contract.experiments.queryExperimentData, {
         body: [createExperimentDataTable()],
       });
       render(

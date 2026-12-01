@@ -9,6 +9,7 @@ import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { zExperimentChartDataConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
@@ -16,6 +17,9 @@ import { BarRenderer } from "../basic/bar/renderer";
 import { lineDefaultConfig } from "../basic/line/defaults";
 import { sanitizeDataConfigForSave } from "../data/aggregation";
 import { CartesianRenderer } from "./cartesian-renderer";
+
+/** The read a request carried in its body. */
+const readOf = (call: SpyCall | undefined) => zExperimentDataReadBody.parse(call?.body);
 
 interface CartesianChartProps {
   config: PlotlyChartConfig;
@@ -86,7 +90,7 @@ describe("CartesianRenderer", () => {
         ],
       },
     });
-    const reads = server.mount(contract.experiments.getExperimentData, {
+    const reads = server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: {
@@ -118,7 +122,9 @@ describe("CartesianRenderer", () => {
     ]);
     expect(renderedConfig().yAxisType).toBe("linear");
     expect(reads.calls.length).toBeGreaterThan(0);
-    expect(JSON.parse(reads.calls[0].query.aggregation || "{}")).toEqual(dataConfig.aggregation);
+    expect(reads.calls[0].body).toEqual(
+      expect.objectContaining({ aggregation: dataConfig.aggregation }),
+    );
   });
 
   // The stored config carries `useWebGL: false` from the chart-type defaults,
@@ -389,7 +395,7 @@ describe("CartesianRenderer", () => {
   // colour column's type from the table's column metadata to choose.
   describe("reads of a long series", () => {
     const answer = (call: SpyCall) => {
-      const aggregation = call.query.aggregation || "";
+      const aggregation = JSON.stringify(readOf(call).aggregation ?? {});
       const rows = aggregation.includes("widthBucket")
         ? [
             {
@@ -429,7 +435,7 @@ describe("CartesianRenderer", () => {
           ],
         },
       });
-      return server.mount(contract.experiments.getExperimentData, { body: answer });
+      return server.mount(contract.experiments.queryExperimentData, { body: answer });
     }
 
     it("draws a line over a large table from buckets without reading its rows", async () => {
@@ -444,7 +450,7 @@ describe("CartesianRenderer", () => {
       );
 
       await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(4));
-      expect(reads.calls.every((call) => Boolean(call.query.aggregation))).toBe(true);
+      expect(reads.calls.every((call) => readOf(call).aggregation !== undefined)).toBe(true);
     });
 
     it("reads a small table's rows whole", async () => {
@@ -459,7 +465,7 @@ describe("CartesianRenderer", () => {
       );
 
       await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(1));
-      expect(reads.calls.some((call) => Boolean(call.query.aggregation))).toBe(false);
+      expect(reads.calls.some((call) => readOf(call).aggregation !== undefined)).toBe(false);
     });
   });
 
