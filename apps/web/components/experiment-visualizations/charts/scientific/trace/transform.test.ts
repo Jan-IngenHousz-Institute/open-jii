@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { transformTraceRows } from "./transform";
+import { TRACE_MAX_CURVES, TRACE_MAX_SAMPLES, transformTraceRows } from "./transform";
 
 describe("transformTraceRows", () => {
   it("draws one curve per numeric array, with zero-based positions and gaps", () => {
@@ -12,8 +12,8 @@ describe("transformTraceRows", () => {
 
     expect(xAxisType).toBe("linear");
     expect(curves).toEqual([
-      { rowIndex: 0, mode: "lines", x: [0, 1, 2, 3, 4], y: [1, 2, null, 4, 5] },
-      { rowIndex: 1, mode: "lines", x: [0, 1, 2, 3, 4], y: [4.25, 5, null, null, null] },
+      { rowIndex: 0, x: [0, 1, 2, 3, 4], y: [1, 2, null, 4, 5] },
+      { rowIndex: 1, x: [0, 1, 2, 3, 4], y: [4.25, 5, null, null, null] },
     ]);
   });
 
@@ -31,12 +31,10 @@ describe("transformTraceRows", () => {
     expect(curves).toEqual([
       {
         rowIndex: 0,
-        mode: "lines+markers",
-        markerSizes: [0, 0, 0, 5],
         x: [10, 20, null, 40],
         y: [1, 2, null, 4],
       },
-      { rowIndex: 1, mode: "lines", x: [100, 200], y: [2, 4] },
+      { rowIndex: 1, x: [100, 200], y: [2, 4] },
     ]);
   });
 
@@ -83,16 +81,15 @@ describe("transformTraceRows", () => {
       hasPairedValues: true,
       xAxisType: "date",
       skippedRows: 0,
+      omittedCurves: 0,
       curves: [
         {
           rowIndex: 0,
-          mode: "lines",
           x: ["2000-01-01T00:00:00.000Z", "2000-01-01T00:00:00.250Z"],
           y: [0.95, 1.1],
         },
         {
           rowIndex: 1,
-          mode: "markers",
           x: ["2000-01-01T00:00:00.000Z", null, "2000-01-01T00:00:00.500Z"],
           y: [2.5, null, 2.75],
         },
@@ -108,10 +105,11 @@ describe("transformTraceRows", () => {
     );
 
     expect(result).toEqual({
-      curves: [{ rowIndex: 0, mode: "lines", x: [0, 1], y: [1, 2] }],
+      curves: [{ rowIndex: 0, x: [0, 1], y: [1, 2] }],
       hasPairedValues: false,
       xAxisType: "linear",
       skippedRows: 1,
+      omittedCurves: 0,
     });
   });
 
@@ -184,7 +182,6 @@ describe("transformTraceRows", () => {
     expect(result.curves).toEqual([
       {
         rowIndex: 1,
-        mode: "lines",
         x: ["2023-11-14T22:13:20.000Z", "2023-11-14T22:13:20.100Z"],
         y: [4, 6],
       },
@@ -211,12 +208,47 @@ describe("transformTraceRows", () => {
     expect(curves.map((curve) => curve.x)).toEqual([[946684800000], [5, 7]]);
   });
 
+  it("counts late rows toward the majority even after reaching the curve cap", () => {
+    const numeric = { trace: "[1,2]" };
+    const paired = { trace: '[{"t":5,"v":6}]' };
+    const rows = [
+      ...Array.from({ length: TRACE_MAX_CURVES + 2 }, () => numeric),
+      ...Array.from({ length: TRACE_MAX_CURVES + 1 }, () => paired),
+    ];
+
+    const result = transformTraceRows(rows, "trace", undefined);
+
+    expect(result.hasPairedValues).toBe(false);
+    expect(result.curves).toHaveLength(TRACE_MAX_CURVES);
+    expect(result.skippedRows).toBe(TRACE_MAX_CURVES + 1);
+    expect(result.omittedCurves).toBe(2);
+  });
+
+  it("keeps whole curves within the sample cap and excludes omitted times from the axis", () => {
+    const rows = [Array.from({ length: TRACE_MAX_SAMPLES - 1 }, () => 1), [2, 3], [4]].map(
+      (trace, index) => ({
+        trace,
+        time: Array.from({ length: trace.length }, (_, sample) =>
+          index === 1 ? sample : 1700000000000 + sample,
+        ),
+      }),
+    );
+
+    const result = transformTraceRows(rows, "trace", "time");
+
+    expect(result.xAxisType).toBe("date");
+    expect(result.curves.map((curve) => curve.rowIndex)).toEqual([0, 2]);
+    expect(result.curves.reduce((sum, curve) => sum + curve.x.length, 0)).toBe(TRACE_MAX_SAMPLES);
+    expect(result.skippedRows).toBe(0);
+    expect(result.omittedCurves).toBe(1);
+  });
+
   it("draws a single value as a point and ignores empty or unparseable cells", () => {
     const { curves } = transformTraceRows(
       [{ values: "[7]" }, { values: "[" }, { values: "[]" }, { values: "{}" }, { values: null }],
       "values",
       undefined,
     );
-    expect(curves).toEqual([{ x: [0], y: [7], rowIndex: 0, mode: "markers" }]);
+    expect(curves).toEqual([{ x: [0], y: [7], rowIndex: 0 }]);
   });
 });

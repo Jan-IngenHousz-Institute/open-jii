@@ -838,6 +838,8 @@
       "traceTime": "Zeit",
       "traceRowsSkipped_one": "{{count}} Zeile übersprungen, weil sie keine gültigen Messpunkte enthält oder ein anderes Format verwendet.",
       "traceRowsSkipped_other": "{{count}} Zeilen übersprungen, weil sie keine gültigen Messpunkte enthalten oder ein anderes Format verwenden.",
+      "traceDrawingLimit_one": "1 Kurve überschreitet das Darstellungslimit des Diagramms. Mit Filtern kannst du andere Kurven anzeigen.",
+      "traceDrawingLimit_other": "{{count}} Kurven überschreiten das Darstellungslimit des Diagramms. Mit Filtern kannst du andere Kurven anzeigen.",
       "descriptions": {
         "trace": "Zeichnet eine Kurve pro Messung aus einer Spalte mit Messreihen",
         "line": "Datenpunkte durch Liniensegmente verbunden",

@@ -12,13 +12,11 @@ import { createBaseLayout, createPlotlyConfig } from "@repo/ui/components/charts
 import { narrowChartConfig } from "../../chart-config";
 import { ChartFrame } from "../../chart-frame";
 import { ChartWithReadNotice } from "../../chart-with-read-notice";
-import { getCategoryColor } from "../../colors/palettes";
 import { firstDataSourceByRole } from "../../data/data-sources";
 import { useChartData } from "../../hooks/use-chart-data";
 import type { ChartRendererProps } from "../../types";
-import { TRACE_MARKER_SIZE, transformTraceRows } from "./transform";
-
-const TRACE_COLOR = getCategoryColor(0);
+import { buildTracePlotData } from "./plot-data";
+import { transformTraceRows } from "./transform";
 
 export function TraceRenderer({ visualization, experimentId, data }: ChartRendererProps) {
   const { t } = useTranslation("experimentVisualizations");
@@ -31,24 +29,16 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
     data,
     { enabled: Boolean(values) },
   );
-  const { curves, hasPairedValues, xAxisType, skippedRows } = useMemo(
+  const { curves, hasPairedValues, xAxisType, skippedRows, omittedCurves } = useMemo(
     () => transformTraceRows(rows, values, times),
     [rows, values, times],
   );
-  const plotData = useMemo<PlotlyChartProps["data"]>(
+  const plotData = useMemo(
     () =>
-      curves.map(({ x, y, mode, rowIndex, markerSizes }) => ({
-        type: "scattergl",
-        x,
-        y,
-        mode,
-        name: t("workspace.charts.traceMeasurement", { index: rowIndex + 1 }),
-        opacity: 0.3,
-        line: { color: TRACE_COLOR, width: 1.5 },
-        marker: { color: TRACE_COLOR, size: markerSizes ?? TRACE_MARKER_SIZE },
-        showlegend: false,
-        connectgaps: false,
-      })),
+      buildTracePlotData(
+        curves,
+        t("workspace.charts.traceMeasurement", { index: "%{customdata}" }),
+      ),
     [curves, t],
   );
   const config = narrowChartConfig(visualization);
@@ -81,18 +71,30 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
             {t("workspace.shelves.traceEmbeddedTimes")}
           </p>
         )}
-        {skippedRows > 0 && (
-          <p className="text-muted-foreground px-3 py-1 text-xs">
-            {t("workspace.charts.traceRowsSkipped", { count: skippedRows })}
-          </p>
-        )}
       </div>
     </ChartFrame>
   );
-  return !hasRows && !isLoading && !error && truncation ? (
-    <ChartWithReadNotice truncation={truncation}>{frame}</ChartWithReadNotice>
-  ) : (
-    frame
+  const showEmptyReadNotice = !hasRows && !isLoading && !error && truncation;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1">
+        {showEmptyReadNotice ? (
+          <ChartWithReadNotice truncation={truncation}>{frame}</ChartWithReadNotice>
+        ) : (
+          frame
+        )}
+      </div>
+      {!isLoading && !error && skippedRows > 0 && (
+        <p className="text-muted-foreground px-3 py-1 text-xs">
+          {t("workspace.charts.traceRowsSkipped", { count: skippedRows })}
+        </p>
+      )}
+      {!isLoading && !error && omittedCurves > 0 && (
+        <p className="text-muted-foreground px-3 py-1 text-xs">
+          {t("workspace.charts.traceDrawingLimit", { count: omittedCurves })}
+        </p>
+      )}
+    </div>
   );
 }
 

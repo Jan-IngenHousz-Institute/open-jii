@@ -4,14 +4,19 @@ type Time = number | string | null;
 
 const FIRST_EPOCH_TIME = Date.UTC(2000, 0, 1);
 const LAST_PLOTLY_DATE = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
-export const TRACE_MARKER_SIZE = 5;
+export const TRACE_MAX_CURVES = 4_000;
+export const TRACE_MAX_SAMPLES = 100_000;
 
-interface Curve {
+export interface TraceCurve {
   x: Time[];
   y: (number | null)[];
   rowIndex: number;
-  mode: "lines" | "markers" | "lines+markers";
-  markerSizes?: number[];
+}
+
+interface CurveGroup {
+  curves: TraceCurve[];
+  sampleCount: number;
+  drawableRows: number;
 }
 
 function parseJson(text: string): unknown {
@@ -60,8 +65,8 @@ export function transformTraceRows(
   valuesColumn: string,
   timesColumn: string | undefined,
 ) {
-  const numericCurves: Curve[] = [];
-  const pairedCurves: Curve[] = [];
+  const numeric: CurveGroup = { curves: [], sampleCount: 0, drawableRows: 0 };
+  const embedded: CurveGroup = { curves: [], sampleCount: 0, drawableRows: 0 };
   let unreadableRows = 0;
 
   for (const [rowIndex, row] of rows.entries()) {
@@ -74,11 +79,12 @@ export function transformTraceRows(
           : parseArray(row[timesColumn])
         : undefined;
     const length = times ? Math.min(values.length, times.length) : values.length;
+    const group = paired ? embedded : numeric;
+    const fitsBudget =
+      group.curves.length < TRACE_MAX_CURVES && group.sampleCount + length <= TRACE_MAX_SAMPLES;
     const x: Time[] = [];
     const y: (number | null)[] = [];
     let hasPoint = false;
-    let hasSegment = false;
-    let previousPoint = false;
 
     for (let index = 0; index < length; index++) {
       const sample = values[index];
@@ -97,23 +103,29 @@ export function transformTraceRows(
 
       const hasSample = time !== null && value !== null;
       hasPoint ||= hasSample;
-      hasSegment ||= previousPoint && hasSample;
-      previousPoint = hasSample;
+      // Count late rows for shape selection without keeping any more samples in memory.
+      if (!fitsBudget) {
+        if (hasPoint) break;
+        continue;
+      }
       x.push(hasSample || (!paired && !times) ? time : null);
       y.push(time === null ? null : value);
     }
 
-    if (hasPoint) {
-      const { mode, markerSizes } = traceMarkers(y, hasSegment);
-      const curves = paired ? pairedCurves : numericCurves;
-      curves.push({ x, y, rowIndex, mode, markerSizes });
-    } else {
+    if (!hasPoint) {
       unreadableRows++;
+      continue;
+    }
+    group.drawableRows++;
+    if (fitsBudget) {
+      group.curves.push({ x, y, rowIndex });
+      group.sampleCount += length;
     }
   }
 
-  const hasPairedValues = pairedCurves.length > 0 && pairedCurves.length >= numericCurves.length;
-  const curves = hasPairedValues ? pairedCurves : numericCurves;
+  const hasPairedValues =
+    embedded.drawableRows > 0 && embedded.drawableRows >= numeric.drawableRows;
+  const { curves, drawableRows } = hasPairedValues ? embedded : numeric;
   const xAxisType = traceAxisType(curves, hasPairedValues || Boolean(timesColumn));
   if (xAxisType === "date") {
     for (const curve of curves) {
@@ -126,7 +138,8 @@ export function transformTraceRows(
     curves,
     hasPairedValues,
     xAxisType,
-    skippedRows: unreadableRows + Math.min(pairedCurves.length, numericCurves.length),
+    skippedRows: unreadableRows + Math.min(embedded.drawableRows, numeric.drawableRows),
+    omittedCurves: drawableRows - curves.length,
   };
 }
 
@@ -134,7 +147,7 @@ function isEpochTime(time: number): boolean {
   return time >= FIRST_EPOCH_TIME && time <= LAST_PLOTLY_DATE;
 }
 
-function traceAxisType(curves: Curve[], usesTimes: boolean): "date" | "linear" {
+function traceAxisType(curves: TraceCurve[], usesTimes: boolean): "date" | "linear" {
   if (!usesTimes || curves.length === 0) return "linear";
   let allNumbersLookAbsolute = true;
   for (const curve of curves) {
@@ -144,22 +157,4 @@ function traceAxisType(curves: Curve[], usesTimes: boolean): "date" | "linear" {
     }
   }
   return allNumbersLookAbsolute ? "date" : "linear";
-}
-
-function traceMarkers(
-  y: (number | null)[],
-  hasSegment: boolean,
-): Pick<Curve, "mode" | "markerSizes"> {
-  if (!hasSegment) return { mode: "markers" };
-  if (!y.includes(null)) return { mode: "lines" };
-  const sizes = y.map((value, index) => {
-    const isolated =
-      value !== null &&
-      (index === 0 || y[index - 1] === null) &&
-      (index === y.length - 1 || y[index + 1] === null);
-    return isolated ? TRACE_MARKER_SIZE : 0;
-  });
-  return sizes.some((size) => size > 0)
-    ? { mode: "lines+markers", markerSizes: sizes }
-    : { mode: "lines" };
 }

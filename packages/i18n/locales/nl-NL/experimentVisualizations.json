@@ -812,6 +812,8 @@
       "traceTime": "Tijd",
       "traceRowsSkipped_one": "{{count}} rij overgeslagen omdat die geen geldige meetpunten bevat of een ander formaat gebruikt.",
       "traceRowsSkipped_other": "{{count}} rijen overgeslagen omdat ze geen geldige meetpunten bevatten of een ander formaat gebruiken.",
+      "traceDrawingLimit_one": "1 curve valt buiten de tekenlimiet van deze grafiek. Gebruik filters om andere curves te zien.",
+      "traceDrawingLimit_other": "{{count}} curves vallen buiten de tekenlimiet van deze grafiek. Gebruik filters om andere curves te zien.",
       "descriptions": {
         "trace": "Teken één curve per meting op basis van een kolom met reeksen",
         "line": "Datapunten verbonden door lijnsegmenten",
