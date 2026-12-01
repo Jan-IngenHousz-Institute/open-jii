@@ -1,12 +1,15 @@
 import { createExperimentDataTable } from "@/test/factories";
-import type { SpyCall } from "@/test/msw/mount";
+import type { RequestSpy, SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
-import { describe, expect, it } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { afterEach, describe, expect, it } from "vitest";
+import { FRESH_FOR_MS } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
 import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
+import type { AxisRange } from "../cartesian/series-reduction";
 import { useZoomRead } from "./use-zoom-read";
 import type { ZoomReadInput } from "./use-zoom-read";
 
@@ -25,6 +28,9 @@ const INPUT: ZoomReadInput = {
   window: undefined,
   enabled: true,
 };
+
+const FIRST_WINDOW: AxisRange = [Date.parse(DAY_START), Date.parse("2026-09-25T12:00:00.000Z")];
+const NEXT_WINDOW: AxisRange = [Date.parse("2026-09-25T06:00:00.000Z"), Date.parse(DAY_END)];
 
 function table(rows: Record<string, unknown>[]) {
   return [
@@ -67,23 +73,47 @@ function answer(bucketCounts: number[]) {
 
 /** Two full buckets whose every series cell names its column, function and bucket. */
 function namedSeriesAnswer(call: SpyCall) {
+  return table(namedBuckets(call));
+}
+
+function namedBuckets(call: SpyCall): Record<string, unknown>[] {
   const aggregation = aggregationOf(call);
   if (!aggregation?.groupBy) {
-    return table([{ x_from: DAY_START, x_to: DAY_END }]);
+    return [{ x_from: DAY_START, x_to: DAY_END }];
   }
   const series = (aggregation.functions ?? []).filter((item) => item.alias?.startsWith("y"));
   const cells = (bucket: number): [string, string][] =>
     series.map((item) => [item.alias ?? "", `${item.column}:${item.function}:${bucket}`]);
-  return table(
-    [0, 1].map((bucket) => ({
-      timestamp_bucket: String(bucket),
-      device_id: "d1",
-      x_from: `2026-09-25T0${bucket}:00:00.000Z`,
-      x_to: `2026-09-25T0${bucket}:30:00.000Z`,
-      rows: "150000",
-      ...Object.fromEntries(cells(bucket)),
-    })),
-  );
+  return [0, 1].map((bucket) => ({
+    timestamp_bucket: String(bucket),
+    device_id: "d1",
+    x_from: `2026-09-25T0${bucket}:00:00.000Z`,
+    x_to: `2026-09-25T0${bucket}:30:00.000Z`,
+    rows: "150000",
+    ...Object.fromEntries(cells(bucket)),
+  }));
+}
+
+/** `namedSeriesAnswer` for a window holding more rows, so the two drawings tell apart. */
+function busierAnswer(call: SpyCall) {
+  return table(namedBuckets(call).map((bucket) => ({ ...bucket, rows: "200000" })));
+}
+
+function bucketCallsOf(spy: RequestSpy) {
+  return spy.calls.filter((call) => aggregationOf(call)?.groupBy !== undefined);
+}
+
+function seriesNamed(count: number) {
+  return Array.from({ length: count }, (_, index) => `series_${index}`);
+}
+
+const clients: QueryClient[] = [];
+
+/** A client with the app's own query defaults, so a failed read waits and retries as it does live. */
+function appQueryClient() {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: FRESH_FOR_MS } } });
+  clients.push(client);
+  return client;
 }
 
 /** What one read of every series would draw from `namedSeriesAnswer`'s buckets. */
@@ -97,6 +127,10 @@ function namedSeriesRows(yColumns: string[]) {
 }
 
 describe("useZoomRead", () => {
+  afterEach(() => {
+    for (const client of clients.splice(0)) client.clear();
+  });
+
   it("keeps relative filters on extent, bucket and row reads and refreshes them on revisit", async () => {
     const spy = server.mount(contract.experiments.queryExperimentData, {
       body: answer([300, 200]),
@@ -251,7 +285,7 @@ describe("useZoomRead", () => {
   ])(
     "draws $series series from $bucketReads bucket reads the API accepts, as one read would",
     async ({ series, bucketReads }) => {
-      const yColumns = Array.from({ length: series }, (_, index) => `series_${index}`);
+      const yColumns = seriesNamed(series);
       const spy = server.mount(contract.experiments.queryExperimentData, {
         body: namedSeriesAnswer,
       });
@@ -270,6 +304,40 @@ describe("useZoomRead", () => {
       }
       expect(result.current.total).toBe(300_000);
       expect(result.current.isBucketed).toBe(true);
+    },
+  );
+
+  it.each([
+    { series: 1, bucketReads: 1 },
+    { series: 23, bucketReads: 1 },
+    { series: 24, bucketReads: 2 },
+  ])(
+    "keeps the previous window's $series series drawn while the next window's buckets load",
+    async ({ series, bucketReads }) => {
+      const yColumns = seriesNamed(series);
+      server.mount(contract.experiments.queryExperimentData, { body: namedSeriesAnswer });
+      const { result, rerender } = renderHook(
+        (window: AxisRange) => useZoomRead({ ...INPUT, yColumns, window }),
+        { initialProps: FIRST_WINDOW, queryClient: appQueryClient() },
+      );
+      await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(yColumns)));
+
+      let reply: () => void = () => undefined;
+      const next = server.mount(contract.experiments.queryExperimentData, {
+        body: busierAnswer,
+        unblock: new Promise<void>((resolve) => {
+          reply = resolve;
+        }),
+      });
+      rerender(NEXT_WINDOW);
+      await waitFor(() => expect(bucketCallsOf(next)).toHaveLength(bucketReads));
+
+      expect(result.current.rows).toEqual(namedSeriesRows(yColumns));
+      expect(result.current.total).toBe(300_000);
+
+      reply();
+      await waitFor(() => expect(result.current.total).toBe(400_000));
+      expect(result.current.rows).toEqual(namedSeriesRows(yColumns));
     },
   );
 
