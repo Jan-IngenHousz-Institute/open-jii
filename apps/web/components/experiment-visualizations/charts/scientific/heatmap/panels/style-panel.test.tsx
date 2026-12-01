@@ -119,6 +119,52 @@ describe("HeatmapStylePanel", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each(["click", "keyboard"] as const)(
+    "removes the cut point being edited by %s",
+    async (method) => {
+      const user = userEvent.setup();
+      const { form } = renderPanel(
+        defaults({ config: { heatmapColorMode: "threshold", heatmapThresholds: [5, 10] } }),
+      );
+      expandSection("workspace.style.heatmapOptions");
+
+      const [input] = screen.getAllByRole("spinbutton", {
+        name: "workspace.style.heatmapCutPoint",
+      });
+      const [remove] = screen.getAllByRole("button", {
+        name: "workspace.style.heatmapRemoveCutPoint",
+      });
+      await user.clear(input);
+      await user.type(input, "15");
+      if (method === "click") {
+        await user.click(remove);
+      } else {
+        await user.tab();
+        expect(remove).toHaveFocus();
+        await user.keyboard("{Enter}");
+      }
+
+      expect(form.getValues("config.heatmapThresholds")).toEqual([10]);
+      expect(screen.getByRole("spinbutton")).toHaveValue(10);
+    },
+  );
+
+  it("commits an edit when tabbing through Remove and out of the row", async () => {
+    const user = userEvent.setup();
+    const { form } = renderPanel(
+      defaults({ config: { heatmapColorMode: "threshold", heatmapThresholds: [5, 10] } }),
+    );
+    expandSection("workspace.style.heatmapOptions");
+
+    const [input] = screen.getAllByRole("spinbutton", { name: "workspace.style.heatmapCutPoint" });
+    await user.clear(input);
+    await user.type(input, "15");
+    await user.tab();
+    await user.tab();
+
+    expect(form.getValues("config.heatmapThresholds")).toEqual([10, 15]);
+  });
+
   it("keeps the previous cut points when a duplicate is entered", async () => {
     const user = userEvent.setup();
     const { form } = renderPanel(
