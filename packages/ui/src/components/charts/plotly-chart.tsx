@@ -475,6 +475,7 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
             setSlopedReferenceLinesVisible(graphDiv, !hasRangeUpdate);
           });
           graphDiv.on("plotly_relayout", (event) => {
+            // A click or pointer cancellation can leave Plotly's preview transform in place.
             setSlopedReferenceLinesVisible(graphDiv, true);
             onRelayoutRef.current?.(event);
           });
@@ -494,11 +495,6 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       },
       [onPurge],
     );
-
-    const restoreSlopedReferenceLines = () => {
-      const graph = graphDivRef.current;
-      if (graph && isPlotlyElement(graph)) setSlopedReferenceLinesVisible(graph, true);
-    };
 
     // Validate and sanitize data
     const safeData = React.useMemo(() => {
@@ -735,9 +731,6 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       <div
         ref={setContainer}
         className={cn("plotly-container relative h-full min-h-0 w-full flex-1", className)}
-        // Plotly dispatches a native click when it ends a drag without applying ranges.
-        onClickCapture={restoreSlopedReferenceLines}
-        onPointerCancelCapture={restoreSlopedReferenceLines}
       >
         {hasTurn ? (
           <PlotlyErrorBoundary onError={handleLoadError}>
