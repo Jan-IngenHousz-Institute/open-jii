@@ -8,6 +8,7 @@ import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/exp
 import { getColumnKind } from "@repo/api/transforms/column-type-utils";
 import { useTranslation } from "@repo/i18n";
 
+import { isInvalidNumericExclusion, operatorValueShape } from "./filter-operators";
 import { CategoricalMultiInput } from "./value-inputs/categorical-multi-input";
 import { CategoricalSingleInput } from "./value-inputs/categorical-single-input";
 import { CommaSeparatedInput } from "./value-inputs/comma-separated-input";
@@ -24,7 +25,7 @@ export interface FilterValueInputProps {
   onChange: (value: ExperimentDataFilterValue) => void;
   experimentId: string;
   tableName: string;
-  /** Marks a range input invalid and describes it by this element. */
+  /** Describes an invalid input by this element. */
   errorMessageId?: string;
 }
 
@@ -56,7 +57,7 @@ export function FilterValueInput({
     return <NumericRangeInput value={value} onChange={onChange} errorMessageId={errorMessageId} />;
   }
 
-  if (operator === "in") {
+  if (operatorValueShape(operator) === "array") {
     if (kind === "categorical" && column) {
       return (
         <CategoricalMultiInput
@@ -68,7 +69,15 @@ export function FilterValueInput({
         />
       );
     }
-    return <CommaSeparatedInput value={value} onChange={onChange} kind={kind} />;
+    return (
+      <CommaSeparatedInput
+        value={value}
+        onChange={onChange}
+        kind={kind}
+        invalid={isInvalidNumericExclusion(operator, value, column)}
+        errorMessageId={operator === "not_in" && kind === "numeric" ? errorMessageId : undefined}
+      />
+    );
   }
 
   if (kind === "temporal") {

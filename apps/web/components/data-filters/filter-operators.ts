@@ -15,6 +15,8 @@ export interface OperatorChoice {
 
 export type OperatorValueShape = "scalar" | "tuple" | "array";
 
+const NOT_IN_OPERATOR: OperatorChoice = { value: "not_in", label: "not in" };
+
 const NUMERIC_OPERATORS: OperatorChoice[] = [
   { value: "equals", label: "=" },
   { value: "not_equals", label: "≠" },
@@ -24,6 +26,7 @@ const NUMERIC_OPERATORS: OperatorChoice[] = [
   { value: "less_than_or_equal", label: "≤" },
   { value: "between", label: "between" },
   { value: "in", label: "in" },
+  NOT_IN_OPERATOR,
 ];
 
 const TEMPORAL_OPERATORS: OperatorChoice[] = [
@@ -42,6 +45,7 @@ const CATEGORICAL_OPERATORS: OperatorChoice[] = [
   { value: "not_equals", label: "is not" },
   { value: "contains", label: "contains" },
   { value: "in", label: "in" },
+  NOT_IN_OPERATOR,
 ];
 
 const UNKNOWN_OPERATORS: OperatorChoice[] = [
@@ -54,6 +58,7 @@ const UNKNOWN_OPERATORS: OperatorChoice[] = [
   { value: "between", label: "between" },
   { value: "contains", label: "contains" },
   { value: "in", label: "in" },
+  NOT_IN_OPERATOR,
 ];
 
 export const ALL_OPERATORS = UNKNOWN_OPERATORS;
@@ -75,6 +80,14 @@ export function operatorsForColumn(column: ExperimentDataColumn | undefined): Op
   return operatorsForKind(column ? getColumnKind(column.type_text) : undefined);
 }
 
+export function filterOperatorLabel(
+  operator: ExperimentDataFilterOperator,
+  t: (key: string) => string,
+  fallback: string = operator,
+): string {
+  return operator === "not_in" ? t("dataFilters.operatorNotIn") : fallback;
+}
+
 export function coerceOperatorForColumn(
   operator: ExperimentDataFilterOperator,
   column: ExperimentDataColumn | undefined,
@@ -87,7 +100,7 @@ export function operatorValueShape(op: ExperimentDataFilterOperator): OperatorVa
   if (op === "between") {
     return "tuple";
   }
-  if (op === "in") {
+  if (op === "in" || op === "not_in") {
     return "array";
   }
   return "scalar";
@@ -96,10 +109,7 @@ export function operatorValueShape(op: ExperimentDataFilterOperator): OperatorVa
 export function defaultValueForOperator(
   op: ExperimentDataFilterOperator,
 ): ExperimentDataFilterValue {
-  if (op === "between" || op === "in") {
-    return [];
-  }
-  return "";
+  return operatorValueShape(op) === "scalar" ? "" : [];
 }
 
 /** Best-fit operator for a column based on its column kind. */
@@ -133,12 +143,36 @@ interface FilterDraft {
   value: ExperimentDataFilterValue | undefined;
 }
 
+export function hasNonNumericListValue(value: ExperimentDataFilterValue | undefined): boolean {
+  return (
+    Array.isArray(value) &&
+    value.some(
+      (entry) => typeof entry === "string" && (!entry.trim() || !Number.isFinite(Number(entry))),
+    )
+  );
+}
+
+export function isInvalidNumericExclusion(
+  operator: ExperimentDataFilterOperator,
+  value: ExperimentDataFilterValue | undefined,
+  column: ExperimentDataColumn | undefined,
+): boolean {
+  return (
+    operator === "not_in" &&
+    getColumnKind(column?.type_text) === "numeric" &&
+    hasNonNumericListValue(value)
+  );
+}
+
 /**
  * Whether a filter as the user left it applies, is still empty, or is invalid and why, so a caller
  * can say why a filter was skipped. The schema decides validity, except that a range must also run
  * from low to high: the schema can't require that without rejecting already-saved reversed ranges.
  */
-export function classifyFilter({ column, operator, value }: FilterDraft): FilterClassification {
+export function classifyFilter(
+  { column, operator, value }: FilterDraft,
+  metadata?: ExperimentDataColumn,
+): FilterClassification {
   if (value === undefined || isEmptyValue(value)) {
     return { status: "unset" };
   }
@@ -158,7 +192,10 @@ export function classifyFilter({ column, operator, value }: FilterDraft): Filter
   }
 
   const filter: ExperimentDataFilter = { column, operator, value };
-  if (!zExperimentDataFilter.safeParse(filter).success) {
+  if (
+    isInvalidNumericExclusion(operator, value, metadata) ||
+    !zExperimentDataFilter.safeParse(filter).success
+  ) {
     return { status: "invalid", reason: "invalidValue" };
   }
   if (operator === "between" && Array.isArray(value) && isReversedRange(value[0], value[1])) {

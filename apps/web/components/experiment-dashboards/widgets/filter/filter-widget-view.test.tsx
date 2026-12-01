@@ -1,11 +1,15 @@
 import { createFilterWidget } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, userEvent } from "@/test/test-utils";
+import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
-import { DashboardFiltersProvider } from "../../dashboard-filters-context";
+import {
+  DashboardFiltersProvider,
+  useDashboardFiltersForTable,
+  useDashboardSkippedFiltersForTable,
+} from "../../dashboard-filters-context";
 import { FilterWidgetView } from "./filter-widget-view";
 
 function mountColumns() {
@@ -20,6 +24,12 @@ function mountColumns() {
   server.mount(contract.experiments.getDistinctColumnValues, {
     body: { values: ["d1", "d2"], truncated: false },
   });
+}
+
+function FilterStatus() {
+  const applied = useDashboardFiltersForTable("raw_data");
+  const skipped = useDashboardSkippedFiltersForTable("raw_data");
+  return <output>{`${applied.length} applied, ${skipped.length} skipped`}</output>;
 }
 
 describe("FilterWidgetView", () => {
@@ -154,5 +164,70 @@ describe("FilterWidgetView", () => {
     for (const box of [screen.getByPlaceholderText("dataFilters.rangeFrom"), to]) {
       expect(box).not.toHaveAttribute("aria-invalid");
     }
+  });
+
+  it("skips a numeric exclusion and marks the input invalid when a token is not a number", async () => {
+    mountColumns();
+    const widget = createFilterWidget({
+      config: {
+        tableName: "raw_data",
+        column: "value",
+        operator: "not_in",
+        defaultValue: [2],
+      },
+    });
+
+    const user = userEvent.setup();
+    render(
+      <DashboardFiltersProvider widgets={[widget]} experimentId="exp-1">
+        <FilterWidgetView widget={widget} experimentId="exp-1" />
+        <FilterStatus />
+      </DashboardFiltersProvider>,
+    );
+
+    expect(screen.getByText("dataFilters.operatorNotIn")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 applied, 0 skipped");
+    const input = await screen.findByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    await user.clear(input);
+    await user.type(input, "2, bad");
+
+    const reason = await screen.findByRole("alert");
+    expect(reason).toHaveTextContent("widget.filterInvalidValue");
+    expect(input).toHaveValue("2, bad");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAttribute("aria-describedby", reason.id);
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("0 applied, 1 skipped"),
+    );
+
+    await user.clear(input);
+    await user.type(input, "2, 4");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 applied, 0 skipped");
+  });
+
+  it("skips a malformed numeric exclusion loaded from a saved widget", async () => {
+    mountColumns();
+    const widget = createFilterWidget({
+      config: {
+        tableName: "raw_data",
+        column: "value",
+        operator: "not_in",
+        defaultValue: [2, "bad"],
+      },
+    });
+    render(
+      <DashboardFiltersProvider widgets={[widget]} experimentId="exp-1">
+        <FilterWidgetView widget={widget} experimentId="exp-1" />
+        <FilterStatus />
+      </DashboardFiltersProvider>,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("0 applied, 0 skipped");
+    expect(await screen.findByRole("alert")).toHaveTextContent("widget.filterInvalidValue");
+    expect(screen.getByRole("status")).toHaveTextContent("0 applied, 1 skipped");
+    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    expect(input).toHaveValue("2, bad");
+    expect(input).toHaveAttribute("aria-invalid", "true");
   });
 });

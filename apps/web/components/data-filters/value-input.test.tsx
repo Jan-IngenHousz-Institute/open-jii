@@ -1,9 +1,11 @@
 import { server } from "@/test/msw/server";
-import { render, screen } from "@/test/test-utils";
+import { render, screen, userEvent } from "@/test/test-utils";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type { ExperimentDataFilterValue } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { FilterValueInput } from "./value-input";
 
@@ -59,12 +61,12 @@ describe("FilterValueInput", () => {
     expect(screen.getByPlaceholderText("dataFilters.rangeTo")).toBeInTheDocument();
   });
 
-  it("uses the categorical multi-select for in operator on a categorical column", () => {
+  it.each(["in", "not_in"] as const)("uses the categorical multi-select for %s", (operator) => {
     mountDistinct();
     render(
       <FilterValueInput
         column={stringColumn}
-        operator="in"
+        operator={operator}
         value={[]}
         onChange={vi.fn()}
         experimentId="exp-1"
@@ -74,21 +76,32 @@ describe("FilterValueInput", () => {
     expect(screen.getByRole("combobox")).toHaveTextContent("dataFilters.pickValues");
   });
 
-  it("falls back to comma-separated input for in operator on numeric columns", () => {
-    render(
-      <FilterValueInput
-        column={numericColumn}
-        operator="in"
-        value={[]}
-        onChange={vi.fn()}
-        experimentId="exp-1"
-        tableName="raw_data"
-      />,
-    );
-    expect(
-      screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated"),
-    ).toBeInTheDocument();
-  });
+  it.each(["in", "not_in"] as const)(
+    "accepts a list typed one character at a time for numeric %s",
+    async (operator) => {
+      function ControlledInput() {
+        const [value, setValue] = useState<ExperimentDataFilterValue>([]);
+        return (
+          <>
+            <FilterValueInput
+              column={numericColumn}
+              operator={operator}
+              value={value}
+              onChange={setValue}
+              experimentId="exp-1"
+              tableName="raw_data"
+            />
+            <output>{JSON.stringify(value)}</output>
+          </>
+        );
+      }
+
+      const user = userEvent.setup();
+      render(<ControlledInput />);
+      await user.type(screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated"), "1, 2");
+      expect(screen.getByRole("status")).toHaveTextContent("[1,2]");
+    },
+  );
 
   it("renders the date-time picker for temporal scalar operators", () => {
     render(

@@ -310,7 +310,7 @@ export class FixtureQuery {
     filter: ReturnType<typeof resolveRelativeTimeFilters>[number],
   ): boolean {
     const cell = this.cell(row, filter.column);
-    if (cell === null) return false;
+    if (cell === null) return filter.operator === "not_in";
 
     const { value } = filter;
     const scalar = Array.isArray(value) ? null : value;
@@ -339,6 +339,8 @@ export class FixtureQuery {
         return typeof scalar === "string" && this.like(String(cell), `%${scalar}%`);
       case "in":
         return list.some((item) => this.equal(cell, item));
+      case "not_in":
+        return !list.some((item) => this.equal(cell, item));
     }
   }
 

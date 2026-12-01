@@ -1462,6 +1462,8 @@
     "renamedExportName": "In geëxporteerde bestanden heet het {{key}}."
   },
   "dataFilters": {
+    "operatorNotIn": "niet in",
+    "invalidNumberList": "Voer getallen in, gescheiden door komma's.",
     "placeholderSubstring": "Tekenreeks",
     "placeholderValue": "Waarde",
     "placeholderCommaSeparated": "waarde1, waarde2, …",

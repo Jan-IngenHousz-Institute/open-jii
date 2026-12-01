@@ -167,6 +167,16 @@ describe("FixtureQuery, reads", () => {
       "North 1",
       "West_1",
     ]);
+    expect(plots([{ column: "plot", operator: "not_in", value: ["North 1", "West_1"] }])).toEqual([
+      "North 2",
+      "South 1",
+      "south 2",
+    ]);
+    expect(plots([{ column: "yield", operator: "not_in", value: [2, 8] }])).toEqual([
+      "North 2",
+      "South 1",
+      "West_1",
+    ]);
     expect(plots([{ column: "irrigated", operator: "equals", value: false }])).toEqual([
       "South 1",
       "south 2",

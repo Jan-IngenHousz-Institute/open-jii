@@ -29,7 +29,7 @@ export function DashboardRenderer({ dashboard, experimentId, scale = 1 }: Dashbo
   }
 
   return (
-    <DashboardFiltersProvider widgets={dashboard.widgets}>
+    <DashboardFiltersProvider widgets={dashboard.widgets} experimentId={experimentId}>
       <DashboardSharedReadsProvider experimentId={experimentId} widgets={dashboard.widgets}>
         <div
           className="w-full"

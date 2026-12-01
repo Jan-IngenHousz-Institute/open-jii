@@ -10,6 +10,7 @@ import { useTranslation } from "@repo/i18n";
 import { Trans } from "@repo/i18n/client";
 import { cn } from "@repo/ui/lib/utils";
 
+import { useNumericExclusionValidation } from "../../data-filters/use-numeric-exclusion-validation";
 import { useDashboardSkippedFiltersForTable } from "../../experiment-dashboards/dashboard-filters-context";
 import type { ChartResolution } from "./chart-resolution-notice";
 import { ChartWithReadNotice } from "./chart-with-read-notice";
@@ -40,7 +41,13 @@ export function ChartFrame({
   children,
 }: ChartFrameProps) {
   const { t } = useTranslation("experimentVisualizations");
-  const skippedFilters = useDashboardSkippedFiltersForTable(visualization.dataConfig.tableName);
+  const { tableName, filters, join } = visualization.dataConfig;
+  const skippedDashboardFilters = useDashboardSkippedFiltersForTable(tableName);
+  const { invalid } = useNumericExclusionValidation(experimentId, tableName, filters, join);
+  const skippedFilters = [
+    ...skippedDashboardFilters,
+    ...invalid.map(({ column }) => ({ label: column })),
+  ];
 
   if (isLoading) {
     return (

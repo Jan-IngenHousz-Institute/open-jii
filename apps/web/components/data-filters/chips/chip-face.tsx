@@ -13,7 +13,7 @@ import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 
 import { parentColumnName } from "../filter-column-path";
-import { operatorsForColumn } from "../filter-operators";
+import { filterOperatorLabel, operatorsForColumn } from "../filter-operators";
 import { ChipValue } from "./chip-value";
 
 interface FilterChipFaceProps {
@@ -35,7 +35,11 @@ export const FilterChipFace = forwardRef<HTMLDivElement, FilterChipFaceProps>(
   ) {
     const { t } = useTranslation("common");
     const operators = operatorsForColumn(column);
-    const opLabel = operators.find((o) => o.value === filter.operator)?.label ?? filter.operator;
+    const opLabel = filterOperatorLabel(
+      filter.operator,
+      t,
+      operators.find((o) => o.value === filter.operator)?.label,
+    );
     const isContributor = column?.type_text === WellKnownColumnTypes.CONTRIBUTOR;
     const displayColumn = parentColumnName(filter.column);
     const columnLabel = column?.renamedFrom?.name ?? displayColumn;

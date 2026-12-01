@@ -165,7 +165,7 @@ export function DashboardCanvas({ experimentId }: DashboardCanvasProps) {
   );
 
   return (
-    <DashboardFiltersProvider widgets={widgets}>
+    <DashboardFiltersProvider widgets={widgets} experimentId={experimentId}>
       <DashboardSharedReadsProvider experimentId={experimentId} widgets={widgets}>
         {/* Keep containerRef mounted so RGL's ResizeObserver attaches on first paint. */}
         <div

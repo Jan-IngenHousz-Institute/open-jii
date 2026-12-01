@@ -56,6 +56,7 @@ describe("operatorsForKind", () => {
       "less_than_or_equal",
       "between",
       "in",
+      "not_in",
     ]);
     expect(ops.find((o) => o.value === "equals")?.label).toBe("=");
   });
@@ -66,12 +67,10 @@ describe("operatorsForKind", () => {
     expect(ops.find((o) => o.value === "greater_than")?.label).toBe("after");
   });
 
-  it("returns categorical ops, including contains and in but no inequalities", () => {
+  it("offers not in beside in for categorical columns", () => {
     const ops = operatorsForKind("categorical");
     const values = ops.map((o) => o.value);
-    expect(values).toContain("contains");
-    expect(values).not.toContain("greater_than");
-    expect(values).not.toContain("between");
+    expect(values).toEqual(["equals", "not_equals", "contains", "in", "not_in"]);
   });
 
   it("falls back to unknown ops for complex kind", () => {
@@ -107,9 +106,10 @@ describe("coerceOperatorForColumn", () => {
 });
 
 describe("operatorValueShape", () => {
-  it("maps between to tuple and in to array; everything else is scalar", () => {
+  it("maps between to a tuple and the list operators to arrays", () => {
     expect(operatorValueShape("between")).toBe("tuple");
     expect(operatorValueShape("in")).toBe("array");
+    expect(operatorValueShape("not_in")).toBe("array");
     expect(operatorValueShape("equals")).toBe("scalar");
     expect(operatorValueShape("contains")).toBe("scalar");
   });
@@ -119,6 +119,7 @@ describe("defaultValueForOperator", () => {
   it("returns an empty array for collection-shaped operators", () => {
     expect(defaultValueForOperator("between")).toEqual([]);
     expect(defaultValueForOperator("in")).toEqual([]);
+    expect(defaultValueForOperator("not_in")).toEqual([]);
   });
 
   it("returns an empty string for scalar operators", () => {

@@ -7,6 +7,7 @@ import type { ExperimentVisualization } from "@repo/api/domains/experiment/visua
 
 import { useExperimentVisualizationData } from "../../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
 import type { VisualizationDataConfig } from "../../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
+import { useNumericExclusionValidation } from "../../../data-filters/use-numeric-exclusion-validation";
 import { useDashboardFiltersForTable } from "../../../experiment-dashboards/dashboard-filters-context";
 import {
   SHARED_READ_PENDING,
@@ -62,11 +63,15 @@ export function useChartData(
 
   // AND-merge dashboard filter widgets; empty outside a dashboard.
   const dashboardFilters = useDashboardFiltersForTable(dataConfig.tableName);
+  const { applied: chartFilters } = useNumericExclusionValidation(
+    experimentId,
+    dataConfig.tableName,
+    dataConfig.filters,
+    dataConfig.join,
+  );
   const providedTruncation = useProvidedReadTruncation();
   const mergedFilters =
-    dashboardFilters.length > 0
-      ? [...(dataConfig.filters ?? []), ...dashboardFilters]
-      : dataConfig.filters;
+    dashboardFilters.length > 0 ? [...(chartFilters ?? []), ...dashboardFilters] : chartFilters;
 
   // On a dashboard, charts on the same table with the same filters read once
   // through a shared plan; the plan's input becomes the query key they share.

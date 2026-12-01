@@ -21,6 +21,8 @@ import {
 
 import {
   defaultValueForOperator,
+  filterOperatorLabel,
+  isInvalidNumericExclusion,
   operatorValueShape,
   operatorsForColumn,
 } from "../filter-operators";
@@ -47,7 +49,7 @@ export function AddFilterDraftEditor({
   const form = useFormContext<ExperimentDataFilter>();
   const operator = useWatch({ control: form.control, name: "operator" });
   const value = useWatch({ control: form.control, name: "value" });
-  const canApply = form.formState.isValid;
+  const canApply = form.formState.isValid && !isInvalidNumericExclusion(operator, value, column);
 
   const handleOperatorChange = (op: string) => {
     const next = op as ExperimentDataFilterOperator;
@@ -77,7 +79,7 @@ export function AddFilterDraftEditor({
         <SelectContent>
           {operatorsForColumn(column).map((opt) => (
             <SelectItem key={opt.value} value={opt.value}>
-              {opt.label}
+              {filterOperatorLabel(opt.value, t, opt.label)}
             </SelectItem>
           ))}
         </SelectContent>

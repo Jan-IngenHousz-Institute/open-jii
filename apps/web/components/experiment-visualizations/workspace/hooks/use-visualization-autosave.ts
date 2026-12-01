@@ -10,6 +10,7 @@ import { zCreateExperimentVisualizationBody } from "@repo/api/domains/experiment
 import type { UpdateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { isDataJoinValid } from "@repo/api/transforms/joined-columns";
 
+import { useNumericExclusionValidation } from "../../../data-filters/use-numeric-exclusion-validation";
 import { useReportAutosaveStatus } from "../../../shared/autosave/autosave-status-context";
 import type { ChartFormValues } from "../../charts/chart-config";
 import { sanitizeDataConfigForSave } from "../../charts/data/aggregation";
@@ -37,11 +38,18 @@ export function useVisualizationAutosave({
   enabled = true,
 }: UseVisualizationAutosaveOptions) {
   const values = useWatch({ control: form.control }) as ChartFormValues;
+  const { tableName, filters, join } = values.dataConfig;
+  const { invalid } = useNumericExclusionValidation(
+    experimentId,
+    tableName,
+    enabled ? filters : undefined,
+    join,
+  );
   const validation = useMemo(
     () => (enabled ? validateChart(values) : undefined),
     [enabled, values],
   );
-  const valid = validation?.success === true && isDataJoinValid(values.dataConfig.join);
+  const valid = validation?.success === true && isDataJoinValid(join) && invalid.length === 0;
   const dirty = form.formState.isDirty;
   const hasErrors = Object.keys(form.formState.errors).length > 0;
   const isValid = useCallback(() => valid, [valid]);

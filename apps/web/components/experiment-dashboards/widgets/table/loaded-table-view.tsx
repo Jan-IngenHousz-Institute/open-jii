@@ -17,6 +17,7 @@ import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/exp
 import { useTranslation } from "@repo/i18n";
 import { Table, TableBody } from "@repo/ui/components/table";
 
+import { useNumericExclusionValidation } from "../../../data-filters/use-numeric-exclusion-validation";
 import {
   useDashboardFiltersForTable,
   useDashboardSkippedFiltersForTable,
@@ -58,13 +59,22 @@ export function LoadedTableView({
   const { sortColumn, sortDirection, handleSort } = useTableSort(tableMeta?.defaultSortColumn);
 
   const dashboardFilters = useDashboardFiltersForTable(tableName);
-  const skippedFilters = useDashboardSkippedFiltersForTable(tableName);
+  const skippedDashboardFilters = useDashboardSkippedFiltersForTable(tableName);
+  const { applied: tableFilters, invalid } = useNumericExclusionValidation(
+    experimentId,
+    tableName,
+    widgetFilters,
+  );
+  const skippedFilters = [
+    ...skippedDashboardFilters,
+    ...invalid.map(({ column }) => ({ label: column })),
+  ];
   const mergedFilters = useMemo(() => {
     if (dashboardFilters.length === 0) {
-      return widgetFilters;
+      return tableFilters;
     }
-    return [...(widgetFilters ?? []), ...dashboardFilters];
-  }, [widgetFilters, dashboardFilters]);
+    return [...(tableFilters ?? []), ...dashboardFilters];
+  }, [tableFilters, dashboardFilters]);
 
   // Content-hash so identical filters with a new array ref don't reset page.
   const filtersKey = JSON.stringify(mergedFilters ?? []);

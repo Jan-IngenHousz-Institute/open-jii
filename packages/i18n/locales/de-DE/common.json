@@ -1463,6 +1463,8 @@
     "renamedExportName": "In exportierten Dateien heißt es {{key}}."
   },
   "dataFilters": {
+    "operatorNotIn": "nicht in",
+    "invalidNumberList": "Gib durch Kommas getrennte Zahlen ein.",
     "placeholderSubstring": "Teilstring",
     "placeholderValue": "Wert",
     "placeholderCommaSeparated": "Wert1, Wert2, …",

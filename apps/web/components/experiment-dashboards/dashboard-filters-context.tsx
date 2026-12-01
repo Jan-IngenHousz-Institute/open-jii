@@ -1,5 +1,7 @@
 "use client";
 
+import { columnMetadataQueryOptions } from "@/hooks/experiment/useColumnMetadata/useColumnMetadata";
+import { useQueries } from "@tanstack/react-query";
 import {
   createContext,
   useCallback,
@@ -16,12 +18,13 @@ import type {
   ExperimentFilterWidget,
 } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
 import type {
+  ExperimentDataColumn,
   ExperimentDataFilter,
   ExperimentDataFilterValue,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
-import { parentColumnName } from "../data-filters/filter-column-path";
-import { classifyFilter } from "../data-filters/filter-operators";
+import { filterColumnMetadata, parentColumnName } from "../data-filters/filter-column-path";
+import { classifyFilter, hasNonNumericListValue } from "../data-filters/filter-operators";
 import type { FilterIssue } from "../data-filters/filter-operators";
 
 export interface SkippedDashboardFilter {
@@ -48,13 +51,19 @@ const EMPTY_SKIPPED: SkippedDashboardFilter[] = [];
 
 interface DashboardFiltersProviderProps {
   widgets: ExperimentDashboardWidget[];
+  experimentId?: string;
   children: ReactNode;
 }
 
-export function DashboardFiltersProvider({ widgets, children }: DashboardFiltersProviderProps) {
+export function DashboardFiltersProvider({
+  widgets,
+  experimentId,
+  children,
+}: DashboardFiltersProviderProps) {
   const [overrides, setOverrides] = useState<OverrideMap>({});
 
   const filterWidgetsById = useFilterWidgetIndex(widgets);
+  const exclusionColumns = useExclusionColumns(experimentId, filterWidgetsById);
 
   useGarbageCollectStaleOverrides(filterWidgetsById, setOverrides);
 
@@ -106,8 +115,8 @@ export function DashboardFiltersProvider({ widgets, children }: DashboardFilters
 
   // Pre-bucket so per-viz lookups are O(1).
   const { filtersByTable, skippedByTable, issuesByWidget } = useMemo(
-    () => buildFilterState(filterWidgetsById, overrides),
-    [filterWidgetsById, overrides],
+    () => buildFilterState(filterWidgetsById, overrides, exclusionColumns),
+    [filterWidgetsById, overrides, exclusionColumns],
   );
 
   const value = useMemo<DashboardFiltersContextValue>(
@@ -246,9 +255,41 @@ interface FilterState {
   issuesByWidget: Map<string, FilterIssue>;
 }
 
+function pickColumnResults(
+  results: { data?: { columns: ExperimentDataColumn[] }; isPending: boolean }[],
+) {
+  return results.map(({ data, isPending }) => ({ columns: data?.columns, isPending }));
+}
+
+function useExclusionColumns(
+  experimentId: string | undefined,
+  widgets: Map<string, ExperimentFilterWidget>,
+) {
+  const tables = useMemo(() => {
+    const names = new Set<string>();
+    if (experimentId) {
+      for (const { config } of widgets.values()) {
+        if (config.operator === "not_in" && config.tableName && config.column) {
+          names.add(config.tableName);
+        }
+      }
+    }
+    return [...names];
+  }, [experimentId, widgets]);
+  const results = useQueries({
+    queries: tables.map((tableName) => columnMetadataQueryOptions(experimentId ?? "", tableName)),
+    combine: pickColumnResults,
+  });
+  return useMemo(
+    () => new Map(tables.map((tableName, index) => [tableName, results[index]])),
+    [tables, results],
+  );
+}
+
 function buildFilterState(
   filterWidgetsById: Map<string, ExperimentFilterWidget>,
   overrides: OverrideMap,
+  exclusionColumns: ReturnType<typeof useExclusionColumns>,
 ): FilterState {
   const state: FilterState = {
     filtersByTable: new Map(),
@@ -261,7 +302,13 @@ function buildFilterState(
       continue;
     }
     const value = resolveWidgetValue(widget, overrides);
-    const result = classifyFilter({ column, operator, value });
+    const table = exclusionColumns.get(tableName);
+    // Text in a list may be a valid category. Wait for the column type before using that list.
+    if (operator === "not_in" && table?.isPending && hasNonNumericListValue(value)) {
+      continue;
+    }
+    const metadata = table?.columns && filterColumnMetadata(table.columns, column);
+    const result = classifyFilter({ column, operator, value }, metadata);
     if (result.status === "applied") {
       appendTo(state.filtersByTable, tableName, result.filter);
     } else if (result.status === "invalid") {

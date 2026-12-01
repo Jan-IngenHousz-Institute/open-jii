@@ -1,9 +1,25 @@
-import { fireEvent, render, screen } from "@/test/test-utils";
+import { fireEvent, render, screen, userEvent } from "@/test/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
 import { CommaSeparatedInput } from "./comma-separated-input";
 
 describe("CommaSeparatedInput", () => {
+  it("parses a pasted list and shows an external replacement", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <CommaSeparatedInput value={[]} onChange={onChange} kind="numeric" />,
+    );
+    const input = screen.getByRole("textbox");
+    await user.click(input);
+    await user.paste("1, 2");
+    expect(onChange).toHaveBeenLastCalledWith([1, 2]);
+    expect(input).toHaveValue("1, 2");
+
+    rerender(<CommaSeparatedInput value={[4, 5]} onChange={onChange} kind="numeric" />);
+    expect(input).toHaveValue("4, 5");
+  });
+
   it("renders an array value as a comma-separated string", () => {
     render(<CommaSeparatedInput value={["a", "b"]} onChange={vi.fn()} kind="categorical" />);
     expect(screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated")).toHaveValue(

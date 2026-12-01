@@ -233,13 +233,13 @@ describe("LoadedTableView", () => {
     expect(screen.getByRole("status")).toHaveTextContent("widget.filtersSkipped");
   });
 
-  it("shows no skipped line when the table's filters all apply", async () => {
-    mountDataAndTables({ tableName: "raw_data", rows: [{ id: "r1", value: 11 }] });
+  it("sends a dashboard not-in filter when reading its table", async () => {
+    const spy = mountDataAndTables({ tableName: "raw_data", rows: [{ id: "r1", value: 11 }] });
     const filter = createFilterWidget({
       config: {
         tableName: "raw_data",
         column: "value",
-        operator: "between",
+        operator: "not_in",
         defaultValue: [0, 20],
       },
     });
@@ -250,6 +250,31 @@ describe("LoadedTableView", () => {
       </DashboardFiltersProvider>,
     );
     await waitFor(() => expect(screen.getByText("11")).toBeInTheDocument());
+    expect(spy.calls[0]?.query.filters).toBe(
+      JSON.stringify([{ column: "value", operator: "not_in", value: [0, 20] }]),
+    );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("skips a malformed numeric exclusion saved on the table widget itself", async () => {
+    const spy = mountDataAndTables({ tableName: "raw_data", rows: [{ id: "r1", value: 11 }] });
+    server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [{ name: "value", type_name: "DOUBLE", type_text: "DOUBLE" }] },
+    });
+
+    render(
+      <LoadedTableView
+        tableName="raw_data"
+        pageSize={25}
+        experimentId="exp-1"
+        widgetFilters={[{ column: "value", operator: "not_in", value: [2, "bad"] }]}
+      />,
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent("widget.filtersSkipped");
+    expect(await screen.findByText("11")).toBeInTheDocument();
+    for (const { query } of spy.calls) {
+      expect(query).not.toHaveProperty("filters");
+    }
   });
 });
