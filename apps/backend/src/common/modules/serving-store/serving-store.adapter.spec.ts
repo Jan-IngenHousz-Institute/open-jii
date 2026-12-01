@@ -1331,6 +1331,8 @@ describe("ServingStoreAdapter against a store", () => {
         capture(3, 40 * 24, "u3", "c3"),
         // Published by a logger, which names nobody.
         capture(7, 5, null, null),
+        // Blank ids, which the hourly figures drop, name nobody either.
+        capture(8, 6, " ", ""),
       ];
       const leftOut = [
         // A clock ahead of the store's, which the hourly views leave out too.

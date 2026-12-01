@@ -208,6 +208,35 @@ describe("The platform metrics, read from the serving store", () => {
     expect(response.body.baseline).toEqual({ measurements30d: 3, activeExperiments30d: 2 });
   });
 
+  it("counts an experiment from its rows as the hourly views do, a blank id naming nobody", async () => {
+    await testApp.store.insert({
+      table: "measurements",
+      values: [{ ...measurement(plots, 5, " ", 3), client_id: "" }],
+      format: "JSONEachRow",
+    });
+    await refreshMetricsViews();
+    const path = testApp.resolveOrpcPath(contract.metrics.getScopedMetrics);
+
+    const counted: SuperTestResponse<ScopedMetricsResponse> = await testApp
+      .get(path)
+      .query({ scope: "experiment", experimentId: plots })
+      .withAuth(ada)
+      .expect(StatusCodes.OK);
+    // Ada's own experiments are this one alone, which her scope reads from the hourly views.
+    const hourly: SuperTestResponse<ScopedMetricsResponse> = await testApp
+      .get(path)
+      .query({ scope: "mine" })
+      .withAuth(ada)
+      .expect(StatusCodes.OK);
+
+    expect(counted.body.scoped).toEqual(hourly.body.scoped);
+    expect(counted.body.scoped).toMatchObject({
+      measurements30d: 3,
+      contributors30d: 2,
+      devices30d: 2,
+    });
+  });
+
   /** The measurements an experiment's overview shows its member. */
   async function figures(member: string): Promise<number | undefined> {
     const response: SuperTestResponse<ScopedMetricsResponse> = await testApp

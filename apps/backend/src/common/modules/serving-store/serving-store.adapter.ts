@@ -1011,7 +1011,7 @@ export class ServingStoreAdapter
   /**
    * One pass over the experiment's view, which holds each capture once, counting as the hourly views
    * do: a measurement whose clock is plausible, per UTC date. The window's distinct contributors and
-   * devices come on the grand total's row.
+   * devices come on the grand total's row, a blank id naming nobody, as the hourly figures drop it.
    */
   async getExperimentActivity(
     experimentId: string,
@@ -1019,11 +1019,14 @@ export class ServingStoreAdapter
   ): Promise<Result<ExperimentActivityRow>> {
     const dayMs = 24 * 60 * 60 * 1000;
     const from = new Date(Date.now() - (days - 1) * dayMs).toISOString().slice(0, 10);
-    const lastMonth = "timestamp >= now64(6) - INTERVAL 30 DAY";
+    // Blank ids are dropped from the distinct ones rather than tested on every row, which cost a
+    // third more time.
+    const namedLastMonth = (column: string) =>
+      `length(arrayFilter(id -> match(id, '[^[:space:]]'), groupUniqArrayIf(${column}, timestamp >= now64(6) - INTERVAL 30 DAY)))`;
     const result = await this.client.query(
       [
         "SELECT grouping(date) = 1 AS is_total, toString(toDate(timestamp)) AS date, count(),",
-        `  uniqExactIf(user_id, ${lastMonth}), uniqExactIf(client_id, ${lastMonth})`,
+        `  ${namedLastMonth("user_id")}, ${namedLastMonth("client_id")}`,
         `FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
         `WHERE timestamp >= ${this.time(from)} AND timestamp <= now64(6)`,
         "GROUP BY GROUPING SETS ((date), ())",
