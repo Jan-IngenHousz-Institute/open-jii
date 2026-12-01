@@ -3,9 +3,11 @@ import {
   createExperimentTable,
   createVisualization,
 } from "@/test/factories";
+import { API_URL } from "@/test/msw/mount";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { delay, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -503,10 +505,12 @@ describe("CartesianRenderer", () => {
       operator: "in",
       value: Array.from({ length: DISTINCT_VALUES_MAX_LIMIT + 1 }, (_, index) => `SN-${index}`),
     };
+    const isBucketRead = (body: unknown) => JSON.stringify(body).includes("widthBucket");
+    const isRowRead = (call: SpyCall) => readOf(call).aggregation === undefined;
     // Bucket reads and row reads come back empty; the extent read still answers its range.
     const emptyAnswer = (call: SpyCall) => {
       const aggregation = JSON.stringify(readOf(call).aggregation ?? "");
-      const isExtent = aggregation.includes("x_from") && !aggregation.includes("widthBucket");
+      const isExtent = aggregation.includes("x_from") && !isBucketRead(call.body);
       return isExtent
         ? answer(call)
         : [
@@ -515,91 +519,128 @@ describe("CartesianRenderer", () => {
             }),
           ];
     };
-    const grid: {
-      read: string;
-      tableRows: number;
-      state: string;
-      answer: { delay?: "infinite"; status?: number; body?: (call: SpyCall) => unknown };
-      says?: string;
-    }[] = [
-      {
-        read: "whole",
-        tableRows: 500,
-        state: "loading",
-        answer: { delay: "infinite" },
-        says: "errors.loadingData",
-      },
-      {
-        read: "whole",
-        tableRows: 500,
-        state: "failed",
-        answer: { status: 400 },
-        says: "errors.failedToLoadData",
-      },
-      {
-        read: "whole",
-        tableRows: 500,
-        state: "empty",
-        answer: { body: emptyAnswer },
-        says: "errors.noData",
-      },
-      { read: "whole", tableRows: 500, state: "drawing", answer: { body: answer } },
-      {
-        read: "zoomed",
-        tableRows: 80_000,
-        state: "loading",
-        answer: { delay: "infinite" },
-        says: "errors.loadingData",
-      },
-      {
-        read: "zoomed",
-        tableRows: 80_000,
-        state: "failed",
-        answer: { status: 400 },
-        says: "errors.failedToLoadData",
-      },
-      {
-        read: "zoomed",
-        tableRows: 80_000,
-        state: "empty",
-        answer: { body: emptyAnswer },
-        says: "errors.noData",
-      },
-      { read: "zoomed", tableRows: 80_000, state: "drawing", answer: { body: answer } },
-    ];
 
-    it.each(grid)(
-      "names a filter of its own its $read read leaves out while $state",
-      async ({ tableRows, answer: reply, says }) => {
-        mountTable(tableRows);
-        server.mount(contract.experiments.queryExperimentData, {
-          delay: reply.delay,
-          status: reply.status,
-          body: reply.body ?? { message: "Bad request" },
-        });
-        const viz = buildViz({
-          dataConfig: {
-            tableName: "readings",
-            dataSources: [
-              { tableName: "readings", columnName: "time", role: "x" },
-              { tableName: "readings", columnName: "load", role: "y" },
-            ],
-            filters: [tooLong],
-          },
-        });
+    function renderWithTooLong() {
+      const viz = buildViz({
+        dataConfig: {
+          tableName: "readings",
+          dataSources: [
+            { tableName: "readings", columnName: "time", role: "x" },
+            { tableName: "readings", columnName: "load", role: "y" },
+          ],
+          filters: [tooLong],
+        },
+      });
+      render(
+        <CartesianRenderer visualization={viz} experimentId="exp-1" defaultTraceType="line" />,
+      );
+    }
 
-        render(
-          <CartesianRenderer visualization={viz} experimentId="exp-1" defaultTraceType="line" />,
-        );
+    /** Holds every bucket read; any other read falls through to the next handler. */
+    function holdBucketReads() {
+      const held: unknown[] = [];
+      server.use(
+        http.post(`${API_URL}/api/v1/experiments/:id/data/query`, async ({ request }) => {
+          const body: unknown = await request.clone().json();
+          if (isBucketRead(body)) {
+            held.push(body);
+            await delay("infinite");
+          }
+        }),
+      );
+      return held;
+    }
 
-        if (says) {
-          expect(await screen.findByText(says)).toBeInTheDocument();
-        } else {
-          await waitFor(() => expect(renderedProps().data[0]?.x.length).toBeGreaterThan(0));
-        }
-        expect(screen.getByText("widget.filtersSkipped")).toBeInTheDocument();
-      },
-    );
+    const notice = () => screen.getByText("widget.filtersSkipped");
+
+    it("names a filter of its own its whole read leaves out while loading", async () => {
+      mountTable(500);
+      const held = server.mount(contract.experiments.queryExperimentData, { delay: "infinite" });
+
+      renderWithTooLong();
+
+      await waitFor(() => expect(held.calls.some(isRowRead)).toBe(true));
+      expect(screen.getByText("errors.loadingData")).toBeInTheDocument();
+      expect(notice()).toBeInTheDocument();
+    });
+
+    it("names a filter of its own its whole read leaves out once it failed", async () => {
+      mountTable(500);
+      server.mount(contract.experiments.queryExperimentData, { status: 400 });
+
+      renderWithTooLong();
+
+      expect(await screen.findByText("errors.failedToLoadData")).toBeInTheDocument();
+      expect(notice()).toBeInTheDocument();
+    });
+
+    it("names a filter of its own its whole read leaves out once it came back empty", async () => {
+      mountTable(500);
+      server.mount(contract.experiments.queryExperimentData, { body: emptyAnswer });
+
+      renderWithTooLong();
+
+      expect(await screen.findByText("errors.noData")).toBeInTheDocument();
+      expect(notice()).toBeInTheDocument();
+    });
+
+    it("names a filter of its own its whole read leaves out once it draws", async () => {
+      mountTable(500);
+
+      renderWithTooLong();
+
+      await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(1));
+      expect(notice()).toBeInTheDocument();
+    });
+
+    it("names a filter of its own its zoomed read leaves out while the first buckets load", async () => {
+      mountTable(80_000);
+      const held = holdBucketReads();
+
+      renderWithTooLong();
+
+      await waitFor(() => expect(held).toHaveLength(1));
+      expect(screen.getByText("errors.loadingData")).toBeInTheDocument();
+      expect(notice()).toBeInTheDocument();
+    });
+
+    it("names a filter of its own its zoomed read leaves out once a window's buckets failed", async () => {
+      mountTable(80_000);
+      renderWithTooLong();
+      await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(4));
+
+      const failed = server.mount(contract.experiments.queryExperimentData, { status: 400 });
+      act(() =>
+        renderedProps().onRelayout?.({
+          "xaxis.range[0]": "2026-09-25T06:00:00.000Z",
+          "xaxis.range[1]": "2026-09-25T18:00:00.000Z",
+        }),
+      );
+
+      expect(await screen.findByText("errors.failedToLoadData")).toBeInTheDocument();
+      expect(failed.calls.some((call) => isBucketRead(call.body))).toBe(true);
+      expect(notice()).toBeInTheDocument();
+    });
+
+    it("names a filter of its own its zoomed read leaves out once its buckets came back empty", async () => {
+      mountTable(80_000);
+      const reads = server.mount(contract.experiments.queryExperimentData, { body: emptyAnswer });
+
+      renderWithTooLong();
+
+      expect(await screen.findByText("errors.noData")).toBeInTheDocument();
+      expect(reads.calls.some((call) => isBucketRead(call.body))).toBe(true);
+      expect(notice()).toBeInTheDocument();
+    });
+
+    it("names a filter of its own its zoomed read leaves out once it draws", async () => {
+      mountTable(80_000);
+
+      renderWithTooLong();
+
+      await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(4));
+      expect(notice()).toBeInTheDocument();
+    });
   });
 
   describe("with no colorMode saved", () => {

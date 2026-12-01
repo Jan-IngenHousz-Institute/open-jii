@@ -271,55 +271,69 @@ describe("LoadedTableView", () => {
     operator: "in",
     value: Array.from({ length: DISTINCT_VALUES_MAX_LIMIT + 1 }, (_, index) => `SN-${index}`),
   };
-  const answers: {
-    state: string;
-    answer: { delay?: "infinite"; status?: number; rows?: Record<string, unknown>[] };
-    says?: string;
-  }[] = [
-    { state: "loading", answer: { delay: "infinite" } },
-    { state: "failed", answer: { status: 400 }, says: "widget.tableLoadFailed" },
-    { state: "empty", answer: { rows: [] } },
-    { state: "showing rows", answer: { rows: [{ id: "r1", value: 11 }] }, says: "11" },
+  const answerRows = (rows: Record<string, unknown>[]) => [
+    createExperimentDataTable({
+      name: "raw_data",
+      data: {
+        columns: [{ name: "value", type_name: "DOUBLE", type_text: "DOUBLE" }],
+        rows,
+        totalRows: rows.length,
+        truncated: false,
+      },
+    }),
   ];
+  const notice = () => screen.getByText("widget.filtersSkipped");
 
-  it.each(answers)(
-    "names a filter of its own it leaves out while $state",
-    async ({ answer, says }) => {
-      server.mount(contract.experiments.getExperimentTables, {
-        body: [createExperimentTable({ identifier: "raw_data" })],
-      });
-      const rows = answer.rows ?? [];
-      server.mount(contract.experiments.queryExperimentData, {
-        delay: answer.delay,
-        status: answer.status,
-        body: answer.status
-          ? { message: "Bad request" }
-          : [
-              createExperimentDataTable({
-                name: "raw_data",
-                data: {
-                  columns: [{ name: "value", type_name: "DOUBLE", type_text: "DOUBLE" }],
-                  rows,
-                  totalRows: rows.length,
-                  truncated: false,
-                },
-              }),
-            ],
-      });
+  function renderWithTooLong() {
+    server.mount(contract.experiments.getExperimentTables, {
+      body: [createExperimentTable({ identifier: "raw_data" })],
+    });
+    return render(
+      <LoadedTableView
+        tableName="raw_data"
+        pageSize={25}
+        experimentId="exp-1"
+        widgetFilters={[tooLong]}
+      />,
+    );
+  }
 
-      render(
-        <LoadedTableView
-          tableName="raw_data"
-          pageSize={25}
-          experimentId="exp-1"
-          widgetFilters={[tooLong]}
-        />,
-      );
+  it("names a filter of its own it leaves out while loading", async () => {
+    const held = server.mount(contract.experiments.queryExperimentData, { delay: "infinite" });
 
-      if (says) {
-        expect(await screen.findByText(says)).toBeInTheDocument();
-      }
-      expect(await screen.findByText("widget.filtersSkipped")).toBeInTheDocument();
-    },
-  );
+    const { container } = renderWithTooLong();
+
+    await waitFor(() => expect(held.called).toBe(true));
+    expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names a filter of its own it leaves out once its read failed", async () => {
+    server.mount(contract.experiments.queryExperimentData, { status: 400 });
+
+    renderWithTooLong();
+
+    expect(await screen.findByText("widget.tableLoadFailed")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names a filter of its own it leaves out once its read came back empty", async () => {
+    server.mount(contract.experiments.queryExperimentData, { body: answerRows([]) });
+
+    renderWithTooLong();
+
+    expect(await screen.findByText("dataTable.noResults")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names a filter of its own it leaves out while showing rows", async () => {
+    server.mount(contract.experiments.queryExperimentData, {
+      body: answerRows([{ id: "r1", value: 11 }]),
+    });
+
+    renderWithTooLong();
+
+    expect(await screen.findByText("11")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
 });

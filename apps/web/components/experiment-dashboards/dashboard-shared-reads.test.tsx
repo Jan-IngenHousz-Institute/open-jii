@@ -242,28 +242,26 @@ describe("dashboard shared reads", () => {
   const answers: {
     state: string;
     answer: { delay?: "infinite"; status?: number; rows?: Record<string, unknown>[] };
-    says: string;
-    testId?: string;
+    marker: { text?: string; testId?: string };
   }[] = [
-    { state: "loading", answer: { delay: "infinite" }, says: "errors.loadingData" },
-    { state: "failed", answer: { status: 400 }, says: "errors.failedToLoadData" },
-    { state: "empty", answer: { rows: [] }, says: "errors.noData" },
+    { state: "loading", answer: { delay: "infinite" }, marker: { text: "errors.loadingData" } },
+    { state: "failed", answer: { status: 400 }, marker: { text: "errors.failedToLoadData" } },
+    { state: "empty", answer: { rows: [] }, marker: { text: "errors.noData" } },
     {
       state: "drawing",
       answer: {
         rows: [{ timestamp: "2024-01-01T00:00:00Z", f0: 1, fm: 2, channel: "a", signal: 3 }],
       },
-      says: "widget.filtersSkipped",
-      testId: "chart",
+      marker: { testId: "chart" },
     },
   ];
 
   it.each(answers)(
     "names a dashboard filter its shared charts leave out while $state",
-    async ({ answer, says, testId }) => {
+    async ({ answer, marker }) => {
       mountEndpoints();
       const rows = answer.rows ?? [];
-      server.mount(contract.experiments.queryExperimentData, {
+      const reads = server.mount(contract.experiments.queryExperimentData, {
         delay: answer.delay,
         status: answer.status,
         body: answer.status
@@ -291,13 +289,18 @@ describe("dashboard shared reads", () => {
 
       render(<DashboardRenderer dashboard={dashboard} experimentId={EXPERIMENT_ID} />);
 
-      await waitFor(() => expect(screen.getAllByText(says)).toHaveLength(vizes.length), {
-        timeout: 10000,
-      });
+      const marked = () =>
+        marker.testId
+          ? screen.getAllByTestId(marker.testId)
+          : screen.getAllByText(marker.text ?? "");
+      await waitFor(
+        () => {
+          expect(reads.calls.some((call) => readOf(call).columns !== undefined)).toBe(true);
+          expect(marked()).toHaveLength(vizes.length);
+        },
+        { timeout: 10000 },
+      );
       expect(screen.getAllByText("widget.filtersSkipped")).toHaveLength(vizes.length);
-      if (testId) {
-        await waitFor(() => expect(screen.getAllByTestId(testId)).toHaveLength(vizes.length));
-      }
     },
   );
 });

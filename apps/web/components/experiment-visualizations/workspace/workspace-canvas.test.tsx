@@ -2,7 +2,7 @@ import { createExperimentDataTable } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import { useForm } from "react-hook-form";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
@@ -16,6 +16,11 @@ import {
 import { lineChartType } from "../charts/basic/line";
 import type { ChartFormValues } from "../charts/chart-config";
 import { WorkspaceCanvas } from "./workspace-canvas";
+
+// Plotly itself is beside the point here; a drawn chart is the marker.
+vi.mock("@/components/charts/cartesian-chart", () => ({
+  CartesianChart: () => <div data-testid="chart" />,
+}));
 
 function defaults(overrides: Partial<ChartFormValues> = {}): ChartFormValues {
   return {
@@ -233,31 +238,7 @@ describe("WorkspaceCanvas filters past a read's limits", () => {
     },
   );
 
-  const answers: {
-    state: string;
-    answer: { delay?: "infinite"; status?: number; rows?: Record<string, unknown>[] };
-    says: string;
-  }[] = [
-    { state: "loading", answer: { delay: "infinite" }, says: "workspace.canvas.loading" },
-    { state: "failed", answer: { status: 400 }, says: "errors.failedToLoadData" },
-    { state: "empty", answer: { rows: [] }, says: "errors.noData" },
-    { state: "drawing", answer: { rows: [{ time: 1, temp: 21 }] }, says: "widget.filtersSkipped" },
-  ];
-
-  it.each(answers)("names the filter it leaves out while $state", async ({ answer, says }) => {
-    const rows = answer.rows ?? [];
-    server.mount(contract.experiments.queryExperimentData, {
-      delay: answer.delay,
-      status: answer.status,
-      body: answer.status
-        ? { message: "Bad request" }
-        : [
-            createExperimentDataTable({
-              data: { columns: [], rows, totalRows: rows.length, truncated: false },
-            }),
-          ],
-    });
-
+  function renderWithLongList() {
     render(
       <Harness
         formDefaults={defaults({
@@ -272,9 +253,52 @@ describe("WorkspaceCanvas filters past a read's limits", () => {
         })}
       />,
     );
+  }
 
-    expect(await screen.findByText(says)).toBeInTheDocument();
-    expect(screen.getByText("widget.filtersSkipped")).toBeInTheDocument();
+  const answerRows = (rows: Record<string, unknown>[]) => [
+    createExperimentDataTable({
+      data: { columns: [], rows, totalRows: rows.length, truncated: false },
+    }),
+  ];
+  const notice = () => screen.getByText("widget.filtersSkipped");
+
+  it("names the filter it leaves out while loading", async () => {
+    const held = server.mount(contract.experiments.queryExperimentData, { delay: "infinite" });
+
+    renderWithLongList();
+
+    await waitFor(() => expect(held.called).toBe(true));
+    expect(screen.getByText("workspace.canvas.loading")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names the filter it leaves out once its read failed", async () => {
+    server.mount(contract.experiments.queryExperimentData, { status: 400 });
+
+    renderWithLongList();
+
+    expect(await screen.findByText("errors.failedToLoadData")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names the filter it leaves out once its read came back empty", async () => {
+    server.mount(contract.experiments.queryExperimentData, { body: answerRows([]) });
+
+    renderWithLongList();
+
+    expect(await screen.findByText("errors.noData")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names the filter it leaves out once it draws", async () => {
+    server.mount(contract.experiments.queryExperimentData, {
+      body: answerRows([{ time: 1, temp: 21 }]),
+    });
+
+    renderWithLongList();
+
+    expect(await screen.findByTestId("chart")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
   });
 });
 

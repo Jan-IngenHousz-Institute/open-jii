@@ -57,7 +57,6 @@ describe("ExperimentDataTable filters restored from the URL", () => {
       />,
     );
 
-    expect(await screen.findByText("widget.filtersSkipped")).toBeInTheDocument();
     expect(
       await screen.findByRole("button", { name: /dataFilters.addFilter/ }),
     ).toBeInTheDocument();
@@ -70,29 +69,13 @@ describe("ExperimentDataTable filters restored from the URL", () => {
     }
   });
 
-  const states: {
-    state: string;
-    answer: { delay?: "infinite"; status?: number; body: unknown };
-    says: string[];
-  }[] = [
-    { state: "loading", answer: { delay: "infinite", body: [] }, says: [] },
-    {
-      state: "failed",
-      answer: { status: 400, body: { message: "Bad request" } },
-      says: ["experimentDataTable.error"],
-    },
-    { state: "without data", answer: { body: [] }, says: ["experimentDataTable.noData"] },
-  ];
-
-  it.each(states)("names the filter it leaves out while $state", async ({ answer, says }) => {
+  function renderBookmarked() {
     const bookmarked = encodeURIComponent(JSON.stringify([longList, shortFilter]));
     vi.mocked(nav.useSearchParams).mockReturnValue(
       new nav.ReadonlyURLSearchParams(`f_raw_data=${bookmarked}`),
     );
     server.mount(contract.experiments.getExperiment, { body: createExperiment({ id: "exp-1" }) });
-    server.mount(contract.experiments.queryExperimentData, answer);
-
-    render(
+    return render(
       <ExperimentDataTable
         experimentId="exp-1"
         tableName="raw_data"
@@ -100,10 +83,36 @@ describe("ExperimentDataTable filters restored from the URL", () => {
         defaultSortColumn="id"
       />,
     );
+  }
 
-    expect(await screen.findByText("widget.filtersSkipped")).toBeInTheDocument();
-    for (const text of says) {
-      expect(await screen.findByText(text)).toBeInTheDocument();
-    }
+  it("names the filter it leaves out while loading", async () => {
+    const held = server.mount(contract.experiments.queryExperimentData, { delay: "infinite" });
+
+    const { container } = renderBookmarked();
+
+    await waitFor(() => expect(held.called).toBe(true));
+    expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
+    expect(screen.getByText("widget.filtersSkipped")).toBeInTheDocument();
+  });
+
+  it("names the filter it leaves out once its read failed", async () => {
+    server.mount(contract.experiments.queryExperimentData, {
+      status: 400,
+      body: { message: "Bad request" },
+    });
+
+    renderBookmarked();
+
+    expect(await screen.findByText("experimentDataTable.error")).toBeInTheDocument();
+    expect(screen.getByText("widget.filtersSkipped")).toBeInTheDocument();
+  });
+
+  it("names the filter it leaves out once its read came back without data", async () => {
+    server.mount(contract.experiments.queryExperimentData, { body: [] });
+
+    renderBookmarked();
+
+    expect(await screen.findByText("experimentDataTable.noData")).toBeInTheDocument();
+    expect(screen.getByText("widget.filtersSkipped")).toBeInTheDocument();
   });
 });
