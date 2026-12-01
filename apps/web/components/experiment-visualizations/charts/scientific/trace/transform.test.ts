@@ -109,6 +109,53 @@ describe("transformTraceRows", () => {
     expect(filtered.curves[0]?.x).toEqual(["2026-03-01T10:00:01.000Z", "2026-03-01T10:00:02.000Z"]);
   });
 
+  it.each([
+    {
+      format: "zone-less",
+      times: ["2026-03-01 10:00:01.123100", "2026-03-01 10:00:01.123900"],
+    },
+    {
+      format: "with an offset across midnight",
+      times: ["2026-02-28T23:00:01.123100-11:00", "2026-02-28T23:00:01.123900-11:00"],
+    },
+  ])("preserves fractional-second digits when timestamps are $format", ({ times }) => {
+    const { xAxisType, curves } = transformTraceRows(
+      [{ values: [3, 6], times }],
+      "values",
+      "times",
+    );
+
+    expect(xAxisType).toBe("date");
+    expect(curves[0]?.x).toEqual(["2026-03-01T10:00:01.123100Z", "2026-03-01T10:00:01.123900Z"]);
+  });
+
+  it("leaves gaps for impossible calendar dates and skips rows with no valid samples", () => {
+    const { xAxisType, curves, skippedRows } = transformTraceRows(
+      [
+        { values: [1, 2, 3], times: ["2026-02-28", "2026-02-30", "2026-03-01"] },
+        { values: [4, 5], times: ["2026-02-29T23:59:59-01:00", "2026-04-31"] },
+        { values: [6, 7], times: ["2024-02-29", "2024-03"] },
+      ],
+      "values",
+      "times",
+    );
+
+    expect(xAxisType).toBe("date");
+    expect(curves).toEqual([
+      {
+        rowIndex: 0,
+        x: ["2026-02-28T00:00:00.000Z", null, "2026-03-01T00:00:00.000Z"],
+        y: [1, null, 3],
+      },
+      {
+        rowIndex: 2,
+        x: ["2024-02-29T00:00:00.000Z", "2024-03-01T00:00:00.000Z"],
+        y: [6, 7],
+      },
+    ]);
+    expect(skippedRows).toBe(1);
+  });
+
   it("uses a date axis when separate times mix timestamps and epoch milliseconds", () => {
     const { xAxisType, curves } = transformTraceRows(
       [{ values: "[1,2]", times: '[1700000000000,"2023-11-14T22:13:20.100Z"]' }],

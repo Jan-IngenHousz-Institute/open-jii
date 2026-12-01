@@ -49,25 +49,31 @@ function readPair(sample: unknown) {
   return time !== null && value !== null ? { time, value } : null;
 }
 
-function timestampMilliseconds(time: string): number {
-  // Match the date axis for timestamps that carry no time zone.
-  if (time.length > 10 && !/(?:Z|[+-]\d{2}:?\d{2})$/.test(time)) {
-    return Date.parse(`${time.replace(" ", "T")}Z`);
-  }
-  return Date.parse(time);
+function normalizeTimestamp(time: string): string | null {
+  const calendar = time.slice(0, 10);
+  const day = new Date(calendar);
+  if (!Number.isFinite(day.getTime())) return null;
+  const isoDay = day.toISOString();
+  // Date rolls impossible days into the next month.
+  if (!isoDay.startsWith(calendar)) return null;
+  if (time.length === calendar.length) return isoDay;
+
+  const dateTime = time.replace(" ", "T");
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(dateTime);
+  const instant = new Date(hasZone ? dateTime : `${dateTime}Z`);
+  if (!Number.isFinite(instant.getTime())) return null;
+  const utc = instant.toISOString();
+  // Zone conversion changes the clock, while the fractional second stays the same.
+  const fraction = /\.\d+/.exec(time)?.[0];
+  return fraction ? `${utc.slice(0, -5)}${fraction}Z` : utc;
 }
 
 function separateTime(value: unknown): Time {
   const numeric = finiteNumber(value);
   if (numeric !== null) return numeric;
-  if (
-    typeof value === "string" &&
-    detectAxisType([value]) === "date" &&
-    Number.isFinite(timestampMilliseconds(value))
-  ) {
-    return value;
-  }
-  return null;
+  return typeof value === "string" && detectAxisType([value]) === "date"
+    ? normalizeTimestamp(value)
+    : null;
 }
 
 export function transformTraceRows(
@@ -176,13 +182,12 @@ function normalizeTraceTimes(curves: TraceCurve[], timeScale: "date" | "mixed") 
     const utcTimes: TraceCurve["utcTimes"] = timeScale === "mixed" ? [] : undefined;
     for (const [index, time] of x.entries()) {
       if (time === null || (typeof time === "number" && !isEpochTime(time))) continue;
-      const milliseconds = typeof time === "string" ? timestampMilliseconds(time) : time;
-      const utc = new Date(milliseconds).toISOString();
       if (utcTimes) {
-        utcTimes[index] = utc;
+        const milliseconds = typeof time === "string" ? Date.parse(time) : time;
+        utcTimes[index] = new Date(milliseconds).toISOString();
         x[index] = milliseconds;
-      } else {
-        x[index] = utc;
+      } else if (typeof time === "number") {
+        x[index] = new Date(time).toISOString();
       }
     }
     if (utcTimes?.length) curve.utcTimes = utcTimes;
