@@ -239,6 +239,20 @@
     "added": "Toegevoegd",
     "onlyWayIn": "Dit is je enige manier om in te loggen. Voeg eerst nog een passkey toe of koppel GitHub of ORCID."
   },
+  "connectedApps": {
+    "title": "Gekoppelde apps",
+    "empty": "Er zijn geen apps aan je account gekoppeld.",
+    "unnamed": "Naamloze app",
+    "connectedOn": "Gekoppeld op {{date}}",
+    "readPermission": "Kan lezen wat je in openJII kunt openen",
+    "writePermission": "Kan wijzigingen doorvoeren die je goedkeurt",
+    "loadError": "Je gekoppelde apps konden niet worden geladen.",
+    "disconnect": "Ontkoppelen",
+    "disconnectNamed": "{{name}} ontkoppelen",
+    "disconnectTitle": "App ontkoppelen?",
+    "disconnectConfirm": "Wil je de rechten intrekken die je aan \"{{name}}\" hebt gegeven?",
+    "disconnectError": "De app kon niet worden ontkoppeld. Probeer het opnieuw."
+  },
   "signInMethods": {
     "title": "Hoe je inlogt",
     "description": "Manieren om te bewijzen dat jij het bent wanneer je inlogt bij openJII.",

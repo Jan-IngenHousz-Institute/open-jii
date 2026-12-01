@@ -1,4 +1,5 @@
 import { apiKeyClient } from "@better-auth/api-key/client";
+import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import {
@@ -31,6 +32,7 @@ export const authClient = createAuthClient({
     }),
     apiKeyClient(),
     passkeyClient(),
+    oauthProviderClient(),
     lastLoginMethodClient(),
   ],
 });

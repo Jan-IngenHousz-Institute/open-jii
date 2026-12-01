@@ -48,6 +48,26 @@ const exampleDataTable: TicketShot = {
   },
 };
 
-export const SHOTS: readonly TicketShot[] = [exampleDataTable];
+const connectedApps: TicketShot = {
+  slug: "connected-apps",
+  route: "/platform/account/security",
+  viewport: { width: 1280, height: 1060 },
+  prepare: async (page) => {
+    const card = page.getByTestId("connected-apps-card");
+    const passkeys = card
+      .locator("xpath=preceding-sibling::*[1]")
+      .filter({ has: page.getByText("Passkeys", { exact: true }) });
+    await card.getByRole("button", { name: "Disconnect Claude Code", exact: true }).waitFor();
+    await card
+      .getByRole("button", { name: "Disconnect Example assistant (example data)", exact: true })
+      .waitFor();
+
+    const marker = new ChangeMarker(page);
+    await marker.mark(card, "New");
+    return marker.frame([passkeys, card], 16);
+  },
+};
+
+export const SHOTS: readonly TicketShot[] = [exampleDataTable, connectedApps];
 
 export const SHOTS_BY_SLUG = new Map(SHOTS.map((shot) => [shot.slug, shot]));
