@@ -1,6 +1,7 @@
 {
   "extends": "@repo/typescript-config/base.json",
   "compilerOptions": {
+    // Only Metro and Next consume this package, so it resolves imports the way bundlers do.
     "module": "Preserve",
     "moduleResolution": "Bundler",
     "target": "ES2020",

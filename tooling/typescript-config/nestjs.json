@@ -3,6 +3,7 @@
   "display": "NestJS",
   "extends": "./base.json",
   "compilerOptions": {
+    // Relative imports stay extensionless: the swc build adds .js (see apps/backend/.swcrc).
     "module": "Preserve",
     "moduleResolution": "Bundler",
     "target": "ES2023",

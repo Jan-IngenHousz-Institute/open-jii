@@ -1,4 +1,7 @@
 {
   "$schema": "https://swc.rs/schema.json",
+  // Nest CLI asks swc to add .js to relative imports for the ESM build, which swc does only
+  // when it has a baseUrl. Without it the build passes and the app dies at boot with
+  // ERR_MODULE_NOT_FOUND.
   "jsc": { "baseUrl": "./src" }
 }

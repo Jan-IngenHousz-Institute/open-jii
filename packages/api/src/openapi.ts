@@ -89,4 +89,4 @@ async function generate() {
   console.log(`OpenAPI document generated at ${outputPath}`);
 }
 
-if (require.main === module) void generate();
+if (import.meta.main) void generate();
