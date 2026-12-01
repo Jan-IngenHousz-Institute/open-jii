@@ -218,6 +218,7 @@
     "heatmapFlatZ": "Alle Zellwerte sind identisch. Das Diagramm benötigt variierende Z-Werte zwischen Zellen, um Farbe darzustellen.",
     "heatmapSparseGrid": "Kontinuierliche X- und Y-Werte ergaben ein fast leeres Gitter (die meisten Zellen ohne Beobachtungen). Nutzen Sie histogram-2d für die Dichte oder aggregieren Sie Ihre Daten zuerst in diskrete Klassen.",
     "heatmapPresenceCellLimit": "Der Modus „Daten vorhanden“ kann bis zu 1 Million Zellen anzeigen. Filtern Sie die Daten oder fassen Sie Achsenwerte in größeren Intervallen zusammen.",
+    "heatmapPresenceAxisLimit": "Der Modus „Daten vorhanden“ kann bis zu 8.192 unterschiedliche Werte pro Achse anzeigen. Filtern Sie die Daten oder fassen Sie Achsenwerte in größeren Intervallen zusammen.",
     "contourSameColumnAxes": "X und Y verwenden dieselbe Spalte. Konturen benötigen zwei verschiedene Koordinatenachsen.",
     "contourSingleAxisValue": "Konturen benötigen mindestens 2 unterschiedliche Werte auf jeder Achse, um Iso-Linien zu berechnen.",
     "contourFlatZ": "Iso-Linien benötigen variierende Z-Werte. Alle Werte sind identisch.",

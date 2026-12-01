@@ -21,7 +21,8 @@ export type HeatmapDegenerateReason =
   | "singleAxisValue"
   | "flatZ"
   | "sparseGrid"
-  | "presenceCellLimit";
+  | "presenceCellLimit"
+  | "presenceAxisLimit";
 
 export interface HeatmapTransformResult {
   series: HeatmapSeriesData[];
@@ -43,6 +44,8 @@ const DEFAULT_COLORBAR_LABELS: HeatmapColorbarLabels = {
 
 // Presence keeps a dense matrix for the colors and another for the original values.
 const MAX_PRESENCE_CELLS = 1_000_000;
+// Plotly's zero-gap fast path can use one canvas pixel per axis value.
+const MAX_PRESENCE_AXIS_VALUES = 8_192;
 
 /** Reshape rows into a Plotly heatmap or return the reason the grid cannot be drawn. */
 export function transformHeatmapData(
@@ -89,6 +92,12 @@ export function transformHeatmapData(
     return { series: [], degenerateReason: "singleAxisValue" };
   }
 
+  if (
+    mode === "presence" &&
+    Math.max(xCategories.length, yCategories.length) > MAX_PRESENCE_AXIS_VALUES
+  ) {
+    return { series: [], degenerateReason: "presenceAxisLimit" };
+  }
   const totalCells = xCategories.length * yCategories.length;
   if (mode === "presence" && totalCells > MAX_PRESENCE_CELLS) {
     return { series: [], degenerateReason: "presenceCellLimit" };

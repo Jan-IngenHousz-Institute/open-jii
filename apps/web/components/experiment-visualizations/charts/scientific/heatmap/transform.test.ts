@@ -286,6 +286,15 @@ describe("transformHeatmapData", () => {
       });
     });
 
+    it.each(["x", "y"])("rejects 70,000 values on the %s axis", (axis) => {
+      const rows = Array.from({ length: 70_000 }, (_, i) => ({ x: 0, y: 0, [axis]: i, z: 1 }));
+
+      expect(transformHeatmapData(rows, sources, presence)).toEqual({
+        series: [],
+        degenerateReason: "presenceAxisLimit",
+      });
+    });
+
     it("still rejects X and Y using the same column", () => {
       const sharedAxes = [ds("x", "x"), ds("y", "x"), ds("z", "z")];
       expect(transformHeatmapData([], sharedAxes, presence).degenerateReason).toBe(
