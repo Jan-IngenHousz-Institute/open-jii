@@ -9742,7 +9742,8 @@
                                               "less_than_or_equal",
                                               "between",
                                               "contains",
-                                              "in"
+                                              "in",
+                                              "not_in"
                                             ],
                                             "type": "string"
                                           },
@@ -9827,7 +9828,8 @@
                                         "less_than_or_equal",
                                         "between",
                                         "contains",
-                                        "in"
+                                        "in",
+                                        "not_in"
                                       ],
                                       "type": "string"
                                     },
@@ -10185,7 +10187,8 @@
                                           "less_than_or_equal",
                                           "between",
                                           "contains",
-                                          "in"
+                                          "in",
+                                          "not_in"
                                         ],
                                         "type": "string"
                                       },
@@ -10270,7 +10273,8 @@
                                     "less_than_or_equal",
                                     "between",
                                     "contains",
-                                    "in"
+                                    "in",
+                                    "not_in"
                                   ],
                                   "type": "string"
                                 },
@@ -10604,7 +10608,8 @@
                                             "less_than_or_equal",
                                             "between",
                                             "contains",
-                                            "in"
+                                            "in",
+                                            "not_in"
                                           ],
                                           "type": "string"
                                         },
@@ -10689,7 +10694,8 @@
                                       "less_than_or_equal",
                                       "between",
                                       "contains",
-                                      "in"
+                                      "in",
+                                      "not_in"
                                     ],
                                     "type": "string"
                                   },
@@ -11074,7 +11080,8 @@
                                             "less_than_or_equal",
                                             "between",
                                             "contains",
-                                            "in"
+                                            "in",
+                                            "not_in"
                                           ],
                                           "type": "string"
                                         },
@@ -11159,7 +11166,8 @@
                                       "less_than_or_equal",
                                       "between",
                                       "contains",
-                                      "in"
+                                      "in",
+                                      "not_in"
                                     ],
                                     "type": "string"
                                   },
@@ -11526,7 +11534,8 @@
                                           "less_than_or_equal",
                                           "between",
                                           "contains",
-                                          "in"
+                                          "in",
+                                          "not_in"
                                         ],
                                         "type": "string"
                                       },
@@ -11611,7 +11620,8 @@
                                     "less_than_or_equal",
                                     "between",
                                     "contains",
-                                    "in"
+                                    "in",
+                                    "not_in"
                                   ],
                                   "type": "string"
                                 },
@@ -11942,7 +11952,8 @@
                                             "less_than_or_equal",
                                             "between",
                                             "contains",
-                                            "in"
+                                            "in",
+                                            "not_in"
                                           ],
                                           "type": "string"
                                         },
@@ -12027,7 +12038,8 @@
                                       "less_than_or_equal",
                                       "between",
                                       "contains",
-                                      "in"
+                                      "in",
+                                      "not_in"
                                     ],
                                     "type": "string"
                                   },
@@ -12440,7 +12452,8 @@
                                     "less_than_or_equal",
                                     "between",
                                     "contains",
-                                    "in"
+                                    "in",
+                                    "not_in"
                                   ],
                                   "type": "string"
                                 },
@@ -12847,7 +12860,8 @@
                                 "less_than_or_equal",
                                 "between",
                                 "contains",
-                                "in"
+                                "in",
+                                "not_in"
                               ],
                               "type": "string"
                             },
@@ -13232,7 +13246,8 @@
                                   "less_than_or_equal",
                                   "between",
                                   "contains",
-                                  "in"
+                                  "in",
+                                  "not_in"
                                 ],
                                 "type": "string"
                               },
@@ -13666,7 +13681,8 @@
                                   "less_than_or_equal",
                                   "between",
                                   "contains",
-                                  "in"
+                                  "in",
+                                  "not_in"
                                 ],
                                 "type": "string"
                               },
@@ -14082,7 +14098,8 @@
                                 "less_than_or_equal",
                                 "between",
                                 "contains",
-                                "in"
+                                "in",
+                                "not_in"
                               ],
                               "type": "string"
                             },
@@ -14467,7 +14484,8 @@
                                   "less_than_or_equal",
                                   "between",
                                   "contains",
-                                  "in"
+                                  "in",
+                                  "not_in"
                                 ],
                                 "type": "string"
                               },

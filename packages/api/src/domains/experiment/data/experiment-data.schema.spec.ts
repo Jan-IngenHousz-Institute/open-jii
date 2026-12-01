@@ -70,6 +70,7 @@ describe("Data filter primitives & distinct values", () => {
         "between",
         "contains",
         "in",
+        "not_in",
       ]) {
         expect(zExperimentDataFilterOperator.parse(op)).toBe(op);
       }
@@ -107,13 +108,16 @@ describe("Data filter primitives & distinct values", () => {
       ).toBe(false);
     });
 
-    it("'in' requires an array; accepts an array", () => {
-      expect(zExperimentDataFilter.safeParse({ ...base, operator: "in", value: "x" }).success).toBe(
-        false,
-      );
-      expect(
-        zExperimentDataFilter.safeParse({ ...base, operator: "in", value: ["a", "b"] }).success,
-      ).toBe(true);
+    it.each(["in", "not_in"])("'%s' requires a non-empty array", (operator) => {
+      for (const value of ["x", [], [null]]) {
+        expect(zExperimentDataFilter.safeParse({ ...base, operator, value }).success).toBe(false);
+      }
+      for (const value of [
+        ["a", "b"],
+        [1, 2],
+      ]) {
+        expect(zExperimentDataFilter.safeParse({ ...base, operator, value }).success).toBe(true);
+      }
     });
 
     it("'between' requires a same-typed 2-tuple", () => {

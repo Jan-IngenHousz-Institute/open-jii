@@ -169,6 +169,7 @@ export const zExperimentDataFilterOperator = z.enum([
   "between",
   "contains",
   "in",
+  "not_in",
 ]);
 
 export const zExperimentRelativeTimeWindow = z.discriminatedUnion("unit", [
@@ -211,9 +212,9 @@ export const zExperimentDataFilter = z
       }
       return;
     }
-    if (operator === "in") {
+    if (operator === "in" || operator === "not_in") {
       if (!isArray) {
-        issue("'in' operator requires a non-empty array of values");
+        issue(`'${operator}' operator requires a non-empty array of values`);
       }
       return;
     }
