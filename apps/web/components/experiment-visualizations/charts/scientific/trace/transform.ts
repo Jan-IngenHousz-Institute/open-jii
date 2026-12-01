@@ -47,13 +47,21 @@ function readPair(sample: unknown) {
   return time !== null && value !== null ? { time, value } : null;
 }
 
+function timestampMilliseconds(time: string): number {
+  // Match the date axis for timestamps that carry no time zone.
+  if (time.length > 10 && !/(?:Z|[+-]\d{2}:?\d{2})$/.test(time)) {
+    return Date.parse(`${time.replace(" ", "T")}Z`);
+  }
+  return Date.parse(time);
+}
+
 function separateTime(value: unknown): Time {
   const numeric = finiteNumber(value);
   if (numeric !== null) return numeric;
   if (
     typeof value === "string" &&
     detectAxisType([value]) === "date" &&
-    Number.isFinite(Date.parse(value))
+    Number.isFinite(timestampMilliseconds(value))
   ) {
     return value;
   }
@@ -126,14 +134,7 @@ export function transformTraceRows(
   const hasPairedValues =
     embedded.drawableRows > 0 && embedded.drawableRows >= numeric.drawableRows;
   const { curves, drawableRows } = hasPairedValues ? embedded : numeric;
-  const xAxisType = traceAxisType(curves, hasPairedValues || Boolean(timesColumn));
-  if (xAxisType === "date") {
-    for (const curve of curves) {
-      curve.x = curve.x.map((time) =>
-        typeof time === "number" && isEpochTime(time) ? new Date(time).toISOString() : time,
-      );
-    }
-  }
+  const xAxisType = hasPairedValues || timesColumn ? normalizeTraceTimes(curves) : "linear";
   return {
     curves,
     hasPairedValues,
@@ -147,14 +148,19 @@ function isEpochTime(time: number): boolean {
   return time >= FIRST_EPOCH_TIME && time <= LAST_PLOTLY_DATE;
 }
 
-function traceAxisType(curves: TraceCurve[], usesTimes: boolean): "date" | "linear" {
-  if (!usesTimes || curves.length === 0) return "linear";
-  let allNumbersLookAbsolute = true;
-  for (const curve of curves) {
-    for (const time of curve.x) {
-      if (typeof time === "string") return "date";
-      if (time !== null && !isEpochTime(time)) allNumbersLookAbsolute = false;
+function normalizeTraceTimes(curves: TraceCurve[]): "date" | "linear" {
+  const isDateAxis =
+    curves.length > 0 &&
+    curves.every(({ x }) => x.every((time) => typeof time !== "number" || isEpochTime(time)));
+
+  for (const { x } of curves) {
+    for (const [index, time] of x.entries()) {
+      if (isDateAxis && typeof time === "number") {
+        x[index] = new Date(time).toISOString();
+      } else if (!isDateAxis && typeof time === "string") {
+        x[index] = timestampMilliseconds(time);
+      }
     }
   }
-  return allNumbersLookAbsolute ? "date" : "linear";
+  return isDateAxis ? "date" : "linear";
 }

@@ -136,6 +136,8 @@ pairs values and times by position up to the end of the shorter array. When
 **Values** contains objects with numeric `t` and `v` fields, the chart uses
 those embedded times. Timestamp arrays and epoch milliseconds show as dates.
 Elapsed times stay numeric, with the axis labeled **t** for embedded times.
+If the plotted samples mix elapsed times with timestamps, Trace uses a numeric
+axis and converts the timestamps to milliseconds since the Unix epoch.
 
 Missing or invalid samples leave gaps. An isolated sample shows as a point.
 If the column mixes numeric arrays with time and value pairs, Trace uses the

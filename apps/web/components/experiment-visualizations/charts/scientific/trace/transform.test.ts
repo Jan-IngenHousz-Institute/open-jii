@@ -70,6 +70,38 @@ describe("transformTraceRows", () => {
     expect(curves[0]?.x).toEqual(["2026-03-01T10:00:00Z", "2026-03-01T10:00:01Z"]);
   });
 
+  it.each([false, true])(
+    "keeps elapsed times numeric alongside timestamps (reverse rows: %s)",
+    (reverse) => {
+      const start = Date.UTC(2026, 2, 1, 10);
+      const readings = [
+        { values: "[1,2]", times: "[0,20]", expected: [0, 20] },
+        {
+          values: "[3,6,9]",
+          times: '["2026-03-01T10:00:00Z","2026-03-01T11:00:01+01:00","2026-03-01 10:00:02"]',
+          expected: [start, start + 1000, start + 2000],
+        },
+      ];
+      if (reverse) readings.reverse();
+
+      const { xAxisType, curves } = transformTraceRows(readings, "values", "times");
+
+      expect(xAxisType).toBe("linear");
+      expect(curves.map((curve) => curve.x)).toEqual(readings.map((row) => row.expected));
+    },
+  );
+
+  it("uses a date axis when separate times mix timestamps and epoch milliseconds", () => {
+    const { xAxisType, curves } = transformTraceRows(
+      [{ values: "[1,2]", times: '[1700000000000,"2023-11-14T22:13:20.100Z"]' }],
+      "values",
+      "times",
+    );
+
+    expect(xAxisType).toBe("date");
+    expect(curves[0]?.x).toEqual(["2023-11-14T22:13:20.000Z", "2023-11-14T22:13:20.100Z"]);
+  });
+
   it("plots embedded epoch milliseconds on a date axis for both wire formats", () => {
     const rows = [
       { trace: '[{"t":946684800000,"v":0.95},{"t":946684800250,"v":1.1}]', times: "[9,10]" },
