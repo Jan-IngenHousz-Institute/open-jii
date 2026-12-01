@@ -65,7 +65,7 @@ describe("MetricsDataSourceService", () => {
     it("reads from the store once the flag is on for the user, whatever the platform's says", async () => {
       vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
       vi.spyOn(analyticsPort, "isEnvironmentFeatureFlagEnabled").mockResolvedValue(false);
-      const flag = vi.spyOn(analyticsPort, "isFeatureFlagEnabledIfKnown").mockResolvedValue(true);
+      const flag = vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(true);
 
       const source = await service.sourceForUser(user);
 
@@ -76,21 +76,14 @@ describe("MetricsDataSourceService", () => {
     it("reads from the warehouse while the flag is off for the user", async () => {
       vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
       vi.spyOn(analyticsPort, "isEnvironmentFeatureFlagEnabled").mockResolvedValue(true);
-      vi.spyOn(analyticsPort, "isFeatureFlagEnabledIfKnown").mockResolvedValue(false);
+      vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(false);
 
       expect(await service.sourceForUser(user)).toBe("warehouse");
     });
 
-    it("cannot say where the pages read while the flag cannot be evaluated", async () => {
-      vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
-      vi.spyOn(analyticsPort, "isFeatureFlagEnabledIfKnown").mockResolvedValue(null);
-
-      expect(await service.sourceForUser(user)).toBeNull();
-    });
-
     it("reads from the warehouse without a store, whatever the flag says", async () => {
       vi.spyOn(servingStore, "isConfigured").mockReturnValue(false);
-      const flag = vi.spyOn(analyticsPort, "isFeatureFlagEnabledIfKnown").mockResolvedValue(true);
+      const flag = vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(true);
 
       expect(await service.sourceForUser(user)).toBe("warehouse");
       expect(flag).not.toHaveBeenCalled();

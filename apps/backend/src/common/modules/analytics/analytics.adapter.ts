@@ -45,7 +45,15 @@ export class AnalyticsAdapter implements AnalyticsPort {
    * @returns Whether the flag is enabled
    */
   async isFeatureFlagEnabled(flagKey: FeatureFlagKey, user: FlagUser): Promise<boolean> {
-    const { distinctId, personProperties } = await this.flagSubject(user);
+    // The same person the web server checks. The browser identifies users by id once they accept
+    // cookies and evaluates cookieless before that, so only 0% and 100% rollouts and organization
+    // conditions always agree between the browser and the servers.
+    const distinctId = user.email || user.id;
+
+    // Unconfigured, FlagsService answers every flag with its default, so the lookup would be wasted.
+    const organizationIds = this.flagsService.isInitialized()
+      ? await this.memberOrganizationIds(user.id)
+      : [];
 
     this.logger.debug({
       msg: "Checking feature flag",
@@ -53,19 +61,11 @@ export class AnalyticsAdapter implements AnalyticsPort {
       flagKey,
       distinctId,
     });
-    return this.flagsService.isFeatureFlagEnabled(flagKey, distinctId, personProperties);
-  }
-
-  /**
-   * As `isFeatureFlagEnabled`, except that a lapsed answer stands while it refreshes, and null
-   * stands for a flag PostHog could not evaluate with no answer held, rather than its default.
-   */
-  async isFeatureFlagEnabledIfKnown(
-    flagKey: FeatureFlagKey,
-    user: FlagUser,
-  ): Promise<boolean | null> {
-    const { distinctId, personProperties } = await this.flagSubject(user);
-    return this.flagsService.isFeatureFlagEnabledIfKnown(flagKey, distinctId, personProperties);
+    return this.flagsService.isFeatureFlagEnabled(
+      flagKey,
+      distinctId,
+      flagPersonProperties({ email: user.email, organizationIds }),
+    );
   }
 
   /**
@@ -89,25 +89,6 @@ export class AnalyticsAdapter implements AnalyticsPort {
    */
   reportError(error: unknown, properties: Record<string, unknown>): void {
     this.errorReporter.report(error, properties);
-  }
-
-  private async flagSubject(
-    user: FlagUser,
-  ): Promise<{ distinctId: string; personProperties: Record<string, string> }> {
-    // The same person the web server checks. The browser identifies users by id once they accept
-    // cookies and evaluates cookieless before that, so only 0% and 100% rollouts and organization
-    // conditions always agree between the browser and the servers.
-    const distinctId = user.email || user.id;
-
-    // Unconfigured, FlagsService answers every flag with its default, so the lookup would be wasted.
-    const organizationIds = this.flagsService.isInitialized()
-      ? await this.memberOrganizationIds(user.id)
-      : [];
-
-    return {
-      distinctId,
-      personProperties: flagPersonProperties({ email: user.email, organizationIds }),
-    };
   }
 
   /**

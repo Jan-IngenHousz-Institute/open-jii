@@ -9,10 +9,6 @@ export class MockAnalyticsAdapter {
     return Promise.resolve(this.flags.get(flagKey) ?? FEATURE_FLAG_DEFAULTS[flagKey]);
   }
 
-  isFeatureFlagEnabledIfKnown(flagKey: FeatureFlagKey, _user: FlagUser): Promise<boolean | null> {
-    return Promise.resolve(this.flags.get(flagKey) ?? FEATURE_FLAG_DEFAULTS[flagKey]);
-  }
-
   isEnvironmentFeatureFlagEnabled(flagKey: FeatureFlagKey): Promise<boolean> {
     return Promise.resolve(this.flags.get(flagKey) ?? FEATURE_FLAG_DEFAULTS[flagKey]);
   }

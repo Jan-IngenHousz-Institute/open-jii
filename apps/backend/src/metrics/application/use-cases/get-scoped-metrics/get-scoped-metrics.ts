@@ -114,19 +114,8 @@ export class GetScopedMetricsUseCase {
       if (pagesSource === "store") {
         return success(await this.experimentMetricsFromStore(experimentId));
       }
-      if (pagesSource === null) {
-        // Whether the pages read the store is unknown, so the reply does not say these are not live.
-        return success(await this.hourlyMetrics(scope, scopeIds.value));
-      }
     }
 
-    return success({ ...(await this.hourlyMetrics(scope, scopeIds.value)), live: false });
-  }
-
-  private async hourlyMetrics(
-    scope: MetricsScope,
-    scopeIds: string[],
-  ): Promise<ScopedMetricsResponse> {
     const source = await this.dataSource.sourceFor();
     const inputs = await this.cachePort.tryCache(scopedInputsCacheKey(source), () =>
       this.loadInputs(source),
@@ -135,10 +124,10 @@ export class GetScopedMetricsUseCase {
     if (inputs === null) {
       // A lagging or absent source degrades to empty slots. Nothing is
       // cached, so the next request retries instead of pinning the outage.
-      return { scope, scoped: null, baseline: null, computedAt: null };
+      return success({ scope, scoped: null, baseline: null, computedAt: null, live: false });
     }
 
-    return this.aggregate(scope, new Set(scopeIds), inputs);
+    return success({ ...this.aggregate(scope, new Set(scopeIds.value), inputs), live: false });
   }
 
   /** Refused before any cached figure is touched, so a revoked caller reads nothing. */

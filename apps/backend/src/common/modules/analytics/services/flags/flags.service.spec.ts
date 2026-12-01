@@ -23,22 +23,6 @@ describe("FlagsService", () => {
   let mockGetPostHogServerClient: MockInstance;
   let mockShutdownPostHog: MockInstance;
 
-  const clients: PostHog[] = [];
-
-  /** posthog-node as the backend runs it, with every request it makes answered by `answer`. */
-  function postHog(answer: (path: string) => Promise<Response>): PostHog {
-    const client = new PostHog("phc_test", {
-      host: "https://posthog.test",
-      fetch: (url) => answer(new URL(url).pathname),
-      flushAt: 1,
-      fetchRetryCount: 0,
-      featureFlagsRequestMaxRetries: 0,
-    });
-    clients.push(client);
-    mockGetPostHogServerClient.mockReturnValue(client);
-    return client;
-  }
-
   beforeAll(async () => {
     await testApp.setup();
   });
@@ -64,9 +48,8 @@ describe("FlagsService", () => {
     );
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     testApp.afterEach();
-    await Promise.all(clients.splice(0).map((client) => client.shutdown(100)));
   });
 
   afterAll(async () => {
@@ -494,10 +477,30 @@ describe("FlagsService", () => {
     });
 
     describe("on posthog-node's own client", () => {
+      const clients: PostHog[] = [];
+
+      /** posthog-node as the backend runs it, with every request it makes answered by `answer`. */
+      function postHog(answer: (path: string) => Promise<Response>): PostHog {
+        const client = new PostHog("phc_test", {
+          host: "https://posthog.test",
+          fetch: (url) => answer(new URL(url).pathname),
+          flushAt: 1,
+          fetchRetryCount: 0,
+          featureFlagsRequestMaxRetries: 0,
+        });
+        clients.push(client);
+        mockGetPostHogServerClient.mockReturnValue(client);
+        return client;
+      }
+
       function storeReadsOn(): Response {
         const key = FEATURE_FLAGS.STORE_EXPERIMENT_READS;
         return Response.json({ flags: { [key]: { key, enabled: true, variant: null } } });
       }
+
+      afterEach(async () => {
+        await Promise.all(clients.splice(0).map((client) => client.shutdown(100)));
+      });
 
       it("pauses every uncached flag once a flag request fails", async () => {
         const paths: string[] = [];
@@ -614,117 +617,6 @@ describe("FlagsService", () => {
       // The failure pauses evaluations and answers the default, but this key keeps its own.
       await expect(read()).resolves.toBe(true);
       expect(FEATURE_FLAG_DEFAULTS[flagKey]).toBe(false);
-    });
-  });
-
-  describe("isFeatureFlagEnabledIfKnown", () => {
-    const flagKey = FEATURE_FLAGS.STORE_EXPERIMENT_READS;
-    const read = () => service.isFeatureFlagEnabledIfKnown(flagKey, "reader");
-
-    /** PostHog's answers in turn, then a timeout for every request after them. */
-    function answering(...answers: boolean[]) {
-      const isFeatureEnabled = vi.fn().mockRejectedValue(new Error("timeout"));
-      for (const answer of answers) {
-        isFeatureEnabled.mockResolvedValueOnce(answer);
-      }
-      mockGetPostHogServerClient.mockReturnValue({
-        isFeatureEnabled,
-        on: vi.fn(() => () => undefined),
-        shutdown: vi.fn().mockResolvedValue(undefined),
-      });
-    }
-
-    beforeEach(async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.spyOn(configService, "isConfigured").mockReturnValue(true);
-      vi.spyOn(configService, "posthogKey", "get").mockReturnValue("test-key");
-      await service.onModuleInit();
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it("keeps the held answer once it lapses while PostHog fails", async () => {
-      answering(true);
-
-      await read();
-      vi.setSystemTime(Date.now() + 60_001);
-
-      await expect(read()).resolves.toBe(true);
-      await expect(read()).resolves.toBe(true);
-    });
-
-    it("answers null, not the default, while PostHog fails and no answer is held", async () => {
-      answering();
-
-      await expect(read()).resolves.toBeNull();
-      // The failure pauses evaluations, which answer the default without asking.
-      await expect(read()).resolves.toBeNull();
-      await expect(service.isFeatureFlagEnabled(flagKey, "reader")).resolves.toBe(
-        FEATURE_FLAG_DEFAULTS[flagKey],
-      );
-    });
-
-    it("answers off for a flag PostHog says is off", async () => {
-      answering(false);
-
-      await expect(read()).resolves.toBe(false);
-    });
-
-    describe("on posthog-node's own client", () => {
-      const on = { flags: { [flagKey]: { key: flagKey, enabled: true, variant: null } } };
-      const off = { flags: { [flagKey]: { key: flagKey, enabled: false, variant: null } } };
-      // Answered with a 200, which posthog-node only logs, raising no error.
-      const notEvaluated = { flags: {}, errorsWhileComputingFlags: true };
-      const quotaLimited = { flags: {}, quotaLimited: ["feature_flags"] };
-
-      /** Each flags request answered with the next body, the last one from then on. */
-      function flagsAnswering(...bodies: object[]) {
-        let asked = 0;
-        postHog(() => Promise.resolve(Response.json(bodies[Math.min(asked++, bodies.length - 1)])));
-        return () => asked;
-      }
-
-      it("answers unknown, not off, on a task that holds nothing when PostHog could not evaluate the flag", async () => {
-        flagsAnswering(notEvaluated);
-
-        await expect(read()).resolves.toBeNull();
-      });
-
-      it("answers unknown, not off, while PostHog's flag quota is spent", async () => {
-        flagsAnswering(quotaLimited);
-
-        await expect(read()).resolves.toBeNull();
-      });
-
-      it("never turns a held on into off when the refresh could not evaluate the flag", async () => {
-        const asked = flagsAnswering(on, notEvaluated);
-        await read();
-        vi.setSystemTime(Date.now() + 60_001);
-
-        const whileRefreshing = await read();
-        await vi.waitFor(() => expect(asked()).toBe(2));
-        // Joins the refresh, so the next read sees what it stored.
-        await service.isFeatureFlagEnabled(flagKey, "reader");
-        const afterRefresh = await read();
-
-        expect([whileRefreshing, afterRefresh]).toEqual([true, null]);
-      });
-
-      it("answers off for a flag PostHog evaluated as off", async () => {
-        flagsAnswering(off);
-
-        await expect(read()).resolves.toBe(false);
-      });
-
-      it("asks PostHog again for an off that has lapsed, rather than serving it once more", async () => {
-        flagsAnswering(off, on);
-        await read();
-        vi.setSystemTime(Date.now() + 60_001);
-
-        await expect(read()).resolves.toBe(true);
-      });
     });
   });
 
