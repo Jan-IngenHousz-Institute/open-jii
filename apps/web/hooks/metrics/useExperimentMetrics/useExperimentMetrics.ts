@@ -8,8 +8,9 @@ import type { ScopedMetricsResponse } from "@repo/api/domains/metrics/metrics.sc
 
 const REFRESH_MS = 60_000;
 
-function liveCountReadAt(reply: ScopedMetricsResponse): number | null {
-  return reply.live === true && reply.computedAt !== null ? Date.parse(reply.computedAt) : null;
+// The store's own microseconds, compared as text: parsed to a Date they would round to a tie.
+function liveCountReadAt(reply: ScopedMetricsResponse): string | null {
+  return reply.live === true ? reply.computedAt : null;
 }
 
 /**

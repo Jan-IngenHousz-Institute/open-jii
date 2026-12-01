@@ -186,12 +186,12 @@ describe("useExperimentMetrics", () => {
     it("keeps the count that read the store later when another task's earlier one answers after it, and shows a later lower one", async () => {
       const replies = [
         // Task A read at 12:00:01, task B at 12:00:02 after a measurement arrived.
-        counted(10, "2026-08-30T12:00:01.000Z"),
-        counted(11, "2026-08-30T12:00:02.000Z"),
-        counted(10, "2026-08-30T12:00:01.000Z"),
+        counted(10, "2026-08-30T12:00:01.000000Z"),
+        counted(11, "2026-08-30T12:00:02.000000Z"),
+        counted(10, "2026-08-30T12:00:01.000000Z"),
         { ...counted(0, null), scoped: null },
         // Read after a delete.
-        counted(9, "2026-08-30T12:03:00.000Z"),
+        counted(9, "2026-08-30T12:03:00.000000Z"),
       ];
       server.mount(contract.metrics.getScopedMetrics, { body: () => replies.shift() });
       const { result } = openOverview();
@@ -208,11 +208,52 @@ describe("useExperimentMetrics", () => {
       expect(afterEachPoll).toEqual([11, 11, 11, 9]);
     });
 
+    it("keeps a count the store read microseconds later, though both fall in one millisecond", async () => {
+      const replies = [
+        counted(11, "2026-08-30T12:00:01.000400Z"),
+        counted(10, "2026-08-30T12:00:01.000300Z"),
+      ];
+      server.mount(contract.metrics.getScopedMetrics, { body: () => replies.shift() });
+      const { result } = openOverview();
+      await waitFor(() => expect(result.current.data?.scoped?.measurements30d).toBe(11));
+
+      await wait(60_000);
+      await waitFor(() => expect(result.current.isFetching).toBe(false));
+
+      expect(result.current.data?.scoped?.measurements30d).toBe(11);
+    });
+
+    it("keeps a live count and asks on while the flags cannot be evaluated, then shows the next count", async () => {
+      // Hourly figures whose reply cannot say whether the experiment is counted live.
+      const fallback = { ...scoped, scoped: { ...scoped.scoped, measurements30d: 8 } };
+      const replies = [
+        counted(11, "2026-08-30T12:00:02.000000Z"),
+        fallback,
+        counted(12, "2026-08-30T12:02:05.000000Z"),
+      ];
+      const metrics = server.mount(contract.metrics.getScopedMetrics, {
+        body: () => replies.shift(),
+      });
+      const { result } = openOverview();
+      const shown = () => result.current.data?.scoped?.measurements30d;
+      await waitFor(() => expect(shown()).toBe(11));
+
+      const afterEachPoll: (number | undefined)[] = [];
+      for (let poll = 0; poll < 2; poll++) {
+        await wait(60_000);
+        await waitFor(() => expect(result.current.isFetching).toBe(false));
+        afterEachPoll.push(shown());
+      }
+
+      expect(afterEachPoll).toEqual([11, 12]);
+      expect(metrics.callCount).toBe(3);
+    });
+
     it("keeps a live count and asks on when an older backend answers without saying whether its figures are live", async () => {
       const replies = [
-        counted(11, "2026-08-30T12:00:02.000Z"),
+        counted(11, "2026-08-30T12:00:02.000000Z"),
         scoped,
-        counted(12, "2026-08-30T12:02:05.000Z"),
+        counted(12, "2026-08-30T12:02:05.000000Z"),
       ];
       const metrics = server.mount(contract.metrics.getScopedMetrics, {
         body: () => replies.shift(),
