@@ -159,7 +159,8 @@ function planSharedReads(
 
   for (const id of visualizationIds) {
     const visualization = byId.get(id);
-    if (!visualization) {
+    // Trace arrays can use up the read's byte limit before scalar charts get their rows.
+    if (!visualization || visualization.chartType === "trace") {
       continue;
     }
     // A chart drawn from buckets reads its own, so its columns stay out of the group's read.
