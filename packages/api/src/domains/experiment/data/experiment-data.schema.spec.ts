@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DISTINCT_VALUES_MAX_LIMIT,
+  MAX_READ_FILTERS,
   isBivariateAggregate,
   isWindowOnlyAggregation,
   zExperimentAggregationFunction,
@@ -12,6 +13,7 @@ import {
   zExperimentDataFilterValue,
   zExperimentDataQuery,
   zExperimentDataReadBody,
+  zExperimentDataReadFilter,
   zExperimentDataJoin,
   zExperimentDataResponse,
   zExperimentDataTable,
@@ -664,6 +666,46 @@ describe("a read by POST", () => {
     ).toBe(false);
     expect(zExperimentDataReadBody.safeParse({ tableName: "raw_data", page: "2" }).success).toBe(
       false,
+    );
+  });
+});
+
+describe("read filter bounds", () => {
+  const listOf = (length: number) => ({
+    column: "device",
+    operator: "in",
+    value: Array.from({ length }, (_, index) => `d${index}`),
+  });
+  const filtersOf = (length: number) =>
+    Array.from({ length }, () => ({ column: "plot", operator: "equals", value: "A1" }));
+
+  // Each read is tried by POST body and by GET query, which share the bound.
+  const readsAccept = (filters: unknown[]) => {
+    const byBody = zExperimentDataReadBody.safeParse({ tableName: "raw_data", filters }).success;
+    const byQuery = zExperimentDataQuery.safeParse({
+      tableName: "raw_data",
+      filters: JSON.stringify(filters),
+    }).success;
+    expect(byQuery).toBe(byBody);
+    return byBody;
+  };
+
+  it("takes an in list of one page of distinct values, and no more", () => {
+    expect(readsAccept([listOf(DISTINCT_VALUES_MAX_LIMIT)])).toBe(true);
+    expect(readsAccept([listOf(DISTINCT_VALUES_MAX_LIMIT + 1)])).toBe(false);
+    expect(zExperimentDataReadFilter.safeParse(listOf(DISTINCT_VALUES_MAX_LIMIT + 1)).success).toBe(
+      false,
+    );
+  });
+
+  it(`takes ${MAX_READ_FILTERS} filters, and no more`, () => {
+    expect(readsAccept(filtersOf(MAX_READ_FILTERS))).toBe(true);
+    expect(readsAccept(filtersOf(MAX_READ_FILTERS + 1))).toBe(false);
+  });
+
+  it("still takes a longer list in a saved chart's filter, so the chart loads", () => {
+    expect(zExperimentDataFilter.safeParse(listOf(DISTINCT_VALUES_MAX_LIMIT + 1)).success).toBe(
+      true,
     );
   });
 });

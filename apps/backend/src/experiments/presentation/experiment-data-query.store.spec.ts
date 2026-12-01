@@ -309,6 +309,26 @@ describe("A read by POST", () => {
         },
       },
     },
+    {
+      name: "an in list of more than 1,000 values",
+      read: {
+        tableName: MACRO,
+        filters: [
+          { column: "phi2", operator: "in", value: Array.from({ length: 1001 }, (_, i) => i) },
+        ],
+      },
+    },
+    {
+      name: "more than 100 filters",
+      read: {
+        tableName: MACRO,
+        filters: Array.from({ length: 101 }, () => ({
+          column: "phi2",
+          operator: "greater_than",
+          value: 0,
+        })),
+      },
+    },
   ])("rejects $name, as the GET does", async ({ read }) => {
     const query = Object.fromEntries(
       Object.entries(read).map(([field, value]) => [

@@ -131,6 +131,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   private whereConditions: string[] = [];
   private scope: string[] = [];
   private filterColumns: string[] = [];
+  // Each literal of an in list asks whether the list holds text, so it is found once per list.
+  private readonly listsHoldingText = new WeakMap<(string | number)[], boolean>();
   private deviceSerials: [string, string | null][] = [];
   private flaggedRowIds?: string[];
   private sheets: (StoreMetadataSheet & {
@@ -448,10 +450,20 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     const field = this.flattenedFields().get(column);
     const type = this.variantCastType(field?.field.type ?? "");
     const isNumberField = type === "BIGINT" || VariantSchema.decimalOf(type) !== null;
-    const isText = (Array.isArray(value) ? value : [value]).some(
-      (item) => typeof item === "string",
-    );
-    return isNumberField && isText;
+    return isNumberField && this.holdsText(value);
+  }
+
+  private holdsText(value: FilterValue): boolean {
+    if (!Array.isArray(value)) {
+      return typeof value === "string";
+    }
+    const known = this.listsHoldingText.get(value);
+    if (known !== undefined) {
+      return known;
+    }
+    const holdsText = value.some((item) => typeof item === "string");
+    this.listsHoldingText.set(value, holdsText);
+    return holdsText;
   }
 
   /** The store reads text as a number column's value only as plain digits, with a fraction where

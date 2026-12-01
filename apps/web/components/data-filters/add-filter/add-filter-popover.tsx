@@ -9,7 +9,7 @@ import type {
   ExperimentDataFilter,
   ExperimentDataFilterOperator,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import { zExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { zExperimentDataReadFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ColumnKind } from "@repo/api/transforms/column-type-utils";
 import { getColumnKind } from "@repo/api/transforms/column-type-utils";
@@ -42,7 +42,7 @@ export function AddFilterPopover({
   const [pickedColumn, setPickedColumn] = useState<ExperimentDataColumn | undefined>(undefined);
 
   const form = useForm<ExperimentDataFilter>({
-    resolver: zodResolver(zExperimentDataFilter),
+    resolver: zodResolver(zExperimentDataReadFilter),
     mode: "onChange",
     defaultValues: EMPTY_DRAFT,
   });

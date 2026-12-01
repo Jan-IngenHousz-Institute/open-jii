@@ -3,7 +3,7 @@ import type {
   ExperimentDataFilterOperator,
   ExperimentDataFilterValue,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import { zExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { zExperimentDataReadFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { getColumnKind } from "@repo/api/transforms/column-type-utils";
 import type { ColumnKind } from "@repo/api/transforms/column-type-utils";
@@ -158,7 +158,7 @@ export function classifyFilter({ column, operator, value }: FilterDraft): Filter
   }
 
   const filter: ExperimentDataFilter = { column, operator, value };
-  if (!zExperimentDataFilter.safeParse(filter).success) {
+  if (!zExperimentDataReadFilter.safeParse(filter).success) {
     return { status: "invalid", reason: "invalidValue" };
   }
   if (operator === "between" && Array.isArray(value) && isReversedRange(value[0], value[1])) {

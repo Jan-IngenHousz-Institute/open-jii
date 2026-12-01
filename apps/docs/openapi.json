@@ -3460,7 +3460,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "JSON-encoded array of filter conditions applied as a WHERE clause"
+              "description": "JSON-encoded array of filter conditions applied as a WHERE clause, at most 100, each in list at most 1000 values"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -3747,6 +3747,7 @@
                   },
                   "filters": {
                     "type": "array",
+                    "maxItems": 100,
                     "items": {
                       "type": "object",
                       "properties": {
@@ -3778,7 +3779,7 @@
                         "value"
                       ]
                     },
-                    "description": "Filter conditions applied as a WHERE clause"
+                    "description": "Filter conditions applied as a WHERE clause, at most 100, each in list at most 1000 values"
                   },
                   "join": {
                     "type": "object",

@@ -423,6 +423,16 @@ export type ExperimentDataAggregation = z.infer<typeof zExperimentDataAggregatio
 // columns, filtered, or aggregated).
 export const DATA_QUERY_MAX_LIMIT = 100_000;
 
+// Powers the searchable categorical filter UI: GET this endpoint with a
+// table + column and you get back the distinct (non-null) values, capped
+// at `limit`.
+export const DISTINCT_VALUES_DEFAULT_LIMIT = 200;
+export const DISTINCT_VALUES_MAX_LIMIT = 1_000;
+
+// Filters are added one at a time, plus one per dashboard filter widget and one for a zoomed
+// window; a read with more than this many was not built by hand.
+export const MAX_READ_FILTERS = 100;
+
 // Helper: parse a JSON-encoded query string and validate against the inner
 // schema. Used to ferry `filters` / `aggregation` through GET query params
 // without giving up the structured shape on the server.
@@ -459,7 +469,23 @@ export const zExperimentDataFlagged = z.enum(["only", "exclude"]);
 
 export type ExperimentDataFlagged = z.infer<typeof zExperimentDataFlagged>;
 
-const zExperimentDataFilters = z.array(zExperimentDataFilter);
+/**
+ * A filter as a read applies it, its in list no longer than one page of the column's distinct
+ * values. Saved charts and dashboards keep the looser zExperimentDataFilter, so one saved with a
+ * longer list still loads.
+ */
+export const zExperimentDataReadFilter = zExperimentDataFilter.superRefine((filter, ctx) => {
+  const isLongList = Array.isArray(filter.value) && filter.value.length > DISTINCT_VALUES_MAX_LIMIT;
+  if (isLongList) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["value"],
+      message: `A filter takes at most ${DISTINCT_VALUES_MAX_LIMIT} values`,
+    });
+  }
+});
+
+const zExperimentDataFilters = z.array(zExperimentDataReadFilter).max(MAX_READ_FILTERS);
 
 /** A read's numbers, coerced from a query string or taken as they are from a JSON body. */
 function experimentDataReadNumbers<N extends z.ZodNumber | z.ZodCoercedNumber>(number: () => N) {
@@ -500,7 +526,9 @@ export const zExperimentDataQuery = z.object({
   // JSON for a read too long for one.
   filters: jsonQuerySchema(zExperimentDataFilters)
     .optional()
-    .describe("JSON-encoded array of filter conditions applied as a WHERE clause"),
+    .describe(
+      `JSON-encoded array of filter conditions applied as a WHERE clause, at most ${MAX_READ_FILTERS}, each in list at most ${DISTINCT_VALUES_MAX_LIMIT} values`,
+    ),
   join: jsonQuerySchema(zExperimentDataJoin)
     .optional()
     .describe(
@@ -522,18 +550,14 @@ export const zExperimentDataReadBody = zExperimentDataQuery.extend({
   ...experimentDataReadNumbers(() => z.number()),
   filters: zExperimentDataFilters
     .optional()
-    .describe("Filter conditions applied as a WHERE clause"),
+    .describe(
+      `Filter conditions applied as a WHERE clause, at most ${MAX_READ_FILTERS}, each in list at most ${DISTINCT_VALUES_MAX_LIMIT} values`,
+    ),
   join: zExperimentDataJoin
     .optional()
     .describe("Second-table settings for latest earlier readings matched by key and time"),
   aggregation: zExperimentDataReadAggregation.optional().describe("GROUP BY + aggregate functions"),
 });
-
-// Powers the searchable categorical filter UI: GET this endpoint with a
-// table + column and you get back the distinct (non-null) values, capped
-// at `limit`.
-export const DISTINCT_VALUES_DEFAULT_LIMIT = 200;
-export const DISTINCT_VALUES_MAX_LIMIT = 1_000;
 
 export const zExperimentDistinctValuesQuery = z.object({
   tableName: zExperimentTableNameInput.describe("Table to scan"),
