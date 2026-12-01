@@ -60,6 +60,7 @@ import { StoreAggregation } from "./services/query-builder/store-aggregation";
 import { StoreQueryBuilder } from "./services/query-builder/store-query-builder";
 import type { StoreAsOfSecondary } from "./services/query-builder/store-query-builder";
 import { StoreTables } from "./services/query-builder/store-tables";
+import type { StoreColumn } from "./services/query-builder/store-tables";
 
 /** The setting the reader's row policy on each table reads (infrastructure/modules/serving-store). */
 export const EXPERIMENT_SETTING = "SQL_experiment";
@@ -209,13 +210,17 @@ export class ServingStoreAdapter
         const macroSchema = type === "macro" ? schemaOf("macro_output") : null;
         const questionsSchema = type === "upload" ? null : schemaOf("questions_data");
         const uploadSchema = type === "upload" ? schemaOf("uploaded_data") : null;
+        const columns = StoreTables.of(type, name)?.columns ?? [];
         return {
           identifier: name,
           tableType: type,
           displayName: typeof displayName === "string" ? displayName : null,
           rowCount: Number(rowCount),
           latestRowAt: CellValues.text(latestRowAt, "TIMESTAMP"),
-          schemaRevision: this.schemaRevision([macroSchema, questionsSchema, null, uploadSchema]),
+          schemaRevision: this.schemaRevision(
+            [macroSchema, questionsSchema, null, uploadSchema],
+            columns,
+          ),
           contentRevision: typeof revision === "string" ? revision : null,
           macroSchema,
           questionsSchema,
@@ -1159,11 +1164,12 @@ export class ServingStoreAdapter
   }
 
   /**
-   * Gold's listing fingerprints the macro, questions, custom metadata and upload schemas the same
-   * way, so the two revisions agree.
+   * The macro, questions, custom metadata and upload schemas, as gold's listing fingerprints them,
+   * and the columns the store reads for the table, which a deploy changes with no schema moving.
    */
-  private schemaRevision(schemas: (string | null)[]): string {
-    const joined = schemas.map((schema) => schema ?? "").join("|");
+  private schemaRevision(schemas: (string | null)[], columns: StoreColumn[]): string {
+    const named = columns.map(({ name, type }) => `${name} ${type}`).join(", ");
+    const joined = [...schemas.map((schema) => schema ?? ""), named].join("|");
     return createHash("md5").update(joined).digest("hex");
   }
 
