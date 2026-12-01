@@ -75,8 +75,9 @@ fields @timestamp, operation, deviceId
   experiment: 0.46 to 0.83 s in the same measurement.
 - **A window of `processed_timestamp` on rows processed out of capture order.** The
   `processed_times` index skips a granule only when all of its processed times lie outside the
-  window, so after part of an experiment is processed again it skips nothing.
-  `EXPLAIN indexes = 1` in front of the read shows what the index kept.
+  window, so a granule holding rows processed again is read for any window between their first
+  processing and their last. `EXPLAIN indexes = 1` in front of the read, with its values in place of
+  the log's `'***'`, gives the granules FINAL reads under `PrimaryKeyExpand`, not `Skip`.
 - **A device page for a device with many rows in its window.** Its measurement reads
   (`device_measurements`, `device_newest_measurements`, `device_last_activity` and
   `device_experiment_ids`) take the device's rows from `measurements_by_device` alone, where the
