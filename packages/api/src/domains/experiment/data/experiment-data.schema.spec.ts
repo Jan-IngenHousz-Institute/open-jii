@@ -18,6 +18,8 @@ import {
   zExperimentDistinctValuesQuery,
   zExperimentDistinctValuesResponse,
   zExperimentGroupByItem,
+  zExperimentTableColumnsQuery,
+  zExperimentTableColumnsResponse,
   zExperimentTimeBucketUnit,
 } from "./experiment-data.schema";
 
@@ -342,7 +344,7 @@ describe("data queries & tables", () => {
     ).toBe(false);
   });
 
-  it("zExperimentDataQuery reads the held versions of at most two tables, named as tables are", () => {
+  describe("held versions", () => {
     const version = {
       identifier: "raw_data",
       totalRows: 4,
@@ -350,14 +352,91 @@ describe("data queries & tables", () => {
       schemaRevision: "r1",
       contentRevision: "12",
     };
+    const join = {
+      tableName: "m".repeat(256),
+      matchColumn: "station",
+      primaryTimeColumn: "timestamp",
+      secondaryTimeColumn: "timestamp",
+      toleranceMinutes: 5,
+    };
     const parse = (versions: unknown[]) =>
       zExperimentDataQuery.safeParse({ tableName: "raw_data", versions: JSON.stringify(versions) });
 
-    expect(parse([version]).data?.versions).toEqual([version]);
-    expect(parse([version, { ...version, identifier: "m".repeat(256) }]).success).toBe(true);
-    expect(parse([{ ...version, identifier: "m".repeat(257) }]).success).toBe(false);
-    expect(parse([{ ...version, identifier: "" }]).success).toBe(false);
-    expect(parse([version, version, version]).success).toBe(false);
+    it("zExperimentDataQuery reads the versions of the table read and the table it joins", () => {
+      const joined = zExperimentDataQuery.safeParse({
+        tableName: "raw_data",
+        join: JSON.stringify(join),
+        versions: JSON.stringify([version, { ...version, identifier: join.tableName }]),
+      });
+
+      expect(parse([version]).data?.versions).toEqual([version]);
+      expect(joined.success).toBe(true);
+      expect(parse([{ ...version, identifier: "macro-1" }]).success).toBe(false);
+      expect(parse([{ ...version, identifier: "" }]).success).toBe(false);
+      expect(parse([version, version, version]).success).toBe(false);
+    });
+
+    it("zExperimentDataQuery bounds a version's count and revisions", () => {
+      const longest = {
+        ...version,
+        schemaRevision: "r".repeat(128),
+        contentRevision: "1".repeat(128),
+      };
+
+      expect(parse([longest]).success).toBe(true);
+      expect(parse([{ ...version, schemaRevision: "r".repeat(129) }]).success).toBe(false);
+      expect(parse([{ ...version, contentRevision: "1".repeat(129) }]).success).toBe(false);
+      expect(parse([{ ...version, totalRows: -1 }]).success).toBe(false);
+      expect(parse([{ ...version, totalRows: 2 ** 53 }]).success).toBe(false);
+      expect(parse([{ ...version, totalRows: 1.5 }]).success).toBe(false);
+    });
+
+    it("zExperimentTableColumnsQuery and zExperimentDistinctValuesQuery read only their tables' versions", () => {
+      const columnsOf = (identifier: string) =>
+        zExperimentTableColumnsQuery.safeParse({
+          tableName: "raw_data",
+          join: JSON.stringify(join),
+          versions: JSON.stringify([{ ...version, identifier }]),
+        }).success;
+      const valuesOf = (identifier: string) =>
+        zExperimentDistinctValuesQuery.safeParse({
+          tableName: "raw_data",
+          column: "plot",
+          versions: JSON.stringify([{ ...version, identifier }]),
+        }).success;
+
+      expect([columnsOf("raw_data"), columnsOf(join.tableName), columnsOf("macro-1")]).toEqual([
+        true,
+        true,
+        false,
+      ]);
+      expect([valuesOf("raw_data"), valuesOf(join.tableName)]).toEqual([true, false]);
+    });
+
+    it("answers carry the versions they came from", () => {
+      const page = {
+        name: "raw_data",
+        catalog_name: "c",
+        schema_name: "s",
+        page: 1,
+        pageSize: 10,
+        totalPages: 1,
+        totalRows: 4,
+        versions: [version],
+      };
+
+      expect(zExperimentDataTable.parse(page).versions).toEqual([version]);
+      expect(
+        zExperimentDistinctValuesResponse.parse({
+          values: [],
+          truncated: false,
+          versions: [version],
+        }).versions,
+      ).toEqual([version]);
+      expect(
+        zExperimentTableColumnsResponse.parse({ columns: [], versions: [version] }).versions,
+      ).toEqual([version]);
+    });
   });
 
   it("zExperimentDataTable valid", () => {
