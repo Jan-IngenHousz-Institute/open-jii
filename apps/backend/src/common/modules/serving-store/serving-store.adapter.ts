@@ -83,7 +83,7 @@ export class ServingStoreAdapter
 
   // Every device page asks, and the answer changes once, when the events reload lands.
   private static readonly DEVICE_EVENTS_CHECK_TTL_MS = 60_000;
-  private deviceEventsLoaded: { value: boolean; expiresAt: number } | null = null;
+  private deviceEventsLoaded: { value: boolean; askedAt: number; expiresAt: number } | null = null;
   // The signal of the device page request whose reads run inside `readUntil`.
   private static readonly deviceRequest = new AsyncLocalStorage<AbortSignal>();
 
@@ -98,8 +98,9 @@ export class ServingStoreAdapter
   }
 
   async hasDeviceEventsLoaded(): Promise<Result<boolean>> {
+    const askedAt = Date.now();
     const cached = this.deviceEventsLoaded;
-    if (cached !== null && cached.expiresAt > Date.now()) {
+    if (cached !== null && cached.expiresAt > askedAt) {
       return success(cached.value);
     }
 
@@ -114,10 +115,16 @@ export class ServingStoreAdapter
     }
 
     const loaded = read.value.rows.length > 0;
-    this.deviceEventsLoaded = {
-      value: loaded,
-      expiresAt: Date.now() + ServingStoreAdapter.DEVICE_EVENTS_CHECK_TTL_MS,
-    };
+    // Checks across a reload can finish out of order, and the one asked last saw the store last.
+    const isLatestAsked =
+      this.deviceEventsLoaded === null || askedAt >= this.deviceEventsLoaded.askedAt;
+    if (isLatestAsked) {
+      this.deviceEventsLoaded = {
+        value: loaded,
+        askedAt,
+        expiresAt: Date.now() + ServingStoreAdapter.DEVICE_EVENTS_CHECK_TTL_MS,
+      };
+    }
     return success(loaded);
   }
 

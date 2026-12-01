@@ -16,6 +16,7 @@ import type { Result } from "../../utils/fp-utils";
 import type { FilterCondition } from "../databricks/services/query-builder/query-builder.types";
 import { VariantSchema } from "../databricks/services/query-builder/schema/variant-schema";
 import { ServingStoreClientService } from "./services/client/client.service";
+import type { StoreResult } from "./services/client/client.service";
 import { ServingStoreConfigService } from "./services/config/config.service";
 import { StoreQueryBuilder } from "./services/query-builder/store-query-builder";
 import {
@@ -596,6 +597,32 @@ describe("ServingStoreAdapter", () => {
         const next = await adapter.hasDeviceEventsLoaded();
 
         assertFailure(failed);
+        assertSuccess(next);
+        expect(next.value).toBe(true);
+        expect(query).toHaveBeenCalledTimes(2);
+      });
+
+      it("keeps the answer of the check asked last when an earlier one finishes after it", async () => {
+        // Two requests' checks across a reload: the one asked first answers last, from before it.
+        let answerEarlier: (read: Result<StoreResult>) => void = () => undefined;
+        const query = vi
+          .spyOn(client, "query")
+          .mockReturnValueOnce(
+            new Promise<Result<StoreResult>>((resolve) => {
+              answerEarlier = resolve;
+            }),
+          )
+          .mockResolvedValueOnce(success({ rows: [[1]] }));
+
+        const earlier = adapter.hasDeviceEventsLoaded();
+        vi.setSystemTime(new Date("2026-10-21T12:00:01Z"));
+        const later = await adapter.hasDeviceEventsLoaded();
+        answerEarlier(success({ rows: [] }));
+        await earlier;
+        const next = await adapter.hasDeviceEventsLoaded();
+
+        assertSuccess(later);
+        expect(later.value).toBe(true);
         assertSuccess(next);
         expect(next.value).toBe(true);
         expect(query).toHaveBeenCalledTimes(2);
