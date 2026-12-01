@@ -219,9 +219,15 @@ export function ExperimentDataTable({
   const totalRows = persistedMetaData?.totalRows ?? 0;
   const selectedRowIds = Object.keys(rowSelection);
 
+  // Every state names the filters the read left out, so an empty or failed table says it too.
+  const skippedNotice = skippedFilters.length > 0 && (
+    <SkippedFiltersNotice skippedFilters={skippedFilters} />
+  );
+
   if (isLoading && !persistedMetaData) {
     return (
       <div className="space-y-4">
+        {skippedNotice}
         <Skeleton className="h-7 w-48" />
         <div className="space-y-2">
           <Skeleton className="h-12 w-full" />
@@ -238,11 +244,21 @@ export function ExperimentDataTable({
   }
 
   if (error) {
-    return <div>{t("experimentDataTable.error")}</div>;
+    return (
+      <div>
+        {skippedNotice}
+        <div>{t("experimentDataTable.error")}</div>
+      </div>
+    );
   }
 
   if (!tableRows && !isLoading) {
-    return <div>{t("experimentDataTable.noData")}</div>;
+    return (
+      <div>
+        {skippedNotice}
+        <div>{t("experimentDataTable.noData")}</div>
+      </div>
+    );
   }
 
   // A last page holds the remainder, except when the total divides evenly and
@@ -275,11 +291,9 @@ export function ExperimentDataTable({
                     value={filters}
                     onChange={setFilters}
                   />
-                  {skippedFilters.length > 0 && (
-                    <SkippedFiltersNotice skippedFilters={skippedFilters} />
-                  )}
                 </div>
               )}
+              {skippedNotice}
               <BulkActionsBar
                 rowIds={selectedRowIds}
                 tableRows={tableRows}

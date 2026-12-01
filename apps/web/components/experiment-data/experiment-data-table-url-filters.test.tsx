@@ -58,12 +58,52 @@ describe("ExperimentDataTable filters restored from the URL", () => {
     );
 
     expect(await screen.findByText("widget.filtersSkipped")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /dataFilters.addFilter/ })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /dataFilters.addFilter/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("widget.filtersSkipped")).toBeInTheDocument();
     await waitFor(() => expect(spy.called).toBe(true));
     for (const call of spy.calls) {
       const read = zExperimentDataReadBody.safeParse(call.body);
       expect(read.success).toBe(true);
       expect(read.data?.filters).toEqual([shortFilter]);
+    }
+  });
+
+  const states: {
+    state: string;
+    answer: { delay?: "infinite"; status?: number; body: unknown };
+    says: string[];
+  }[] = [
+    { state: "loading", answer: { delay: "infinite", body: [] }, says: [] },
+    {
+      state: "failed",
+      answer: { status: 400, body: { message: "Bad request" } },
+      says: ["experimentDataTable.error"],
+    },
+    { state: "without data", answer: { body: [] }, says: ["experimentDataTable.noData"] },
+  ];
+
+  it.each(states)("names the filter it leaves out while $state", async ({ answer, says }) => {
+    const bookmarked = encodeURIComponent(JSON.stringify([longList, shortFilter]));
+    vi.mocked(nav.useSearchParams).mockReturnValue(
+      new nav.ReadonlyURLSearchParams(`f_raw_data=${bookmarked}`),
+    );
+    server.mount(contract.experiments.getExperiment, { body: createExperiment({ id: "exp-1" }) });
+    server.mount(contract.experiments.queryExperimentData, answer);
+
+    render(
+      <ExperimentDataTable
+        experimentId="exp-1"
+        tableName="raw_data"
+        pageSize={10}
+        defaultSortColumn="id"
+      />,
+    );
+
+    expect(await screen.findByText("widget.filtersSkipped")).toBeInTheDocument();
+    for (const text of says) {
+      expect(await screen.findByText(text)).toBeInTheDocument();
     }
   });
 });
