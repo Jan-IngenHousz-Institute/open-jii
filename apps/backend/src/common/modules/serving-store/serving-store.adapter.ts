@@ -83,7 +83,9 @@ export class ServingStoreAdapter
 
   // Every device page asks, and the answer changes once, when the events reload lands.
   private static readonly DEVICE_EVENTS_CHECK_TTL_MS = 60_000;
-  private deviceEventsLoaded: { value: boolean; askedAt: number; expiresAt: number } | null = null;
+  private deviceEventsLoaded: { value: boolean; check: number; expiresAt: number } | null = null;
+  // Numbers each check as it starts, since two can start in the same millisecond.
+  private deviceEventsChecksStarted = 0;
   // The signal of the device page request whose reads run inside `readUntil`.
   private static readonly deviceRequest = new AsyncLocalStorage<AbortSignal>();
 
@@ -98,12 +100,13 @@ export class ServingStoreAdapter
   }
 
   async hasDeviceEventsLoaded(): Promise<Result<boolean>> {
-    const askedAt = Date.now();
     const cached = this.deviceEventsLoaded;
-    if (cached !== null && cached.expiresAt > askedAt) {
+    if (cached !== null && cached.expiresAt > Date.now()) {
       return success(cached.value);
     }
 
+    this.deviceEventsChecksStarted += 1;
+    const check = this.deviceEventsChecksStarted;
     const read = await this.deviceQuery("SELECT reloaded FROM device_events_reloaded");
     if (read.isFailure()) {
       this.logger.warn({
@@ -115,13 +118,13 @@ export class ServingStoreAdapter
     }
 
     const loaded = read.value.rows.length > 0;
-    // Checks across a reload can finish out of order, and the one asked last saw the store last.
-    const isLatestAsked =
-      this.deviceEventsLoaded === null || askedAt >= this.deviceEventsLoaded.askedAt;
-    if (isLatestAsked) {
+    // Checks across a reload can finish out of order, and the one started last saw the store last.
+    const isLatestStarted =
+      this.deviceEventsLoaded === null || check > this.deviceEventsLoaded.check;
+    if (isLatestStarted) {
       this.deviceEventsLoaded = {
         value: loaded,
-        askedAt,
+        check,
         expiresAt: Date.now() + ServingStoreAdapter.DEVICE_EVENTS_CHECK_TTL_MS,
       };
     }

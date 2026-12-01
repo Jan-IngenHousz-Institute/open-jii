@@ -602,31 +602,51 @@ describe("ServingStoreAdapter", () => {
         expect(query).toHaveBeenCalledTimes(2);
       });
 
-      it("keeps the answer of the check asked last when an earlier one finishes after it", async () => {
-        // Two requests' checks across a reload: the one asked first answers last, from before it.
-        let answerEarlier: (read: Result<StoreResult>) => void = () => undefined;
-        const query = vi
-          .spyOn(client, "query")
-          .mockReturnValueOnce(
-            new Promise<Result<StoreResult>>((resolve) => {
-              answerEarlier = resolve;
-            }),
-          )
-          .mockResolvedValueOnce(success({ rows: [[1]] }));
+      it.each([
+        { finishing: "the earlier one last", isEarlierFirst: false },
+        { finishing: "the earlier one first", isEarlierFirst: true },
+      ])(
+        "keeps the answer of the check asked last when two asked in the same millisecond finish $finishing",
+        async ({ isEarlierFirst }) => {
+          // Two requests' checks across a reload, on a clock that does not move: the earlier one
+          // read the store before the reload, the later one after it.
+          let answerEarlier: (read: Result<StoreResult>) => void = () => undefined;
+          let answerLater: (read: Result<StoreResult>) => void = () => undefined;
+          const query = vi
+            .spyOn(client, "query")
+            .mockReturnValueOnce(
+              new Promise<Result<StoreResult>>((resolve) => {
+                answerEarlier = resolve;
+              }),
+            )
+            .mockReturnValueOnce(
+              new Promise<Result<StoreResult>>((resolve) => {
+                answerLater = resolve;
+              }),
+            );
+          const earlier = adapter.hasDeviceEventsLoaded();
+          const later = adapter.hasDeviceEventsLoaded();
+          const finishEarlier = () => {
+            answerEarlier(success({ rows: [] }));
+            return earlier;
+          };
+          const finishLater = () => {
+            answerLater(success({ rows: [[1]] }));
+            return later;
+          };
+          const [first, second] = isEarlierFirst
+            ? [finishEarlier, finishLater]
+            : [finishLater, finishEarlier];
 
-        const earlier = adapter.hasDeviceEventsLoaded();
-        vi.setSystemTime(new Date("2026-10-21T12:00:01Z"));
-        const later = await adapter.hasDeviceEventsLoaded();
-        answerEarlier(success({ rows: [] }));
-        await earlier;
-        const next = await adapter.hasDeviceEventsLoaded();
+          await first();
+          await second();
+          const next = await adapter.hasDeviceEventsLoaded();
 
-        assertSuccess(later);
-        expect(later.value).toBe(true);
-        assertSuccess(next);
-        expect(next.value).toBe(true);
-        expect(query).toHaveBeenCalledTimes(2);
-      });
+          assertSuccess(next);
+          expect(next.value).toBe(true);
+          expect(query).toHaveBeenCalledTimes(2);
+        },
+      );
     });
 
     it("sends every device read inside a request's deadline with that request's signal", async () => {
