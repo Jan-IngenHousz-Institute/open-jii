@@ -2199,7 +2199,7 @@ module "serving_store_reload_cluster_policy" {
     }
     "aws_attributes.first_on_demand" = {
       type  = "fixed"
-      value = 1
+      value = 2
     }
     "aws_attributes.zone_id" = {
       type  = "fixed"
