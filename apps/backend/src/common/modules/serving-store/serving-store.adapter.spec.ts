@@ -21,9 +21,15 @@ import { StoreQueryBuilder } from "./services/query-builder/store-query-builder"
 import {
   MACRO_RESULTS_TABLE,
   MEASUREMENTS_TABLE,
+  StoreTables,
   UPLOADS_TABLE,
 } from "./services/query-builder/store-tables";
 import { EXPERIMENT_SETTING, ServingStoreAdapter } from "./serving-store.adapter";
+
+/** The macro table's columns as a store table's schema revision takes them. */
+const MACRO_COLUMNS = MACRO_RESULTS_TABLE.columns
+  .map(({ name, type }) => `${name} ${type}`)
+  .join(", ");
 
 describe("ServingStoreAdapter", () => {
   let client: ServingStoreClientService;
@@ -100,7 +106,9 @@ describe("ServingStoreAdapter", () => {
         latestRowAt: null,
         macroSchema,
         questionsSchema: null,
-        schemaRevision: createHash("md5").update(`${macroSchema}|||`).digest("hex"),
+        schemaRevision: createHash("md5")
+          .update(`${macroSchema}||||${MACRO_COLUMNS}`)
+          .digest("hex"),
       }),
       expect.objectContaining({
         identifier: "t1",
@@ -110,6 +118,33 @@ describe("ServingStoreAdapter", () => {
         uploadSchema: "OBJECT<h: DOUBLE>",
       }),
     ]);
+  });
+
+  it("moves a table's schema revision when the columns the store reads for it change", async () => {
+    const tables = success({ rows: [["static", "raw_data", null, 3, null, "1"]] });
+    const schemas = success({
+      rows: [["static", "raw_data", "questions_data", "OBJECT<plot: STRING>"]],
+    });
+    vi.spyOn(client, "query")
+      .mockResolvedValueOnce(tables)
+      .mockResolvedValueOnce(schemas)
+      .mockResolvedValueOnce(tables)
+      .mockResolvedValueOnce(schemas);
+
+    const listed = await adapter.getExperimentTableMetadata("e1");
+    // The list a backend deployed before the workbook version reads.
+    vi.spyOn(StoreTables, "of").mockReturnValue({
+      ...MEASUREMENTS_TABLE,
+      columns: MEASUREMENTS_TABLE.columns.filter(({ name }) => name !== "workbook_version_id"),
+    });
+    const listedBefore = await adapter.getExperimentTableMetadata("e1");
+
+    assertSuccess(listed);
+    assertSuccess(listedBefore);
+    const revision = listed.value.at(0)?.schemaRevision;
+    expect(revision).toEqual(expect.any(String));
+    expect(listedBefore.value.at(0)?.questionsSchema).toBe("OBJECT<plot: STRING>");
+    expect(listedBefore.value.at(0)?.schemaRevision).not.toBe(revision);
   });
 
   it("lists an experiment's metadata sheets oldest first, for the tables whose rows take them", async () => {
@@ -1071,7 +1106,7 @@ describe("ServingStoreAdapter against a store", () => {
     const macroSchema = VariantSchema.merge([PAYLOAD_SCHEMAS[1].schema, PAYLOAD_SCHEMAS[2].schema]);
     expect(macro).toMatchObject({ tableType: "macro", rowCount: 2, macroSchema });
     expect(macro?.macroSchema).toContain("PAR: DOUBLE");
-    const fingerprint = `${macroSchema ?? ""}|OBJECT<plot: STRING>||`;
+    const fingerprint = `${macroSchema ?? ""}|OBJECT<plot: STRING>|||${MACRO_COLUMNS}`;
     expect(macro?.schemaRevision).toBe(createHash("md5").update(fingerprint).digest("hex"));
 
     expect(tables.get("raw_data")).toMatchObject({
