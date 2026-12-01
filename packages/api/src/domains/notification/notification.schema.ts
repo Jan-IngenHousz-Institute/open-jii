@@ -57,6 +57,7 @@ export const zNotificationType = z.enum([
   "data_upload_failed",
   "api_key_created",
   "passkey_added",
+  "email_address_changed",
 ]);
 
 export type NotificationType = z.infer<typeof zNotificationType>;
@@ -256,6 +257,11 @@ export const NOTIFICATION_TYPES = {
     category: "account_security",
     channels: { email: "always" },
     params: z.object({ passkeyName: z.string().optional() }),
+  },
+  email_address_changed: {
+    category: "account_security",
+    channels: { email: "always" },
+    params: z.object({ previousEmail: z.string(), newEmail: z.string() }),
   },
 } satisfies Record<NotificationType, NotificationTypeDefinition>;
 

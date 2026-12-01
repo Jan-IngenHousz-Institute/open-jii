@@ -417,10 +417,21 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 34566,
-      "sha256": "cc1175c012e7de87d455698e834589358fabcd37bb0a548b8e42d93b21eae8ac",
+      "bytes": 44052,
+      "sha256": "e0ecb705eb5cbc949fe8f06f2ac8a3fd872c6582a795f9414f3f70a4ee483119",
       "disposition": "published",
       "scope": "Security tab listing one registered, named passkey"
+    },
+    {
+      "path": "/img/guide/web/account-security/change-email-dialog.webp",
+      "slug": "change-email-dialog",
+      "kind": "screenshot",
+      "frame": "desktop",
+      "dimensions": "1920x1200",
+      "bytes": 45898,
+      "sha256": "5c3c5993ebb38423edd18b9a47ba57f9d35749f04306a010a6ffed749e674e75",
+      "disposition": "published",
+      "scope": "The first step of changing the account's email address: the new address typed, before any code is sent"
     },
     {
       "path": "/img/guide/web/account-security/api-keys-table.webp",
@@ -450,8 +461,8 @@
       "kind": "recording",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 294109,
-      "sha256": "d2f561f708fa2d6fb669f27af9fcbcdcfd2a9b73d90cfdba03bf6f851387a43d",
+      "bytes": 501709,
+      "sha256": "6d00ca696831be7588292cd60a54512076aa65636b5edaf29952aebd3839bf10",
       "disposition": "published",
       "scope": "Registering a passkey with a platform authenticator, then naming it"
     },
@@ -461,8 +472,8 @@
       "kind": "poster",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 38956,
-      "sha256": "9467f4ac44bf5c518133e6f720ce222a44a426d590ca8ed523231f7281611591",
+      "bytes": 52446,
+      "sha256": "3e64fc32360f84b174c842a4771274b0a1f9eca8ab54c3d70db0069f819d4860",
       "disposition": "published",
       "scope": "First frame of passkey-flows.webm"
     },

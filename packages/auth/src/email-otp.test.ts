@@ -370,6 +370,13 @@ describe("openJiiEmailOTP", () => {
   describe("changing the address with a code", () => {
     const ORCID_ID = "0000-0002-1825-0097";
     const NEW_EMAIL = "carol@uni.edu";
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+    function ageSessions(auth: ReturnType<typeof createAuth>, byMs: number) {
+      for (const session of auth.tables.session as Record<string, unknown>[]) {
+        session.createdAt = new Date(Date.now() - byMs);
+      }
+    }
 
     /** The account a private-email ORCID sign-up leaves: the iD as its email, unverified. */
     async function orcidSignUp(auth: ReturnType<typeof createAuth>) {
@@ -450,25 +457,6 @@ describe("openJiiEmailOTP", () => {
       expect(user.email).toBe(ORCID_ID);
     });
 
-    it.each(["/email-otp/request-email-change", "/email-otp/change-email"])(
-      "refuses %s for a registered account that has an address",
-      async (path) => {
-        const auth = createAuth(unconfigured);
-        const cookie = await auth.sessionCookie(OTHER_EMAIL);
-        Object.assign(auth.tables.user[0], { registered: true });
-        auth.sendEmail.mockClear();
-
-        const response = await auth.request(path, {
-          cookie,
-          body: { newEmail: NEW_EMAIL, otp: "123456" },
-        });
-
-        expect(response.status).toBe(403);
-        expect(auth.sendEmail).not.toHaveBeenCalled();
-        expect((auth.tables.user[0] as Record<string, unknown>).email).toBe(OTHER_EMAIL);
-      },
-    );
-
     async function changeAddress(auth: ReturnType<typeof createAuth>, cookie: string) {
       const requested = await auth.request("/email-otp/request-email-change", {
         cookie,
@@ -493,40 +481,266 @@ describe("openJiiEmailOTP", () => {
       expect(user).toMatchObject({ email: NEW_EMAIL, emailVerified: true });
     });
 
-    it.each(["/email-otp/request-email-change", "/email-otp/change-email"])(
-      "refuses %s for an unregistered account that has an address",
-      async (path) => {
-        const auth = createAuth(unconfigured);
-        const cookie = await auth.sessionCookie(OTHER_EMAIL);
-        const user = auth.tables.user[0] as Record<string, unknown>;
-        expect(user).toMatchObject({ emailVerified: true, registered: false });
-        auth.sendEmail.mockClear();
+    // The library's runInBackgroundOrAwait logs a rejected send and answers success.
+    it("waits out registration's failed code email and logs it", async () => {
+      const auth = createAuth(unconfigured);
+      const { cookie, user } = await orcidSignUp(auth);
+      auth.sendEmail.mockRejectedValueOnce(
+        Object.assign(new Error(`rejected ${NEW_EMAIL}`), { code: "EAUTH" }),
+      );
 
-        const response = await auth.request(path, {
+      const response = await auth.request("/email-otp/request-email-change", {
+        cookie,
+        body: { newEmail: NEW_EMAIL },
+      });
+
+      expect(response.status).toBe(200);
+      expect(auth.log).toHaveBeenCalledWith("error", SIGN_IN_EMAIL_FAILED_LOG_LINE, {
+        type: "change-email",
+        code: "EAUTH",
+      });
+      expect(user.email).toBe(ORCID_ID);
+    });
+
+    it("keeps registration's request open until its code email has gone", async () => {
+      const auth = createAuth(unconfigured);
+      const { cookie } = await orcidSignUp(auth);
+      let deliver = () => undefined as void;
+      auth.sendEmail.mockReturnValueOnce(new Promise<void>((resolve) => (deliver = resolve)));
+
+      const answered = auth.request("/email-otp/request-email-change", {
+        cookie,
+        body: { newEmail: NEW_EMAIL },
+      });
+      const early = await Promise.race([
+        answered.then(() => "answered"),
+        new Promise((resolve) => setTimeout(() => resolve("waiting"), 300)),
+      ]);
+      deliver();
+
+      expect(early).toBe("waiting");
+      expect((await answered).status).toBe(200);
+    });
+
+    it("lets a registration on an old session take an address", async () => {
+      const auth = createAuth(unconfigured);
+      const { cookie, user } = await orcidSignUp(auth);
+      ageSessions(auth, ONE_DAY_MS * 2);
+
+      expect(await changeAddress(auth, cookie)).toEqual({ requested: 200, changed: 200 });
+      expect(user).toMatchObject({ email: NEW_EMAIL, emailVerified: true });
+    });
+
+    describe("for an account that has an address", () => {
+      const CURRENT_EMAIL = "amara@knust.edu.gh";
+
+      async function addressAccount(auth: ReturnType<typeof createAuth>, email: string) {
+        const cookie = await auth.sessionCookie(email);
+        const user = (auth.tables.user as Record<string, unknown>[]).find(
+          (row) => row.email === email,
+        );
+        if (!user) throw new Error(`Expected the user for ${email}`);
+        auth.sendEmail.mockClear();
+        return { cookie, user };
+      }
+
+      function wrongCodeFor(otp: string | undefined) {
+        return otp === "000000" ? "111111" : "000000";
+      }
+
+      it("changes the address, verified, after the code sent to the new one, keeping the session", async () => {
+        const auth = createAuth(unconfigured);
+        const { cookie, user } = await addressAccount(auth, CURRENT_EMAIL);
+        const sessionsBefore = [...auth.tables.session];
+
+        const requested = await auth.request("/email-otp/request-email-change", {
           cookie,
-          body: { newEmail: NEW_EMAIL, otp: "123456" },
+          body: { newEmail: "Carol@Uni.EDU" },
+        });
+        expect(requested.status).toBe(200);
+        const { otp, ...sent } = sentCode(auth.sendEmail);
+        expect(sent).toEqual({ email: NEW_EMAIL, type: "change-email" });
+
+        const wrong = await auth.request("/email-otp/change-email", {
+          cookie,
+          body: { newEmail: NEW_EMAIL, otp: wrongCodeFor(otp) },
+        });
+        expect(wrong.status).toBe(400);
+        expect(user).toMatchObject({ email: CURRENT_EMAIL, emailVerified: true });
+
+        const changed = await auth.request("/email-otp/change-email", {
+          cookie,
+          body: { newEmail: NEW_EMAIL, otp },
+        });
+        expect(changed.status).toBe(200);
+        expect(user).toMatchObject({ email: NEW_EMAIL, emailVerified: true });
+        expect(auth.tables.session).toEqual(sessionsBefore);
+
+        const session = await auth.request("/get-session", { method: "GET", cookie });
+        expect(await session.json()).toMatchObject({
+          user: { id: user.id, email: NEW_EMAIL, emailVerified: true },
         });
 
-        expect(response.status).toBe(403);
+        const signInCode = await auth.requestCode(NEW_EMAIL, "sign-in");
+        if (!signInCode) throw new Error("Expected a sign-in code for the new address");
+        const signedIn = await auth.signIn(NEW_EMAIL, signInCode);
+        expect(signedIn.user.id).toBe(user.id);
+        expect(auth.tables.user).toHaveLength(1);
+      });
+
+      it("keeps the old address signing in to the same account until the code is entered", async () => {
+        const auth = createAuth(unconfigured);
+        const { cookie, user } = await addressAccount(auth, CURRENT_EMAIL);
+
+        const requested = await auth.request("/email-otp/request-email-change", {
+          cookie,
+          body: { newEmail: NEW_EMAIL },
+        });
+        expect(requested.status).toBe(200);
+
+        const otp = await auth.requestCode(CURRENT_EMAIL, "sign-in");
+        if (!otp) throw new Error("Expected a sign-in code for the old address");
+        const signedIn = await auth.signIn(CURRENT_EMAIL, otp);
+
+        expect(signedIn.user.id).toBe(user.id);
+        expect(auth.tables.user).toHaveLength(1);
+      });
+
+      it.each(["/email-otp/request-email-change", "/email-otp/change-email"])(
+        "refuses %s on a session older than a day",
+        async (path) => {
+          const auth = createAuth(unconfigured);
+          const { cookie, user } = await addressAccount(auth, CURRENT_EMAIL);
+          ageSessions(auth, ONE_DAY_MS + 60_000);
+
+          const response = await auth.request(path, {
+            cookie,
+            body: { newEmail: NEW_EMAIL, otp: "123456" },
+          });
+
+          expect(response.status).toBe(403);
+          expect(await response.json()).toMatchObject({ code: "SESSION_NOT_FRESH" });
+          expect(auth.sendEmail).not.toHaveBeenCalled();
+          expect(user).toMatchObject({ email: CURRENT_EMAIL });
+        },
+      );
+
+      it("answers an address another account holds as it answers a free one, wrong codes included", async () => {
+        const auth = createAuth(unconfigured);
+        const holder = await addressAccount(auth, "lukas@wur.nl");
+        const taken = await addressAccount(auth, CURRENT_EMAIL);
+        const free = await addressAccount(auth, "petra@uu.nl");
+
+        const takenRequest = await auth.request("/email-otp/request-email-change", {
+          cookie: taken.cookie,
+          body: { newEmail: "Lukas@WUR.nl" },
+        });
         expect(auth.sendEmail).not.toHaveBeenCalled();
-        expect(user.email).toBe(OTHER_EMAIL);
-      },
-    );
+        const freeRequest = await auth.request("/email-otp/request-email-change", {
+          cookie: free.cookie,
+          body: { newEmail: NEW_EMAIL },
+        });
+        const { otp } = sentCode(auth.sendEmail);
+        expect(auth.sendEmail).toHaveBeenCalledTimes(1);
 
-    it("still refuses an account with an address that set itself unregistered", async () => {
-      const auth = createAuth(unconfigured);
-      const cookie = await auth.sessionCookie(OTHER_EMAIL);
-      const user = auth.tables.user[0] as Record<string, unknown>;
-      user.registered = true;
+        expect(takenRequest.status).toBe(freeRequest.status);
+        expect(await takenRequest.json()).toEqual(await freeRequest.json());
 
-      const updated = await auth.request("/update-user", { cookie, body: { registered: false } });
-      expect(updated.status).toBe(200);
-      expect(user.registered).toBe(false);
-      auth.sendEmail.mockClear();
+        const answers = { taken: [] as unknown[], free: [] as unknown[] };
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const takenWrong = await auth.request("/email-otp/change-email", {
+            cookie: taken.cookie,
+            body: { newEmail: "lukas@wur.nl", otp: wrongCodeFor(otp) },
+          });
+          const freeWrong = await auth.request("/email-otp/change-email", {
+            cookie: free.cookie,
+            body: { newEmail: NEW_EMAIL, otp: wrongCodeFor(otp) },
+          });
+          answers.taken.push([
+            takenWrong.status,
+            ((await takenWrong.json()) as { code: string }).code,
+          ]);
+          answers.free.push([
+            freeWrong.status,
+            ((await freeWrong.json()) as { code: string }).code,
+          ]);
+        }
 
-      expect(await changeAddress(auth, cookie)).toEqual({ requested: 403, changed: undefined });
-      expect(auth.sendEmail).not.toHaveBeenCalled();
-      expect(user.email).toBe(OTHER_EMAIL);
+        expect(answers.taken).toEqual(answers.free);
+        expect(answers.free).toEqual([
+          [400, "INVALID_OTP"],
+          [400, "INVALID_OTP"],
+          [400, "INVALID_OTP"],
+          [403, "TOO_MANY_ATTEMPTS"],
+        ]);
+        expect(taken.user.email).toBe(CURRENT_EMAIL);
+        expect(holder.user.email).toBe("lukas@wur.nl");
+        expect(free.user.email).toBe("petra@uu.nl");
+        expect(auth.sendEmail).toHaveBeenCalledTimes(1);
+      });
+
+      it("stores the stand-in code encrypted, under the pair, with nothing sent", async () => {
+        const auth = createAuth(unconfigured);
+        await addressAccount(auth, "lukas@wur.nl");
+        const { cookie } = await addressAccount(auth, CURRENT_EMAIL);
+        const codesBefore = auth.tables.verification.length;
+
+        await auth.request("/email-otp/request-email-change", {
+          cookie,
+          body: { newEmail: "lukas@wur.nl" },
+        });
+
+        const rows = auth.tables.verification.slice(codesBefore) as Record<string, unknown>[];
+        expect(rows).toHaveLength(1);
+        expect(rows[0].identifier).toBe(`change-email-otp-${CURRENT_EMAIL}-lukas@wur.nl`);
+        expect(rows[0].value).toMatch(/^[0-9a-f]+:0$/);
+        const lifetime = (rows[0].expiresAt as Date).getTime() - Date.now();
+        expect(lifetime).toBeGreaterThan(290_000);
+        expect(lifetime).toBeLessThanOrEqual(300_000);
+        expect(auth.sendEmail).not.toHaveBeenCalled();
+      });
+
+      it("answers before a slow code email is sent", async () => {
+        const auth = createAuth(unconfigured);
+        const { cookie } = await addressAccount(auth, CURRENT_EMAIL);
+        auth.sendEmail.mockReturnValueOnce(new Promise<void>(() => undefined));
+
+        const answered = auth.request("/email-otp/request-email-change", {
+          cookie,
+          body: { newEmail: NEW_EMAIL },
+        });
+        const timedOut = new Promise<"timed out">((resolve) =>
+          setTimeout(() => resolve("timed out"), 1_000),
+        );
+
+        const response = await Promise.race([answered, timedOut]);
+        expect(response).not.toBe("timed out");
+        expect((response as Response).status).toBe(200);
+        expect(auth.sendEmail).toHaveBeenCalledTimes(1);
+      });
+
+      it("answers success and logs a code email that failed to send", async () => {
+        const auth = createAuth(unconfigured);
+        const { cookie } = await addressAccount(auth, CURRENT_EMAIL);
+        auth.sendEmail.mockRejectedValueOnce(
+          Object.assign(new Error(`rejected ${NEW_EMAIL}`), { code: "ECONNECTION" }),
+        );
+
+        const response = await auth.request("/email-otp/request-email-change", {
+          cookie,
+          body: { newEmail: NEW_EMAIL },
+        });
+        await vi.waitFor(() =>
+          expect(auth.log).toHaveBeenCalledWith("error", SIGN_IN_EMAIL_FAILED_LOG_LINE, {
+            type: "change-email",
+            code: "ECONNECTION",
+          }),
+        );
+
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ success: true });
+        expect(JSON.stringify(auth.log.mock.calls)).not.toContain(NEW_EMAIL);
+      });
     });
 
     it("does not let the core change-email route set an address without proof", async () => {

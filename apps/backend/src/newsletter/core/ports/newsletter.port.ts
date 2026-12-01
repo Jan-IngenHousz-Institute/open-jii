@@ -45,4 +45,11 @@ export interface NewsletterPort {
    * Permanently deletes the member (GDPR erasure).
    */
   deleteMember(email: string): Promise<Result<void>>;
+
+  /**
+   * Carries a subscription to an account's new address. Only a subscribed old address
+   * moves: in place when the new address is not a member, otherwise by unsubscribing the
+   * old one and leaving the new one's status as it is. Not configured is a success.
+   */
+  moveSubscription(fromEmail: string, toEmail: string): Promise<Result<void>>;
 }

@@ -10,6 +10,7 @@ import { ExperimentModule } from "../experiments/experiment.module";
 import { NEWSLETTER_PORT } from "../newsletter/core/ports/newsletter.port";
 import { NotificationModule } from "../notifications/notification.module";
 import { AcceptPendingInvitationsUseCase } from "./application/use-cases/accept-pending-invitations/accept-pending-invitations";
+import { CarryEmailChangeUseCase } from "./application/use-cases/carry-email-change/carry-email-change";
 import { CreateInvitationUseCase } from "./application/use-cases/create-invitation/create-invitation";
 import { CreateUserProfileUseCase } from "./application/use-cases/create-user-profile/create-user-profile";
 import { DeleteUserUseCase } from "./application/use-cases/delete-user/delete-user";
@@ -30,6 +31,7 @@ import { EMAIL_PORT } from "./core/ports/email.port";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
 import { UserRepository } from "./core/repositories/user.repository";
 import { AccountSecurityAuthHook } from "./presentation/hooks/account-security-auth.hook";
+import { EmailChangeAuthHook } from "./presentation/hooks/email-change-auth.hook";
 import { SignInMethodsAuthHook } from "./presentation/hooks/sign-in-methods-auth.hook";
 import { UserAuthHook } from "./presentation/hooks/user-auth.hook";
 import { InvitationController } from "./presentation/user-invitation.controller";
@@ -80,6 +82,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     AcceptPendingInvitationsUseCase,
     NotifyPendingOrganizationInvitationsUseCase,
     NotifyCredentialAddedUseCase,
+    CarryEmailChangeUseCase,
     CreateInvitationUseCase,
     GetInvitationsUseCase,
     RevokeInvitationUseCase,
@@ -88,6 +91,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     UserAuthHook,
     AccountSecurityAuthHook,
     SignInMethodsAuthHook,
+    EmailChangeAuthHook,
   ],
   exports: [
     UserRepository,

@@ -52,9 +52,9 @@ export class UserAuthHook {
   }
 
   /**
-   * Registration gives an account with no address, an ORCID sign-up whose email is private,
-   * its address here rather than through a sign-in. The route re-issues the session with the
-   * new address, so the invitations waiting for it are found the same way.
+   * An account changes its address here, and registration gives an ORCID sign-up whose email
+   * is private its first one here, rather than through a sign-in. The route re-issues the
+   * session with the new address, so the invitations waiting for it are found the same way.
    */
   @AfterHook("/email-otp/change-email")
   async handleEmailChange(ctx: AuthHookContext) {

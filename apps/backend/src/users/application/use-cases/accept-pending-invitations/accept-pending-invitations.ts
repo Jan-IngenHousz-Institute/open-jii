@@ -31,7 +31,6 @@ export class AcceptPendingInvitationsUseCase {
       msg: "Processing pending resource invitations",
       operation: "accept-pending-invitations",
       userId,
-      email,
     });
 
     return this.acceptResourceInvitations(userId, email);
@@ -51,7 +50,7 @@ export class AcceptPendingInvitationsUseCase {
         msg: "Failed to find pending invitations",
         errorCode: ErrorCodes.INTERNAL_SERVER_ERROR,
         operation: "accept-pending-invitations",
-        email,
+        userId,
         error: pendingResult.error,
       });
       return failure(AppError.internal("Failed to find pending invitations"));
@@ -63,7 +62,7 @@ export class AcceptPendingInvitationsUseCase {
       this.logger.log({
         msg: "No pending invitations found for user",
         operation: "accept-pending-invitations",
-        email,
+        userId,
       });
       return success(0);
     }
@@ -179,7 +178,6 @@ export class AcceptPendingInvitationsUseCase {
       msg: `Processed pending resource invitations`,
       operation: "accept-pending-invitations",
       userId,
-      email,
       totalPending: pendingInvitations.length,
       acceptedCount,
       status: "success",

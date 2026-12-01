@@ -15,6 +15,7 @@ import { renderDataExportReadyNotification } from "../render/data-export-ready-n
 import { renderDataUploadCompletedNotification } from "../render/data-upload-completed-notification";
 import { renderDataUploadFailedNotification } from "../render/data-upload-failed-notification";
 import { renderDataUploadPartlyCompletedNotification } from "../render/data-upload-partly-completed-notification";
+import { renderEmailAddressChangedNotification } from "../render/email-address-changed-notification";
 import { renderExperimentMadePublicNotification } from "../render/experiment-made-public-notification";
 import { renderJoinRequestSubmitted } from "../render/join-request-submitted";
 import { renderOrganizationMembershipRemoved } from "../render/organization-membership-removed";
@@ -179,6 +180,8 @@ async function main(): Promise<void> {
       calibrationUrl: `${baseUrl}/en-US/platform/devices/123/calibration`,
     }),
   );
+
+  write("email-address-changed", await renderEmailAddressChangedNotification({ host, baseUrl }));
 
   write(
     "passkey-added-unnamed",

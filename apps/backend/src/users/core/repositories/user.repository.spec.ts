@@ -521,6 +521,95 @@ describe("UserRepository", () => {
     });
   });
 
+  describe("moveOrganizationInvitations", () => {
+    const OLD_EMAIL = "amara@knust.edu.gh";
+    const NEW_EMAIL = "amara@wur.nl";
+    let inviterId: string;
+    let organizationId: string;
+
+    beforeEach(async () => {
+      inviterId = await testApp.createTestUser({ name: "Ivy Inviter" });
+      organizationId = await testApp.createOrganization("Photosynthesis Lab");
+    });
+
+    const emailOf = async (id: string) => {
+      const [row] = await testApp.database
+        .select({ email: organizationInvitations.email })
+        .from(organizationInvitations)
+        .where(eq(organizationInvitations.id, id));
+      return row.email;
+    };
+
+    it("moves a pending invitation for the old address, compared case-insensitively", async () => {
+      const pending = await testApp.addOrganizationInvitation({
+        organizationId,
+        email: OLD_EMAIL,
+        inviterId,
+      });
+
+      const result = await repository.moveOrganizationInvitations("Amara@KNUST.edu.gh", NEW_EMAIL);
+
+      assertSuccess(result);
+      expect(result.value).toBe(1);
+      expect(await emailOf(pending.id)).toBe(NEW_EMAIL);
+    });
+
+    it("leaves a lapsed, an accepted and another address's invitation where they are", async () => {
+      const lapsed = await testApp.addOrganizationInvitation({
+        organizationId,
+        email: OLD_EMAIL,
+        inviterId,
+        expiresAt: new Date(Date.now() - 1000),
+      });
+      const accepted = await testApp.addOrganizationInvitation({
+        organizationId: await testApp.createOrganization("Canopy Lab"),
+        email: OLD_EMAIL,
+        inviterId,
+        status: "accepted",
+      });
+      const someoneElses = await testApp.addOrganizationInvitation({
+        organizationId: await testApp.createOrganization("Root Lab"),
+        email: "lukas@wur.nl",
+        inviterId,
+      });
+
+      const result = await repository.moveOrganizationInvitations(OLD_EMAIL, NEW_EMAIL);
+
+      assertSuccess(result);
+      expect(result.value).toBe(0);
+      expect(await emailOf(lapsed.id)).toBe(OLD_EMAIL);
+      expect(await emailOf(accepted.id)).toBe(OLD_EMAIL);
+      expect(await emailOf(someoneElses.id)).toBe("lukas@wur.nl");
+    });
+
+    it("leaves the invitation of an organization that already invited the new address", async () => {
+      const alreadyInvited = await testApp.addOrganizationInvitation({
+        organizationId,
+        email: NEW_EMAIL,
+        inviterId,
+      });
+      const stays = await testApp.addOrganizationInvitation({
+        organizationId,
+        email: OLD_EMAIL,
+        inviterId,
+      });
+      const otherOrganizationId = await testApp.createOrganization("Canopy Lab");
+      const moves = await testApp.addOrganizationInvitation({
+        organizationId: otherOrganizationId,
+        email: OLD_EMAIL,
+        inviterId,
+      });
+
+      const result = await repository.moveOrganizationInvitations(OLD_EMAIL, NEW_EMAIL);
+
+      assertSuccess(result);
+      expect(result.value).toBe(1);
+      expect(await emailOf(stays.id)).toBe(OLD_EMAIL);
+      expect(await emailOf(moves.id)).toBe(NEW_EMAIL);
+      expect(await emailOf(alreadyInvited.id)).toBe(NEW_EMAIL);
+    });
+  });
+
   describe("search", () => {
     const search = (query: string, page: { limit?: number; offset?: number } = {}) =>
       repository.search({ query, limit: page.limit ?? 20, offset: page.offset ?? 0 });

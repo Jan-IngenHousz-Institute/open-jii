@@ -1011,6 +1011,7 @@ describe("NotificationDispatchService", () => {
 
     let sendApiKeyCreated: MockInstance<EmailAdapter["sendApiKeyCreatedNotification"]>;
     let sendPasskeyAdded: MockInstance<EmailAdapter["sendPasskeyAddedNotification"]>;
+    let sendEmailAddressChanged: MockInstance<EmailAdapter["sendEmailAddressChangedNotification"]>;
     let footerFor: MockInstance<NotificationUnsubscribeService["footerFor"]>;
 
     beforeEach(() => {
@@ -1021,6 +1022,9 @@ describe("NotificationDispatchService", () => {
         .mockResolvedValue(success(undefined));
       sendPasskeyAdded = vi
         .spyOn(emailAdapter, "sendPasskeyAddedNotification")
+        .mockResolvedValue(success(undefined));
+      sendEmailAddressChanged = vi
+        .spyOn(emailAdapter, "sendEmailAddressChangedNotification")
         .mockResolvedValue(success(undefined));
     });
 
@@ -1054,6 +1058,19 @@ describe("NotificationDispatchService", () => {
         expect(footerFor).not.toHaveBeenCalled();
       },
     );
+
+    it("sends the address change notice to the previous address, not the account's", async () => {
+      const result = await notificationEmail.send(
+        "email_address_changed",
+        accountContext({ previousEmail: "previous@example.com", newEmail: recipientEmail }),
+      );
+
+      assertSuccess(result);
+      expect(sendEmailAddressChanged).toHaveBeenCalledExactlyOnceWith({
+        email: "previous@example.com",
+      });
+      expect(footerFor).not.toHaveBeenCalled();
+    });
   });
 
   describe("the calibration email entries", () => {

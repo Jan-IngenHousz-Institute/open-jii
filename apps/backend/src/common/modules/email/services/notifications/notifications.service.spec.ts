@@ -1828,6 +1828,53 @@ describe("NotificationsService", () => {
     });
   });
 
+  describe("sendEmailAddressChangedNotification", () => {
+    let mockRenderEmailAddressChangedNotificationEmail: MockInstance;
+    let mockSendMail: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      mockRenderEmailAddressChangedNotificationEmail = spyOnProtected(
+        service,
+        "renderEmailAddressChangedNotificationEmail",
+      ).mockResolvedValue({
+        html: MOCK_HTML_CONTENT,
+        text: MOCK_TEXT_CONTENT,
+      });
+      mockSendMail = vi.fn().mockReturnValue({
+        messageId: "test-message-id",
+        accepted: [MOCK_EMAIL],
+        rejected: [],
+        pending: [],
+      });
+      mockCreateTransport.mockReturnValue({ sendMail: mockSendMail });
+    });
+
+    it("renders the notice, naming no address, and sends it to the address given", async () => {
+      const result = await service.sendEmailAddressChangedNotification({ email: MOCK_EMAIL });
+
+      assertSuccess(result);
+      expect(mockRenderEmailAddressChangedNotificationEmail).toHaveBeenCalledExactlyOnceWith({
+        host: "localhost:3000",
+        baseUrl: "http://localhost:3000",
+      });
+      expect(mockSendMail).toHaveBeenCalledWith({
+        to: MOCK_EMAIL,
+        from: { name: "openJII", address: "noreply@localhost" },
+        subject: "The email address on your openJII account was changed",
+        html: MOCK_HTML_CONTENT,
+        text: MOCK_TEXT_CONTENT,
+      });
+    });
+
+    it("fails when the email cannot be sent", async () => {
+      mockSendMail.mockRejectedValue(new Error("SMTP down"));
+
+      const result = await service.sendEmailAddressChangedNotification({ email: MOCK_EMAIL });
+
+      assertFailure(result);
+    });
+  });
+
   describe("the unsubscribe footer", () => {
     const FOOTER = {
       categoryLabel: "Requests and invitations",

@@ -161,6 +161,41 @@ export class MailchimpAdapter implements NewsletterPort {
     }
   }
 
+  async moveSubscription(fromEmail: string, toEmail: string): Promise<Result<void>> {
+    // Nobody asked for this, so an environment without a newsletter is not a failure.
+    if (!this.config.isConfigured) {
+      return success(undefined);
+    }
+
+    const from = await this.getStatus(fromEmail);
+    if (from.isFailure()) {
+      return failure(from.error);
+    }
+    if (from.value !== "subscribed") {
+      return success(undefined);
+    }
+
+    const to = await this.getStatus(toEmail);
+    if (to.isFailure()) {
+      return failure(to.error);
+    }
+    if (to.value !== "none") {
+      return this.unsubscribe(fromEmail);
+    }
+
+    // Keeps one contact and its consent record rather than a new signup.
+    try {
+      await this.httpService.axiosRef.patch(
+        this.memberUrl(fromEmail),
+        { email_address: toEmail },
+        this.requestConfig(),
+      );
+      return success(undefined);
+    } catch (error) {
+      return this.toFailure(error, ErrorCodes.MAILCHIMP_SUBSCRIBE_FAILED, "moveSubscription");
+    }
+  }
+
   private async upsertMember(email: string, status: "pending" | "subscribed"): Promise<void> {
     const body: Record<string, unknown> = {
       email_address: email,

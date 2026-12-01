@@ -300,6 +300,9 @@ const NOTIFICATION_EMAILS: { [T in NotificationType]?: EmailSender<T> } = {
     email.sendApiKeyCreatedNotification({ keyName: params.keyName, email: recipientEmail }),
   passkey_added: (email, { params, recipientEmail }) =>
     email.sendPasskeyAddedNotification({ passkeyName: params.passkeyName, email: recipientEmail }),
+  // By the time this sends, the account's address is the new one; the notice is for the old.
+  email_address_changed: (email, { params }) =>
+    email.sendEmailAddressChangedNotification({ email: params.previousEmail }),
 };
 
 /** Turns a stored notification into the email its type sends. */

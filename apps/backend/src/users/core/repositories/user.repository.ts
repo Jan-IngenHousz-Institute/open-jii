@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import {
+  alias,
   eq,
   asc,
   ne,
@@ -266,6 +267,45 @@ export class UserRepository {
           ),
         ),
     );
+  }
+
+  /**
+   * Gives the pending, unexpired organization invitations for an address, compared
+   * lowercased, to another address, except where the organization already has one
+   * pending for that address. Returns how many moved.
+   */
+  async moveOrganizationInvitations(fromEmail: string, toEmail: string): Promise<Result<number>> {
+    const held = alias(organizationInvitations, "held");
+    const now = new Date();
+
+    return tryCatch(async () => {
+      const moved = await this.database
+        .update(organizationInvitations)
+        .set({ email: toEmail })
+        .where(
+          and(
+            sql`lower(${organizationInvitations.email}) = lower(${fromEmail})`,
+            eq(organizationInvitations.status, "pending"),
+            gt(organizationInvitations.expiresAt, now),
+            notExists(
+              this.database
+                .select({ one: sql`1` })
+                .from(held)
+                .where(
+                  and(
+                    sql`${held.organizationId} = ${sql.identifier("organization_invitations")}.${sql.identifier("organization_id")}`,
+                    sql`lower(${held.email}) = lower(${toEmail})`,
+                    eq(held.status, "pending"),
+                    gt(held.expiresAt, now),
+                  ),
+                ),
+            ),
+          ),
+        )
+        .returning({ id: organizationInvitations.id });
+
+      return moved.length;
+    });
   }
 
   async findUsersByIds(userIds: string[]): Promise<Result<UserProfileMetadata[]>> {

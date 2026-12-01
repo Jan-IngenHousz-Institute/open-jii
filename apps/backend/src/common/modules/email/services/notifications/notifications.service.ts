@@ -14,6 +14,7 @@ import { renderDataExportReadyNotification } from "@repo/transactional/render/da
 import { renderDataUploadCompletedNotification } from "@repo/transactional/render/data-upload-completed-notification";
 import { renderDataUploadFailedNotification } from "@repo/transactional/render/data-upload-failed-notification";
 import { renderDataUploadPartlyCompletedNotification } from "@repo/transactional/render/data-upload-partly-completed-notification";
+import { renderEmailAddressChangedNotification } from "@repo/transactional/render/email-address-changed-notification";
 import { renderExperimentMadePublicNotification } from "@repo/transactional/render/experiment-made-public-notification";
 import { renderJoinRequestRejected } from "@repo/transactional/render/join-request-rejected";
 import { renderJoinRequestSubmitted } from "@repo/transactional/render/join-request-submitted";
@@ -274,6 +275,13 @@ export class NotificationsService {
     ...args: Parameters<typeof renderPasskeyAddedNotification>
   ) {
     return renderPasskeyAddedNotification(...args);
+  }
+
+  /* v8 ignore next 5 */
+  protected renderEmailAddressChangedNotificationEmail(
+    ...args: Parameters<typeof renderEmailAddressChangedNotification>
+  ) {
+    return renderEmailAddressChangedNotification(...args);
   }
 
   // Logs in to the SMTP server without sending anything.
@@ -880,6 +888,41 @@ export class NotificationsService {
         this.sendFailure(error, {
           msg: "Failed to send passkey added notification",
           operation: "sendPasskeyAddedNotification",
+          error,
+        }),
+    );
+  }
+
+  async sendEmailAddressChangedNotification(input: { email: string }) {
+    const { email } = input;
+
+    return await tryCatch(
+      async () => {
+        const baseUrl = this.emailConfigService.getBaseUrl();
+        const { host } = new URL(baseUrl);
+
+        const { html, text } = await this.renderEmailAddressChangedNotificationEmail({
+          host,
+          baseUrl,
+        });
+
+        await this.dispatch({
+          to: email,
+          subject: "The email address on your openJII account was changed",
+          html,
+          text,
+        });
+
+        this.logger.log({
+          msg: "Email address changed notification sent",
+          operation: "sendEmailAddressChangedNotification",
+          status: "success",
+        });
+      },
+      (error) =>
+        this.sendFailure(error, {
+          msg: "Failed to send email address changed notification",
+          operation: "sendEmailAddressChangedNotification",
           error,
         }),
     );

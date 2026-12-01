@@ -1,5 +1,7 @@
-import type { BetterAuthPlugin } from "better-auth";
+import { BASE_ERROR_CODES } from "better-auth";
+import type { BetterAuthPlugin, GenericEndpointContext } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
+import { generateRandomString, symmetricEncrypt } from "better-auth/crypto";
 import { emailOTP } from "better-auth/plugins";
 import { z } from "zod";
 
@@ -9,6 +11,8 @@ const OTP_LENGTH = 6;
 const SIGN_IN_PATH = "/sign-in/email-otp";
 const REQUEST_EMAIL_CHANGE_PATH = "/email-otp/request-email-change";
 const EMAIL_CHANGE_PATHS = [REQUEST_EMAIL_CHANGE_PATH, "/email-otp/change-email"];
+// emailOTP's default `expiresIn`, which openJII does not set.
+const CODE_LIFETIME_SECONDS = 300;
 
 // Each of these leaves the review account a way in that a new code does not close: a passkey, an
 // API key, a linked GitHub or ORCID account, or the account moved to an address someone else reads.
@@ -46,6 +50,13 @@ function sendFailureCode(error: unknown): string {
   return error instanceof Error ? error.name : "unknown";
 }
 
+/** The signed-in user as stored, when their email is an address. */
+async function signedInUserWithAddress(ctx: GenericEndpointContext) {
+  const session = await getSessionFromCtx(ctx);
+  const user = session && (await ctx.context.internalAdapter.findUserById(session.user.id));
+  return user && z.email().safeParse(user.email).success ? user : null;
+}
+
 interface OTPMessage {
   email: string;
   otp: string;
@@ -76,7 +87,6 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
 
   const plugin = emailOTP({
     otpLength: OTP_LENGTH,
-    // Gated below to accounts that still need an address; nobody else can change theirs yet.
     changeEmail: { enabled: true },
     // Not hashed: a six-digit code is recovered from its hash by trying all of them.
     storeOTP: "encrypted",
@@ -87,15 +97,26 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
         return;
       }
 
-      try {
-        await sendEmail(request);
-      } catch (error) {
-        ctx?.context.logger.error(SIGN_IN_EMAIL_FAILED_LOG_LINE, {
-          type: request.type,
-          code: sendFailureCode(error),
-        });
-        throw error;
+      const send = async () => {
+        try {
+          await sendEmail(request);
+        } catch (error) {
+          ctx?.context.logger.error(SIGN_IN_EMAIL_FAILED_LOG_LINE, {
+            type: request.type,
+            code: sendFailureCode(error),
+          });
+          throw error;
+        }
+      };
+
+      // An account with an address is not kept waiting, so a free address answers no later
+      // than one another account holds. Registration's send is awaited.
+      if (request.type === "change-email" && ctx && (await signedInUserWithAddress(ctx))) {
+        send().catch(() => undefined);
+        return;
       }
+
+      await send();
     },
   });
 
@@ -111,6 +132,8 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
     !!context.path && NEW_SIGN_IN_METHOD_PATHS.includes(context.path);
   const isEmailChangePath = (context: { path?: string }) =>
     !!context.path && EMAIL_CHANGE_PATHS.includes(context.path);
+  const isEmailChangeRequestPath = (context: { path?: string }) =>
+    context.path === REQUEST_EMAIL_CHANGE_PATH;
 
   // A refusal thrown here skips the after hooks, so it logs itself. No line names the address.
   const capReviewSignIn = createAuthMiddleware((ctx) => {
@@ -140,12 +163,12 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
     }
   });
 
-  // Changing the address with a code is how an account with none, an ORCID sign-up whose email
-  // is private, gets one during registration, so only an account whose email is not an address
-  // may. `registered` is not consulted: a signed-in client can set it through /update-user. The
-  // user is read from the database, because the session's cached copy can be a day old. No line
-  // names the address.
-  const refuseEmailChangeUnlessNeeded = createAuthMiddleware(async (ctx) => {
+  // An account whose email is not an address, an ORCID sign-up whose email is private, gets one
+  // here during registration, and is told when the address is taken. An account with an address
+  // needs a fresh session, as for linking a provider. The user is read from the database, because
+  // the session's cached copy can be a day old, and `registered` is not consulted: a signed-in
+  // client can set it through /update-user. No line names the address.
+  const gateEmailChange = createAuthMiddleware(async (ctx) => {
     const session = await getSessionFromCtx(ctx);
     if (!session) {
       return;
@@ -157,7 +180,12 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
     }
 
     if (z.email().safeParse(user.email).success) {
-      throw new APIError("FORBIDDEN", { message: "This account already has an email address" });
+      const { freshAge } = ctx.context.sessionConfig;
+      const age = Date.now() - new Date(session.session.createdAt).getTime();
+      if (freshAge !== 0 && age >= freshAge * 1000) {
+        throw APIError.from("FORBIDDEN", BASE_ERROR_CODES.SESSION_NOT_FRESH);
+      }
+      return;
     }
 
     // The library answers an address someone else holds with a success and sends nothing.
@@ -172,6 +200,37 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
         message: "This email is already associated with another account",
       });
     }
+  });
+
+  // For an address another account holds the library answers success, sends nothing and deletes
+  // its code, so wrong codes would never run out. A code nobody is sent stands in, built as
+  // requestEmailChangeEmailOTP in better-auth's plugins/email-otp/routes.mjs builds its own.
+  const standInForTakenAddress = createAuthMiddleware(async (ctx) => {
+    const parsed = zEmailChangeRequestBody.safeParse(ctx.body);
+    if (isAPIError(ctx.context.returned) || !parsed.success) {
+      return;
+    }
+
+    const user = await signedInUserWithAddress(ctx);
+    if (!user) {
+      return;
+    }
+
+    const newEmail = parsed.data.newEmail.toLowerCase();
+    const holder = await ctx.context.internalAdapter.findUserByEmail(newEmail);
+    if (!holder || holder.user.id === user.id) {
+      return;
+    }
+
+    const secret = await symmetricEncrypt({
+      key: ctx.context.secretConfig,
+      data: generateRandomString(32),
+    });
+    await ctx.context.internalAdapter.createVerificationValue({
+      identifier: `change-email-otp-${user.email.toLowerCase()}-${newEmail}`,
+      value: `${secret}:0`,
+      expiresAt: new Date(Date.now() + CODE_LIFETIME_SECONDS * 1000),
+    });
   });
 
   const logReviewSignIn = createAuthMiddleware((ctx) => {
@@ -198,9 +257,13 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
         ...(declaredHooks.before ?? []),
         { matcher: isSignInPath, handler: capReviewSignIn },
         { matcher: isNewSignInMethodPath, handler: refuseNewSignInMethod },
-        { matcher: isEmailChangePath, handler: refuseEmailChangeUnlessNeeded },
+        { matcher: isEmailChangePath, handler: gateEmailChange },
       ],
-      after: [...(declaredHooks.after ?? []), { matcher: isSignInPath, handler: logReviewSignIn }],
+      after: [
+        ...(declaredHooks.after ?? []),
+        { matcher: isSignInPath, handler: logReviewSignIn },
+        { matcher: isEmailChangeRequestPath, handler: standInForTakenAddress },
+      ],
     },
   };
 }

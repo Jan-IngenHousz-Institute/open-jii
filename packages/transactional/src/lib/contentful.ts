@@ -13,6 +13,7 @@ export type CmsEmailType =
   | "access-granted-notification"
   | "api-key-created-notification"
   | "confirm-email-otp"
+  | "email-address-changed-notification"
   | "experiment-made-public-notification"
   | "otp-email"
   | "passkey-added-notification"
