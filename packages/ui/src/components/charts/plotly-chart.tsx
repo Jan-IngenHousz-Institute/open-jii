@@ -15,8 +15,8 @@ import type { PlotParams } from "react-plotly.js";
 
 import { cn } from "../../lib/utils";
 import { useDrawTurn } from "./draw-queue";
-import { renderChartFigure } from "./figure-export";
 import { ChartFigureRegistration } from "./figure-export-context";
+import { renderChartFigure } from "./figure-renderer";
 import { PlotlyErrorBoundary } from "./plotly-error-boundary";
 import { loadPlotlyRuntime, loadedPlotlyRuntime, pendingTraceTypes } from "./plotly-loader";
 import { PlotlyTraceGate } from "./plotly-trace-gate";

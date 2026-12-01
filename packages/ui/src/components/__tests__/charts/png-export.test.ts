@@ -2,7 +2,7 @@ import type { ModeBarButton, PlotlyHTMLElement } from "plotly.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toast } from "../../../hooks/use-toast";
-import { renderChartFigure } from "../../charts/figure-export";
+import { renderChartFigure } from "../../charts/figure-renderer";
 import { downloadBrandedPng, withBrandedPngExport } from "../../charts/png-export";
 import type { PreparePngLayout } from "../../charts/png-export";
 import { createPlotlyConfig } from "../../charts/utils";

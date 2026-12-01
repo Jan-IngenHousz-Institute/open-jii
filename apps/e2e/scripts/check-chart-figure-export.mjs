@@ -10,8 +10,8 @@ const requireUi = createRequire(new URL("../../../packages/ui/package.json", imp
 const modules = [
   "download-chart-image",
   "figure-caption",
-  "figure-export",
   "figure-legend",
+  "figure-renderer",
   "png-export",
   "png-resolution",
 ];
@@ -48,7 +48,7 @@ try {
 
   for (const position of ["top", "bottom", "right", "inside"]) {
     const result = await page.evaluate(async (position) => {
-      const { renderChartFigure } = await import("/charts/figure-export");
+      const { renderChartFigure } = await import("/charts/figure-renderer");
       const chart = document.getElementById("chart");
       const Plotly = window.Plotly;
       const legend = {
