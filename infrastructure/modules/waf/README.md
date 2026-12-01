@@ -76,4 +76,6 @@ fields httpRequest.clientIp as ip
 | sort windows desc
 ```
 
+Before blocking, check the query's top addresses for our own servers. Counted by source address, server-to-server calls share one budget per AWS or Databricks egress address: the web app's server rendering calls the backend through the public API domain, the Databricks jobs call the backend's webhooks there, and OpenNext's revalidation requests pass the web ACL. Exempt those callers, with a scope-down or an IP set, or set the limit above their peak first, or a busy rendering instance is blocked and its pages fail for everyone it serves.
+
 To block, set `rate_limit_action = "block"`, the default, on the environment's WAF modules in `infrastructure/env/<environment>/main.tf`.
