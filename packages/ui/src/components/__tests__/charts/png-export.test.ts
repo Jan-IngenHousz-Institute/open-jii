@@ -318,6 +318,30 @@ describe("chart figures", () => {
     expect(new DataView(updated).getUint32(density + 4)).toBe(23622);
   });
 
+  it.each([
+    ["RangeError", new RangeError("Invalid time zone specified: Invalid/Zone")],
+    [
+      "InvalidStateError",
+      new DOMException("Could not read the DOM selection.", "InvalidStateError"),
+    ],
+  ])("preserves an unrelated %s from the Plotly snapshot", async (_name, error) => {
+    toImage.mockRejectedValueOnce(error);
+
+    await expect(renderChartFigure(graph, { format: "png", dpi: 150 })).rejects.toBe(error);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("reports a size refusal when creating the PNG canvas context fails", async () => {
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementationOnce(() => {
+      throw new RangeError("Could not allocate the canvas context");
+    });
+
+    await expect(renderChartFigure(graph, { format: "png", dpi: 600 })).rejects.toBeInstanceOf(
+      PngFigureAllocationError,
+    );
+    expect(toImage).not.toHaveBeenCalled();
+  });
+
   it("reports a size refusal when the browser cannot draw the PNG canvas", async () => {
     const cause = new DOMException("Canvas exceeds max size.", "InvalidStateError");
     drawImage.mockImplementationOnce(() => {
@@ -351,6 +375,17 @@ describe("chart figures", () => {
       PngFigureAllocationError,
     );
     expect(drawImage).toHaveBeenCalled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:chart");
+  });
+
+  it("reports a size refusal when the PNG encoder throws while allocating", async () => {
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementationOnce(() => {
+      throw new RangeError("Could not allocate the PNG buffer");
+    });
+
+    await expect(renderChartFigure(graph, { format: "png", dpi: 600 })).rejects.toBeInstanceOf(
+      PngFigureAllocationError,
+    );
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:chart");
   });
 

@@ -45,14 +45,18 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export function pngCanvasError(error: unknown): unknown {
-  if (
-    error instanceof RangeError ||
-    (error instanceof DOMException && error.name === "InvalidStateError")
-  ) {
-    return new PngFigureAllocationError(error);
+function callPngCanvas<T>(operation: () => T): T {
+  try {
+    return operation();
+  } catch (error) {
+    if (
+      error instanceof RangeError ||
+      (error instanceof DOMException && error.name === "InvalidStateError")
+    ) {
+      throw new PngFigureAllocationError(error);
+    }
+    throw error;
   }
-  return error;
 }
 
 export type PreparePngLayout = (
@@ -112,7 +116,8 @@ export function loadPngLogo(): Promise<HTMLImageElement> {
 }
 
 function getPngContext(): CanvasRenderingContext2D {
-  const context = document.createElement("canvas").getContext("2d");
+  const canvas = document.createElement("canvas");
+  const context = callPngCanvas(() => canvas.getContext("2d"));
   if (!context) throw new Error("Image export is unavailable in this browser.");
   return context;
 }
@@ -191,8 +196,6 @@ export function prepareBrandedFigurePng(
     const url = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml" }));
     try {
       return await addPngFooter(context, await loadImage(url), logo, finalLayout, options.dpi);
-    } catch (error) {
-      throw pngCanvasError(error);
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -259,15 +262,18 @@ async function addPngFooter(
     captionHeight,
   } = layout;
   const canvas = context.canvas;
-  canvas.width = chartWidth;
-  canvas.height = layout.height;
+  callPngCanvas(() => {
+    canvas.width = chartWidth;
+    canvas.height = layout.height;
+    context.drawImage(chart, 0, 0, chartWidth, chartHeight);
+  });
 
   // The footer carries the chart's own background, sampled from its corner, so
   // it continues the export instead of banding it white on a dark theme.
-  context.drawImage(chart, 0, 0, chartWidth, chartHeight);
-  const [r = 255, g = 255, b = 255, a = 255] = context.getImageData(0, 0, 1, 1).data;
+  const { data } = callPngCanvas(() => context.getImageData(0, 0, 1, 1));
+  const [r = 255, g = 255, b = 255, a = 255] = data;
   context.fillStyle = `rgba(${r},${g},${b},${a / 255})`;
-  context.fillRect(0, chartHeight, canvas.width, canvas.height - chartHeight);
+  callPngCanvas(() => context.fillRect(0, chartHeight, canvas.width, canvas.height - chartHeight));
   if (captionLines.length) {
     const brightness = (r * 0.299 + g * 0.587 + b * 0.114) * (a / 255) + (255 - a);
     context.fillStyle = brightness < 128 ? "#ffffff" : "#000000";
@@ -276,22 +282,26 @@ async function addPngFooter(
       const x = CAPTION_PADDING * scale;
       const y =
         chartHeight + (CAPTION_PADDING + CAPTION_FONT_SIZE + index * CAPTION_LINE_HEIGHT) * scale;
-      context.fillText(line.text, x, y);
+      callPngCanvas(() => context.fillText(line.text, x, y));
     });
   }
-  context.drawImage(
-    logo,
-    canvas.width - logoWidth - padding,
-    chartHeight + captionHeight + padding,
-    logoWidth,
-    logoHeight,
+  callPngCanvas(() =>
+    context.drawImage(
+      logo,
+      canvas.width - logoWidth - padding,
+      chartHeight + captionHeight + padding,
+      logoWidth,
+      logoHeight,
+    ),
   );
 
   const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((result) => {
-      if (result) resolve(result);
-      else reject(new PngFigureAllocationError());
-    }, "image/png");
+    callPngCanvas(() =>
+      canvas.toBlob((result) => {
+        if (result) resolve(result);
+        else reject(new PngFigureAllocationError());
+      }, "image/png"),
+    );
   });
   return dpi ? setPngResolution(blob, dpi) : blob;
 }
