@@ -235,6 +235,13 @@ describe("chart figures", () => {
     url: "https://openjii.org/charts/1",
   };
 
+  function encodePng() {
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((callback) => {
+      const blob = new Blob([png], { type: "image/png" });
+      callback(Object.assign(blob, { arrayBuffer: () => readBlob(blob) }));
+    });
+  }
+
   it.each([
     [150, 0x679fd252],
     [300, 0x78a53f76],
@@ -242,11 +249,7 @@ describe("chart figures", () => {
   ] as const)(
     "exports at %i dpi using the chart's current dimensions",
     async (dpi, expectedCrc) => {
-      vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((callback) => {
-        const blob = new Blob([png], { type: "image/png" });
-        callback(Object.assign(blob, { arrayBuffer: () => readBlob(blob) }));
-      });
-
+      encodePng();
       const blob = await renderChartFigure(graph, { format: "png", dpi, caption });
       expect(toImage).toHaveBeenCalledWith(graph, {
         format: "png",
@@ -269,6 +272,46 @@ describe("chart figures", () => {
       expect(view.getUint8(typeOffset + 12)).toBe(1);
       expect(view.getUint32(typeOffset + 13)).toBe(expectedCrc);
       expect(chunks.indexOf("IDAT")).toBeGreaterThan(typeOffset);
+    },
+  );
+
+  it.each([{ format: "svg" }, { format: "png", dpi: 300 }] as const)(
+    "resolves font families before rendering $format",
+    async (options) => {
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty("--font-sans", "Inter, system-ui");
+      rootStyle.setProperty("--figure-test-font", "Arial");
+      const layout = {
+        font: { family: "var(--font-sans)" },
+        title: { font: { family: "var(--font-sans)" } },
+        xaxis: { tickfont: { family: "var(--font-sans)" } },
+        legend: { font: { family: "var(--figure-test-font)" } },
+        annotations: [{ text: "note", font: { family: "var(--missing-font)" } }],
+      };
+      const live = Object.assign(document.createElement("div"), {
+        data: [{ y: [1, 2] }],
+        layout,
+        _fullLayout: { width: 480, height: 320 },
+      }) as unknown as PlotlyHTMLElement;
+      encodePng();
+      try {
+        await renderChartFigure(live, options);
+        const [snapshot] = toImage.mock.lastCall ?? [];
+        expect(snapshot.layout).toMatchObject({
+          width: 480,
+          height: 320,
+          font: { family: "Inter, system-ui, sans-serif" },
+          title: { font: { family: "Inter, system-ui, sans-serif" } },
+          xaxis: { tickfont: { family: "Inter, system-ui, sans-serif" } },
+          legend: { font: { family: "Arial, sans-serif" } },
+          annotations: [{ text: "note", font: { family: "sans-serif" } }],
+        });
+        expect(JSON.stringify(snapshot.layout)).not.toContain("var(");
+        expect(layout.font.family).toBe("var(--font-sans)");
+      } finally {
+        rootStyle.removeProperty("--font-sans");
+        rootStyle.removeProperty("--figure-test-font");
+      }
     },
   );
 
@@ -297,6 +340,29 @@ describe("chart figures", () => {
     expect(svg.querySelector("tspan")?.textContent).toBe(`${caption.name} · ${caption.url}`);
     expect(svg.textContent).toContain("Axis title");
     expect(svg.textContent).toContain("Legend");
+  });
+
+  it("keeps every URL segment intact and fits the longest one on a narrow SVG", async () => {
+    toImage.mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="320"/>');
+    const id = "012a3334-86a3-46fb-91a6-f7082d138ced";
+    const caption = { name: "Yield", url: `https://openjii.org/analysis/visualizations/${id}` };
+    const image = await renderChartFigure(graph, { format: "svg", caption });
+    const svg = new DOMParser().parseFromString(
+      new TextDecoder().decode(await readBlob(image)),
+      "image/svg+xml",
+    );
+    const rows = [...svg.querySelectorAll("tspan")];
+
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Yield ·",
+      "https://openjii.org/",
+      "analysis/",
+      "visualizations/",
+      id,
+    ]);
+    expect(Number(rows.at(-1)?.getAttribute("font-size"))).toBeGreaterThan(0);
+    expect(Number(rows.at(-1)?.getAttribute("font-size"))).toBeLessThan(12);
+    expect(rows.at(-2)?.hasAttribute("font-size")).toBe(false);
   });
 });
 

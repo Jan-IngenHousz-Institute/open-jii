@@ -23,8 +23,8 @@ to determine the exported pixel count. For example, a chart that is 960 pixels
 wide on screen exports at 3,000 pixels wide at 300 dpi. The openJII logo and
 any caption sit below the chart and add height to the image. SVG has no
 resolution setting. Parts drawn using WebGL are embedded as a bitmap in the SVG.
-The caption includes the saved chart's URL. Opening that URL requires access to
-the experiment.
+The caption includes the saved chart's URL. In narrow figures, it wraps the URL
+between path segments. Opening that URL requires access to the experiment.
 
 The chart toolbar also offers a quick PNG download where enabled. To work
 with the underlying measurements in R or Python, create a dataset export.

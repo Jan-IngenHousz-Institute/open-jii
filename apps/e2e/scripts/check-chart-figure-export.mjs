@@ -10,6 +10,7 @@ const requireUi = createRequire(new URL("../../../packages/ui/package.json", imp
 const modules = [
   "download-chart-image",
   "figure-caption",
+  "figure-fonts",
   "figure-legend",
   "figure-renderer",
   "png-export",
@@ -51,6 +52,8 @@ try {
       const { renderChartFigure } = await import("/charts/figure-renderer");
       const chart = document.getElementById("chart");
       const Plotly = window.Plotly;
+      document.documentElement.style.setProperty("--chart-font", "Arial");
+      document.documentElement.style.setProperty("--font-sans", "var(--chart-font), system-ui");
       const legend = {
         top: { orientation: "h", yref: "container", y: 1, yanchor: "top" },
         bottom: { orientation: "h", yref: "container", y: 0, yanchor: "bottom" },
@@ -70,9 +73,17 @@ try {
         {
           width: 480,
           height: 420,
+          font: { family: "var(--font-sans)" },
           plot_bgcolor: "#f7f7f7",
           showlegend: true,
-          legend: { xref: "container", x: 0.5, xanchor: "center", ...legend, maxheight: 64 },
+          legend: {
+            xref: "container",
+            x: 0.5,
+            xanchor: "center",
+            ...legend,
+            maxheight: 64,
+            font: { family: "var(--other-font, var(--chart-font))" },
+          },
           margin: { t: 92, b: 92, l: 56, r: 160, autoexpand: false },
           xaxis: { title: { text: "Time" } },
           yaxis: { title: { text: "Yield" } },
@@ -92,6 +103,8 @@ try {
       ).documentElement;
       document.body.append(svg);
       const viewport = svg.getBoundingClientRect();
+      const axisFont = svg.querySelector(".xtick text").style.fontFamily;
+      const legendFont = svg.querySelector(".legendtext").style.fontFamily;
       const rects = [...svg.querySelectorAll(".legend .legendtext")].map((node) =>
         node.getBoundingClientRect(),
       );
@@ -134,6 +147,8 @@ try {
         scroll,
         scrollAfterExport: chart.querySelector(".legend .scrollbox").getAttribute("transform"),
         clip: svg.querySelector(".legend .scrollbox").getAttribute("clip-path"),
+        axisFont,
+        legendFont,
         entryCount: rects.length,
         withinViewport,
         livePlotSize,
@@ -156,6 +171,8 @@ try {
     );
     assert.equal(result.scrollAfterExport, result.scroll, position);
     assert.equal(result.clip, null, `${position}: SVG labels must not clip to the live viewport`);
+    assert.equal(result.axisFont, "Arial, system-ui, sans-serif", position);
+    assert.equal(result.legendFont, "Arial, sans-serif", position);
     assert.equal(result.entryCount, 18, position);
     assert.ok(result.withinViewport, `${position}: all SVG labels must fit within the figure`);
     assert.ok(result.outsidePlot, `${position}: the SVG legend must fit outside the plot`);
@@ -164,7 +181,9 @@ try {
     assert.equal(result.pngWidth, result.expectedPngWidth, position);
     assert.ok(result.lastSymbolInPng, `${position}: the last legend symbol must appear in PNG`);
   }
-  console.log("Scrolled top, bottom, right and inside legends fit in PNG and SVG.");
+  console.log(
+    "Scrolled top, bottom, right and inside legends fit in PNG and SVG with resolved fonts.",
+  );
 } finally {
   await browser.close();
 }

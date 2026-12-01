@@ -1,4 +1,11 @@
-import type { Config, Layout, ModeBarButton, ModeBarButtonAny, PlotlyHTMLElement } from "plotly.js";
+import type {
+  Config,
+  Layout,
+  ModeBarButton,
+  ModeBarButtonAny,
+  PlotlyHTMLElement,
+  RootOrData,
+} from "plotly.js";
 
 import { toast } from "../../hooks/use-toast";
 import { downloadChartImage } from "./download-chart-image";
@@ -43,16 +50,6 @@ export async function downloadBrandedPng(
   options: PngExportOptions = {},
   prepareLayout?: PreparePngLayout,
 ): Promise<void> {
-  const blob = await renderBrandedPng(graph, options, prepareLayout);
-  downloadChartImage(blob, `${options.filename || "plot"}.png`);
-}
-
-export async function renderBrandedPng(
-  graph: PlotlyHTMLElement,
-  options: PngExportOptions = {},
-  prepareLayout?: PreparePngLayout,
-): Promise<Blob> {
-  const { Plotly } = await import("./plotly-runtime");
   const width = options.width ?? graph.layout?.width ?? graph.clientWidth;
   const height = options.height ?? graph.layout?.height ?? graph.clientHeight;
   const figure = prepareLayout
@@ -63,10 +60,22 @@ export async function renderBrandedPng(
         config: (graph as PlotlyHTMLElement & { _context?: Partial<Config> })._context,
       }
     : graph;
+  const blob = await renderBrandedPng(
+    figure,
+    prepareLayout ? { ...options, width, height } : options,
+  );
+  downloadChartImage(blob, `${options.filename || "plot"}.png`);
+}
+
+export async function renderBrandedPng(
+  figure: RootOrData,
+  options: PngExportOptions,
+): Promise<Blob> {
+  const { Plotly } = await import("./plotly-runtime");
   const chartImage = Plotly.toImage(figure, {
     format: "png",
-    width: prepareLayout ? width : (options.width ?? null),
-    height: prepareLayout ? height : (options.height ?? null),
+    width: options.width ?? null,
+    height: options.height ?? null,
     scale: options.scale ?? 1,
   }).then(loadImage);
   return addPngFooter(chartImage, options);
@@ -118,12 +127,12 @@ async function addPngFooter(
   if (captionLines.length) {
     const brightness = (r * 0.299 + g * 0.587 + b * 0.114) * (a / 255) + (255 - a);
     context.fillStyle = brightness < 128 ? "#ffffff" : "#000000";
-    context.font = `${CAPTION_FONT_SIZE * scale}px ${CAPTION_FONT_FAMILY}`;
     captionLines.forEach((line, index) => {
+      context.font = `${line.fontSize * scale}px ${CAPTION_FONT_FAMILY}`;
       const x = CAPTION_PADDING * scale;
       const y =
         chartHeight + (CAPTION_PADDING + CAPTION_FONT_SIZE + index * CAPTION_LINE_HEIGHT) * scale;
-      context.fillText(line, x, y);
+      context.fillText(line.text, x, y);
     });
   }
   context.drawImage(

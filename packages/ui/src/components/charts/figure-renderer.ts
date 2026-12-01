@@ -1,4 +1,4 @@
-import type { PlotlyHTMLElement } from "plotly.js";
+import type { Config, PlotlyHTMLElement, RootOrData } from "plotly.js";
 
 import {
   CAPTION_FONT_FAMILY,
@@ -10,6 +10,7 @@ import {
 } from "./figure-caption";
 import type { FigureCaption } from "./figure-caption";
 import type { FigureExportOptions } from "./figure-export";
+import { resolveFigureFonts } from "./figure-fonts";
 import { expandFigureLegend, getOverflowingLegend } from "./figure-legend";
 import { renderBrandedPng, renderBrandedPngFromSvg } from "./png-export";
 
@@ -20,12 +21,13 @@ export async function renderChartFigure(
   options: FigureExportOptions,
 ): Promise<Blob> {
   const overflowingLegend = getOverflowingLegend(graph);
+  const snapshot = prepareSnapshot(graph);
   const pngOptions =
     options.format === "png"
       ? { dpi: options.dpi, scale: options.dpi / 96, caption: options.caption }
       : undefined;
   if (pngOptions && !overflowingLegend) {
-    return renderBrandedPng(graph, pngOptions);
+    return renderBrandedPng(snapshot, pngOptions);
   }
 
   const { Plotly } = await import("./plotly-runtime");
@@ -35,7 +37,7 @@ export async function renderChartFigure(
     height: null,
     imageDataOnly: true,
   } as const;
-  const markup = await Plotly.toImage(graph, snapshotOptions);
+  const markup = await Plotly.toImage(snapshot, snapshotOptions);
   if (!overflowingLegend && !options.caption) {
     return new Blob([markup], { type: "image/svg+xml" });
   }
@@ -49,6 +51,25 @@ export async function renderChartFigure(
     return renderBrandedPngFromSvg(new XMLSerializer().serializeToString(doc), pngOptions);
   if (options.caption) appendSvgCaption(svg, options.caption);
   return new Blob([new XMLSerializer().serializeToString(doc)], { type: "image/svg+xml" });
+}
+
+function prepareSnapshot(graph: PlotlyHTMLElement): RootOrData {
+  const layout = resolveFigureFonts(graph.layout);
+  if (layout === graph.layout) return graph;
+
+  const { _fullLayout, _context } = graph as PlotlyHTMLElement & {
+    _fullLayout?: { width: number; height: number };
+    _context?: Partial<Config>;
+  };
+  return {
+    data: structuredClone(graph.data),
+    layout: {
+      ...layout,
+      width: _fullLayout?.width ?? layout.width ?? graph.clientWidth,
+      height: _fullLayout?.height ?? layout.height ?? graph.clientHeight,
+    },
+    config: _context,
+  };
 }
 
 function appendSvgCaption(svg: Element, caption: FigureCaption): void {
@@ -77,11 +98,12 @@ function appendSvgCaption(svg: Element, caption: FigureCaption): void {
   lines.forEach((line, index) => {
     const row = doc.createElementNS(SVG_NAMESPACE, "tspan");
     row.setAttribute("x", String(CAPTION_PADDING));
+    if (line.fontSize < CAPTION_FONT_SIZE) row.setAttribute("font-size", String(line.fontSize));
     row.setAttribute(
       "y",
       String(height + CAPTION_PADDING + CAPTION_FONT_SIZE + index * CAPTION_LINE_HEIGHT),
     );
-    row.textContent = line;
+    row.textContent = line.text;
     text.append(row);
   });
   svg.append(text);
