@@ -155,8 +155,9 @@ function normalizeTraceTimes(curves: TraceCurve[]): "date" | "linear" {
 
   for (const { x } of curves) {
     for (const [index, time] of x.entries()) {
-      if (isDateAxis && typeof time === "number") {
-        x[index] = new Date(time).toISOString();
+      if (isDateAxis && time !== null) {
+        const milliseconds = typeof time === "string" ? timestampMilliseconds(time) : time;
+        x[index] = new Date(milliseconds).toISOString();
       } else if (!isDateAxis && typeof time === "string") {
         x[index] = timestampMilliseconds(time);
       }

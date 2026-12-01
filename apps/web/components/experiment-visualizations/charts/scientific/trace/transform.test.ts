@@ -67,7 +67,7 @@ describe("transformTraceRows", () => {
       "times",
     );
     expect(xAxisType).toBe("date");
-    expect(curves[0]?.x).toEqual(["2026-03-01T10:00:00Z", "2026-03-01T10:00:01Z"]);
+    expect(curves[0]?.x).toEqual(["2026-03-01T10:00:00.000Z", "2026-03-01T10:00:01.000Z"]);
   });
 
   it.each([false, true])(
@@ -90,6 +90,22 @@ describe("transformTraceRows", () => {
       expect(curves.map((curve) => curve.x)).toEqual(readings.map((row) => row.expected));
     },
   );
+
+  it("keeps offset-bearing and zone-less timestamps at the same instant after filtering", () => {
+    const timestamps = {
+      values: "[3,6]",
+      times: '["2026-03-01T11:00:01+01:00","2026-03-01 10:00:02"]',
+    };
+    const elapsed = { values: "[1,2]", times: "[0,20]" };
+
+    const all = transformTraceRows([elapsed, timestamps], "values", "times");
+    const filtered = transformTraceRows([timestamps], "values", "times");
+
+    expect(all.xAxisType).toBe("linear");
+    expect(filtered.xAxisType).toBe("date");
+    expect(all.curves[1]?.x).toEqual([1772359201000, 1772359202000]);
+    expect(filtered.curves[0]?.x).toEqual(["2026-03-01T10:00:01.000Z", "2026-03-01T10:00:02.000Z"]);
+  });
 
   it("uses a date axis when separate times mix timestamps and epoch milliseconds", () => {
     const { xAxisType, curves } = transformTraceRows(
