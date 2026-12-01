@@ -6,8 +6,8 @@ import { useMemo, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
 import { WellKnownColumnTypes } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { isChartColumnCandidate } from "@repo/api/domains/experiment/visualizations/experiment-visualization-role-rules";
 import type { ExperimentChartType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
-import { isPlottableColumn } from "@repo/api/transforms/column-type-utils";
 import { useTranslation } from "@repo/i18n";
 import {
   AlertDialog,
@@ -63,25 +63,15 @@ export function VisualizationWorkspace({
     error: columnsError,
   } = useColumnMetadata(experimentId, tableName, join);
 
-  // One plottable column list (complex types stripped). Each chart's
-  // data-panel applies per-role kind filtering on top via
-  // `filterColumnsForRole` from the visualization contracts.
-  //
-  // CONTRIBUTOR (STRUCT) and QUESTIONS (ARRAY<STRUCT>) would normally be
-  // stripped here as kind="complex", but the bar chart accepts them on its
-  // X axis to support per-contributor and per-question-answer histograms.
-  // Keeping them in the list is safe for other chart types because
-  // `filterColumnsForRole` re-drops complex kinds for any role whose
-  // contract doesn't explicitly accept them.
   const columns = useMemo(
     () =>
       tableColumns.filter(
         (col) =>
-          isPlottableColumn(col.type_text) ||
+          isChartColumnCandidate(col.type_text, watchedChartType) ||
           col.type_text === WellKnownColumnTypes.CONTRIBUTOR ||
           col.type_text === WellKnownColumnTypes.DEVICE,
       ),
-    [tableColumns],
+    [tableColumns, watchedChartType],
   );
 
   const handleTableChange = (newTable: string) => {

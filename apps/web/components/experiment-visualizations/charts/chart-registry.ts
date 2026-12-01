@@ -20,6 +20,7 @@ import { parallelCoordinatesChartType } from "./scientific/parallel-coordinates"
 import { polarChartType } from "./scientific/polar";
 import { radarChartType } from "./scientific/radar";
 import { ternaryChartType } from "./scientific/ternary";
+import { traceChartType } from "./scientific/trace/chart-type";
 import { windRoseChartType } from "./scientific/wind-rose";
 import { boxPlotChartType } from "./statistical/box-plot";
 import { densityPlotChartType } from "./statistical/density-plot";
@@ -58,6 +59,7 @@ const REGISTRY: Record<ExperimentChartType, ChartTypeDef> = {
   ternary: ternaryChartType,
   alluvial: alluvialChartType,
   carpet: carpetChartType,
+  trace: traceChartType,
 };
 
 export function getChartTypeDef(type: ExperimentChartType): ChartTypeDef {

@@ -309,6 +309,9 @@
       "sizeDimension": "Size dimension",
       "labels": "Labels",
       "values": "Values",
+      "traceTimes": "Times",
+      "traceSample": "Sample",
+      "traceEmbeddedTimes": "The values column provides the times.",
       "zAxis": "Z (cell value)",
       "zAxisLevel": "Z (level)",
       "correlationColumns": "Variables",
@@ -852,13 +855,17 @@
         "correlationMatrix": "Correlation matrix",
         "parallelCoordinates": "Parallel coordinates",
         "radar": "Radar",
+        "trace": "Trace",
         "polar": "Polar",
         "windRose": "Wind rose",
         "ternary": "Ternary",
         "alluvial": "Alluvial",
         "carpet": "Carpet"
       },
+      "traceMeasurement": "Measurement {{index}}",
+      "traceTime": "Time",
       "descriptions": {
+        "trace": "Draw one curve per measurement from a column of arrays",
         "line": "Data points connected by line segments",
         "scatter": "Data plotted as points on x and y coordinates",
         "bar": "Group rows by a column and compare counts or aggregates"

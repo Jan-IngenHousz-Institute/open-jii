@@ -310,6 +310,9 @@
       "sizeDimension": "Size dimension",
       "labels": "Labels",
       "values": "Values",
+      "traceTimes": "Zeitpunkte",
+      "traceSample": "Messpunkt",
+      "traceEmbeddedTimes": "Die Wertespalte enthält die Zeitpunkte.",
       "zAxis": "Z (Zellwert)",
       "zAxisLevel": "Z (Niveau)",
       "correlationColumns": "Variablen",
@@ -824,13 +827,17 @@
         "correlationMatrix": "Korrelationsmatrix",
         "parallelCoordinates": "Parallele Koordinaten",
         "radar": "Radar",
+        "trace": "Messkurve",
         "polar": "Polar",
         "windRose": "Windrose",
         "ternary": "Ternär",
         "alluvial": "Alluvial",
         "carpet": "Carpet"
       },
+      "traceMeasurement": "Messung {{index}}",
+      "traceTime": "Zeit",
       "descriptions": {
+        "trace": "Zeichnet eine Kurve pro Messung aus einer Spalte mit Messreihen",
         "line": "Datenpunkte durch Liniensegmente verbunden",
         "scatter": "Daten als Punkte auf x- und y-Koordinaten",
         "bar": "Gruppiert Zeilen nach Spalte und vergleicht Anzahl oder Aggregate"
