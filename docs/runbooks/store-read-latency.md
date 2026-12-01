@@ -68,7 +68,8 @@ when a stopped warehouse must start first. A Postgres failure does not send a re
 warehouse: it is returned as soon as it arrives, except on Overview, which answers 200 with
 `pipelineUnavailable: true` and marks the last activity unavailable. Each request picks its source
 on its own, so while the store fails, a page whose tabs or cards make several requests can show the
-store's answer beside the warehouse's. Each request read again logs once:
+store's answer beside the warehouse's. Each request read again logs once, a failed readiness check
+included, while a store not yet loaded logs nothing:
 
 ```text
 fields @timestamp, msg, errorCode

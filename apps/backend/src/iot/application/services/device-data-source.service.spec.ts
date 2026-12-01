@@ -202,6 +202,33 @@ describe("DeviceDataSourceService", () => {
       expect(asked).toEqual(["warehouse"]);
     });
 
+    it("log a failed readiness check as read again from the warehouse, and a store not yet loaded as nothing", async () => {
+      const warning = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      const refused = AppError.internal(
+        "connect ECONNREFUSED",
+        ErrorCodes.SERVING_STORE_QUERY_FAILED,
+      );
+      vi.spyOn(servingStore, "hasDeviceEventsLoaded")
+        .mockResolvedValueOnce(failure(refused))
+        .mockResolvedValueOnce(success(false));
+
+      const whileRefused = await service.readFrom("store", failingOnTheStore(STORE_TIMEOUT));
+      const whileNotLoaded = await service.readFrom("store", failingOnTheStore(STORE_TIMEOUT));
+
+      expect([whileRefused, whileNotLoaded]).toEqual([
+        success("the warehouse's answer"),
+        success("the warehouse's answer"),
+      ]);
+      expect(asked).toEqual(["warehouse", "warehouse"]);
+      // The line the store-read-latency runbook counts fallbacks by.
+      expect(warning).toHaveBeenCalledTimes(1);
+      expect(warning).toHaveBeenCalledWith({
+        msg: "Store read failed; answering the device page from the warehouse",
+        operation: "readFrom",
+        errorCode: ErrorCodes.SERVING_STORE_QUERY_FAILED,
+      });
+    });
+
     it.each([
       { refusal: "one page's size", error: AppError.badRequest("", ErrorCodes.PAGE_TOO_LARGE) },
       { refusal: "a read for memory", error: AppError.internal("", "STORE_MEMORY_LIMIT") },

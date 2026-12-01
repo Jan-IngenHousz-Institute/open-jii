@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import type { FlagUser } from "@repo/analytics";
 
-import { AppError } from "../../../common/utils/fp-utils";
+import { AppError, failure } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import type { DeviceDataSource } from "../../core/models/device-data.model";
 import { ANALYTICS_PORT } from "../../core/ports/analytics.port";
@@ -126,7 +126,9 @@ export class DeviceDataSourceService {
     read: (source: DeviceDataSource) => Promise<Result<T>>,
   ): Promise<Result<T> | "not loaded"> {
     const loaded = await this.servingStore.hasDeviceEventsLoaded();
-    const isStoreReady = loaded.isSuccess() && loaded.value;
-    return isStoreReady ? read("store") : "not loaded";
+    if (loaded.isFailure()) {
+      return failure(loaded.error);
+    }
+    return loaded.value ? read("store") : "not loaded";
   }
 }
