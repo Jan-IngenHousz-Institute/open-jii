@@ -21,34 +21,26 @@ const NO_COLUMNS: ExperimentDataColumn[] = [];
  * revision, and the experiment's freshness poll refreshes them when it moves, so the answer
  * never goes stale on its own.
  */
-export function columnMetadataQueryOptions(
-  experimentId: string,
-  tableName: string | undefined,
-  join?: ExperimentDataJoin,
-) {
-  const validJoin = isDataJoinValid(join);
-  return orpc.experiments.getExperimentTableColumns.queryOptions({
-    input: {
-      id: experimentId,
-      tableName: tableName ?? "",
-      join: validJoin && join ? JSON.stringify(join) : undefined,
-    },
-    meta: { secondaryTableName: validJoin ? join?.tableName : undefined },
-    staleTime: Infinity,
-    enabled: Boolean(tableName),
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: shouldRetryQuery,
-  });
-}
-
 export function useColumnMetadata(
   experimentId: string,
   tableName: string | undefined,
   join?: ExperimentDataJoin,
 ): ColumnMetadata {
+  const validJoin = isDataJoinValid(join);
   const { data, isLoading, error } = useQuery(
-    columnMetadataQueryOptions(experimentId, tableName, join),
+    orpc.experiments.getExperimentTableColumns.queryOptions({
+      input: {
+        id: experimentId,
+        tableName: tableName ?? "",
+        join: validJoin && join ? JSON.stringify(join) : undefined,
+      },
+      meta: { secondaryTableName: validJoin ? join?.tableName : undefined },
+      staleTime: Infinity,
+      enabled: Boolean(tableName),
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      retry: shouldRetryQuery,
+    }),
   );
 
   return { columns: data?.columns ?? NO_COLUMNS, isLoading, error };

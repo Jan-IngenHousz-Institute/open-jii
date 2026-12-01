@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import type { SkippedDashboardFilter } from "../../experiment-dashboards/dashboard-filters-context";
 import { SkippedFiltersNotice } from "../../experiment-dashboards/widgets/shell/skipped-filters-notice";
 import { ChartResolutionNotice } from "./chart-resolution-notice";
 import type { ChartResolution } from "./chart-resolution-notice";
@@ -11,7 +12,7 @@ import type { ChartTruncation } from "./hooks/use-chart-data";
 interface ChartWithReadNoticeProps {
   truncation?: ChartTruncation;
   resolution?: ChartResolution;
-  skippedFilters?: { label: string }[];
+  skippedFilters?: SkippedDashboardFilter[];
   children: ReactNode;
 }
 

@@ -26,7 +26,7 @@ const EXPERIMENT_ID = "exp-1";
 function viz(
   id: string,
   sources: [ExperimentRole, string][],
-  rest: Partial<Pick<ExperimentChartDataConfig, "aggregation" | "filters" | "join">> = {},
+  rest: Partial<Pick<ExperimentChartDataConfig, "aggregation" | "join">> = {},
 ): ExperimentVisualization {
   return createVisualization({
     id,
@@ -95,29 +95,6 @@ function mountRows() {
 }
 
 describe("useChartData on a dashboard", () => {
-  it("does not send a saved malformed numeric exclusion in a chart read", async () => {
-    const chart = viz(
-      "a",
-      [
-        ["x", "timestamp"],
-        ["y", "f0"],
-      ],
-      { filters: [{ column: "f0", operator: "not_in", value: [2, "bad"] }] },
-    );
-    server.mount(contract.experiments.getExperimentTableColumns, {
-      body: { columns: [{ name: "f0", type_name: "DOUBLE", type_text: "DOUBLE" }] },
-    });
-    const spy = mountRows();
-    const { result } = renderHook(() => useChartData(chart, EXPERIMENT_ID, undefined), {
-      wrapper: dashboardWrapper([chart]),
-    });
-
-    await waitFor(() => expect(result.current.rows).toHaveLength(3));
-    for (const { query } of spy.calls) {
-      expect(query).not.toHaveProperty("filters");
-    }
-  });
-
   it("keeps a joined chart out of an otherwise compatible shared read", async () => {
     const join = {
       tableName: "weather",

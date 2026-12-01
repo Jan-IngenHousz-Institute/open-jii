@@ -1466,7 +1466,8 @@
   },
   "dataFilters": {
     "operatorNotIn": "not in",
-    "invalidNumberList": "Enter numbers separated by commas.",
+    "ignoredNonNumbers": "Ignored values that aren't numbers ({{values}}).",
+    "ignoredUnsafeIntegers": "Ignored integers outside the safe range ({{values}}).",
     "placeholderSubstring": "Substring",
     "placeholderValue": "Value",
     "placeholderCommaSeparated": "value1, value2, …",

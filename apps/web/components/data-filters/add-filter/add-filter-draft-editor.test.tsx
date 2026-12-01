@@ -76,7 +76,7 @@ describe("AddFilterDraftEditor", () => {
     });
   });
 
-  it("keeps an invalid numeric list visible when switching to not in", async () => {
+  it("warns about the ignored token and allows the exclusion after switching to not in", async () => {
     const user = userEvent.setup();
     const { form } = renderEditor({
       column: { name: "dose", type_name: "DOUBLE", type_text: "DOUBLE" },
@@ -91,9 +91,9 @@ describe("AddFilterDraftEditor", () => {
 
     expect(form.getValues("value")).toEqual([2, "bad"]);
     expect(input).toHaveValue("2, bad");
-    expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("alert")).toHaveTextContent("dataFilters.invalidNumberList");
-    expect(apply).toBeDisabled();
+    expect(input).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredNonNumbers");
+    expect(apply).toBeEnabled();
   });
 
   it("disables apply when the draft has an empty value", async () => {

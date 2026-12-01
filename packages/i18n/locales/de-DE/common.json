@@ -1464,7 +1464,8 @@
   },
   "dataFilters": {
     "operatorNotIn": "nicht in",
-    "invalidNumberList": "Gib durch Kommas getrennte Zahlen ein.",
+    "ignoredNonNumbers": "Werte, die keine Zahlen sind, wurden ignoriert ({{values}}).",
+    "ignoredUnsafeIntegers": "Ganze Zahlen außerhalb des sicheren Bereichs wurden ignoriert ({{values}}).",
     "placeholderSubstring": "Teilstring",
     "placeholderValue": "Wert",
     "placeholderCommaSeparated": "Wert1, Wert2, …",

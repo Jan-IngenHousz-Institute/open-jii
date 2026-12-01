@@ -1,5 +1,5 @@
 import { createFilterWidget, createRichTextWidget } from "@/test/factories";
-import { AllProviders, render, screen, act } from "@/test/test-utils";
+import { render, screen, act } from "@/test/test-utils";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
@@ -16,11 +16,7 @@ import {
 
 function wrapWithWidgets(widgets: ExperimentDashboardWidget[]) {
   return function Wrapper({ children }: { children: ReactNode }) {
-    return (
-      <AllProviders>
-        <DashboardFiltersProvider widgets={widgets}>{children}</DashboardFiltersProvider>
-      </AllProviders>
-    );
+    return <DashboardFiltersProvider widgets={widgets}>{children}</DashboardFiltersProvider>;
   };
 }
 

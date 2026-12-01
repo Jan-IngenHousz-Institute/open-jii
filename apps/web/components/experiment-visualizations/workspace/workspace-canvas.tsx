@@ -14,7 +14,6 @@ import { Card } from "@repo/ui/components/card";
 
 import { useExperimentVisualizationData } from "../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
 import "../../../styles/plotly-chart.css";
-import { useNumericExclusionValidation } from "../../data-filters/use-numeric-exclusion-validation";
 import type { ChartFormValues } from "../charts/chart-config";
 import { getChartTypeDef } from "../charts/chart-registry";
 import { sanitizeDataConfigForSave } from "../charts/data/aggregation";
@@ -65,12 +64,7 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
     dataConfigReady && joinReady && Boolean(def) && Boolean(tableName) && hasAnyColumn;
 
   const aggregation = dataConfig.aggregation;
-  const { applied: filters } = useNumericExclusionValidation(
-    experimentId,
-    tableName,
-    dataConfig.filters,
-    dataConfig.join,
-  );
+  const filters = dataConfig.filters;
   // Keep color/facet columns through aggregation so renderer can split traces.
   const colorColumn = dataSourcesByRole(configuredSources, "color")[0]?.source.columnName;
   const facetColumn = dataSourcesByRole(configuredSources, "facet")[0]?.source.columnName;

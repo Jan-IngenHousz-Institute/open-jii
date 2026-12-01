@@ -8,7 +8,7 @@ import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/exp
 import { getColumnKind } from "@repo/api/transforms/column-type-utils";
 import { useTranslation } from "@repo/i18n";
 
-import { isInvalidNumericExclusion, operatorValueShape } from "./filter-operators";
+import { operatorValueShape } from "./filter-operators";
 import { CategoricalMultiInput } from "./value-inputs/categorical-multi-input";
 import { CategoricalSingleInput } from "./value-inputs/categorical-single-input";
 import { CommaSeparatedInput } from "./value-inputs/comma-separated-input";
@@ -25,7 +25,7 @@ export interface FilterValueInputProps {
   onChange: (value: ExperimentDataFilterValue) => void;
   experimentId: string;
   tableName: string;
-  /** Describes an invalid input by this element. */
+  /** Marks a range input invalid and describes it by this element. */
   errorMessageId?: string;
 }
 
@@ -74,8 +74,7 @@ export function FilterValueInput({
         value={value}
         onChange={onChange}
         kind={kind}
-        invalid={isInvalidNumericExclusion(operator, value, column)}
-        errorMessageId={operator === "not_in" && kind === "numeric" ? errorMessageId : undefined}
+        warnAboutNonNumbers={operator === "not_in"}
       />
     );
   }

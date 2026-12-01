@@ -255,26 +255,4 @@ describe("LoadedTableView", () => {
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
-
-  it("skips a malformed numeric exclusion saved on the table widget itself", async () => {
-    const spy = mountDataAndTables({ tableName: "raw_data", rows: [{ id: "r1", value: 11 }] });
-    server.mount(contract.experiments.getExperimentTableColumns, {
-      body: { columns: [{ name: "value", type_name: "DOUBLE", type_text: "DOUBLE" }] },
-    });
-
-    render(
-      <LoadedTableView
-        tableName="raw_data"
-        pageSize={25}
-        experimentId="exp-1"
-        widgetFilters={[{ column: "value", operator: "not_in", value: [2, "bad"] }]}
-      />,
-    );
-
-    expect(await screen.findByRole("status")).toHaveTextContent("widget.filtersSkipped");
-    expect(await screen.findByText("11")).toBeInTheDocument();
-    for (const { query } of spy.calls) {
-      expect(query).not.toHaveProperty("filters");
-    }
-  });
 });

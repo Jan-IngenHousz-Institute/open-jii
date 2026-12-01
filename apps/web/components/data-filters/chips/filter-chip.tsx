@@ -24,7 +24,6 @@ import { parentColumnName } from "../filter-column-path";
 import {
   defaultValueForOperator,
   filterOperatorLabel,
-  isInvalidNumericExclusion,
   operatorValueShape,
   operatorsForColumn,
 } from "../filter-operators";
@@ -51,9 +50,6 @@ export function FilterChip({
   const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ExperimentDataFilter>(filter);
-  const canApply =
-    !isInvalidNumericExclusion(draft.operator, draft.value, column) &&
-    zExperimentDataFilter.safeParse(draft).success;
 
   // Sync only when closed so URL back/forward doesn't clobber in-flight edits.
   if (!open && draft !== filter) {
@@ -63,7 +59,7 @@ export function FilterChip({
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) {
-      if (canApply) {
+      if (zExperimentDataFilter.safeParse(draft).success) {
         if (!filtersEqual(draft, filter)) {
           onChange(draft);
         }
@@ -139,7 +135,7 @@ export function FilterChip({
           <Button
             type="button"
             size="sm"
-            disabled={!canApply}
+            disabled={!zExperimentDataFilter.safeParse(draft).success}
             onClick={() => handleOpenChange(false)}
           >
             {t("dataFilters.apply")}

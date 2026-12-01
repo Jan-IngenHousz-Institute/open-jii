@@ -1463,7 +1463,8 @@
   },
   "dataFilters": {
     "operatorNotIn": "niet in",
-    "invalidNumberList": "Voer getallen in, gescheiden door komma's.",
+    "ignoredNonNumbers": "Waarden die geen getallen zijn, zijn genegeerd ({{values}}).",
+    "ignoredUnsafeIntegers": "Gehele getallen buiten het veilige bereik zijn genegeerd ({{values}}).",
     "placeholderSubstring": "Tekenreeks",
     "placeholderValue": "Waarde",
     "placeholderCommaSeparated": "waarde1, waarde2, …",

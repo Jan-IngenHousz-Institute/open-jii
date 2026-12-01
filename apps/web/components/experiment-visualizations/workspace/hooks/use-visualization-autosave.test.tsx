@@ -190,6 +190,34 @@ function Inner({
 afterEach(() => vi.restoreAllMocks());
 
 describe("useVisualizationAutosave", () => {
+  it("saves the entered exclusion list without waiting for column metadata", async () => {
+    const spy = server.mount(contract.experiments.updateExperimentVisualization, {
+      body: createVisualization({ id: "viz-1" }),
+    });
+    const filters = [{ column: "dose", operator: "not_in" as const, value: [2, "bad"] }];
+    render(
+      <Wrapper
+        initialValues={defaults({
+          dataConfig: {
+            tableName: "dose",
+            dataSources: [{ tableName: "dose", columnName: "dose", role: "x" }],
+            filters,
+          },
+        })}
+      >
+        <div />
+      </Wrapper>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "rename" }));
+    await waitFor(
+      () => {
+        expect(spy.body).toMatchObject({ name: "Renamed", dataConfig: { filters } });
+      },
+      { timeout: 2500 },
+    );
+  });
+
   it("holds incomplete join edits and saves once every matching field is complete", async () => {
     const spy = server.mount(contract.experiments.updateExperimentVisualization, {
       status: 200,

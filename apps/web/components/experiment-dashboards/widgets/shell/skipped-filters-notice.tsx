@@ -2,11 +2,13 @@
 
 import { useTranslation } from "@repo/i18n";
 
+import type { SkippedDashboardFilter } from "../../dashboard-filters-context";
+
 interface SkippedFiltersNoticeProps {
-  skippedFilters: { label: string }[];
+  skippedFilters: SkippedDashboardFilter[];
 }
 
-/** The line under a chart or table naming the filters it ignores. */
+/** The line under a chart or table naming the dashboard filters it ignores. */
 export function SkippedFiltersNotice({ skippedFilters }: SkippedFiltersNoticeProps) {
   const { t } = useTranslation("experimentDashboards");
 

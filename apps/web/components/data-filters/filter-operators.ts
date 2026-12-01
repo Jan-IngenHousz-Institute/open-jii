@@ -143,36 +143,12 @@ interface FilterDraft {
   value: ExperimentDataFilterValue | undefined;
 }
 
-export function hasNonNumericListValue(value: ExperimentDataFilterValue | undefined): boolean {
-  return (
-    Array.isArray(value) &&
-    value.some(
-      (entry) => typeof entry === "string" && (!entry.trim() || !Number.isFinite(Number(entry))),
-    )
-  );
-}
-
-export function isInvalidNumericExclusion(
-  operator: ExperimentDataFilterOperator,
-  value: ExperimentDataFilterValue | undefined,
-  column: ExperimentDataColumn | undefined,
-): boolean {
-  return (
-    operator === "not_in" &&
-    getColumnKind(column?.type_text) === "numeric" &&
-    hasNonNumericListValue(value)
-  );
-}
-
 /**
  * Whether a filter as the user left it applies, is still empty, or is invalid and why, so a caller
  * can say why a filter was skipped. The schema decides validity, except that a range must also run
  * from low to high: the schema can't require that without rejecting already-saved reversed ranges.
  */
-export function classifyFilter(
-  { column, operator, value }: FilterDraft,
-  metadata?: ExperimentDataColumn,
-): FilterClassification {
+export function classifyFilter({ column, operator, value }: FilterDraft): FilterClassification {
   if (value === undefined || isEmptyValue(value)) {
     return { status: "unset" };
   }
@@ -192,10 +168,7 @@ export function classifyFilter(
   }
 
   const filter: ExperimentDataFilter = { column, operator, value };
-  if (
-    isInvalidNumericExclusion(operator, value, metadata) ||
-    !zExperimentDataFilter.safeParse(filter).success
-  ) {
+  if (!zExperimentDataFilter.safeParse(filter).success) {
     return { status: "invalid", reason: "invalidValue" };
   }
   if (operator === "between" && Array.isArray(value) && isReversedRange(value[0], value[1])) {

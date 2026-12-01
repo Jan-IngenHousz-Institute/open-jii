@@ -103,6 +103,31 @@ describe("FilterValueInput", () => {
     },
   );
 
+  it.each(["in", "not_in"] as const)(
+    "ignores unsafe BIGINT tokens for %s without changing the adjacent safe id",
+    async (operator) => {
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <FilterValueInput
+          column={{ name: "id", type_name: "BIGINT", type_text: "BIGINT" }}
+          operator={operator}
+          value={[]}
+          onChange={onChange}
+          experimentId="exp-1"
+          tableName="raw_data"
+        />,
+      );
+      const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+      await user.click(input);
+      const text = "9007199254740991, 9007199254740992, 9007199254740993";
+      await user.paste(text);
+      expect(input).toHaveValue(text);
+      expect(onChange).toHaveBeenLastCalledWith([9007199254740991]);
+      expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredUnsafeIntegers");
+    },
+  );
+
   it("renders the date-time picker for temporal scalar operators", () => {
     render(
       <FilterValueInput
