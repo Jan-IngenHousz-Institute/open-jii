@@ -17,10 +17,7 @@ import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/exp
 import { useTranslation } from "@repo/i18n";
 import { Table, TableBody } from "@repo/ui/components/table";
 
-import {
-  useDashboardFiltersForTable,
-  useDashboardSkippedFiltersForTable,
-} from "../../dashboard-filters-context";
+import { useReadFilters } from "../../dashboard-filters-context";
 import { SkippedFiltersNotice } from "../shell/skipped-filters-notice";
 import { WidgetEmptyState } from "../shell/widget-empty-state";
 import { projectAndOrderColumns, readColumnsFor } from "./loaded-table-columns";
@@ -57,14 +54,10 @@ export function LoadedTableView({
   const [page, setPage] = useState(1);
   const { sortColumn, sortDirection, handleSort } = useTableSort(tableMeta?.defaultSortColumn);
 
-  const dashboardFilters = useDashboardFiltersForTable(tableName);
-  const skippedFilters = useDashboardSkippedFiltersForTable(tableName);
-  const mergedFilters = useMemo(() => {
-    if (dashboardFilters.length === 0) {
-      return widgetFilters;
-    }
-    return [...(widgetFilters ?? []), ...dashboardFilters];
-  }, [widgetFilters, dashboardFilters]);
+  const { filters: mergedFilters, skipped: skippedFilters } = useReadFilters(
+    tableName,
+    widgetFilters,
+  );
 
   // Content-hash so identical filters with a new array ref don't reset page.
   const filtersKey = JSON.stringify(mergedFilters ?? []);

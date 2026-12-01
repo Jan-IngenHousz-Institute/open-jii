@@ -26,6 +26,7 @@ import {
   operatorValueShape,
   operatorsForColumn,
 } from "../filter-operators";
+import { TooManyValuesMessage } from "../too-many-values-message";
 import { FilterValueInput } from "../value-input";
 import { FilterChipFace } from "./chip-face";
 
@@ -121,6 +122,7 @@ export function FilterChip({
           experimentId={experimentId}
           tableName={tableName}
         />
+        <TooManyValuesMessage filter={draft} />
         <div className="flex items-center justify-between pt-1">
           <Button
             type="button"

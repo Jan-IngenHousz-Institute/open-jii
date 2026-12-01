@@ -429,9 +429,11 @@ export const DATA_QUERY_MAX_LIMIT = 100_000;
 export const DISTINCT_VALUES_DEFAULT_LIMIT = 200;
 export const DISTINCT_VALUES_MAX_LIMIT = 1_000;
 
-// Filters are added one at a time, plus one per dashboard filter widget and one for a zoomed
-// window; a read with more than this many was not built by hand.
+// A read carries a chart's or table's own filters, its dashboard's filter widgets and, zoomed in,
+// the window's range. Each editor stops at its share, so no read the app builds passes the limit.
 export const MAX_READ_FILTERS = 100;
+export const MAX_CHART_FILTERS = 50;
+export const MAX_DASHBOARD_FILTERS = MAX_READ_FILTERS - MAX_CHART_FILTERS - 1;
 
 // Helper: parse a JSON-encoded query string and validate against the inner
 // schema. Used to ferry `filters` / `aggregation` through GET query params
@@ -486,6 +488,11 @@ export const zExperimentDataReadFilter = zExperimentDataFilter.superRefine((filt
 });
 
 const zExperimentDataFilters = z.array(zExperimentDataReadFilter).max(MAX_READ_FILTERS);
+
+/** A chart's or table's own filters as an editor may save them, leaving room for the rest. */
+export const zExperimentDataChartFilters = z
+  .array(zExperimentDataReadFilter)
+  .max(MAX_CHART_FILTERS);
 
 /** A read's numbers, coerced from a query string or taken as they are from a JSON body. */
 function experimentDataReadNumbers<N extends z.ZodNumber | z.ZodCoercedNumber>(number: () => N) {

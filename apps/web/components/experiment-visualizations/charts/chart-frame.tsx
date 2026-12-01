@@ -10,7 +10,7 @@ import { useTranslation } from "@repo/i18n";
 import { Trans } from "@repo/i18n/client";
 import { cn } from "@repo/ui/lib/utils";
 
-import { useDashboardSkippedFiltersForTable } from "../../experiment-dashboards/dashboard-filters-context";
+import { useReadFilters } from "../../experiment-dashboards/dashboard-filters-context";
 import type { ChartResolution } from "./chart-resolution-notice";
 import { ChartWithReadNotice } from "./chart-with-read-notice";
 import type { ChartTruncation } from "./hooks/use-chart-data";
@@ -40,7 +40,10 @@ export function ChartFrame({
   children,
 }: ChartFrameProps) {
   const { t } = useTranslation("experimentVisualizations");
-  const skippedFilters = useDashboardSkippedFiltersForTable(visualization.dataConfig.tableName);
+  const { skipped: skippedFilters } = useReadFilters(
+    visualization.dataConfig.tableName,
+    visualization.dataConfig.filters,
+  );
 
   if (isLoading) {
     return (

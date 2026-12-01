@@ -919,7 +919,8 @@
       "invalidChart": "Prüfe vor dem Speichern die Diagrammeinstellungen.",
       "invalidFilters": "Prüfe vor dem Speichern die Filterwerte.",
       "nameRequired": "Gib einen Namen für die Visualisierung ein.",
-      "seriesRequired": "Füge eine Datenreihe hinzu."
+      "seriesRequired": "Füge eine Datenreihe hinzu.",
+      "filtersPastReadLimits": "Ein Diagramm nimmt höchstens {{maxFilters}} Filter mit jeweils höchstens {{maxValues}} Werten."
     }
   }
 }

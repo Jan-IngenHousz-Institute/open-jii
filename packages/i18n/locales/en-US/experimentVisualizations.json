@@ -947,7 +947,8 @@
       "invalidChart": "Check the chart settings before saving.",
       "invalidFilters": "Check the filter values before saving.",
       "nameRequired": "Enter a visualization name.",
-      "seriesRequired": "Add a data series."
+      "seriesRequired": "Add a data series.",
+      "filtersPastReadLimits": "A chart takes at most {{maxFilters}} filters, each with at most {{maxValues}} values."
     }
   }
 }

@@ -7,6 +7,10 @@ import { I18nextProvider, useTranslation } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  MAX_CHART_FILTERS,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import * as translations from "@repo/i18n";
 
 import german from "../../../../../../packages/i18n/locales/de-DE/experimentVisualizations.json";
@@ -16,6 +20,8 @@ import { lineChartType } from "../../charts/basic/line";
 import { chartFormResolver } from "../../charts/chart-config";
 import type { ChartFormValues } from "../../charts/chart-config";
 import { useVisualizationAutosave } from "./use-visualization-autosave";
+
+const serials = (count: number) => Array.from({ length: count }, (_, index) => `SN-${index}`);
 
 function defaults(overrides: Partial<ChartFormValues> = {}): ChartFormValues {
   return {
@@ -170,6 +176,40 @@ function Inner({
       >
         invalid filter after draft
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          form.setValue(
+            "dataConfig.filters",
+            [
+              {
+                column: "device_id",
+                operator: "in",
+                value: serials(DISTINCT_VALUES_MAX_LIMIT + 1),
+              },
+            ],
+            { shouldDirty: true },
+          )
+        }
+      >
+        long filter list
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          form.setValue(
+            "dataConfig.filters",
+            serials(MAX_CHART_FILTERS + 1).map((serial) => ({
+              column: "device_id",
+              operator: "equals",
+              value: serial,
+            })),
+            { shouldDirty: true },
+          )
+        }
+      >
+        filters past the share
+      </button>
       {form.formState.errors.name && <p role="alert">{form.formState.errors.name.message}</p>}
       {form.formState.errors.dataConfig?.dataSources?.[1]?.partitionColumn && (
         <p role="alert">
@@ -288,6 +328,32 @@ describe("useVisualizationAutosave", () => {
     );
     expect(spy.called).toBe(false);
   });
+
+  it.each(["long filter list", "filters past the share"])(
+    "refuses to save a %s and says what a chart takes",
+    async (edit) => {
+      const spy = server.mount(contract.experiments.updateExperimentVisualization, {
+        status: 200,
+        body: createVisualization({ id: "viz-1" }),
+      });
+      render(
+        <Wrapper>
+          <AutosaveIndicator />
+        </Wrapper>,
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: edit }));
+        await Promise.resolve();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1500));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "workspace.validation.filtersPastReadLimits",
+      );
+      expect(screen.getByText("autosave.invalid")).toBeInTheDocument();
+      expect(spy.called).toBe(false);
+    },
+  );
 
   it("saves an edit", async () => {
     const spy = server.mount(contract.experiments.updateExperimentVisualization, {

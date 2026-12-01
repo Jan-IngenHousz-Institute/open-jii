@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   DISTINCT_VALUES_MAX_LIMIT,
+  MAX_CHART_FILTERS,
+  MAX_DASHBOARD_FILTERS,
   MAX_READ_FILTERS,
   isBivariateAggregate,
   isWindowOnlyAggregation,
   zExperimentAggregationFunction,
   zExperimentAggregationItem,
   zExperimentDataAggregation,
+  zExperimentDataChartFilters,
   zExperimentDataFilter,
   zExperimentDataFilterOperator,
   zExperimentDataFilterValue,
@@ -707,5 +710,16 @@ describe("read filter bounds", () => {
     expect(zExperimentDataFilter.safeParse(listOf(DISTINCT_VALUES_MAX_LIMIT + 1)).success).toBe(
       true,
     );
+  });
+
+  it("leaves a chart's own filters room for every dashboard filter and a zoomed window", () => {
+    expect(readsAccept(filtersOf(MAX_CHART_FILTERS + MAX_DASHBOARD_FILTERS + 1))).toBe(true);
+    expect(zExperimentDataChartFilters.safeParse(filtersOf(MAX_CHART_FILTERS)).success).toBe(true);
+    expect(zExperimentDataChartFilters.safeParse(filtersOf(MAX_CHART_FILTERS + 1)).success).toBe(
+      false,
+    );
+    expect(
+      zExperimentDataChartFilters.safeParse([listOf(DISTINCT_VALUES_MAX_LIMIT + 1)]).success,
+    ).toBe(false);
   });
 });
