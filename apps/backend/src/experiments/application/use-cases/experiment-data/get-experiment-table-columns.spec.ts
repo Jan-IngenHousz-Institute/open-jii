@@ -50,7 +50,7 @@ describe("GetExperimentTableColumnsUseCase", () => {
 
     const repoSpy = vi
       .spyOn(experimentDataRepository, "getTableColumns")
-      .mockResolvedValue(success(columns));
+      .mockResolvedValue(success({ columns }));
 
     const result = await useCase.execute(
       experiment.id,

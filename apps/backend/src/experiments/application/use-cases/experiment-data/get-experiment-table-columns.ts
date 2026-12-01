@@ -64,7 +64,7 @@ export class GetExperimentTableColumnsUseCase {
       if (columnsResult.isFailure()) {
         return columnsResult;
       }
-      return success({ columns: columnsResult.value });
+      return success(columnsResult.value);
     });
   }
 }

@@ -271,6 +271,9 @@ describe("Table reads after a change another backend task announced", () => {
     // A read naming no version is served from this task's own copy, as before.
     expect(unversioned).toMatchObject({ totalRows: 3, totalPages: 1 });
     expect(versioned).toMatchObject({ totalRows: 4, totalPages: 2 });
+    // The answer says which version it came from, and only to a read that named one.
+    expect(versioned.versions).toEqual(JSON.parse(versionsOf(tables)));
+    expect(unversioned.versions).toBeUndefined();
   });
 
   it("returns the columns of a schema the change announced, and plots them", async () => {
@@ -320,7 +323,19 @@ describe("Table reads after a change another backend task announced", () => {
     const missing = JSON.stringify([
       { identifier: "no-such-table", totalRows: 1, latestRowAt: null, schemaRevision: null },
     ]);
-    await read({ page: "1", pageSize: "3", versions: missing });
+    const path = testApp.resolveOrpcPath(contract.experiments.getExperimentData, {
+      id: experimentId,
+    });
+    await testApp
+      .get(path)
+      .query({ tableName: "raw_data", versions: missing })
+      .withAuth(ben)
+      .expect(StatusCodes.BAD_REQUEST);
+    await testApp
+      .get(path)
+      .query({ tableName: "no-such-table", page: "1", pageSize: "3", versions: missing })
+      .withAuth(ben)
+      .expect(StatusCodes.NOT_FOUND);
     await addMacroAndUpload();
     const tables = await announced();
 

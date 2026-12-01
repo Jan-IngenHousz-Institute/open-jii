@@ -1,5 +1,8 @@
 import { ExperimentTableName } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import type { ExperimentDataFlagged } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type {
+  ExperimentDataFlagged,
+  ExperimentTableHeldVersion,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import type {
   AggregationSpec,
@@ -206,4 +209,5 @@ export interface TableDataDto {
   totalPages: number;
   totalRows: number;
   filterEvaluatedAt?: string;
+  versions?: ExperimentTableHeldVersion[];
 }
