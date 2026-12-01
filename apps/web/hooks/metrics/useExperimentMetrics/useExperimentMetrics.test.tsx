@@ -130,17 +130,17 @@ describe("useExperimentMetrics", () => {
       await waitFor(() => expect(metrics.callCount).toBe(2));
     });
 
-    it("leaves hourly figures as loaded, whichever source answered them", async () => {
+    it("asks for hourly figures once every five minutes, whichever source answered them", async () => {
       const metrics = server.mount(contract.metrics.getScopedMetrics, { body: hourly });
 
       const { result } = openOverview();
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      await wait(FIVE_MINUTES);
+      await wait(2 * FIVE_MINUTES + 30_000);
 
-      expect(metrics.callCount).toBe(1);
+      expect(metrics.callCount).toBe(1 + 2);
     });
 
-    it("stops asking once a reply says the figures are the hourly ones", async () => {
+    it("slows to every five minutes once a reply says the figures are the hourly ones", async () => {
       let asked = 0;
       const metrics = server.mount(contract.metrics.getScopedMetrics, {
         body: () => (asked++ === 0 ? counted(4_520, "2026-08-30T12:49:00.000Z") : hourly),
@@ -152,6 +152,30 @@ describe("useExperimentMetrics", () => {
 
       expect(metrics.callCount).toBe(2);
       expect(result.current.data?.live).toBe(false);
+    });
+
+    it("asks again five minutes after an off it was wrongly told, and shows the live count it then gets", async () => {
+      const wronglyOff = { ...hourly, scoped: { ...scoped.scoped, measurements30d: 8 } };
+      const replies = [
+        counted(11, "2026-08-30T12:00:02.000000Z"),
+        wronglyOff,
+        counted(12, "2026-08-30T12:06:05.000000Z"),
+      ];
+      const metrics = server.mount(contract.metrics.getScopedMetrics, {
+        body: () => replies.shift(),
+      });
+      const { result } = openOverview();
+      const shown = () => result.current.data?.scoped?.measurements30d;
+      await waitFor(() => expect(shown()).toBe(11));
+
+      await wait(60_000);
+      await waitFor(() => expect(result.current.isFetching).toBe(false));
+      const afterTheOff = shown();
+      await wait(FIVE_MINUTES + 30_000);
+      await waitFor(() => expect(result.current.isFetching).toBe(false));
+
+      expect([afterTheOff, shown()]).toEqual([8, 12]);
+      expect(metrics.callCount).toBe(3);
     });
 
     it("asks once a minute while the endpoint fails, retrying nothing, and keeps the figures shown", async () => {

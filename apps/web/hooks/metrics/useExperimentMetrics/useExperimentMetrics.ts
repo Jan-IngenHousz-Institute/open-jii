@@ -8,6 +8,9 @@ import type { ScopedMetricsResponse } from "@repo/api/domains/metrics/metrics.sc
 
 const REFRESH_MS = 60_000;
 
+// Hourly figures barely move, but asking again corrects an off that a flag read got wrong.
+const HOURLY_REFRESH_MS = 5 * 60_000;
+
 // The store's own microseconds, compared as text: parsed to a Date they would round to a tie.
 function liveCountReadAt(reply: ScopedMetricsResponse): string | null {
   return reply.live === true ? reply.computedAt : null;
@@ -31,8 +34,8 @@ function keepLaterCount(shown: unknown, reply: unknown): unknown {
 
 /**
  * One experiment's own measurement activity, gated by its read check. Asked for again every minute
- * while the tab is visible until a reply says the figures are the hourly ones, which asking again
- * would not move; a failed request waits for the next minute rather than retrying at once.
+ * while the tab is visible, and every five once a reply says the figures are the hourly ones; a
+ * failed request waits for the next minute rather than retrying at once.
  */
 export function useExperimentMetrics(experimentId: string) {
   return useQuery(
@@ -40,7 +43,7 @@ export function useExperimentMetrics(experimentId: string) {
       input: { scope: "experiment", experimentId },
       refetchInterval: (query) => {
         const isHourly = query.state.data?.live === false;
-        return isHourly ? false : REFRESH_MS;
+        return isHourly ? HOURLY_REFRESH_MS : REFRESH_MS;
       },
       retry: false,
       structuralSharing: keepLaterCount,
