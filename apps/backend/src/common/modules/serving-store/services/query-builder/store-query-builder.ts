@@ -131,6 +131,13 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   private whereConditions: string[] = [];
   private scope: string[] = [];
   private filterColumns: string[] = [];
+  /** The filters every stored copy of a row answers alike, which may run before FINAL merges them. */
+  private keyConditions: string[] = [];
+  /** The columns those filters narrow by; one the scope already holds, such as a chart of one macro
+   *  filtered by that macro again, drops no row. */
+  private keyFiltered: string[] = [];
+  /** The key column the scope holds to one macro or upload table. */
+  private heldKey?: string;
   private deviceSerials: [string, string | null][] = [];
   private flaggedRowIds?: string[];
   private sheets: (StoreMetadataSheet & {
@@ -191,6 +198,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     this.forgetFields();
     if (table.identifierColumn !== undefined && identifier !== undefined) {
       this.scopeTo(`${table.identifierColumn} = ${this.escapeValue(identifier)}`);
+      this.heldKey = `ifNull(${table.identifierColumn}, '')`;
     }
   }
 
@@ -325,7 +333,43 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   override filter(condition: FilterCondition): this {
     this.filterColumns.push(condition.column);
+    if (this.isAnsweredByKey(condition)) {
+      const keyCondition = this.buildFilterCondition(condition);
+      this.keyConditions.push(keyCondition);
+      const isScoped = this.scope.includes(keyCondition);
+      if (!isScoped) {
+        this.keyFiltered.push(this.columnExpression(condition.column));
+      }
+    }
     return super.filter(condition);
+  }
+
+  /**
+   * Whether every stored copy of a row answers the filter alike. PREWHERE runs before FINAL merges
+   * the copies, so a filter on anything else could keep a copy a newer one replaced
+   * (https://clickhouse.com/docs/sql-reference/statements/select/prewhere). A column of the sorting
+   * key is the same in each copy. Nullable text is in the key as ifNull(column, ''), so copies may
+   * differ between null and '', which only a match with other text answers alike.
+   */
+  private isAnsweredByKey({
+    column,
+    operator,
+    value,
+    contributorPseudonymSalt,
+  }: FilterCondition): boolean {
+    if (contributorPseudonymSalt !== undefined) {
+      return false;
+    }
+    const expression = this.columnExpression(column);
+    if (this.key.includes(expression)) {
+      return true;
+    }
+
+    const isNullableKeyText = this.key.includes(`ifNull(${expression}, '')`);
+    const isMatch = operator === "equals" || operator === "in";
+    const matched = Array.isArray(value) ? value : [value];
+    const isOtherText = matched.every((item) => typeof item === "string" && item !== "");
+    return isNullableKeyText && isMatch && isOtherText;
   }
 
   /**
@@ -1102,11 +1146,30 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       const key = this.key.join(", ");
       // Rows with equal sort values come in no fixed order, so a row on a page boundary could land
       // on two pages or on none. The key, unique per row, fixes the order.
+      const pageOrder = `${order}, ${key}`;
+      // A chart of the table's own columns has no payload to keep from the other rows, and its key
+      // filters leave FINAL fewer rows to merge, so finding the keys first only reads the table
+      // twice. Otherwise the one statement reads every shown column up to the page's last row,
+      // which a descending sort or a filter that keeps few rows takes to the experiment's end.
+      const isOneRead =
+        this.readsOwnColumns([...this.filterColumns, ...sortColumns]) && this.narrowsByKey();
+      if (isOneRead) {
+        return this.joinClauses([
+          this.withClause(),
+          `SELECT ${projection}`,
+          `FROM ${this.fromClause}`,
+          ...this.filterClauses(),
+          pageOrder,
+          limitClause,
+          offsetClause,
+        ]);
+      }
+
       const page = this.joinClauses([
         `SELECT ${key}`,
         `FROM ${this.rowsFrom(isMetadataFilteredOrSorted)}`,
         where,
-        `${order}, ${key}`,
+        pageOrder,
         limitClause,
         offsetClause,
       ]);
@@ -1129,15 +1192,80 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       );
     }
 
+    const isTableRead = this.isTableRead() && !isMetadataRead;
     return this.joinClauses([
       this.withClause(),
       `${selectKeyword} ${projection}`,
       `FROM ${this.rowsFrom(isMetadataRead)}`,
-      where,
+      ...(isTableRead ? this.filterClauses() : [where]),
       order,
       limitClause,
       offsetClause,
     ]);
+  }
+
+  /** Whether the statement reads the chart's table by itself, where the store takes a PREWHERE. */
+  private isTableRead(): boolean {
+    return this.finalTable !== undefined && this.asOfJoin === undefined;
+  }
+
+  /**
+   * Whether a chart reads only columns the table stores as they are: no payload or its fields, no
+   * sheet's fields and no second table's columns.
+   */
+  private readsOwnColumns(named: string[]): boolean {
+    const names = [...this.outputColumns().map(({ name }) => name), ...named];
+    return (
+      this.isTableRead() &&
+      names.every((name) => {
+        const [base] = this.structPath(name);
+        const column = this.columns.find((candidate) => candidate.name === base);
+        const isField = this.flattenedFields().has(name);
+        return column !== undefined && column.type !== "VARIANT" && !isField;
+      })
+    );
+  }
+
+  /**
+   * Whether the read's filters are all on the key and narrow what FINAL merges. A filter on the
+   * key column the rows run along does not narrow a sort along it: the key's index bounds the
+   * keys-first statement to what it keeps as well, and that statement reads only the page's end.
+   */
+  private narrowsByKey(): boolean {
+    const isKeyAlone = this.whereConditions.every(
+      (condition) => this.scope.includes(condition) || this.keyConditions.includes(condition),
+    );
+    const isSortWalked = (expression: string) =>
+      this.sortsAlongKey() && expression === this.walkedKey();
+    return isKeyAlone && this.keyFiltered.some((expression) => !isSortWalked(expression));
+  }
+
+  /** Whether the read sorts by the key column its rows run along. */
+  private sortsAlongKey(): boolean {
+    const { ordering } = this;
+    const isPlainSort =
+      ordering !== undefined && ordering.mode === undefined && this.orderIds === undefined;
+    return isPlainSort && this.projectedExpression(ordering.column) === this.walkedKey();
+  }
+
+  /**
+   * The key column a read's rows run along after the experiment: the first one its scope leaves
+   * free, so a macro's rows run along their capture time and an upload table's along its upload
+   * time.
+   */
+  private walkedKey(): string | undefined {
+    return this.key.find((expression) => expression !== this.heldKey);
+  }
+
+  /** The key's filters before FINAL merges a row's copies, and every other condition after. */
+  private filterClauses(): string[] {
+    const merged = this.whereConditions.filter(
+      (condition) => !this.keyConditions.includes(condition),
+    );
+    return [
+      this.keyConditions.length > 0 ? `PREWHERE ${this.keyConditions.join(" AND ")}` : "",
+      merged.length > 0 ? `WHERE ${merged.join(" AND ")}` : "",
+    ];
   }
 
   /** Each column under its name; of the columns read from one payload's text, the first carries
