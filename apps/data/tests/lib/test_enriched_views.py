@@ -7,6 +7,7 @@ import ast
 import gzip
 import hashlib
 import json
+import os
 import shutil
 import sys
 import types
@@ -21,12 +22,18 @@ import pytest
 from openjii.helpers import load_experiment_table
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
-from pyspark.sql.types import ArrayType
+from pyspark.sql.types import ArrayType, DataType, MapType, StructType
 
 pytestmark = pytest.mark.spark
 
 _VIEWS = Path(__file__).parents[2] / "src/views"
 _CATALOG = "spark_catalog"
+_ENRICHED_VIEWS = (
+    "enriched_experiment_raw_data",
+    "enriched_experiment_macro_data",
+    "enriched_experiment_uploaded_data",
+)
+_COLUMNS = Path(__file__).parents[1] / "fixtures/enriched_view_columns.json"
 
 # What gold stores: a zone Spark accepts, or null for one it rejected.
 _TIMEZONES = ("Europe/Amsterdam", None)
@@ -157,11 +164,7 @@ def centrum(spark: SparkSession, tmp_path_factory: pytest.TempPathFactory) -> It
     spark.sql(f"CREATE DATABASE IF NOT EXISTS {_CATALOG}.centrum LOCATION '{location}'")
     for name, query in _TABLES.items():
         spark.sql(f"CREATE TABLE {_CATALOG}.centrum.{name} USING parquet AS {query}")
-    for name in (
-        "enriched_experiment_raw_data",
-        "enriched_experiment_macro_data",
-        "enriched_experiment_uploaded_data",
-    ):
+    for name in _ENRICHED_VIEWS:
         query = (_VIEWS / f"{name}.sql").read_text().replace("${catalog}", _CATALOG)
         spark.sql(f"CREATE VIEW {_CATALOG}.centrum.{name} AS {query}")
 
@@ -721,3 +724,152 @@ def test_views_expose_the_client_id_without_synthesizing_registry_data(
     row = _rows(spark, view)[row_id]
     assert row["client_id"] == "c9"
     assert row["device"] is None
+
+
+def _type_text(data_type: DataType) -> str:
+    """The type as the warehouse writes it and the backend's store tables repeat it: Spark's SQL
+    name, with NOT NULL after a field that cannot be null."""
+    if isinstance(data_type, StructType):
+        fields = (
+            f"{field.name}: {_type_text(field.dataType)}{'' if field.nullable else ' NOT NULL'}"
+            for field in data_type.fields
+        )
+        return f"STRUCT<{', '.join(fields)}>"
+    if isinstance(data_type, ArrayType):
+        return f"ARRAY<{_type_text(data_type.elementType)}>"
+    if isinstance(data_type, MapType):
+        return f"MAP<{_type_text(data_type.keyType)}, {_type_text(data_type.valueType)}>"
+    return data_type.simpleString().upper()
+
+
+def _columns(spark: SparkSession, sql: str) -> list[dict[str, str]]:
+    """The names and types of the columns Spark resolves a view's SQL to, in their order."""
+    frame = spark.sql(sql.replace("${catalog}", _CATALOG))
+    return [{"name": field.name, "type": _type_text(field.dataType)} for field in frame.schema.fields]
+
+
+def test_the_recorded_view_columns_are_those_spark_resolves_each_view_to(
+    spark: SparkSession, centrum: str
+) -> None:
+    """The backend pins its store tables to this record. After a deliberate change to a view,
+    regenerate it with ENRICHED_VIEW_COLUMNS_WRITE=1 and review the diff."""
+    columns = {view: _columns(spark, (_VIEWS / f"{view}.sql").read_text()) for view in _ENRICHED_VIEWS}
+
+    if os.environ.get("ENRICHED_VIEW_COLUMNS_WRITE") == "1":
+        _COLUMNS.write_text(json.dumps(columns, indent=2) + "\n")
+
+    assert columns == json.loads(_COLUMNS.read_text())
+
+
+def _edited(find: str, by: str, appended: str = "") -> Callable[[str], str]:
+    """An edit of a view that replaces the one place `find` is and appends `appended`."""
+
+    def edit(sql: str) -> str:
+        assert sql.count(find) == 1
+        return sql.replace(find, by) + appended
+
+    return edit
+
+
+_RAW_OUTER_SELECT = "\n)\nSELECT\n  m.experiment_id,"
+_RAW_VERSION = "  m.workbook_version_id,\n"
+
+
+def _added_to_raw(line: str) -> Callable[[str], str]:
+    return _edited(_RAW_VERSION, f"{_RAW_VERSION}{line}\n")
+
+
+@pytest.mark.parametrize(
+    ("view", "edit", "changed"),
+    [
+        pytest.param(
+            "enriched_experiment_raw_data",
+            _edited(
+                _RAW_OUTER_SELECT,
+                "\n)\nSELECT base.*, CAST(NULL AS STRING) AS capture_origin FROM (\nSELECT\n  m.experiment_id,",
+                "\n) AS base",
+            ),
+            "capture_origin",
+            id="wrapping-select",
+        ),
+        pytest.param(
+            "enriched_experiment_raw_data",
+            _edited(
+                _RAW_OUTER_SELECT,
+                "\n),\nprojected AS (\nSELECT\n  m.experiment_id,",
+                "\n)\nSELECT projected.*, 1 AS new_column FROM projected",
+            ),
+            "new_column",
+            id="projection-in-a-cte",
+        ),
+        pytest.param(
+            "enriched_experiment_uploaded_data",
+            _edited("  contributors.user AS contributor,\n", "  /* contributors.user AS contributor, */\n"),
+            "contributor",
+            id="block-comment",
+        ),
+        pytest.param(
+            "enriched_experiment_uploaded_data",
+            _edited(
+                "  uploaded.uploaded_data,\n",
+                "  uploaded.uploaded_data,\n  uploaded.created_by AS client_id,\n",
+            ),
+            "client_id",
+            id="uploads-client-id",
+        ),
+        pytest.param(
+            "enriched_experiment_raw_data",
+            _added_to_raw("  m.protocol_id AS protocol_copy, -- a trailing comment"),
+            "protocol_copy",
+            id="trailing-comment",
+        ),
+        pytest.param(
+            "enriched_experiment_raw_data", _added_to_raw("  records,"), "records", id="unqualified-name"
+        ),
+        pytest.param(
+            "enriched_experiment_raw_data",
+            _added_to_raw("  m.device_name AS `device label`,"),
+            "device label",
+            id="backticked-alias",
+        ),
+        pytest.param(
+            "enriched_experiment_raw_data",
+            _added_to_raw("  m.protocol_id AS protocol_copy, "),
+            "protocol_copy",
+            id="trailing-space",
+        ),
+        pytest.param(
+            "enriched_experiment_raw_data",
+            _added_to_raw("  upper(m.device_name),"),
+            "upper(device_name)",
+            id="unnamed-expression",
+        ),
+        pytest.param(
+            "enriched_experiment_raw_data",
+            _added_to_raw('  "it\'s" AS note,'),
+            "note",
+            id="double-quoted-apostrophe",
+        ),
+        pytest.param(
+            "enriched_experiment_raw_data",
+            _added_to_raw("  'a -- b' AS dashes,"),
+            "dashes",
+            id="literal-with-dashes",
+        ),
+        pytest.param(
+            "enriched_experiment_raw_data",
+            _edited("  m.latitude,\n", "  CAST(m.latitude AS STRING) AS latitude,\n"),
+            "latitude",
+            id="retyped-column",
+        ),
+    ],
+)
+def test_a_view_edit_that_changes_its_columns_no_longer_matches_the_record(
+    spark: SparkSession, centrum: str, view: str, edit: Callable[[str], str], changed: str
+) -> None:
+    recorded = {(column["name"], column["type"]) for column in json.loads(_COLUMNS.read_text())[view]}
+
+    sql = edit((_VIEWS / f"{view}.sql").read_text())
+    resolved = {(column["name"], column["type"]) for column in _columns(spark, sql)}
+
+    assert {name for name, _ in resolved ^ recorded} == {changed}
