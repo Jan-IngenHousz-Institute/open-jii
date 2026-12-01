@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
-import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema.js";
-import { cellsToFlowGraph } from "./cells-to-flow.js";
+import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema.ts";
+import { cellsToFlowGraph } from "./cells-to-flow.ts";
 
 const uuidA = "11111111-1111-1111-1111-111111111111";
 const uuidB = "22222222-2222-2222-2222-222222222222";

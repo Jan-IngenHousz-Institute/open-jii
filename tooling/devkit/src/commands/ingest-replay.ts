@@ -1,17 +1,17 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { optionAfter } from "../lib/args.js";
-import { createArchiveReader, createStreamWriter } from "../lib/aws.js";
-import type { ArchiveReader, StreamWriter } from "../lib/aws.js";
-import { pathFromRoot, repositoryRoot } from "../lib/config.js";
-import { createWarehouse } from "../lib/databricks.js";
-import type { Warehouse } from "../lib/databricks.js";
-import { isArchived, windowObjects } from "../lib/ingest-replay-archive.js";
-import { bronzeProgress, decide, lookUpBronze } from "../lib/ingest-replay-bronze.js";
-import { isCandidate, readObject, utcMillis } from "../lib/ingest-replay-messages.js";
-import type { Entry, Message, Outcome, Source } from "../lib/ingest-replay-messages.js";
-import { StreamSender } from "../lib/ingest-replay-sender.js";
+import { optionAfter } from "../lib/args.ts";
+import { createArchiveReader, createStreamWriter } from "../lib/aws.ts";
+import type { ArchiveReader, StreamWriter } from "../lib/aws.ts";
+import { pathFromRoot, repositoryRoot } from "../lib/config.ts";
+import { createWarehouse } from "../lib/databricks.ts";
+import type { Warehouse } from "../lib/databricks.ts";
+import { isArchived, windowObjects } from "../lib/ingest-replay-archive.ts";
+import { bronzeProgress, decide, lookUpBronze } from "../lib/ingest-replay-bronze.ts";
+import { isCandidate, readObject, utcMillis } from "../lib/ingest-replay-messages.ts";
+import type { Entry, Message, Outcome, Source } from "../lib/ingest-replay-messages.ts";
+import { StreamSender } from "../lib/ingest-replay-sender.ts";
 
 type Environment = "dev" | "prod";
 

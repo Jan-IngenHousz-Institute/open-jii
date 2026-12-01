@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.js";
-import type { MockTransport } from "../../driver/testing/mock-transport.js";
-import { createMockTransport } from "../../driver/testing/mock-transport.js";
-import { identityMatches } from "../interface.js";
-import { CALITOOL_COMMANDS, CALITOOL_LIMITS } from "./commands.js";
-import { CalitoolSpectralBoard } from "./instrument.js";
+import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.ts";
+import type { MockTransport } from "../../driver/testing/mock-transport.ts";
+import { createMockTransport } from "../../driver/testing/mock-transport.ts";
+import { identityMatches } from "../interface.ts";
+import { CALITOOL_COMMANDS, CALITOOL_LIMITS } from "./commands.ts";
+import { CalitoolSpectralBoard } from "./instrument.ts";
 
 const GREETING = "boot ok\r\nCaliTool v1.2\r\n";
 

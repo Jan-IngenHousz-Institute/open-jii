@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { sanitizeQuestionLabel } from "../../../transforms/label-sanitization.js";
-import { RESERVED_EXPERIMENT_COLUMN_NAMES, zLowercaseId } from "../experiment.schema.js";
+import { sanitizeQuestionLabel } from "../../../transforms/label-sanitization.ts";
+import { RESERVED_EXPERIMENT_COLUMN_NAMES, zLowercaseId } from "../experiment.schema.ts";
 
 /** Measurement columns custom metadata may match against directly. */
 export const MATCHABLE_MEASUREMENT_COLUMNS = ["device_id"] as const;

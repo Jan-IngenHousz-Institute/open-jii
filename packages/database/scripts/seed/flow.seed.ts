@@ -1,8 +1,8 @@
 import { or } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database.js";
-import { experiments, flows } from "../../src/postgres/schema.js";
-import type { SeedExperiment } from "./types.js";
+import { db } from "../../src/postgres/database.ts";
+import { experiments, flows } from "../../src/postgres/schema.ts";
+import type { SeedExperiment } from "./types.ts";
 
 /** Flow graphs for three experiments. */
 export async function seedFlows(createdExperiments: SeedExperiment[]) {

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 
-import type { BranchCell, WorkbookCell } from "../domains/workbook/workbook-cells.schema.js";
+import type { BranchCell, WorkbookCell } from "../domains/workbook/workbook-cells.schema.ts";
 import {
   evaluateBranch,
   evaluatePathConditions,
@@ -10,8 +10,8 @@ import {
   resolveConditionValue,
   validateBranchCell,
   validateDeviceBranch,
-} from "./evaluate-branch.js";
-import type { NormalizeMacroInputResult } from "./normalize-macro-input.js";
+} from "./evaluate-branch.ts";
+import type { NormalizeMacroInputResult } from "./normalize-macro-input.ts";
 
 interface NormalizationFixture {
   cases: {

@@ -1,13 +1,13 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zExperimentIdPathParam } from "../experiment.schema.js";
+import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zExperimentCreateJoinRequestBody,
   zExperimentJoinRequest,
   zExperimentJoinRequestList,
   zExperimentJoinRequestPathParam,
-} from "./experiment-join-requests.schema.js";
+} from "./experiment-join-requests.schema.ts";
 
 export const experimentJoinRequestsContract = {
   // A new request returns 201; a duplicate submit returns the existing pending

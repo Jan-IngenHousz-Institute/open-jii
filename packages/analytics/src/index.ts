@@ -1,5 +1,5 @@
-export { FEATURE_FLAGS, FEATURE_FLAG_DEFAULTS, flagPersonProperties } from "./feature-flags.js";
-export type { FeatureFlagKey, FlagUser } from "./feature-flags.js";
+export { FEATURE_FLAGS, FEATURE_FLAG_DEFAULTS, flagPersonProperties } from "./feature-flags.ts";
+export type { FeatureFlagKey, FlagUser } from "./feature-flags.ts";
 export {
   createPostHogClientConfig,
   createPostHogServerConfig,
@@ -8,6 +8,6 @@ export {
   type PostHogEnvConfig,
   type PostHogServerConfig,
   type PostHogService,
-} from "./posthog-config.js";
-export { logger, pinoConfig } from "./logger.js";
-export { redactRequestUrl } from "./redact-url.js";
+} from "./posthog-config.ts";
+export { logger, pinoConfig } from "./logger.ts";
+export { redactRequestUrl } from "./redact-url.ts";

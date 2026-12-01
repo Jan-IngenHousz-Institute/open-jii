@@ -1,15 +1,15 @@
 import { text } from "node:stream/consumers";
 
-import { devkitEnvPath, repositoryRoot } from "../lib/config.js";
-import { upsertEnvFile } from "../lib/env-file.js";
+import { devkitEnvPath, repositoryRoot } from "../lib/config.ts";
+import { upsertEnvFile } from "../lib/env-file.ts";
 import {
   createGrafanaClient,
   grafanaKeys,
   parseGrafanaEnvironment,
   rulesOf,
   rulesPath,
-} from "../lib/grafana.js";
-import type { GrafanaEnvironment } from "../lib/grafana.js";
+} from "../lib/grafana.ts";
+import type { GrafanaEnvironment } from "../lib/grafana.ts";
 
 export interface GrafanaAuthArgs {
   environment: GrafanaEnvironment;

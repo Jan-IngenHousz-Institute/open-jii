@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { IDeviceDriver } from "../driver/driver-base.js";
-import { GenericDeviceDriver } from "../driver/generic/driver.js";
-import { MultispeqDriver } from "../driver/multispeq/driver.js";
-import { deliverDeviceConfig, supportsConfigDelivery } from "./onboarding.js";
+import type { IDeviceDriver } from "../driver/driver-base.ts";
+import { GenericDeviceDriver } from "../driver/generic/driver.ts";
+import { MultispeqDriver } from "../driver/multispeq/driver.ts";
+import { deliverDeviceConfig, supportsConfigDelivery } from "./onboarding.ts";
 
 describe("supportsConfigDelivery", () => {
   it("supports generic-family devices", () => {

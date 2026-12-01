@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { LinearClient } from "../lib/linear.js";
-import { contentTypeFor, parseArgs, uploadFile } from "./linear-upload.js";
-import type { UploadDependencies } from "./linear-upload.js";
+import type { LinearClient } from "../lib/linear.ts";
+import { contentTypeFor, parseArgs, uploadFile } from "./linear-upload.ts";
+import type { UploadDependencies } from "./linear-upload.ts";
 
 interface RecordedCall {
   document: string;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { LinearClient } from "./linear.js";
-import { findProject, listMilestones, listProjectDocuments, projectLabel } from "./projects.js";
+import type { LinearClient } from "./linear.ts";
+import { findProject, listMilestones, listProjectDocuments, projectLabel } from "./projects.ts";
 
 /** Fixtures are untyped while the client contract is generic; this is the one place that gap is bridged. */
 function fixtureClient(answer: (document: string) => unknown): LinearClient {

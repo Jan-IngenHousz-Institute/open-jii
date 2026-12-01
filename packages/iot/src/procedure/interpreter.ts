@@ -2,22 +2,22 @@
  * Executes a capture procedure against a connected rig: the only place a declared step
  * becomes serial traffic. Fitting is the sandbox's job and writing back the wizard's.
  */
-import type { BenchInstrument } from "../instrument/interface.js";
-import type { Logger } from "../utils/logger/logger.js";
-import { defaultLogger } from "../utils/logger/logger.js";
+import type { BenchInstrument } from "../instrument/interface.ts";
+import type { Logger } from "../utils/logger/logger.ts";
+import { defaultLogger } from "../utils/logger/logger.ts";
 import {
   ProcedureAborted,
   ProcedureDeclined,
   ProcedureRigError,
   ProcedureStopped,
-} from "./operator.js";
-import type { OperatorPort, ProcedureProgress, PromptNext } from "./operator.js";
+} from "./operator.ts";
+import type { OperatorPort, ProcedureProgress, PromptNext } from "./operator.ts";
 import {
   DUT_ROLE,
   SWEEP_STIMULUS_COLUMN,
   isInstrumentRead,
   isInstrumentStimulus,
-} from "./types.js";
+} from "./types.ts";
 import type {
   CaptureProcedure,
   CaptureResult,
@@ -31,7 +31,7 @@ import type {
   SetStep,
   SetpointValue,
   SweepStep,
-} from "./types.js";
+} from "./types.ts";
 
 /** Deliberately not generic: a reading is narrowed by toCell, so a type parameter would only invite a cast. */
 export interface ReadTarget {

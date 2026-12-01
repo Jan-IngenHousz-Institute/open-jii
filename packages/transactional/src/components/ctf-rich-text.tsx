@@ -4,7 +4,7 @@ import type { Block, Document, Node } from "@contentful/rich-text-types";
 import { BLOCKS, INLINES, MARKS } from "@contentful/rich-text-types";
 import React from "react";
 
-import { LinesPanel } from "./lines-panel.js";
+import { LinesPanel } from "./lines-panel.tsx";
 
 interface EmbeddedButton {
   __typename: "ComponentButton";

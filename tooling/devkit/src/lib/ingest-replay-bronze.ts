@@ -1,13 +1,13 @@
-import type { StreamWriter } from "./aws.js";
-import type { StatementParameter, Warehouse } from "./databricks.js";
+import type { StreamWriter } from "./aws.ts";
+import type { StatementParameter, Warehouse } from "./databricks.ts";
 import {
   HEALTH_CHECK_EXPERIMENT,
   contentKey,
   entryOf,
   isCandidate,
   sampleDigest,
-} from "./ingest-replay-messages.js";
-import type { Candidate, Entry, Message } from "./ingest-replay-messages.js";
+} from "./ingest-replay-messages.ts";
+import type { Candidate, Entry, Message } from "./ingest-replay-messages.ts";
 
 export interface Statement {
   statement: string;

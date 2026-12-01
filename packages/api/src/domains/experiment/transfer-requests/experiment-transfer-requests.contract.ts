@@ -4,7 +4,7 @@ import {
   zExperimentCreateTransferRequestBody,
   zExperimentTransferRequest,
   zExperimentTransferRequestList,
-} from "./experiment-transfer-requests.schema.js";
+} from "./experiment-transfer-requests.schema.ts";
 
 export const experimentTransferRequestsContract = {
   createTransferRequest: oc

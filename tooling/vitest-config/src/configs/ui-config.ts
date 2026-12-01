@@ -2,7 +2,7 @@ import react from "@vitejs/plugin-react";
 import { resolve } from "path";
 import { defineProject, mergeConfig } from "vitest/config";
 
-import { baseConfig } from "./base-config.js";
+import { baseConfig } from "./base-config.ts";
 
 const setupFilePath = resolve(import.meta.dirname, "../setup.js");
 

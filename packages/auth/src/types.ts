@@ -1,4 +1,4 @@
-import type { authClient } from "./clients/client.web.js";
+import type { authClient } from "./clients/client.web.ts";
 
 export type Session = typeof authClient.$Infer.Session;
 export type User = NonNullable<Session>["user"];

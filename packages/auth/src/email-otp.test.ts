@@ -10,7 +10,7 @@ import {
   PLAY_REVIEW_LOG_LINES,
   SIGN_IN_EMAIL_FAILED_LOG_LINE,
   openJiiEmailOTP,
-} from "./email-otp.js";
+} from "./email-otp.ts";
 
 const REVIEW_EMAIL = "reviewer@example.com";
 const REVIEW_OTP = "482913";

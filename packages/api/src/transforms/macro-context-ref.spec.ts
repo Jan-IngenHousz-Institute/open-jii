@@ -4,7 +4,7 @@ import {
   MACRO_INPUT_REF_KEY,
   elideMacroInputFromContext,
   restoreMacroInputInContext,
-} from "./macro-context-ref.js";
+} from "./macro-context-ref.ts";
 
 const scan = { protocol_id: "p1", set: [{ label: "a" }], set_repeats: 1, v_arrays: [] };
 const measurement = { sample: [scan] };

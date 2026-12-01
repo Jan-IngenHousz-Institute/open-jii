@@ -215,7 +215,7 @@ async function configuredServer(environment: Environment = "prod") {
   ]) {
     vi.stubEnv(key, undefined);
   }
-  return (await import("./server.js")).auth;
+  return (await import("./server.ts")).auth;
 }
 
 type Server = Awaited<ReturnType<typeof configuredServer>>;

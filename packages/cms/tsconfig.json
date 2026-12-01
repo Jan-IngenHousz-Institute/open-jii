@@ -25,6 +25,8 @@
     "noImplicitReturns": true,
 
     /** Output */
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
     "outDir": "dist",
     "rootDir": "src",
     "declaration": true,

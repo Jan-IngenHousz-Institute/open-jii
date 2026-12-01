@@ -5,10 +5,10 @@ import type { Incident } from "@repo/monitoring/status-document";
 import { STATUS_FEED_STATE_VERSION } from "@repo/monitoring/status-feed";
 import type { StatusFeedState } from "@repo/monitoring/status-feed";
 
-import type { ContentfulConfig } from "../lib/contentful-management.js";
-import { announcedFrom } from "../lib/status-incident-preview.js";
-import { parseCommandLine, preflight, statusIncident } from "./status-incident.js";
-import type { Deps, Options, Result } from "./status-incident.js";
+import type { ContentfulConfig } from "../lib/contentful-management.ts";
+import { announcedFrom } from "../lib/status-incident-preview.ts";
+import { parseCommandLine, preflight, statusIncident } from "./status-incident.ts";
+import type { Deps, Options, Result } from "./status-incident.ts";
 
 const NOW = new Date("2026-11-04T10:00:00.000Z");
 const TOKEN = "secret-token";

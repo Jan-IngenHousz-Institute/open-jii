@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 
-import { zWebhookAuthHeader, zWebhookErrorResponse } from "../user/user.schema.js";
+import { zWebhookAuthHeader, zWebhookErrorResponse } from "../user/user.schema.ts";
 import {
   zExperimentProjectTransferWebhookPayload,
   zExperimentProjectTransferWebhookResponse,
-} from "./project-transfer-webhook/experiment-project-transfer-webhook.schema.js";
+} from "./project-transfer-webhook/experiment-project-transfer-webhook.schema.ts";
 
 describe("Experiment Contract Schemas", () => {
   describe("projectTransfer request", () => {

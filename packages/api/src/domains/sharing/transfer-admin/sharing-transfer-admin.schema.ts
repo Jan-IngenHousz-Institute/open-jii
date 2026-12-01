@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zSharingResourceType } from "../sharing.schema.js";
+import { zSharingResourceType } from "../sharing.schema.ts";
 
 /**
  * Bulk hand-off of admin rights, used by the account-deletion flow: each entry

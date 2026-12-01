@@ -6,7 +6,7 @@ import {
   zExperimentCustomMetadataPayload,
   zExperimentMetadataExperimentPathParam,
   zExperimentMetadataPathParam,
-} from "./experiment-metadata.schema.js";
+} from "./experiment-metadata.schema.ts";
 
 describe("zExperimentCustomMetadataPayload", () => {
   const validBlob = {

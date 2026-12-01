@@ -1,7 +1,7 @@
-import type { EmailRichTextInterface } from "../components/ctf-rich-text.js";
-import { EmailRichText } from "../components/ctf-rich-text.js";
-import type { EmailUnsubscribe } from "../components/email-layout.js";
-import { EmailLayout } from "../components/email-layout.js";
+import type { EmailRichTextInterface } from "../components/ctf-rich-text.tsx";
+import { EmailRichText } from "../components/ctf-rich-text.tsx";
+import type { EmailUnsubscribe } from "../components/email-layout.tsx";
+import { EmailLayout } from "../components/email-layout.tsx";
 
 export interface EmailProps {
   host: string;

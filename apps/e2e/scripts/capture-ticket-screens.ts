@@ -12,12 +12,12 @@ import type { BrowserContext } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { preparePage } from "../capture-page.js";
-import { locale } from "../helpers.js";
-import { PinnedFeatureFlags } from "../pinned-feature-flags.js";
-import { HideTestPrefixes } from "../ticket-screens/hide-test-prefixes.js";
-import { SHOTS, SHOTS_BY_SLUG } from "../ticket-screens/shots.js";
-import type { TicketShot } from "../ticket-screens/shots.js";
+import { preparePage } from "../capture-page.ts";
+import { locale } from "../helpers.ts";
+import { PinnedFeatureFlags } from "../pinned-feature-flags.ts";
+import { HideTestPrefixes } from "../ticket-screens/hide-test-prefixes.ts";
+import { SHOTS, SHOTS_BY_SLUG } from "../ticket-screens/shots.ts";
+import type { TicketShot } from "../ticket-screens/shots.ts";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const authFile = path.join(import.meta.dirname, "..", ".auth", "seed.json");

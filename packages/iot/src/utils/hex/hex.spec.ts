@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { toHex, fromHex } from "./hex.js";
+import { toHex, fromHex } from "./hex.ts";
 
 describe("hex utilities", () => {
   describe("toHex", () => {

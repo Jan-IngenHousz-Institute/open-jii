@@ -5,9 +5,9 @@ import {
   migrateClickHouse,
   readClickHouseConfig,
   waitForClickHouse,
-} from "./clickhouse/migrate.js";
-import { db } from "./postgres/database.js";
-import { migratePostgres } from "./postgres/migrate.js";
+} from "./clickhouse/migrate.ts";
+import { db } from "./postgres/database.ts";
+import { migratePostgres } from "./postgres/migrate.ts";
 
 async function runMigrations() {
   let exit = 0;

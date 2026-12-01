@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 
-import { zExperimentIdPathParam } from "../experiment.schema.js";
-import { zExperimentContributors } from "./experiment-contributors.schema.js";
+import { zExperimentIdPathParam } from "../experiment.schema.ts";
+import { zExperimentContributors } from "./experiment-contributors.schema.ts";
 
 export const experimentContributorsContract = {
   listExperimentContributors: oc

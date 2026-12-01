@@ -2,15 +2,15 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 
-import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema.js";
+import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema.ts";
 import {
   buildCellNamespace,
   isOutputDataNormalizationError,
   OutputDataNormalizationError,
   resolveOutputData,
-} from "./build-cell-namespace.js";
-import { resolveConditionValue } from "./evaluate-branch.js";
-import type { MacroInputErrorCode, NormalizeMacroInputResult } from "./normalize-macro-input.js";
+} from "./build-cell-namespace.ts";
+import { resolveConditionValue } from "./evaluate-branch.ts";
+import type { MacroInputErrorCode, NormalizeMacroInputResult } from "./normalize-macro-input.ts";
 
 interface NormalizationFixture {
   cases: {

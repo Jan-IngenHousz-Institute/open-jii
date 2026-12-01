@@ -1,6 +1,6 @@
-import { db } from "../../src/postgres/database.js";
-import { organizationMembers, organizations } from "../../src/postgres/schema.js";
-import { CONTRIBUTOR_SEEDS, FIXTURE_ORG_SLUG_PREFIX } from "./constants.js";
+import { db } from "../../src/postgres/database.ts";
+import { organizationMembers, organizations } from "../../src/postgres/schema.ts";
+import { CONTRIBUTOR_SEEDS, FIXTURE_ORG_SLUG_PREFIX } from "./constants.ts";
 
 type OrganizationType = NonNullable<typeof organizations.$inferInsert.type>;
 

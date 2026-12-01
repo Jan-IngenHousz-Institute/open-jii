@@ -1,4 +1,4 @@
-import type { OpenJiiMeasurementEnvelope } from "../../utils/framing/openjii-envelope.js";
+import type { OpenJiiMeasurementEnvelope } from "../../utils/framing/openjii-envelope.ts";
 
 /** Events emitted by the Ambit driver */
 export interface AmbitStreamEvents extends Record<string, unknown> {

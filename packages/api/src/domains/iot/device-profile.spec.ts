@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { zSensorFamily } from "../protocol/protocol.schema.js";
+import { zSensorFamily } from "../protocol/protocol.schema.ts";
 import {
   DEVICE_PROFILES,
   DISPLAY_ROLES,
   isDisplayRole,
   resolveDeviceProfile,
   UNKNOWN_DEVICE,
-} from "./device-profile.js";
+} from "./device-profile.ts";
 
 describe("device-profile", () => {
   it("has exactly one profile per API sensor family", () => {

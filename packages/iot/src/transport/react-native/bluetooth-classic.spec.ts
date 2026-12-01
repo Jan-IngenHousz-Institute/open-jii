@@ -2,7 +2,7 @@ import type { BluetoothDevice } from "react-native-bluetooth-classic";
 import RNBluetoothClassic from "react-native-bluetooth-classic";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { RNBluetoothClassicAdapter } from "./bluetooth-classic.js";
+import { RNBluetoothClassicAdapter } from "./bluetooth-classic.ts";
 
 vi.mock("react-native-bluetooth-classic", () => ({
   default: {

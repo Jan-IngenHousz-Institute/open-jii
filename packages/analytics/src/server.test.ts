@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FEATURE_FLAG_DEFAULTS, FEATURE_FLAGS } from "./feature-flags.js";
-import type { PostHogServerClient } from "./server.js";
+import { FEATURE_FLAG_DEFAULTS, FEATURE_FLAGS } from "./feature-flags.ts";
+import type { PostHogServerClient } from "./server.ts";
 import {
   evaluateFeatureFlag,
   isFeatureFlagEnabled,
   reportException,
   tagUnreportedExceptions,
-} from "./server.js";
+} from "./server.ts";
 
 const client = {
   isFeatureEnabled: vi.fn(),

@@ -14,12 +14,12 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { preparePage } from "../capture-page.js";
-import { FRAMES } from "../docs-media/frames.js";
-import { SHOTS, SHOTS_BY_SLUG, enableVirtualAuthenticator } from "../docs-media/shots.js";
-import type { Shot } from "../docs-media/shots.js";
-import { locale } from "../helpers.js";
-import { PinnedFeatureFlags } from "../pinned-feature-flags.js";
+import { preparePage } from "../capture-page.ts";
+import { FRAMES } from "../docs-media/frames.ts";
+import { SHOTS, SHOTS_BY_SLUG, enableVirtualAuthenticator } from "../docs-media/shots.ts";
+import type { Shot } from "../docs-media/shots.ts";
+import { locale } from "../helpers.ts";
+import { PinnedFeatureFlags } from "../pinned-feature-flags.ts";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const authFile = path.join(import.meta.dirname, "..", ".auth", "seed.json");

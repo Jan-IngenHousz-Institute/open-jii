@@ -3,17 +3,17 @@
  * family and hand off to the matching connector. Never throws for silence;
  * only transport send errors propagate. The transport is never disconnected.
  */
-import { AmbitDriver } from "../driver/ambit/driver.js";
-import type { IDeviceDriver } from "../driver/driver-base.js";
-import { GenericCommandConnector } from "../driver/generic/command-connector.js";
-import { GenericDeviceDriver } from "../driver/generic/driver.js";
-import { MiniParDriver } from "../driver/minipar/driver.js";
-import { MultispeqDriver } from "../driver/multispeq/driver.js";
-import type { ITransportAdapter } from "../transport/interface.js";
-import type { Logger } from "../utils/logger/logger.js";
-import { defaultLogger } from "../utils/logger/logger.js";
-import type { DeviceIdentity, SensorFamily } from "./families.js";
-import { isSensorFamily, SENSOR_FAMILIES } from "./families.js";
+import { AmbitDriver } from "../driver/ambit/driver.ts";
+import type { IDeviceDriver } from "../driver/driver-base.ts";
+import { GenericCommandConnector } from "../driver/generic/command-connector.ts";
+import { GenericDeviceDriver } from "../driver/generic/driver.ts";
+import { MiniParDriver } from "../driver/minipar/driver.ts";
+import { MultispeqDriver } from "../driver/multispeq/driver.ts";
+import type { ITransportAdapter } from "../transport/interface.ts";
+import type { Logger } from "../utils/logger/logger.ts";
+import { defaultLogger } from "../utils/logger/logger.ts";
+import type { DeviceIdentity, SensorFamily } from "./families.ts";
+import { isSensorFamily, SENSOR_FAMILIES } from "./families.ts";
 
 export interface IdentifyDeviceOptions {
   /** Per-probe reply timeout in ms (default 2000). */

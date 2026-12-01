@@ -1,15 +1,15 @@
-import type { ColumnKind } from "../../../transforms/column-type-utils.js";
-import { getColumnKind } from "../../../transforms/column-type-utils.js";
+import type { ColumnKind } from "../../../transforms/column-type-utils.ts";
+import { getColumnKind } from "../../../transforms/column-type-utils.ts";
 import type {
   ExperimentAggregationFunction,
   ExperimentDataColumn,
-} from "../data/experiment-data.schema.js";
+} from "../data/experiment-data.schema.ts";
 import type {
   ExperimentChartDataConfig,
   ExperimentChartType,
   ExperimentDataSourceConfig,
   ExperimentRole,
-} from "./experiment-visualizations.schema.js";
+} from "./experiment-visualizations.schema.ts";
 
 /**
  * Registry-driven role contracts for chart `dataConfig`. The wire format

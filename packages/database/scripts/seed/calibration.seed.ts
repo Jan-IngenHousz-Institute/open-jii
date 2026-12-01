@@ -2,13 +2,13 @@ import { and } from "drizzle-orm";
 
 import { zCreateCalibrationDefinitionBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
-import { db } from "../../src/postgres/database.js";
+import { db } from "../../src/postgres/database.ts";
 import {
   calibrationDefinitions,
   calibrationRuns,
   deviceCalibrations,
-} from "../../src/postgres/schema.js";
-import type { SeedDevice, SeedUser } from "./types.js";
+} from "../../src/postgres/schema.ts";
+import type { SeedDevice, SeedUser } from "./types.ts";
 
 /** The bench procedures as definitions, plus the one run a real sensor actually produced. */
 export async function seedCalibrations(

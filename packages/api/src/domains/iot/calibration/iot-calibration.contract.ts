@@ -1,8 +1,8 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zSetVisibilityBody, zSetVisibilityResponse } from "../../visibility/visibility.schema.js";
-import { zIotDevicePathParam } from "../iot.schema.js";
+import { zSetVisibilityBody, zSetVisibilityResponse } from "../../visibility/visibility.schema.ts";
+import { zIotDevicePathParam } from "../iot.schema.ts";
 import {
   zCalibrationDefinition,
   zCalibrationDefinitionDetail,
@@ -21,7 +21,7 @@ import {
   zDeviceCalibrationList,
   zListCalibrationDefinitionsQuery,
   zReportDeviceCalibrationWriteBody,
-} from "./iot-calibration.schema.js";
+} from "./iot-calibration.schema.ts";
 
 export const iotCalibrationContract = {
   // A name is a label, as it is for a protocol or a workbook, not a key: two definitions

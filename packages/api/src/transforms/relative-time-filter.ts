@@ -2,7 +2,7 @@ import type {
   ExperimentDataFilter,
   ExperimentDataFilterValue,
   ExperimentRelativeTimeWindow,
-} from "../domains/experiment/data/experiment-data.schema.js";
+} from "../domains/experiment/data/experiment-data.schema.ts";
 
 export function isRelativeTimeWindow(
   value: ExperimentDataFilterValue | undefined,

@@ -3,6 +3,6 @@
  * Export all React Native transport adapters
  */
 
-export { RNBluetoothClassicAdapter } from "./bluetooth-classic.js";
-export { RNBLEAdapter } from "./ble.js";
-export { RNUSBSerialAdapter } from "./usb-serial.js";
+export { RNBluetoothClassicAdapter } from "./bluetooth-classic.ts";
+export { RNBLEAdapter } from "./ble.ts";
+export { RNUSBSerialAdapter } from "./usb-serial.ts";

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { publicationState } from "./content-model.js";
-import type { Entry } from "./contentful-management.js";
+import { publicationState } from "./content-model.ts";
+import type { Entry } from "./contentful-management.ts";
 
 interface Subject {
   kind: "incident" | "update";

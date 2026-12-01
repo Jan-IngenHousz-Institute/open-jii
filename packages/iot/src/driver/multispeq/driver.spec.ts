@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import type { ITransportAdapter } from "../../transport/interface.js";
-import { MULTISPEQ_CONSOLE } from "./commands.js";
-import { MULTISPEQ_FRAMING } from "./config.js";
-import { MultispeqDriver } from "./driver.js";
+import type { ITransportAdapter } from "../../transport/interface.ts";
+import { MULTISPEQ_CONSOLE } from "./commands.ts";
+import { MULTISPEQ_FRAMING } from "./config.ts";
+import { MultispeqDriver } from "./driver.ts";
 
 /**
  * Minimal protocol whose estimated runtime exceeds the 60 s base timeout.

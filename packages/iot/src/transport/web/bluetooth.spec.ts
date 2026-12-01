@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { WebBluetoothAdapter } from "./bluetooth.js";
-import type { WebBluetoothConfig } from "./bluetooth.js";
+import { WebBluetoothAdapter } from "./bluetooth.ts";
+import type { WebBluetoothConfig } from "./bluetooth.ts";
 
 // --- Mock helpers ---
 

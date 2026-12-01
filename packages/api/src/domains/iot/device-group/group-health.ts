@@ -1,5 +1,5 @@
-import { SILENT_THRESHOLD_MS } from "../silent-threshold.js";
-import type { IotDeviceGroupMemberHealth } from "./iot-device-group.schema.js";
+import { SILENT_THRESHOLD_MS } from "../silent-threshold.ts";
+import type { IotDeviceGroupMemberHealth } from "./iot-device-group.schema.ts";
 
 export interface GroupHealthSummary {
   total: number;

@@ -1,8 +1,8 @@
 import { and } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database.js";
-import { experiments, experimentDevices } from "../../src/postgres/schema.js";
-import type { SeedDevice, SeedExperiment, SeedUser } from "./types.js";
+import { db } from "../../src/postgres/database.ts";
+import { experiments, experimentDevices } from "../../src/postgres/schema.ts";
+import type { SeedDevice, SeedExperiment, SeedUser } from "./types.ts";
 
 /** Which device reports into which experiment. */
 export async function seedExperimentDevices(

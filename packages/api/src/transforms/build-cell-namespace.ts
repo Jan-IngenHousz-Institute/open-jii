@@ -1,10 +1,10 @@
-import { namespaceNameOf } from "../domains/workbook/workbook-cells.schema.js";
-import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema.js";
-import type { DeviceContext } from "./device-context.js";
-import { DEVICE_CONTEXT_KEY } from "./device-context.js";
-import { sanitizeQuestionLabel } from "./label-sanitization.js";
-import type { MacroInputErrorCode, MacroInputSource } from "./normalize-macro-input.js";
-import { normalizeMacroInput } from "./normalize-macro-input.js";
+import { namespaceNameOf } from "../domains/workbook/workbook-cells.schema.ts";
+import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema.ts";
+import type { DeviceContext } from "./device-context.ts";
+import { DEVICE_CONTEXT_KEY } from "./device-context.ts";
+import { sanitizeQuestionLabel } from "./label-sanitization.ts";
+import type { MacroInputErrorCode, MacroInputSource } from "./normalize-macro-input.ts";
+import { normalizeMacroInput } from "./normalize-macro-input.ts";
 
 export interface CellNamespace {
   // Producer output (or `{ answer }` for a question) keyed by stable cell id.

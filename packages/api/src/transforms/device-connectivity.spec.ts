@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { LifecycleEventRow } from "./device-connectivity.js";
-import { deriveDeviceConnectivity } from "./device-connectivity.js";
+import type { LifecycleEventRow } from "./device-connectivity.ts";
+import { deriveDeviceConnectivity } from "./device-connectivity.ts";
 
 const FROM = "2026-08-13T00:00:00.000Z";
 const TO = "2026-08-13T12:00:00.000Z";

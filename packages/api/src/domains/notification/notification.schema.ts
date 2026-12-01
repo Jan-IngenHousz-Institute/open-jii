@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zPaginated } from "../../shared/listing.js";
+import { zPaginated } from "../../shared/listing.ts";
 
 export const zNotificationCategory = z.enum([
   "requests_and_invitations",

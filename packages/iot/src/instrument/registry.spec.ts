@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { MockTransport } from "../driver/testing/mock-transport.js";
-import { createMockTransport } from "../driver/testing/mock-transport.js";
-import { KIPRIM_COMMANDS } from "./kiprim/commands.js";
+import type { MockTransport } from "../driver/testing/mock-transport.ts";
+import { createMockTransport } from "../driver/testing/mock-transport.ts";
+import { KIPRIM_COMMANDS } from "./kiprim/commands.ts";
 import {
   BENCH_INSTRUMENTS,
   BENCH_PROBE_TIMEOUT_MS,
   benchInstrumentForHandshake,
   identifyBenchInstrument,
-} from "./registry.js";
-import type { BenchIdentification, BenchUnrecognised } from "./registry.js";
+} from "./registry.ts";
+import type { BenchIdentification, BenchUnrecognised } from "./registry.ts";
 
 function identified(result: BenchIdentification | BenchUnrecognised): BenchIdentification {
   if (result.kind !== "identified") {

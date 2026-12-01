@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { CommandQueue } from "./command-queue.js";
+import { CommandQueue } from "./command-queue.ts";
 
 describe("CommandQueue", () => {
   it("should execute a single enqueued operation", async () => {

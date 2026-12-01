@@ -9,7 +9,7 @@ import {
   zPaginated,
   zPaginationQuery,
   zListSort,
-} from "./listing.js";
+} from "./listing.ts";
 
 describe("resolveListScope", () => {
   it("defaults to the whole accessible set when neither param is sent", () => {

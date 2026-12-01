@@ -1,6 +1,6 @@
 import { Button, Link, Section, Text } from "@react-email/components";
 
-import { EmailLayout } from "../../components/email-layout.js";
+import { EmailLayout } from "../../components/email-layout.tsx";
 
 export interface PasskeyAddedNotificationProps {
   passkeyName?: string;

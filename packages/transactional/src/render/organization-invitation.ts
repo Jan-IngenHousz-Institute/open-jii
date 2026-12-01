@@ -1,9 +1,9 @@
 import { render } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../components/email-layout.js";
-import { Email } from "../emails/email.js";
-import { OrganizationInvitation } from "../emails/fallbacks/organization-invitation.js";
-import { getCmsEmail } from "../lib/contentful.js";
+import type { EmailUnsubscribe } from "../components/email-layout.tsx";
+import { Email } from "../emails/email.tsx";
+import { OrganizationInvitation } from "../emails/fallbacks/organization-invitation.tsx";
+import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderOrganizationInvitationParams {
   host: string;

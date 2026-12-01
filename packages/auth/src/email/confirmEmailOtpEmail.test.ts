@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderConfirmEmailOtp } from "@repo/transactional/render/confirm-email-otp";
 
-import { sendConfirmEmailOtpEmail } from "./confirmEmailOtpEmail.js";
+import { sendConfirmEmailOtpEmail } from "./confirmEmailOtpEmail.ts";
 
 const sendMail = vi.fn(() => Promise.resolve());
 

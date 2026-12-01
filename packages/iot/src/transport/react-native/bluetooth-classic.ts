@@ -5,9 +5,9 @@
 import type { BluetoothDevice } from "react-native-bluetooth-classic";
 import RNBluetoothClassic from "react-native-bluetooth-classic";
 
-import type { Logger } from "../../utils/logger/logger.js";
-import { defaultLogger } from "../../utils/logger/logger.js";
-import type { ITransportAdapter } from "../interface.js";
+import type { Logger } from "../../utils/logger/logger.ts";
+import { defaultLogger } from "../../utils/logger/logger.ts";
+import type { ITransportAdapter } from "../interface.ts";
 
 /**
  * Adapter for React Native Bluetooth Classic
