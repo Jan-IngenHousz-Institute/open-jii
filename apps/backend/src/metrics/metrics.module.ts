@@ -1,6 +1,9 @@
 import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { Module } from "@nestjs/common";
+import { createCache } from "cache-manager";
 import type { Cache } from "cache-manager";
+import { Keyv } from "keyv";
+import QuickLRU from "quick-lru";
 
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
@@ -71,10 +74,14 @@ import { ScopedMetricsController } from "./presentation/scoped-metrics.controlle
     {
       provide: EXPERIMENT_ACTIVITY_CACHE_PORT,
       // The store counts a large experiment in seconds, so a first open waits for the count rather
-      // than answering empty after the platform figures' wait. The hour only bounds what is held.
-      useFactory: (cache: Cache) =>
-        new CacheAdapter(cache, { prefix: "metrics-experiment:", ttlMs: 60 * 60 * 1000 }),
-      inject: [CACHE_MANAGER],
+      // than answering empty after the platform figures' wait. The shared cache keeps a lapsed key
+      // until it is read again, so every experiment opened would stay held; this store keeps at most
+      // a thousand, dropping the least recently asked.
+      useFactory: () =>
+        new CacheAdapter(
+          createCache({ stores: [new Keyv({ store: new QuickLRU({ maxSize: 500 }) })] }),
+          { prefix: "metrics-experiment:", ttlMs: 60 * 60 * 1000 },
+        ),
     },
   ],
   exports: [ResourceMetricsService],

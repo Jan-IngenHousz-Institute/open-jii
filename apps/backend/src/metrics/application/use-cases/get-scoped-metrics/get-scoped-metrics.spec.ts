@@ -544,6 +544,83 @@ describe("GetScopedMetricsUseCase", () => {
       expect(count).toHaveBeenCalledTimes(3);
     });
 
+    it("serves the last figures when a count throws, starting no count within half a minute however many ask", async () => {
+      await useCase.execute("experiment", user, undefined, orgExperimentId);
+      markRead.mockResolvedValue(success(moved));
+      count.mockRejectedValue(new Error("socket hang up"));
+      after(30_000);
+
+      for (let ask = 0; ask < 20; ask++) {
+        const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+        assertSuccess(result);
+        expect(result.value.scoped?.measurements30d).toBe(12);
+      }
+
+      expect(count).toHaveBeenCalledTimes(2);
+    });
+
+    it("counts at most twice a minute for forty overviews polling through a store outage, and shows the next count within a minute of its end", async () => {
+      const start = Date.now();
+      const at = (ms: number) => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(start + ms);
+      };
+      const outageEnds = 120_000;
+      const countedAt: number[] = [];
+      // Rows keep arriving, so the mark moves on every read.
+      markRead.mockImplementation(() =>
+        Promise.resolve(success({ ...mark, revision: String(Date.now()) })),
+      );
+      count.mockImplementation(() => {
+        const ms = Date.now() - start;
+        countedAt.push(ms);
+        if (ms === 0) {
+          return Promise.resolve(countOf(orgExperimentId));
+        }
+        if (ms < outageEnds) {
+          return Promise.reject(new Error("socket hang up"));
+        }
+        return Promise.resolve(countOf(orgExperimentId, 13));
+      });
+
+      // Forty overviews each asking once a minute for five minutes, one every 1.5 s.
+      const shown: { ms: number; measurements: number | undefined }[] = [];
+      for (let ms = 0; ms < 5 * 60_000; ms += 1_500) {
+        at(ms);
+        const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+        assertSuccess(result);
+        shown.push({ ms, measurements: result.value.scoped?.measurements30d });
+      }
+
+      const countsInMinuteFrom = (from: number) =>
+        countedAt.filter((ms) => ms >= from && ms < from + 60_000).length;
+      expect(Math.max(...countedAt.map(countsInMinuteFrom))).toBeLessThanOrEqual(2);
+      const duringOutage = shown.filter(({ ms }) => ms < outageEnds);
+      expect(duringOutage.every(({ measurements }) => measurements === 12)).toBe(true);
+      const aMinuteAfter = shown.filter(({ ms }) => ms >= outageEnds + 60_000);
+      expect(aMinuteAfter.every(({ measurements }) => measurements === 13)).toBe(true);
+    });
+
+    it("holds at most a thousand experiments' figures, dropping the least recently asked", async () => {
+      const cache = testApp.module.get<CachePort>(EXPERIMENT_ACTIVITY_CACHE_PORT);
+      const load = vi.fn((key: string) => Promise.resolve(key));
+      const ask = (key: string) => cache.tryCache(key, () => load(key));
+
+      await ask("first");
+      await ask("kept");
+      for (let other = 0; other < 998; other++) {
+        await ask(`other-${other}`);
+        if (other % 400 === 0) {
+          await ask("kept");
+        }
+      }
+      load.mockClear();
+      await ask("kept");
+      await ask("first");
+
+      expect(load.mock.calls).toEqual([["first"]]);
+    });
+
     it("keeps the experiment's figures when only the platform's hourly ones are missing", async () => {
       const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
       vi.spyOn(store, "getActivityWindows").mockResolvedValue(success(null));

@@ -293,12 +293,20 @@ export class GetScopedMetricsUseCase {
     return recounted.activity;
   }
 
-  /** A failed count keeps the figures counted before, and still starts the floor. */
+  /** A failed count, thrown or not, keeps the figures counted before, and still starts the floor. */
   private async countActivity(
     experimentId: string,
     previous: ExperimentActivity | null,
   ): Promise<HeldActivity> {
-    const counted = await this.loadExperimentActivity(experimentId);
+    const counted = await this.loadExperimentActivity(experimentId).catch((error: unknown) => {
+      this.logger.warn({
+        msg: "Experiment's count threw; serving its last figures",
+        operation: "countActivity",
+        experimentId,
+        error,
+      });
+      return null;
+    });
     return { activity: counted ?? previous, attemptedAt: Date.now() };
   }
 
