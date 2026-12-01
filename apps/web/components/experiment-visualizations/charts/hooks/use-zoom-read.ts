@@ -190,18 +190,36 @@ function mergedChunks(
   xColumn: string,
   splitColumns: string[],
 ): ExperimentDataResponse {
+  // Runs answered a moment apart can straddle new rows. Failing hands the read to the query's own
+  // retry, and the last drawing stays until the runs agree.
+  const snapshots = answers.map((answer) => bucketSnapshot(answer, xColumn, splitColumns));
+  const isOneSnapshot = snapshots.every((snapshot) => snapshot === snapshots[0]);
+  if (!isOneSnapshot) {
+    throw new Error("The bucket read's runs answered from different rows");
+  }
+
   const byBucket = new Map<string, Record<string, unknown>>();
   for (const row of answers.flatMap((answer) => answer[0]?.data?.rows ?? [])) {
-    const key = JSON.stringify([
-      row[`${xColumn}_bucket`],
-      ...splitColumns.map((column) => row[column]),
-    ]);
+    const key = bucketKey(row, xColumn, splitColumns);
     byBucket.set(key, { ...byBucket.get(key), ...row });
   }
+  const isTruncated = answers.some((answer) => answer[0]?.data?.truncated === true);
   return answers[0].map((table) => ({
     ...table,
-    data: table.data && { ...table.data, rows: [...byBucket.values()] },
+    data: table.data && { ...table.data, rows: [...byBucket.values()], truncated: isTruncated },
   }));
+}
+
+function bucketKey(row: Record<string, unknown>, xColumn: string, splitColumns: string[]) {
+  return JSON.stringify([row[`${xColumn}_bucket`], ...splitColumns.map((column) => row[column])]);
+}
+
+/** What every run of one read shares: its buckets with their bounds and row counts, and totals. */
+function bucketSnapshot(answer: ExperimentDataResponse, xColumn: string, splitColumns: string[]) {
+  const buckets = (answer[0]?.data?.rows ?? []).map((row) =>
+    JSON.stringify([bucketKey(row, xColumn, splitColumns), row.x_from, row.x_to, row.rows]),
+  );
+  return JSON.stringify([answer[0]?.data?.totalRows, answer[0]?.filterEvaluatedAt, buckets.sort()]);
 }
 
 function bucketAggregation(

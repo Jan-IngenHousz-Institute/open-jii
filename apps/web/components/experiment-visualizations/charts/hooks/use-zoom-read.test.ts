@@ -1,13 +1,16 @@
 import { createExperimentDataTable } from "@/test/factories";
 import type { RequestSpy, SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
-import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
+import { act, createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import { QueryClient } from "@tanstack/react-query";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FRESH_FOR_MS } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
-import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  zExperimentDataReadBody,
+  zExperimentDataResponse,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import type { AxisRange } from "../cartesian/series-reduction";
 import { useZoomRead } from "./use-zoom-read";
@@ -32,10 +35,10 @@ const INPUT: ZoomReadInput = {
 const FIRST_WINDOW: AxisRange = [Date.parse(DAY_START), Date.parse("2026-09-25T12:00:00.000Z")];
 const NEXT_WINDOW: AxisRange = [Date.parse("2026-09-25T06:00:00.000Z"), Date.parse(DAY_END)];
 
-function table(rows: Record<string, unknown>[]) {
+function table(rows: Record<string, unknown>[], truncated = false) {
   return [
     createExperimentDataTable({
-      data: { columns: [], rows, totalRows: rows.length, truncated: false },
+      data: { columns: [], rows, totalRows: rows.length, truncated },
     }),
   ];
 }
@@ -99,6 +102,11 @@ function busierAnswer(call: SpyCall) {
   return table(namedBuckets(call).map((bucket) => ({ ...bucket, rows: "200000" })));
 }
 
+/** Whether a bucket read carries the 24th series onward, the second run of a wide chart. */
+function isLaterRun(call: SpyCall) {
+  return (aggregationOf(call)?.functions ?? []).some((item) => item.alias === "y23_low");
+}
+
 function bucketCallsOf(spy: RequestSpy) {
   return spy.calls.filter((call) => aggregationOf(call)?.groupBy !== undefined);
 }
@@ -128,6 +136,7 @@ function namedSeriesRows(yColumns: string[]) {
 
 describe("useZoomRead", () => {
   afterEach(() => {
+    vi.useRealTimers();
     for (const client of clients.splice(0)) client.clear();
   });
 
@@ -340,6 +349,135 @@ describe("useZoomRead", () => {
       expect(result.current.rows).toEqual(namedSeriesRows(yColumns));
     },
   );
+
+  it("reads every run again when a series joins the chart, rather than reusing a cached run", async () => {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: namedSeriesAnswer,
+    });
+    const { result, rerender } = renderHook(
+      (yColumns: string[]) => useZoomRead({ ...INPUT, yColumns }),
+      { initialProps: seriesNamed(23), queryClient: appQueryClient() },
+    );
+    await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(seriesNamed(23))));
+    const earlierReads = bucketCallsOf(spy).length;
+
+    rerender(seriesNamed(24));
+
+    await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(seriesNamed(24))));
+    expect(bucketCallsOf(spy).length - earlierReads).toBe(2);
+  });
+
+  it.each([
+    {
+      disagreement: "a row landed between the runs",
+      change: (bucket: Record<string, unknown>) => ({ ...bucket, rows: "200001" }),
+    },
+    {
+      disagreement: "a bucket's last value moved",
+      change: (bucket: Record<string, unknown>) => ({
+        ...bucket,
+        x_to: "2026-09-25T00:45:00.000Z",
+      }),
+    },
+    {
+      disagreement: "only one run holds a bucket",
+      change: (bucket: Record<string, unknown>) => ({ ...bucket, timestamp_bucket: "7" }),
+    },
+  ])(
+    "asks again when the runs disagree because $disagreement, drawing the previous window meanwhile",
+    async ({ change }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const yColumns = seriesNamed(24);
+      const client = appQueryClient();
+      server.mount(contract.experiments.queryExperimentData, { body: namedSeriesAnswer });
+      const { result, rerender } = renderHook(
+        (window: AxisRange) => useZoomRead({ ...INPUT, yColumns, window }),
+        { initialProps: FIRST_WINDOW, queryClient: client },
+      );
+      await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(yColumns)));
+
+      let laterRunAnswers = 0;
+      const next = server.mount(contract.experiments.queryExperimentData, {
+        body: (call: SpyCall) => {
+          const buckets = namedBuckets(call).map((bucket) => ({ ...bucket, rows: "200000" }));
+          if (isLaterRun(call)) {
+            laterRunAnswers += 1;
+          }
+          const isFirstLaterAnswer = isLaterRun(call) && laterRunAnswers === 1;
+          const answered = isFirstLaterAnswer
+            ? buckets.map((bucket, index) => (index === 0 ? change(bucket) : bucket))
+            : buckets;
+          return table(answered);
+        },
+      });
+      rerender(NEXT_WINDOW);
+      const failedAttempts = () =>
+        Math.max(
+          ...client
+            .getQueryCache()
+            .getAll()
+            .map((query) => query.state.fetchFailureCount),
+        );
+      await waitFor(() => expect(failedAttempts()).toBe(1));
+
+      expect(result.current.rows).toEqual(namedSeriesRows(yColumns));
+      expect(result.current.total).toBe(300_000);
+      expect(result.current.error).toBeNull();
+
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await waitFor(() => expect(result.current.total).toBe(400_000));
+      expect(result.current.rows).toEqual(namedSeriesRows(yColumns));
+      expect(bucketCallsOf(next)).toHaveLength(4);
+    },
+  );
+
+  it("fails the read when the runs still disagree after the retries", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) =>
+        table(
+          namedBuckets(call).map((bucket) =>
+            isLaterRun(call) ? { ...bucket, rows: "150001" } : bucket,
+          ),
+        ),
+    });
+
+    const { result } = renderHook(() => useZoomRead({ ...INPUT, yColumns: seriesNamed(24) }), {
+      queryClient: appQueryClient(),
+    });
+
+    for (const [attempt, wait] of [1_000, 2_000, 4_000].entries()) {
+      await waitFor(() => expect(bucketCallsOf(spy)).toHaveLength(2 * (attempt + 1)));
+      await act(() => vi.advanceTimersByTimeAsync(wait));
+    }
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
+    expect(result.current.rows).toBeUndefined();
+    expect(bucketCallsOf(spy)).toHaveLength(8);
+  });
+
+  it("marks the merged read truncated when any run was cut short", async () => {
+    const client = appQueryClient();
+    server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) => table(namedBuckets(call), isLaterRun(call)),
+    });
+    const yColumns = seriesNamed(24);
+
+    const { result } = renderHook(() => useZoomRead({ ...INPUT, yColumns }), {
+      queryClient: client,
+    });
+
+    await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(yColumns)));
+    const merged = client
+      .getQueryCache()
+      .findAll({ predicate: (query) => JSON.stringify(query.queryKey).includes("y23_low") })[0]
+      ?.state.data;
+    const read = zExperimentDataResponse.parse(merged)[0]?.data;
+    expect(read?.rows.map((row) => [row.y0_low, row.y23_low])).toEqual([
+      ["series_0:min:0", "series_23:min:0"],
+      ["series_0:min:1", "series_23:min:1"],
+    ]);
+    expect(read?.truncated).toBe(true);
+  });
 
   it("sends a ten-series chart's reads by POST, with nothing but the experiment id in the URL", async () => {
     const yColumns = Array.from({ length: 10 }, (_, index) => `series_${index}`);
