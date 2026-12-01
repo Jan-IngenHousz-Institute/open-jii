@@ -555,7 +555,7 @@ export const zExperimentTableColumnsResponse = z.object({
     .record(z.string(), z.string().nullable())
     .optional()
     .describe(
-      "By table name, the schema revision the tables listing gave the read's table and the table it joins when the server began answering. Only answers the serving store gives carry them",
+      "By table name, the schema revision of the read's table and the table it joins that the columns were built from. Only columns the serving store built carry them",
     ),
 });
 

@@ -193,6 +193,12 @@ export interface SchemaDataDto {
   truncated: boolean;
 }
 
+export interface TableColumnsDto {
+  columns: SchemaDataDto["columns"];
+  /** By table, the store's schema revision the columns were built from. None when the warehouse built them. */
+  schemaRevisions?: Record<string, string | null>;
+}
+
 /**
  * Table data DTO with pagination metadata.
  */

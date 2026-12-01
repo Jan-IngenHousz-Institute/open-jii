@@ -10,10 +10,17 @@ import type {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
+import { success } from "../../common/utils/fp-utils";
 import { dataFixture } from "../../test/data-fixtures";
 import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
+import type { ExperimentTableMetadata } from "../core/models/experiment-data.model";
+import { DATABRICKS_PORT } from "../core/ports/databricks.port";
+import type { DatabricksPort } from "../core/ports/databricks.port";
+import { SERVING_STORE_PORT } from "../core/ports/serving-store.port";
+import type { ServingStorePort } from "../core/ports/serving-store.port";
+import { ExperimentDataRepository } from "../core/repositories/experiment-data.repository";
 
 /** The lines the feed writes for one experiment, table by table, which a data test pins. */
 const FEED = z
@@ -76,6 +83,18 @@ describe("The data page's tables, read afresh from the serving store", () => {
       source: response.headers["x-data-source"],
       table: response.body.find(({ identifier }) => identifier === "raw_data"),
     };
+  }
+
+  async function columns(userId: string, query: { tableName: string; join?: string }) {
+    const path = testApp.resolveOrpcPath(contract.experiments.getExperimentTableColumns, {
+      id: experimentId,
+    });
+    const response: SuperTestResponse<ExperimentTableColumnsResponse> = await testApp
+      .get(path)
+      .query(query)
+      .withAuth(userId)
+      .expect(StatusCodes.OK);
+    return response.body;
   }
 
   beforeAll(async () => {
@@ -154,6 +173,99 @@ describe("The data page's tables, read afresh from the serving store", () => {
     expect(table?.schemaRevision).toEqual(expect.any(String));
     expect(response.body.schemaRevisions).toEqual({ raw_data: table?.schemaRevision });
     expect(response.body.columns.map(({ name }) => name)).toContain("workbook_version_id");
+  });
+
+  it("stamps a column read with the revision its columns were built from while the listing moves", async () => {
+    const before = await rawData(ben);
+    const repository = testApp.module.get(ExperimentDataRepository);
+    const columnsRead = vi.spyOn(repository, "getTableColumns");
+    // A new field lands and the listing is read afresh after the request begins, before its shape.
+    columnsRead.mockImplementationOnce(async (params) => {
+      await testApp.store.insert({
+        table: "payload_schemas",
+        values: [
+          {
+            experiment_id: experimentId,
+            table_type: "static",
+            identifier: "raw_data",
+            payload: "questions_data",
+            schema: "OBJECT<height: STRING, new_field: STRING, plot: STRING>",
+            _commit_version: 2,
+          },
+        ],
+        format: "JSONEachRow",
+      });
+      await repository.listTablesAfresh(experimentId, "store");
+      columnsRead.mockRestore();
+      return repository.getTableColumns(params);
+    });
+
+    const answer = await columns(ben, { tableName: "raw_data" });
+    const after = await rawData(ben);
+
+    expect(after.table?.schemaRevision).not.toEqual(before.table?.schemaRevision);
+    expect(answer.columns.map(({ name }) => name)).toContain("new_field");
+    expect(answer.schemaRevisions).toEqual({ raw_data: after.table?.schemaRevision });
+  });
+
+  it("stamps no revision on joined columns the warehouse built for a table the store lacks", async () => {
+    const warehouse: DatabricksPort = testApp.module.get(DATABRICKS_PORT);
+    const store: ServingStorePort = testApp.module.get(SERVING_STORE_PORT);
+    const listed = (
+      identifier: string,
+      tableType: "static" | "upload",
+    ): ExperimentTableMetadata => ({
+      identifier,
+      tableType,
+      displayName: null,
+      rowCount: 2,
+      latestRowAt: null,
+      schemaRevision: `warehouse-${identifier}`,
+    });
+    const column = (name: string, type: string) => ({
+      name,
+      type_name: type,
+      type_text: type,
+      position: 0,
+    });
+    vi.spyOn(warehouse, "getExperimentTableMetadata").mockResolvedValue(
+      success([listed("raw_data", "static"), listed("weather", "upload")]),
+    );
+    vi.spyOn(warehouse, "getExperimentTableColumns").mockResolvedValue(
+      success(["id", "timestamp", "station"]),
+    );
+    vi.spyOn(warehouse, "buildExperimentQuery").mockImplementation(({ tableName }) =>
+      success(`columns ${tableName}`),
+    );
+    const warehouseReads = vi.spyOn(warehouse, "executeSqlQuery").mockResolvedValue(
+      success({
+        columns: [
+          column("id", "STRING"),
+          column("timestamp", "TIMESTAMP"),
+          column("station", "STRING"),
+        ],
+        rows: [],
+        totalRows: 0,
+        truncated: false,
+      }),
+    );
+    const storeReads = vi.spyOn(store, "executeQuery");
+    const join = JSON.stringify({
+      tableName: "weather",
+      matchColumn: "station",
+      primaryTimeColumn: "timestamp",
+      secondaryTimeColumn: "timestamp",
+      toleranceMinutes: 5,
+    });
+
+    const answer = await columns(ben, { tableName: "raw_data", join });
+
+    expect(answer.columns.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(["id", "station"]),
+    );
+    expect(answer.schemaRevisions).toBeUndefined();
+    expect(warehouseReads).toHaveBeenCalledTimes(2);
+    expect(storeReads).not.toHaveBeenCalled();
   });
 
   it("refuses the listing to someone who is not a member", async () => {

@@ -8,7 +8,6 @@ import {
   success,
 } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
-import type { ExperimentTableMetadata } from "../../../core/models/experiment-data.model";
 import { ExperimentDataRepository } from "../../../core/repositories/experiment-data.repository";
 import { GetExperimentTableColumnsUseCase } from "./get-experiment-table-columns";
 
@@ -51,7 +50,7 @@ describe("GetExperimentTableColumnsUseCase", () => {
 
     const repoSpy = vi
       .spyOn(experimentDataRepository, "getTableColumns")
-      .mockResolvedValue(success(columns));
+      .mockResolvedValue(success({ columns }));
 
     const result = await useCase.execute(
       experiment.id,
@@ -70,27 +69,15 @@ describe("GetExperimentTableColumnsUseCase", () => {
     });
   });
 
-  it("answers from the store with the schema revisions it listed for the read's tables before reading their columns", async () => {
+  it("answers with the schema revisions the columns were built from, reading no listing of its own", async () => {
     const { experiment } = await testApp.createExperiment({
       name: "Test Experiment",
       userId: testUserId,
     });
-    const listed = (identifier: string, schemaRevision: string): ExperimentTableMetadata => ({
-      identifier,
-      tableType: "macro",
-      displayName: null,
-      rowCount: 1,
-      latestRowAt: null,
-      schemaRevision,
-    });
-    const listing = vi
-      .spyOn(experimentDataRepository, "tablesMetadata")
-      .mockResolvedValue(
-        success([listed("raw_data", "r1"), listed("mac-1", "r2"), listed("mac-2", "r3")]),
-      );
-    const read = vi
-      .spyOn(experimentDataRepository, "getTableColumns")
-      .mockResolvedValue(success(columns));
+    const listing = vi.spyOn(experimentDataRepository, "tablesMetadata");
+    vi.spyOn(experimentDataRepository, "getTableColumns").mockResolvedValue(
+      success({ columns, schemaRevisions: { raw_data: "r1", "mac-1": "r2" } }),
+    );
     const join = {
       tableName: "mac-1",
       matchColumn: "device_id",
@@ -108,7 +95,7 @@ describe("GetExperimentTableColumnsUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toEqual({ columns, schemaRevisions: { raw_data: "r1", "mac-1": "r2" } });
-    expect(listing.mock.invocationCallOrder[0]).toBeLessThan(read.mock.invocationCallOrder[0]);
+    expect(listing).not.toHaveBeenCalled();
   });
 
   it("should return not found error when experiment does not exist", async () => {
