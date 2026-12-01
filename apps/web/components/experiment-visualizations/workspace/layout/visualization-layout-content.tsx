@@ -4,14 +4,15 @@ import { personName } from "@/components/people/person-name";
 import { InlineEditableTitle } from "@/components/shared/inline-editable-title";
 import { workspaceBleed } from "@/components/workspace-band";
 import { formatDate } from "@/util/date";
-import { useCallback, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useSession } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
-import type { ChartFigureSource } from "@repo/ui/components/charts/figure-export";
-import { ChartFigureRegistration } from "@repo/ui/components/charts/figure-export-context";
+import {
+  ChartFigureRegistration,
+  useChartFigureRegistration,
+} from "@repo/ui/components/charts/figure-export-context";
 import { Textarea } from "@repo/ui/components/textarea";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -38,11 +39,7 @@ export function VisualizationLayoutContent({
   const isCreator = session?.user.id === visualization.createdBy;
   const name = useWatch({ control: form.control, name: "name" });
   const description = useWatch({ control: form.control, name: "description" }) ?? "";
-  const [figureSource, setFigureSource] = useState<ChartFigureSource | null>(null);
-  const registerFigure = useCallback((source: ChartFigureSource) => {
-    setFigureSource(source);
-    return () => setFigureSource((current) => (current === source ? null : current));
-  }, []);
+  const { figureSource, registerFigure } = useChartFigureRegistration();
 
   const handleTitleSave = (newName: string): Promise<void> => {
     form.setValue("name", newName, { shouldDirty: true, shouldTouch: true });
