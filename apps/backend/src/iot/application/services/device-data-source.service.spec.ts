@@ -5,7 +5,13 @@ import { FEATURE_FLAGS } from "@repo/analytics";
 import { ServingStoreClientService } from "../../../common/modules/serving-store/services/client/client.service";
 import { ServingStoreAdapter } from "../../../common/modules/serving-store/serving-store.adapter";
 import { ErrorCodes } from "../../../common/utils/error-codes";
-import { AppError, assertFailure, failure, success } from "../../../common/utils/fp-utils";
+import {
+  AppError,
+  assertFailure,
+  assertSuccess,
+  failure,
+  success,
+} from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
 import type { DeviceDataSource } from "../../core/models/device-data.model";
@@ -47,9 +53,8 @@ describe("DeviceDataSourceService", () => {
     await testApp.teardown();
   });
 
-  it("reads from the store once its flag is on and a reload has written its device events", async () => {
+  it("chooses the store once its flag is on", async () => {
     vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
-    vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
     const flag = vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(true);
 
     const source = await service.sourceFor(user);
@@ -58,13 +63,11 @@ describe("DeviceDataSourceService", () => {
     expect(flag).toHaveBeenCalledWith(FEATURE_FLAGS.STORE_EXPERIMENT_READS, user);
   });
 
-  it("reads from the warehouse while the flag is off, without asking the store", async () => {
+  it("reads from the warehouse while the flag is off", async () => {
     vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
     vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(false);
-    const loaded = vi.spyOn(servingStore, "hasDeviceEventsLoaded");
 
     expect(await service.sourceFor(user)).toBe("warehouse");
-    expect(loaded).not.toHaveBeenCalled();
   });
 
   it("reads from the warehouse where there is no store, whatever the flag says", async () => {
@@ -75,19 +78,8 @@ describe("DeviceDataSourceService", () => {
     expect(flag).not.toHaveBeenCalled();
   });
 
-  it("reads from the warehouse when the store cannot say whether its device events are loaded", async () => {
-    vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
-    vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(true);
-    vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(
-      failure(AppError.internal("store timed out")),
-    );
-
-    expect(await service.sourceFor(user)).toBe("warehouse");
-  });
-
   it("reads from the warehouse until both full reloads have passed, then from the store", async () => {
     vi.useFakeTimers({ now: new Date("2026-10-21T12:00:00Z"), toFake: ["Date"] });
-    vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(true);
     // A task of its own, so no answer another spec left in the shared app's store adapter decides.
     const task = new DeviceDataSourceService(
       analyticsPort,
@@ -109,54 +101,57 @@ describe("DeviceDataSourceService", () => {
         values: [{ table_name: tableName, version: 1 }],
         format: "JSONEachRow",
       });
+    const sourceRead = () => task.readFrom("store", (source) => Promise.resolve(success(source)));
     await testApp.store.insert({ table: "device_events", values: [event], format: "JSONEachRow" });
 
-    const fedOnly = await task.sourceFor(user);
+    const fedOnly = await sourceRead();
     await passed("measurements");
     vi.setSystemTime(new Date("2026-10-21T12:01:01Z"));
-    const oneReload = await task.sourceFor(user);
+    const oneReload = await sourceRead();
     await passed("device_events");
-    const withinTheMinute = await task.sourceFor(user);
+    const withinTheMinute = await sourceRead();
     vi.setSystemTime(new Date("2026-10-21T12:02:02Z"));
-    const afterIt = await task.sourceFor(user);
+    const afterIt = await sourceRead();
 
     expect([fedOnly, oneReload, withinTheMinute, afterIt]).toEqual([
-      "warehouse",
-      "warehouse",
-      "warehouse",
-      "store",
+      success("warehouse"),
+      success("warehouse"),
+      success("warehouse"),
+      success("store"),
     ]);
   });
 
+  it("hands out each source's reads", () => {
+    expect(service.readsFor("store")).toBe(servingStore);
+    expect(service.readsFor("warehouse")).toBe(databricksPort);
+  });
+
   describe("a request's reads", () => {
-    let task: DeviceDataSourceService;
     let asked: DeviceDataSource[];
 
     const STORE_TIMEOUT = AppError.timeout("store timed out", "STORE_TIMEOUT");
 
-    const storeDown = (source: DeviceDataSource): Promise<Result<string>> => {
-      asked.push(source);
-      const isStore = source === "store";
-      return Promise.resolve(isStore ? failure(STORE_TIMEOUT) : success("the warehouse's answer"));
-    };
+    const failingOnTheStore =
+      (error: AppError) =>
+      (source: DeviceDataSource): Promise<Result<string>> => {
+        asked.push(source);
+        const isStore = source === "store";
+        return Promise.resolve(isStore ? failure(error) : success("the warehouse's answer"));
+      };
 
     beforeEach(() => {
-      // A task of its own: a failed read pauses the store for the task that saw it.
-      task = new DeviceDataSourceService(analyticsPort, servingStore, databricksPort);
       asked = [];
-      vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
       vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
-      vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(true);
     });
 
     it("are read again from the warehouse when the store fails them", async () => {
-      const result = await task.readFrom("store", storeDown);
+      const result = await service.readFrom("store", failingOnTheStore(STORE_TIMEOUT));
 
       expect(result).toEqual(success("the warehouse's answer"));
       expect(asked).toEqual(["store", "warehouse"]);
     });
 
-    it("fail as they are when the failure is not the store's, without a pause or a warning", async () => {
+    it("fail as they are when the failure is not the store's, without a warning", async () => {
       const warning = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
       const read = (source: DeviceDataSource): Promise<Result<string>> => {
         asked.push(source);
@@ -165,12 +160,11 @@ describe("DeviceDataSourceService", () => {
         );
       };
 
-      const result = await task.readFrom("store", read);
+      const result = await service.readFrom("store", read);
 
       assertFailure(result);
       expect(result.error.code).toBe("REPOSITORY_ERROR");
       expect(asked).toEqual(["store"]);
-      expect(await task.sourceFor(user)).toBe("store");
       expect(warning).not.toHaveBeenCalled();
     });
 
@@ -180,11 +174,10 @@ describe("DeviceDataSourceService", () => {
         return Promise.resolve(success(`the ${source}'s answer`));
       };
 
-      const result = await task.readFrom("store", read);
+      const result = await service.readFrom("store", read);
 
       expect(result).toEqual(success("the store's answer"));
       expect(asked).toEqual(["store"]);
-      expect(await task.sourceFor(user)).toBe("store");
     });
 
     it("fail as the warehouse fails them, without a second read", async () => {
@@ -193,143 +186,80 @@ describe("DeviceDataSourceService", () => {
         return Promise.resolve(failure(AppError.internal("warehouse down")));
       };
 
-      const result = await task.readFrom("warehouse", read);
+      const result = await service.readFrom("warehouse", read);
 
       assertFailure(result);
       expect(result.error.message).toBe("warehouse down");
       expect(asked).toEqual(["warehouse"]);
     });
 
-    it("skip the store for ten seconds after it fails them", async () => {
-      vi.useFakeTimers({ now: new Date("2026-10-21T12:00:00Z"), toFake: ["Date"] });
-      const before = await task.sourceFor(user);
+    it("are read from the warehouse when the store cannot say whether its device events are loaded", async () => {
+      vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(failure(STORE_TIMEOUT));
 
-      await task.readFrom("store", storeDown);
-      vi.setSystemTime(new Date("2026-10-21T12:00:09Z"));
-      const paused = await task.sourceFor(user);
-      vi.setSystemTime(new Date("2026-10-21T12:00:11Z"));
-      const afterIt = await task.sourceFor(user);
-
-      expect([before, paused, afterIt]).toEqual(["store", "warehouse", "store"]);
-    });
-
-    it("read the warehouse once the store keeps them waiting five seconds, and skip it until ten seconds after that read ends", async () => {
-      vi.useFakeTimers({
-        now: new Date("2026-10-21T12:00:00Z"),
-        toFake: ["Date", "setTimeout", "clearTimeout"],
-      });
-      vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
-      const storeHangs = (source: DeviceDataSource): Promise<Result<string>> => {
-        asked.push(source);
-        if (source === "warehouse") {
-          return Promise.resolve(success("the warehouse's answer"));
-        }
-        return new Promise((resolve) => {
-          setTimeout(() => resolve(failure(STORE_TIMEOUT)), 35_000);
-        });
-      };
-
-      const reading = task.readFrom("store", storeHangs);
-      await vi.advanceTimersByTimeAsync(5_000);
-      const result = await reading;
-      const whileItHangs = await task.sourceFor(user);
-      await vi.advanceTimersByTimeAsync(39_000);
-      const nineSecondsAfterItEnds = await task.sourceFor(user);
-      await vi.advanceTimersByTimeAsync(2_000);
-      const elevenSecondsAfter = await task.sourceFor(user);
+      const result = await service.readFrom("store", failingOnTheStore(STORE_TIMEOUT));
 
       expect(result).toEqual(success("the warehouse's answer"));
-      expect(asked).toEqual(["store", "warehouse"]);
-      expect([whileItHangs, nineSecondsAfterItEnds, elevenSecondsAfter]).toEqual([
-        "warehouse",
-        "warehouse",
-        "store",
-      ]);
-    });
-
-    it("read the warehouse when the store's readiness check keeps them waiting five seconds", async () => {
-      vi.useFakeTimers({
-        now: new Date("2026-10-21T12:00:00Z"),
-        toFake: ["Date", "setTimeout", "clearTimeout"],
-      });
-      vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockReturnValue(
-        new Promise((resolve) => {
-          setTimeout(() => resolve(failure(STORE_TIMEOUT)), 35_000);
-        }),
-      );
-
-      const choosing = task.sourceFor(user);
-      await vi.advanceTimersByTimeAsync(5_000);
-
-      expect(await choosing).toBe("warehouse");
-    });
-
-    it("keep the store when it is the warehouse that fails", async () => {
-      const read = (): Promise<Result<string>> =>
-        Promise.resolve(failure(AppError.internal("warehouse down")));
-
-      await task.readFrom("warehouse", read);
-
-      expect(await task.sourceFor(user)).toBe("store");
-    });
-
-    it("read the warehouse when the store paused while they chose it", async () => {
-      let answerFlag: (isOn: boolean) => void = () => undefined;
-      vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockReturnValueOnce(
-        new Promise<boolean>((resolve) => {
-          answerFlag = (isOn) => resolve(isOn);
-        }),
-      );
-      const choosing = task.sourceFor(user);
-
-      await task.readFrom("store", storeDown);
-      answerFlag(true);
-      const source = await choosing;
-      asked = [];
-      await task.readFrom(source, storeDown);
-
       expect(asked).toEqual(["warehouse"]);
     });
 
     it.each([
-      {
-        refusal: "one page's size",
-        error: AppError.badRequest("page too large", ErrorCodes.PAGE_TOO_LARGE),
-        nextSource: "store",
-      },
-      {
-        refusal: "a read for its shared memory cap",
-        error: AppError.internal("memory", "STORE_MEMORY_LIMIT"),
-        nextSource: "warehouse",
-      },
+      { refusal: "one page's size", error: AppError.badRequest("", ErrorCodes.PAGE_TOO_LARGE) },
+      { refusal: "a read for memory", error: AppError.internal("", "STORE_MEMORY_LIMIT") },
+      { refusal: "a read", error: AppError.internal("", ErrorCodes.SERVING_STORE_QUERY_FAILED) },
     ])(
-      "are read again from the warehouse when the store refuses $refusal, then read the $nextSource",
-      async ({ error, nextSource }) => {
-        const refused = (source: DeviceDataSource): Promise<Result<string>> => {
-          asked.push(source);
-          const isStore = source === "store";
-          return Promise.resolve(isStore ? failure(error) : success("the warehouse's answer"));
-        };
+      "fall back alone when the store refuses $refusal, leaving the next request on the store",
+      async ({ error }) => {
+        await service.readFrom("store", failingOnTheStore(error));
+        const next = await service.readFrom("store", failingOnTheStore(error));
 
-        const result = await task.readFrom("store", refused);
-
-        expect(result).toEqual(success("the warehouse's answer"));
-        expect(asked).toEqual(["store", "warehouse"]);
-        expect(await task.sourceFor(user)).toBe(nextSource);
+        expect(next).toEqual(success("the warehouse's answer"));
+        expect(asked).toEqual(["store", "warehouse", "store", "warehouse"]);
       },
     );
   });
 
-  describe("a store that hangs", () => {
-    // A store that never answers fails a read only when the client gives up on it.
-    const CLIENT_TIMEOUT_MS = 35_000;
+  describe("against a store on a clock", () => {
     const STORE_TIMEOUT = AppError.timeout("store timed out", "STORE_TIMEOUT");
+    const CANCELLED = AppError.timeout("cancelled", "STORE_CANCELLED");
+    let task: DeviceDataSourceService;
+    let client: ServingStoreClientService;
+    let sent: string[];
 
-    it.each([
-      { traffic: "every second", everyMs: 1_000 },
-      { traffic: "every 10 seconds", everyMs: 10_000 },
-      { traffic: "every minute", everyMs: 60_000 },
-    ])("keeps each request arriving $traffic waiting five seconds at most", async ({ everyMs }) => {
+    // Stands in for the store behind the client: a read whose request has given up is never sent,
+    // and one running stops the moment its request gives up. A store that hangs fails a read at the
+    // client's 35 s timeout.
+    function storeAnswersAfter(answerMs: (sql: string) => number) {
+      vi.spyOn(client, "query").mockImplementation((sql, _settings, signal) => {
+        if (signal?.aborted) {
+          return Promise.resolve(failure(CANCELLED));
+        }
+        sent.push(sql);
+        const isHung = answerMs(sql) >= 35_000;
+        const rows = sql.includes("device_events_reloaded") ? [[1]] : [];
+        return new Promise((resolve) => {
+          const answer = setTimeout(
+            () => resolve(isHung ? failure(STORE_TIMEOUT) : success({ rows })),
+            Math.min(answerMs(sql), 35_000),
+          );
+          signal?.addEventListener("abort", () => {
+            clearTimeout(answer);
+            resolve(failure(CANCELLED));
+          });
+        });
+      });
+    }
+
+    async function request(thingName: string) {
+      const startedAt = Date.now();
+      const source = await task.sourceFor(user);
+      const result = await task.readFrom(source, (readSource) =>
+        task.readsFor(readSource).getDeviceLastActivity(thingName, []),
+      );
+      assertSuccess(result);
+      return { waitedMs: Date.now() - startedAt, isFromStore: result.value.lastDataAt === null };
+    }
+
+    beforeEach(() => {
       vi.useFakeTimers({
         now: new Date("2026-10-21T12:00:00Z"),
         toFake: ["Date", "setTimeout", "clearTimeout"],
@@ -337,56 +267,70 @@ describe("DeviceDataSourceService", () => {
       vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
       vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockResolvedValue(true);
       vi.spyOn(databricksPort, "getDeviceLastActivity").mockResolvedValue(
-        success({ lastDataAt: null }),
+        success({ lastDataAt: "the warehouse's" }),
       );
-      const client = testApp.module.get(ServingStoreClientService);
-      const storeQuery = vi.spyOn(client, "query").mockResolvedValueOnce(success({ rows: [[1]] }));
-      const task = new DeviceDataSourceService(
+      client = testApp.module.get(ServingStoreClientService);
+      task = new DeviceDataSourceService(
         analyticsPort,
         new ServingStoreAdapter(client),
         databricksPort,
       );
-      // Loaded and answering until now.
-      await task.sourceFor(user);
-      storeQuery.mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            setTimeout(() => resolve(failure(STORE_TIMEOUT)), CLIENT_TIMEOUT_MS);
-          }),
-      );
-
-      const waits: number[] = [];
-      const request = async () => {
-        const startedAt = Date.now();
-        const source = await task.sourceFor(user);
-        await task.readFrom(source, (readSource) =>
-          task.readsFor(readSource).getDeviceLastActivity("dev-1", []),
-        );
-        waits.push(Date.now() - startedAt);
-      };
-      const requests: Promise<void>[] = [];
-      for (let elapsed = 0; elapsed < 600_000; elapsed += everyMs) {
-        requests.push(request());
-        await vi.advanceTimersByTimeAsync(everyMs);
-      }
-      await vi.advanceTimersByTimeAsync(2 * CLIENT_TIMEOUT_MS);
-      await Promise.all(requests);
-
-      // A request that joins a hung readiness check late waits less than the whole timeout.
-      expect({
-        requests: waits.length,
-        waitedOverFiveSeconds: waits.filter((wait) => wait > 5_000).length,
-        waitedOutTheTimeout: waits.filter((wait) => wait >= CLIENT_TIMEOUT_MS).length,
-      }).toEqual({
-        requests: 600_000 / everyMs,
-        waitedOverFiveSeconds: 0,
-        waitedOutTheTimeout: 0,
-      });
+      sent = [];
     });
-  });
 
-  it("hands out each source's reads", () => {
-    expect(service.readsFor("store")).toBe(servingStore);
-    expect(service.readsFor("warehouse")).toBe(databricksPort);
+    it.each([
+      { traffic: "every second", everyMs: 1_000 },
+      { traffic: "every 10 seconds", everyMs: 10_000 },
+      { traffic: "every minute", everyMs: 60_000 },
+    ])(
+      "gives each request arriving $traffic five seconds of a hung store, whatever the others met",
+      async ({ everyMs }) => {
+        storeAnswersAfter(() => Infinity);
+
+        const requests: ReturnType<typeof request>[] = [];
+        for (let elapsed = 0; elapsed < 600_000; elapsed += everyMs) {
+          requests.push(request("dev-1"));
+          await vi.advanceTimersByTimeAsync(everyMs);
+        }
+        await vi.advanceTimersByTimeAsync(5_000);
+        const answers = await Promise.all(requests);
+
+        expect(new Set(answers.map(({ waitedMs }) => waitedMs))).toEqual(new Set([5_000]));
+        expect(answers.filter(({ isFromStore }) => isFromStore)).toEqual([]);
+        // Every request asked the store for itself, so none was spared or held by another.
+        expect(sent).toHaveLength(answers.length);
+      },
+    );
+
+    it("answers a slow but healthy page from the warehouse at five seconds, leaving other users' pages on the store", async () => {
+      storeAnswersAfter((sql) => (sql.includes("'dev-heavy'") ? 6_000 : 20));
+
+      const heavyPages: ReturnType<typeof request>[] = [];
+      const otherPages: ReturnType<typeof request>[] = [];
+      for (let elapsed = 0; elapsed < 600_000; elapsed += 1_000) {
+        if (elapsed % 60_000 === 0) {
+          heavyPages.push(request("dev-heavy"));
+        }
+        otherPages.push(request(`dev-${elapsed}`));
+        await vi.advanceTimersByTimeAsync(1_000);
+      }
+      await vi.advanceTimersByTimeAsync(5_000);
+      const heavy = await Promise.all(heavyPages);
+      const others = await Promise.all(otherPages);
+
+      expect(others.filter(({ isFromStore }) => !isFromStore)).toEqual([]);
+      expect(others).toHaveLength(600);
+      expect(heavy).toEqual(Array(10).fill({ waitedMs: 5_000, isFromStore: false }));
+    });
+
+    it("starts the warehouse at five seconds when the readiness check took 4.9 of them", async () => {
+      storeAnswersAfter((sql) => (sql.includes("device_events_reloaded") ? 4_900 : Infinity));
+
+      const answering = request("dev-1");
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(await answering).toEqual({ waitedMs: 5_000, isFromStore: false });
+      expect(sent).toHaveLength(2);
+    });
   });
 });

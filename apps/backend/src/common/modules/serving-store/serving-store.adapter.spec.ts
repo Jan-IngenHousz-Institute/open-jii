@@ -558,20 +558,16 @@ describe("ServingStoreAdapter", () => {
         vi.useRealTimers();
       });
 
-      it("asks the store once a minute, one check for reads that ask together", async () => {
+      it("asks the store once a minute once it has answered", async () => {
         const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [[1]] }));
 
-        const together = await Promise.all([
-          adapter.hasDeviceEventsLoaded(),
-          adapter.hasDeviceEventsLoaded(),
-          adapter.hasDeviceEventsLoaded(),
-        ]);
+        const first = await adapter.hasDeviceEventsLoaded();
         vi.setSystemTime(new Date("2026-10-21T12:00:59Z"));
         const withinTheMinute = await adapter.hasDeviceEventsLoaded();
         vi.setSystemTime(new Date("2026-10-21T12:01:01Z"));
         const afterIt = await adapter.hasDeviceEventsLoaded();
 
-        for (const result of [...together, withinTheMinute, afterIt]) {
+        for (const result of [first, withinTheMinute, afterIt]) {
           assertSuccess(result);
           expect(result.value).toBe(true);
         }
@@ -590,25 +586,39 @@ describe("ServingStoreAdapter", () => {
         expect(result.value).toBe(false);
       });
 
-      it("answers with a failed check for ten seconds before asking again", async () => {
+      it("keeps nothing from a failed check, so the next request asks again", async () => {
         const query = vi
           .spyOn(client, "query")
           .mockResolvedValueOnce(failure(AppError.internal("store timed out")))
           .mockResolvedValueOnce(success({ rows: [[1]] }));
 
         const failed = await adapter.hasDeviceEventsLoaded();
-        vi.setSystemTime(new Date("2026-10-21T12:00:09Z"));
-        const paused = await adapter.hasDeviceEventsLoaded();
-        vi.setSystemTime(new Date("2026-10-21T12:00:11Z"));
-        const recovered = await adapter.hasDeviceEventsLoaded();
+        const next = await adapter.hasDeviceEventsLoaded();
 
         assertFailure(failed);
-        assertFailure(paused);
-        expect(paused.error.message).toBe("store timed out");
-        assertSuccess(recovered);
-        expect(recovered.value).toBe(true);
+        assertSuccess(next);
+        expect(next.value).toBe(true);
         expect(query).toHaveBeenCalledTimes(2);
       });
+    });
+
+    it("sends every device read inside a request's deadline with that request's signal", async () => {
+      const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+      const deadline = new AbortController();
+
+      await adapter.readUntil(deadline.signal, async () => {
+        await adapter.hasDeviceEventsLoaded();
+        await adapter.getDeviceExperimentIds("thing-1");
+        await adapter.getDeviceLastActivity("thing-1", EXPERIMENTS);
+      });
+      await adapter.getDeviceExperimentIds("thing-1");
+
+      expect(query.mock.calls.map((call) => call[2])).toEqual([
+        deadline.signal,
+        deadline.signal,
+        deadline.signal,
+        undefined,
+      ]);
     });
 
     it("bounds each read by the window, parsed as UTC", async () => {
@@ -3301,6 +3311,54 @@ describe("ServingStoreAdapter against a store", () => {
         await readerClient.onModuleDestroy();
         await adminClient.onModuleDestroy();
       });
+
+      it("stops a read on the store once its request gives up on it, and sends none after", async () => {
+        const marker = `gave_up_${Date.now()}`;
+        const statementsWith = async (table: string, name: string) => {
+          const rows = await admin.query({
+            query: `SELECT query FROM ${table} WHERE query LIKE '%${name}%' AND query NOT LIKE '%${table}%'`,
+            format: "JSONEachRow",
+          });
+          return (await rows.json()).length;
+        };
+        const waitUntil = async (isDone: () => Promise<boolean>) => {
+          const startedAt = Date.now();
+          while (!(await isDone()) && Date.now() - startedAt < 5_000) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          return Date.now() - startedAt;
+        };
+        // Runs for minutes unless stopped, well past the reader's 30 s limit.
+        const long = `SELECT count() AS ${marker} FROM (SELECT arrayJoin(range(200000)) AS a) AS l CROSS JOIN (SELECT arrayJoin(range(200000)) AS b) AS r WHERE cityHash64(a, b) = 0`;
+        const deadline = new AbortController();
+
+        const reading = readerClient.query(long, {}, deadline.signal);
+        const startedWithinMs = await waitUntil(
+          async () => (await statementsWith("system.processes", marker)) === 1,
+        );
+        deadline.abort();
+        const read = await reading;
+        const stoppedWithinMs = await waitUntil(
+          async () => (await statementsWith("system.processes", marker)) === 0,
+        );
+        const after = await readerClient.query(`SELECT 1 AS ${marker}_after`, {}, deadline.signal);
+        const sent = await readerClient.query(
+          `SELECT 1 AS ${marker}_sent`,
+          {},
+          new AbortController().signal,
+        );
+        await admin.command({ query: "SYSTEM FLUSH LOGS" });
+
+        expect(startedWithinMs).toBeLessThan(5_000);
+        assertFailure(read);
+        expect(read.error.code).toBe("STORE_CANCELLED");
+        expect(stoppedWithinMs).toBeLessThan(1_000);
+        assertFailure(after);
+        expect(after.error.code).toBe("STORE_CANCELLED");
+        assertSuccess(sent);
+        expect(await statementsWith("system.query_log", `${marker}_after`)).toBe(0);
+        expect(await statementsWith("system.query_log", `${marker}_sent`)).toBeGreaterThan(0);
+      }, 15_000);
 
       function answers(results: Result<unknown>[]): unknown[] {
         return results.map((result) => {

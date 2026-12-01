@@ -50,6 +50,8 @@ export class ServingStoreClientService implements OnModuleDestroy {
       AppError.internal("No serving store is configured", code),
     STORE_TIMEOUT: (code: string) =>
       AppError.timeout("The store did not finish the read within 30 s", code),
+    STORE_CANCELLED: (code: string) =>
+      AppError.timeout("The read was cancelled once its request stopped waiting for it", code),
     STORE_MEMORY_LIMIT: (code: string) =>
       AppError.internal("The read needs more memory than the store allows one query", code),
     [ErrorCodes.PAGE_TOO_LARGE]: (code: string) =>
@@ -116,35 +118,56 @@ export class ServingStoreClientService implements OnModuleDestroy {
     return Buffer.byteLength(sent) <= ServingStoreClientService.MAX_QUERY_BYTES;
   }
 
-  async query(sql: string, settings: Record<string, string> = {}): Promise<Result<StoreResult>> {
+  async query(
+    sql: string,
+    settings: Record<string, string> = {},
+    signal?: AbortSignal,
+  ): Promise<Result<StoreResult>> {
     const rows: unknown[][] = [];
-    const read = await this.stream(sql, settings, (row) => {
-      rows.push(row);
-      return true;
-    });
+    const read = await this.stream(
+      sql,
+      settings,
+      (row) => {
+        rows.push(row);
+        return true;
+      },
+      signal,
+    );
     return read.isFailure() ? read : success({ rows });
   }
 
   /**
    * Hands the result's rows to `take` as they arrive. Once `take` returns false the client stops
-   * reading and closes the connection, so the rows the store had not sent are never held.
+   * reading and closes the connection, so the rows the store had not sent are never held. Once
+   * `signal` aborts, the store stops the read, and a read asked for after that is never sent.
    */
   async stream(
     sql: string,
     settings: Record<string, string>,
     take: (row: unknown[]) => boolean,
+    signal?: AbortSignal,
   ): Promise<Result<{ complete: boolean }>> {
     const client = this.client;
     if (client === null) {
       return failure(this.failed("STORE_NOT_CONFIGURED"));
     }
+    if (signal?.aborted) {
+      return failure(this.failed("STORE_CANCELLED"));
+    }
+
+    // The store stops a read whose connection closes only when the read is marked read-only.
+    const cancellable =
+      signal === undefined
+        ? settings
+        : { ...settings, readonly: "2", cancel_http_readonly_queries_on_client_close: "1" };
 
     return tryCatch(
       async () => {
         const resultSet = await client.query({
           query: sql,
           format: ServingStoreClientService.FORMAT,
-          clickhouse_settings: settings,
+          clickhouse_settings: cancellable,
+          abort_signal: signal,
         });
         for await (const rows of resultSet.stream()) {
           for (const row of rows) {
@@ -156,7 +179,7 @@ export class ServingStoreClientService implements OnModuleDestroy {
         }
         return { complete: true };
       },
-      (error) => this.failed(this.failureCode(error)),
+      (error) => this.failed(signal?.aborted ? "STORE_CANCELLED" : this.failureCode(error)),
     );
   }
 

@@ -19,4 +19,10 @@ export interface ServingStorePort extends DeviceReads {
    * failure the warehouse could not answer either.
    */
   isStoreFailure(error: AppError): boolean;
+
+  /**
+   * Runs `read` with every store read it sends bound to `signal`: once that aborts, the store stops
+   * the reads still running, and none is sent after.
+   */
+  readUntil<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T>;
 }

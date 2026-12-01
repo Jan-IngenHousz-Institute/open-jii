@@ -20,7 +20,6 @@ import { AwsAdapter } from "../../common/modules/aws/aws.adapter";
 import { DatabricksAdapter } from "../../common/modules/databricks/databricks.adapter";
 import { DatabricksSqlService } from "../../common/modules/databricks/services/sql/sql.service";
 import { ServingStoreClientService } from "../../common/modules/serving-store/services/client/client.service";
-import { ErrorCodes } from "../../common/utils/error-codes";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
 import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import { TestHarness } from "../../test/test-harness";
@@ -65,7 +64,6 @@ describe("IotDeviceController", () => {
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
     testApp.afterEach();
   });
@@ -855,16 +853,6 @@ describe("IotDeviceController", () => {
       analyticsAdapter.setFlag(FEATURE_FLAGS.STORE_EXPERIMENT_READS, true);
     }
 
-    // A failed read pauses the store for the app this file shares. Each spec that fails one takes
-    // its own minute of a clock in the past, so the pause has lapsed for every spec after it.
-    let pastMinute = 0;
-    function failStoreReads(error: AppError) {
-      const now = Date.UTC(2026, 7, 14, 0, pastMinute++);
-      vi.useFakeTimers({ now, toFake: ["Date"] });
-      storeQuery.mockResolvedValue(failure(error));
-      return now;
-    }
-
     it.each(devicePageReads)(
       "reads a device's $name from the store, with no warehouse round trip, once the store flag is on",
       async ({ route, query }) => {
@@ -903,8 +891,10 @@ describe("IotDeviceController", () => {
       async ({ route, query }) => {
         const device = await testApp.createIotDevice({ createdBy: userId });
         readFromStore();
-        failStoreReads(
-          AppError.timeout("The store did not finish the read within 30 s", "STORE_TIMEOUT"),
+        storeQuery.mockResolvedValue(
+          failure(
+            AppError.timeout("The store did not finish the read within 30 s", "STORE_TIMEOUT"),
+          ),
         );
 
         const response: SuperTestResponse<{ pipelineUnavailable?: boolean }> = await testApp
@@ -916,29 +906,6 @@ describe("IotDeviceController", () => {
         expect(storeQuery).toHaveBeenCalled();
         expect(warehouseQuery).toHaveBeenCalled();
         expect(response.body.pipelineUnavailable).not.toBe(true);
-      },
-    );
-
-    it.each(devicePageReads)(
-      "answers the next request for a device's $name without asking the store that just failed",
-      async ({ route, query }) => {
-        const device = await testApp.createIotDevice({ createdBy: userId });
-        readFromStore();
-        const failedAt = failStoreReads(
-          AppError.internal("store down", ErrorCodes.SERVING_STORE_QUERY_FAILED),
-        );
-        const path = testApp.resolveOrpcPath(route, { deviceId: device.id });
-        await testApp.get(path).withAuth(userId).query(query).expect(StatusCodes.OK);
-        storeQuery.mockClear();
-
-        vi.setSystemTime(failedAt + 9_000);
-        await testApp.get(path).withAuth(userId).query(query).expect(StatusCodes.OK);
-        const askedWhilePaused = storeQuery.mock.calls.length;
-        vi.setSystemTime(failedAt + 11_000);
-        await testApp.get(path).withAuth(userId).query(query).expect(StatusCodes.OK);
-
-        expect(askedWhilePaused).toBe(0);
-        expect(storeQuery).toHaveBeenCalled();
       },
     );
 

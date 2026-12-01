@@ -33,22 +33,15 @@ describe("GetIotDeviceActivityUseCase", () => {
     useCase = testApp.module.get(GetIotDeviceActivityUseCase);
     databricksAdapter = testApp.module.get(DatabricksAdapter);
     servingStore = testApp.module.get(IOT_SERVING_STORE_PORT);
+    vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
     vi.spyOn(databricksAdapter, "getDeviceExperimentIds").mockResolvedValue(success([]));
     vi.spyOn(servingStore, "getDeviceExperimentIds").mockResolvedValue(success([]));
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
     testApp.afterEach();
   });
-
-  // A store failure pauses the store for the app this file shares. Each spec that fails one takes
-  // its own minute of a clock in the past, so the pause has lapsed for every spec after it.
-  let pastMinute = 0;
-  function onAPastClock() {
-    vi.useFakeTimers({ now: Date.UTC(2026, 7, 14, 0, pastMinute++), toFake: ["Date"] });
-  }
 
   afterAll(async () => {
     await testApp.teardown();
@@ -165,7 +158,6 @@ describe("GetIotDeviceActivityUseCase", () => {
   it.each(storeReads)(
     "answers from the warehouse when the store fails to read $name",
     async ({ read }) => {
-      onAPastClock();
       const device = await testApp.createIotDevice({ createdBy: userId });
       vi.spyOn(servingStore, "getDeviceLastActivity").mockResolvedValue(
         success({ lastDataAt: "2026-08-12T09:00:00.000Z" }),
@@ -203,7 +195,6 @@ describe("GetIotDeviceActivityUseCase", () => {
   });
 
   it("marks the lookup unavailable when the store and the warehouse both fail", async () => {
-    onAPastClock();
     const device = await testApp.createIotDevice({ createdBy: userId });
     vi.spyOn(servingStore, "getDeviceLastActivity").mockResolvedValue(
       failure(AppError.internal("store down", ErrorCodes.SERVING_STORE_QUERY_FAILED)),

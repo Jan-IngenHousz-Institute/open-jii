@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { Logger } from "@nestjs/common";
 
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
+import { ServingStoreClientService } from "../../../../common/modules/serving-store/services/client/client.service";
 import {
   AppError,
   assertFailure,
@@ -9,10 +10,14 @@ import {
   failure,
   success,
 } from "../../../../common/utils/fp-utils";
+import type { Result } from "../../../../common/utils/fp-utils";
+import { ExperimentRepository } from "../../../../experiments/core/repositories/experiment.repository";
+import { testStoreAdmin } from "../../../../test/store-admin";
 import { TestHarness } from "../../../../test/test-harness";
 import type { DeviceReads } from "../../../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
+import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { GetDeviceMonitoringUseCase } from "./get-device-monitoring";
 
 const FROM = "2026-08-13T00:00:00.000Z";
@@ -35,6 +40,7 @@ describe("GetDeviceMonitoringUseCase", () => {
     useCase = testApp.module.get(GetDeviceMonitoringUseCase);
     databricksAdapter = testApp.module.get(DatabricksAdapter);
     servingStore = testApp.module.get(IOT_SERVING_STORE_PORT);
+    vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
     vi.spyOn(databricksAdapter, "getDeviceExperimentIds").mockResolvedValue(success([]));
     vi.spyOn(databricksAdapter, "getDeviceLifecycleEvents").mockResolvedValue(success([]));
     vi.spyOn(databricksAdapter, "getDeviceThroughput").mockResolvedValue(success([]));
@@ -46,7 +52,6 @@ describe("GetDeviceMonitoringUseCase", () => {
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
     testApp.afterEach();
   });
@@ -196,9 +201,6 @@ describe("GetDeviceMonitoringUseCase", () => {
   });
 
   it("reads every section again from the warehouse when the store fails one", async () => {
-    // The failure pauses the store for the app this file shares; on a clock in the past, the pause
-    // has lapsed for every spec after this one.
-    vi.useFakeTimers({ now: Date.UTC(2026, 7, 14), toFake: ["Date"] });
     const device = await testApp.createIotDevice({ createdBy: userId });
     const experimentId = faker.string.uuid();
     const storeThroughput = [{ bucketStart: "2026-08-13T01:00:00.000Z", experimentId, count: 11 }];
@@ -364,5 +366,146 @@ describe("GetDeviceMonitoringUseCase", () => {
     expect(logSpy).toHaveBeenCalledWith(
       expect.objectContaining({ operation: "getDeviceMonitoring", source: "store" }),
     );
+  });
+
+  it("sends the store nothing more once the request it read for has been answered", async () => {
+    const thingName = `thing-${faker.string.alphanumeric(16)}`;
+    const device = await testApp.createIotDevice({ createdBy: userId, thingName });
+    let releaseLookup: () => void = () => undefined;
+    vi.spyOn(testApp.module.get(ExperimentRepository), "findReadableIds")
+      .mockReturnValueOnce(
+        new Promise<Result<string[]>>((resolve) => {
+          releaseLookup = () => resolve(success([]));
+        }),
+      )
+      .mockResolvedValue(success([]));
+    vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const query = vi.spyOn(testApp.module.get(ServingStoreClientService), "query");
+
+    const result = await useCase.execute(device.id, FROM, TO, "hour", userId, "store");
+    releaseLookup();
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(8));
+    const admin = testStoreAdmin();
+    await admin.command({ query: "SYSTEM FLUSH LOGS" });
+    const logged = await admin.query({
+      query: `SELECT query FROM system.query_log WHERE type = 'QueryStart' AND query LIKE '%${thingName}%' AND query NOT LIKE '%query_log%'`,
+      format: "JSONEachRow",
+    });
+    const statements = await logged.json<{ query: string }>();
+    await admin.close();
+
+    assertSuccess(result);
+    expect(statements).toHaveLength(1);
+    expect(statements[0].query).toContain("device_experiment_ids");
+  }, 15_000);
+
+  describe("against a store on a clock", () => {
+    const STORE_TIMEOUT = AppError.timeout("store timed out", "STORE_TIMEOUT");
+    const CANCELLED = AppError.timeout("cancelled", "STORE_CANCELLED");
+    const experimentId = faker.string.uuid();
+    let deviceId: string;
+    let sent: { sql: string; at: number }[];
+    let cancelled: { sql: string; at: number }[];
+    let startedAt: number;
+
+    // Stands in for the store behind the client: a read whose request has given up is never sent,
+    // and one running stops the moment its request gives up. Discovery claims one experiment.
+    function storeAnswersAfter(answerMs: (sql: string) => number) {
+      vi.spyOn(testApp.module.get(ServingStoreClientService), "query").mockImplementation(
+        (sql, _settings, signal) => {
+          if (signal?.aborted) {
+            return Promise.resolve(failure(CANCELLED));
+          }
+          sent.push({ sql, at: Date.now() - startedAt });
+          const isHung = answerMs(sql) >= 35_000;
+          const rows = sql.includes("device_experiment_ids") ? [[experimentId]] : [];
+          return new Promise((resolve) => {
+            let isAnswered = false;
+            const answer = setTimeout(
+              () => {
+                isAnswered = true;
+                resolve(isHung ? failure(STORE_TIMEOUT) : success({ rows }));
+              },
+              Math.min(answerMs(sql), 35_000),
+            );
+            signal?.addEventListener("abort", () => {
+              if (!isAnswered) {
+                clearTimeout(answer);
+                cancelled.push({ sql, at: Date.now() - startedAt });
+                resolve(failure(CANCELLED));
+              }
+            });
+          });
+        },
+      );
+    }
+
+    async function monitoringAt() {
+      const answering = useCase.execute(deviceId, FROM, TO, "hour", userId, "store");
+      let answeredAt = -1;
+      void answering.then(() => {
+        answeredAt = Date.now() - startedAt;
+      });
+      await vi.advanceTimersByTimeAsync(120_000);
+      return { result: await answering, answeredAt };
+    }
+
+    beforeEach(async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId });
+      deviceId = device.id;
+      const found = await testApp.module.get(IotDeviceRepository).findById(device.id);
+      vi.spyOn(testApp.module.get(IotDeviceRepository), "findById").mockResolvedValue(found);
+      vi.spyOn(testApp.module.get(ExperimentRepository), "findReadableIds").mockResolvedValue(
+        success([experimentId]),
+      );
+      vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      vi.useFakeTimers({
+        now: new Date("2026-10-21T12:00:00Z"),
+        toFake: ["Date", "setTimeout", "clearTimeout"],
+      });
+      startedAt = Date.now();
+      sent = [];
+      cancelled = [];
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("reads the warehouse at five seconds when the device's experiments take six, and starts no section read", async () => {
+      storeAnswersAfter((sql) => (sql.includes("device_experiment_ids") ? 6_000 : 20));
+      const warehouse = vi.spyOn(databricksAdapter, "getDeviceThroughput");
+
+      const { result, answeredAt } = await monitoringAt();
+
+      assertSuccess(result);
+      expect(answeredAt).toBe(5_000);
+      expect(warehouse).toHaveBeenCalledOnce();
+      expect(sent.map(({ sql }) => sql.includes("device_experiment_ids"))).toEqual([true]);
+      expect(cancelled.map(({ at }) => at)).toEqual([5_000]);
+    });
+
+    it("sends nothing to the store once a held Postgres lookup returns after the warehouse answered", async () => {
+      storeAnswersAfter(() => 20);
+      let releaseLookup: () => void = () => undefined;
+      vi.spyOn(testApp.module.get(ExperimentRepository), "findReadableIds")
+        .mockReturnValueOnce(
+          new Promise<Result<string[]>>((resolve) => {
+            releaseLookup = () => resolve(success([experimentId]));
+          }),
+        )
+        .mockResolvedValue(success([experimentId]));
+      const query = vi.spyOn(testApp.module.get(ServingStoreClientService), "query");
+
+      const { result, answeredAt } = await monitoringAt();
+      releaseLookup();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      assertSuccess(result);
+      expect(answeredAt).toBe(5_000);
+      expect(sent.map(({ at }) => at)).toEqual([0]);
+      // The abandoned request went on to ask for its sections' seven reads, and none was sent.
+      expect(query).toHaveBeenCalledTimes(8);
+    });
   });
 });
