@@ -112,7 +112,7 @@ export interface ExperimentTableMetadata {
    * measurement's. Null for an empty table or one without arrival times.
    */
   latestRowAt: string | null;
-  /** Changes whenever any of the table's schemas does. */
+  /** Changes whenever any of the table's schemas does, and the store's when its columns do. */
   schemaRevision: string | null;
   /** Changes whenever the rows the table holds do, in whatever order they arrive. Only the store's. */
   contentRevision?: string | null;
