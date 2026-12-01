@@ -294,7 +294,8 @@ describe("GetScopedMetricsUseCase", () => {
 
     assertSuccess(fromWarehouse);
     assertSuccess(fromStore);
-    expect(fromStore.value).toEqual(fromWarehouse.value);
+    expect(fromWarehouse.value.source).toBe("warehouse");
+    expect(fromStore.value).toEqual({ ...fromWarehouse.value, source: "store" });
     expect(warehouseRead).not.toHaveBeenCalled();
     const response = JSON.stringify(fromStore.value);
     for (const id of [orgExperimentId, "contributor-1", "logger-1"]) {
@@ -377,6 +378,7 @@ describe("GetScopedMetricsUseCase", () => {
       });
       expect(result.value.scoped?.activity).toHaveLength(30);
       expect(result.value.baseline).toEqual({ measurements30d: 4_000, activeExperiments30d: 23 });
+      expect(result.value.source).toBe("store");
       expect(userFlag).toHaveBeenCalledWith(FEATURE_FLAGS.STORE_EXPERIMENT_READS, user);
       expect(warehouseRead).not.toHaveBeenCalled();
       expect(hourlyRead).not.toHaveBeenCalled();
@@ -516,6 +518,7 @@ describe("GetScopedMetricsUseCase", () => {
         scoped: null,
         baseline: null,
         computedAt: null,
+        source: "store",
       });
       assertSuccess(second);
       expect(second.value.scoped).toBeNull();
@@ -587,6 +590,7 @@ describe("GetScopedMetricsUseCase", () => {
     assertSuccess(result);
     expect(result.value.scoped?.measurements30d).toBe(1_000);
     expect(result.value.computedAt).toBe(windows.computedAt);
+    expect(result.value.source).toBe("warehouse");
     expect(storeCount).not.toHaveBeenCalled();
   });
 });

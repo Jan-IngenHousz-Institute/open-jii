@@ -40,8 +40,7 @@ const LOADED_DAYS = WINDOW_DAYS * 2;
 // most two counts of one experiment a minute, failed ones included, however many overviews ask.
 const RECOUNT_FLOOR_MS = 30_000;
 
-// A delete moves no change mark, so figures this old are counted again when asked, as the tables'
-// change stream reads its listing in full every minute.
+// A delete moves no change mark, so figures this old are counted again when asked.
 const RECOUNT_DUE_MS = 60_000;
 
 /**
@@ -125,10 +124,10 @@ export class GetScopedMetricsUseCase {
     if (inputs === null) {
       // A lagging or absent source degrades to empty slots. Nothing is
       // cached, so the next request retries instead of pinning the outage.
-      return success({ scope, scoped: null, baseline: null, computedAt: null });
+      return success({ scope, scoped: null, baseline: null, computedAt: null, source });
     }
 
-    return success(this.aggregate(scope, new Set(scopeIds.value), inputs));
+    return success({ ...this.aggregate(scope, new Set(scopeIds.value), inputs), source });
   }
 
   /** Refused before any cached figure is touched, so a revoked caller reads nothing. */
@@ -220,7 +219,13 @@ export class GetScopedMetricsUseCase {
   private async experimentMetricsFromStore(experimentId: string): Promise<ScopedMetricsResponse> {
     const activity = await this.currentExperimentActivity(experimentId);
     if (activity === null) {
-      return { scope: "experiment", scoped: null, baseline: null, computedAt: null };
+      return {
+        scope: "experiment",
+        scoped: null,
+        baseline: null,
+        computedAt: null,
+        source: "store",
+      };
     }
 
     const { daily, contributors, devices, windows, countedAt } = activity;
@@ -229,6 +234,7 @@ export class GetScopedMetricsUseCase {
       scoped: this.activityOf(daily, new Set([experimentId]), contributors, devices),
       baseline: windows === null ? null : this.baselineOf(windows),
       computedAt: new Date(countedAt).toISOString(),
+      source: "store",
     };
   }
 
