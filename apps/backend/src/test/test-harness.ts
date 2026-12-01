@@ -1,7 +1,6 @@
 import type { ClickHouseClient } from "@clickhouse/client";
 import { faker } from "@faker-js/faker";
-import type { INestApplication, Type } from "@nestjs/common";
-import type { ModuleMetadata } from "@nestjs/common/interfaces";
+import type { INestApplication, ModuleMetadata, Type } from "@nestjs/common";
 import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
 import type { AnyContractProcedure } from "@orpc/contract";
