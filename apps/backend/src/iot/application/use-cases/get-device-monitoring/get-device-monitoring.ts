@@ -98,6 +98,17 @@ export class GetDeviceMonitoringUseCase {
       this.getDeviceMeasurements.execute(thingName, experimentIds, from, to, source),
       this.getDeviceFirmwareHistory.execute(thingName, experimentIds, from, to, bucket, source),
     ]);
+    const nonStoreFailure = this.dataSource.nonStoreFailure([
+      sessionsResult,
+      throughputResult,
+      batteryResult,
+      payloadResult,
+      measurementsResult,
+      firmwareResult,
+    ]);
+    if (nonStoreFailure !== undefined) {
+      return failure(nonStoreFailure);
+    }
     if (sessionsResult.isFailure()) {
       return failure(sessionsResult.error);
     }

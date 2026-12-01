@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import type { FlagUser } from "@repo/analytics";
 
-import type { Result } from "../../../common/utils/fp-utils";
+import type { AppError, Result } from "../../../common/utils/fp-utils";
 import type { DeviceDataSource } from "../../core/models/device-data.model";
 import { ANALYTICS_PORT } from "../../core/ports/analytics.port";
 import type { AnalyticsPort } from "../../core/ports/analytics.port";
@@ -84,6 +84,16 @@ export class DeviceDataSourceService {
     this.storePausedUntil = Date.now() + DeviceDataSourceService.STORE_PAUSE_MS;
 
     return read("warehouse");
+  }
+
+  /**
+   * Of a request's reads, the first failure the store did not cause, such as Postgres's. The request
+   * returns it rather than a store failure beside it, which would read it again from the warehouse.
+   */
+  nonStoreFailure(results: Result<unknown>[]): AppError | undefined {
+    return results
+      .flatMap((result) => (result.isFailure() ? [result.error] : []))
+      .find((error) => !this.servingStore.isStoreFailure(error));
   }
 
   readsFor(source: DeviceDataSource): DeviceReads {

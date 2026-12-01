@@ -231,6 +231,36 @@ describe("GetDeviceMonitoringUseCase", () => {
     }
   });
 
+  it("returns a Postgres failure as it is, though a store read beside it failed too", async () => {
+    const device = await testApp.createIotDevice({ createdBy: userId });
+    const breakdown = {
+      deviceVersion: null,
+      protocolId: null,
+      workbookVersionId: "not-a-version-id",
+      workbookRunId: null,
+      count: 1,
+      withGps: 0,
+      withBattery: 0,
+    };
+    vi.spyOn(servingStore, "getDeviceExperimentIds").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getDeviceLifecycleEvents").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getDeviceThroughput").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getDeviceBatterySeries").mockResolvedValue(
+      failure(AppError.timeout("store timed out", "STORE_TIMEOUT")),
+    );
+    vi.spyOn(servingStore, "getDevicePayloadBreakdown").mockResolvedValue(success([breakdown]));
+    vi.spyOn(servingStore, "getDeviceMacroBreakdown").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getDeviceFirmwareHistory").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getDeviceRecentMeasurements").mockResolvedValue(success([]));
+    const warehouse = vi.spyOn(databricksAdapter, "getDeviceExperimentIds");
+
+    const result = await useCase.execute(device.id, FROM, TO, "hour", userId, "store");
+
+    assertFailure(result);
+    expect(result.error.code).toBe("REPOSITORY_ERROR");
+    expect(warehouse).not.toHaveBeenCalled();
+  });
+
   it("reads every section from the store, not the warehouse, when the source is the store", async () => {
     const device = await testApp.createIotDevice({ createdBy: userId });
     const experimentId = faker.string.uuid();
