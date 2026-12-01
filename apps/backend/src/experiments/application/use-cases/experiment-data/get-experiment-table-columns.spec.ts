@@ -8,6 +8,7 @@ import {
   success,
 } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
+import type { ExperimentTableMetadata } from "../../../core/models/experiment-data.model";
 import { ExperimentDataRepository } from "../../../core/repositories/experiment-data.repository";
 import { GetExperimentTableColumnsUseCase } from "./get-experiment-table-columns";
 
@@ -61,11 +62,53 @@ describe("GetExperimentTableColumnsUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toEqual({ columns });
+    expect(result.value.schemaRevisions).toBeUndefined();
     expect(repoSpy).toHaveBeenCalledWith({
       experimentId: experiment.id,
       tableName: "raw_data",
       source: "warehouse",
     });
+  });
+
+  it("answers from the store with the schema revisions it listed for the read's tables before reading their columns", async () => {
+    const { experiment } = await testApp.createExperiment({
+      name: "Test Experiment",
+      userId: testUserId,
+    });
+    const listed = (identifier: string, schemaRevision: string): ExperimentTableMetadata => ({
+      identifier,
+      tableType: "macro",
+      displayName: null,
+      rowCount: 1,
+      latestRowAt: null,
+      schemaRevision,
+    });
+    const listing = vi
+      .spyOn(experimentDataRepository, "tablesMetadata")
+      .mockResolvedValue(
+        success([listed("raw_data", "r1"), listed("mac-1", "r2"), listed("mac-2", "r3")]),
+      );
+    const read = vi
+      .spyOn(experimentDataRepository, "getTableColumns")
+      .mockResolvedValue(success(columns));
+    const join = {
+      tableName: "mac-1",
+      matchColumn: "device_id",
+      primaryTimeColumn: "timestamp",
+      secondaryTimeColumn: "timestamp",
+      toleranceMinutes: 5,
+    };
+
+    const result = await useCase.execute(
+      experiment.id,
+      testUserId,
+      { tableName: "raw_data", join },
+      "store",
+    );
+
+    assertSuccess(result);
+    expect(result.value).toEqual({ columns, schemaRevisions: { raw_data: "r1", "mac-1": "r2" } });
+    expect(listing.mock.invocationCallOrder[0]).toBeLessThan(read.mock.invocationCallOrder[0]);
   });
 
   it("should return not found error when experiment does not exist", async () => {

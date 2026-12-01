@@ -4,7 +4,10 @@ import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
-import type { ExperimentTablesMetadataList } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type {
+  ExperimentTableColumnsResponse,
+  ExperimentTablesMetadataList,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { dataFixture } from "../../test/data-fixtures";
@@ -134,6 +137,23 @@ describe("The data page's tables, read afresh from the serving store", () => {
       totalRows: MEASUREMENTS.length + 1,
       latestRowAt: apiTime("2026-10-19 13:00:03"),
     });
+  });
+
+  it("answers a column read with the schema revision the listing gives its table", async () => {
+    const { table } = await rawData(ben);
+    const path = testApp.resolveOrpcPath(contract.experiments.getExperimentTableColumns, {
+      id: experimentId,
+    });
+
+    const response: SuperTestResponse<ExperimentTableColumnsResponse> = await testApp
+      .get(path)
+      .query({ tableName: "raw_data" })
+      .withAuth(ben)
+      .expect(StatusCodes.OK);
+
+    expect(table?.schemaRevision).toEqual(expect.any(String));
+    expect(response.body.schemaRevisions).toEqual({ raw_data: table?.schemaRevision });
+    expect(response.body.columns.map(({ name }) => name)).toContain("workbook_version_id");
   });
 
   it("refuses the listing to someone who is not a member", async () => {

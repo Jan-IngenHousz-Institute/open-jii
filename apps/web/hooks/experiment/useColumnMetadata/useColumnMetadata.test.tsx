@@ -1,10 +1,14 @@
+import { orpc } from "@/lib/orpc";
+import { createExperimentTable } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { renderHook, waitFor } from "@/test/test-utils";
+import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import { describe, it, expect } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
 import { useColumnMetadata } from "./useColumnMetadata";
+
+const TIME = { name: "time", type_name: "TIMESTAMP", type_text: "TIMESTAMP" };
 
 describe("useColumnMetadata", () => {
   it("sends complete joins as a separate metadata query and keeps incomplete drafts on the primary", async () => {
@@ -69,5 +73,39 @@ describe("useColumnMetadata", () => {
 
     const { result } = renderHook(() => useColumnMetadata("exp-1", "readings"));
     expect(result.current.isLoading).toBe(true);
+  });
+
+  it("asks again while a joined answer names another revision of either table than the listing", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryDefaults(orpc.experiments.getExperimentTables.key(), { gcTime: Infinity });
+    queryClient.setQueryData(
+      orpc.experiments.getExperimentTables.queryKey({ input: { id: "exp-1" } }),
+      {
+        headers: { "x-data-source": "store" },
+        body: [
+          createExperimentTable({ identifier: "leaf", schemaRevision: "leaf-2" }),
+          createExperimentTable({ identifier: "weather", schemaRevision: "weather-2" }),
+        ],
+      },
+    );
+    const answers = [
+      { columns: [], schemaRevisions: { leaf: "leaf-2", weather: "weather-1" } },
+      { columns: [TIME], schemaRevisions: { leaf: "leaf-2", weather: "weather-2" } },
+    ];
+    const spy = server.mount(contract.experiments.getExperimentTableColumns, {
+      body: () => answers[Math.min(spy.callCount - 1, answers.length - 1)],
+    });
+    const join = {
+      tableName: "weather",
+      matchColumn: "station",
+      primaryTimeColumn: "timestamp",
+      secondaryTimeColumn: "timestamp",
+      toleranceMinutes: 5,
+    };
+
+    const { result } = renderHook(() => useColumnMetadata("exp-1", "leaf", join), { queryClient });
+
+    await waitFor(() => expect(result.current.columns).toEqual([TIME]));
+    expect(spy.callCount).toBe(2);
   });
 });

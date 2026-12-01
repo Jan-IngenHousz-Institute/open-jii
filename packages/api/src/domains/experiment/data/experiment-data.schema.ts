@@ -551,6 +551,12 @@ export const zExperimentTableColumnsResponse = z.object({
   columns: z
     .array(zExperimentDataColumn)
     .describe("The columns a read of the table returns, in order"),
+  schemaRevisions: z
+    .record(z.string(), z.string().nullable())
+    .optional()
+    .describe(
+      "By table name, the schema revision the tables listing gave the read's table and the table it joins when the server began answering. Only answers the serving store gives carry them",
+    ),
 });
 
 export const zExperimentDataTable = z.object({

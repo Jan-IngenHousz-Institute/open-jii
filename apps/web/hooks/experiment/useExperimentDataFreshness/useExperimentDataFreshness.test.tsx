@@ -13,7 +13,11 @@ import type {
   ExperimentTablesEvent,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
+import { useColumnMetadata } from "../useColumnMetadata/useColumnMetadata";
 import { useExperimentDataFreshness } from "./useExperimentDataFreshness";
+
+const ID_COLUMN = { name: "id", type_name: "LONG", type_text: "BIGINT" };
+const VERSION_COLUMN = { name: "workbook_version_id", type_name: "STRING", type_text: "STRING" };
 
 const RAW = createExperimentTable({
   identifier: "raw_data",
@@ -110,6 +114,15 @@ function mountHeldStoreListing(body: ExperimentTableMetadata[]) {
     unblock,
   });
   return { spy, release: () => release() };
+}
+
+/** A client with the library's own growing retry delays, as the app's has. */
+function createDeployQueryClient() {
+  const queryClient = createTestQueryClient();
+  queryClient.setDefaultOptions({
+    queries: { ...queryClient.getDefaultOptions().queries, retryDelay: undefined },
+  });
+  return queryClient;
 }
 
 function listingKey() {
@@ -1111,6 +1124,109 @@ describe("useExperimentDataFreshness", () => {
       await act(() => stream.send({ type: "changed", tables: [RAW_VERSION] }));
       await waitFor(() => expect(stream.closed()).toBe(1));
     });
+
+    describe("across a rolling deploy", () => {
+      const NEW_REVISION = "schema-2";
+      const OLD_ANSWER = {
+        columns: [ID_COLUMN],
+        schemaRevisions: { raw_data: RAW.schemaRevision },
+      };
+      const NEW_ANSWER = {
+        columns: [ID_COLUMN, VERSION_COLUMN],
+        schemaRevisions: { raw_data: NEW_REVISION },
+      };
+
+      /** Reads land on an old backend task until it drains, then on a new one. */
+      function mountTasks() {
+        const tasks = { isOldDrained: false };
+        server.mount(contract.experiments.getExperimentTables, {
+          body: () => [
+            { ...RAW, schemaRevision: tasks.isOldDrained ? NEW_REVISION : RAW.schemaRevision },
+          ],
+          headers: { "x-data-source": "store" },
+        });
+        const columnReads = server.mount(contract.experiments.getExperimentTableColumns, {
+          body: () => (tasks.isOldDrained ? NEW_ANSWER : OLD_ANSWER),
+        });
+        return { tasks, columnReads };
+      }
+
+      function renderPicker(queryClient: QueryClient) {
+        return renderHook(
+          () => {
+            useExperimentDataFreshness("exp-1");
+            return useColumnMetadata("exp-1", "raw_data");
+          },
+          { queryClient },
+        );
+      }
+
+      async function announceNewSchema(stream: ReturnType<typeof mountChangeStream>) {
+        await act(() =>
+          stream.send({
+            type: "changed",
+            tables: [{ ...RAW_VERSION, schemaRevision: NEW_REVISION }],
+          }),
+        );
+      }
+
+      it("asks again for columns an old task answered once it has drained", async () => {
+        const { tasks, columnReads } = mountTasks();
+        const stream = mountChangeStream();
+        const queryClient = createDeployQueryClient();
+        const { result } = renderPicker(queryClient);
+        await goLive(stream);
+        await waitFor(() => expect(result.current.columns).toHaveLength(1));
+
+        await announceNewSchema(stream);
+        await waitFor(() => expect(columnReads.callCount).toBe(2));
+        tasks.isOldDrained = true;
+        await beat(stream, 4);
+        readListing(queryClient);
+
+        await waitFor(() =>
+          expect(result.current.columns.map(({ name }) => name)).toEqual([
+            "id",
+            "workbook_version_id",
+          ]),
+        );
+        expect(columnReads.callCount).toBe(3);
+      });
+
+      it("stops after six more reads while only old tasks answer, keeping the columns they gave", async () => {
+        const { columnReads } = mountTasks();
+        const stream = mountChangeStream();
+        const { result } = renderPicker(createDeployQueryClient());
+        await goLive(stream);
+        await waitFor(() => expect(result.current.columns).toHaveLength(1));
+
+        await announceNewSchema(stream);
+        await beat(stream, 6);
+        await waitFor(() => expect(columnReads.callCount).toBe(8));
+        await beat(stream, 6);
+
+        expect(columnReads.callCount).toBe(8);
+        expect(result.current.columns.map(({ name }) => name)).toEqual(["id"]);
+        expect(result.current.error).toBeNull();
+      });
+
+      it("reads a new schema's columns once when every task answers for it", async () => {
+        const { tasks, columnReads } = mountTasks();
+        const stream = mountChangeStream();
+        const { result } = renderPicker(createDeployQueryClient());
+        await goLive(stream);
+        await waitFor(() => expect(result.current.columns).toHaveLength(1));
+        await beat(stream, 3);
+        expect(columnReads.callCount).toBe(1);
+
+        tasks.isOldDrained = true;
+        await announceNewSchema(stream);
+        await waitFor(() => expect(result.current.columns).toHaveLength(2));
+        await beat(stream, 6);
+
+        expect(columnReads.callCount).toBe(2);
+      });
+    });
   });
 
   it("polls a listing the warehouse answered every 30 s, with no stream", async () => {
@@ -1130,6 +1246,33 @@ describe("useExperimentDataFreshness", () => {
     await act(() => vi.advanceTimersByTimeAsync(1_000));
     await waitFor(() => expect(listing.callCount).toBe(callsAfterLoad + 1));
     expect(stream.opened()).toBe(0);
+  });
+
+  it("reads a warehouse table's columns once for each schema its listing names", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const listed = { schemaRevision: RAW.schemaRevision };
+    server.mount(contract.experiments.getExperimentTables, {
+      body: () => [{ ...RAW, schemaRevision: listed.schemaRevision }],
+      headers: { "x-data-source": "warehouse" },
+    });
+    const columnReads = server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [ID_COLUMN] },
+    });
+    const { result } = renderHook(
+      () => {
+        useExperimentDataFreshness("exp-1");
+        return useColumnMetadata("exp-1", "raw_data");
+      },
+      { queryClient: createDeployQueryClient() },
+    );
+    await waitFor(() => expect(result.current.columns).toHaveLength(1));
+
+    listed.schemaRevision = "schema-2";
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    await waitFor(() => expect(columnReads.callCount).toBe(2));
+    await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+
+    expect(columnReads.callCount).toBe(2);
   });
 
   it("says it is behind after two minutes without a successful refresh", async () => {

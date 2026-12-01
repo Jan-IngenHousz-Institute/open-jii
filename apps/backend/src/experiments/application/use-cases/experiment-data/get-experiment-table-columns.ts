@@ -54,6 +54,11 @@ export class GetExperimentTableColumnsUseCase {
         return failure(AppError.notFound(`Experiment with ID ${experimentId} not found`));
       }
 
+      const revisionsResult = await this.schemaRevisions(experimentId, query, source);
+      if (revisionsResult.isFailure()) {
+        return revisionsResult;
+      }
+
       const columnsResult = await this.experimentDataRepository.getTableColumns({
         experimentId,
         tableName: query.tableName,
@@ -63,7 +68,36 @@ export class GetExperimentTableColumnsUseCase {
       if (columnsResult.isFailure()) {
         return columnsResult;
       }
-      return success({ columns: columnsResult.value });
+      return success({ columns: columnsResult.value, schemaRevisions: revisionsResult.value });
     });
+  }
+
+  /**
+   * The store's schema revision of each table the read names, so a page holding a newer listing
+   * can tell an answer from a server that has not caught up, such as one still running the previous
+   * release. Read before the columns, so a listing that moves meanwhile can only make the answer
+   * look older than it is.
+   */
+  private async schemaRevisions(
+    experimentId: string,
+    query: ExperimentTableColumnsQuery,
+    source: ExperimentDataSource,
+  ): Promise<Result<Record<string, string | null> | undefined>> {
+    if (source !== "store") {
+      return success(undefined);
+    }
+
+    const listing = await this.experimentDataRepository.tablesMetadata(experimentId, source);
+    if (listing.isFailure()) {
+      return listing;
+    }
+
+    const named = [query.tableName, query.join?.tableName];
+    const read = listing.value.filter(({ identifier }) => named.includes(identifier));
+    return success(
+      Object.fromEntries(
+        read.map((table): [string, string | null] => [table.identifier, table.schemaRevision]),
+      ),
+    );
   }
 }
