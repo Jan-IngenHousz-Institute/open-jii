@@ -709,6 +709,7 @@ module "opennext_waf" {
   service_name       = "opennext"
   environment        = var.environment
   rate_limit         = 2500
+  rate_limit_action  = "count"
   log_retention_days = 365
 
   managed_rules_excluded_paths = ["/ingest"]
@@ -728,6 +729,7 @@ module "backend_waf" {
   service_name       = "backend"
   environment        = var.environment
   rate_limit         = 500
+  rate_limit_action  = "count"
   log_retention_days = 365
   # A live experiment page repeats its table listing, rows, columns and change stream reads.
   read_rate_limit = {
@@ -762,6 +764,7 @@ module "docs_waf" {
   service_name       = "docs"
   environment        = var.environment
   rate_limit         = 500
+  rate_limit_action  = "count"
   log_retention_days = 365
 
   tags = {
