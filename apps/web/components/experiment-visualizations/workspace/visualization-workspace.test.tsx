@@ -10,6 +10,7 @@ import { AutosaveStatusProvider } from "../../shared/autosave/autosave-status-co
 import { lineChartType } from "../charts/basic/line";
 import { scatterChartType } from "../charts/basic/scatter";
 import type { ChartFormValues } from "../charts/chart-config";
+import { heatmapDefaultConfig } from "../charts/scientific/heatmap/defaults";
 import { DataSourcesFieldArrayProvider } from "./context/data-sources-field-array-context";
 import { VisualizationWorkspace } from "./visualization-workspace";
 
@@ -64,6 +65,60 @@ function mountTablesAndData(tableNames: string[] = ["readings"]) {
 }
 
 describe("VisualizationWorkspace", () => {
+  it("starts Threshold bands at the rounded midpoint of the heatmap preview", async () => {
+    mountTablesAndData();
+    server.mount(contract.experiments.getExperimentData, {
+      body: [
+        createExperimentDataTable({
+          data: {
+            columns: [
+              { name: "hour", type_name: "DOUBLE", type_text: "DOUBLE" },
+              { name: "sensor", type_name: "STRING", type_text: "STRING" },
+              { name: "count", type_name: "DOUBLE", type_text: "DOUBLE" },
+            ],
+            rows: [
+              { hour: 1, sensor: "A", count: 1 },
+              { hour: 2, sensor: "A", count: 3 },
+              { hour: 1, sensor: "B", count: 8 },
+            ],
+            totalRows: 4,
+            truncated: true,
+          },
+        }),
+      ],
+    });
+    const user = userEvent.setup();
+    render(
+      <Harness
+        formDefaults={defaults({
+          chartFamily: "scientific",
+          chartType: "heatmap",
+          config: heatmapDefaultConfig(),
+          dataConfig: {
+            tableName: "readings",
+            dataSources: [
+              { tableName: "readings", columnName: "hour", role: "x" },
+              { tableName: "readings", columnName: "sensor", role: "y" },
+              { tableName: "readings", columnName: "count", role: "z" },
+            ],
+          },
+        })}
+      />,
+    );
+
+    expect(await screen.findByText("charts.truncated")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "workspace.inspector.tabs.style" }));
+    await user.click(screen.getByRole("button", { name: "workspace.style.heatmapOptions" }));
+    await user.click(screen.getByRole("combobox", { name: "workspace.style.heatmapColorMode" }));
+    await user.click(
+      screen.getByRole("option", { name: "workspace.style.heatmapColorModes.threshold" }),
+    );
+
+    expect(screen.getByRole("spinbutton", { name: "workspace.style.heatmapCutPoint" })).toHaveValue(
+      5,
+    );
+  });
+
   it("follows the store's table changes when the store answers its listing", async () => {
     mountTablesAndData();
     server.mount(contract.experiments.getExperimentTables, {

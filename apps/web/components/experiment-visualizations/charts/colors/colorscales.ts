@@ -328,3 +328,45 @@ export function colorscaleStops(name: string): readonly string[] {
   const entry = COLORSCALES.find((c) => c.value === name);
   return entry?.colors ?? COLORSCALES[0].colors;
 }
+
+/** Give each color an equal-width band with a sharp boundary at the next band. */
+export function steppedColorscale(colors: readonly string[]): [number, string][] {
+  return colors.flatMap((color, index): [number, string][] => [
+    [index / colors.length, color],
+    [(index + 1) / colors.length, color],
+  ]);
+}
+
+/** Sample the gradient, including both ends, even when it has fewer stops than bands. */
+export function sampleColorscale(name: string, count: number, reverse: boolean): string[] {
+  const entry = COLORSCALES.find((scale) => scale.value === name) ?? COLORSCALES[0];
+  const stops =
+    entry.plotlyStops ??
+    entry.colors.map((color, index): [number, string] => [
+      index / (entry.colors.length - 1),
+      color,
+    ]);
+
+  return Array.from({ length: count }, (_, index) => {
+    const position = count === 1 ? 0.5 : index / (count - 1);
+    const sample = reverse ? 1 - position : position;
+    const upperIndex = stops.findIndex(([stop]) => stop >= sample);
+    const [upperStop, upperColor] = stops[upperIndex];
+    if (upperIndex === 0 || upperStop === sample) return upperColor;
+
+    const [lowerStop, lowerColor] = stops[upperIndex - 1];
+    const ratio = (sample - lowerStop) / (upperStop - lowerStop);
+    const upper = colorChannels(upperColor);
+    const channels = colorChannels(lowerColor).map((low, channel) =>
+      Math.round(low + ratio * (upper[channel] - low)),
+    );
+    return `rgb(${channels.join(",")})`;
+  });
+}
+
+function colorChannels(color: string): number[] {
+  if (color.startsWith("#")) {
+    return [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16));
+  }
+  return color.slice(4, -1).split(",").map(Number);
+}

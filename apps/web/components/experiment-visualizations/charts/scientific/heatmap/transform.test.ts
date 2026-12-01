@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import type { ChartFormConfig } from "../../chart-config";
+import { CATEGORY_PALETTE } from "../../colors/palettes";
 import { transformHeatmapData } from "./transform";
 
 const baseConfig: ChartFormConfig = {};
@@ -118,5 +119,184 @@ describe("transformHeatmapData", () => {
     const cfgBest: ChartFormConfig = { heatmapZsmooth: "best" };
     const r2 = transformHeatmapData(rows, sources, cfgBest);
     expect(r2.series[0].zsmooth).toBe("best");
+  });
+
+  it("uses the same continuous trace for an older saved config without a mode", () => {
+    const sources = [ds("x", "x"), ds("y", "y"), ds("z", "z")];
+    const rows = [
+      { x: "a", y: "p", z: 1 },
+      { x: "a", y: "q", z: 2 },
+      { x: "b", y: "p", z: 3 },
+    ];
+    const saved: ChartFormConfig = {
+      heatmapColorscale: "Magma",
+      heatmapReverseScale: true,
+      heatmapShowColorbar: false,
+      heatmapColorbarTitle: "Reports",
+      heatmapZsmooth: "best",
+    };
+    const result = transformHeatmapData(rows, sources, saved);
+    expect(result).toEqual(
+      transformHeatmapData(rows, sources, { ...saved, heatmapColorMode: "continuous" }),
+    );
+    expect(result.series[0]).toMatchObject({
+      z: [
+        [1, 3],
+        [2, NaN],
+      ],
+      reversescale: true,
+      showscale: false,
+      zsmooth: "best",
+      colorbar: { title: { text: "Reports", side: "right" } },
+    });
+  });
+
+  describe("presence", () => {
+    const sources = [ds("x", "x"), ds("y", "y"), ds("z", "z")];
+    const presence: ChartFormConfig = { heatmapColorMode: "presence" };
+
+    it("uses one color for finite values, leaving gaps blank and retaining the readings", () => {
+      const rows = [
+        { x: "a", y: "p", z: 0 },
+        { x: "a", y: "q", z: -2 },
+        { x: "b", y: "p", z: 3 },
+        { x: "b", y: "q", z: null },
+      ];
+      const result = transformHeatmapData(rows, sources, {
+        ...presence,
+        heatmapZsmooth: "best",
+        heatmapShowText: true,
+        heatmapTextDecimals: 0,
+      });
+      expect(result.series[0]).toMatchObject({
+        z: [
+          [0, 0],
+          [0, NaN],
+        ],
+        colorscale: [
+          [0, CATEGORY_PALETTE[2]],
+          [1, CATEGORY_PALETTE[2]],
+        ],
+        zsmooth: false,
+        connectgaps: false,
+        hoverongaps: false,
+        colorbar: { tickmode: "array", tickvals: [0], ticktext: ["Data present"] },
+        text: [
+          ["0", "3"],
+          ["-2", ""],
+        ],
+        customdata: [
+          [0, 3],
+          [-2, NaN],
+        ],
+      });
+      expect(result.series[0].hovertemplate).toContain("%{customdata}");
+    });
+
+    it.each([
+      {
+        grid: "one column",
+        rows: [
+          { x: "a", y: "p", z: 1 },
+          { x: "a", y: "q", z: 2 },
+        ],
+        reason: "singleAxisValue",
+      },
+      {
+        grid: "one row",
+        rows: [
+          { x: "a", y: "p", z: 1 },
+          { x: "b", y: "p", z: 2 },
+        ],
+        reason: "singleAxisValue",
+      },
+      {
+        grid: "constant values",
+        rows: [
+          { x: "a", y: "p", z: 5 },
+          { x: "a", y: "q", z: 5 },
+          { x: "b", y: "p", z: 5 },
+          { x: "b", y: "q", z: 5 },
+        ],
+        reason: "flatZ",
+      },
+      {
+        grid: "fewer than 10% filled cells",
+        rows: Array.from({ length: 11 }, (_, i) => ({ x: `x${i}`, y: `y${i}`, z: i })),
+        reason: "sparseGrid",
+      },
+    ])("draws a grid with $grid while both value modes still reject it", ({ rows, reason }) => {
+      const result = transformHeatmapData(rows, sources, presence);
+      expect(result.degenerateReason).toBeNull();
+      expect(result.series[0].z.flat().filter(Number.isFinite)).toEqual(rows.map(() => 0));
+      expect(transformHeatmapData(rows, sources, baseConfig).degenerateReason).toBe(reason);
+      expect(
+        transformHeatmapData(rows, sources, { heatmapColorMode: "threshold" }).degenerateReason,
+      ).toBe(reason);
+    });
+
+    it("still rejects X and Y using the same column", () => {
+      const sharedAxes = [ds("x", "x"), ds("y", "x"), ds("z", "z")];
+      expect(transformHeatmapData([], sharedAxes, presence).degenerateReason).toBe(
+        "sameColumnAxes",
+      );
+    });
+  });
+
+  describe("threshold bands", () => {
+    const sources = [ds("x", "x"), ds("y", "y"), ds("z", "z")];
+    const rows = [
+      { x: "a", y: "p", z: -10 },
+      { x: "a", y: "q", z: -5 },
+      { x: "b", y: "p", z: 2.5 },
+    ];
+
+    it("sorts numeric cuts, includes each boundary in the higher band and labels every band", () => {
+      const result = transformHeatmapData(rows, sources, {
+        heatmapColorMode: "threshold",
+        heatmapThresholds: [2.5, -5, 2.5, Infinity, 20],
+        heatmapColorscale: "Greys",
+        heatmapReverseScale: true,
+        heatmapZsmooth: "fast",
+        heatmapShowText: true,
+      });
+
+      expect(result.valueRange).toEqual([-10, 2.5]);
+      expect(result.series[0]).toMatchObject({
+        z: [
+          [0, 2],
+          [1, NaN],
+        ],
+        zmin: -0.5,
+        zmax: 3.5,
+        zauto: false,
+        zsmooth: false,
+        connectgaps: false,
+        colorscale: [
+          [0, "rgb(255,255,255)"],
+          [0.25, "rgb(255,255,255)"],
+          [0.25, "rgb(170,170,170)"],
+          [0.5, "rgb(170,170,170)"],
+          [0.5, "rgb(85,85,85)"],
+          [0.75, "rgb(85,85,85)"],
+          [0.75, "rgb(0,0,0)"],
+          [1, "rgb(0,0,0)"],
+        ],
+        colorbar: {
+          tickmode: "array",
+          tickvals: [0, 1, 2, 3],
+          ticktext: ["< -5", "-5 ≤ z < 2.5", "2.5 ≤ z < 20", "≥ 20"],
+        },
+        customdata: [
+          [-10, 2.5],
+          [-5, NaN],
+        ],
+        text: [
+          ["-10.00", "2.50"],
+          ["-5.00", ""],
+        ],
+      });
+      expect(result.series[0].hovertemplate).toContain("%{customdata}");
+    });
   });
 });

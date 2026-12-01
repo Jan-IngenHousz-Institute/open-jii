@@ -2,7 +2,7 @@
 
 import { PlotlyPreload } from "@/components/charts/plotly-preload";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
 import { WellKnownColumnTypes } from "@repo/api/domains/experiment/data/experiment-data.schema";
@@ -27,6 +27,8 @@ import { useExperimentTables } from "../../../hooks/experiment/useExperimentTabl
 import { DataFreshness } from "../../experiment-data/data-freshness";
 import type { ChartFormValues } from "../charts/chart-config";
 import { getChartTypeDef } from "../charts/chart-registry";
+import type { HeatmapValueRange } from "../charts/scientific/heatmap/options";
+import { HeatmapPreviewValueRange } from "../charts/scientific/heatmap/preview-value-range";
 import { ChartTypePicker } from "./chart-type-picker";
 import { WorkspaceCanvas } from "./workspace-canvas";
 import { WorkspaceInspector } from "./workspace-inspector";
@@ -45,6 +47,7 @@ export function VisualizationWorkspace({
 
   const [pendingChartType, setPendingChartType] = useState<ExperimentChartType | null>(null);
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
+  const heatmapValueRange = useRef<HeatmapValueRange>(undefined);
 
   const {
     tables,
@@ -172,33 +175,35 @@ export function VisualizationWorkspace({
           </div>
         </div>
 
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-          <div className="flex min-w-0 flex-1 flex-col gap-4">
-            <PlotlyPreload traceTypes={getChartTypeDef(watchedChartType).plotlyTraceTypes} />
-            <WorkspaceCanvas
-              control={form.control}
-              experimentId={experimentId}
-              visualizationId={visualizationId}
-            />
-          </div>
-
-          {isInspectorOpen && (
-            <div className="w-full lg:w-[320px] lg:shrink-0 xl:w-[380px] 2xl:w-[440px]">
-              <WorkspaceInspector
-                form={form}
+        <HeatmapPreviewValueRange.Provider value={heatmapValueRange}>
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+              <PlotlyPreload traceTypes={getChartTypeDef(watchedChartType).plotlyTraceTypes} />
+              <WorkspaceCanvas
+                control={form.control}
                 experimentId={experimentId}
-                tables={tables ?? []}
-                isTablesLoading={isLoadingTables}
-                tablesError={tablesError}
-                selectedTableName={tableName}
-                onTableChange={handleTableChange}
-                columns={columns}
-                isColumnsLoading={isColumnsLoading || isLoadingShell}
-                columnsError={columnsError}
+                visualizationId={visualizationId}
               />
             </div>
-          )}
-        </div>
+
+            {isInspectorOpen && (
+              <div className="w-full lg:w-[320px] lg:shrink-0 xl:w-[380px] 2xl:w-[440px]">
+                <WorkspaceInspector
+                  form={form}
+                  experimentId={experimentId}
+                  tables={tables ?? []}
+                  isTablesLoading={isLoadingTables}
+                  tablesError={tablesError}
+                  selectedTableName={tableName}
+                  onTableChange={handleTableChange}
+                  columns={columns}
+                  isColumnsLoading={isColumnsLoading || isLoadingShell}
+                  columnsError={columnsError}
+                />
+              </div>
+            )}
+          </div>
+        </HeatmapPreviewValueRange.Provider>
 
         <AlertDialog
           open={pendingChartType !== null}
