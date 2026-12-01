@@ -76,23 +76,24 @@ fields httpRequest.clientIp as ip
 | sort windows desc
 ```
 
-Size the limits from every request, which the same log groups hold, not from the matches above. This lists each address's busiest 5 minutes:
+Size the limits from every request a rule evaluated, which the same log groups hold, not from the matches above. A request a rule ahead of it ended, such as one `BlockSensitivePaths` blocked, never reaches the rate rule and its log line does not name it, so the filter leaves it out. This lists each address's busiest 5 minutes for `RateLimitRule`:
 
 ```
 fields httpRequest.clientIp as ip
+| filter @message like /"rateBasedRuleName":\s*"RateLimitRule"/
 | stats count(*) as requests by @log, ip, bin(5m)
 | stats max(requests) as peak by @log, ip
 | sort peak desc
 | limit 50
 ```
 
-Where an ACL sets `read_rate_limit`, each rule counts its own requests, so size each from those alone. For the read limit add this line after `fields`, with the ACL's `path_regex` and its slashes escaped; for the general limit wrap the same condition in `not (...)`:
+Where an ACL sets `read_rate_limit`, each rule counts its own requests, so size each from those alone. For the read limit name `ReadRateLimitRule` in the filter above and add this line after it, with the ACL's `path_regex` and its slashes escaped; for the general limit wrap the same condition in `not (...)`:
 
 ```
 | filter httpRequest.httpMethod = "GET" and httpRequest.uri like /<path_regex>/
 ```
 
-The peak is per clock-aligned bin and WAF's window slides, so one WAF window can hold up to twice the peak: 320 and 330 requests in adjacent bins read as 330 and can be 650 to WAF. Size from twice the peak, or from the address's two busiest adjacent bins.
+The peak is per clock-aligned bin and WAF's window slides, so one WAF window can hold up to twice the peak: 320 and 330 requests in adjacent bins read as 330 and can be 650 to WAF. Size from twice the peak. The list is ranked by single bins, so an address busy across a boundary can fall below the 50: for our own servers' addresses, filter on `httpRequest.clientIp`, drop the second `stats` and read the two busiest adjacent bins.
 
 Set each limit above what it must allow, with headroom, and check the top addresses for our own servers. Counted by source address, server-to-server calls share one budget per AWS or Databricks egress address: the web app's server rendering calls the backend through the public API domain, the Databricks jobs call the backend's webhooks there, and OpenNext's revalidation requests pass the web ACL. Exempt those callers, with a scope-down or an IP set, and confirm the exemption covers each of them, or set the limit above their peak first, or a busy rendering instance is blocked and its pages fail for everyone it serves.
 
