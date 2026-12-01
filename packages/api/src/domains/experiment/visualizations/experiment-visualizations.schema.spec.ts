@@ -11,6 +11,7 @@ import {
   zExperimentVisualization,
   zExperimentVisualizationPathParam,
   zListExperimentVisualizationsQuery,
+  zUpdateExperimentVisualizationBody,
 } from "./experiment-visualizations.schema";
 
 describe("enums", () => {
@@ -124,6 +125,30 @@ describe("zExperimentVisualization + CRUD", () => {
       }).success,
     ).toBe(false);
   });
+
+  it.each([zCreateExperimentVisualizationBody, zUpdateExperimentVisualizationBody])(
+    "requires both sloped coefficients to be finite numbers on writes",
+    (schema) => {
+      const body = { name: "Readings", chartFamily: "basic", chartType: "line", dataConfig };
+      const line = { axis: "sloped", slope: 0, intercept: 0 };
+      const legacyLine = { axis: "y", value: 5 };
+      expect(
+        schema.parse({ ...body, config: { referenceLines: [legacyLine, line] } }).config,
+      ).toEqual({ referenceLines: [legacyLine, line] });
+
+      for (const coefficient of ["slope", "intercept"] as const) {
+        for (const invalid of [undefined, "3", null, Infinity, NaN]) {
+          const result = schema.safeParse({
+            ...body,
+            config: { referenceLines: [legacyLine, { ...line, [coefficient]: invalid }] },
+          });
+          expect(result.error?.issues).toMatchObject([
+            { path: ["config", "referenceLines", 1, coefficient] },
+          ]);
+        }
+      }
+    },
+  );
 
   it("zListExperimentVisualizationsQuery coerces and defaults paging", () => {
     const parsed = zListExperimentVisualizationsQuery.parse({});

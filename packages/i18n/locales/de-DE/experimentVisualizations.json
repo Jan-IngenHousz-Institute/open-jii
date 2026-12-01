@@ -527,6 +527,7 @@
         "solid": "Solid"
       },
       "referenceLineIntercept": "Y-Achsenabschnitt",
+      "referenceLineInvalidNumber": "Geben Sie eine endliche Zahl ein.",
       "referenceLineLabel": "Label",
       "referenceLineLabelPlaceholder": "Optional label",
       "referenceLineRemove": "Remove reference line",

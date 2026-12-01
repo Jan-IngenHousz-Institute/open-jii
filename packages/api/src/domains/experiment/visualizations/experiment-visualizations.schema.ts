@@ -149,6 +149,27 @@ export const zExperimentChartDisplayOptions = z
 // Generic chart config - allows any props to be passed to chart components
 export const zExperimentChartConfig = z.record(z.string(), z.unknown()).optional();
 
+const zSlopedReferenceLineCoefficients = z.object({
+  slope: z.number().finite(),
+  intercept: z.number().finite(),
+});
+
+// Keep older stored configs readable so the editor can repair incomplete lines.
+const zExperimentChartConfigForWrite = zExperimentChartConfig.superRefine((config, ctx) => {
+  const lines = config?.referenceLines;
+  if (!Array.isArray(lines)) return;
+
+  lines.forEach((line: unknown, index) => {
+    if (!line || typeof line !== "object" || !("axis" in line) || line.axis !== "sloped") return;
+    const result = zSlopedReferenceLineCoefficients.safeParse(line);
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        ctx.addIssue({ ...issue, path: ["referenceLines", index, ...issue.path] });
+      }
+    }
+  });
+});
+
 // Data configuration schema for visualization data sources. tableName allows
 // empty strings to match the draft state of zExperimentDataSourceConfig.
 export const zExperimentChartDataConfig = z
@@ -234,7 +255,7 @@ export const zCreateExperimentVisualizationBody = z.object({
   description: z.string().optional(),
   chartFamily: zExperimentChartFamily,
   chartType: zExperimentChartType,
-  config: zExperimentChartConfig,
+  config: zExperimentChartConfigForWrite,
   dataConfig: zExperimentChartDataConfig,
 });
 
@@ -244,7 +265,7 @@ export const zUpdateExperimentVisualizationBody = z.object({
   description: z.string().optional(),
   chartFamily: zExperimentChartFamily,
   chartType: zExperimentChartType,
-  config: zExperimentChartConfig,
+  config: zExperimentChartConfigForWrite,
   dataConfig: zExperimentChartDataConfig,
 });
 

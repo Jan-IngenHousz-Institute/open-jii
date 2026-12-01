@@ -156,6 +156,8 @@ export const chartFormResolver: Resolver<ChartFormValues, ChartFormContext | und
     if (Object.hasOwn(errors, name)) continue;
     let key = "workspace.validation.invalidChart";
     if (isFilter) key = "workspace.validation.invalidFilters";
+    else if (path[0] === "config" && path[1] === "referenceLines")
+      key = "workspace.style.referenceLineInvalidNumber";
     else if (path.at(-1) === "orderColumn") {
       key =
         issue.message === ORDER_COLUMN_REQUIRED_MESSAGE || issue.code !== "custom"

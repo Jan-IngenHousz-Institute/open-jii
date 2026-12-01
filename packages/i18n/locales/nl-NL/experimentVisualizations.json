@@ -501,6 +501,7 @@
         "solid": "Solid"
       },
       "referenceLineIntercept": "Snijpunt met de Y-as",
+      "referenceLineInvalidNumber": "Voer een eindig getal in.",
       "referenceLineLabel": "Label",
       "referenceLineLabelPlaceholder": "Optional label",
       "referenceLineRemove": "Remove reference line",

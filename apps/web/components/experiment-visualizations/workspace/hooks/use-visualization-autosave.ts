@@ -46,7 +46,10 @@ export function useVisualizationAutosave({
   const hasErrors = Object.keys(form.formState.errors).length > 0;
   const isValid = useCallback(() => valid, [valid]);
   useEffect(() => {
-    if (enabled && ((!valid && dirty) || hasErrors)) void form.trigger();
+    const invalidReferenceLine = validation?.error?.issues.some(
+      ({ path }) => path[0] === "config" && path[1] === "referenceLines",
+    );
+    if (enabled && ((!valid && dirty) || hasErrors || invalidReferenceLine)) void form.trigger();
   }, [enabled, form, validation, valid, dirty, hasErrors]);
   const { mutateAsync } = useExperimentVisualizationUpdate({ experimentId });
 

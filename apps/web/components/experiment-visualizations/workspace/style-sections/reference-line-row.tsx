@@ -8,7 +8,7 @@ import { useWatch } from "react-hook-form";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { referenceLineColor } from "@repo/ui/components/charts/utils";
-import { FormControl, FormField, FormItem, FormLabel } from "@repo/ui/components/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@repo/ui/components/form";
 import { FormColorInput } from "@repo/ui/components/form-color-input";
 import { Input } from "@repo/ui/components/input";
 import {
@@ -78,13 +78,14 @@ export function ReferenceLineRow({
             <Input
               type="number"
               step="any"
-              value={typeof current === "number" ? current : ""}
+              value={Number.isFinite(current) ? current : ""}
               onChange={(event) => {
                 const value = event.currentTarget.valueAsNumber;
                 field.onChange(Number.isFinite(value) ? value : undefined);
               }}
             />
           </FormControl>
+          {key !== "value" && <FormMessage className="text-xs" />}
         </FormItem>
       )}
     />

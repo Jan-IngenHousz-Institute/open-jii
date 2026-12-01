@@ -555,6 +555,7 @@
         "solid": "Solid"
       },
       "referenceLineIntercept": "Intercept",
+      "referenceLineInvalidNumber": "Enter a finite number.",
       "referenceLineLabel": "Label",
       "referenceLineLabelPlaceholder": "Optional label",
       "referenceLineRemove": "Remove reference line",
