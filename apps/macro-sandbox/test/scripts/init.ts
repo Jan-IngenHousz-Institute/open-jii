@@ -4,7 +4,7 @@
  *
  * Usage:
  *   pnpm test:init
- *   npx tsx test/data/init.ts
+ *   pnpm exec tsx test/data/init.ts
  */
 import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
