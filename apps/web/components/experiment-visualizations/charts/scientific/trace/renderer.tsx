@@ -29,7 +29,7 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
     data,
     { enabled: Boolean(values) },
   );
-  const { curves, hasPairedValues, xAxisType, skippedRows, omittedCurves } = useMemo(
+  const { curves, hasPairedValues, hasMixedTimes, xAxisType, skippedRows, omittedCurves } = useMemo(
     () => transformTraceRows(rows, values, times),
     [rows, values, times],
   );
@@ -38,8 +38,9 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
       buildTracePlotData(
         curves,
         t("workspace.charts.traceMeasurement", { index: "%{customdata}" }),
+        hasMixedTimes,
       ),
-    [curves, t],
+    [curves, hasMixedTimes, t],
   );
   const config = narrowChartConfig(visualization);
   const xAxisTitle = hasPairedValues
@@ -62,6 +63,7 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
       isRefreshing={isRefreshing}
       error={error}
       hasRows={hasRows}
+      notice={hasMixedTimes ? t("workspace.charts.traceMixedTimes") : undefined}
       truncation={truncation}
     >
       <div className="flex h-full min-h-0 flex-col">

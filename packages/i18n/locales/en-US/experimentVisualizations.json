@@ -866,6 +866,7 @@
       "traceTime": "Time",
       "traceRowsSkipped_one": "{{count}} row skipped because it has no usable samples or uses a different sample format.",
       "traceRowsSkipped_other": "{{count}} rows skipped because they have no usable samples or use a different sample format.",
+      "traceMixedTimes": "Elapsed times and timestamps can sit far apart on this axis. Hover over a timestamp to see its exact UTC time.",
       "traceDrawingLimit_one": "1 curve exceeds this chart's drawing limit. Apply filters to see other curves.",
       "traceDrawingLimit_other": "{{count}} curves exceed this chart's drawing limit. Apply filters to see other curves.",
       "descriptions": {

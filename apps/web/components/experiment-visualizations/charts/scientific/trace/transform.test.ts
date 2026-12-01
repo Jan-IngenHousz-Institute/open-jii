@@ -84,7 +84,9 @@ describe("transformTraceRows", () => {
       ];
       if (reverse) readings.reverse();
 
-      const { xAxisType, curves } = transformTraceRows(readings, "values", "times");
+      const { xAxisType, curves, hasMixedTimes } = transformTraceRows(readings, "values", "times");
+
+      expect(hasMixedTimes).toBe(true);
 
       expect(xAxisType).toBe("linear");
       expect(curves.map((curve) => curve.x)).toEqual(readings.map((row) => row.expected));
@@ -127,6 +129,7 @@ describe("transformTraceRows", () => {
 
     expect(result).toEqual({
       hasPairedValues: true,
+      hasMixedTimes: false,
       xAxisType: "date",
       skippedRows: 0,
       omittedCurves: 0,
@@ -155,6 +158,7 @@ describe("transformTraceRows", () => {
     expect(result).toEqual({
       curves: [{ rowIndex: 0, x: [0, 1], y: [1, 2] }],
       hasPairedValues: false,
+      hasMixedTimes: false,
       xAxisType: "linear",
       skippedRows: 1,
       omittedCurves: 0,

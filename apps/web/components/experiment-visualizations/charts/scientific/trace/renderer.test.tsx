@@ -145,11 +145,54 @@ describe("TraceRenderer", () => {
 
     await screen.findByTestId("plotly-chart");
     const plot = vi.mocked(PlotlyModule.PlotlyChart).mock.lastCall?.[0];
+    expect(
+      screen.queryByText(translations.workspace.charts.traceMixedTimes),
+    ).not.toBeInTheDocument();
     expect(plot?.layout.xaxis).toMatchObject({ type: "date", title: { text: "epoch" } });
     expect(plot?.data[0]).toMatchObject({
       x: ["2023-11-14T22:13:20.000Z", "2023-11-14T22:13:20.100Z"],
       y: [4, 5],
     });
+  });
+
+  it("shows exact UTC timestamps and a notice alongside elapsed values and read truncation", async () => {
+    render(
+      <ProvidedChartRead truncation={{ shown: 3, total: 10 }}>
+        <TraceRenderer
+          visualization={trace("time")}
+          experimentId="exp-1"
+          data={[
+            { signal: "[1,2]", time: "[0,20]" },
+            {
+              signal: "[3,6]",
+              time: '[1772359200000,"2026-03-01T11:00:01.123+01:00"]',
+            },
+            { signal: "[9]", time: '["1999-12-31 23:59:59"]' },
+          ]}
+        />
+      </ProvidedChartRead>,
+    );
+
+    await screen.findByTestId("plotly-chart");
+    expect(screen.getByText(translations.workspace.charts.traceMixedTimes)).toBeInTheDocument();
+    expect(screen.getByText(/^Showing 3 of 10 rows/)).toBeInTheDocument();
+    const plot = vi.mocked(PlotlyModule.PlotlyChart).mock.lastCall?.[0];
+    expect(plot?.layout.xaxis?.type).toBe("linear");
+    expect(plot?.data).toEqual([
+      expect.objectContaining({
+        mode: "lines",
+        x: [0, 20, null, 1772359200000, 1772359201123],
+        text: ["0", "20", "", "2026-03-01T10:00:00.000Z", "2026-03-01T10:00:01.123Z"],
+        customdata: [1, 1, null, 2, 2],
+        hovertemplate: "(%{text}, %{y})<extra>Measurement %{customdata}</extra>",
+      }),
+      expect.objectContaining({
+        mode: "markers",
+        x: [946684799000],
+        text: ["1999-12-31T23:59:59.000Z"],
+        customdata: [3],
+      }),
+    ]);
   });
 
   it("labels device-relative paired times with t on a numeric axis", async () => {

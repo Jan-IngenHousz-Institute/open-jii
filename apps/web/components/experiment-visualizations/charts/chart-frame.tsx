@@ -22,6 +22,7 @@ interface ChartFrameProps {
   isRefreshing?: boolean;
   error: unknown;
   hasRows: boolean;
+  notice?: string;
   truncation?: ChartTruncation;
   resolution?: ChartResolution;
   children: ReactNode;
@@ -35,6 +36,7 @@ export function ChartFrame({
   isRefreshing = false,
   error,
   hasRows,
+  notice,
   truncation,
   resolution,
   children,
@@ -105,6 +107,7 @@ export function ChartFrame({
       )}
     >
       <ChartWithReadNotice
+        notice={notice}
         truncation={truncation}
         resolution={resolution}
         skippedFilters={skippedFilters}

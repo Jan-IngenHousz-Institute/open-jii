@@ -1,6 +1,7 @@
 import { detectAxisType } from "@repo/ui/components/charts/utils";
 
 type Time = number | string | null;
+type TimeScale = "date" | "linear" | "mixed";
 
 const FIRST_EPOCH_TIME = Date.UTC(2000, 0, 1);
 const LAST_PLOTLY_DATE = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
@@ -11,6 +12,7 @@ export interface TraceCurve {
   x: Time[];
   y: (number | null)[];
   rowIndex: number;
+  utcTimes?: (string | undefined)[];
 }
 
 interface CurveGroup {
@@ -134,10 +136,13 @@ export function transformTraceRows(
   const hasPairedValues =
     embedded.drawableRows > 0 && embedded.drawableRows >= numeric.drawableRows;
   const { curves, drawableRows } = hasPairedValues ? embedded : numeric;
-  const xAxisType = hasPairedValues || timesColumn ? normalizeTraceTimes(curves) : "linear";
+  const timeScale = hasPairedValues || timesColumn ? traceTimeScale(curves) : "linear";
+  if (timeScale !== "linear") normalizeTraceTimes(curves, timeScale);
+  const xAxisType: "date" | "linear" = timeScale === "date" ? "date" : "linear";
   return {
     curves,
     hasPairedValues,
+    hasMixedTimes: timeScale === "mixed",
     xAxisType,
     skippedRows: unreadableRows + Math.min(embedded.drawableRows, numeric.drawableRows),
     omittedCurves: drawableRows - curves.length,
@@ -148,20 +153,38 @@ function isEpochTime(time: number): boolean {
   return time >= FIRST_EPOCH_TIME && time <= LAST_PLOTLY_DATE;
 }
 
-function normalizeTraceTimes(curves: TraceCurve[]): "date" | "linear" {
-  const isDateAxis =
-    curves.length > 0 &&
-    curves.every(({ x }) => x.every((time) => typeof time !== "number" || isEpochTime(time)));
-
+function traceTimeScale(curves: TraceCurve[]): TimeScale {
+  let hasElapsed = false;
+  let hasAbsolute = false;
   for (const { x } of curves) {
-    for (const [index, time] of x.entries()) {
-      if (isDateAxis && time !== null) {
-        const milliseconds = typeof time === "string" ? timestampMilliseconds(time) : time;
-        x[index] = new Date(milliseconds).toISOString();
-      } else if (!isDateAxis && typeof time === "string") {
-        x[index] = timestampMilliseconds(time);
+    for (const time of x) {
+      if (time === null) continue;
+      if (typeof time === "string" || isEpochTime(time)) {
+        hasAbsolute = true;
+      } else {
+        hasElapsed = true;
       }
+      if (hasElapsed && hasAbsolute) return "mixed";
     }
   }
-  return isDateAxis ? "date" : "linear";
+  return hasAbsolute ? "date" : "linear";
+}
+
+function normalizeTraceTimes(curves: TraceCurve[], timeScale: "date" | "mixed") {
+  for (const curve of curves) {
+    const { x } = curve;
+    const utcTimes: TraceCurve["utcTimes"] = timeScale === "mixed" ? [] : undefined;
+    for (const [index, time] of x.entries()) {
+      if (time === null || (typeof time === "number" && !isEpochTime(time))) continue;
+      const milliseconds = typeof time === "string" ? timestampMilliseconds(time) : time;
+      const utc = new Date(milliseconds).toISOString();
+      if (utcTimes) {
+        utcTimes[index] = utc;
+        x[index] = milliseconds;
+      } else {
+        x[index] = utc;
+      }
+    }
+    if (utcTimes?.length) curve.utcTimes = utcTimes;
+  }
 }
