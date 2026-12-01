@@ -197,6 +197,72 @@ describe("A chart read from the serving store", () => {
     );
   });
 
+  // The warehouse's view adds a comment made on the web to the phone's annotations before MAX
+  // ranks them; the store holds the phone's alone, so its answer would leave the comment out.
+  it("refuses the greatest of a chart's annotations, which a comment added on the web is not in", async () => {
+    const annotate = testApp.resolveOrpcPath(contract.experiments.addAnnotation, {
+      id: experimentId,
+    });
+    await testApp
+      .post(annotate)
+      .withAuth(ben)
+      .send({
+        tableName: MACRO,
+        rowId: "1",
+        annotation: { type: "comment", content: { type: "comment", text: "wilted" } },
+      })
+      .expect(StatusCodes.CREATED);
+    const path = testApp.resolveOrpcPath(contract.experiments.getExperimentData, {
+      id: experimentId,
+    });
+
+    await testApp
+      .get(path)
+      .query({
+        tableName: MACRO,
+        aggregation: JSON.stringify({ functions: [{ column: "annotations", function: "max" }] }),
+      })
+      .withAuth(ben)
+      .expect(StatusCodes.BAD_REQUEST);
+  });
+
+  // An output's own name comes before a path into the contributor, so the read sorts a number.
+  it("sorts by an aggregate named contributor.name beside a running sum by device, as the aggregate", async () => {
+    const rows = await chartRows(ben, {
+      aggregation: JSON.stringify({
+        groupBy: [{ column: "device" }, { column: "contributor" }],
+        functions: [
+          { column: "*", function: "cumsum" },
+          { column: "latitude", function: "max", alias: "contributor.name" },
+        ],
+      }),
+      orderBy: "contributor.name",
+      orderDirection: "DESC",
+    });
+
+    expect(rows.map((row) => row["contributor.name"])).toEqual([
+      "52.10005",
+      "5.5",
+      "3.0",
+      "2.0",
+      "1.0",
+      null,
+    ]);
+  });
+
+  it("sorts by an aggregate named device as the aggregate", async () => {
+    const rows = await chartRows(ben, {
+      aggregation: JSON.stringify({
+        groupBy: [{ column: "device_name" }],
+        functions: [{ column: "latitude", function: "max", alias: "device" }],
+      }),
+      orderBy: "device",
+      orderDirection: "DESC",
+    });
+
+    expect(rows.map((row) => row.device)).toEqual(["52.10005", "5.5", "3.0", "2.0", "1.0", null]);
+  });
+
   it("refuses someone who is not a member", async () => {
     const stranger = await testApp.createTestUser({ name: "Cleo Stranger" });
     const path = testApp.resolveOrpcPath(contract.experiments.getExperimentData, {

@@ -51,6 +51,18 @@ export class GetDeviceObservedExperimentsUseCase {
     }
     const thingName = deviceResult.value.thingName;
 
+    return this.dataSource.readFrom(source, (readSource) =>
+      this.observedExperiments(thingName, from, to, userId, readSource),
+    );
+  }
+
+  private async observedExperiments(
+    thingName: string,
+    from: string,
+    to: string,
+    userId: string,
+    source: DeviceDataSource,
+  ): Promise<Result<ObservedExperiment[]>> {
     const experimentsResult = await this.readableExperiments.list(thingName, userId, source, {
       from,
       to,
