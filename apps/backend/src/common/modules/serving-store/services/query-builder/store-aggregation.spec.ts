@@ -1443,6 +1443,8 @@ describe("StoreAggregation against a store", () => {
       filters: [{ column: "id", operator: "greater_than", value: 100 }],
       ordering: undefined,
     });
+    // An experiment of phones alone registers no device, and its read sends an empty order.
+    const ofNoneRegistered = await rowsOf({ ...read, deviceSerials: [], orderByIds: [] });
 
     expect(extremes.rows).toEqual([
       ["mixed", '[null,"Ambit (d2)"]', '["reg-1","SN1"]'],
@@ -1450,6 +1452,11 @@ describe("StoreAggregation against a store", () => {
       ["unregistered", "[null,null]", '[null,"Zed (d3)"]'],
     ]);
     expect(ofNoRows.rows).toEqual([[null, null]]);
+    expect(ofNoneRegistered.rows).toEqual([
+      ["mixed", '[null,"Ambit (d2)"]', '[null,"Zed (d3)"]'],
+      ["registered", '[null,"Alpha (d9)"]', '[null,"Probe (d9)"]'],
+      ["unregistered", "[null,null]", '[null,"Zed (d3)"]'],
+    ]);
   });
 
   // Spark compares two lists item by item and a struct field by field, a null below every value,

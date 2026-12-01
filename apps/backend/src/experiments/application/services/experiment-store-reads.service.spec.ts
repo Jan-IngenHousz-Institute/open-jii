@@ -479,6 +479,20 @@ describe("ExperimentStoreReadsService", () => {
     ]);
   });
 
+  it("hands the least or greatest of a whole device an empty order where no device is registered", async () => {
+    vi.spyOn(store, "getExperimentIds").mockResolvedValue(success(["phone-a", "phone-b"]));
+    const build = vi.spyOn(store, "buildExperimentQuery");
+
+    await reads.buildQuery({
+      ...page,
+      aggregation: { functions: [{ column: "device", function: "min" }] },
+    });
+
+    expect(build).toHaveBeenCalledWith(
+      expect.objectContaining({ orderByIds: [], deviceSerials: [] }),
+    );
+  });
+
   // The store reads one order of ids, the registry's here, so a sort by name would not sort.
   it("refuses a sort by a contributor's name beside the least, greatest or running sum of a whole device", async () => {
     const owner = await testApp.createTestUser({ name: "Ada Lovelace" });
