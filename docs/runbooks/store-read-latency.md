@@ -90,6 +90,12 @@ fields @timestamp, msg, errorCode
   every row of the experiment; measured locally, that took about a second for 20 million rows.
 - **A filter or sort on a payload field,** which reads the JSON column of every row in the
   experiment.
+- **Overviews open on a large experiment that is receiving measurements.** Each visible overview
+  asks once a minute. Each task counts the experiment's last 60 days at most twice a minute, failed
+  counts included, while it still holds the experiment among the thousand it keeps, a read of
+  `experiment_measurements` grouped by date; measured locally, one took about a second for 42
+  million rows. A request between counts reads the experiment's change mark,
+  or nothing within half a minute of a count.
 - **A chart's raw series on a large experiment.** A sorted series is one statement, with its
   filters in `PREWHERE`, only when it shows, filters and sorts only columns the table stores, every
   filter is safe to apply before FINAL (a sorting-key column; a device, macro, macro file or upload

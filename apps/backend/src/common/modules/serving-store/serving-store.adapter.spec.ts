@@ -1398,6 +1398,99 @@ describe("ServingStoreAdapter against a store", () => {
     });
   });
 
+  describe("an experiment's activity", () => {
+    const experiment = "e-activity";
+    // The store's time as it read, which orders two counts as text.
+    const STORE_MICROSECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+
+    /** A capture taken `hoursAgo`, as the feed writes it. */
+    function capture(id: number, hoursAgo: number, userId: string | null, clientId: string | null) {
+      return {
+        ...MEASUREMENTS[0],
+        experiment_id: experiment,
+        id,
+        device_id: `d${id}`,
+        user_id: userId,
+        client_id: clientId,
+        timestamp: storeTime(new Date(Date.now() - hoursAgo * HOUR)),
+      };
+    }
+
+    it("counts each capture once by its UTC date, and the last month's contributors and devices", async () => {
+      const sentTwice = capture(1, 2, "u1", "c1");
+      const counted = [
+        sentTwice,
+        capture(2, 72, "u2", "c2"),
+        // In the window before, so on its day but not among the last month's people.
+        capture(3, 40 * 24, "u3", "c3"),
+        // Published by a logger, which names nobody.
+        capture(7, 5, null, null),
+        // Blank ids, which the hourly figures drop, name nobody either.
+        capture(8, 6, " ", ""),
+      ];
+      const leftOut = [
+        // A clock ahead of the store's, which the hourly views leave out too.
+        capture(4, -2, "u4", "c4"),
+        // Before the window before.
+        capture(5, 70 * 24, "u5", "c5"),
+        { ...capture(6, 2, "u6", "c6"), experiment_id: "e-activity-other" },
+      ];
+      await admin.insert({
+        table: "measurements",
+        values: [...counted, ...leftOut],
+        format: "JSONEachRow",
+      });
+      // A separate insert puts the copy in its own part, so the read itself has to merge it.
+      await admin.insert({ table: "measurements", values: [sentTwice], format: "JSONEachRow" });
+
+      const result = await adapter.getExperimentActivity(experiment, 60);
+
+      const days = new Map<string, number>();
+      for (const { timestamp } of counted) {
+        const date = timestamp.slice(0, 10);
+        days.set(date, (days.get(date) ?? 0) + 1);
+      }
+      const expected = [...days]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, measurements]) => ({ date, experimentId: experiment, measurements }));
+      assertSuccess(result);
+      const { readAt, ...figures } = result.value;
+      expect(figures).toEqual({ daily: expected, contributors: 2, devices: 2 });
+      expect(readAt).toMatch(STORE_MICROSECONDS);
+    });
+
+    it("names nobody by an id that JavaScript's trim() empties, as the hourly figures drop it, and somebody by any other", async () => {
+      const blank = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code)).filter(
+        (char) => char.trim() === "",
+      );
+      // A C1 control and two format characters, which trim() keeps.
+      const named = ["\u0085", "\u180E", "\u200B"];
+      await admin.insert({
+        table: "measurements",
+        values: [...blank, ...named].map((id, index) => ({
+          ...capture(100 + index, 1, id, `${id}${id}`),
+          experiment_id: "e-activity-blank",
+        })),
+        format: "JSONEachRow",
+      });
+
+      const result = await adapter.getExperimentActivity("e-activity-blank", 60);
+
+      assertSuccess(result);
+      expect(blank).toHaveLength(25);
+      expect(result.value).toMatchObject({ contributors: named.length, devices: named.length });
+    });
+
+    it("reads an experiment without rows as no days and nobody", async () => {
+      const result = await adapter.getExperimentActivity("e-activity-quiet", 60);
+
+      assertSuccess(result);
+      const { readAt, ...figures } = result.value;
+      expect(figures).toEqual({ daily: [], contributors: 0, devices: 0 });
+      expect(readAt).toMatch(STORE_MICROSECONDS);
+    });
+  });
+
   it("reads a page in the warehouse's columns and cell text", async () => {
     const data = await rowsOf({
       tableName: "raw_data",
