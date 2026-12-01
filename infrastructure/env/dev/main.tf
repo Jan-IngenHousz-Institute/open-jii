@@ -486,8 +486,6 @@ module "node_cluster_policy" {
   providers = {
     databricks.workspace = databricks.workspace
   }
-
-  depends_on = [module.databricks_workspace]
 }
 
 # The macro tasks mostly wait on the sandbox over HTTP, so cores are bought as task
@@ -547,8 +545,6 @@ module "macro_cluster_policy" {
   providers = {
     databricks.workspace = databricks.workspace
   }
-
-  depends_on = [module.databricks_workspace]
 }
 
 # Create Slack notification destination
@@ -561,8 +557,6 @@ module "slack_notification_destination" {
   providers = {
     databricks.workspace = databricks.workspace
   }
-
-  depends_on = [module.databricks_workspace]
 }
 
 # Create secret scope for Event Hooks
@@ -583,8 +577,6 @@ module "event_hooks_secret_scope" {
   providers = {
     databricks.workspace = databricks.workspace
   }
-
-  depends_on = [module.databricks_workspace]
 }
 
 # Create storage credential for accessing centralized metastore
@@ -609,8 +601,6 @@ module "storage_credential" {
   providers = {
     databricks.workspace = databricks.workspace
   }
-
-  depends_on = [module.databricks_workspace]
 }
 
 # Create external location for this environment
@@ -2205,8 +2195,6 @@ module "serving_store_reload_cluster_policy" {
   providers = {
     databricks.workspace = databricks.workspace
   }
-
-  depends_on = [module.databricks_workspace]
 }
 
 # Run by an operator, never on a schedule (docs/runbooks/procedures/serving-store-reload.md).
