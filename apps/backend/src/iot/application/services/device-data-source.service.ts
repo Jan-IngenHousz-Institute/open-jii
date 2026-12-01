@@ -18,14 +18,17 @@ import type { ServingStorePort } from "../../core/ports/serving-store.port";
 export class DeviceDataSourceService {
   private readonly logger = new Logger(DeviceDataSourceService.name);
 
-  // A hanging store makes each read wait out the client's timeout. After a failed read, requests
-  // go to the warehouse for this long without asking the store. Those already on the store, and
-  // the first after each pause, still wait.
+  // A device page's store reads take milliseconds, while a hung store fails a read only at the
+  // client's 35 s timeout. A request waits this long for the store before it reads the warehouse.
+  private static readonly STORE_PATIENCE_MS = 5_000;
+  // After a store read fails, or outlasts a request's patience, requests read the warehouse without
+  // asking the store until this long after that read ends.
   private static readonly STORE_PAUSE_MS = 10_000;
   // One page's size says nothing about the store, so its refusal falls back without a pause.
   private static readonly PAGE_REFUSALS: ReadonlySet<string> = new Set([ErrorCodes.PAGE_TOO_LARGE]);
 
   private storePausedUntil = 0;
+  private overdueStoreReads = 0;
 
   constructor(
     @Inject(ANALYTICS_PORT) private readonly analyticsPort: AnalyticsPort,
@@ -35,8 +38,8 @@ export class DeviceDataSourceService {
 
   /**
    * The store once its flag is on and a reload has written its device events, except where there is
-   * no store, such as DR. A store that cannot say, or that has just failed a read, leaves the pages
-   * on the warehouse.
+   * no store, such as DR. A store that cannot say in time, or that has just failed a read, leaves
+   * the pages on the warehouse.
    */
   async sourceFor(user: FlagUser): Promise<DeviceDataSource> {
     if (!this.servingStore.isConfigured()) {
@@ -55,15 +58,16 @@ export class DeviceDataSourceService {
       return "warehouse";
     }
 
-    const loaded = await this.servingStore.hasDeviceEventsLoaded();
-    const isStoreReady = loaded.isSuccess() && loaded.value;
+    const loaded = await this.patiently(this.servingStore.hasDeviceEventsLoaded());
+    const isStoreReady = loaded !== null && loaded.isSuccess() && loaded.value;
     return isStoreReady ? "store" : "warehouse";
   }
 
   /**
-   * Runs one request's reads on its source. When the store fails one, the whole request is read
-   * again from the warehouse, so a page's figures never mix the two: the store counts a capture
-   * once even when it arrived twice. Any other failure in the request is returned as it is.
+   * Runs one request's reads on its source. When the store fails one, or keeps the request waiting
+   * past its patience, the whole request is read again from the warehouse, so a page's figures never
+   * mix the two: the store counts a capture once even when it arrived twice. Any other failure in
+   * the request is returned as it is.
    */
   async readFrom<T>(
     source: DeviceDataSource,
@@ -75,17 +79,21 @@ export class DeviceDataSourceService {
       return read("warehouse");
     }
 
-    const result = await read("store");
-    if (result.isSuccess()) {
-      return result;
+    const answer = await this.patiently(read("store"));
+    if (answer === null) {
+      this.logger.warn({
+        msg: "Store read overdue; answering the device page from the warehouse",
+        operation: "readFrom",
+        patienceMs: DeviceDataSourceService.STORE_PATIENCE_MS,
+      });
+      return read("warehouse");
     }
 
-    const hasStoreFailed = this.servingStore.isStoreFailure(result.error);
-    if (!hasStoreFailed) {
-      return result;
+    if (answer.isSuccess() || !this.servingStore.isStoreFailure(answer.error)) {
+      return answer;
     }
 
-    const isPageRefusal = DeviceDataSourceService.PAGE_REFUSALS.has(result.error.code);
+    const isPageRefusal = DeviceDataSourceService.PAGE_REFUSALS.has(answer.error.code);
     if (!isPageRefusal) {
       this.pauseStore();
     }
@@ -93,7 +101,7 @@ export class DeviceDataSourceService {
     this.logger.warn({
       msg: "Store read failed; answering the device page from the warehouse",
       operation: "readFrom",
-      errorCode: result.error.code,
+      errorCode: answer.error.code,
     });
     return read("warehouse");
   }
@@ -113,10 +121,36 @@ export class DeviceDataSourceService {
   }
 
   private isStorePaused(): boolean {
-    return Date.now() < this.storePausedUntil;
+    return this.overdueStoreReads > 0 || Date.now() < this.storePausedUntil;
   }
 
   private pauseStore(): void {
     this.storePausedUntil = Date.now() + DeviceDataSourceService.STORE_PAUSE_MS;
+  }
+
+  /** The store's answer, or null once it outlasts the request's patience, pausing the store. */
+  private async patiently<T>(answer: Promise<Result<T>>): Promise<Result<T> | null> {
+    let patience: ReturnType<typeof setTimeout> | undefined;
+    const overdue = new Promise<null>((resolve) => {
+      patience = setTimeout(() => resolve(null), DeviceDataSourceService.STORE_PATIENCE_MS);
+    });
+
+    let first: Result<T> | null;
+    try {
+      first = await Promise.race([answer, overdue]);
+    } finally {
+      clearTimeout(patience);
+    }
+    if (first !== null) {
+      return first;
+    }
+
+    this.overdueStoreReads++;
+    const ended = () => {
+      this.overdueStoreReads--;
+      this.pauseStore();
+    };
+    void answer.then(ended, ended);
+    return null;
   }
 }
