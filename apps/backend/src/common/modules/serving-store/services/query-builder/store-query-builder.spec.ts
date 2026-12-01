@@ -222,6 +222,55 @@ describe("StoreQueryBuilder", () => {
     expect(sql).toContain(`(${value} NOT IN (2) OR ${value} IS NULL)`);
   });
 
+  it("only reads the upload's original text to compare inclusion and equality on decimal fields", () => {
+    const builder = new StoreQueryBuilder()
+      .readForChart(UPLOADS_TABLE, "e1", "t1")
+      .parseVariant("uploaded_data", "OBJECT<dose: DECIMAL(4,2)>", "upload")
+      .select(["dose"])
+      .orderBy({ column: "dose" });
+
+    expect(builder.build()).not.toContain("uploaded_data_text");
+    expect(
+      builder.buildFilterCondition({ column: "dose", operator: "greater_than", value: 2.8 }),
+    ).not.toContain("uploaded_data_text");
+    for (const filter of [
+      { column: "dose", operator: "not_in", value: [2.8] },
+      { column: "dose", operator: "in", value: [2.8] },
+      { column: "dose", operator: "equals", value: 2.8 },
+      { column: "dose", operator: "not_equals", value: 2.8 },
+    ] satisfies FilterCondition[]) {
+      expect(builder.buildFilterCondition(filter)).toContain("uploaded_data_text");
+    }
+  });
+
+  it("reads an as-of table's exact decimal only for predicates that refer to that column", () => {
+    const second = new StoreQueryBuilder()
+      .readForChart(MACRO_RESULTS_TABLE, "e1", "m2")
+      .parseVariant("macro_output", "OBJECT<dose: DECIMAL(38,35)>", "output");
+    const filter: FilterCondition = { column: "m2__dose", operator: "not_in", value: [1] };
+    const match = {
+      column: "device_id",
+      time: "timestamp",
+      columns: [{ name: "dose", alias: "m2__dose" }],
+    };
+    expect(second.buildAsOfSecondary(match).sql).not.toContain("macro_output_text");
+
+    const secondary = second.buildAsOfSecondary({ ...match, filters: [filter] });
+    expect(secondary.sql).toContain(
+      "accurateCastOrNull(macro_output.`dose`, 'String') AS `m2__dose`",
+    );
+    expect(secondary.sql).toContain("macro_output_text");
+    const primary = measurements().joinAsOf(secondary, {
+      column: "device_id",
+      time: "timestamp",
+      toleranceMinutes: 60,
+    });
+    expect(primary.columnExpression("m2__dose")).toContain("__asof_secondary.`m2__dose`");
+    expect(primary.buildFilterCondition(filter)).toContain(
+      "__asof_secondary.__asof_decimal_filter_0",
+    );
+  });
+
   it("does not round an exclusion token to a different decimal", () => {
     const sql = new StoreQueryBuilder()
       .read(UPLOADS_TABLE, "e1", "t1")

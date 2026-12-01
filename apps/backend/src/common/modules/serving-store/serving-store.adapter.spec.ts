@@ -1666,10 +1666,16 @@ describe("ServingStoreAdapter against a store", () => {
       const experimentId = `decimal-${tableType}`;
       const tableName = "dose-read";
       const payloads = [
-        { json: { "dose.ml": 2.8, tiny: 1e-7 }, text: '{"dose.ml":2.8,"tiny":1e-7}' },
-        { json: { "dose.ml": 2.83, tiny: 2e-7 }, text: '{"dose.ml":2.83,"tiny":2e-7}' },
+        {
+          json: { "dose.ml": 2.8, tiny: 1e-7, precise: 1 },
+          text: '{"dose.ml":2.8,"tiny":1e-7,"precise":1}',
+        },
+        {
+          json: { "dose.ml": 2.83, tiny: 2e-7, precise: 1 },
+          text: '{"dose.ml":2.83,"tiny":2e-7,"precise":1.00000000000000000000000000000000001}',
+        },
         { json: {}, text: "{}" },
-        { json: { "dose.ml": 2.8, tiny: 1e-7 }, text: null },
+        { json: { "dose.ml": 2.8, tiny: 1e-7, precise: 1 }, text: null },
       ];
       await admin.insert({
         table,
@@ -1692,13 +1698,19 @@ describe("ServingStoreAdapter against a store", () => {
         for (const [column, value] of [
           ["dose.ml", 2.8],
           ["tiny", "1e-7"],
+          ["precise", 1],
         ] as const) {
           const { rows } = await rowsOf({
             experimentId,
             tableName,
             tableType,
             variants: [
-              { columnName, schema: "OBJECT<`dose.ml`: DECIMAL(3,2), tiny: DECIMAL(7,7)>", suffix },
+              {
+                columnName,
+                schema:
+                  "OBJECT<`dose.ml`: DECIMAL(3,2), tiny: DECIMAL(7,7), precise: DECIMAL(38,35)>",
+                suffix,
+              },
             ],
             columns: ["id"],
             filters: [{ column, operator: "not_in", value: [value] }],
@@ -2895,6 +2907,71 @@ describe("ServingStoreAdapter against a store", () => {
         ["52", "29667.680253587514", "2", "dry"],
       ]);
       expect(found).toEqual([["52"]]);
+    });
+
+    it("compares the original decimal in a sheet with nested keys and honours null and missing fields", async () => {
+      const experimentId = "nested-decimals";
+      const field = "dose.2\\";
+      const key = JSON.stringify(field);
+      const older = "2026-09-01 08:00:00";
+      const newer = "2026-09-02 08:00:00";
+
+      await admin.insert({
+        table: "measurements",
+        values: [1, 2, 3, 4, 5].map((id) => ({
+          ...reading(id, String(id), null),
+          experiment_id: experimentId,
+        })),
+        format: "JSONEachRow",
+      });
+      const neighbour = "1.00000000000000000000000000000000001";
+      const nested = `"sibling":{${key}:1},"note":${JSON.stringify(`Example "${field}": 1.2`)}`;
+      const fields = [
+        [1, `{${nested},${key}:1}`],
+        [2, `{${nested}, ${key}: ${neighbour}}`],
+        [3, `{${nested}}`],
+        [4, `{${nested},${key}:null}`],
+        [5, `{${nested}}`],
+      ] as const;
+      await admin.insert({
+        table: "metadata_rows",
+        values: [
+          ...fields.map(([id, fields]) => ({
+            ...sheetRow("s-new", newer, "plot", String(id), {}),
+            fields,
+            experiment_id: experimentId,
+          })),
+          ...[4, 5].map((id) => ({
+            ...sheetRow("s-old", older, "plot", String(id), { [field]: 1 }),
+            experiment_id: experimentId,
+          })),
+        ],
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "metadata_sheets",
+        values: [
+          sheet("s-old", older, "plot", `OBJECT<\`${field}\`: DECIMAL(38,35)>`),
+          sheet(
+            "s-new",
+            newer,
+            "plot",
+            `OBJECT<\`${field}\`: DECIMAL(38,35), sibling: OBJECT<\`${field}\`: BIGINT>, note: STRING>`,
+          ),
+        ].map((value) => ({ ...value, experiment_id: experimentId })),
+        format: "JSONEachRow",
+      });
+
+      const rows = (filter: FilterCondition) =>
+        page({ columns: ["id"], ordering: { column: "id" }, filters: [filter] }, experimentId);
+      expect(await rows({ column: field, operator: "not_in", value: [1] })).toEqual([
+        ["2"],
+        ["3"],
+        ["4"],
+      ]);
+      expect(await rows({ column: field, operator: "in", value: [1] })).toEqual([["1"], ["5"]]);
+      expect(await rows({ column: field, operator: "equals", value: 1 })).toEqual([["1"], ["5"]]);
+      expect(await rows({ column: field, operator: "not_equals", value: 1 })).toEqual([["2"]]);
     });
 
     it("reads only a row's own keys, never a key nested in one of its values", async () => {

@@ -1159,6 +1159,28 @@ describe("number question answers", () => {
     expect(sql).toContain(`(\`dose\` NOT IN (${literal}) OR \`dose\` IS NULL)`);
   });
 
+  it("compares an inclusion at the decimal's scale while preserving text list coercion", () => {
+    const read = {
+      table: "uploads",
+      columns: ["id"],
+      variants: [
+        { columnName: "uploaded_data", schema: "OBJECT<dose: DECIMAL(38,35)>", suffix: "upload" },
+      ],
+    };
+    const exact = unwrap(
+      service.buildQuery({ ...read, filters: [{ column: "dose", operator: "in", value: [1] }] }),
+    );
+    expect(exact).toContain("IN (CAST('1' AS DECIMAL(38,35)))");
+
+    const legacy = unwrap(
+      service.buildQuery({
+        ...read,
+        filters: [{ column: "dose", operator: "in", value: [1, "1d"] }],
+      }),
+    );
+    expect(legacy).toContain("IN (1, try_cast('1d' AS DOUBLE))");
+  });
+
   it("compares the extracted upload field when it shares its name with the physical column", () => {
     const sql = unwrap(
       service.buildQuery({

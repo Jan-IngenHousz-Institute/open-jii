@@ -96,8 +96,7 @@ export function buildFilterCondition(filter: FilterCondition, builder: BaseQuery
       }
 
       if (operator === "in") {
-        const list = value.map((v) => builder.filterLiteral(filter.column, v, value)).join(", ");
-        return `${col} IN (${list})`;
+        return builder.inclusionCondition(col, filter.column, value, filter.columnType);
       }
       return builder.exclusionCondition(
         columnSql,
@@ -128,7 +127,7 @@ export function buildFilterCondition(filter: FilterCondition, builder: BaseQuery
  * picker's pseudonym matches the raw `<contributor>.id`.
  */
 function contributorPseudonymColumn(filter: FilterCondition, builder: BaseQueryBuilder): string {
-  const col = builder.columnExpression(filter.column);
+  const col = builder.filterColumnExpression(filter);
   if (filter.contributorPseudonymSalt === undefined) {
     return col;
   }
