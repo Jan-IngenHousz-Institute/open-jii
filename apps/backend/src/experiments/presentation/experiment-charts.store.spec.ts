@@ -184,6 +184,35 @@ describe("A chart read from the serving store", () => {
     rows.forEach((row, index) => expectCell(row.v, "DOUBLE", SERIES[index].v));
   });
 
+  // The warehouse's view adds a comment made on the web to the phone's annotations before MAX
+  // ranks them; the store holds the phone's alone, so its answer would leave the comment out.
+  it("refuses the greatest of a chart's annotations, which a comment added on the web is not in", async () => {
+    const annotate = testApp.resolveOrpcPath(contract.experiments.addAnnotation, {
+      id: experimentId,
+    });
+    await testApp
+      .post(annotate)
+      .withAuth(ben)
+      .send({
+        tableName: MACRO,
+        rowId: "1",
+        annotation: { type: "comment", content: { type: "comment", text: "wilted" } },
+      })
+      .expect(StatusCodes.CREATED);
+    const path = testApp.resolveOrpcPath(contract.experiments.getExperimentData, {
+      id: experimentId,
+    });
+
+    await testApp
+      .get(path)
+      .query({
+        tableName: MACRO,
+        aggregation: JSON.stringify({ functions: [{ column: "annotations", function: "max" }] }),
+      })
+      .withAuth(ben)
+      .expect(StatusCodes.BAD_REQUEST);
+  });
+
   it("refuses someone who is not a member", async () => {
     const stranger = await testApp.createTestUser({ name: "Cleo Stranger" });
     const path = testApp.resolveOrpcPath(contract.experiments.getExperimentData, {

@@ -47,11 +47,6 @@ export interface StoreTable {
 
 const MACROS = "ARRAY<STRUCT<id: STRING, name: STRING, filename: STRING>>";
 
-// An upload holds no annotations. The store ranks a list by its items' fields, so the empty one
-// carries the type the other tables' have.
-const NO_ANNOTATIONS =
-  "CAST([], 'Array(Tuple(id Nullable(String), rowId Nullable(String), type Nullable(String), content Tuple(text Nullable(String), flagType Nullable(String)), createdBy Nullable(String), createdByName Nullable(String), createdAt Nullable(DateTime64(6, \\'UTC\\')), updatedAt Nullable(DateTime64(6, \\'UTC\\'))))')";
-
 // Spark accepts zone ids the store does not know, such as PST or +02:00, and one of those fails the
 // whole read; a zone the store does not know reads as no local time.
 const KNOWN_ZONE = "timezone IN (SELECT time_zone FROM system.time_zones)";
@@ -180,7 +175,7 @@ export const UPLOADS_TABLE: StoreTable = {
     { name: "uploaded_at", type: "TIMESTAMP", expression: "uploaded_at" },
     { name: "uploaded_data", type: "VARIANT", expression: "uploaded_data" },
     { ...CONTRIBUTOR, expression: "created_by" },
-    { name: "annotations", type: WellKnownColumnTypes.ANNOTATIONS, expression: NO_ANNOTATIONS },
+    { name: "annotations", type: WellKnownColumnTypes.ANNOTATIONS, expression: "[]" },
     CUSTOM_METADATA,
   ],
   payloadTexts: { uploaded_data: "uploaded_data_text" },

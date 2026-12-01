@@ -589,11 +589,11 @@ describe("StoreAggregation", () => {
 
   it("picks the least and greatest device or list by a key that ranks as Spark's MIN and MAX compare", () => {
     const own = adapter.buildExperimentQuery({
-      ...storeRead("groupedStats"),
+      ...storeRead("rawAnswerStats"),
       aggregation: {
         functions: [
           { column: "device", function: "min" },
-          { column: "annotations", function: "max" },
+          { column: "macros", function: "max" },
         ],
       },
       ordering: undefined,
@@ -609,7 +609,7 @@ describe("StoreAggregation", () => {
       `argMinIf(tuple(toNullable(toJSONString(\`device\`))), tuple(isNotNull(${key}), transform(${key}, __order_ids, __order_ranks, 0), tuple(isNotNull(${label}), ${label})), `,
     );
     expect(own.value.sql).toContain(
-      "argMaxIf(tuple(toNullable(toJSONString(`annotations`))), arrayMap(__item_0 -> tuple(tuple(isNotNull(tupleElement(__item_0, 'id')), tupleElement(__item_0, 'id')), ",
+      "argMaxIf(tuple(toNullable(toJSONString(`macros`))), arrayMap(__item_0 -> tuple(tuple(isNotNull(tupleElement(__item_0, 'id')), tupleElement(__item_0, 'id')), ",
     );
     expect(fields.value.sql).toContain(
       "argMinIf(tuple(toNullable(`depths`)), arrayMap(__item_0 -> tuple(isNotNull(__item_0), __item_0), JSONExtract(assumeNotNull(`depths`), 'Array(Nullable(Int64))')), toNullable(`depths`) IS NOT NULL)",
@@ -643,6 +643,30 @@ describe("StoreAggregation", () => {
       expect(list.error).toMatchObject({
         code: "INVALID_QUERY_INPUT",
         message: "The store cannot order the lists of 'steps'",
+      });
+    }
+  });
+
+  // The store holds the phone's annotations alone; the warehouse's views add those made on the web
+  // before Spark ranks them, and an upload's are only those.
+  it("refuses the least and greatest of annotations, which the store holds without those added on the web", () => {
+    const extremes: AggregateExpression["function"][] = ["min", "max"];
+    const reads = ["groupedStats", "rawAnswerStats", "uploadAverages"].flatMap((name) =>
+      extremes.map((fn) =>
+        adapter.buildExperimentQuery({
+          ...storeRead(name),
+          aggregation: { functions: [{ column: "annotations", function: fn }] },
+          ordering: undefined,
+        }),
+      ),
+    );
+
+    for (const read of reads) {
+      assertFailure(read);
+      expect(read.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        message:
+          "The least or greatest of 'annotations' needs the annotations added on the web, which the store does not hold",
       });
     }
   });
@@ -1387,31 +1411,39 @@ describe("StoreAggregation against a store", () => {
   // and ranks a list below any longer one it opens.
   it("returns the least and greatest of a table's own list as Spark's MIN and MAX rank lists", async () => {
     const experiment = "list-extremes";
-    const row = { ...emptyMacroRow(experiment), timestamp: "2026-09-07 00:00:00" };
-    const note = (id: string | null, type: string) => ({ id, type });
+    const macro = (id: string | null, name: string) => ({ id, name, filename: name });
     const lists = [
-      { macro_name: "notes", annotations: [note("a", "comment")] },
-      { macro_name: "notes", annotations: [note("a", "comment"), note("b", "comment")] },
-      { macro_name: "notes", annotations: [note(null, "flag")] },
-      { macro_name: "notes", annotations: [note("a", "flag")] },
-      { macro_name: "one empty", annotations: [] },
-      { macro_name: "one empty", annotations: [note(null, "flag")] },
+      { device_name: "macros", macros: [macro("a", "x")] },
+      { device_name: "macros", macros: [macro("a", "x"), macro("b", "x")] },
+      { device_name: "macros", macros: [macro(null, "z")] },
+      { device_name: "macros", macros: [macro("a", "z")] },
+      { device_name: "one empty", macros: [] },
+      { device_name: "one empty", macros: [macro(null, "z")] },
     ];
     await admin.insert({
-      table: "macro_results",
-      values: lists.map((list, index) => ({ ...row, ...list, id: index + 1, raw_id: index + 1 })),
+      table: "measurements",
+      values: lists.map((list, index) => ({
+        ...list,
+        experiment_id: experiment,
+        id: index + 1,
+        timestamp: "2026-09-07 00:00:00",
+        questions_data: {},
+        annotations: [],
+        _commit_version: 1,
+        _commit_timestamp: "2026-09-07 00:00:01",
+      })),
       format: "JSONEachRow",
     });
     const read = {
-      ...storeRead("groupedStats", experiment),
+      ...storeRead("rawAnswerStats", experiment),
       aggregation: {
-        groupBy: [{ column: "macro_name" }],
+        groupBy: [{ column: "device_name" }],
         functions: [
-          { column: "annotations", function: "min" },
-          { column: "annotations", function: "max" },
+          { column: "macros", function: "min" },
+          { column: "macros", function: "max" },
         ],
       },
-      ordering: { column: "macro_name", direction: "ASC" },
+      ordering: { column: "device_name", direction: "ASC" },
     } satisfies StoreQueryParams;
 
     const extremes = await rowsOf(read);
@@ -1422,24 +1454,16 @@ describe("StoreAggregation against a store", () => {
       ordering: undefined,
     });
 
-    // An upload table holds no annotations, so every row's list is the empty one.
-    const ofUploads = await rowsOf({
-      ...storeRead("uploadAverages"),
-      aggregation: { functions: read.aggregation.functions },
-      ordering: undefined,
-    });
-
-    const zNotes = z.array(z.object({ id: z.string().nullable(), type: z.string() }));
-    const notesOf = (cell: string | null) =>
-      zNotes.parse(JSON.parse(cell ?? "null")).map(({ id, type }) => [id, type]);
+    const zMacros = z.array(z.object({ id: z.string().nullable(), name: z.string() }));
+    const macrosOf = (cell: string | null) =>
+      zMacros.parse(JSON.parse(cell ?? "null")).map(({ id, name }) => [id, name]);
     expect(
-      extremes.rows.map(([group, least, greatest]) => [group, notesOf(least), notesOf(greatest)]),
+      extremes.rows.map(([group, least, greatest]) => [group, macrosOf(least), macrosOf(greatest)]),
     ).toEqual([
-      ["notes", [[null, "flag"]], [["a", "flag"]]],
-      ["one empty", [], [[null, "flag"]]],
+      ["macros", [[null, "z"]], [["a", "z"]]],
+      ["one empty", [], [[null, "z"]]],
     ]);
     expect(ofNoRows.rows).toEqual([[null, null]]);
-    expect(ofUploads.rows).toEqual([["[]", "[]"]]);
   });
 
   it("filters a chart by contributor as a page filters", async () => {

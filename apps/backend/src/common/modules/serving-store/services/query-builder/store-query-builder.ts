@@ -1,4 +1,7 @@
-import { ORDER_COLUMN_REQUIRED_MESSAGE } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  ORDER_COLUMN_REQUIRED_MESSAGE,
+  WellKnownColumnTypes,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataFlagged } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isNumericType } from "@repo/api/transforms/column-type-utils";
 
@@ -760,6 +763,12 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     const type = this.rowTypes.get(name) ?? "";
     if (!type.startsWith("ARRAY<")) {
       return undefined;
+    }
+    // The warehouse ranks the phone's annotations with those added on the web, which the store lacks.
+    if (type === WellKnownColumnTypes.ANNOTATIONS) {
+      throw new QueryBuilderInputError(
+        `The least or greatest of '${name}' needs the annotations added on the web, which the store does not hold`,
+      );
     }
     if (this.rowArrays.has(name)) {
       return this.listRank(sql, type);
