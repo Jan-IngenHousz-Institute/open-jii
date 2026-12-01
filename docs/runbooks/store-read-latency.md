@@ -64,45 +64,19 @@ fields @timestamp, operation, deviceId
   every row of the experiment; measured locally, that took about a second for 20 million rows.
 - **A filter or sort on a payload field,** which reads the JSON column of every row in the
   experiment.
-- **A chart's raw series on a large experiment.** A sorted series of the table's own columns is
-  one statement when every filter it has is on the table's sorting key, which `store-tables.ts`
-  lists: the capture time or the row id on `measurements`, the capture time or `raw_id` on
-  `macro_results`, the upload time or the row id on `uploads`, and a device, a macro, a macro's
-  file or an upload table matched by `equals` or `in` to text other than '' (copies of a row may
-  hold null in one and '' in another there). A filter on the capture time alone, or on the upload
-  time on `uploads`, does not count for a series sorted by that time, since the rows of an
-  experiment, of one macro or of one upload table lie in that order. Those filters are its
-  `PREWHERE`, so FINAL merges only the rows they keep. Filtered to one device it still reads
-  `device_id` for every row of the experiment, because the sorting key does not lead with the
-  device. Measured on dev on 30 November 2026, one device of an experiment of 37.8 million rows,
-  alone on the instance: 0.45 to 0.54 s sorted by capture time, 1.4 to 1.8 s sorted by processed
-  time. Every other sorted series finds its rows' keys first and reads the table twice, and its
-  shape shows the key in `IN (SELECT`, such as `IN (SELECT timestamp, id, ifNull(device_id, '')`
-  on `measurements`: a payload field, a sheet's field, a second table, flagged rows, a filter
-  outside the key, or no key filter that counts. As one statement, FINAL reads every shown column
-  of each row before the page's last, which a descending sort or a filter that keeps few rows
-  takes to the experiment's end; measured locally with 11 columns, those reads took up to three
-  times as long. A key filter that keeps most of the experiment, such as a device holding nearly
-  every row or a row id filter that leaves out few rows, still reads that way when sorted by
-  capture time. Measured locally with 11 columns, it took 1.6 to 2.1 times as long sorted
-  ascending, the only direction the web sends, and 2.2 to 3.0 times sorted descending, which only
-  the API sends. A device holding 5 % of the rows took 1.1 to 1.2 times as long in either
-  direction once the parts were merged. So did one macro's whole time range sorted by another
-  column, and a descending series filtered again by the macro or upload table it already reads:
-  1.25 to 1.4 times with wide columns. With 2 columns none of these reads was slower beyond
-  measurement noise. An unsorted series is one statement.
-- **The count of a series cut at its ceiling.** Only a series that passes the ceiling is counted,
-  in a second statement after its rows, which is a pass over the experiment: 0.46 to 0.83 s in the
-  same measurement.
+- **A chart's raw series on a large experiment.** Filtered only on sorting-key columns (a device,
+  a macro, an upload table, a row id, or a time range sorted by another column), it is one
+  statement with those filters in `PREWHERE`. Any other sorted series finds its keys first and
+  reads the table twice; its statement shows `IN (SELECT`. On dev on 30 November 2026, one device
+  of a 37.8 million row experiment took 0.45 to 0.54 s sorted by capture time. A key filter that
+  keeps most of the experiment is slower as one statement when the series shows many columns: 1.6
+  to 2.1 times with 11 columns, measured locally.
+- **The count of a series cut at its ceiling,** a second statement that passes over the
+  experiment: 0.46 to 0.83 s in the same measurement.
 - **A window of `processed_timestamp` on rows processed out of capture order.** The
   `processed_times` index skips a granule only when all of its processed times lie outside the
-  window. Where processed times follow capture times, a narrow window skips most granules; where
-  they scatter, as after part of an experiment is processed again, every granule's range spans
-  the window and the read is a pass over the experiment. Measured locally with one row in ten
-  given a processed time anywhere in six months, a one-hour window kept all 746 granules; with
-  processed times following capture times it kept 8 of 129. A window holding most of the
-  experiment reads what it holds either way. `EXPLAIN indexes = 1` in front of the read shows what
-  the index kept.
+  window, so after part of an experiment is processed again it skips nothing.
+  `EXPLAIN indexes = 1` in front of the read shows what the index kept.
 - **A device page for a device with many rows in its window.** Its measurement reads
   (`device_measurements`, `device_newest_measurements`, `device_last_activity` and
   `device_experiment_ids`) take the device's rows from `measurements_by_device` alone, where the
