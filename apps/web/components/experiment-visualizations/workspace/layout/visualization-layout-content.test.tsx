@@ -1,12 +1,16 @@
 import { createVisualization } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import { useContext, useEffect } from "react";
+import type { ReactNode } from "react";
 import { useForm, FormProvider } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useSession } from "@repo/auth/client";
+import type { ChartFigureSource } from "@repo/ui/components/charts/figure-export";
+import { ChartFigureRegistration } from "@repo/ui/components/charts/figure-export-context";
 
 import {
   AutosaveStatusProvider,
@@ -45,17 +49,19 @@ function Harness({
   viz,
   formDefaults = defaults(),
   experimentId = "exp-1",
+  children = <div data-testid="children">child-body</div>,
 }: {
   viz: ExperimentVisualization;
   formDefaults?: ChartFormValues;
   experimentId?: string;
+  children?: ReactNode;
 }) {
   const form = useForm<ChartFormValues>({ defaultValues: formDefaults });
   return (
     <FormProvider {...form}>
       <AutosaveStatusProvider>
         <VisualizationLayoutContent experimentId={experimentId} visualization={viz}>
-          <div data-testid="children">child-body</div>
+          {children}
         </VisualizationLayoutContent>
       </AutosaveStatusProvider>
     </FormProvider>
@@ -63,6 +69,38 @@ function Harness({
 }
 
 describe("VisualizationLayoutContent", () => {
+  it("keeps export enabled for the current canvas until that canvas is removed", async () => {
+    function Canvas({ chart }: { chart: ChartFigureSource }) {
+      const register = useContext(ChartFigureRegistration);
+      useEffect(() => register?.(chart), [chart, register]);
+      return null;
+    }
+    const source = { render: () => Promise.resolve(new Blob()) };
+    const replacement = { render: () => Promise.resolve(new Blob()) };
+    const viz = makeViz();
+    const user = userEvent.setup();
+    const view = render(<Harness viz={viz}>{null}</Harness>);
+    await user.click(screen.getByRole("button", { name: "ui.actions.title" }));
+    const exportItem = () => screen.getByRole("menuitem", { name: "workspace.exportFigure.title" });
+    expect(exportItem()).toHaveAttribute("aria-disabled", "true");
+
+    view.rerender(
+      <Harness viz={viz}>
+        <Canvas key="first" chart={source} />
+        <Canvas key="latest" chart={replacement} />
+      </Harness>,
+    );
+    expect(exportItem()).not.toHaveAttribute("aria-disabled");
+    view.rerender(
+      <Harness viz={viz}>
+        <Canvas key="latest" chart={replacement} />
+      </Harness>,
+    );
+    expect(exportItem()).not.toHaveAttribute("aria-disabled");
+    view.rerender(<Harness viz={viz}>{null}</Harness>);
+    expect(exportItem()).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("renders the visualization name (from form), description, metadata, and children", () => {
     render(<Harness viz={makeViz()} />);
 

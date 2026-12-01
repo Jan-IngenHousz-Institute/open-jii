@@ -2,6 +2,7 @@ import type { ModeBarButton, PlotlyHTMLElement } from "plotly.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toast } from "../../../hooks/use-toast";
+import { downloadChartFigure } from "../../charts/figure-export";
 import { renderChartFigure } from "../../charts/figure-renderer";
 import { downloadBrandedPng, withBrandedPngExport } from "../../charts/png-export";
 import type { PreparePngLayout } from "../../charts/png-export";
@@ -235,12 +236,23 @@ describe("chart figures", () => {
     url: "https://openjii.org/charts/1",
   };
 
-  function encodePng() {
+  function encodePng(bytes: BlobPart = png) {
     vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((callback) => {
-      const blob = new Blob([png], { type: "image/png" });
+      const blob = new Blob([bytes], { type: "image/png" });
       callback(Object.assign(blob, { arrayBuffer: () => readBlob(blob) }));
     });
   }
+
+  it.each([
+    ["Field A/B?", "Field A_B_.svg"],
+    ["   ", "chart.svg"],
+  ])("downloads an SVG under a usable filename for %j", async (name, filename) => {
+    const blob = new Blob(["<svg/>"], { type: "image/svg+xml" });
+    await downloadChartFigure({ render: () => Promise.resolve(blob) }, name, { format: "svg" });
+
+    expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
+    expect(downloaded).toEqual({ name: filename, href: "blob:chart" });
+  });
 
   it.each([
     [150, 0x679fd252],
@@ -275,6 +287,39 @@ describe("chart figures", () => {
     },
   );
 
+  it("replaces the encoder's PNG density with the requested dpi", async () => {
+    encodePng();
+    const first = await renderChartFigure(graph, { format: "png", dpi: 150 });
+    const encoded = await readBlob(first);
+    encodePng(encoded);
+
+    const second = await renderChartFigure(graph, { format: "png", dpi: 600 });
+    const updated = await readBlob(second);
+    const chunkType = String.fromCharCode(...new Uint8Array(updated));
+    const density = chunkType.indexOf("pHYs");
+
+    expect(updated.byteLength).toBe(encoded.byteLength);
+    expect(density).toBe(chunkType.lastIndexOf("pHYs"));
+    expect(new DataView(updated).getUint32(density + 4)).toBe(23622);
+  });
+
+  it("rejects a PNG that has no image data or density chunk", async () => {
+    encodePng(png.slice(0, 33));
+    await expect(renderChartFigure(graph, { format: "png", dpi: 300 })).rejects.toThrow(
+      "Could not set the PNG resolution.",
+    );
+  });
+
+  it("uses a light caption on a dark PNG figure", async () => {
+    cornerPixel = [17, 24, 39, 255];
+    encodePng();
+
+    await renderChartFigure(graph, { format: "png", dpi: 300, caption });
+
+    expect(fillText).toHaveBeenCalledOnce();
+    expect(context.fillStyle).toBe("#ffffff");
+  });
+
   it.each([{ format: "svg" }, { format: "png", dpi: 300 }] as const)(
     "resolves font families before rendering $format",
     async (options) => {
@@ -286,7 +331,10 @@ describe("chart figures", () => {
         title: { font: { family: "var(--font-sans)" } },
         xaxis: { tickfont: { family: "var(--font-sans)" } },
         legend: { font: { family: "var(--figure-test-font)" } },
-        annotations: [{ text: "note", font: { family: "var(--missing-font)" } }],
+        annotations: [
+          { text: "note", font: { family: "var(--missing-font)" } },
+          { text: "label", font: { family: "var(--unused-font, var(--missing-font))" } },
+        ],
       };
       const live = Object.assign(document.createElement("div"), {
         data: [{ y: [1, 2] }],
@@ -304,7 +352,10 @@ describe("chart figures", () => {
           title: { font: { family: "Inter, system-ui, sans-serif" } },
           xaxis: { tickfont: { family: "Inter, system-ui, sans-serif" } },
           legend: { font: { family: "Arial, sans-serif" } },
-          annotations: [{ text: "note", font: { family: "sans-serif" } }],
+          annotations: [
+            { text: "note", font: { family: "sans-serif" } },
+            { text: "label", font: { family: "sans-serif" } },
+          ],
         });
         expect(JSON.stringify(snapshot.layout)).not.toContain("var(");
         expect(layout.font.family).toBe("var(--font-sans)");
@@ -342,10 +393,13 @@ describe("chart figures", () => {
     expect(svg.textContent).toContain("Legend");
   });
 
-  it("keeps every URL segment intact and fits the longest one on a narrow SVG", async () => {
+  it("wraps a long chart name and keeps every URL segment intact on a narrow SVG", async () => {
     toImage.mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="320"/>');
     const id = "012a3334-86a3-46fb-91a6-f7082d138ced";
-    const caption = { name: "Yield", url: `https://openjii.org/analysis/visualizations/${id}` };
+    const caption = {
+      name: `Yield ${"A".repeat(30)}`,
+      url: `https://openjii.org/analysis/visualizations/${id}`,
+    };
     const image = await renderChartFigure(graph, { format: "svg", caption });
     const svg = new DOMParser().parseFromString(
       new TextDecoder().decode(await readBlob(image)),
@@ -354,7 +408,9 @@ describe("chart figures", () => {
     const rows = [...svg.querySelectorAll("tspan")];
 
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Yield ·",
+      "Yield",
+      "A".repeat(20),
+      `${"A".repeat(10)} ·`,
       "https://openjii.org/",
       "analysis/",
       "visualizations/",
@@ -364,7 +420,125 @@ describe("chart figures", () => {
     expect(Number(rows.at(-1)?.getAttribute("font-size"))).toBeLessThan(12);
     expect(rows.at(-2)?.hasAttribute("font-size")).toBe(false);
   });
+
+  it.each([
+    ["malformed markup", "<svg", "Could not read the chart SVG."],
+    [
+      "missing dimensions",
+      '<svg xmlns="http://www.w3.org/2000/svg"/>',
+      "Could not add the chart caption to the SVG.",
+    ],
+  ])("rejects a captioned SVG with %s", async (_condition, markup, message) => {
+    toImage.mockResolvedValue(markup);
+    await expect(renderChartFigure(graph, { format: "svg", caption })).rejects.toThrow(message);
+  });
+
+  it.each([
+    { position: "above", x: 30, y: 4, width: 100, top: 0, height: 344, plotShift: 84 },
+    { position: "below", x: 30, y: 220, width: 100, top: 220, height: 340, plotShift: 0 },
+    { position: "right", x: 185, y: 170, width: 44, top: 170, height: 290, plotShift: 0 },
+    { position: "left", x: 0, y: 60, width: 20, top: 60, height: 260, plotShift: 0 },
+    { position: "inside", x: 45, y: 90, width: 100, top: 268, height: 388, plotShift: 0 },
+  ])("expands a scrolling legend $position the plot in an SVG", async (bounds) => {
+    toImage.mockResolvedValue(legendSnapshot(bounds));
+    const blob = await renderChartFigure(graphWithLegend(), { format: "svg" });
+    const svg = await readSvg(blob);
+
+    expect(svg.getAttribute("viewBox")).toBe(`0 0 240 ${bounds.height}`);
+    expect(svg.firstElementChild?.getAttribute("height")).toBe(String(bounds.height));
+    expect(svg.querySelector(".legend")?.getAttribute("transform")).toBe(
+      `translate(${bounds.x},${bounds.top})`,
+    );
+    expect(svg.querySelector(".legend .bg")?.getAttribute("height")).toBe("119");
+    const entries = svg.querySelector(".legend .scrollbox");
+    expect(entries?.hasAttribute("clip-path")).toBe(false);
+    expect(entries?.hasAttribute("transform")).toBe(false);
+    expect(entries?.textContent?.trim().split(/\s+/)).toEqual(["First", "Last"]);
+    expect(svg.querySelector(".legend .scrollbar")).toBeNull();
+    const plot = svg.querySelector("#plot");
+    expect(plot?.getAttribute("d")).toBe("M30 80 L180 180");
+    expect(plot?.parentElement?.getAttribute("transform")).toBe(
+      bounds.plotShift ? `translate(0,${bounds.plotShift})` : null,
+    );
+  });
+
+  it("keeps an uncapped SVG legend at its chart dimensions", async () => {
+    const markup = legendSnapshot({ x: 30, y: 4, width: 100, lastLabelY: 28 });
+    toImage.mockResolvedValue(markup);
+
+    const blob = await renderChartFigure(graphWithLegend(32), { format: "svg" });
+
+    expect(new TextDecoder().decode(await readBlob(blob))).toBe(markup);
+  });
+
+  it("rasterizes the expanded SVG legend for PNG", async () => {
+    toImage.mockResolvedValue(legendSnapshot({ x: 30, y: 4, width: 100 }));
+    encodePng();
+
+    const png = await renderChartFigure(graphWithLegend(), { format: "png", dpi: 300 });
+    const snapshot = vi.mocked(URL.createObjectURL).mock.lastCall?.[0];
+    if (!(snapshot instanceof Blob)) throw new Error("Missing SVG snapshot.");
+    const svg = await readSvg(snapshot);
+
+    expect(png.type).toBe("image/png");
+    expect(svg.getAttribute("height")).toBe("344");
+    expect(svg.querySelector(".legend .scrollbox")?.hasAttribute("clip-path")).toBe(false);
+    expect(requestedSrcs).toContain("blob:chart");
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:chart");
+  });
+
+  it("rejects an incomplete snapshot of a scrolling legend", async () => {
+    toImage.mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="260"/>');
+    await expect(renderChartFigure(graphWithLegend(), { format: "svg" })).rejects.toThrow(
+      "Could not expand the chart legend.",
+    );
+  });
 });
+
+function graphWithLegend(height = 120): PlotlyHTMLElement {
+  return Object.assign(document.createElement("div"), {
+    _fullLayout: {
+      _size: { l: 30, t: 80, w: 150, h: 100 },
+      showlegend: true,
+      legend: { _height: height, _effHeight: 32 },
+    },
+  }) as unknown as PlotlyHTMLElement;
+}
+
+function legendSnapshot({
+  x,
+  y,
+  width,
+  lastLabelY = 110,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  lastLabelY?: number;
+}): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="260" viewBox="0 0 240 260">
+    <rect width="240" height="260"/>
+    <defs><clipPath id="legend-clip"><rect width="${width}" height="31"/></clipPath></defs>
+    <path id="plot" d="M30 80 L180 180"/>
+    <g class="infolayer">
+      <g class="legend" transform="translate(${x},${y})">
+        <rect class="bg" y="0.5" width="${width}" height="31"/>
+        <g class="scrollbox" clip-path="url(#legend-clip)" transform="translate(0,0)">
+          <text y="20">First</text>
+          <text y="${lastLabelY}">Last</text>
+        </g>
+        <rect class="scrollbar" height="0"/>
+      </g>
+    </g>
+  </svg>`;
+}
+
+async function readSvg(blob: Blob): Promise<Element> {
+  return new DOMParser().parseFromString(
+    new TextDecoder().decode(await readBlob(blob)),
+    "image/svg+xml",
+  ).documentElement;
+}
 
 function readBlob(blob: Blob): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {

@@ -5,15 +5,17 @@ import * as React from "react";
 import type { PlotParams } from "react-plotly.js";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 
+import type { ChartFigureSource } from "../../charts/figure-export";
 import { ChartFigureRegistration } from "../../charts/figure-export-context";
 import { PlotlyChart, WebGLContextManager } from "../../charts/plotly-chart";
 
 // Mock the Plotly runtime with configurable behavior
 let mockPlotComponent: any;
+const { toImage } = vi.hoisted(() => ({ toImage: vi.fn() }));
 
 vi.mock("../../charts/plotly-runtime", () => ({
   Plot: (props: any) => mockPlotComponent(props),
-  Plotly: { Plots: { resize: vi.fn() } },
+  Plotly: { Plots: { resize: vi.fn() }, toImage },
   registerTraceTypes: vi.fn(() => Promise.resolve()),
 }));
 
@@ -141,12 +143,13 @@ describe("PlotlyChart", () => {
   });
 
   describe("Basic Rendering", () => {
-    it("registers for figure export only while the Plotly graph is drawn", () => {
+    it("exports the live graph through its registration until Plotly purges it", async () => {
       const unregister = vi.fn();
-      const register = vi.fn(() => unregister);
+      const register = vi.fn<(source: ChartFigureSource) => () => void>(() => unregister);
+      const graph = Object.assign(document.createElement("div"), { on: vi.fn() });
+      toImage.mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg"/>');
       mockPlotComponent.mockImplementation(({ onInitialized, onPurge }: PlotParams) => {
         React.useEffect(() => {
-          const graph = Object.assign(document.createElement("div"), { on: vi.fn() });
           const figure = { data: [], layout: {}, frames: [] };
           onInitialized?.(figure, graph);
           return () => onPurge?.(figure, graph);
@@ -162,6 +165,11 @@ describe("PlotlyChart", () => {
 
       expect(register).toHaveBeenCalledWith({ render: expect.any(Function) });
       expect(unregister).not.toHaveBeenCalled();
+      const source = register.mock.lastCall?.[0];
+      await expect(source?.render({ format: "svg" })).resolves.toMatchObject({
+        type: "image/svg+xml",
+      });
+      expect(toImage).toHaveBeenCalledWith(graph, expect.objectContaining({ format: "svg" }));
       unmount();
       expect(unregister).toHaveBeenCalledOnce();
     });
