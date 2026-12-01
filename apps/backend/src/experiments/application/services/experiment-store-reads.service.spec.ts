@@ -1,7 +1,13 @@
 import { WellKnownColumnTypes } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
-import { AppError, assertSuccess, failure, success } from "../../../common/utils/fp-utils";
+import {
+  AppError,
+  assertFailure,
+  assertSuccess,
+  failure,
+  success,
+} from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
 import { PAGE_BYTE_LIMIT } from "../../core/models/experiment-data.model";
 import type {
@@ -471,6 +477,40 @@ describe("ExperimentStoreReadsService", () => {
       byId.map(({ thing }) => [thing]),
       undefined,
     ]);
+  });
+
+  // The store reads one order of ids, the registry's here, so a sort by name would not sort.
+  it("refuses a sort by a contributor's name beside the least, greatest or running sum of a whole device", async () => {
+    const owner = await testApp.createTestUser({ name: "Ada Lovelace" });
+    await testApp.createIotDevice({ createdBy: owner, thingName: "thing-c" });
+    vi.spyOn(store, "getExperimentIds").mockResolvedValue(success(["thing-c", owner]));
+    const byName: ExperimentQueryParams["ordering"] = { column: "contributor.name" };
+
+    const extreme = await reads.buildQuery({
+      ...page,
+      aggregation: {
+        groupBy: [{ column: "contributor" }],
+        functions: [{ column: "device", function: "max" }],
+      },
+      ordering: byName,
+    });
+    const runningSum = await reads.buildQuery({
+      ...page,
+      aggregation: {
+        groupBy: [{ column: "device" }, { column: "contributor" }],
+        functions: [{ column: "*", function: "cumsum" }],
+      },
+      ordering: byName,
+    });
+
+    for (const read of [extreme, runningSum]) {
+      assertFailure(read);
+      expect(read.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        message:
+          "The store cannot sort by a contributor's name beside the least, greatest or running sum of a device",
+      });
+    }
   });
 
   it("looks the devices up only for an aggregation that names one or keeps every row", async () => {

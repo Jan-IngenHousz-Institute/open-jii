@@ -7,7 +7,7 @@ import type { ExperimentDataFlagged } from "@repo/api/domains/experiment/data/ex
 import { hasAggregationContent } from "../../../common/modules/databricks/services/query-builder/expressions/aggregation";
 import { FlattenedFields } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
-import { success } from "../../../common/utils/fp-utils";
+import { AppError, failure, success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import { UserRepository } from "../../../users/core/repositories/user.repository";
 import type {
@@ -121,6 +121,15 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
       (this.sortsWholeDevice(params, idColumns) ||
         this.sumsByDevice(params, idColumns) ||
         this.picksExtremeDevice(params, idColumns));
+    // A read hands the store one order of ids, and a sort by name needs the contributors' order.
+    if (sortsByRegistry && this.sortsByContributorName(params, idColumns)) {
+      return failure(
+        AppError.badRequest(
+          "The store cannot sort by a contributor's name beside the least, greatest or running sum of a device",
+          "INVALID_QUERY_INPUT",
+        ),
+      );
+    }
     const orderResult = sortsByRegistry
       ? success(this.registryOrder(devices))
       : await this.contributorOrder(params, idColumns);
@@ -210,12 +219,7 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     params: ExperimentQueryParams,
     idColumns: IdColumns,
   ): Promise<Result<string[][] | undefined>> {
-    if (params.ordering === undefined || params.ordering.mode !== undefined) {
-      return success(undefined);
-    }
-    const [column, field] = this.structPath(params.ordering.column);
-    const isContributorName = idColumns.get(column) === "contributor" && field === "name";
-    if (!isContributorName) {
+    if (!this.sortsByContributorName(params, idColumns)) {
       return success(undefined);
     }
 
@@ -233,6 +237,17 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
         ({ id }) => id,
       ),
     );
+  }
+
+  private sortsByContributorName(
+    { ordering }: ExperimentQueryParams,
+    idColumns: IdColumns,
+  ): boolean {
+    if (ordering === undefined || ordering.mode !== undefined) {
+      return false;
+    }
+    const [column, field] = this.structPath(ordering.column);
+    return idColumns.get(column) === "contributor" && field === "name";
   }
 
   /**
