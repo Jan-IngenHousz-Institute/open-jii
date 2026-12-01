@@ -87,7 +87,9 @@ fields @timestamp, operation, deviceId
   capture time. Measured locally with 11 columns, it took 1.6 to 2.1 times as long sorted
   ascending, the only direction the web sends, and 2.2 to 3.0 times sorted descending, which only
   the API sends. A device holding 5 % of the rows took 1.1 to 1.2 times as long in either
-  direction once the parts were merged. With 2 columns none of these reads was slower beyond
+  direction once the parts were merged. So did one macro's whole time range sorted by another
+  column, and a descending series filtered again by the macro or upload table it already reads:
+  1.25 to 1.4 times with wide columns. With 2 columns none of these reads was slower beyond
   measurement noise. An unsorted series is one statement.
 - **The count of a series cut at its ceiling.** Only a series that passes the ceiling is counted,
   in a second statement after its rows, which is a pass over the experiment: 0.46 to 0.83 s in the
