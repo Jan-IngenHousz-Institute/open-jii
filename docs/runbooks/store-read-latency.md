@@ -58,17 +58,17 @@ fields @timestamp, operation, deviceId
 | limit 20
 ```
 
-A device page gives the store 5 seconds for its readiness check and 5 for the page's reads, so a
-store that hangs costs a request at most 10 seconds. A store read that fails or takes longer reads
-that request again from the warehouse, whole, and the backend task then reads device pages from the
-warehouse until 10 seconds after the store's read ends; a page too large for one read falls back
-without that pause. The warehouse runs the device's experiments first and the page's reads after
-them, and the request ends in a 504 when they need more than the rest of the 60 seconds CloudFront
-and the load balancer give it, as when a stopped warehouse must start first. A Postgres failure
-does not send a request to the warehouse: it is returned as it is, except on Overview, which answers
-200 with `pipelineUnavailable: true` and marks the last activity unavailable. Each request picks
-its source on its own, so while the store fails, a page whose tabs or cards make several requests
-can show the store's answer beside the warehouse's. Each request read again logs once:
+A device page gives the store 5 seconds in all, its readiness check included. A store read that
+fails, or is still running then, is stopped on the store, and the whole request is read again from
+the warehouse. Nothing carries over from one request to the next, so while the store is down or
+hangs, every device page request waits up to 5 seconds before the warehouse answers. The warehouse
+runs the device's experiments first and the page's reads after them, and the request ends in a 504
+when they need more than the rest of the 60 seconds CloudFront and the load balancer give it, as
+when a stopped warehouse must start first. A Postgres failure does not send a request to the
+warehouse: it is returned as soon as it arrives, except on Overview, which answers 200 with
+`pipelineUnavailable: true` and marks the last activity unavailable. Each request picks its source
+on its own, so while the store fails, a page whose tabs or cards make several requests can show the
+store's answer beside the warehouse's. Each request read again logs once:
 
 ```text
 fields @timestamp, msg, errorCode
