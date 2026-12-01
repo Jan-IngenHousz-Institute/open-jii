@@ -719,12 +719,19 @@ function buildSeries({
   const traceType = effectiveSeriesTraceType(source.traceType, seriesOrdinal, defaultTraceType);
   const orientation = traceType === "bar" ? (horizontalBars ? "h" : "v") : undefined;
   const isScatter = traceType === "scatter";
+  const seriesMode =
+    traceType === "area"
+      ? toAreaMode(chartConfig.mode)
+      : resolveSeriesMode(traceType, chartConfig.mode);
   const markerStyle = chartConfig.marker;
-  const marker = isScatter
+  let marker = isScatter
     ? buildMarker({ chartConfig, fallbackColor, markerSymbol, continuousColorValues, sizeContext })
     : continuousColorValues && markerStyle
       ? { ...markerStyle, colorscale: undefined, showscale: false, colorbar: undefined }
       : markerStyle;
+  if (!isScatter && markerSymbol !== undefined && seriesMode === "lines+markers") {
+    marker = { ...marker, symbol: markerSymbol };
+  }
 
   if (traceType === "area") {
     const stackMode = chartConfig.stackMode ?? "none";
@@ -744,7 +751,7 @@ function buildSeries({
       fillcolor: withAlpha(fallbackColor, fillOpacity),
       line: chartConfig.line,
       marker,
-      mode: toAreaMode(chartConfig.mode),
+      mode: seriesMode,
       connectgaps: chartConfig.connectgaps,
       stackgroup,
       groupnorm: stackgroup ? groupnorm : undefined,
@@ -756,8 +763,6 @@ function buildSeries({
       error_y: errorY,
     };
   }
-
-  const seriesMode = resolveSeriesMode(traceType, chartConfig.mode);
 
   return {
     traceType,

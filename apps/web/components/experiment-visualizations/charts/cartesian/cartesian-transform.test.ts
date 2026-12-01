@@ -287,6 +287,43 @@ describe("transformCartesianData", () => {
     ]);
   });
 
+  it.each([
+    { traceType: "line", groupShapes: true, symbols: ["circle", "square"] },
+    { traceType: "line", groupShapes: false, symbols: ["star", "star"] },
+    { traceType: "area", groupShapes: true, symbols: ["circle", "square"] },
+    { traceType: "area", groupShapes: false, symbols: ["star", "star"] },
+  ] as const)(
+    "uses the expected shapes for a secondary $traceType with group shapes $groupShapes",
+    ({ traceType, groupShapes, symbols }) => {
+      const rows = [
+        { a: 1, b: 10, g: 10 },
+        { a: 2, b: 20, g: 20 },
+      ];
+      const sources: ExperimentDataSourceConfig[] = [
+        ds("y", "a"),
+        { ...ds("y", "b"), traceType, axis: "secondary" },
+        ds("color", "g"),
+      ];
+      const marker = { symbol: "star", size: 8, opacity: 0.6, line: { width: 2 } };
+      const { chartSeries } = transformCartesianData(
+        rows,
+        sources,
+        { colorMode: "categorical", mode: "lines+markers", marker },
+        { ...baseOptions, markerShapePerGroup: groupShapes },
+      );
+
+      expect(chartSeries.slice(0, 2).map((series) => series.marker?.symbol)).toEqual(symbols);
+      expect(chartSeries.slice(2)).toMatchObject(
+        symbols.map((symbol) => ({
+          traceType,
+          axis: "secondary",
+          mode: "lines+markers",
+          marker: { ...marker, symbol },
+        })),
+      );
+    },
+  );
+
   it("repeats the marker shape sequence after ten groups", () => {
     const rows = Array.from({ length: 11 }, (_, i) => ({
       v: i,
