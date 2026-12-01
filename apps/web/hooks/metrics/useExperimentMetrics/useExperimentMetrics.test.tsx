@@ -25,15 +25,17 @@ const scoped = {
   computedAt: "2026-08-30T12:48:55.000Z",
 };
 
-/** Figures the store counted at `computedAt`. */
+/** The experiment's live count, which began reading the store at `computedAt`. */
 function counted(measurements30d: number, computedAt: string | null) {
   return {
     ...scoped,
     scoped: { ...scoped.scoped, measurements30d },
     computedAt,
-    source: "store",
+    live: true,
   };
 }
+
+const hourly = { ...scoped, live: false };
 
 describe("useExperimentMetrics", () => {
   it("scopes the request to the experiment it was given", async () => {
@@ -84,7 +86,7 @@ describe("useExperimentMetrics", () => {
       await act(() => vi.advanceTimersByTimeAsync(ms));
     }
 
-    it("asks once a minute while the store answers, never listing the tables or opening their stream", async () => {
+    it("asks once a minute while the experiment is counted live, never listing the tables or opening their stream", async () => {
       const metrics = server.mount(contract.metrics.getScopedMetrics, {
         body: counted(4_520, "2026-08-30T12:49:00.000Z"),
       });
@@ -128,10 +130,8 @@ describe("useExperimentMetrics", () => {
       await waitFor(() => expect(metrics.callCount).toBe(2));
     });
 
-    it("leaves warehouse figures as loaded", async () => {
-      const metrics = server.mount(contract.metrics.getScopedMetrics, {
-        body: { ...scoped, source: "warehouse" },
-      });
+    it("leaves hourly figures as loaded, whichever source answered them", async () => {
+      const metrics = server.mount(contract.metrics.getScopedMetrics, { body: hourly });
 
       const { result } = openOverview();
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -140,24 +140,21 @@ describe("useExperimentMetrics", () => {
       expect(metrics.callCount).toBe(1);
     });
 
-    it("stops asking once the warehouse answers instead of the store", async () => {
+    it("stops asking once a reply says the figures are the hourly ones", async () => {
       let asked = 0;
       const metrics = server.mount(contract.metrics.getScopedMetrics, {
-        body: () =>
-          asked++ === 0
-            ? counted(4_520, "2026-08-30T12:49:00.000Z")
-            : { ...scoped, source: "warehouse" },
+        body: () => (asked++ === 0 ? counted(4_520, "2026-08-30T12:49:00.000Z") : hourly),
       });
 
       const { result } = openOverview();
-      await waitFor(() => expect(result.current.data?.source).toBe("store"));
+      await waitFor(() => expect(result.current.data?.live).toBe(true));
       await wait(FIVE_MINUTES);
 
       expect(metrics.callCount).toBe(2);
-      expect(result.current.data?.source).toBe("warehouse");
+      expect(result.current.data?.live).toBe(false);
     });
 
-    it("keeps asking a minute after each failure while the metrics path fails, each retried three times", async () => {
+    it("asks once a minute while the endpoint fails, retrying nothing, and keeps the figures shown", async () => {
       server.mount(contract.metrics.getScopedMetrics, {
         body: counted(4_520, "2026-08-30T12:49:00.000Z"),
       });
@@ -165,29 +162,35 @@ describe("useExperimentMetrics", () => {
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
       const failing = server.mount(contract.metrics.getScopedMetrics, { status: 503 });
-      await wait(FIVE_MINUTES);
+      await wait(FIVE_MINUTES + 30_000);
 
-      // Asked at about 1:00, 2:07, 3:14 and 4:21, the retries taking 7 s each time.
-      expect(failing.callCount).toBe(4 * 4);
+      expect(failing.callCount).toBe(5);
       expect(result.current.data?.scoped?.measurements30d).toBe(4_520);
     });
 
-    it("asks nothing more after a first load that failed, its source unknown", async () => {
+    it("asks once a minute after a first request that failed, and shows the figures once one answers", async () => {
       const failing = server.mount(contract.metrics.getScopedMetrics, { status: 503 });
-
       const { result } = openOverview();
-      await wait(FIVE_MINUTES);
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      await wait(FIVE_MINUTES + 30_000);
+      expect(failing.callCount).toBe(1 + 5);
 
-      expect(failing.callCount).toBe(4);
-      expect(result.current.isError).toBe(true);
+      server.mount(contract.metrics.getScopedMetrics, {
+        body: counted(4_520, "2026-08-30T12:49:00.000Z"),
+      });
+      await wait(60_000);
+
+      await waitFor(() => expect(result.current.data?.scoped?.measurements30d).toBe(4_520));
     });
 
-    it("keeps the later count when replies from different tasks alternate, and shows a later lower one", async () => {
+    it("keeps the count that read the store later when another task's earlier one answers after it, and shows a later lower one", async () => {
       const replies = [
-        counted(10, "2026-08-30T12:00:00.000Z"),
-        counted(11, "2026-08-30T12:01:00.000Z"),
-        counted(10, "2026-08-30T12:00:00.000Z"),
+        // Task A read at 12:00:01, task B at 12:00:02 after a measurement arrived.
+        counted(10, "2026-08-30T12:00:01.000Z"),
+        counted(11, "2026-08-30T12:00:02.000Z"),
+        counted(10, "2026-08-30T12:00:01.000Z"),
         { ...counted(0, null), scoped: null },
+        // Read after a delete.
         counted(9, "2026-08-30T12:03:00.000Z"),
       ];
       server.mount(contract.metrics.getScopedMetrics, { body: () => replies.shift() });
@@ -203,6 +206,30 @@ describe("useExperimentMetrics", () => {
       }
 
       expect(afterEachPoll).toEqual([11, 11, 11, 9]);
+    });
+
+    it("keeps a live count and asks on when an older backend answers without saying whether its figures are live", async () => {
+      const replies = [
+        counted(11, "2026-08-30T12:00:02.000Z"),
+        scoped,
+        counted(12, "2026-08-30T12:02:05.000Z"),
+      ];
+      const metrics = server.mount(contract.metrics.getScopedMetrics, {
+        body: () => replies.shift(),
+      });
+      const { result } = openOverview();
+      const shown = () => result.current.data?.scoped?.measurements30d;
+      await waitFor(() => expect(shown()).toBe(11));
+
+      const afterEachPoll: (number | undefined)[] = [];
+      for (let poll = 0; poll < 2; poll++) {
+        await wait(60_000);
+        await waitFor(() => expect(result.current.isFetching).toBe(false));
+        afterEachPoll.push(shown());
+      }
+
+      expect(afterEachPoll).toEqual([11, 12]);
+      expect(metrics.callCount).toBe(3);
     });
   });
 });

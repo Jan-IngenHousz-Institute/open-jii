@@ -4,40 +4,44 @@ import { orpc } from "@/lib/orpc";
 import { replaceEqualDeep, useQuery } from "@tanstack/react-query";
 
 import { zScopedMetricsResponse } from "@repo/api/domains/metrics/metrics.schema";
+import type { ScopedMetricsResponse } from "@repo/api/domains/metrics/metrics.schema";
 
-const STORE_REFRESH_MS = 60_000;
+const REFRESH_MS = 60_000;
+
+function liveCountReadAt(reply: ScopedMetricsResponse): number | null {
+  return reply.live === true && reply.computedAt !== null ? Date.parse(reply.computedAt) : null;
+}
 
 /**
- * Each backend task holds its own count, so a reply can be older than the figures shown. A later
- * count stands even when it is lower, as after a delete.
+ * Each backend task holds its own count, so a reply can be older than the figures shown. A count
+ * that read the store later stands even when it is lower, as after a delete, and a reply that does
+ * not say whether it is live, from an older backend, never replaces a live count.
  */
 function keepLaterCount(shown: unknown, reply: unknown): unknown {
   const held = zScopedMetricsResponse.safeParse(shown);
   const next = zScopedMetricsResponse.safeParse(reply);
-  const isOlderStoreCount =
-    held.success &&
-    next.success &&
-    held.data.source === "store" &&
-    next.data.source === "store" &&
-    held.data.computedAt !== null &&
-    (next.data.computedAt === null ||
-      Date.parse(next.data.computedAt) < Date.parse(held.data.computedAt));
-  return isOlderStoreCount ? shown : replaceEqualDeep(shown, reply);
+  const shownAt = held.success ? liveCountReadAt(held.data) : null;
+  const replyAt = next.success ? liveCountReadAt(next.data) : null;
+  const isNoLongerLive = next.success && next.data.live === false;
+  const isOlderThanShown =
+    shownAt !== null && !isNoLongerLive && (replyAt === null || replyAt < shownAt);
+  return isOlderThanShown ? shown : replaceEqualDeep(shown, reply);
 }
 
 /**
- * One experiment's own measurement activity, gated by its read check. Figures the store answered
- * are asked for again every minute while the tab is visible; warehouse figures change hourly and
- * asking again would wake the warehouse, so those stay as loaded.
+ * One experiment's own measurement activity, gated by its read check. Asked for again every minute
+ * while the tab is visible until a reply says the figures are the hourly ones, which asking again
+ * would not move; a failed request waits for the next minute rather than retrying at once.
  */
 export function useExperimentMetrics(experimentId: string) {
   return useQuery(
     orpc.metrics.getScopedMetrics.queryOptions({
       input: { scope: "experiment", experimentId },
       refetchInterval: (query) => {
-        const isStoreAnswer = query.state.data?.source === "store";
-        return isStoreAnswer ? STORE_REFRESH_MS : false;
+        const isHourly = query.state.data?.live === false;
+        return isHourly ? false : REFRESH_MS;
       },
+      retry: false,
       structuralSharing: keepLaterCount,
     }),
   );
