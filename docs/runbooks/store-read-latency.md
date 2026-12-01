@@ -66,8 +66,9 @@ fields @timestamp, operation, deviceId
   experiment.
 - **Overviews open on a large experiment that is receiving measurements.** Each visible overview
   asks once a minute. Each task counts the experiment's last 60 days at most twice a minute, failed
-  counts included, a read of `experiment_measurements` grouped by date; measured locally, one took
-  about a second for 42 million rows. A request between counts reads the experiment's change mark,
+  counts included, while it still holds the experiment among the thousand it keeps, a read of
+  `experiment_measurements` grouped by date; measured locally, one took about a second for 42
+  million rows. A request between counts reads the experiment's change mark,
   or nothing within half a minute of a count.
 - **A device page for a device with many rows in its window.** Its measurement reads
   (`device_measurements`, `device_newest_measurements`, `device_last_activity` and
