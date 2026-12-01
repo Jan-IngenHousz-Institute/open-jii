@@ -15,7 +15,7 @@ import {
 import { TestHarness } from "../../../../test/test-harness";
 import { ANALYTICS_PORT } from "../../../core/ports/analytics.port";
 import type { AnalyticsPort } from "../../../core/ports/analytics.port";
-import { CACHE_PORT } from "../../../core/ports/cache.port";
+import { CACHE_PORT, EXPERIMENT_ACTIVITY_CACHE_PORT } from "../../../core/ports/cache.port";
 import type { CachePort } from "../../../core/ports/cache.port";
 import { METRICS_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
@@ -318,6 +318,13 @@ describe("GetScopedMetricsUseCase", () => {
     let userFlag: MockInstance<AnalyticsPort["isFeatureFlagEnabled"]>;
     let markRead: MockInstance<ServingStorePort["getExperimentChangeMark"]>;
     let count: MockInstance<ServingStorePort["getExperimentActivity"]>;
+    const moved = { ...mark, revision: "4:2026-12-01 09:06:00|0|0:0" };
+
+    /** Moves the clock on from the first count, which only the age of held figures reads. */
+    function after(ms: number) {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + ms);
+    }
 
     /** The store's count of the experiment: `yesterday` a day ago, 5 in the window before. */
     function countOf(experimentId: string, yesterday = 12) {
@@ -342,8 +349,12 @@ describe("GetScopedMetricsUseCase", () => {
       count = vi.spyOn(store, "getExperimentActivity").mockResolvedValue(countOf(orgExperimentId));
       vi.spyOn(store, "getActivityWindows").mockResolvedValue(success(windows));
       await testApp.module
-        .get<CachePort>(CACHE_PORT)
+        .get<CachePort>(EXPERIMENT_ACTIVITY_CACHE_PORT)
         .invalidate(experimentActivityCacheKey(orgExperimentId));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
     it("counts the experiment from its rows in the store, without a warehouse round trip", async () => {
@@ -373,6 +384,8 @@ describe("GetScopedMetricsUseCase", () => {
 
     it("reads no new figures while no row has arrived since they were counted", async () => {
       await useCase.execute("experiment", user, undefined, orgExperimentId);
+      after(45_000);
+
       const reloaded = await useCase.execute("experiment", user, undefined, orgExperimentId);
 
       assertSuccess(reloaded);
@@ -381,10 +394,23 @@ describe("GetScopedMetricsUseCase", () => {
       expect(markRead).toHaveBeenLastCalledWith(orgExperimentId, mark.since);
     });
 
-    it("counts again once a row has arrived, and serves the new figures", async () => {
+    it("serves the held figures for half a minute after a count, though a row arrived", async () => {
       await useCase.execute("experiment", user, undefined, orgExperimentId);
-      markRead.mockResolvedValue(success({ ...mark, revision: "4:2026-12-01 09:06:00|0|0:0" }));
+      markRead.mockResolvedValue(success(moved));
+      after(29_000);
+
+      const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(result);
+      expect(result.value.scoped?.measurements30d).toBe(12);
+      expect(count).toHaveBeenCalledTimes(1);
+    });
+
+    it("counts again once a row has arrived and half a minute has passed", async () => {
+      await useCase.execute("experiment", user, undefined, orgExperimentId);
+      markRead.mockResolvedValue(success(moved));
       count.mockResolvedValue(countOf(orgExperimentId, 13));
+      after(30_000);
 
       const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
 
@@ -392,11 +418,83 @@ describe("GetScopedMetricsUseCase", () => {
       expect(result.value.scoped?.measurements30d).toBe(13);
     });
 
+    it("counts again a minute after the last count though the mark held still, as a delete moves none", async () => {
+      await useCase.execute("experiment", user, undefined, orgExperimentId);
+      count.mockResolvedValue(countOf(orgExperimentId, 11));
+      after(60_000);
+
+      const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(result);
+      expect(result.value.scoped?.measurements30d).toBe(11);
+    });
+
+    it("gives a request that joins a count under way its figures, without counting again", async () => {
+      await useCase.execute("experiment", user, undefined, orgExperimentId);
+      markRead.mockResolvedValue(success(moved));
+      let finish: () => void = () => undefined;
+      count.mockReturnValue(
+        new Promise((resolve) => {
+          finish = () => resolve(countOf(orgExperimentId, 13));
+        }),
+      );
+      const recounts = vi.spyOn(
+        testApp.module.get<CachePort>(EXPERIMENT_ACTIVITY_CACHE_PORT),
+        "refresh",
+      );
+      after(30_000);
+
+      const counting = useCase.execute("experiment", user, undefined, orgExperimentId);
+      const joining = useCase.execute("experiment", user, undefined, orgExperimentId);
+      await vi.waitFor(() => expect(recounts).toHaveBeenCalledTimes(2));
+      finish();
+      const [first, joined] = await Promise.all([counting, joining]);
+
+      assertSuccess(first);
+      assertSuccess(joined);
+      expect(joined.value).toEqual(first.value);
+      expect(joined.value.scoped?.measurements30d).toBe(13);
+      expect(count).toHaveBeenCalledTimes(2);
+    });
+
     it("serves the last figures while the store cannot say what arrived since", async () => {
       await useCase.execute("experiment", user, undefined, orgExperimentId);
       markRead.mockResolvedValue(failure(AppError.internal("store down")));
+      after(30_000);
 
       const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(result);
+      expect(result.value.scoped?.measurements30d).toBe(12);
+    });
+
+    it("serves the last figures when the count after an arrival fails", async () => {
+      await useCase.execute("experiment", user, undefined, orgExperimentId);
+      markRead.mockResolvedValue(success(moved));
+      count.mockResolvedValue(failure(AppError.internal("store down")));
+      after(30_000);
+
+      const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+      assertSuccess(result);
+      expect(result.value.scoped?.measurements30d).toBe(12);
+      expect(count).toHaveBeenCalledTimes(2);
+    });
+
+    it("waits for a first count that outlasts the platform figures' four-second wait", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+      let finish: () => void = () => undefined;
+      count.mockReturnValue(
+        new Promise((resolve) => {
+          finish = () => resolve(countOf(orgExperimentId));
+        }),
+      );
+
+      const answer = useCase.execute("experiment", user, undefined, orgExperimentId);
+      await vi.waitFor(() => expect(count).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(5_000);
+      finish();
+      const result = await answer;
 
       assertSuccess(result);
       expect(result.value.scoped?.measurements30d).toBe(12);

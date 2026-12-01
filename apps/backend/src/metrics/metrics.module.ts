@@ -17,7 +17,7 @@ import { GetPublicMetricsUseCase } from "./application/use-cases/get-public-metr
 import { GetResourceMetricsUseCase } from "./application/use-cases/get-resource-metrics/get-resource-metrics";
 import { GetScopedMetricsUseCase } from "./application/use-cases/get-scoped-metrics/get-scoped-metrics";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
-import { CACHE_PORT } from "./core/ports/cache.port";
+import { CACHE_PORT, EXPERIMENT_ACTIVITY_CACHE_PORT } from "./core/ports/cache.port";
 import { METRICS_DATABRICKS_PORT } from "./core/ports/databricks.port";
 import { METRICS_SERVING_STORE_PORT } from "./core/ports/serving-store.port";
 import { MetricsRepository } from "./core/repositories/metrics.repository";
@@ -66,6 +66,14 @@ import { ScopedMetricsController } from "./presentation/scoped-metrics.controlle
           incompleteTtlMs: 5 * 60 * 1000,
           waitMs: 4000,
         }),
+      inject: [CACHE_MANAGER],
+    },
+    {
+      provide: EXPERIMENT_ACTIVITY_CACHE_PORT,
+      // The store counts a large experiment in seconds, so a first open waits for the count rather
+      // than answering empty after the platform figures' wait. The hour only bounds what is held.
+      useFactory: (cache: Cache) =>
+        new CacheAdapter(cache, { prefix: "metrics-experiment:", ttlMs: 60 * 60 * 1000 }),
       inject: [CACHE_MANAGER],
     },
   ],

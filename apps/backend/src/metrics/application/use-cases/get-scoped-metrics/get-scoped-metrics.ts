@@ -11,7 +11,11 @@ import { AuthorizationService } from "../../../../authorization/authorization.se
 import { AppError, failure, success } from "../../../../common/utils/fp-utils";
 import type { Result } from "../../../../common/utils/fp-utils";
 import type { MetricsDataSource } from "../../../core/models/metrics-data.model";
-import { CACHE_PORT, CachePort } from "../../../core/ports/cache.port";
+import {
+  CACHE_PORT,
+  CachePort,
+  EXPERIMENT_ACTIVITY_CACHE_PORT,
+} from "../../../core/ports/cache.port";
 import type {
   ActivityWindowsRow,
   ContributorPairRow,
@@ -32,6 +36,14 @@ const WINDOW_DAYS = 30;
 // Two windows in one read: every figure is stated against the previous one.
 const LOADED_DAYS = WINDOW_DAYS * 2;
 
+// A count of a 42M-row experiment takes 0.9 to 3.0 s of a store's 2 threads, so one task counts one
+// experiment at most twice a minute, however many overviews ask.
+const RECOUNT_FLOOR_MS = 30_000;
+
+// A delete moves no change mark, so figures this old are counted again when asked, as the tables'
+// change stream reads its listing in full every minute.
+const RECOUNT_DUE_MS = 60_000;
+
 /**
  * One shared key per source: the inputs are scope-independent, so per-caller
  * keys would multiply identical platform-wide reads and accumulate without
@@ -39,7 +51,7 @@ const LOADED_DAYS = WINDOW_DAYS * 2;
  */
 export const scopedInputsCacheKey = (source: MetricsDataSource) => `scoped-inputs:${source}`;
 
-/** By experiment alone: the store's change mark, not the key, says when the figures have lapsed. */
+/** By experiment alone: the figures' age and the store's change mark say when they have lapsed. */
 export const experimentActivityCacheKey = (experimentId: string) =>
   `experiment-activity:${experimentId}`;
 
@@ -55,7 +67,7 @@ interface ExperimentActivity extends ExperimentActivityRow {
   /** Read before the figures, so a row that arrives while they are counted moves it. */
   mark: ChangeMarkRow;
   windows: ActivityWindowsRow | null;
-  computedAt: string;
+  countedAt: number;
 }
 
 /**
@@ -74,6 +86,8 @@ export class GetScopedMetricsUseCase {
     private readonly dataSource: MetricsDataSourceService,
     @Inject(CACHE_PORT)
     private readonly cachePort: CachePort,
+    @Inject(EXPERIMENT_ACTIVITY_CACHE_PORT)
+    private readonly activityCache: CachePort,
     private readonly metricsRepository: MetricsRepository,
     private readonly authz: AuthorizationService,
     @Inject(METRICS_SERVING_STORE_PORT) private readonly store: ServingStorePort,
@@ -203,56 +217,59 @@ export class GetScopedMetricsUseCase {
       return { scope: "experiment", scoped: null, baseline: null, computedAt: null };
     }
 
-    const { daily, contributors, devices, windows, computedAt } = activity;
+    const { daily, contributors, devices, windows, countedAt } = activity;
     return {
       scope: "experiment",
       scoped: this.activityOf(daily, new Set([experimentId]), contributors, devices),
       baseline: windows === null ? null : this.baselineOf(windows),
-      computedAt,
+      computedAt: new Date(countedAt).toISOString(),
     };
   }
 
   /**
-   * The held figures while no row has arrived since they were counted, which the store's change
-   * mark tells without counting; otherwise counted again. A delete moves no mark, so held figures
-   * past the cache's hour are counted again behind the reply.
+   * The held figures for half a minute after they were counted, whatever arrived since; then until
+   * the store's change mark moves, which it tells without counting, for at most a minute; otherwise
+   * counted again. A request that joins a count already running takes its figures.
    */
   private async currentExperimentActivity(
     experimentId: string,
   ): Promise<ExperimentActivity | null> {
     const key = experimentActivityCacheKey(experimentId);
-    const held = await this.cachePort.tryCache(key, () =>
+    const held = await this.activityCache.tryCache(key, () =>
       this.loadExperimentActivity(experimentId),
     );
     if (held === null) {
       return null;
     }
 
-    const mark = await this.store.getExperimentChangeMark(experimentId, held.mark.since);
-    if (mark.isFailure()) {
-      // What was counted last still stands while the store cannot say what arrived since.
-      this.logger.warn({
-        msg: "Store change mark unavailable; serving the experiment's last figures",
-        operation: "currentExperimentActivity",
-        experimentId,
-      });
-      return held;
-    }
-    if (mark.value.revision === held.mark.revision) {
+    const age = Date.now() - held.countedAt;
+    const isWithinFloor = age < RECOUNT_FLOOR_MS;
+    if (isWithinFloor) {
       return held;
     }
 
-    // A load already running may have read its mark before the row this one saw, so a call that
-    // joined one counts once more after it.
-    const ownLoad = { hasStarted: false };
-    const counted = await this.cachePort.refresh(key, () => {
-      ownLoad.hasStarted = true;
-      return this.loadExperimentActivity(experimentId);
-    });
-    if (ownLoad.hasStarted) {
-      return counted;
+    const isRecountDue = age >= RECOUNT_DUE_MS;
+    if (!isRecountDue) {
+      const mark = await this.store.getExperimentChangeMark(experimentId, held.mark.since);
+      if (mark.isFailure()) {
+        // What was counted last still stands while the store cannot say what arrived since.
+        this.logger.warn({
+          msg: "Store change mark unavailable; serving the experiment's last figures",
+          operation: "currentExperimentActivity",
+          experimentId,
+        });
+        return held;
+      }
+      if (mark.value.revision === held.mark.revision) {
+        return held;
+      }
     }
-    return this.cachePort.refresh(key, () => this.loadExperimentActivity(experimentId));
+
+    // A failed count, which the load reports, leaves the last figures standing too.
+    const counted = await this.activityCache.refresh(key, () =>
+      this.loadExperimentActivity(experimentId),
+    );
+    return counted ?? held;
   }
 
   private async loadExperimentActivity(experimentId: string): Promise<ExperimentActivity | null> {
@@ -276,7 +293,7 @@ export class GetScopedMetricsUseCase {
       mark: mark.value,
       // The platform's own figures stay hourly; the experiment's stand without them.
       windows: windows.isSuccess() ? windows.value : null,
-      computedAt: new Date().toISOString(),
+      countedAt: Date.now(),
     };
   }
 

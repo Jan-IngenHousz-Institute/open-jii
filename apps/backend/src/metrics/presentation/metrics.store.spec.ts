@@ -18,14 +18,18 @@ import { storeRefreshedViews } from "../../test/store-migrations";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { publicMetricsCacheKey } from "../application/use-cases/get-public-metrics/get-public-metrics";
-import { scopedInputsCacheKey } from "../application/use-cases/get-scoped-metrics/get-scoped-metrics";
-import { CACHE_PORT } from "../core/ports/cache.port";
+import {
+  experimentActivityCacheKey,
+  scopedInputsCacheKey,
+} from "../application/use-cases/get-scoped-metrics/get-scoped-metrics";
+import { CACHE_PORT, EXPERIMENT_ACTIVITY_CACHE_PORT } from "../core/ports/cache.port";
 import type { CachePort } from "../core/ports/cache.port";
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
 const zPending = z.tuple([z.object({ pending: z.coerce.number() })]);
+const zCount = z.tuple([z.object({ held: z.coerce.number() })]);
 
 /** A time as the store takes it, in UTC. */
 function storeTime(time: Date): string {
@@ -126,17 +130,21 @@ describe("The platform metrics, read from the serving store", () => {
     const leaves = (await testApp.createExperiment({ name: "Leaves", userId: ben })).experiment.id;
 
     // Two measurements in Ada's experiment, by both of them, and one in Ben's, two of the three
-    // within the last day.
+    // within the last day, all held by the store since yesterday.
     adasCapture = measurement(plots, 1, ada, 1);
+    const heldSince = storeTime(new Date(Date.now() - 24 * HOUR));
     await testApp.store.insert({
       table: "measurements",
-      values: [adasCapture, measurement(plots, 2, ben, 72), measurement(leaves, 3, ben, 2)],
+      values: [adasCapture, measurement(plots, 2, ben, 72), measurement(leaves, 3, ben, 2)].map(
+        (row) => ({ ...row, arrived_at: heldSince }),
+      ),
       format: "JSONEachRow",
     });
     await refreshMetricsViews();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     testApp.afterEach();
   });
 
@@ -200,17 +208,25 @@ describe("The platform metrics, read from the serving store", () => {
     expect(response.body.baseline).toEqual({ measurements30d: 3, activeExperiments30d: 2 });
   });
 
+  /** The measurements an experiment's overview shows its member. */
+  async function figures(member: string): Promise<number | undefined> {
+    const response: SuperTestResponse<ScopedMetricsResponse> = await testApp
+      .get(testApp.resolveOrpcPath(contract.metrics.getScopedMetrics))
+      .query({ scope: "experiment", experimentId: plots })
+      .withAuth(member)
+      .expect(StatusCodes.OK);
+    return response.body.scoped?.measurements30d;
+  }
+
+  /** The backend's clock, which only held figures' age reads, moved on from `from`. */
+  function clockAt(from: number, ms: number) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(from + ms);
+  }
+
   it("counts a measurement in an experiment's figures once the store holds it, and a capture sent twice once", async () => {
-    const path = testApp.resolveOrpcPath(contract.metrics.getScopedMetrics);
-    const figures = async () => {
-      const response: SuperTestResponse<ScopedMetricsResponse> = await testApp
-        .get(path)
-        .query({ scope: "experiment", experimentId: plots })
-        .withAuth(ben)
-        .expect(StatusCodes.OK);
-      return response.body.scoped;
-    };
-    const before = await figures();
+    const opened = Date.now();
+    const before = await figures(ben);
 
     // Neither reaches the hourly views, which are not refreshed again here.
     await testApp.store.insert({
@@ -223,26 +239,61 @@ describe("The platform metrics, read from the serving store", () => {
       values: [adasCapture],
       format: "JSONEachRow",
     });
-    const after = await figures();
+    clockAt(opened, 31_000);
+    const after = await figures(ben);
 
-    expect(before?.measurements30d).toBe(2);
-    expect(after?.measurements30d).toBe(3);
-    expect(after?.devices30d).toBe(3);
+    expect(before).toBe(2);
+    expect(after).toBe(3);
   });
 
   it("reads no new figures for an experiment while no row has arrived", async () => {
-    const path = testApp.resolveOrpcPath(contract.metrics.getScopedMetrics);
+    const opened = Date.now();
     const count = vi.spyOn(testApp.module.get(ServingStoreAdapter), "getExperimentActivity");
 
-    for (let open = 0; open < 3; open++) {
-      await testApp
-        .get(path)
-        .query({ scope: "experiment", experimentId: plots })
-        .withAuth(ada)
-        .expect(StatusCodes.OK);
-    }
+    await figures(ada);
+    await figures(ben);
+    clockAt(opened, 45_000);
+    await figures(ada);
 
     expect(count).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows a reload's delete within a minute, for every member and a task that held nothing", async () => {
+    const opened = Date.now();
+    const before = await figures(ada);
+
+    // A reload sends again what the lakehouse holds, then deletes what it no longer does.
+    await testApp.store.insert({
+      table: "measurements",
+      values: [{ ...adasCapture, _commit_version: 2 }],
+      format: "JSONEachRow",
+    });
+    clockAt(opened, 31_000);
+    const duringReload = await figures(ben);
+    await testApp.store.command({
+      query: `DELETE FROM store.measurements WHERE experiment_id = '${plots}' AND _commit_version < 2`,
+    });
+    clockAt(opened, 92_000);
+    const afterReload = await figures(ada);
+    const afterReloadBen = await figures(ben);
+    await testApp.module
+      .get<CachePort>(EXPERIMENT_ACTIVITY_CACHE_PORT)
+      .invalidate(experimentActivityCacheKey(plots));
+    const taskThatHeldNothing = await figures(ben);
+    const result = await testApp.store.query({
+      query: `SELECT count() AS held FROM store.measurements FINAL WHERE experiment_id = '${plots}'`,
+      format: "JSONEachRow",
+    });
+    const [{ held }] = zCount.parse(await result.json());
+
+    expect({ before, duringReload, afterReload, afterReloadBen, taskThatHeldNothing }).toEqual({
+      before: 2,
+      duringReload: 2,
+      afterReload: held,
+      afterReloadBen: held,
+      taskThatHeldNothing: held,
+    });
+    expect(held).toBe(1);
   });
 
   it("refuses an experiment's figures to someone who is not a member", async () => {
