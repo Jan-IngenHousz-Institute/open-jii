@@ -315,6 +315,32 @@ describe("Table reads after a change another backend task announced", () => {
     expect(upload).toMatchObject({ totalRows: 1, totalPages: 1 });
   });
 
+  it("pages tables that appear after a read named a table the experiment lacks", async () => {
+    await read({ page: "1", pageSize: "3" });
+    const missing = JSON.stringify([
+      { identifier: "no-such-table", totalRows: 1, latestRowAt: null, schemaRevision: null },
+    ]);
+    await read({ page: "1", pageSize: "3", versions: missing });
+    await addMacroAndUpload();
+    const tables = await announced();
+
+    const macro = await read({
+      tableName: MACRO,
+      page: "1",
+      pageSize: "3",
+      versions: versionsOf(tables, MACRO),
+    });
+    const upload = await read({
+      tableName: UPLOAD,
+      page: "1",
+      pageSize: "3",
+      versions: versionsOf(tables, UPLOAD),
+    });
+
+    expect(macro).toMatchObject({ totalRows: 1, totalPages: 1 });
+    expect(upload).toMatchObject({ totalRows: 1, totalPages: 1 });
+  });
+
   it("lists the values of a column the change's schema added, for a filter on it", async () => {
     await read({ page: "1", pageSize: "3" });
     await measureVariety();

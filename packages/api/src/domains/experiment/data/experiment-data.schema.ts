@@ -472,7 +472,7 @@ export const zExperimentTableHeldVersion = z
 const zExperimentTableHeldVersions = jsonQuerySchema(z.array(zExperimentTableHeldVersion).max(2))
   .optional()
   .describe(
-    "JSON-encoded versions of the read's table, and of the table it joins, as the caller's tables listing or change stream gave them. A server whose own copy of the listing differs from any of them lists the tables afresh before it reads, so a read made after a change event matches that change whichever server answers. Only a read the serving store answers uses them",
+    "JSON-encoded versions of the read's table and the table it joins, as the tables listing or change stream gave them. A server whose own listing differs lists the tables afresh before it reads. Only reads the serving store answers use them",
   );
 
 export const zExperimentDataQuery = z.object({
