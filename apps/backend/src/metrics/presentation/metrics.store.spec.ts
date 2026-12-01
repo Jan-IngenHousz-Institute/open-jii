@@ -209,9 +209,17 @@ describe("The platform metrics, read from the serving store", () => {
   });
 
   it("counts an experiment from its rows as the hourly views do, a blank id naming nobody", async () => {
+    // No-break space, byte order mark, em space, line and paragraph separators.
+    const unicodeBlanks = [" ", "﻿", " ", " ", " "];
     await testApp.store.insert({
       table: "measurements",
-      values: [{ ...measurement(plots, 5, " ", 3), client_id: "" }],
+      values: [
+        { ...measurement(plots, 5, " ", 3), client_id: "" },
+        ...unicodeBlanks.map((id, index) => ({
+          ...measurement(plots, 6 + index, id, 3),
+          client_id: id,
+        })),
+      ],
       format: "JSONEachRow",
     });
     await refreshMetricsViews();
@@ -231,7 +239,7 @@ describe("The platform metrics, read from the serving store", () => {
 
     expect(counted.body.scoped).toEqual(hourly.body.scoped);
     expect(counted.body.scoped).toMatchObject({
-      measurements30d: 3,
+      measurements30d: 3 + unicodeBlanks.length,
       contributors30d: 2,
       devices30d: 2,
     });

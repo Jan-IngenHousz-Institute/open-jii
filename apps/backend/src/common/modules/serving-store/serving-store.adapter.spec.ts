@@ -1363,6 +1363,28 @@ describe("ServingStoreAdapter against a store", () => {
       expect(result.value).toEqual({ daily: expected, contributors: 2, devices: 2 });
     });
 
+    it("names nobody by an id that JavaScript's trim() empties, as the hourly figures drop it, and somebody by any other", async () => {
+      const blank = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code)).filter(
+        (char) => char.trim() === "",
+      );
+      // A C1 control and two format characters, which trim() keeps.
+      const named = ["\u0085", "᠎", "​"];
+      await admin.insert({
+        table: "measurements",
+        values: [...blank, ...named].map((id, index) => ({
+          ...capture(100 + index, 1, id, `${id}${id}`),
+          experiment_id: "e-activity-blank",
+        })),
+        format: "JSONEachRow",
+      });
+
+      const result = await adapter.getExperimentActivity("e-activity-blank", 60);
+
+      assertSuccess(result);
+      expect(blank).toHaveLength(25);
+      expect(result.value).toMatchObject({ contributors: named.length, devices: named.length });
+    });
+
     it("reads an experiment without rows as no days and nobody", async () => {
       const result = await adapter.getExperimentActivity("e-activity-quiet", 60);
 

@@ -1020,9 +1020,11 @@ export class ServingStoreAdapter
     const dayMs = 24 * 60 * 60 * 1000;
     const from = new Date(Date.now() - (days - 1) * dayMs).toISOString().slice(0, 10);
     // Blank ids are dropped from the distinct ones rather than tested on every row, which cost a
-    // third more time.
+    // third more time. Blank is what JavaScript's trim() removes, by which the hourly figures drop
+    // an id; [:space:] is ASCII alone.
+    const named = String.raw`[^\\x{9}-\\x{D}\\x{20}\\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]`;
     const namedLastMonth = (column: string) =>
-      `length(arrayFilter(id -> match(id, '[^[:space:]]'), groupUniqArrayIf(${column}, timestamp >= now64(6) - INTERVAL 30 DAY)))`;
+      `length(arrayFilter(id -> match(id, '${named}'), groupUniqArrayIf(${column}, timestamp >= now64(6) - INTERVAL 30 DAY)))`;
     const result = await this.client.query(
       [
         "SELECT grouping(date) = 1 AS is_total, toString(toDate(timestamp)) AS date, count(),",
