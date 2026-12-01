@@ -1,6 +1,7 @@
 import { WellKnownColumnTypes } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
+import { MACRO_RESULTS_TABLE } from "../../../common/modules/serving-store/services/query-builder/store-tables";
 import {
   AppError,
   assertFailure,
@@ -525,6 +526,67 @@ describe("ExperimentStoreReadsService", () => {
           "The store cannot sort by a contributor's name beside the least, greatest or running sum of a device",
       });
     }
+  });
+
+  // A payload field's own name comes before a path into the contributor; Spark sorts by the field.
+  it("sorts by a payload field named contributor.name beside a running sum by device, as the field", async () => {
+    const experimentId = "literal-names";
+    const row = {
+      experiment_id: experimentId,
+      macro_id: "m1",
+      timestamp: "2026-09-07 00:00:00",
+      questions_data: {},
+      annotations: [],
+      _commit_version: 1,
+      _commit_timestamp: "2026-09-07 00:00:01",
+    };
+    await testApp.store.insert({
+      table: "macro_results",
+      values: [
+        { id: 1, client_id: "phone-a", device_id: "d1", device_name: "A", name: "p" },
+        { id: 2, client_id: "phone-a", device_id: "d1", device_name: "A", name: "p" },
+        { id: 3, client_id: "phone-b", device_id: "d2", device_name: "B", name: "q" },
+      ].map(({ name, ...values }) => ({
+        ...row,
+        ...values,
+        raw_id: values.id,
+        macro_output: { "contributor.name": name },
+      })),
+      format: "JSONEachRow",
+      clickhouse_settings: { json_type_escape_dots_in_keys: 1 },
+    });
+
+    const built = await reads.buildQuery({
+      tableName: "m1",
+      tableType: "macro",
+      experimentId,
+      variants: [
+        {
+          columnName: "macro_output",
+          schema: "OBJECT<`contributor.name`: STRING>",
+          suffix: "output",
+        },
+      ],
+      reservedColumns: MACRO_RESULTS_TABLE.columns
+        .map(({ name }) => name)
+        .filter((name) => name !== "macro_output"),
+      aggregation: {
+        groupBy: [{ column: "device" }, { column: "contributor.name" }],
+        functions: [{ column: "*", function: "cumsum" }],
+      },
+      ordering: { column: "contributor.name", direction: "DESC" },
+      isChartRead: true,
+    });
+    assertSuccess(built);
+    const data = await reads.runQuery(built.value);
+    assertSuccess(data);
+
+    const field = data.value.columns.findIndex(({ name }) => name === "contributor.name");
+    const sum = data.value.columns.findIndex(({ name }) => name === "count_cumsum");
+    expect(data.value.rows.map((cells) => [cells[field], cells[sum]])).toEqual([
+      ["q", "3"],
+      ["p", "2"],
+    ]);
   });
 
   it("looks the devices up only for an aggregation that names one or keeps every row", async () => {

@@ -6,6 +6,7 @@ import type { ExperimentDataFlagged } from "@repo/api/domains/experiment/data/ex
 
 import { hasAggregationContent } from "../../../common/modules/databricks/services/query-builder/expressions/aggregation";
 import { FlattenedFields } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
+import type { FlattenedField } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import { AppError, failure, success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
@@ -239,15 +240,15 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     );
   }
 
-  private sortsByContributorName(
-    { ordering }: ExperimentQueryParams,
-    idColumns: IdColumns,
-  ): boolean {
+  private sortsByContributorName(params: ExperimentQueryParams, idColumns: IdColumns): boolean {
+    const { ordering } = params;
     if (ordering === undefined || ordering.mode !== undefined) {
       return false;
     }
+    // A payload field's own name comes before a path into a contributor, as the store reads it.
+    const isField = this.payloadFields(params).some(({ key }) => key === ordering.column);
     const [column, field] = this.structPath(ordering.column);
-    return idColumns.get(column) === "contributor" && field === "name";
+    return !isField && idColumns.get(column) === "contributor" && field === "name";
   }
 
   /**
@@ -409,17 +410,22 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     if (!this.store.takesCustomMetadata(source.tableType, source.tableName)) {
       return new Set();
     }
+    return new Set(
+      this.payloadFields(source)
+        .filter(({ column }) => column === "custom_metadata")
+        .map(({ key }) => key),
+    );
+  }
+
+  /** A table's payload fields under the names a read gives them, which may hold a dot. */
+  private payloadFields(source: ExperimentQuerySource): FlattenedField[] {
     const sources = (source.variants ?? []).map(({ columnName, schema, suffix }) => ({
       column: columnName,
       schema,
       suffix: suffix ?? columnName,
     }));
     const reserved = [...this.store.reservedNames(), ...(source.reservedColumns ?? [])];
-    return new Set(
-      FlattenedFields.resolve(reserved, sources)
-        .filter(({ column }) => column === "custom_metadata")
-        .map(({ key }) => key),
-    );
+    return FlattenedFields.resolve(reserved, sources);
   }
 
   /** Every registered device, with only a serial a label shows; any other device reads none. */
