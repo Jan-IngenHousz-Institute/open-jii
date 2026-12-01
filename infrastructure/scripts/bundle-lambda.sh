@@ -16,6 +16,10 @@ for file in "$@" package.json; do
   cp -R "$file" "$out/$file"
 done
 
+# Fixed times, modes and order, so unchanged content zips to the same bytes and tofu sees no
+# new source_code_hash. 1980-01-01 is the earliest time a zip entry can hold.
+rm -rf "$out/node_modules/.modules.yaml" "$out/node_modules/.pnpm"
+chmod -R u=rwX,go=rX "$out"
+find "$out" -exec touch -h -d @315532800 {} +
 rm -f function.zip
-(cd "$out" && zip -Xqr - "$@" package.json node_modules \
-  -x 'node_modules/.modules.yaml' 'node_modules/.pnpm/*') > function.zip
+(cd "$out" && find "$@" package.json node_modules -type f | LC_ALL=C sort | zip -X -D -q -@ -) > function.zip

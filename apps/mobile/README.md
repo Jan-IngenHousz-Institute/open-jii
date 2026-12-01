@@ -12,7 +12,7 @@ Make sure you have the following installed:
 
 - [Node.js](https://nodejs.org/) (v26+, see the repo `.nvmrc`)
 - [Expo CLI](https://docs.expo.dev/get-started/installation/)
-- [EAS CLI](https://docs.expo.dev/eas-update/intro/) (`pnpm add --global eas-cli`)
+- [EAS CLI](https://docs.expo.dev/eas-update/intro/) (`pnpm add --global eas-cli`; run `pnpm setup` once first so pnpm's global bin directory is on your `PATH`)
 - Xcode (for iOS development)
 - Android Studio (for Android development)
 

@@ -102,6 +102,8 @@ catalogs:
     "@testing-library/jest-dom": 6.9.1
     "@testing-library/user-event": 14.6.1
     "@vitejs/plugin-react": 4.7.0
+  # The Lambda bundles in infrastructure/ ship these too: after a bump, run `pnpm run bundle`
+  # in each Lambda directory and commit the zips, which redeploys those functions.
   aws-sdk:
     "@aws-sdk/client-cognito-identity": 3.1048.0
     "@aws-sdk/client-cloudwatch": 3.1048.0

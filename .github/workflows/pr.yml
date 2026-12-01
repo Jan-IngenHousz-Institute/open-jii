@@ -211,22 +211,26 @@ jobs:
 
       # A bundle whose handler cannot be loaded is a module error on first invoke, which
       # for these functions means silence rather than a visible error. import() loads
-      # CommonJS and ES module handlers alike, as the Lambda runtime does.
-      - name: Load each rebuilt handler
+      # CommonJS and ES module handlers alike, as the Lambda runtime does. The committed
+      # zip is what tofu deploys, so it is loaded too, not only the rebuild.
+      - name: Load each committed and rebuilt handler
         shell: bash
         run: |
           set -euo pipefail
 
           for dir in $BUNDLE_DIRS; do
-            loaded=$(mktemp -d)
-            unzip -q "$dir/function.zip" -d "$loaded"
-            ( cd "$loaded" && node --input-type=module -e 'const { handler } = await import("./index.js"); if (typeof handler !== "function") { throw new Error("no handler export"); }' )
-            rm -rf "$loaded"
-            echo "$dir loads"
+            name=$(basename "$(dirname "$dir")")
+            for zip in "$RUNNER_TEMP/$name.committed.zip" "$dir/function.zip"; do
+              loaded=$(mktemp -d)
+              unzip -q "$zip" -d "$loaded"
+              ( cd "$loaded" && node --input-type=module -e 'const { handler } = await import("./index.js"); if (typeof handler !== "function") { throw new Error("no handler export"); }' )
+              rm -rf "$loaded"
+            done
+            echo "$dir loads, committed and rebuilt"
           done
 
-      # Content, not zip bytes: zip output varies by tool and timestamp, so a byte
-      # comparison would fail on every rebuild and teach everyone to ignore it.
+      # Content, not zip bytes: zip output varies with the zip build and its deflate, so
+      # every extracted file is compared instead, the AWS SDK included.
       - name: Compare each committed bundle against the rebuild
         shell: bash
         run: |
@@ -239,39 +243,11 @@ jobs:
             rebuilt=$(mktemp -d)
             unzip -q "$RUNNER_TEMP/$name.committed.zip" -d "$committed"
             unzip -q "$dir/function.zip" -d "$rebuilt"
-
-            # File set first: a dependency added or a lib file dropped shows up here
-            # without diffing every byte of the AWS SDK.
-            if ! diff -q <(cd "$committed" && find . -type f | sort) \
-                         <(cd "$rebuilt" && find . -type f | sort) > /dev/null; then
-              echo "::error file=$dir/function.zip::committed bundle contains different files than a fresh build"
+            if ! differences=$(diff -rq "$committed" "$rebuilt"); then
+              echo "::error file=$dir/function.zip::committed bundle differs from a fresh build"
+              echo "$differences" | sed "s#$committed/#committed:#g; s#$rebuilt/#rebuilt:#g" | head -20
               status=1
             fi
-
-            # A catalog bump can keep every file name, so compare each dependency's version.
-            versions() {
-              (cd "$1" && find node_modules -name package.json | sort | node -e '
-                const fs = require("fs");
-                for (const file of fs.readFileSync(0, "utf8").split("\n").filter(Boolean)) {
-                  const { name, version } = JSON.parse(fs.readFileSync(file, "utf8"));
-                  if (name) console.log(`${file} ${name}@${version}`);
-                }')
-            }
-            if ! diff -q <(versions "$committed") <(versions "$rebuilt") > /dev/null; then
-              echo "::error file=$dir/function.zip::committed bundle carries different dependency versions than a fresh build"
-              status=1
-            fi
-
-            # Globbed from inside $rebuilt, because a bare lib/*.js expands against the
-            # working directory, stays literal when it matches nothing, and silently
-            # skips every compiled file it was meant to compare.
-            for source in index.js package.json catalog.yaml cost-services.json $(cd "$rebuilt" && ls lib/*.js 2>/dev/null); do
-              [ -e "$rebuilt/$source" ] || continue
-              if ! diff -q "$committed/$source" "$rebuilt/$source" > /dev/null 2>&1; then
-                echo "::error file=$dir/function.zip::committed $source differs from a fresh build"
-                status=1
-              fi
-            done
             rm -rf "$committed" "$rebuilt"
           done
 
@@ -545,7 +521,7 @@ jobs:
   build_lint_test:
     # The main ruleset requires this check by name, so it stands for every job in `checks`.
     name: Build, Lint, & Test
-    needs: [detect, checks]
+    needs: [detect, checks, lambda_bundle_check]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -554,8 +530,14 @@ jobs:
         env:
           DETECT: ${{ needs.detect.result }}
           CHECKS: ${{ needs.checks.result }}
+          LAMBDA_BUNDLES: ${{ needs.lambda_bundle_check.result }}
         run: |
-          echo "Detect: $DETECT. Checks: $CHECKS."
+          echo "Detect: $DETECT. Checks: $CHECKS. Lambda bundles: $LAMBDA_BUNDLES."
+          # The committed zips share the catalog and lockfile, so a dependency bump must rebuild them.
+          if [ "$LAMBDA_BUNDLES" != "success" ]; then
+            echo "::error::The committed Lambda bundles do not match a fresh build."
+            exit 1
+          fi
           if [ "$DETECT" != "success" ]; then
             echo "::error::Detecting affected packages did not succeed, so nothing was checked."
             exit 1
