@@ -467,9 +467,12 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       (figure, graphDiv) => {
         graphDivRef.current = graphDiv;
         if (isPlotlyElement(graphDiv)) {
-          graphDiv.on("plotly_relayouting", () => {
-            // Plotly moves the data before updating the domain-based sloped overlays.
-            setSlopedReferenceLinesVisible(graphDiv, false);
+          graphDiv.on("plotly_relayouting", (event) => {
+            // Box zoom emits an empty update below its drag threshold.
+            const hasRangeUpdate = Object.keys(event).some((key) =>
+              /^[xy]axis\d*\.range(?:\[\d+\])?$/.test(key),
+            );
+            setSlopedReferenceLinesVisible(graphDiv, !hasRangeUpdate);
           });
           graphDiv.on("plotly_relayout", (event) => {
             setSlopedReferenceLinesVisible(graphDiv, true);
@@ -491,6 +494,11 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       },
       [onPurge],
     );
+
+    const restoreSlopedReferenceLines = () => {
+      const graph = graphDivRef.current;
+      if (graph && isPlotlyElement(graph)) setSlopedReferenceLinesVisible(graph, true);
+    };
 
     // Validate and sanitize data
     const safeData = React.useMemo(() => {
@@ -727,6 +735,9 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       <div
         ref={setContainer}
         className={cn("plotly-container relative h-full min-h-0 w-full flex-1", className)}
+        // Plotly dispatches a native click when it ends a drag without applying ranges.
+        onClickCapture={restoreSlopedReferenceLines}
+        onPointerCancelCapture={restoreSlopedReferenceLines}
       >
         {hasTurn ? (
           <PlotlyErrorBoundary onError={handleLoadError}>
