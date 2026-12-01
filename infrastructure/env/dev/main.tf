@@ -2990,7 +2990,7 @@ module "backend_ecs" {
     },
     {
       name  = "FIRMWARE_REPO_MINIPAR"
-      value = ""
+      value = "Jan-IngenHousz-Institute/miniPar"
     },
     {
       name  = "AWS_IOT_DEVICE_THING_TYPE_NAME"
