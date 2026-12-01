@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zExperimentFlowGraph } from "../experiment.schema";
+import { zExperimentFlowGraph } from "../experiment.schema.js";
 
 export const zExperimentFlow = z.object({
   id: z.string().guid(),

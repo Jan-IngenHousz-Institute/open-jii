@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { DEFAULT_MAX_BUFFER_SIZE } from "../driver-base";
-import type { MockTransport } from "../testing/mock-transport";
-import { createMockTransport } from "../testing/mock-transport";
-import { AMBIT_BASELINE_SAVED } from "./commands";
-import { AmbitDriver } from "./driver";
+import { DEFAULT_MAX_BUFFER_SIZE } from "../driver-base.js";
+import type { MockTransport } from "../testing/mock-transport.js";
+import { createMockTransport } from "../testing/mock-transport.js";
+import { AMBIT_BASELINE_SAVED } from "./commands.js";
+import { AmbitDriver } from "./driver.js";
 
 const HELLO_REPLY = "NEW Name Here Ready\n";
 

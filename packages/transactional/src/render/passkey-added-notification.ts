@@ -1,8 +1,8 @@
 import { render } from "@react-email/components";
 
-import { Email } from "../emails/email";
-import { PasskeyAddedNotification } from "../emails/fallbacks/passkey-added-notification";
-import { getCmsEmail } from "../lib/contentful";
+import { Email } from "../emails/email.js";
+import { PasskeyAddedNotification } from "../emails/fallbacks/passkey-added-notification.js";
+import { getCmsEmail } from "../lib/contentful.js";
 
 export interface RenderPasskeyAddedNotificationParams {
   host: string;

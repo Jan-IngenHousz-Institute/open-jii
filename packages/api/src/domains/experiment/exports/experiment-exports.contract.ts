@@ -1,6 +1,6 @@
 import { oc } from "@orpc/contract";
 
-import { zExperimentIdPathParam } from "../experiment.schema";
+import { zExperimentIdPathParam } from "../experiment.schema.js";
 import {
   zExperimentExportDownloadLinksResponse,
   zExperimentExportIdPathParam,
@@ -8,7 +8,7 @@ import {
   zExperimentInitiateExportResponse,
   zExperimentListExportsQuery,
   zExperimentListExportsResponse,
-} from "./experiment-exports.schema";
+} from "./experiment-exports.schema.js";
 
 export const experimentExportsContract = {
   initiateExport: oc

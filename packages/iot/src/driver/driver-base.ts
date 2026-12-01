@@ -1,12 +1,12 @@
 /**
  * Device driver interface - handles device-specific command/response patterns
  */
-import type { DeviceIdentity, SensorFamily } from "../core/families";
-import type { ITransportAdapter } from "../transport/interface";
-import { CommandQueue } from "../utils/command-queue/command-queue";
-import { Emitter } from "../utils/emitter/emitter";
-import type { Logger } from "../utils/logger/logger";
-import { defaultLogger } from "../utils/logger/logger";
+import type { DeviceIdentity, SensorFamily } from "../core/families.js";
+import type { ITransportAdapter } from "../transport/interface.js";
+import { CommandQueue } from "../utils/command-queue/command-queue.js";
+import { Emitter } from "../utils/emitter/emitter.js";
+import type { Logger } from "../utils/logger/logger.js";
+import { defaultLogger } from "../utils/logger/logger.js";
 
 /** Command execution result */
 export interface CommandResult<T = unknown> {

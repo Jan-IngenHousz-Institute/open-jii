@@ -13,7 +13,7 @@ import {
   zExperimentDataFilter,
   zExperimentDataJoin,
   zExperimentWindowColumn,
-} from "../data/experiment-data.schema";
+} from "../data/experiment-data.schema.js";
 
 // Chart family enum
 export const zExperimentChartFamily = z.enum(["basic", "scientific", "3d", "statistical"]);

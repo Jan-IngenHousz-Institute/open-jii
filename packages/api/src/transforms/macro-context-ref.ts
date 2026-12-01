@@ -1,4 +1,4 @@
-import { normalizeMacroInput } from "./normalize-macro-input";
+import { normalizeMacroInput } from "./normalize-macro-input.js";
 
 /**
  * Marks a `ctx` entry holding the same measurement the macro already receives

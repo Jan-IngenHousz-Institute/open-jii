@@ -4,10 +4,10 @@
  */
 import type { Device, BleManager } from "react-native-ble-plx";
 
-import { stringifyIfObject } from "../../utils/framing/framing";
-import type { Logger } from "../../utils/logger/logger";
-import { defaultLogger } from "../../utils/logger/logger";
-import type { ITransportAdapter } from "../interface";
+import { stringifyIfObject } from "../../utils/framing/framing.js";
+import type { Logger } from "../../utils/logger/logger.js";
+import { defaultLogger } from "../../utils/logger/logger.js";
+import type { ITransportAdapter } from "../interface.js";
 
 export interface RNBLEConfig {
   serviceUUID: string;

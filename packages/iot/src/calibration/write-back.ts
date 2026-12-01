@@ -3,13 +3,13 @@
  * commands, every write is checked against the device's reply, and a block the device
  * can read back is checked against what it holds afterwards.
  */
-import type { SensorFamily } from "../core/families";
-import { AMBIT_BASELINE_SAVED, AMBIT_COMMANDS } from "../driver/ambit/commands";
-import { parseAmbitBootDump } from "../driver/ambit/device-info";
-import type { AmbitDeviceInfo } from "../driver/ambit/device-info";
-import { BASELINE_CHANNELS, BASELINE_MAX_COUNT } from "../driver/ambit/response-parsers";
-import type { CommandResult, IDeviceDriver } from "../driver/driver-base";
-import { MINIPAR_COMMANDS } from "../driver/minipar/commands";
+import type { SensorFamily } from "../core/families.js";
+import { AMBIT_BASELINE_SAVED, AMBIT_COMMANDS } from "../driver/ambit/commands.js";
+import { parseAmbitBootDump } from "../driver/ambit/device-info.js";
+import type { AmbitDeviceInfo } from "../driver/ambit/device-info.js";
+import { BASELINE_CHANNELS, BASELINE_MAX_COUNT } from "../driver/ambit/response-parsers.js";
+import type { CommandResult, IDeviceDriver } from "../driver/driver-base.js";
+import { MINIPAR_COMMANDS } from "../driver/minipar/commands.js";
 
 export type CoefficientValue = number | number[];
 

@@ -1,21 +1,21 @@
-import { db } from "../src/postgres/database";
-import { seedCalibrations } from "./seed/calibration.seed";
-import { clearSeedData } from "./seed/clear.seed";
-import { seedContributors } from "./seed/contributor.seed";
-import { seedDashboards } from "./seed/dashboard.seed";
-import { seedDeviceGroups } from "./seed/device-group.seed";
-import { seedExperimentDevices } from "./seed/experiment-device.seed";
-import { seedExperiments } from "./seed/experiment.seed";
-import { seedFlows } from "./seed/flow.seed";
-import { seedDevices } from "./seed/iot-device.seed";
-import { seedMacros } from "./seed/macro.seed";
-import { seedNotifications } from "./seed/notification.seed";
-import { seedOrganizations } from "./seed/organization.seed";
-import { seedProtocolMacroLinks } from "./seed/protocol-macro.seed";
-import { seedProtocols } from "./seed/protocol.seed";
-import { seedNewcomer, seedUser } from "./seed/user.seed";
-import { seedVisits } from "./seed/visit.seed";
-import { seedWorkbooks } from "./seed/workbook.seed";
+import { db } from "../src/postgres/database.js";
+import { seedCalibrations } from "./seed/calibration.seed.js";
+import { clearSeedData } from "./seed/clear.seed.js";
+import { seedContributors } from "./seed/contributor.seed.js";
+import { seedDashboards } from "./seed/dashboard.seed.js";
+import { seedDeviceGroups } from "./seed/device-group.seed.js";
+import { seedExperimentDevices } from "./seed/experiment-device.seed.js";
+import { seedExperiments } from "./seed/experiment.seed.js";
+import { seedFlows } from "./seed/flow.seed.js";
+import { seedDevices } from "./seed/iot-device.seed.js";
+import { seedMacros } from "./seed/macro.seed.js";
+import { seedNotifications } from "./seed/notification.seed.js";
+import { seedOrganizations } from "./seed/organization.seed.js";
+import { seedProtocolMacroLinks } from "./seed/protocol-macro.seed.js";
+import { seedProtocols } from "./seed/protocol.seed.js";
+import { seedNewcomer, seedUser } from "./seed/user.seed.js";
+import { seedVisits } from "./seed/visit.seed.js";
+import { seedWorkbooks } from "./seed/workbook.seed.js";
 
 /**
  * Order is a dependency order, not a preference: a later seed reads the rows an

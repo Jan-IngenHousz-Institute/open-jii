@@ -1,4 +1,4 @@
-import type { IotDeviceRung, IotDeviceStatus } from "./iot.schema";
+import type { IotDeviceRung, IotDeviceStatus } from "./iot.schema.js";
 
 export function deviceRung(status: IotDeviceStatus, boundExperimentCount: number): IotDeviceRung {
   if (status === "active") {

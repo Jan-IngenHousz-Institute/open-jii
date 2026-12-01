@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { zOrganizationDirectoryQuery } from "./organization.schema";
+import { zOrganizationDirectoryQuery } from "./organization.schema.js";
 
 describe("organization directory query", () => {
   it("accepts one or two allowed sort fields", () => {

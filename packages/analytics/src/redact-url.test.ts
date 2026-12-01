@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { redactRequestUrl } from "./redact-url";
+import { redactRequestUrl } from "./redact-url.js";
 
 const TOKEN = "eyJ2IjoxfQ.c2lnbmF0dXJl";
 

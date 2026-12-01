@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { db } from "../../src/postgres/database";
-import { experimentDashboards, experimentVisualizations } from "../../src/postgres/schema";
-import { CONTRIBUTOR_SEEDS } from "./constants";
-import type { SeedExperiment, SeedUser } from "./types";
+import { db } from "../../src/postgres/database.js";
+import { experimentDashboards, experimentVisualizations } from "../../src/postgres/schema.js";
+import { CONTRIBUTOR_SEEDS } from "./constants.js";
+import type { SeedExperiment, SeedUser } from "./types.js";
 
 type VisualizationRow = typeof experimentVisualizations.$inferInsert;
 type Layout = { col: number; row: number; colSpan: number; rowSpan: number };

@@ -1,8 +1,8 @@
 /**
  * Simple event emitter for device communication
  */
-import type { Logger } from "../logger/logger";
-import { defaultLogger } from "../logger/logger";
+import type { Logger } from "../logger/logger.js";
+import { defaultLogger } from "../logger/logger.js";
 
 type EventCallback<T> = (payload: T) => void | Promise<void>;
 

@@ -1,4 +1,4 @@
-import type { DeviceLifecycleEvent, DeviceSession } from "../domains/iot/iot.schema";
+import type { DeviceLifecycleEvent, DeviceSession } from "../domains/iot/iot.schema.js";
 
 /**
  * Derive a device's connectivity over a range: lifecycle events paired into

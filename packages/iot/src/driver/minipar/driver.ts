@@ -8,17 +8,17 @@
  * `device_*` header fields plus a `sample` array, terminated by the constant
  * `7A1E3AA1` footer.
  */
-import type { DeviceIdentity, SensorFamily } from "../../core/families";
-import type { ITransportAdapter } from "../../transport/interface";
-import { collectReply, parseOpenJiiEnvelope } from "../../utils/framing/openjii-envelope";
-import type { RxCollectorHooks } from "../../utils/framing/openjii-envelope";
-import type { Logger } from "../../utils/logger/logger";
-import { DeviceDriver } from "../driver-base";
-import type { CommandResult, ExecuteOptions } from "../driver-base";
-import { MINIPAR_COMMANDS } from "./commands";
-import { MINIPAR_FRAMING } from "./config";
-import type { MiniParDriverConfig } from "./config";
-import type { MiniParStreamEvents } from "./interface";
+import type { DeviceIdentity, SensorFamily } from "../../core/families.js";
+import type { ITransportAdapter } from "../../transport/interface.js";
+import { collectReply, parseOpenJiiEnvelope } from "../../utils/framing/openjii-envelope.js";
+import type { RxCollectorHooks } from "../../utils/framing/openjii-envelope.js";
+import type { Logger } from "../../utils/logger/logger.js";
+import { DeviceDriver } from "../driver-base.js";
+import type { CommandResult, ExecuteOptions } from "../driver-base.js";
+import { MINIPAR_COMMANDS } from "./commands.js";
+import { MINIPAR_FRAMING } from "./config.js";
+import type { MiniParDriverConfig } from "./config.js";
+import type { MiniParStreamEvents } from "./interface.js";
 
 /** RX silence that completes a LINE-mode reply lacking a newline. */
 const LINE_QUIET_MS = 200;

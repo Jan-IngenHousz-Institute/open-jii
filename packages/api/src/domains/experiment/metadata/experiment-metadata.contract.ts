@@ -7,7 +7,7 @@ import {
   zExperimentMetadataExperimentPathParam,
   zExperimentMetadataPathParam,
   zUpdateExperimentMetadataBody,
-} from "./experiment-metadata.schema";
+} from "./experiment-metadata.schema.js";
 
 export const experimentMetadataContract = {
   listExperimentMetadata: oc

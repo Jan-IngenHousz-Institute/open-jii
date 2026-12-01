@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zSharingResourceType } from "../sharing/sharing.schema";
+import { zSharingResourceType } from "../sharing/sharing.schema.js";
 
 /**
  * Visibility of an org-scoped resource. `private|public` for every shareable

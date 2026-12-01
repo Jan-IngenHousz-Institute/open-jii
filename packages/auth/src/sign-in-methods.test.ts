@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { canRemoveSignInMethod, hasUsableEmail } from "./sign-in-methods";
-import type { SignInMethods } from "./sign-in-methods";
+import { canRemoveSignInMethod, hasUsableEmail } from "./sign-in-methods.js";
+import type { SignInMethods } from "./sign-in-methods.js";
 
 const EMAIL = "researcher@example.com";
 const ORCID_ID = "0000-0002-1825-0097";

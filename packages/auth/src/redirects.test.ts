@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getSiblingAppOrigins, resolveAuthCallback } from "./redirects";
+import { getSiblingAppOrigins, resolveAuthCallback } from "./redirects.js";
 
 const settings = { baseUrl: "https://openjii.org", environment: "prod" };
 

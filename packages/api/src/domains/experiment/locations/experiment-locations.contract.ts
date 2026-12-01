@@ -9,7 +9,7 @@ import {
   zExperimentPlaceSearchQuery,
   zExperimentPlaceSearchResponse,
   zUpdateExperimentLocationsBody,
-} from "../experiment.schema";
+} from "../experiment.schema.js";
 
 export const experimentLocationsContract = {
   getExperimentLocations: oc

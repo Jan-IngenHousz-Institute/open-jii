@@ -7,8 +7,8 @@ import {
   MACRO_INPUT_SOURCES,
   MACRO_INPUT_WARNING_CODES,
   normalizeMacroInput,
-} from "./normalize-macro-input";
-import type { NormalizeMacroInputResult } from "./normalize-macro-input";
+} from "./normalize-macro-input.js";
+import type { NormalizeMacroInputResult } from "./normalize-macro-input.js";
 
 interface NormalizationFixture {
   fixtureVersion: number;
@@ -25,7 +25,10 @@ interface NormalizationFixture {
 }
 
 const fixtures = JSON.parse(
-  readFileSync(resolve(__dirname, "../../fixtures/macro-input-normalization.json"), "utf8"),
+  readFileSync(
+    resolve(import.meta.dirname, "../../fixtures/macro-input-normalization.json"),
+    "utf8",
+  ),
 ) as NormalizationFixture;
 
 describe("normalizeMacroInput", () => {

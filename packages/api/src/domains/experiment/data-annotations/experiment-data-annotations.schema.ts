@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zLowercaseId } from "../experiment.schema";
+import { zLowercaseId } from "../experiment.schema.js";
 
 // Experiment data annotations
 export const zExperimentAnnotationType = z.enum(["comment", "flag"]);

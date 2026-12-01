@@ -4,7 +4,7 @@ import {
   zExperimentDataFilter,
   zExperimentDataFilterOperator,
   zExperimentDataFilterValue,
-} from "../data/experiment-data.schema";
+} from "../data/experiment-data.schema.js";
 
 export const zExperimentWidgetLayout = z.object({
   col: z.number().int().min(0),

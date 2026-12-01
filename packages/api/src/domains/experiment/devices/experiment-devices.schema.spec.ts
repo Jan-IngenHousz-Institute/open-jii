@@ -5,7 +5,7 @@ import {
   zExperimentDeviceSeriesQuery,
   zExperimentDevicePathParam,
   zExperimentDevicesOverview,
-} from "./experiment-devices.schema";
+} from "./experiment-devices.schema.js";
 
 const validEntry = {
   device: {

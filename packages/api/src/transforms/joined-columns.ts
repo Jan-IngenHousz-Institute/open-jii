@@ -1,9 +1,9 @@
-import { zExperimentDataJoin } from "../domains/experiment/data/experiment-data.schema";
+import { zExperimentDataJoin } from "../domains/experiment/data/experiment-data.schema.js";
 import type {
   ExperimentDataJoin,
   ExperimentDataColumn,
-} from "../domains/experiment/data/experiment-data.schema";
-import { getColumnKind } from "./column-type-utils";
+} from "../domains/experiment/data/experiment-data.schema.js";
+import { getColumnKind } from "./column-type-utils.js";
 
 /** Stable keys shared by the SQL projection and every chart column picker. */
 export function joinedColumns(

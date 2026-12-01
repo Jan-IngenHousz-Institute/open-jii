@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { MockTransport } from "../../driver/testing/mock-transport";
-import { createMockTransport } from "../../driver/testing/mock-transport";
-import { handshakeMatches, identityMatches } from "../interface";
-import { MiniParReference } from "./instrument";
+import type { MockTransport } from "../../driver/testing/mock-transport.js";
+import { createMockTransport } from "../../driver/testing/mock-transport.js";
+import { handshakeMatches, identityMatches } from "../interface.js";
+import { MiniParReference } from "./instrument.js";
 
 const HELLO = "MiniPAR,1.1,1.04\n";
 

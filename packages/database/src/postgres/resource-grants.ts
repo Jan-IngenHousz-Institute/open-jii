@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 
-import type { DatabaseInstance, DbOrTx } from "./database";
-import { resourceGrants } from "./schema";
+import type { DatabaseInstance, DbOrTx } from "./database.js";
+import { resourceGrants } from "./schema.js";
 
 export type ResourceType = (typeof resourceGrants.resourceType.enumValues)[number];
 export type GranteeType = (typeof resourceGrants.granteeType.enumValues)[number];

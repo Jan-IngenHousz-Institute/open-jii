@@ -3,7 +3,8 @@
   "display": "NestJS",
   "extends": "./base.json",
   "compilerOptions": {
-    "module": "Node16",
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
     "target": "ES2023",
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,

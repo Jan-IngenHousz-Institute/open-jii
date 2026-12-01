@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExperimentDataFilter } from "../domains/experiment/data/experiment-data.schema";
-import { zExperimentDataFilterValue } from "../domains/experiment/data/experiment-data.schema";
+import type { ExperimentDataFilter } from "../domains/experiment/data/experiment-data.schema.js";
+import { zExperimentDataFilterValue } from "../domains/experiment/data/experiment-data.schema.js";
 import {
   hasRelativeTimeFilters,
   isRelativeTimeWindow,
@@ -9,7 +9,7 @@ import {
   relativeTimeFilterIdentity,
   resolveRelativeTimeFilters,
   resolveRelativeTimeWindow,
-} from "./relative-time-filter";
+} from "./relative-time-filter.js";
 
 describe("relative time filters", () => {
   it("distinguishes rolling windows from absent, scalar and fixed-range values", () => {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zSensorFamily } from "../../protocol/protocol.schema";
+import { zSensorFamily } from "../../protocol/protocol.schema.js";
 
 /**
  * Families whose firmware JII builds and publishes. Phones run app releases and

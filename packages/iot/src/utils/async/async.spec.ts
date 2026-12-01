@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { delay } from "./async";
+import { delay } from "./async.js";
 
 describe("async utilities", () => {
   describe("delay", () => {

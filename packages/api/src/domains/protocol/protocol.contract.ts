@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema";
+import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.js";
 import {
   zAddCompatibleMacrosBody,
   zCreateProtocolRequestBody,
@@ -13,7 +13,7 @@ import {
   zProtocolListResponse,
   zProtocolMacroPathParams,
   zUpdateProtocolRequestBody,
-} from "./protocol.schema";
+} from "./protocol.schema.js";
 
 export const protocolContract = {
   listProtocols: oc

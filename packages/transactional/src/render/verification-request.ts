@@ -1,7 +1,7 @@
 import { render } from "@react-email/components";
 import QRCode from "qrcode";
 
-import { VerificationRequest } from "../emails/verification-request";
+import { VerificationRequest } from "../emails/verification-request.js";
 
 export interface RenderVerificationRequestParams {
   url: string;

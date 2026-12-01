@@ -3,11 +3,11 @@
  * Bench equipment carries its own on BenchInstrument; a family driver has nowhere to put
  * them, so the registry is here and the binding is the sibling of bindBenchInstrument.
  */
-import type { SensorFamily } from "../core/families";
-import { AMBIT_COMMANDS } from "../driver/ambit/commands";
-import type { IDeviceDriver } from "../driver/driver-base";
-import { MULTISPEQ_COMMANDS } from "../driver/multispeq/commands";
-import type { SetpointTarget } from "./interpreter";
+import type { SensorFamily } from "../core/families.js";
+import { AMBIT_COMMANDS } from "../driver/ambit/commands.js";
+import type { IDeviceDriver } from "../driver/driver-base.js";
+import { MULTISPEQ_COMMANDS } from "../driver/multispeq/commands.js";
+import type { SetpointTarget } from "./interpreter.js";
 
 export interface DeviceSetpoint {
   readonly name: string;

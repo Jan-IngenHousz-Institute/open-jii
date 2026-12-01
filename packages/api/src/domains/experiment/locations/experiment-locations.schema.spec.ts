@@ -7,7 +7,7 @@ import {
   zExperimentLocationInput,
   zExperimentPlaceSearchQuery,
   zExperimentPlaceSearchResult,
-} from "./experiment-locations.schema";
+} from "./experiment-locations.schema.js";
 
 const input = {
   name: "Field A",

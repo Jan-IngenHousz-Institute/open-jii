@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import type { ITransportAdapter } from "../../transport/interface";
+import type { ITransportAdapter } from "../../transport/interface.js";
 
 export type MockTransport = ITransportAdapter & { simulateData: (data: string) => void };
 

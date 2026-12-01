@@ -5,11 +5,11 @@
 import type { UsbSerial } from "react-native-usb-serialport-for-android";
 import { UsbSerialManager, Parity } from "react-native-usb-serialport-for-android";
 
-import { delay } from "../../utils/async/async";
-import { toHex, fromHex } from "../../utils/hex/hex";
-import type { Logger } from "../../utils/logger/logger";
-import { defaultLogger } from "../../utils/logger/logger";
-import type { ITransportAdapter } from "../interface";
+import { delay } from "../../utils/async/async.js";
+import { toHex, fromHex } from "../../utils/hex/hex.js";
+import type { Logger } from "../../utils/logger/logger.js";
+import { defaultLogger } from "../../utils/logger/logger.js";
+import type { ITransportAdapter } from "../interface.js";
 
 /**
  * Adapter for React Native USB Serial (Android only)

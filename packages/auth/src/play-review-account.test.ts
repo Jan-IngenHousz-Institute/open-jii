@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PlayReviewAccount } from "./play-review-account";
+import { PlayReviewAccount } from "./play-review-account.js";
 
 type OTPType = Parameters<PlayReviewAccount["generateOTP"]>[0]["type"];
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { DisplayRole } from "../domains/iot/device-profile";
-import { DEVICE_PROFILES, DISPLAY_ROLES, UNKNOWN_DEVICE } from "../domains/iot/device-profile";
-import { presentDevice } from "./device-presentation";
+import type { DisplayRole } from "../domains/iot/device-profile.js";
+import { DEVICE_PROFILES, DISPLAY_ROLES, UNKNOWN_DEVICE } from "../domains/iot/device-profile.js";
+import { presentDevice } from "./device-presentation.js";
 
 describe("device-presentation", () => {
   describe("primary value hierarchy", () => {

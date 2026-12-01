@@ -5,27 +5,27 @@
  * Commands are sent as strings (or JSON) terminated with \r\n.
  * Responses are newline-terminated with an 8-char checksum before the newline.
  */
-import type { DeviceIdentity, SensorFamily } from "../../core/families";
-import type { ITransportAdapter } from "../../transport/interface";
+import type { DeviceIdentity, SensorFamily } from "../../core/families.js";
+import type { ITransportAdapter } from "../../transport/interface.js";
 import {
   stringifyIfObject,
   tryParseJson,
   extractChecksum,
   addLineEnding,
   removeLineEnding,
-} from "../../utils/framing/framing";
-import type { Logger } from "../../utils/logger/logger";
-import { DeviceDriver } from "../driver-base";
-import type { CommandResult, ExecuteOptions } from "../driver-base";
-import { MULTISPEQ_COMMANDS, MULTISPEQ_CONSOLE } from "./commands";
-import type { MultispeqTransportConfig } from "./config";
-import { MULTISPEQ_FRAMING } from "./config";
+} from "../../utils/framing/framing.js";
+import type { Logger } from "../../utils/logger/logger.js";
+import { DeviceDriver } from "../driver-base.js";
+import type { CommandResult, ExecuteOptions } from "../driver-base.js";
+import { MULTISPEQ_COMMANDS, MULTISPEQ_CONSOLE } from "./commands.js";
+import type { MultispeqTransportConfig } from "./config.js";
+import { MULTISPEQ_FRAMING } from "./config.js";
 import type {
   MultispeqStreamEvents,
   MultispeqCommandResult,
   MultispeqDeviceInfo,
-} from "./interface";
-import { resolveCommandTimeoutMs } from "./multispeq-protocol-estimator";
+} from "./interface.js";
+import { resolveCommandTimeoutMs } from "./multispeq-protocol-estimator.js";
 
 function settle(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

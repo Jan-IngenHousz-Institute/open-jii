@@ -6,7 +6,11 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { PLAY_REVIEW_LOG_LINES, SIGN_IN_EMAIL_FAILED_LOG_LINE, openJiiEmailOTP } from "./email-otp";
+import {
+  PLAY_REVIEW_LOG_LINES,
+  SIGN_IN_EMAIL_FAILED_LOG_LINE,
+  openJiiEmailOTP,
+} from "./email-otp.js";
 
 const REVIEW_EMAIL = "reviewer@example.com";
 const REVIEW_OTP = "482913";
@@ -25,7 +29,7 @@ const unconfigured: PlayReviewSettings = { email: undefined, otp: undefined };
 const NON_SIGN_IN_TYPES: RequestableOTPType[] = ["email-verification", "forget-password"];
 const AUTH_URL = "http://localhost:3020/api/v1/auth";
 
-const repoRoot = resolve(__dirname, "../../..");
+const repoRoot = resolve(import.meta.dirname, "../../..");
 const playReviewModulePath = "infrastructure/modules/play-review-sign-in/main.tf";
 const backendEnvPaths = ["infrastructure/env/dev/main.tf", "infrastructure/env/prod/main.tf"];
 

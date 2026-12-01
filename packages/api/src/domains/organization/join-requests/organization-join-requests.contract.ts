@@ -1,14 +1,14 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zOrganizationIdPathParam } from "../organization.schema";
+import { zOrganizationIdPathParam } from "../organization.schema.js";
 import {
   zCreateOrganizationJoinRequestBody,
   zDecideOrganizationJoinRequestBody,
   zOrganizationJoinRequest,
   zOrganizationJoinRequestList,
   zOrganizationJoinRequestPathParam,
-} from "./organization-join-requests.schema";
+} from "./organization-join-requests.schema.js";
 
 /**
  * Asking to join a public organization. Better Auth has no join-request concept, so

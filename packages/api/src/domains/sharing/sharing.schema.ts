@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zPeopleSearchLimit, zPeopleSearchTerm } from "../user/people-search.schema";
+import { zPeopleSearchLimit, zPeopleSearchTerm } from "../user/people-search.schema.js";
 
 /**
  * Every value of the `resource_grants.resource_type` enum. Devices and device

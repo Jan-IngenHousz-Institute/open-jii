@@ -1,5 +1,5 @@
-import { sendOrganizationInvitationEmail } from "../email/invitationEmail";
-import { findProfileDisplayName, hasAccountForEmail } from "./guards";
+import { sendOrganizationInvitationEmail } from "../email/invitationEmail.js";
+import { findProfileDisplayName, hasAccountForEmail } from "./guards.js";
 
 /**
  * What Better Auth hands `sendInvitationEmail`, narrowed to the parts this needs.

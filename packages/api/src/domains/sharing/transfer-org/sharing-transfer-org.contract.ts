@@ -4,7 +4,7 @@ import {
   zTransferResourceBody,
   zTransferResourcePathParams,
   zTransferResourceResponse,
-} from "./sharing-transfer-org.schema";
+} from "./sharing-transfer-org.schema.js";
 
 /**
  * Move a resource from one organization to another — the release valve for the

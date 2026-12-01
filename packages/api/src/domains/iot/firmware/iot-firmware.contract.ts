@@ -1,6 +1,6 @@
 import { oc } from "@orpc/contract";
 
-import { zFirmwareFamilyPathParam, zFirmwareReleaseList } from "./iot-firmware.schema";
+import { zFirmwareFamilyPathParam, zFirmwareReleaseList } from "./iot-firmware.schema.js";
 
 export const iotFirmwareContract = {
   listIotFirmwareReleases: oc

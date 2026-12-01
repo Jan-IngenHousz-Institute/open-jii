@@ -4,7 +4,7 @@ import {
   zExperimentProjectTransferQuestionInput,
   zExperimentProjectTransferWebhookPayload,
   zExperimentProjectTransferWebhookResponse,
-} from "./experiment-project-transfer-webhook.schema";
+} from "./experiment-project-transfer-webhook.schema.js";
 
 describe("zExperimentProjectTransferQuestionInput", () => {
   it("should validate a yes_no question", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { zFirmwareFamily, zFirmwareRelease } from "./iot-firmware.schema";
+import { zFirmwareFamily, zFirmwareRelease } from "./iot-firmware.schema.js";
 
 describe("zFirmwareFamily", () => {
   it("covers only the families JII builds firmware for", () => {

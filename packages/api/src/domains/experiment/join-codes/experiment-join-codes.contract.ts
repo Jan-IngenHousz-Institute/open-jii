@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zExperimentIdPathParam } from "../experiment.schema";
+import { zExperimentIdPathParam } from "../experiment.schema.js";
 import {
   zCreateJoinCodeBody,
   zExperimentJoinCode,
@@ -9,7 +9,7 @@ import {
   zJoinCodePathParam,
   zJoinCodePreview,
   zRedeemJoinCodeResponse,
-} from "./experiment-join-codes.schema";
+} from "./experiment-join-codes.schema.js";
 
 /**
  * Organizer routes hang off the experiment; the two joiner routes deliberately do

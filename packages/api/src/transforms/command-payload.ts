@@ -1,6 +1,6 @@
 import { parse as parseYaml } from "yaml";
 
-import type { CommandFormat } from "../domains/experiment/experiment.schema";
+import type { CommandFormat } from "../domains/experiment/experiment.schema.js";
 
 export interface InlineCommand {
   format: CommandFormat;

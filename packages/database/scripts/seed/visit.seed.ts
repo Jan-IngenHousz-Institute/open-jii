@@ -1,6 +1,6 @@
-import { db } from "../../src/postgres/database";
-import { resourceVisits } from "../../src/postgres/schema";
-import type { SeedExperiment, SeedMacro, SeedProtocol, SeedUser, SeedWorkbook } from "./types";
+import { db } from "../../src/postgres/database.js";
+import { resourceVisits } from "../../src/postgres/schema.js";
+import type { SeedExperiment, SeedMacro, SeedProtocol, SeedUser, SeedWorkbook } from "./types.js";
 
 const MINUTE = 60_000;
 

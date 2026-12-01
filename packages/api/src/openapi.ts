@@ -3,11 +3,11 @@ import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import fs from "fs";
 import path from "path";
 
-import { contract } from "./contract";
+import { contract } from "./contract.js";
 import {
   zExperimentDataFilterValue,
   zExperimentRelativeTimeWindow,
-} from "./domains/experiment/data/experiment-data.schema";
+} from "./domains/experiment/data/experiment-data.schema.js";
 
 const generator = new OpenAPIGenerator({
   schemaConverters: [new ZodToJsonSchemaConverter()],
@@ -78,7 +78,7 @@ export async function generateOpenApiDocument() {
 
 async function generate() {
   const openApiDocument = await generateOpenApiDocument();
-  const outputDir = path.resolve(__dirname, "../dist");
+  const outputDir = path.resolve(import.meta.dirname, "../dist");
   if (!fs.existsSync(outputDir)) {
     fs.mkdirSync(outputDir, { recursive: true });
   }
