@@ -82,13 +82,14 @@ describe("AddFilterDraftEditor", () => {
       column: { name: "dose", type_name: "DOUBLE", type_text: "DOUBLE" },
       draft: { column: "dose", operator: "in", value: [2, "bad"] },
     });
-    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
     const apply = screen.getByRole("button", { name: "dataFilters.apply" });
     await waitFor(() => expect(apply).toBeEnabled());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("combobox"));
     await user.click(screen.getByRole("option", { name: "dataFilters.operatorNotIn" }));
 
+    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
     expect(form.getValues("value")).toEqual([2, "bad"]);
     expect(input).toHaveValue("2, bad");
     expect(input).not.toHaveAttribute("aria-invalid");

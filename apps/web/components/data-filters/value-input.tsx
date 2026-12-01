@@ -69,7 +69,15 @@ export function FilterValueInput({
         />
       );
     }
-    return <CommaSeparatedInput value={value} onChange={onChange} kind={kind} />;
+    return (
+      <CommaSeparatedInput
+        key={operator}
+        value={value}
+        onChange={onChange}
+        numericType={kind === "numeric" ? column?.type_text.toUpperCase() : undefined}
+        exclude={operator === "not_in"}
+      />
+    );
   }
 
   if (kind === "temporal") {

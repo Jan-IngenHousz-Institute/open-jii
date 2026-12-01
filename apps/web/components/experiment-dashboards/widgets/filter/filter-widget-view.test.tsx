@@ -1,3 +1,4 @@
+import { useColumnMetadata } from "@/hooks/experiment/useColumnMetadata/useColumnMetadata";
 import { createFilterWidget } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
@@ -197,6 +198,43 @@ describe("FilterWidgetView", () => {
     expect(screen.getByText("1 applied, 0 skipped")).toBeInTheDocument();
   });
 
+  it("clears the draft and its warning when resetting to the same exclusion values", async () => {
+    mountColumns();
+    const widget = createFilterWidget({
+      config: { tableName: "raw_data", column: "value", operator: "not_in", defaultValue: [2] },
+    });
+    const user = userEvent.setup();
+    render(
+      <DashboardFiltersProvider widgets={[widget]}>
+        <FilterWidgetView widget={widget} experimentId="exp-1" />
+        <FilterStatus />
+      </DashboardFiltersProvider>,
+    );
+
+    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    await user.type(input, ", bad");
+    expect(await screen.findByText("dataFilters.ignoredNonNumbers")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /widget.filterReset/ }));
+
+    expect(screen.getByRole("textbox")).toHaveValue("2");
+    expect(screen.queryByText("dataFilters.ignoredNonNumbers")).not.toBeInTheDocument();
+    expect(screen.getByText("1 applied, 0 skipped")).toBeInTheDocument();
+  });
+
+  it.each([{ value: ["1d"] }, { value: [2, "1d"] }])(
+    "keeps the existing numeric in list $value without a warning",
+    async ({ value }) => {
+      mountColumns();
+      renderSavedMixedFilter("in", value);
+
+      expect(await screen.findByText("Column type: DOUBLE")).toBeInTheDocument();
+      expect(screen.getByRole("textbox")).toHaveValue(value.join(", "));
+      expect(screen.queryByText("dataFilters.ignoredNonNumbers")).not.toBeInTheDocument();
+      expect(screen.getByText("1 applied, 0 skipped")).toBeInTheDocument();
+    },
+  );
+
   it("applies the saved list before metadata arrives and warns once it knows the column type", async () => {
     let releaseMetadata!: () => void;
     const metadata = new Promise<void>((resolve) => {
@@ -229,19 +267,30 @@ describe("FilterWidgetView", () => {
   });
 });
 
-function renderSavedMixedFilter() {
+function ColumnType() {
+  const { columns } = useColumnMetadata("exp-1", "raw_data");
+  const type = columns.find(({ name }) => name === "value")?.type_text;
+  return type && <span>Column type: {type}</span>;
+}
+
+function renderSavedMixedFilter(
+  operator: "in" | "not_in" = "not_in",
+  defaultValue: (string | number)[] = [2, "bad"],
+) {
   const widget = createFilterWidget({
     config: {
       tableName: "raw_data",
       column: "value",
-      operator: "not_in",
-      defaultValue: [2, "bad"],
+      showTitle: true,
+      operator,
+      defaultValue,
     },
   });
   return render(
     <DashboardFiltersProvider widgets={[widget]}>
       <FilterWidgetView widget={widget} experimentId="exp-1" />
       <FilterStatus />
+      <ColumnType />
     </DashboardFiltersProvider>,
   );
 }

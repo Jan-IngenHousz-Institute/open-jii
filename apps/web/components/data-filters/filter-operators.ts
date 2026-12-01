@@ -5,7 +5,7 @@ import type {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { zExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import { getColumnKind } from "@repo/api/transforms/column-type-utils";
+import { getColumnKind, isWellKnownSortableType } from "@repo/api/transforms/column-type-utils";
 import type { ColumnKind } from "@repo/api/transforms/column-type-utils";
 
 export interface OperatorChoice {
@@ -45,8 +45,9 @@ const CATEGORICAL_OPERATORS: OperatorChoice[] = [
   { value: "not_equals", label: "is not" },
   { value: "contains", label: "contains" },
   { value: "in", label: "in" },
-  NOT_IN_OPERATOR,
 ];
+
+const TEXT_OPERATORS = [...CATEGORICAL_OPERATORS, NOT_IN_OPERATOR];
 
 const UNKNOWN_OPERATORS: OperatorChoice[] = [
   { value: "equals", label: "=" },
@@ -58,10 +59,7 @@ const UNKNOWN_OPERATORS: OperatorChoice[] = [
   { value: "between", label: "between" },
   { value: "contains", label: "contains" },
   { value: "in", label: "in" },
-  NOT_IN_OPERATOR,
 ];
-
-export const ALL_OPERATORS = UNKNOWN_OPERATORS;
 
 export function operatorsForKind(kind: ColumnKind | undefined): OperatorChoice[] {
   if (kind === "numeric") {
@@ -71,13 +69,23 @@ export function operatorsForKind(kind: ColumnKind | undefined): OperatorChoice[]
     return TEMPORAL_OPERATORS;
   }
   if (kind === "categorical") {
-    return CATEGORICAL_OPERATORS;
+    return TEXT_OPERATORS;
   }
   return UNKNOWN_OPERATORS;
 }
 
 export function operatorsForColumn(column: ExperimentDataColumn | undefined): OperatorChoice[] {
-  return operatorsForKind(column ? getColumnKind(column.type_text) : undefined);
+  const type = column?.type_text;
+  const kind = getColumnKind(type);
+  if (
+    kind === "categorical" &&
+    type !== "STRING" &&
+    type !== "BOOLEAN" &&
+    !isWellKnownSortableType(type)
+  ) {
+    return CATEGORICAL_OPERATORS;
+  }
+  return operatorsForKind(kind);
 }
 
 export function filterOperatorLabel(

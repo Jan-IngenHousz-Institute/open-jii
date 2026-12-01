@@ -4,8 +4,10 @@ import type { ChangeEvent } from "react";
 import { useId, useState } from "react";
 
 import type { ExperimentDataFilterValue } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import type { getColumnKind } from "@repo/api/transforms/column-type-utils";
-import { parseNumericFilterToken } from "@repo/api/transforms/numeric-filter-token";
+import {
+  parseNumericExclusionToken,
+  parseNumericFilterToken,
+} from "@repo/api/transforms/numeric-filter-token";
 import { useTranslation } from "@repo/i18n";
 import { Input } from "@repo/ui/components/input";
 
@@ -14,7 +16,15 @@ import { scalarFilterDisplay } from "../scalar-filter-display";
 export interface CommaSeparatedInputProps {
   value: ExperimentDataFilterValue;
   onChange: (value: ExperimentDataFilterValue) => void;
-  kind: ReturnType<typeof getColumnKind>;
+  numericType?: string;
+  exclude: boolean;
+}
+
+interface InputDraft {
+  text: string;
+  source: string;
+  pending: string;
+  entryMode: "saved" | "numeric" | "text";
 }
 
 function commaSeparatedParts(text: string): string[] {
@@ -24,47 +34,73 @@ function commaSeparatedParts(text: string): string[] {
     .filter(Boolean);
 }
 
-function numericParts(parts: string[]) {
+function numericParts(parts: (string | number)[], exclusionType?: string) {
   const values: number[] = [];
   const notNumbers: string[] = [];
   const tooPrecise: string[] = [];
   for (const part of parts) {
-    const result = parseNumericFilterToken(part);
+    const result = exclusionType
+      ? parseNumericExclusionToken(part, exclusionType)
+      : parseNumericFilterToken(part);
     if (result.kind === "number") values.push(result.value);
-    else if (result.kind === "notNumber") notNumbers.push(part);
-    else tooPrecise.push(part);
+    else if (result.kind === "notNumber") notNumbers.push(String(part));
+    else tooPrecise.push(String(part));
   }
   return { values, notNumbers, tooPrecise };
 }
 
-export function CommaSeparatedInput({ value, onChange, kind }: CommaSeparatedInputProps) {
+export function CommaSeparatedInput({
+  value,
+  onChange,
+  numericType,
+  exclude,
+}: CommaSeparatedInputProps) {
   const { t } = useTranslation("common");
   const warningId = useId();
   const formatted = scalarFilterDisplay(value);
-  const [draft, setDraft] = useState({
+  const [draft, setDraft] = useState<InputDraft>({
     text: formatted,
     source: formatted,
     pending: formatted,
+    entryMode: "saved",
   });
 
   if (draft.source !== formatted) {
+    const isEcho = draft.pending === formatted;
     setDraft({
-      text: draft.pending === formatted ? draft.text : formatted,
+      text: isEcho ? draft.text : formatted,
       source: formatted,
       pending: formatted,
+      entryMode: isEcho ? draft.entryMode : "saved",
     });
   }
 
+  const exclusionType = exclude ? numericType : undefined;
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const text = e.target.value;
     const parts = commaSeparatedParts(text);
-    const nextValue = kind === "numeric" ? numericParts(parts).values : parts;
+    const nextValue = numericType ? numericParts(parts, exclusionType).values : parts;
     // Keep separators in the input when the parent echoes the parsed list back.
-    setDraft({ text, source: formatted, pending: scalarFilterDisplay(nextValue) });
+    setDraft({
+      text,
+      source: formatted,
+      pending: scalarFilterDisplay(nextValue),
+      entryMode: numericType ? "numeric" : "text",
+    });
     onChange(nextValue);
   };
 
-  const warnings = kind === "numeric" ? numericParts(commaSeparatedParts(draft.text)) : undefined;
+  const warnings =
+    numericType && (exclude || draft.entryMode === "numeric")
+      ? numericParts(
+          draft.entryMode !== "saved"
+            ? commaSeparatedParts(draft.text)
+            : Array.isArray(value)
+              ? value
+              : [],
+          exclusionType,
+        )
+      : undefined;
   const hasWarning = warnings && (warnings.notNumbers.length > 0 || warnings.tooPrecise.length > 0);
 
   return (
