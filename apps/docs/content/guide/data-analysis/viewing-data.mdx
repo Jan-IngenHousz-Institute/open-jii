@@ -412,7 +412,13 @@ vertical axis.
 ## Filter a dashboard
 
 A filter widget narrows every chart and table on the dashboard that reads the
-same data table. For a date column, choose **Last hour**, **Last 24 hours** or
+same data table. To leave out specific values, choose **not in**. On a text
+column, pick the values to exclude. On a number column, type values separated
+by commas. If a number list contains text, the dashboard skips the filter and
+shows a warning. Rows with an empty value stay in, as do rows with new values
+that aren't in your list. The chart editor and table filters offer **not in** too.
+
+For a date column, choose **Last hour**, **Last 24 hours** or
 **Last 7, 30 or 90 days** to save a rolling window. Each visit works out the
 dates again, and the control shows them below the preset's name. The chart
 editor's own filters and dashboard table filters use the same presets.
