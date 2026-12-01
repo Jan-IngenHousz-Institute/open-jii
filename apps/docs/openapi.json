@@ -3514,6 +3514,17 @@
             },
             "allowEmptyValue": true,
             "allowReserved": true
+          },
+          {
+            "name": "versions",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "JSON-encoded versions of the read's table and the table it joins, as the tables listing or change stream gave them. A server whose own listing differs lists the tables afresh before it reads, a limited number of times per experiment. Only reads the serving store answers use them"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -3657,6 +3668,77 @@
                         "type": "string",
                         "format": "date-time",
                         "description": "UTC minute used to resolve rolling time filters for this read"
+                      },
+                      "versions": {
+                        "type": "array",
+                        "maxItems": 2,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "identifier": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "raw_data",
+                                    "device"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 256
+                                }
+                              ]
+                            },
+                            "totalRows": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "latestRowAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "schemaRevision": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 128
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "contentRevision": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 128
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "identifier",
+                            "totalRows",
+                            "latestRowAt",
+                            "schemaRevision"
+                          ],
+                          "description": "One table's version, with its fields as the tables listing gives them"
+                        },
+                        "description": "The versions of the read's table and the table it joins that the answer came from, given only when the read named versions and the serving store answered it. They differ from those named when the server could not list afresh within its wait or its limit, or listed a newer version"
                       }
                     },
                     "required": [
@@ -3752,6 +3834,17 @@
             },
             "allowEmptyValue": true,
             "allowReserved": true
+          },
+          {
+            "name": "versions",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "JSON-encoded versions of the read's table and the table it joins, as the tables listing or change stream gave them. A server whose own listing differs lists the tables afresh before it reads, a limited number of times per experiment. Only reads the serving store answers use them"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -3779,6 +3872,77 @@
                     "truncated": {
                       "type": "boolean",
                       "description": "True when the column has more values than `limit` returned"
+                    },
+                    "versions": {
+                      "type": "array",
+                      "maxItems": 2,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "identifier": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "raw_data",
+                                  "device"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            ]
+                          },
+                          "totalRows": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "latestRowAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "schemaRevision": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "contentRevision": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "identifier",
+                          "totalRows",
+                          "latestRowAt",
+                          "schemaRevision"
+                        ],
+                        "description": "One table's version, with its fields as the tables listing gives them"
+                      },
+                      "description": "The versions of the read's table and the table it joins that the answer came from, given only when the read named versions and the serving store answered it. They differ from those named when the server could not list afresh within its wait or its limit, or listed a newer version"
                     }
                   },
                   "required": [
@@ -3837,6 +4001,17 @@
                 }
               ],
               "description": "Table whose columns to return"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "versions",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "JSON-encoded versions of the read's table and the table it joins, as the tables listing or change stream gave them. A server whose own listing differs lists the tables afresh before it reads, a limited number of times per experiment. Only reads the serving store answers use them"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -3908,6 +4083,77 @@
                         ]
                       },
                       "description": "The columns a read of the table returns, in order"
+                    },
+                    "versions": {
+                      "type": "array",
+                      "maxItems": 2,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "identifier": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "raw_data",
+                                  "device"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            ]
+                          },
+                          "totalRows": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "latestRowAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "schemaRevision": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "contentRevision": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "identifier",
+                          "totalRows",
+                          "latestRowAt",
+                          "schemaRevision"
+                        ],
+                        "description": "One table's version, with its fields as the tables listing gives them"
+                      },
+                      "description": "The versions of the read's table and the table it joins that the answer came from, given only when the read named versions and the serving store answered it. They differ from those named when the server could not list afresh within its wait or its limit, or listed a newer version"
                     }
                   },
                   "required": [

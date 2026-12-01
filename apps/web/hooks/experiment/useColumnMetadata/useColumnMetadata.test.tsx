@@ -1,5 +1,7 @@
+import { orpc } from "@/lib/orpc";
+import { createExperimentTable } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { renderHook, waitFor } from "@/test/test-utils";
+import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import { describe, it, expect } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -27,6 +29,41 @@ describe("useColumnMetadata", () => {
     rerender({ matchColumn: "station" });
     await waitFor(() => expect(spy.calls).toHaveLength(2));
     expect(spy.calls[1].query.join).toBe(JSON.stringify(join));
+  });
+
+  it("sends the versions the store listing holds for both joined tables", async () => {
+    const join = {
+      tableName: "weather",
+      matchColumn: "station",
+      primaryTimeColumn: "timestamp",
+      secondaryTimeColumn: "timestamp",
+      toleranceMinutes: 5,
+    };
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryDefaults(orpc.experiments.getExperimentTables.key(), { gcTime: Infinity });
+    queryClient.setQueryData(
+      orpc.experiments.getExperimentTables.queryKey({ input: { id: "exp-1" } }),
+      {
+        headers: { "x-data-source": "store" },
+        body: [
+          createExperimentTable({ identifier: "leaf", schemaRevision: "leaf-2" }),
+          createExperimentTable({ identifier: "weather", schemaRevision: "weather-3" }),
+        ],
+      },
+    );
+    const spy = server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [] },
+    });
+
+    renderHook(() => useColumnMetadata("exp-1", "leaf", join), { queryClient });
+
+    await waitFor(() => expect(spy.calls).toHaveLength(1));
+    const versions: unknown = JSON.parse(spy.calls[0]?.query.versions ?? "null");
+    expect(versions).toMatchObject([
+      { identifier: "leaf", schemaRevision: "leaf-2" },
+      { identifier: "weather", schemaRevision: "weather-3" },
+    ]);
+    expect(spy.calls[0]?.query.join).toBe(JSON.stringify(join));
   });
 
   it("returns the table's columns", async () => {

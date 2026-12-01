@@ -59,11 +59,12 @@ export class GetExperimentTableColumnsUseCase {
         tableName: query.tableName,
         join: query.join,
         source,
+        versions: query.versions,
       });
       if (columnsResult.isFailure()) {
         return columnsResult;
       }
-      return success({ columns: columnsResult.value });
+      return success(columnsResult.value);
     });
   }
 }

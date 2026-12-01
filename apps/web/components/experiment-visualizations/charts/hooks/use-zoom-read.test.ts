@@ -1,4 +1,5 @@
-import { createExperimentDataTable } from "@/test/factories";
+import { orpc } from "@/lib/orpc";
+import { createExperimentDataTable, createExperimentTable } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
@@ -87,6 +88,25 @@ describe("useZoomRead", () => {
     second.unmount();
     client.clear();
   });
+  it("sends the version the store listing holds with the extent, bucket and row reads", async () => {
+    const client = createTestQueryClient();
+    // The page's listing outlives the reads, which no observer here keeps.
+    client.setQueryDefaults(orpc.experiments.getExperimentTables.key(), { gcTime: Infinity });
+    client.setQueryData(orpc.experiments.getExperimentTables.queryKey({ input: { id: "exp-1" } }), {
+      headers: { "x-data-source": "store" },
+      body: [createExperimentTable({ identifier: "raw_data", totalRows: 250 })],
+    });
+    const spy = server.mount(contract.experiments.getExperimentData, { body: answer([150, 100]) });
+
+    renderHook(() => useZoomRead(INPUT), { queryClient: client });
+
+    await waitFor(() => expect(spy.calls.some((call) => !aggregationOf(call))).toBe(true));
+    for (const call of spy.calls) {
+      const versions: unknown = JSON.parse(call.query.versions);
+      expect(versions).toMatchObject([{ identifier: "raw_data", totalRows: 250 }]);
+    }
+  });
+
   it("draws the whole series from buckets when it is longer than one read", async () => {
     const spy = server.mount(contract.experiments.getExperimentData, {
       body: answer([150_000, 100_000]),

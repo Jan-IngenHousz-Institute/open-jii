@@ -1,4 +1,5 @@
-import { createExperimentDataTable } from "@/test/factories";
+import { orpc } from "@/lib/orpc";
+import { createExperimentDataTable, createExperimentTable } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { act, createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import { relativeFilterStaleTime } from "@/util/relative-filter-query-options";
@@ -79,6 +80,48 @@ describe("useExperimentVisualizationData", () => {
       ).toBe(expected);
     },
   );
+
+  it("sends the versions the store listing holds for the chart's table and the one it joins", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryDefaults(orpc.experiments.getExperimentTables.key(), { gcTime: Infinity });
+    queryClient.setQueryData(
+      orpc.experiments.getExperimentTables.queryKey({ input: { id: "exp-1" } }),
+      {
+        headers: { "x-data-source": "store" },
+        body: [
+          createExperimentTable({ identifier: "raw_data", totalRows: 11 }),
+          createExperimentTable({ identifier: "weather", totalRows: 3 }),
+          createExperimentTable({ identifier: "macro-1", totalRows: 7 }),
+        ],
+      },
+    );
+    const spy = server.mount(contract.experiments.getExperimentData, {
+      body: [createExperimentDataTable()],
+    });
+
+    renderHook(
+      () =>
+        useExperimentVisualizationData("exp-1", {
+          tableName: "raw_data",
+          columns: ["timestamp", "temperature"],
+          join: {
+            tableName: "weather",
+            matchColumn: "station",
+            primaryTimeColumn: "timestamp",
+            secondaryTimeColumn: "timestamp",
+            toleranceMinutes: 5,
+          },
+        }),
+      { queryClient },
+    );
+
+    await waitFor(() => expect(spy.calls).toHaveLength(1));
+    const versions: unknown = JSON.parse(spy.calls[0]?.query.versions ?? "null");
+    expect(versions).toMatchObject([
+      { identifier: "raw_data", totalRows: 11 },
+      { identifier: "weather", totalRows: 3 },
+    ]);
+  });
 
   it("should return successful data and table info", async () => {
     server.mount(contract.experiments.getExperimentData, {

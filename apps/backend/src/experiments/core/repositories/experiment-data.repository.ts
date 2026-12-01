@@ -8,6 +8,7 @@ import {
 import type {
   ExperimentDataFlagged,
   ExperimentDataJoin,
+  ExperimentTableHeldVersion,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import {
   getColumnKind,
@@ -142,6 +143,34 @@ interface TableShape {
   phoneAnnotationsFrom?: string;
   /** Every query of a flagged read keeps the same rows: those with a flag, or those without. */
   flagged?: FlaggedRows;
+  /** The table a joined read matches rows from, as the snapshot lists it. */
+  joinedMetadata?: ExperimentTableMetadata;
+  /** Whether the read named the versions its caller holds, so its answer says which it came from. */
+  followsVersions?: boolean;
+}
+
+/** Past this a read answers from the snapshot it holds, as a read naming no version would. */
+const CATCH_UP_WAIT_MS = 2_000;
+
+/**
+ * How many listings reads may start for versions a task does not hold, for one experiment and for
+ * all of them, within a window as long as a snapshot stays fresh. A listing counts from its start,
+ * however it ends.
+ */
+const CATCH_UPS_PER_EXPERIMENT = 5;
+const CATCH_UPS_PER_TASK = 30;
+const CATCH_UP_WINDOW_MS = 15_000;
+
+/**
+ * A listing a read started because it named a version the task did not hold. One that failed or
+ * ran long leaves the experiment's reads on the snapshot for the rest of its window.
+ */
+interface CatchUp {
+  key: string;
+  startedAt: number;
+  endedAt?: number;
+  hasFailed?: boolean;
+  listing: Promise<unknown>;
 }
 
 type RenamedColumns = Map<string, { name: string; source: VariantColumn }>;
@@ -155,6 +184,12 @@ export class ExperimentDataRepository {
    * asking the same question join the running statement instead of queueing a copy behind it.
    */
   private readonly readsInFlight = new Map<string, Promise<Result<SchemaData>>>();
+
+  /**
+   * The catch-up listings this task started within the window, oldest first. Each leaves as the
+   * window passes it and none is added past `CATCH_UPS_PER_TASK`, so no request can grow it.
+   */
+  private catchUps: CatchUp[] = [];
 
   constructor(
     @Inject(DATABRICKS_PORT) private readonly databricksPort: DatabricksPort,
@@ -194,6 +229,7 @@ export class ExperimentDataRepository {
     limit?: number;
     flagged?: ExperimentDataFlagged;
     source: ExperimentDataSource;
+    versions?: ExperimentTableHeldVersion[];
   }): Promise<Result<TableDataDto[]>> {
     const {
       experimentId,
@@ -210,6 +246,7 @@ export class ExperimentDataRepository {
       limit,
       flagged,
       source,
+      versions,
     } = params;
 
     const hasAggregation =
@@ -242,18 +279,20 @@ export class ExperimentDataRepository {
       metadataMs: 0,
     };
 
-    const [shapeResult, metadataMs] = await this.measure(() =>
-      isUnflaggedChart || join !== undefined
+    const [shapeResult, metadataMs] = await this.measure(async () => {
+      const followsVersions = await this.catchUp(experimentId, source, versions);
+      const listed = await (isUnflaggedChart || join !== undefined
         ? this.listedShape(experimentId, tableName, source, join)
-        : this.tableShape(experimentId, tableName, source),
-    );
+        : this.tableShape(experimentId, tableName, source));
+      return listed.isSuccess() ? success({ ...listed.value, followsVersions }) : listed;
+    });
     read.metadataMs = metadataMs;
 
     if (shapeResult.isFailure()) {
       return shapeResult;
     }
 
-    let shape = shapeResult.value;
+    let shape: TableShape = shapeResult.value;
     if (join) {
       const joined = await this.joinedShape(experimentId, tableName, shape, join);
       if (joined.isFailure()) return joined;
@@ -431,15 +470,23 @@ export class ExperimentDataRepository {
     limit: number;
     source: ExperimentDataSource;
     offset?: number;
-  }): Promise<Result<{ values: (string | number)[]; truncated: boolean }>> {
-    const { experimentId, experiment, tableName, column, limit, offset, source } = params;
+    versions?: ExperimentTableHeldVersion[];
+  }): Promise<
+    Result<{
+      values: (string | number)[];
+      truncated: boolean;
+      versions?: ExperimentTableHeldVersion[];
+    }>
+  > {
+    const { experimentId, experiment, tableName, column, limit, offset, source, versions } = params;
 
+    const followsVersions = await this.catchUp(experimentId, source, versions);
     const shapeResult = await this.listedShape(experimentId, tableName, source);
     if (shapeResult.isFailure()) {
       return shapeResult;
     }
 
-    const shape = shapeResult.value;
+    const shape = { ...shapeResult.value, followsVersions };
     const anonymizedResult = await this.anonymizedQuery(experiment, tableName, shape.source, {
       columns: [column],
       orderDirection: "ASC",
@@ -499,7 +546,7 @@ export class ExperimentDataRepository {
       experiment,
     );
 
-    return success({ values, truncated });
+    return success({ values, truncated, versions: this.answeredFrom(shape) });
   }
 
   /**
@@ -512,14 +559,23 @@ export class ExperimentDataRepository {
     tableName: string;
     join?: ExperimentDataJoin;
     source: ExperimentDataSource;
-  }): Promise<Result<SchemaDataDto["columns"]>> {
-    const { experimentId, tableName, join, source } = params;
+    versions?: ExperimentTableHeldVersion[];
+  }): Promise<
+    Result<{ columns: SchemaDataDto["columns"]; versions?: ExperimentTableHeldVersion[] }>
+  > {
+    const { experimentId, tableName, join, source, versions } = params;
+    const followsVersions = await this.catchUp(experimentId, source, versions);
+
     if (join) {
       const shape = await this.listedShape(experimentId, tableName, source, join);
       if (shape.isFailure()) return shape;
       const joined = await this.joinedShape(experimentId, tableName, shape.value, join);
       if (joined.isFailure()) return joined;
-      return success(joined.value.columns);
+      const { columns } = joined.value;
+      return success({
+        columns,
+        versions: this.answeredFrom({ ...joined.value, followsVersions }),
+      });
     }
 
     const shapeResult = await this.listedShape(experimentId, tableName, source);
@@ -527,7 +583,7 @@ export class ExperimentDataRepository {
       return shapeResult;
     }
 
-    const shape = shapeResult.value;
+    const shape = { ...shapeResult.value, followsVersions };
     const queryResult = await this.buildQuery(experimentId, shape, { limit: 1 });
     if (queryResult.isFailure()) {
       return queryResult;
@@ -543,7 +599,7 @@ export class ExperimentDataRepository {
         }
         return this.describeColumns(dataResult.value.columns, shape);
       });
-      return columns ?? [];
+      return { columns: columns ?? [], versions: this.answeredFrom(shape) };
     });
   }
 
@@ -607,6 +663,143 @@ export class ExperimentDataRepository {
     return tryCatch(() =>
       this.cachePort.refresh(key, () => this.loadTablesMetadata(experimentId, source)),
     );
+  }
+
+  /**
+   * Lists the tables afresh where this task's snapshot differs from a version the caller holds,
+   * such as one a change event from another task announced. Every task reads the one store, so a
+   * listing begun after the read arrived holds that version or a newer one. Versions are compared
+   * for difference, not order, since a reload can lower a count. A read joins a catch-up already
+   * running for the experiment, and waits on one no longer than `CATCH_UP_WAIT_MS` from the read's
+   * arrival or from the catch-up's start. Past that, once the budget is spent, or after a catch-up
+   * failed or ran long within the window, it answers from the snapshot as a read naming no version
+   * does. A task with no snapshot yet lists first, as for any read, and catches up after that only
+   * within the same wait. Says whether the read follows the versions, so its answer can say which
+   * it came from.
+   */
+  private async catchUp(
+    experimentId: string,
+    source: ExperimentDataSource,
+    versions: ExperimentTableHeldVersion[] | undefined,
+  ): Promise<boolean> {
+    const isFollowed = versions !== undefined && this.dataSource.readsFor(source).listsTablesAfresh;
+    if (!isFollowed) {
+      return false;
+    }
+
+    const deadline = performance.now() + CATCH_UP_WAIT_MS;
+    const snapshot = await this.tablesMetadata(experimentId, source);
+    // With no snapshot to compare, the read answers as one naming no version does.
+    if (snapshot.isFailure() || this.holds(snapshot.value, versions)) {
+      return true;
+    }
+
+    const catchUp = this.catchUpFor(experimentId, source, deadline);
+    if (catchUp !== undefined) {
+      const until = Math.min(deadline, catchUp.startedAt + CATCH_UP_WAIT_MS);
+      await this.within(catchUp.listing, until - performance.now());
+    }
+    return true;
+  }
+
+  /**
+   * The catch-up a read may wait on: one running for the experiment, or one begun now within the
+   * budget. A catch-up lists through the cache, so it shares a listing already running, such as
+   * the reload of a snapshot past its fresh time.
+   */
+  private catchUpFor(
+    experimentId: string,
+    source: ExperimentDataSource,
+    deadline: number,
+  ): CatchUp | undefined {
+    const now = performance.now();
+    const key = this.tablesMetadataKey(experimentId, source);
+    this.catchUps = this.catchUps.filter(({ startedAt }) => now - startedAt < CATCH_UP_WINDOW_MS);
+    const ofExperiment = this.catchUps.filter((catchUp) => catchUp.key === key);
+    const isTroubled = ofExperiment.some(
+      ({ startedAt, endedAt, hasFailed }) =>
+        hasFailed === true || (endedAt ?? now) - startedAt > CATCH_UP_WAIT_MS,
+    );
+    if (isTroubled) {
+      return undefined;
+    }
+
+    const running = ofExperiment.find(({ endedAt }) => endedAt === undefined);
+    const isSpent =
+      ofExperiment.length >= CATCH_UPS_PER_EXPERIMENT ||
+      this.catchUps.length >= CATCH_UPS_PER_TASK ||
+      now >= deadline;
+    if (running !== undefined || isSpent) {
+      return running;
+    }
+
+    const listing = tryCatch(() =>
+      this.cachePort.refresh(key, () => this.loadTablesMetadata(experimentId, source)),
+    );
+    const catchUp: CatchUp = { key, startedAt: now, listing };
+    this.catchUps.push(catchUp);
+    void listing.then((result) => {
+      catchUp.endedAt = performance.now();
+      catchUp.hasFailed = result.isFailure();
+      const tookMs = catchUp.endedAt - catchUp.startedAt;
+      if (result.isFailure() || tookMs > CATCH_UP_WAIT_MS) {
+        this.logger.warn({
+          msg: "Listing the tables for a version a read named failed or ran long, so reads answered from the snapshot",
+          operation: "catchUp",
+          experimentId,
+          tookMs,
+          error: result.isFailure() ? result.error.message : undefined,
+        });
+      }
+    });
+    return catchUp;
+  }
+
+  /** Whether the snapshot holds each version named, field for field as the listing gives them. */
+  private holds(
+    snapshot: ExperimentTableMetadata[],
+    versions: ExperimentTableHeldVersion[],
+  ): boolean {
+    return versions.every((version) => {
+      const table = snapshot.find(({ identifier }) => identifier === version.identifier);
+      return (
+        table?.rowCount === version.totalRows &&
+        table.latestRowAt === version.latestRowAt &&
+        table.schemaRevision === version.schemaRevision &&
+        (table.contentRevision ?? null) === (version.contentRevision ?? null)
+      );
+    });
+  }
+
+  /** The versions of its tables a read that named versions answered from, when the store did. */
+  private answeredFrom(shape: TableShape): ExperimentTableHeldVersion[] | undefined {
+    const isAnswered = shape.followsVersions === true && shape.source === "store";
+    if (!isAnswered) {
+      return undefined;
+    }
+
+    const tables = shape.joinedMetadata ? [shape.metadata, shape.joinedMetadata] : [shape.metadata];
+    return tables.map(({ identifier, rowCount, latestRowAt, schemaRevision, contentRevision }) => ({
+      identifier,
+      totalRows: rowCount,
+      latestRowAt,
+      schemaRevision,
+      contentRevision: contentRevision ?? null,
+    }));
+  }
+
+  /** The work's answer, or nothing once it has run past `ms`, though it carries on. */
+  private async within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+    let timer: NodeJS.Timeout | undefined;
+    const gaveUp = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), ms);
+    });
+
+    try {
+      return await Promise.race([work, gaveUp]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private tablesMetadataKey(experimentId: string, source: ExperimentDataSource): string {
@@ -684,7 +877,8 @@ export class ExperimentDataRepository {
       return columnsResult;
     }
 
-    const referenceOf = (name: string) => this.contributorReference(name, columnsResult.value);
+    const referenceOf = (name: string) =>
+      this.contributorReference(name, columnsResult.value.columns);
 
     const contributorOrder = aggregation?.functions?.find(
       (item) => item.orderColumn !== undefined && referenceOf(item.orderColumn) !== undefined,
@@ -980,8 +1174,8 @@ export class ExperimentDataRepository {
       source: shape.source,
     });
     if (secondaryColumns.isFailure()) return secondaryColumns;
-    const left = primaryColumns.value;
-    const right = secondaryColumns.value;
+    const left = primaryColumns.value.columns;
+    const right = secondaryColumns.value.columns;
     const matchLeft = left.find((c) => c.name === join.matchColumn);
     const matchRight = right.find((c) => c.name === join.matchColumn);
     if (
@@ -1011,6 +1205,7 @@ export class ExperimentDataRepository {
     const { metadata, variants, exceptColumns, reservedColumns } = secondary.value;
     return success({
       ...shape,
+      joinedMetadata: metadata,
       columns: [...left, ...resolved],
       join: {
         ...join,
@@ -1167,14 +1362,14 @@ export class ExperimentDataRepository {
     let effectiveAggregation = aggregation;
     if (aggregation?.functions?.some((item) => takesWindow(item.function))) {
       const columnsResult = shape.columns
-        ? success(shape.columns)
+        ? success({ columns: shape.columns })
         : await this.getTableColumns({
             experimentId,
             tableName: metadata.identifier,
             source: shape.source,
           });
       if (columnsResult.isFailure()) return columnsResult;
-      const tableColumns = columnsResult.value;
+      const tableColumns = columnsResult.value.columns;
       effectiveAggregation = {
         ...aggregation,
         functions: aggregation.functions.map((item) => ({
@@ -1244,7 +1439,11 @@ export class ExperimentDataRepository {
   }
 
   private executeQuery(shape: TableShape, query: TableQuery): Promise<Result<SchemaData>> {
-    const key = `${shape.source}:${JSON.stringify(query)}`;
+    // A read that named versions joins only a statement built from the snapshot versions it reads,
+    // which began after a listing that held them had ended.
+    const versions = this.answeredFrom(shape);
+    const asOf = versions === undefined ? "" : JSON.stringify(versions);
+    const key = `${shape.source}:${JSON.stringify(query)}${asOf}`;
     const running = this.readsInFlight.get(key);
     if (running !== undefined) {
       return running;
@@ -1320,6 +1519,7 @@ export class ExperimentDataRepository {
         pageSize: rows.length,
         totalRows: data.totalRows,
         totalPages: 1,
+        versions: this.answeredFrom(shape),
       },
     ]);
   }
@@ -1501,6 +1701,7 @@ export class ExperimentDataRepository {
       pageSize,
       totalRows: rowCount,
       totalPages: Math.ceil(rowCount / pageSize),
+      versions: this.answeredFrom(shape),
     };
   }
 

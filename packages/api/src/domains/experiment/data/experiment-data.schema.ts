@@ -459,7 +459,50 @@ export const zExperimentDataFlagged = z.enum(["only", "exclude"]);
 
 export type ExperimentDataFlagged = z.infer<typeof zExperimentDataFlagged>;
 
-export const zExperimentDataQuery = z.object({
+// Either source's schema revision is an md5 hex digest and the store's content revision a UInt64.
+const zTableRevision = z.string().max(128);
+
+export const zExperimentTableHeldVersion = z
+  .object({
+    identifier: zExperimentTableNameInput,
+    totalRows: z.number().int().nonnegative(),
+    latestRowAt: z.string().datetime().nullable(),
+    schemaRevision: zTableRevision.nullable(),
+    contentRevision: zTableRevision.nullable().optional(),
+  })
+  .describe("One table's version, with its fields as the tables listing gives them");
+
+const zExperimentTableHeldVersions = jsonQuerySchema(z.array(zExperimentTableHeldVersion).max(2))
+  .optional()
+  .describe(
+    "JSON-encoded versions of the read's table and the table it joins, as the tables listing or change stream gave them. A server whose own listing differs lists the tables afresh before it reads, a limited number of times per experiment. Only reads the serving store answers use them",
+  );
+
+const zAnsweredVersions = z
+  .array(zExperimentTableHeldVersion)
+  .max(2)
+  .optional()
+  .describe(
+    "The versions of the read's table and the table it joins that the answer came from, given only when the read named versions and the serving store answered it. They differ from those named when the server could not list afresh within its wait or its limit, or listed a newer version",
+  );
+
+/** A read names versions of its own table and of the table it joins, and of no other. */
+function namesOwnTables(query: {
+  tableName: string;
+  join?: ExperimentDataJoin;
+  versions?: ExperimentTableHeldVersion[];
+}): boolean {
+  return (query.versions ?? []).every(
+    ({ identifier }) => identifier === query.tableName || identifier === query.join?.tableName,
+  );
+}
+
+const OWN_TABLES_ONLY = {
+  message: "Versions may name only the table read and the table it joins",
+  path: ["versions"],
+};
+
+const zExperimentDataQueryFields = z.object({
   page: z.coerce.number().int().min(1).optional().describe("Page number for pagination"),
   pageSize: z.coerce.number().int().min(1).max(1000).optional().describe("Number of rows per page"),
   tableName: zExperimentTableNameInput.describe(
@@ -503,7 +546,13 @@ export const zExperimentDataQuery = z.object({
     .describe(
       `Hard cap on returned rows for filtered/aggregated reads, ${DATA_QUERY_MAX_LIMIT} when omitted. Ignored when page/pageSize are used.`,
     ),
+  versions: zExperimentTableHeldVersions,
 });
+
+export const zExperimentDataQuery = zExperimentDataQueryFields.refine(
+  namesOwnTables,
+  OWN_TABLES_ONLY,
+);
 
 // Powers the searchable categorical filter UI: GET this endpoint with a
 // table + column and you get back the distinct (non-null) values, capped
@@ -511,7 +560,7 @@ export const zExperimentDataQuery = z.object({
 export const DISTINCT_VALUES_DEFAULT_LIMIT = 200;
 export const DISTINCT_VALUES_MAX_LIMIT = 1_000;
 
-export const zExperimentDistinctValuesQuery = z.object({
+const zExperimentDistinctValuesQueryFields = z.object({
   tableName: zExperimentTableNameInput.describe("Table to scan"),
   column: z.string().min(1).describe("Column whose distinct values to return"),
   offset: z.coerce
@@ -529,28 +578,42 @@ export const zExperimentDistinctValuesQuery = z.object({
     .describe(
       `Hard cap on returned values (default ${DISTINCT_VALUES_DEFAULT_LIMIT}, max ${DISTINCT_VALUES_MAX_LIMIT}).`,
     ),
+  versions: zExperimentTableHeldVersions,
 });
+
+export const zExperimentDistinctValuesQuery = zExperimentDistinctValuesQueryFields.refine(
+  namesOwnTables,
+  OWN_TABLES_ONLY,
+);
 
 export const zExperimentDistinctValuesResponse = z.object({
   values: z
     .array(z.union([z.string(), z.number()]))
     .describe("Distinct non-null values, sorted ascending. Device columns return display names."),
   truncated: z.boolean().describe("True when the column has more values than `limit` returned"),
+  versions: zAnsweredVersions,
 });
 
-export const zExperimentTableColumnsQuery = z.object({
+const zExperimentTableColumnsQueryFields = z.object({
   join: jsonQuerySchema(zExperimentDataJoin)
     .optional()
     .describe(
       "JSON-encoded second-table settings for latest earlier readings matched by key and time",
     ),
   tableName: zExperimentTableNameInput.describe("Table whose columns to return"),
+  versions: zExperimentTableHeldVersions,
 });
+
+export const zExperimentTableColumnsQuery = zExperimentTableColumnsQueryFields.refine(
+  namesOwnTables,
+  OWN_TABLES_ONLY,
+);
 
 export const zExperimentTableColumnsResponse = z.object({
   columns: z
     .array(zExperimentDataColumn)
     .describe("The columns a read of the table returns, in order"),
+  versions: zAnsweredVersions,
 });
 
 export const zExperimentDataTable = z.object({
@@ -567,6 +630,7 @@ export const zExperimentDataTable = z.object({
     .datetime()
     .optional()
     .describe("UTC minute used to resolve rolling time filters for this read"),
+  versions: zAnsweredVersions,
 });
 
 export const zExperimentDataTableList = z.array(zExperimentDataTable);
@@ -718,6 +782,7 @@ export const zExperimentTablesEvent = z.discriminatedUnion("type", [
     .describe("Sent while nothing changes, so a client can tell a quiet stream from a dropped one"),
 ]);
 
+export type ExperimentTableHeldVersion = z.infer<typeof zExperimentTableHeldVersion>;
 export type ExperimentDataQuery = z.infer<typeof zExperimentDataQuery>;
 export type ExperimentDistinctValuesQuery = z.infer<typeof zExperimentDistinctValuesQuery>;
 export type ExperimentDistinctValuesResponse = z.infer<typeof zExperimentDistinctValuesResponse>;

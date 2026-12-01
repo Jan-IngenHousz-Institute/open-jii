@@ -76,6 +76,7 @@ export class GetExperimentDataUseCase {
         join,
         limit,
         flagged,
+        versions,
       } = query;
 
       if (!tableName) {
@@ -107,6 +108,7 @@ export class GetExperimentDataUseCase {
         limit,
         flagged,
         source,
+        versions,
       });
       if (result.isFailure()) return result;
       const tables = result.value;
