@@ -241,17 +241,30 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
   }
 
   private sortsByContributorName(params: ExperimentQueryParams, idColumns: IdColumns): boolean {
-    const { ordering } = params;
-    if (ordering === undefined || ordering.mode !== undefined) {
+    const path = this.sortedPath(params);
+    if (path === undefined) {
       return false;
     }
-    // An aggregate's or a payload field's own name comes before a path into a contributor, as the
-    // store reads them.
-    const functions = params.aggregation?.functions ?? [];
+    // A payload field's own name comes before a path into a contributor, as the store reads it.
+    const isField = this.payloadFields(params).some(({ key }) => key === path);
+    const [column, field] = this.structPath(path);
+    return !isField && idColumns.get(column) === "contributor" && field === "name";
+  }
+
+  /**
+   * The path into the rows a read's sort orders them by. An aggregate of the sort's name is what
+   * the read sorts, but a running sum with nothing grouped still adds the rows up along the path.
+   */
+  private sortedPath({ ordering, aggregation }: ExperimentQueryParams): string | undefined {
+    if (ordering === undefined || ordering.mode !== undefined) {
+      return undefined;
+    }
+    const functions = aggregation?.functions ?? [];
     const isAggregate = functions.some(({ alias }) => alias === ordering.column);
-    const isField = this.payloadFields(params).some(({ key }) => key === ordering.column);
-    const [column, field] = this.structPath(ordering.column);
-    return !isAggregate && !isField && idColumns.get(column) === "contributor" && field === "name";
+    const isUngroupedSum =
+      (aggregation?.groupBy ?? []).length === 0 &&
+      functions.some((item) => item.function === "cumsum");
+    return isAggregate && !isUngroupedSum ? undefined : ordering.column;
   }
 
   /**
@@ -462,11 +475,12 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     );
   }
 
-  private sortsWholeDevice({ ordering }: ExperimentQueryParams, idColumns: IdColumns): boolean {
-    if (ordering === undefined || ordering.mode !== undefined) {
+  private sortsWholeDevice(params: ExperimentQueryParams, idColumns: IdColumns): boolean {
+    const path = this.sortedPath(params);
+    if (path === undefined) {
       return false;
     }
-    const [column, field] = this.structPath(ordering.column);
+    const [column, field] = this.structPath(path);
     return idColumns.get(column) === "device" && field === undefined;
   }
 

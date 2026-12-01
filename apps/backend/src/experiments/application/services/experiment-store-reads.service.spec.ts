@@ -589,6 +589,90 @@ describe("ExperimentStoreReadsService", () => {
     ]);
   });
 
+  // With nothing grouped, the sort also orders the rows a running sum adds up, as a path into them.
+  it("adds an ungrouped running sum named contributor.name up in the contributors' order", async () => {
+    const experimentId = "named-sums";
+    const zoe = await testApp.createTestUser({ name: "Zoe Zed" });
+    const ada = await testApp.createTestUser({ name: "Ada Lovelace" });
+    const mia = await testApp.createTestUser({ name: "Mia Moss" });
+    const row = {
+      experiment_id: experimentId,
+      macro_id: "m1",
+      timestamp: "2026-09-07 00:00:00",
+      questions_data: {},
+      annotations: [],
+      _commit_version: 1,
+      _commit_timestamp: "2026-09-07 00:00:01",
+    };
+    await testApp.store.insert({
+      table: "macro_results",
+      values: [zoe, ada, mia].map((user_id, index) => ({
+        ...row,
+        user_id,
+        id: index + 1,
+        raw_id: index + 1,
+      })),
+      format: "JSONEachRow",
+    });
+
+    const built = await reads.buildQuery({
+      tableName: "m1",
+      tableType: "macro",
+      experimentId,
+      columns: ["id"],
+      aggregation: { functions: [{ column: "*", function: "cumsum", alias: "contributor.name" }] },
+      ordering: { column: "contributor.name", direction: "DESC" },
+      isChartRead: true,
+    });
+    assertSuccess(built);
+    const data = await reads.runQuery(built.value);
+    assertSuccess(data);
+
+    expect(data.value.rows).toEqual([
+      ["1", "3"],
+      ["3", "2"],
+      ["2", "1"],
+    ]);
+  });
+
+  // An aggregate named like a contributor's name or a device sorts as itself, except where an
+  // ungrouped running sum also adds the rows up along that path.
+  it("hands the store the order a sort's path needs, not the one an aggregate's name shadows", async () => {
+    const owner = await testApp.createTestUser({ name: "Ada Lovelace" });
+    await testApp.createIotDevice({ createdBy: owner, thingName: "thing-c" });
+    vi.spyOn(store, "getExperimentIds").mockImplementation((_, of) =>
+      Promise.resolve(success(of === "contributor" ? [owner] : ["thing-c"])),
+    );
+    const build = vi.spyOn(store, "buildExperimentQuery");
+    const read = (column: string, groupBy: { column: string }[], fn: "max" | "cumsum") =>
+      reads.buildQuery({
+        ...page,
+        aggregation: { groupBy, functions: [{ column: "latitude", function: fn, alias: column }] },
+        ordering: { column },
+      });
+
+    for (const column of ["contributor.name", "device"]) {
+      await read(column, [{ column: "contributor" }], "max");
+      await read(column, [], "cumsum");
+    }
+    await reads.buildQuery({
+      ...page,
+      aggregation: {
+        groupBy: [{ column: "contributor" }],
+        functions: [{ column: "*", function: "count" }],
+      },
+      ordering: { column: "contributor.name" },
+    });
+
+    expect(build.mock.calls.map(([params]) => params.orderByIds)).toEqual([
+      undefined,
+      [[owner]],
+      undefined,
+      [["thing-c"]],
+      [[owner]],
+    ]);
+  });
+
   it("looks the devices up only for an aggregation that names one or keeps every row", async () => {
     const ids = vi.spyOn(store, "getExperimentIds").mockResolvedValue(success([]));
     const read = (aggregation: ExperimentQueryParams["aggregation"]) =>

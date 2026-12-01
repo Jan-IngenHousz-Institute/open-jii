@@ -237,6 +237,19 @@ describe("A chart read from the serving store", () => {
     ]);
   });
 
+  it("sorts by an aggregate named device as the aggregate", async () => {
+    const rows = await chartRows(ben, {
+      aggregation: JSON.stringify({
+        groupBy: [{ column: "device_name" }],
+        functions: [{ column: "latitude", function: "max", alias: "device" }],
+      }),
+      orderBy: "device",
+      orderDirection: "DESC",
+    });
+
+    expect(rows.map((row) => row.device)).toEqual(["52.10005", "5.5", "3.0", "2.0", "1.0", null]);
+  });
+
   it("refuses someone who is not a member", async () => {
     const stranger = await testApp.createTestUser({ name: "Cleo Stranger" });
     const path = testApp.resolveOrpcPath(contract.experiments.getExperimentData, {
