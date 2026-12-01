@@ -5,6 +5,8 @@ import { orpc } from "~/lib/orpc";
 
 import { DISTINCT_VALUES_MAX_LIMIT } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
+import { useHeldTableVersions } from "../useHeldTableVersions/useHeldTableVersions";
+
 const STALE_TIME = 10 * 60 * 1000;
 
 export interface UseExperimentDistinctValuesArgs {
@@ -24,17 +26,24 @@ export const useExperimentDistinctValues = ({
   enabled = true,
   allPages = false,
 }: UseExperimentDistinctValuesArgs) => {
+  const versionsOf = useHeldTableVersions(experimentId);
   const pageLimit = limit ?? (allPages ? DISTINCT_VALUES_MAX_LIMIT : undefined);
+  const inputAt = (offset: number) => ({
+    id: experimentId,
+    tableName,
+    column,
+    limit: pageLimit,
+    offset,
+  });
   const { data, isLoading, isSuccess, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useInfiniteQuery(
       orpc.experiments.getDistinctColumnValues.infiniteOptions({
-        input: (offset: number) => ({
-          id: experimentId,
-          tableName,
-          column,
-          limit: pageLimit,
-          offset,
-        }),
+        input: inputAt,
+        queryFn: ({ pageParam, signal }) =>
+          orpc.experiments.getDistinctColumnValues.call(
+            { ...inputAt(pageParam), versions: versionsOf([tableName]) },
+            { signal },
+          ),
         initialPageParam: 0,
         getNextPageParam: (lastPage, _pages, offset) =>
           allPages && lastPage.truncated && lastPage.values.length > 0

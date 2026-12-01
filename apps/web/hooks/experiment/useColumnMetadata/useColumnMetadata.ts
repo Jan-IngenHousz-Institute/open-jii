@@ -8,6 +8,8 @@ import type {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isDataJoinValid } from "@repo/api/transforms/joined-columns";
 
+import { useHeldTableVersions } from "../useHeldTableVersions/useHeldTableVersions";
+
 export interface ColumnMetadata {
   columns: ExperimentDataColumn[];
   isLoading: boolean;
@@ -26,15 +28,24 @@ export function useColumnMetadata(
   tableName: string | undefined,
   join?: ExperimentDataJoin,
 ): ColumnMetadata {
+  const versionsOf = useHeldTableVersions(experimentId);
   const validJoin = isDataJoinValid(join);
+  const secondaryTableName = validJoin ? join?.tableName : undefined;
+  const input = {
+    id: experimentId,
+    tableName: tableName ?? "",
+    join: validJoin && join ? JSON.stringify(join) : undefined,
+  };
+
   const { data, isLoading, error } = useQuery(
     orpc.experiments.getExperimentTableColumns.queryOptions({
-      input: {
-        id: experimentId,
-        tableName: tableName ?? "",
-        join: validJoin && join ? JSON.stringify(join) : undefined,
-      },
-      meta: { secondaryTableName: validJoin ? join?.tableName : undefined },
+      input,
+      queryFn: ({ signal }) =>
+        orpc.experiments.getExperimentTableColumns.call(
+          { ...input, versions: versionsOf([tableName, secondaryTableName]) },
+          { signal },
+        ),
+      meta: { secondaryTableName },
       staleTime: Infinity,
       enabled: Boolean(tableName),
       refetchOnWindowFocus: false,

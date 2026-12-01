@@ -459,6 +459,22 @@ export const zExperimentDataFlagged = z.enum(["only", "exclude"]);
 
 export type ExperimentDataFlagged = z.infer<typeof zExperimentDataFlagged>;
 
+export const zExperimentTableHeldVersion = z
+  .object({
+    identifier: z.string().min(1),
+    totalRows: z.number().int(),
+    latestRowAt: z.string().datetime().nullable(),
+    schemaRevision: z.string().nullable(),
+    contentRevision: z.string().nullable().optional(),
+  })
+  .describe("One table's version, with its fields as the tables listing gives them");
+
+const zExperimentTableHeldVersions = jsonQuerySchema(z.array(zExperimentTableHeldVersion).max(2))
+  .optional()
+  .describe(
+    "JSON-encoded versions of the read's table, and of the table it joins, as the caller's tables listing or change stream gave them. A server whose own copy of the listing differs from any of them lists the tables afresh before it reads, so a read made after a change event matches that change whichever server answers. Only a read the serving store answers uses them",
+  );
+
 export const zExperimentDataQuery = z.object({
   page: z.coerce.number().int().min(1).optional().describe("Page number for pagination"),
   pageSize: z.coerce.number().int().min(1).max(1000).optional().describe("Number of rows per page"),
@@ -503,6 +519,7 @@ export const zExperimentDataQuery = z.object({
     .describe(
       `Hard cap on returned rows for filtered/aggregated reads, ${DATA_QUERY_MAX_LIMIT} when omitted. Ignored when page/pageSize are used.`,
     ),
+  versions: zExperimentTableHeldVersions,
 });
 
 // Powers the searchable categorical filter UI: GET this endpoint with a
@@ -529,6 +546,7 @@ export const zExperimentDistinctValuesQuery = z.object({
     .describe(
       `Hard cap on returned values (default ${DISTINCT_VALUES_DEFAULT_LIMIT}, max ${DISTINCT_VALUES_MAX_LIMIT}).`,
     ),
+  versions: zExperimentTableHeldVersions,
 });
 
 export const zExperimentDistinctValuesResponse = z.object({
@@ -545,6 +563,7 @@ export const zExperimentTableColumnsQuery = z.object({
       "JSON-encoded second-table settings for latest earlier readings matched by key and time",
     ),
   tableName: zExperimentTableNameInput.describe("Table whose columns to return"),
+  versions: zExperimentTableHeldVersions,
 });
 
 export const zExperimentTableColumnsResponse = z.object({
@@ -718,6 +737,7 @@ export const zExperimentTablesEvent = z.discriminatedUnion("type", [
     .describe("Sent while nothing changes, so a client can tell a quiet stream from a dropped one"),
 ]);
 
+export type ExperimentTableHeldVersion = z.infer<typeof zExperimentTableHeldVersion>;
 export type ExperimentDataQuery = z.infer<typeof zExperimentDataQuery>;
 export type ExperimentDistinctValuesQuery = z.infer<typeof zExperimentDistinctValuesQuery>;
 export type ExperimentDistinctValuesResponse = z.infer<typeof zExperimentDistinctValuesResponse>;

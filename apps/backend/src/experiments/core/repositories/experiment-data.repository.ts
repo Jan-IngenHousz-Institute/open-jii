@@ -8,6 +8,7 @@ import {
 import type {
   ExperimentDataFlagged,
   ExperimentDataJoin,
+  ExperimentTableHeldVersion,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import {
   getColumnKind,
@@ -156,6 +157,13 @@ export class ExperimentDataRepository {
    */
   private readonly readsInFlight = new Map<string, Promise<Result<SchemaData>>>();
 
+  /**
+   * The version of each table a read last asked this task to catch up to. Each snapshot starts
+   * after the one before it, so the snapshot still holds that version or a newer one, and a read
+   * that asks for it again need not list the tables once more.
+   */
+  private readonly caughtUp = new Map<string, string>();
+
   constructor(
     @Inject(DATABRICKS_PORT) private readonly databricksPort: DatabricksPort,
     @Inject(CACHE_PORT) private readonly cachePort: CachePort,
@@ -194,6 +202,7 @@ export class ExperimentDataRepository {
     limit?: number;
     flagged?: ExperimentDataFlagged;
     source: ExperimentDataSource;
+    versions?: ExperimentTableHeldVersion[];
   }): Promise<Result<TableDataDto[]>> {
     const {
       experimentId,
@@ -210,6 +219,7 @@ export class ExperimentDataRepository {
       limit,
       flagged,
       source,
+      versions,
     } = params;
 
     const hasAggregation =
@@ -242,11 +252,15 @@ export class ExperimentDataRepository {
       metadataMs: 0,
     };
 
-    const [shapeResult, metadataMs] = await this.measure(() =>
-      isUnflaggedChart || join !== undefined
+    const [shapeResult, metadataMs] = await this.measure(async () => {
+      const caughtUp = await this.catchUp(experimentId, source, versions);
+      if (caughtUp.isFailure()) {
+        return caughtUp;
+      }
+      return isUnflaggedChart || join !== undefined
         ? this.listedShape(experimentId, tableName, source, join)
-        : this.tableShape(experimentId, tableName, source),
-    );
+        : this.tableShape(experimentId, tableName, source);
+    });
     read.metadataMs = metadataMs;
 
     if (shapeResult.isFailure()) {
@@ -431,8 +445,14 @@ export class ExperimentDataRepository {
     limit: number;
     source: ExperimentDataSource;
     offset?: number;
+    versions?: ExperimentTableHeldVersion[];
   }): Promise<Result<{ values: (string | number)[]; truncated: boolean }>> {
-    const { experimentId, experiment, tableName, column, limit, offset, source } = params;
+    const { experimentId, experiment, tableName, column, limit, offset, source, versions } = params;
+
+    const caughtUp = await this.catchUp(experimentId, source, versions);
+    if (caughtUp.isFailure()) {
+      return caughtUp;
+    }
 
     const shapeResult = await this.listedShape(experimentId, tableName, source);
     if (shapeResult.isFailure()) {
@@ -512,8 +532,14 @@ export class ExperimentDataRepository {
     tableName: string;
     join?: ExperimentDataJoin;
     source: ExperimentDataSource;
+    versions?: ExperimentTableHeldVersion[];
   }): Promise<Result<SchemaDataDto["columns"]>> {
-    const { experimentId, tableName, join, source } = params;
+    const { experimentId, tableName, join, source, versions } = params;
+    const caughtUp = await this.catchUp(experimentId, source, versions);
+    if (caughtUp.isFailure()) {
+      return caughtUp;
+    }
+
     if (join) {
       const shape = await this.listedShape(experimentId, tableName, source, join);
       if (shape.isFailure()) return shape;
@@ -607,6 +633,62 @@ export class ExperimentDataRepository {
     return tryCatch(() =>
       this.cachePort.refresh(key, () => this.loadTablesMetadata(experimentId, source)),
     );
+  }
+
+  /**
+   * Lists the tables afresh where this task's snapshot differs from a version the caller holds,
+   * such as one a change event from another task announced. Every task reads the one store, so a
+   * listing begun after the read arrived holds that version or a newer one. Versions are compared
+   * for difference, not order, since a reload can lower a count.
+   */
+  private async catchUp(
+    experimentId: string,
+    source: ExperimentDataSource,
+    versions: ExperimentTableHeldVersion[] | undefined,
+  ): Promise<Result<void>> {
+    const isFollowed = versions !== undefined && this.dataSource.readsFor(source).listsTablesAfresh;
+    if (!isFollowed) {
+      return success(undefined);
+    }
+
+    const snapshot = await this.tablesMetadata(experimentId, source);
+    if (snapshot.isFailure()) {
+      return snapshot;
+    }
+    const isBehind = versions.some((version) => !this.holds(experimentId, snapshot.value, version));
+    if (!isBehind) {
+      return success(undefined);
+    }
+
+    const listing = await this.listTablesAfresh(experimentId, source);
+    if (listing.isFailure()) {
+      return listing;
+    }
+    for (const version of versions) {
+      this.caughtUp.set(`${experimentId}:${version.identifier}`, this.versionKey(version));
+    }
+    return success(undefined);
+  }
+
+  private holds(
+    experimentId: string,
+    snapshot: ExperimentTableMetadata[],
+    version: ExperimentTableHeldVersion,
+  ): boolean {
+    const table = snapshot.find(({ identifier }) => identifier === version.identifier);
+    const isSame =
+      table?.rowCount === version.totalRows &&
+      table.latestRowAt === version.latestRowAt &&
+      table.schemaRevision === version.schemaRevision &&
+      (table.contentRevision ?? null) === (version.contentRevision ?? null);
+    const isCaughtUp =
+      this.caughtUp.get(`${experimentId}:${version.identifier}`) === this.versionKey(version);
+    return isSame || isCaughtUp;
+  }
+
+  private versionKey(version: ExperimentTableHeldVersion): string {
+    const { totalRows, latestRowAt, schemaRevision, contentRevision } = version;
+    return JSON.stringify([totalRows, latestRowAt, schemaRevision, contentRevision ?? null]);
   }
 
   private tablesMetadataKey(experimentId: string, source: ExperimentDataSource): string {

@@ -13,6 +13,7 @@ import type {
   ExperimentTablesEvent,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
+import { useExperimentData } from "../useExperimentData/useExperimentData";
 import { useExperimentDataFreshness } from "./useExperimentDataFreshness";
 
 const RAW = createExperimentTable({
@@ -424,6 +425,46 @@ describe("useExperimentDataFreshness", () => {
       await waitFor(() => expect(rowReads.callCount).toBe(2));
       expect(result.current.newestRowAt).toBe("2026-09-22T10:06:00.000Z");
       expect(listing.callCount).toBe(listingCalls);
+    });
+
+    it("sends the version a change announced with the read that refreshes its rows, under the same key", async () => {
+      mountStoreListing([RAW]);
+      const rowReads = server.mount(contract.experiments.getExperimentData, { body: [] });
+      const stream = mountChangeStream();
+      const queryClient = createTestQueryClient();
+      renderHook(
+        () => {
+          useExperimentDataFreshness("exp-1");
+          useExperimentData({
+            experimentId: "exp-1",
+            tableName: "raw_data",
+            page: 1,
+            pageSize: 10,
+          });
+        },
+        { queryClient },
+      );
+      await goLive(stream);
+      await waitFor(() => expect(rowReads.callCount).toBe(1));
+
+      await beat(stream, 1);
+      await act(() =>
+        stream.send({ type: "changed", tables: [{ ...RAW_VERSION, totalRows: 11 }] }),
+      );
+
+      await waitFor(() => expect(rowReads.callCount).toBe(2));
+      expect(JSON.parse(rowReads.calls[1]?.query.versions ?? "null")).toEqual([
+        {
+          identifier: "raw_data",
+          totalRows: 11,
+          latestRowAt: RAW.latestRowAt,
+          schemaRevision: RAW.schemaRevision,
+        },
+      ]);
+      const rowQueries = queryClient
+        .getQueryCache()
+        .findAll({ queryKey: orpc.experiments.getExperimentData.key() });
+      expect(rowQueries).toHaveLength(1);
     });
 
     it("refetches a table's rows when only its content revision moves, as rows replaced in place do", async () => {

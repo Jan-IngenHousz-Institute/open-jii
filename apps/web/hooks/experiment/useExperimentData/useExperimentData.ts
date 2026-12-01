@@ -17,6 +17,8 @@ import type { ExperimentAnnotationType } from "@repo/api/domains/experiment/data
 import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { zExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
+import { useHeldTableVersions } from "../useHeldTableVersions/useHeldTableVersions";
+
 // Time in ms before data is removed from the cache
 const STALE_TIME = 2 * 60 * 1000;
 
@@ -96,6 +98,7 @@ export const useExperimentData = (params: UseExperimentDataParams) => {
     keepPreviousPage = false,
   } = params;
 
+  const versionsOf = useHeldTableVersions(experimentId);
   const cleanedFilters = compactFilters(filters);
   // Stable JSON for both cache key and request encoding so semantically
   // identical filter sets share a query cache entry.
@@ -121,6 +124,11 @@ export const useExperimentData = (params: UseExperimentDataParams) => {
   const { data, dataUpdatedAt, isLoading, isPlaceholderData, error } = useQuery(
     orpc.experiments.getExperimentData.queryOptions({
       input,
+      queryFn: ({ signal }) =>
+        orpc.experiments.getExperimentData.call(
+          { ...input, versions: versionsOf([tableName]) },
+          { signal },
+        ),
       ...freshness,
       meta: { ...freshness.meta, dataView },
       enabled,

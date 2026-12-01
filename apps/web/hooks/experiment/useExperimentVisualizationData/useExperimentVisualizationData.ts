@@ -18,6 +18,8 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isDataJoinValid } from "@repo/api/transforms/joined-columns";
 
+import { useHeldTableVersions } from "../useHeldTableVersions/useHeldTableVersions";
+
 const STALE_TIME = 2 * 60 * 1000;
 
 export interface VisualizationDataConfig {
@@ -125,6 +127,7 @@ export const useExperimentVisualizationData = (
   enabled = true,
   { retryOnMount = true }: { retryOnMount?: boolean } = {},
 ) => {
+  const versionsOf = useHeldTableVersions(experimentId);
   const cleanedColumns = dataConfig.columns?.filter((name) => name.length > 0);
   const cleanedFilters = compactFilters(dataConfig.filters);
   const baseAggregation = compactAggregation(dataConfig.aggregation);
@@ -189,19 +192,25 @@ export const useExperimentVisualizationData = (
     joinJson,
   ].join("|");
   const freshness = relativeFilterQueryOptions(cleanedFilters, STALE_TIME);
+  const input = {
+    id: experimentId,
+    tableName: dataConfig.tableName,
+    columns: columnsCsv,
+    join: joinJson,
+    filters: filtersJson,
+    aggregation: aggregationJson,
+    orderBy: effectiveOrderBy,
+    orderDirection: effectiveOrderDirection,
+  };
 
   const { data, isLoading, isPlaceholderData, error } = useQuery(
     orpc.experiments.getExperimentData.queryOptions({
-      input: {
-        id: experimentId,
-        tableName: dataConfig.tableName,
-        columns: columnsCsv,
-        join: joinJson,
-        filters: filtersJson,
-        aggregation: aggregationJson,
-        orderBy: effectiveOrderBy,
-        orderDirection: effectiveOrderDirection,
-      },
+      input,
+      queryFn: ({ signal }) =>
+        orpc.experiments.getExperimentData.call(
+          { ...input, versions: versionsOf([dataConfig.tableName, dataConfig.join?.tableName]) },
+          { signal },
+        ),
       ...freshness,
       meta: { ...freshness.meta, readShape, secondaryTableName: dataConfig.join?.tableName },
       // A new filter is a new cache key. Without this the chart drops to its loading state and

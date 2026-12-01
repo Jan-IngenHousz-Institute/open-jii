@@ -212,7 +212,8 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
       // experiment pages. Past fifteen seconds the last snapshot is served
       // while a fresh one loads behind it, so a poll of the warehouse sees new
       // rows one interval later, but no read waits seconds on the metadata
-      // statement. A store listing reloads the snapshot instead.
+      // statement. A store listing reloads the snapshot instead, as does a
+      // store read naming a table version the snapshot does not hold.
       useFactory: (cache: Cache) =>
         new CacheAdapter(cache, {
           prefix: "experiment:",

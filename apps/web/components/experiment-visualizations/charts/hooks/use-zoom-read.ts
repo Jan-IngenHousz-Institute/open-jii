@@ -12,6 +12,7 @@ import type {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { useExperimentVisualizationData } from "../../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
+import { useHeldTableVersions } from "../../../../hooks/experiment/useHeldTableVersions/useHeldTableVersions";
 import { axisPosition } from "../cartesian/series-reduction";
 import type { AxisRange } from "../cartesian/series-reduction";
 import { BUCKETED_ROWS, WINDOW_BUCKETS } from "../cartesian/zoom-read-plan";
@@ -49,20 +50,27 @@ export interface ZoomRead {
 export function useZoomRead(input: ZoomReadInput): ZoomRead {
   const { experimentId, tableName, filters, xColumn, scale, yColumns, splitColumns, enabled } =
     input;
+  const versionsOf = useHeldTableVersions(experimentId);
 
+  const extentInput = {
+    id: experimentId,
+    tableName,
+    filters: filtersParam(filters),
+    aggregation: JSON.stringify({
+      functions: [
+        { column: xColumn, function: "min", alias: "x_from" },
+        { column: xColumn, function: "max", alias: "x_to" },
+      ],
+    } satisfies ExperimentDataAggregation),
+  };
   const extent = useQuery(
     orpc.experiments.getExperimentData.queryOptions({
-      input: {
-        id: experimentId,
-        tableName,
-        filters: filtersParam(filters),
-        aggregation: JSON.stringify({
-          functions: [
-            { column: xColumn, function: "min", alias: "x_from" },
-            { column: xColumn, function: "max", alias: "x_to" },
-          ],
-        } satisfies ExperimentDataAggregation),
-      },
+      input: extentInput,
+      queryFn: ({ signal }) =>
+        orpc.experiments.getExperimentData.call(
+          { ...extentInput, versions: versionsOf([tableName]) },
+          { signal },
+        ),
       enabled,
       ...relativeFilterQueryOptions(filters, STALE_TIME),
       refetchOnWindowFocus: false,
@@ -76,16 +84,22 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   const window = input.window ?? fullRange;
   const windowFilters = window ? [...(filters ?? []), windowFilter(xColumn, scale, window)] : [];
 
+  const bucketsInput = {
+    id: experimentId,
+    tableName,
+    filters: filtersParam(windowFilters),
+    aggregation: JSON.stringify(
+      window ? bucketAggregation(xColumn, scale, yColumns, splitColumns, window) : {},
+    ),
+  };
   const buckets = useQuery(
     orpc.experiments.getExperimentData.queryOptions({
-      input: {
-        id: experimentId,
-        tableName,
-        filters: filtersParam(windowFilters),
-        aggregation: JSON.stringify(
-          window ? bucketAggregation(xColumn, scale, yColumns, splitColumns, window) : {},
+      input: bucketsInput,
+      queryFn: ({ signal }) =>
+        orpc.experiments.getExperimentData.call(
+          { ...bucketsInput, versions: versionsOf([tableName]) },
+          { signal },
         ),
-      },
       enabled: enabled && window !== undefined,
       placeholderData: keepPreviousData,
       ...relativeFilterQueryOptions(windowFilters, STALE_TIME),

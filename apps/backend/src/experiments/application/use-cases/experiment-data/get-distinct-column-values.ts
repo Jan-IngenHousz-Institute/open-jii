@@ -65,6 +65,7 @@ export class GetDistinctColumnValuesUseCase {
         offset: query.offset,
         limit: query.limit ?? DISTINCT_VALUES_DEFAULT_LIMIT,
         source,
+        versions: query.versions,
       });
     });
   }

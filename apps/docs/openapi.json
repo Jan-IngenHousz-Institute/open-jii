@@ -3514,6 +3514,17 @@
             },
             "allowEmptyValue": true,
             "allowReserved": true
+          },
+          {
+            "name": "versions",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "JSON-encoded versions of the read's table, and of the table it joins, as the caller's tables listing or change stream gave them. A server whose own copy of the listing differs from any of them lists the tables afresh before it reads, so a read made after a change event matches that change whichever server answers. Only a read the serving store answers uses them"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -3752,6 +3763,17 @@
             },
             "allowEmptyValue": true,
             "allowReserved": true
+          },
+          {
+            "name": "versions",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "JSON-encoded versions of the read's table, and of the table it joins, as the caller's tables listing or change stream gave them. A server whose own copy of the listing differs from any of them lists the tables afresh before it reads, so a read made after a change event matches that change whichever server answers. Only a read the serving store answers uses them"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -3837,6 +3859,17 @@
                 }
               ],
               "description": "Table whose columns to return"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "versions",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "JSON-encoded versions of the read's table, and of the table it joins, as the caller's tables listing or change stream gave them. A server whose own copy of the listing differs from any of them lists the tables afresh before it reads, so a read made after a change event matches that change whichever server answers. Only a read the serving store answers uses them"
             },
             "allowEmptyValue": true,
             "allowReserved": true

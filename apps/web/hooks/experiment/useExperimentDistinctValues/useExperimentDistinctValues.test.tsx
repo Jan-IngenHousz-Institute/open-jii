@@ -1,7 +1,9 @@
+import { orpc } from "@/lib/orpc";
+import { createExperimentTable } from "@/test/factories";
 import { API_URL } from "@/test/msw/mount";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
-import { renderHook, waitFor } from "@/test/test-utils";
+import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import { http, HttpResponse } from "msw";
 import { describe, it, expect } from "vitest";
 
@@ -26,6 +28,35 @@ describe("useExperimentDistinctValues", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.values).toEqual(["alpha", "beta", "gamma"]);
     expect(result.current.truncated).toBe(false);
+  });
+
+  it("sends the version the store listing holds for the table", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryDefaults(orpc.experiments.getExperimentTables.key(), { gcTime: Infinity });
+    queryClient.setQueryData(
+      orpc.experiments.getExperimentTables.queryKey({ input: { id: "exp-1" } }),
+      {
+        headers: { "x-data-source": "store" },
+        body: [createExperimentTable({ identifier: "raw_data", schemaRevision: "schema-2" })],
+      },
+    );
+    const spy = server.mount(contract.experiments.getDistinctColumnValues, {
+      body: { values: ["Nipponbare"], truncated: false },
+    });
+
+    renderHook(
+      () =>
+        useExperimentDistinctValues({
+          experimentId: "exp-1",
+          tableName: "raw_data",
+          column: "variety",
+        }),
+      { queryClient },
+    );
+
+    await waitFor(() => expect(spy.calls).toHaveLength(1));
+    const versions: unknown = JSON.parse(spy.calls[0]?.query.versions ?? "null");
+    expect(versions).toMatchObject([{ identifier: "raw_data", schemaRevision: "schema-2" }]);
   });
 
   it("exposes the truncated flag from the server", async () => {
