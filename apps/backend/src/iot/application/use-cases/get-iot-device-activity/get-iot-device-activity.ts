@@ -41,7 +41,10 @@ export class GetIotDeviceActivityUseCase {
 
     // Enrichment, never a gate: a failure is reported as unavailable so
     // "never sent data" and "the source down" stay distinguishable.
-    const activityResult = await this.lastActivity(deviceResult.value.thingName, userId, source);
+    const thingName = deviceResult.value.thingName;
+    const activityResult = await this.dataSource.readFrom(source, (readSource) =>
+      this.lastActivity(thingName, userId, readSource),
+    );
     if (activityResult.isFailure()) {
       this.logger.warn({
         msg: "Device last-activity lookup failed; rendering as unknown",

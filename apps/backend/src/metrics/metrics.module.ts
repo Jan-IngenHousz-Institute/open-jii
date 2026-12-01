@@ -1,6 +1,9 @@
 import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { Module } from "@nestjs/common";
+import { createCache } from "cache-manager";
 import type { Cache } from "cache-manager";
+import { Keyv } from "keyv";
+import QuickLRU from "quick-lru";
 
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
@@ -17,7 +20,7 @@ import { GetPublicMetricsUseCase } from "./application/use-cases/get-public-metr
 import { GetResourceMetricsUseCase } from "./application/use-cases/get-resource-metrics/get-resource-metrics";
 import { GetScopedMetricsUseCase } from "./application/use-cases/get-scoped-metrics/get-scoped-metrics";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
-import { CACHE_PORT } from "./core/ports/cache.port";
+import { CACHE_PORT, EXPERIMENT_ACTIVITY_CACHE_PORT } from "./core/ports/cache.port";
 import { METRICS_DATABRICKS_PORT } from "./core/ports/databricks.port";
 import { METRICS_SERVING_STORE_PORT } from "./core/ports/serving-store.port";
 import { MetricsRepository } from "./core/repositories/metrics.repository";
@@ -67,6 +70,18 @@ import { ScopedMetricsController } from "./presentation/scoped-metrics.controlle
           waitMs: 4000,
         }),
       inject: [CACHE_MANAGER],
+    },
+    {
+      provide: EXPERIMENT_ACTIVITY_CACHE_PORT,
+      // The store counts a large experiment in seconds, so a first open waits for the count rather
+      // than answering empty after the platform figures' wait. The shared cache keeps a lapsed key
+      // until it is read again, so every experiment opened would stay held; this store keeps at most
+      // a thousand, dropping the least recently asked.
+      useFactory: () =>
+        new CacheAdapter(
+          createCache({ stores: [new Keyv({ store: new QuickLRU({ maxSize: 500 }) })] }),
+          { prefix: "metrics-experiment:", ttlMs: 60 * 60 * 1000 },
+        ),
     },
   ],
   exports: [ResourceMetricsService],

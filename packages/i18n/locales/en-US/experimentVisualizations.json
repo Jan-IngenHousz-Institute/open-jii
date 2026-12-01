@@ -97,6 +97,7 @@
     "showLegend": "Show Legend",
     "truncated": "Showing {{shown}} of {{total}} rows. Add a filter to see all matching rows.",
     "reduced": "Drawn at screen resolution from {{total}} rows.",
+    "partialResolution": "Drawn at screen resolution from part of the matching rows. Add a filter to see them all.",
     "showingAllPoints": "Showing every point.",
     "showAllPoints": "Show every point",
     "drawAtResolution": "Draw at screen resolution",
@@ -952,7 +953,8 @@
       "invalidChart": "Check the chart settings before saving.",
       "invalidFilters": "Check the filter values before saving.",
       "nameRequired": "Enter a visualization name.",
-      "seriesRequired": "Add a data series."
+      "seriesRequired": "Add a data series.",
+      "filtersPastReadLimits": "A chart takes at most {{maxFilters}} filters, each with at most {{maxValues}} values."
     }
   }
 }

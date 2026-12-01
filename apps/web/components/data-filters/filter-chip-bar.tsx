@@ -63,6 +63,7 @@ export function FilterChipBar({
         columns={columns}
         experimentId={experimentId}
         tableName={tableName}
+        filterCount={value.length}
         onAdd={handleAdd}
       />
     </div>

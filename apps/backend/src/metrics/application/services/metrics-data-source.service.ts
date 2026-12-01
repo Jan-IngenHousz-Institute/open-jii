@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
+import type { FlagUser } from "@repo/analytics";
 
 import type { MetricsDataSource } from "../../core/models/metrics-data.model";
 import { ANALYTICS_PORT } from "../../core/ports/analytics.port";
@@ -27,6 +28,18 @@ export class MetricsDataSourceService {
     }
     const isStoreRead = await this.analyticsPort.isEnvironmentFeatureFlagEnabled(
       FEATURE_FLAGS.STORE_EXPERIMENT_READS,
+    );
+    return isStoreRead ? "store" : "warehouse";
+  }
+
+  /** Where the user's experiment pages read, so an experiment's figures come from the same rows. */
+  async sourceForUser(user: FlagUser): Promise<MetricsDataSource> {
+    if (!this.servingStore.isConfigured()) {
+      return "warehouse";
+    }
+    const isStoreRead = await this.analyticsPort.isFeatureFlagEnabled(
+      FEATURE_FLAGS.STORE_EXPERIMENT_READS,
+      user,
     );
     return isStoreRead ? "store" : "warehouse";
   }

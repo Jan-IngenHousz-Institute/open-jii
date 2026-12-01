@@ -17,10 +17,7 @@ import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/exp
 import { useTranslation } from "@repo/i18n";
 import { Table, TableBody } from "@repo/ui/components/table";
 
-import {
-  useDashboardFiltersForTable,
-  useDashboardSkippedFiltersForTable,
-} from "../../dashboard-filters-context";
+import { useReadFilters } from "../../dashboard-filters-context";
 import { SkippedFiltersNotice } from "../shell/skipped-filters-notice";
 import { WidgetEmptyState } from "../shell/widget-empty-state";
 import { projectAndOrderColumns, readColumnsFor } from "./loaded-table-columns";
@@ -57,14 +54,10 @@ export function LoadedTableView({
   const [page, setPage] = useState(1);
   const { sortColumn, sortDirection, handleSort } = useTableSort(tableMeta?.defaultSortColumn);
 
-  const dashboardFilters = useDashboardFiltersForTable(tableName);
-  const skippedFilters = useDashboardSkippedFiltersForTable(tableName);
-  const mergedFilters = useMemo(() => {
-    if (dashboardFilters.length === 0) {
-      return widgetFilters;
-    }
-    return [...(widgetFilters ?? []), ...dashboardFilters];
-  }, [widgetFilters, dashboardFilters]);
+  const { filters: mergedFilters, skipped: skippedFilters } = useReadFilters(
+    tableName,
+    widgetFilters,
+  );
 
   // Content-hash so identical filters with a new array ref don't reset page.
   const filtersKey = JSON.stringify(mergedFilters ?? []);
@@ -120,13 +113,23 @@ export function LoadedTableView({
     autoResetPageIndex: false,
   });
 
+  // A failed read names the filters it left out as well as a loaded one does.
+  const skippedNotice = skippedFilters.length > 0 && (
+    <SkippedFiltersNotice skippedFilters={skippedFilters} />
+  );
+
   if (error) {
     return (
-      <WidgetEmptyState
-        icon={AlertCircle}
-        title={t("widget.tableLoadFailed")}
-        description={t("widget.tableLoadFailedDescription")}
-      />
+      <div className="flex h-full min-h-0 flex-col text-xs">
+        <div className="min-h-0 flex-1">
+          <WidgetEmptyState
+            icon={AlertCircle}
+            title={t("widget.tableLoadFailed")}
+            description={t("widget.tableLoadFailedDescription")}
+          />
+        </div>
+        {skippedNotice}
+      </div>
     );
   }
 
@@ -157,7 +160,7 @@ export function LoadedTableView({
           </TableBody>
         </Table>
       </div>
-      {skippedFilters.length > 0 && <SkippedFiltersNotice skippedFilters={skippedFilters} />}
+      {skippedNotice}
       {showFooter && (
         <TablePaginationFooter
           page={page}
