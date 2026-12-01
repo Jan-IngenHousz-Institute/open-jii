@@ -72,16 +72,24 @@ jobs:
         with:
           root: foundation
 
-      # An import or a change to the workspace prints its URL and deployment name, which this public
-      # log must not show. The URL is a secret, but only one the job reads is masked.
-      - name: Mask the workspace's address
+      # An import or a change to the workspace prints its URL and deployment name, and an import of a
+      # service principal prints its application ID, a client ID. This public log must show none of
+      # them. They are secrets, but only the ones a job reads are masked, so this reads them here.
+      - name: Mask the workspace's address and the principals' IDs
         env:
           WORKSPACE_HOST: ${{ secrets.DATABRICKS_HOST }}
+          NODE_CLIENT_ID: ${{ secrets.DATABRICKS_NODE_CLIENT_ID }}
+          GHA_CLIENT_ID: ${{ secrets.DATABRICKS_GHA_CLIENT_ID }}
         run: |
           if [[ -n "$WORKSPACE_HOST" ]]; then
             deployment="${WORKSPACE_HOST#https://}"
             echo "::add-mask::${deployment%%.*}"
           fi
+          for id in "$NODE_CLIENT_ID" "$GHA_CLIENT_ID"; do
+            if [[ -n "$id" ]]; then
+              echo "::add-mask::$id"
+            fi
+          done
 
       - name: OpenTofu Plan
         uses: ./.github/actions/tofu/tofu-plan
