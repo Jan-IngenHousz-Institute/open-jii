@@ -6,7 +6,7 @@ import { resolveColorscale, sampleColorscale, steppedColorscale } from "../../co
 import { CATEGORY_PALETTE } from "../../colors/palettes";
 import { rowKeyForSource } from "../../data/aggregation";
 import { dataSourcesByRole } from "../../data/data-sources";
-import { pivotToMatrix } from "../../data/pivot-to-matrix";
+import { prepareMatrixPivot } from "../../data/pivot-to-matrix";
 import type { HeatmapColorMode, HeatmapValueRange } from "./options";
 import { getHeatmapColorMode, orderedHeatmapThresholds } from "./options";
 
@@ -16,7 +16,12 @@ import { getHeatmapColorMode, orderedHeatmapThresholds } from "./options";
  * to a translated explanation telling the user what's wrong with their
  * column picks.
  */
-export type HeatmapDegenerateReason = "sameColumnAxes" | "singleAxisValue" | "flatZ" | "sparseGrid";
+export type HeatmapDegenerateReason =
+  | "sameColumnAxes"
+  | "singleAxisValue"
+  | "flatZ"
+  | "sparseGrid"
+  | "presenceCellLimit";
 
 export interface HeatmapTransformResult {
   series: HeatmapSeriesData[];
@@ -36,13 +41,10 @@ const DEFAULT_COLORBAR_LABELS: HeatmapColorbarLabels = {
   formatCutPoint: String,
 };
 
-/**
- * Pure data transform for the heatmap chart type. Pivots `(x, y, z)` rows
- * into the matrix shape Plotly's heatmap trace expects, then runs four
- * degenerate-input checks (`sameColumnAxes`, `singleAxisValue`, `flatZ`,
- * `sparseGrid`) so the renderer can show targeted error copy instead of
- * a confusing empty plot.
- */
+// Presence keeps a dense matrix for the colors and another for the original values.
+const MAX_PRESENCE_CELLS = 1_000_000;
+
+/** Reshape rows into a Plotly heatmap or return the reason the grid cannot be drawn. */
 export function transformHeatmapData(
   rows: Record<string, unknown>[],
   dataSources: ExperimentDataSourceConfig[],
@@ -71,7 +73,7 @@ export function transformHeatmapData(
   const zRowKey = rowKeyForSource(zEntry.source, zEntry.index);
 
   const mode = getHeatmapColorMode(chartConfig.heatmapColorMode);
-  const { xCategories, yCategories, z } = pivotToMatrix(
+  const { xCategories, yCategories, buildMatrix } = prepareMatrixPivot(
     rows,
     xColumn,
     yColumn,
@@ -87,6 +89,12 @@ export function transformHeatmapData(
     return { series: [], degenerateReason: "singleAxisValue" };
   }
 
+  const totalCells = xCategories.length * yCategories.length;
+  if (mode === "presence" && totalCells > MAX_PRESENCE_CELLS) {
+    return { series: [], degenerateReason: "presenceCellLimit" };
+  }
+
+  const z = buildMatrix();
   let minimum = Infinity;
   let maximum = -Infinity;
   let filledCells = 0;
@@ -102,7 +110,6 @@ export function transformHeatmapData(
   }
   if (mode !== "presence") {
     if (minimum >= maximum) return { series: [], degenerateReason: "flatZ" };
-    const totalCells = xCategories.length * yCategories.length;
     if (filledCells / totalCells < 0.1) return { series: [], degenerateReason: "sparseGrid" };
   }
   const valueRange: HeatmapValueRange | undefined =

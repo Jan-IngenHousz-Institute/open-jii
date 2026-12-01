@@ -219,6 +219,7 @@
     "heatmapSingleAxisValue": "Each axis needs at least 2 distinct values. Picked column(s) have only one observed value.",
     "heatmapFlatZ": "All cell values are identical. The chart needs Z to vary across cells to render any colour.",
     "heatmapSparseGrid": "Continuous X and Y produced a near-empty grid (most cells have no observations). Try histogram-2d for density, or pre-aggregate your data into discrete bins.",
+    "heatmapPresenceCellLimit": "Presence can display up to 1 million cells. Filter the data or group axis values into larger buckets.",
     "contourSameColumnAxes": "X and Y use the same column. Contour needs two different coordinate axes.",
     "contourSingleAxisValue": "Contour needs at least 2 distinct values on each axis to compute iso-lines.",
     "contourFlatZ": "Contour iso-lines need varying Z. All values are identical.",

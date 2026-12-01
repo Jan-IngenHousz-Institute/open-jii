@@ -277,6 +277,15 @@ describe("transformHeatmapData", () => {
       ).toBe(reason);
     });
 
+    it("rejects a large diagonal before allocating the dense grid", () => {
+      const rows = Array.from({ length: 2_500 }, (_, i) => ({ x: i, y: i, z: i }));
+
+      expect(transformHeatmapData(rows, sources, presence)).toEqual({
+        series: [],
+        degenerateReason: "presenceCellLimit",
+      });
+    });
+
     it("still rejects X and Y using the same column", () => {
       const sharedAxes = [ds("x", "x"), ds("y", "x"), ds("z", "z")];
       expect(transformHeatmapData([], sharedAxes, presence).degenerateReason).toBe(
