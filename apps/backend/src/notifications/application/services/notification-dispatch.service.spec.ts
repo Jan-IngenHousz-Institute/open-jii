@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { inspect } from "node:util";
 import type { MockInstance } from "vitest";
 
 import type { NotificationParams } from "@repo/api/domains/notification/notification.schema";
@@ -1389,5 +1390,37 @@ describe("NotificationDispatchService", () => {
 
     assertFailure(result);
     expect(await deliveriesFor(recipientId)).toHaveLength(0);
+  });
+
+  it("logs a failed insert by its kind, not its message, which quotes the params", async () => {
+    const previousEmail = "amara@knust.edu.gh";
+    const newEmail = "amara@wur.nl";
+    vi.spyOn(repository, "insertMany").mockResolvedValue(
+      failure(
+        AppError.internal(
+          `Failed query: insert into "notifications" params: ${previousEmail},${newEmail}`,
+        ),
+      ),
+    );
+    const logError = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
+    const result = await dispatch.dispatch({
+      type: "email_address_changed",
+      recipientIds: [recipientId],
+      actorId: null,
+      params: { previousEmail, newEmail },
+    });
+
+    assertFailure(result);
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: "Failed to store notifications, nothing was written",
+        failure: "INTERNAL_ERROR",
+      }),
+    );
+    // Messages included, which JSON would drop from an Error.
+    const logged = inspect(logError.mock.calls, { depth: 10 });
+    expect(logged).not.toContain(previousEmail);
+    expect(logged).not.toContain(newEmail);
   });
 });

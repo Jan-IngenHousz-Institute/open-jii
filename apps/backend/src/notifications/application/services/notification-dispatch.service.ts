@@ -10,6 +10,7 @@ import type {
 import type { DatabaseInstance } from "@repo/database";
 
 import { ErrorCodes } from "../../../common/utils/error-codes";
+import { failureKind } from "../../../common/utils/failure-kind";
 import { AppError, Result, failure, success, tryCatch } from "../../../common/utils/fp-utils";
 import { DELIVERY_CHANNEL_EMAIL } from "../../core/models/notification-delivery.model";
 import { NotificationDeliveryRepository } from "../../core/repositories/notification-delivery.repository";
@@ -174,7 +175,8 @@ export class NotificationDispatchService {
         errorCode: ErrorCodes.INTERNAL_SERVER_ERROR,
         operation: "dispatch-notification",
         type: input.type,
-        error: written.error,
+        // The insert binds the notification's params, which can hold email addresses.
+        failure: failureKind(written.error),
       });
       return written;
     }

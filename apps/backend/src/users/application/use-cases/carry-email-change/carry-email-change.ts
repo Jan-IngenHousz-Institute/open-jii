@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
-import { AppError } from "../../../../common/utils/fp-utils";
+import { failureKind } from "../../../../common/utils/failure-kind";
 import type { Result } from "../../../../common/utils/fp-utils";
 import { NEWSLETTER_PORT } from "../../../../newsletter/core/ports/newsletter.port";
 import type { NewsletterPort } from "../../../../newsletter/core/ports/newsletter.port";
@@ -73,14 +73,4 @@ export class CarryEmailChangeUseCase {
       failure: failureKind(error),
     });
   }
-}
-
-// A failed query's message quotes its parameters, here both addresses, so only the kind
-// of failure is logged.
-function failureKind(error: unknown): string {
-  if (error instanceof AppError) return error.code;
-  if (error instanceof Error) {
-    return "code" in error && typeof error.code === "string" ? error.code : error.name;
-  }
-  return "unknown";
 }

@@ -168,6 +168,64 @@ describe("ChangeEmailDialog", () => {
     expect(dialog().getByRole("button", { name: "Done" })).toHaveFocus();
   });
 
+  /** A confirmation the test settles itself, to look at the dialog while it is in flight. */
+  function heldConfirmation() {
+    let settle: (answer: unknown) => void = () => undefined;
+    vi.mocked(authClient.emailOtp.changeEmail).mockReturnValueOnce(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    return (answer: unknown) =>
+      act(async () => {
+        settle(answer);
+        await Promise.resolve();
+      });
+  }
+
+  it("holds Back, Resend and every way to close while the code is being confirmed", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const settle = heldConfirmation();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await openAndRequest(user, NEW);
+    await dialog().findByRole("heading", { name: "Enter the code" });
+    for (let second = 0; second < 30; second++) {
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+    }
+
+    await typeCode(user, "482913");
+
+    expect(dialog().getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(dialog().getByRole("button", { name: /^Resend code/ })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    await user.click(dialog().getByRole("button", { name: "Close" }));
+    expect(dialog().getByRole("heading", { name: "Enter the code" })).toBeInTheDocument();
+
+    await settle({ data: { status: true }, error: null });
+
+    expect(
+      await dialog().findByRole("heading", { name: "Email address changed" }),
+    ).toBeInTheDocument();
+  });
+
+  it("lets Back and closing work again once a confirmation is refused", async () => {
+    const settle = heldConfirmation();
+    const user = userEvent.setup();
+    const trigger = await openAndRequest(user, NEW);
+    await dialog().findByRole("heading", { name: "Enter the code" });
+    await typeCode(user, "000000");
+
+    await settle(refusal("INVALID_OTP"));
+
+    expect(await dialog().findByRole("alert")).toBeInTheDocument();
+    expect(dialog().getByRole("button", { name: "Back" })).toBeEnabled();
+    await user.click(dialog().getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+  });
+
   it("resends the code, clears the field and waits thirty seconds again", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

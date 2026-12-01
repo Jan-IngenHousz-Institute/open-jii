@@ -28,11 +28,13 @@ export function ChangeEmailCodeStep({
   onConfirmed,
   onBack,
   onSessionTooOld,
+  onConfirmingChange,
 }: {
   newEmail: string;
   onConfirmed: () => void;
   onBack: () => void;
   onSessionTooOld: () => void;
+  onConfirmingChange: (confirming: boolean) => void;
 }) {
   const { t } = useTranslation("account");
   const [otp, setOtp] = useState("");
@@ -71,6 +73,7 @@ export function ChangeEmailCodeStep({
   const confirm = (code: string) => {
     if (code.length !== OTP_LENGTH || confirmChange.isPending) return;
     setErrorKey(null);
+    onConfirmingChange(true);
     confirmChange.mutate(
       { newEmail, otp: code },
       {
@@ -82,6 +85,7 @@ export function ChangeEmailCodeStep({
           onConfirmed();
         },
         onError: () => setErrorKey("changeEmail.errorGeneric"),
+        onSettled: () => onConfirmingChange(false),
       },
     );
   };
@@ -131,7 +135,7 @@ export function ChangeEmailCodeStep({
             type="button"
             variant="link"
             size="inline"
-            disabled={countdown > 0 || requestChange.isPending}
+            disabled={countdown > 0 || requestChange.isPending || confirmChange.isPending}
             onClick={resend}
           >
             {countdown > 0 ? `${t("changeEmail.resend")} (${countdown}s)` : t("changeEmail.resend")}
@@ -139,7 +143,12 @@ export function ChangeEmailCodeStep({
         </p>
         <p className="text-muted-foreground text-center text-sm">{t("changeEmail.noCodeHint")}</p>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onBack}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onBack}
+            disabled={confirmChange.isPending}
+          >
             {t("changeEmail.back")}
           </Button>
           <Button type="submit" disabled={otp.length !== OTP_LENGTH || confirmChange.isPending}>

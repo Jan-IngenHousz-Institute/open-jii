@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { ErrorCodes } from "../../../../common/utils/error-codes";
+import { failureKind } from "../../../../common/utils/failure-kind";
 import { Result, success, failure, AppError } from "../../../../common/utils/fp-utils";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
 import type { InvitationDto } from "../../../core/models/user-invitation.model";
@@ -51,7 +52,7 @@ export class AcceptPendingInvitationsUseCase {
         errorCode: ErrorCodes.INTERNAL_SERVER_ERROR,
         operation: "accept-pending-invitations",
         userId,
-        error: pendingResult.error,
+        failure: failureKind(pendingResult.error),
       });
       return failure(AppError.internal("Failed to find pending invitations"));
     }

@@ -1,7 +1,9 @@
 import { apiKey } from "@better-auth/api-key";
 import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
+import type { BetterAuthPlugin } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
+import { createAuthMiddleware } from "better-auth/api";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -29,7 +31,30 @@ const repoRoot = resolve(__dirname, "../../..");
 const playReviewModulePath = "infrastructure/modules/play-review-sign-in/main.tf";
 const backendEnvPaths = ["infrastructure/env/dev/main.tf", "infrastructure/env/prod/main.tf"];
 
-function createAuth(playReview: PlayReviewSettings) {
+type RequestHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+/**
+ * A plugin whose after hook on the request route runs before openJiiEmailOTP's, to look at
+ * or change what that hook will find.
+ */
+function beforeOurRequestHook(run: (ctx: RequestHookContext) => Promise<void> | void) {
+  return {
+    id: "before-our-request-hook",
+    hooks: {
+      after: [
+        {
+          matcher: (context: { path?: string }) =>
+            context.path === "/email-otp/request-email-change",
+          handler: createAuthMiddleware(async (ctx) => {
+            await run(ctx);
+          }),
+        },
+      ],
+    },
+  } satisfies BetterAuthPlugin;
+}
+
+function createAuth(playReview: PlayReviewSettings, plugins: BetterAuthPlugin[] = []) {
   const sendEmail = vi.fn((_message: { email: string; otp: string; type: string }) =>
     Promise.resolve(),
   );
@@ -54,6 +79,7 @@ function createAuth(playReview: PlayReviewSettings) {
       additionalFields: { registered: { type: "boolean", defaultValue: false, required: false } },
     },
     plugins: [
+      ...plugins,
       openJiiEmailOTP({ playReview, sendEmail }),
       apiKey(),
       passkey({ rpID: "localhost", rpName: "openJII", origin: "http://localhost:3020" }),
@@ -698,6 +724,34 @@ describe("openJiiEmailOTP", () => {
         expect(lifetime).toBeGreaterThan(290_000);
         expect(lifetime).toBeLessThanOrEqual(300_000);
         expect(auth.sendEmail).not.toHaveBeenCalled();
+      });
+
+      it("keys the stand-in by the session the route loaded, though the stored address moves on", async () => {
+        const seen: (string | undefined)[] = [];
+        const auth = createAuth(unconfigured, [
+          beforeOurRequestHook((ctx) => {
+            seen.push(ctx.context.session?.user.email);
+            const user = (auth.tables.user as Record<string, unknown>[]).find(
+              (row) => row.email === CURRENT_EMAIL,
+            );
+            if (user) user.email = "moved.meanwhile@knust.edu.gh";
+          }),
+        ]);
+        await addressAccount(auth, "lukas@wur.nl");
+        const { cookie } = await addressAccount(auth, CURRENT_EMAIL);
+        const codesBefore = auth.tables.verification.length;
+
+        const requested = await auth.request("/email-otp/request-email-change", {
+          cookie,
+          body: { newEmail: "lukas@wur.nl" },
+        });
+
+        expect(requested.status).toBe(200);
+        expect(seen).toEqual([CURRENT_EMAIL]);
+        const rows = auth.tables.verification.slice(codesBefore) as Record<string, unknown>[];
+        expect(rows.map((row) => row.identifier)).toEqual([
+          `change-email-otp-${CURRENT_EMAIL}-lukas@wur.nl`,
+        ]);
       });
 
       it("answers before a slow code email is sent", async () => {

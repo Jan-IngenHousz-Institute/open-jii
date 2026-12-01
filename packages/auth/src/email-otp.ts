@@ -1,5 +1,5 @@
 import { BASE_ERROR_CODES } from "better-auth";
-import type { BetterAuthPlugin, GenericEndpointContext } from "better-auth";
+import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { generateRandomString, symmetricEncrypt } from "better-auth/crypto";
 import { emailOTP } from "better-auth/plugins";
@@ -50,12 +50,7 @@ function sendFailureCode(error: unknown): string {
   return error instanceof Error ? error.name : "unknown";
 }
 
-/** The signed-in user as stored, when their email is an address. */
-async function signedInUserWithAddress(ctx: GenericEndpointContext) {
-  const session = await getSessionFromCtx(ctx);
-  const user = session && (await ctx.context.internalAdapter.findUserById(session.user.id));
-  return user && z.email().safeParse(user.email).success ? user : null;
-}
+const isAddress = (value: string) => z.email().safeParse(value).success;
 
 interface OTPMessage {
   email: string;
@@ -111,7 +106,8 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
 
       // An account with an address is not kept waiting, so a free address answers no later
       // than one another account holds. Registration's send is awaited.
-      if (request.type === "change-email" && ctx && (await signedInUserWithAddress(ctx))) {
+      const sessionEmail = ctx?.context.session?.user.email;
+      if (request.type === "change-email" && sessionEmail && isAddress(sessionEmail)) {
         send().catch(() => undefined);
         return;
       }
@@ -211,14 +207,15 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
       return;
     }
 
-    const user = await signedInUserWithAddress(ctx);
-    if (!user) {
+    // The session the route's middleware loaded, which the library keyed its own code by.
+    const session = ctx.context.session;
+    if (!session || !isAddress(session.user.email)) {
       return;
     }
 
     const newEmail = parsed.data.newEmail.toLowerCase();
     const holder = await ctx.context.internalAdapter.findUserByEmail(newEmail);
-    if (!holder || holder.user.id === user.id) {
+    if (!holder || holder.user.id === session.user.id) {
       return;
     }
 
@@ -227,7 +224,7 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
       data: generateRandomString(32),
     });
     await ctx.context.internalAdapter.createVerificationValue({
-      identifier: `change-email-otp-${user.email.toLowerCase()}-${newEmail}`,
+      identifier: `change-email-otp-${session.user.email.toLowerCase()}-${newEmail}`,
       value: `${secret}:0`,
       expiresAt: new Date(Date.now() + CODE_LIFETIME_SECONDS * 1000),
     });

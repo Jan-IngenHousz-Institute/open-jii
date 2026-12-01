@@ -19,18 +19,26 @@ export function ChangeEmailDialog({ currentEmail }: { currentEmail: string }) {
   const [newEmail, setNewEmail] = useState("");
   const [typedEmail, setTypedEmail] = useState("");
   const [previousEmail, setPreviousEmail] = useState("");
+  const [confirming, setConfirming] = useState(false);
 
-  const handleOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (next) return;
+  // The stale-session toast comes from the hooks; the dialog only gets out of its way.
+  const close = () => {
+    setOpen(false);
     setStep("address");
     setNewEmail("");
     setTypedEmail("");
     setPreviousEmail("");
+    setConfirming(false);
   };
 
-  // The stale-session toast comes from the hooks; the dialog only gets out of its way.
-  const close = () => handleOpenChange(false);
+  const handleOpenChange = (next: boolean) => {
+    if (next) {
+      setOpen(true);
+      return;
+    }
+    // Closing mid-confirmation would unmount the step that shows the result.
+    if (!confirming) close();
+  };
 
   const handleCodeSent = (sentTo: string, typed: string) => {
     setNewEmail(sentTo);
@@ -63,6 +71,7 @@ export function ChangeEmailDialog({ currentEmail }: { currentEmail: string }) {
             onConfirmed={() => setStep("done")}
             onBack={() => setStep("address")}
             onSessionTooOld={close}
+            onConfirmingChange={setConfirming}
           />
         )}
         {step === "done" && (

@@ -99,6 +99,25 @@ describe("AcceptPendingInvitationsUseCase", () => {
     expect(logged).not.toContain("nobody@example.com");
   });
 
+  it("logs a failed lookup by its kind, not its message, which quotes the address", async () => {
+    const address = "former.address@example.com";
+    vi.spyOn(invitationRepo, "findPendingByEmail").mockResolvedValue(
+      failure(AppError.internal(`Failed query: select … params: ${address},pending`)),
+    );
+    const logError = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
+    const result = await useCase.execute(testUserId, address);
+
+    assertFailure(result);
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: "Failed to find pending invitations",
+        failure: "INTERNAL_ERROR",
+      }),
+    );
+    expect(inspect(logError.mock.calls, { depth: 10 })).not.toContain(address);
+  });
+
   it("should accept a single pending invitation and return count of 1", async () => {
     const inviteeEmail = "newuser@example.com";
     const { experiment } = await testApp.createExperiment({
