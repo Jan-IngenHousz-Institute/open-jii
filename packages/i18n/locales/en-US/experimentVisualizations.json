@@ -554,12 +554,16 @@
         "dot": "Dotted",
         "solid": "Solid"
       },
+      "referenceLineIntercept": "Intercept",
       "referenceLineLabel": "Label",
       "referenceLineLabelPlaceholder": "Optional label",
       "referenceLineRemove": "Remove reference line",
+      "referenceLineSlope": "Slope",
+      "referenceLineSloped": "Sloped",
+      "referenceLineSlopedRequiresNumericAxes": "Sloped lines need numeric X and Y axes.",
       "referenceLineValue": "Value",
       "referenceLines": "Reference lines",
-      "referenceLinesEmpty": "Add a vertical or horizontal line at a fixed value - useful for thresholds, targets, and baselines.",
+      "referenceLinesEmpty": "Add a reference line to mark a threshold, target, or baseline.",
       "alluvialColor": "Color",
       "alluvialColorMode": "Color mode",
       "alluvialColorModes": {

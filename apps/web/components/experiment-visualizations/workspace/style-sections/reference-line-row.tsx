@@ -3,6 +3,7 @@
 import { Trash2 } from "lucide-react";
 import { useId } from "react";
 import type { UseFormReturn } from "react-hook-form";
+import { useWatch } from "react-hook-form";
 
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -23,33 +24,84 @@ import type { ChartFormValues } from "../../charts/chart-config";
 export interface ReferenceLineRowProps {
   form: UseFormReturn<ChartFormValues>;
   index: number;
+  supportsSloped?: boolean;
+  slopedDisabled?: boolean;
   onRemove: () => void;
 }
 
-export function ReferenceLineRow({ form, index, onRemove }: ReferenceLineRowProps) {
+export function ReferenceLineRow({
+  form,
+  index,
+  supportsSloped = false,
+  slopedDisabled = false,
+  onRemove,
+}: ReferenceLineRowProps) {
   const { t } = useTranslation("experimentVisualizations");
   const labelId = useId();
+  const rowPath = `config.referenceLines.${index}` as const;
+  const line = useWatch({ control: form.control, name: rowPath });
+  const axis = line?.axis;
+  const isSloped = line?.axis === "sloped";
 
-  const handleValueChange = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    onChange: (v: unknown) => void,
-  ) => {
-    const v = e.target.value;
-    onChange(v === "" ? undefined : Number(v));
+  const handleAxisChange = (next: string) => {
+    const line = form.getValues(rowPath);
+    if (!line || line.axis === next) return;
+    const { color, dash, label, width } = line;
+    const style = { color, dash, label, width };
+    if (next === "sloped" && supportsSloped && !slopedDisabled) {
+      form.setValue(
+        rowPath,
+        { ...style, axis: next, slope: 1, intercept: 0 },
+        { shouldDirty: true },
+      );
+    } else if (next === "x" || next === "y") {
+      form.setValue(
+        rowPath,
+        { ...style, axis: next, value: line.axis === "sloped" ? 0 : line.value },
+        { shouldDirty: true },
+      );
+    }
   };
+
+  const numericField = (
+    key: "value" | "slope" | "intercept",
+    label: string,
+    current: number | undefined,
+  ) => (
+    <FormField
+      control={form.control}
+      name={`${rowPath}.${key}`}
+      render={({ field }) => (
+        <FormItem className="min-w-0 flex-1">
+          <FormLabel className="text-xs font-medium">{label}</FormLabel>
+          <FormControl>
+            <Input
+              type="number"
+              step="any"
+              value={typeof current === "number" ? current : ""}
+              onChange={(event) => {
+                const value = event.currentTarget.valueAsNumber;
+                field.onChange(Number.isFinite(value) ? value : undefined);
+              }}
+            />
+          </FormControl>
+        </FormItem>
+      )}
+    />
+  );
 
   return (
     <div className="space-y-2 rounded-md border p-3">
       <div className="flex items-end gap-2">
         <FormField
           control={form.control}
-          name={`config.referenceLines.${index}.axis` as never}
-          render={({ field }) => (
-            <FormItem className="w-20 shrink-0">
+          name={`${rowPath}.axis`}
+          render={() => (
+            <FormItem className={supportsSloped ? "w-28 shrink-0" : "w-20 shrink-0"}>
               <FormLabel className="text-xs font-medium">
                 {t("workspace.style.referenceLineAxis")}
               </FormLabel>
-              <Select value={String(field.value)} onValueChange={field.onChange}>
+              <Select value={axis} onValueChange={handleAxisChange}>
                 <FormControl>
                   <SelectTrigger>
                     <SelectValue />
@@ -58,43 +110,37 @@ export function ReferenceLineRow({ form, index, onRemove }: ReferenceLineRowProp
                 <SelectContent>
                   <SelectItem value="x">X</SelectItem>
                   <SelectItem value="y">Y</SelectItem>
+                  {(supportsSloped || isSloped) && (
+                    <SelectItem value="sloped" disabled={slopedDisabled || !supportsSloped}>
+                      {t("workspace.style.referenceLineSloped")}
+                    </SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </FormItem>
           )}
         />
 
-        <FormField
-          control={form.control}
-          name={`config.referenceLines.${index}.value` as never}
-          render={({ field }) => (
-            <FormItem className="flex-1">
-              <FormLabel className="text-xs font-medium">
-                {t("workspace.style.referenceLineValue")}
-              </FormLabel>
-              <FormControl>
-                <Input
-                  type="number"
-                  step="any"
-                  value={typeof field.value === "number" ? field.value : ""}
-                  onChange={(e) => handleValueChange(e, field.onChange)}
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
+        {!isSloped && numericField("value", t("workspace.style.referenceLineValue"), line?.value)}
 
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="h-9 w-9 shrink-0"
+          className="ml-auto h-9 w-9 shrink-0"
           onClick={onRemove}
           aria-label={t("workspace.style.referenceLineRemove")}
         >
           <Trash2 className="text-muted-foreground h-4 w-4" />
         </Button>
       </div>
+
+      {isSloped && (
+        <div className="flex gap-2">
+          {numericField("slope", t("workspace.style.referenceLineSlope"), line.slope)}
+          {numericField("intercept", t("workspace.style.referenceLineIntercept"), line.intercept)}
+        </div>
+      )}
 
       <div className="flex items-end gap-2">
         <FormField

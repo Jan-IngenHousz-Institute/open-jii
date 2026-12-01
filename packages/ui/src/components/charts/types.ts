@@ -1,5 +1,12 @@
 import type { Config, Layout, PlotData } from "plotly.js";
 
+export type ReferenceLineSpec = {
+  label?: string;
+  color?: string;
+  dash?: "solid" | "dash" | "dot" | "dashdot";
+  width?: number;
+} & ({ axis: "x" | "y"; value: number } | { axis: "sloped"; slope: number; intercept: number });
+
 // Core chart configuration interface for Plotly charts
 export interface PlotlyChartConfig extends Partial<Config> {
   // WebGL rendering support
@@ -119,19 +126,7 @@ export interface PlotlyChartConfig extends Partial<Config> {
     opacity?: number;
   }>;
 
-  /**
-   * Static reference lines: axis-aligned threshold / baseline markers
-   * drawn on top of the plot. Materialised into `layout.shapes` (and
-   * `layout.annotations` when labelled) by each chart wrapper.
-   */
-  referenceLines?: Array<{
-    axis: "x" | "y";
-    value: number;
-    label?: string;
-    color?: string;
-    dash?: "solid" | "dash" | "dot" | "dashdot";
-    width?: number;
-  }>;
+  referenceLines?: ReferenceLineSpec[];
 
   // Subplot configuration
   subplot?: {

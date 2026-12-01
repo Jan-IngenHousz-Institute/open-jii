@@ -11,6 +11,7 @@ import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
 import { narrowChartConfig } from "../chart-config";
 import { ChartFrame } from "../chart-frame";
+import { supportsSlopedReferenceLines } from "../chart-options";
 import type { ChartResolution } from "../chart-resolution-notice";
 import { useAxisRanges } from "../hooks/use-axis-ranges";
 import { useChartData } from "../hooks/use-chart-data";
@@ -206,8 +207,11 @@ export function CartesianRenderer({
       ...chartConfig,
       xAxisType: useIndexForX ? "linear" : chartConfig.xAxisType,
       useWebGL: chartConfig.useWebGL === true || isLargeChart,
+      referenceLines: supportsSlopedReferenceLines(visualization.chartType)
+        ? chartConfig.referenceLines
+        : chartConfig.referenceLines?.filter((line) => line.axis !== "sloped"),
     }),
-    [chartConfig, useIndexForX, isLargeChart],
+    [chartConfig, useIndexForX, isLargeChart, visualization.chartType],
   );
 
   return (

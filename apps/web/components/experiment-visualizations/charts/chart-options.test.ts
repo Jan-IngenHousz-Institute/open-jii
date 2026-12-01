@@ -1,5 +1,8 @@
-import { describe, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
+import { zCreateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+
+import { narrowChartConfig } from "./chart-config";
 import type {
   BarChartOptions,
   ColorEncodingOptions,
@@ -9,6 +12,7 @@ import type {
   ReferenceLinesOptions,
   SecondaryAxisOptions,
 } from "./chart-options";
+import { supportsSlopedReferenceLines } from "./chart-options";
 
 describe("ColorEncodingOptions", () => {
   it("accepts categorical or continuous colorMode", () => {
@@ -61,16 +65,35 @@ describe("FacetOptions", () => {
 });
 
 describe("ReferenceLine + ReferenceLinesOptions", () => {
-  it("axis is 'x' | 'y' and dash is the four plotly variants", () => {
-    expectTypeOf<ReferenceLine["axis"]>().toEqualTypeOf<"x" | "y">();
+  it("supports axis-aligned and sloped lines with the same dash styles", () => {
+    expectTypeOf<ReferenceLine["axis"]>().toEqualTypeOf<"x" | "y" | "sloped">();
     expectTypeOf<ReferenceLine["dash"]>().toEqualTypeOf<
       "solid" | "dash" | "dot" | "dashdot" | undefined
     >();
   });
 
   it("references a list on the options wrapper", () => {
-    const opts: ReferenceLinesOptions = { referenceLines: [{ axis: "y", value: 10 }] };
+    const opts: ReferenceLinesOptions = {
+      referenceLines: [
+        { axis: "y", value: 10 },
+        { axis: "sloped", slope: 1, intercept: 0 },
+      ],
+    };
     expectTypeOf(opts.referenceLines).toEqualTypeOf<ReferenceLine[] | undefined>();
+  });
+
+  it.each(["scatter", "line", "bubble", "area"] as const)("offers Sloped for %s", (chartType) => {
+    expect(supportsSlopedReferenceLines(chartType)).toBe(true);
+  });
+
+  it("reads legacy and sloped lines from saved chart config", () => {
+    const referenceLines: ReferenceLine[] = [
+      { axis: "x", value: 5, label: "Baseline" },
+      { axis: "y", value: 15 },
+      { axis: "sloped", slope: 2, intercept: 3 },
+    ];
+    const config = zCreateExperimentVisualizationBody.shape.config.parse({ referenceLines });
+    expect(narrowChartConfig({ config }).referenceLines).toEqual(referenceLines);
   });
 });
 

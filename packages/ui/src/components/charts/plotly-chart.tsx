@@ -103,6 +103,7 @@ const useIsClient = () =>
 
 export interface PlotlyChartProps extends Omit<PlotParams, "className"> {
   preparePngLayout?: PreparePngLayout;
+  onLayoutResolved?: (graph: PlotlyHTMLElement) => void;
   className?: string;
   loading?: boolean;
   error?: string;
@@ -347,6 +348,7 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       onRelayout,
       onRestyle,
       preparePngLayout,
+      onLayoutResolved,
       ...plotProps
     },
     ref,
@@ -367,7 +369,7 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
     // old pixel width. `Plots.resize` re-measures the container and relayouts
     // in place; a full `Plotly.react` is only for a changed figure.
     const containerRef = useRef<HTMLDivElement | null>(null);
-    const graphDivRef = useRef<HTMLElement | null>(null);
+    const graphDivRef = useRef<Readonly<HTMLElement> | null>(null);
     // Without an IntersectionObserver every chart counts as on screen.
     const isOnScreenRef = useRef(true);
     const resizeIsPendingRef = useRef(false);
@@ -438,10 +440,18 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
     // purge drops it (React's strict and offscreen remounts reuse the instance).
     const onRelayoutRef = useRef(onRelayout);
     const onRestyleRef = useRef(onRestyle);
+    const onLayoutResolvedRef = useRef(onLayoutResolved);
     useEffect(() => {
       onRelayoutRef.current = onRelayout;
       onRestyleRef.current = onRestyle;
-    }, [onRelayout, onRestyle]);
+      onLayoutResolvedRef.current = onLayoutResolved;
+    }, [onRelayout, onRestyle, onLayoutResolved]);
+
+    // Adding the first overlay can leave Plotly's existing figure untouched.
+    useEffect(() => {
+      const graph = graphDivRef.current;
+      if (graph && isPlotlyElement(graph)) onLayoutResolved?.(graph);
+    }, [onLayoutResolved]);
 
     const { onInitialized, onPurge, onWebGlContextLost } = plotProps;
     const Plot = loadedPlotlyRuntime()?.Plot ?? LazyPlot;
@@ -456,6 +466,8 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
         if (isPlotlyElement(graphDiv)) {
           graphDiv.on("plotly_relayout", (event) => onRelayoutRef.current?.(event));
           graphDiv.on("plotly_restyle", (event) => onRestyleRef.current?.(event));
+          graphDiv.on("plotly_afterplot", () => onLayoutResolvedRef.current?.(graphDiv));
+          onLayoutResolvedRef.current?.(graphDiv);
         }
         onDrawn();
         onInitialized?.(figure, graphDiv);

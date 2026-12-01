@@ -80,6 +80,89 @@ describe("ReferenceLinesSection", () => {
     ).toHaveLength(2);
   });
 
+  it("uses a 1:1 equation when switching to Sloped and keeps the line style", async () => {
+    const user = userEvent.setup();
+    const { form } = renderWithForm<ChartFormValues>(
+      (form) => <ReferenceLinesSection form={form} flat />,
+      {
+        useFormProps: {
+          defaultValues: defaults([
+            { axis: "y", value: 8, label: "Target", color: "#ff0000", dash: "dot" },
+          ]),
+        },
+      },
+    );
+
+    await user.click(screen.getByRole("combobox", { name: "workspace.style.referenceLineAxis" }));
+    await user.click(screen.getByRole("option", { name: "workspace.style.referenceLineSloped" }));
+
+    const slope = screen.getByRole("spinbutton", { name: "workspace.style.referenceLineSlope" });
+    const intercept = screen.getByRole("spinbutton", {
+      name: "workspace.style.referenceLineIntercept",
+    });
+    expect(slope).toHaveValue(1);
+    expect(intercept).toHaveValue(0);
+    expect(
+      screen.queryByRole("spinbutton", { name: "workspace.style.referenceLineValue" }),
+    ).toBeNull();
+
+    await user.clear(slope);
+    await user.type(slope, "-2.5");
+    await user.clear(intercept);
+    await user.type(intercept, "4");
+    expect(form.getValues("config.referenceLines")).toEqual([
+      { axis: "sloped", slope: -2.5, intercept: 4, label: "Target", color: "#ff0000", dash: "dot" },
+    ]);
+
+    await user.click(screen.getByRole("combobox", { name: "workspace.style.referenceLineAxis" }));
+    await user.click(screen.getByRole("option", { name: "X" }));
+    expect(
+      screen.getByRole("spinbutton", { name: "workspace.style.referenceLineValue" }),
+    ).toHaveValue(0);
+    expect(form.getValues("config.referenceLines")).toEqual([
+      { axis: "x", value: 0, label: "Target", color: "#ff0000", dash: "dot" },
+    ]);
+  });
+
+  it.each([{ xAxisType: "date" }, { yAxisType: "category" }] as const)(
+    "disables Sloped and explains why on a non-numeric axis (%o)",
+    async (axes) => {
+      const user = userEvent.setup();
+      const initial = defaults([{ axis: "sloped", slope: 1, intercept: 0 }]);
+      const { form } = renderWithForm<ChartFormValues>(
+        (form) => <ReferenceLinesSection form={form} flat />,
+        { useFormProps: { defaultValues: { ...initial, config: { ...initial.config, ...axes } } } },
+      );
+
+      expect(
+        screen.getByText("workspace.style.referenceLineSlopedRequiresNumericAxes"),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole("combobox", { name: "workspace.style.referenceLineAxis" }));
+      expect(
+        screen.getByRole("option", { name: "workspace.style.referenceLineSloped" }),
+      ).toHaveAttribute("aria-disabled", "true");
+      expect(form.getValues("config.referenceLines")).toEqual(initial.config.referenceLines);
+    },
+  );
+
+  it.each(["box-plot", "violin-plot", "histogram"] as const)(
+    "does not offer Sloped for %s",
+    async (chartType) => {
+      const user = userEvent.setup();
+      renderWithForm<ChartFormValues>((form) => <ReferenceLinesSection form={form} flat />, {
+        useFormProps: {
+          defaultValues: { ...defaults([{ axis: "y", value: 5 }]), chartType },
+        },
+      });
+
+      await user.click(screen.getByRole("combobox", { name: "workspace.style.referenceLineAxis" }));
+      expect(screen.getByRole("option", { name: "X" })).toBeInTheDocument();
+      expect(
+        screen.queryByRole("option", { name: "workspace.style.referenceLineSloped" }),
+      ).toBeNull();
+    },
+  );
+
   it("removes a reference line when its row's trash button is clicked", async () => {
     const user = userEvent.setup();
     const { form } = renderWithForm<ChartFormValues>(
@@ -102,7 +185,7 @@ describe("ReferenceLinesSection", () => {
 
     const refs = form.getValues("config.referenceLines") ?? [];
     expect(refs).toHaveLength(1);
-    expect(refs[0].value).toBe(2);
+    expect(refs[0]).toMatchObject({ axis: "x", value: 2 });
   });
 
   it("shows the remaining line's values after an earlier one is removed", async () => {

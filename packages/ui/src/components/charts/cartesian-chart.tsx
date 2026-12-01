@@ -1,6 +1,13 @@
 "use client";
 
-import type { ColorBar, Layout, PlotData, PlotRelayoutEvent, PlotRestyleEvent } from "plotly.js";
+import type {
+  ColorBar,
+  Layout,
+  PlotData,
+  PlotlyHTMLElement,
+  PlotRelayoutEvent,
+  PlotRestyleEvent,
+} from "plotly.js";
 import React, { useMemo } from "react";
 
 import { cn } from "../../lib/utils";
@@ -25,6 +32,12 @@ import {
 } from "./outer-labels";
 import { PlotlyChart } from "./plotly-chart";
 import type { PreparePngLayout } from "./png-export";
+import {
+  resolvedNumericAxes,
+  withFixedReferenceLineAxes,
+  withSlopedReferenceLines,
+  type SlopedReferenceLine,
+} from "./sloped-reference-lines";
 import type {
   BaseChartProps,
   BaseSeries,
@@ -617,6 +630,37 @@ export function CartesianChart({
         : withBoundedRightLegend(layout, config, plotData, sizing.width),
     [boundHorizontalLegend, layout, config, plotData, sizing.width],
   );
+  const slopedLines = useMemo(
+    () =>
+      config.referenceLines?.filter(
+        (line): line is SlopedReferenceLine => line.axis === "sloped",
+      ) ?? [],
+    [config.referenceLines],
+  );
+  const [numericAxes, setNumericAxes] = React.useState<ReturnType<typeof resolvedNumericAxes>>({});
+  const handleLayoutResolved = React.useCallback((graph: PlotlyHTMLElement) => {
+    const next = resolvedNumericAxes(graph);
+    setNumericAxes((current) =>
+      JSON.stringify(current) === JSON.stringify(next) ? current : next,
+    );
+  }, []);
+  const panelCells = subplots?.cells;
+  const layoutWithSlope = useMemo(
+    () =>
+      slopedLines.length > 0
+        ? withSlopedReferenceLines(bounded.layout, slopedLines, numericAxes, panelCells)
+        : bounded.layout,
+    [bounded.layout, slopedLines, numericAxes, panelCells],
+  );
+  const prepareExportLayout: PreparePngLayout | undefined =
+    layoutWithSlope === bounded.layout
+      ? preparePngLayout
+      : (current, width, height) =>
+          withFixedReferenceLineAxes(
+            preparePngLayout?.(current, width, height) ?? current,
+            numericAxes,
+            panelCells,
+          );
   const plotConfig = useMemo(() => createPlotlyConfig(config, sizing), [config, sizing]);
   const handleRelayout = React.useCallback(
     (event: Readonly<PlotRelayoutEvent>) => {
@@ -636,14 +680,15 @@ export function CartesianChart({
     <div ref={containerRef} className={cn("flex h-full w-full flex-col", className)}>
       <PlotlyChart
         data={bounded.data}
-        layout={bounded.layout}
+        layout={layoutWithSlope}
         config={plotConfig}
         loading={loading}
         error={error}
         onRelayout={onRelayout || trackYZoom ? handleRelayout : undefined}
         {...eventHandlers}
         onRestyle={handleRestyle}
-        preparePngLayout={preparePngLayout}
+        onLayoutResolved={slopedLines.length > 0 ? handleLayoutResolved : undefined}
+        preparePngLayout={prepareExportLayout}
       />
     </div>
   );
