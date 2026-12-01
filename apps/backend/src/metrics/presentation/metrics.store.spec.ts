@@ -217,7 +217,7 @@ describe("The platform metrics, read from the serving store", () => {
 
   it("counts an experiment from its rows as the hourly views do, a blank id naming nobody", async () => {
     // No-break space, byte order mark, em space, line and paragraph separators.
-    const unicodeBlanks = [" ", "﻿", " ", " ", " "];
+    const unicodeBlanks = ["\u00A0", "\uFEFF", "\u2003", "\u2028", "\u2029"];
     await testApp.store.insert({
       table: "measurements",
       values: [
@@ -351,7 +351,6 @@ describe("The platform metrics, read from the serving store", () => {
       testApp.module.get(AuthorizationService),
       store,
     );
-    const read = store.getExperimentActivity.bind(store);
     let aWaits: () => void = () => undefined;
     const aIsWaiting = new Promise<void>((resolve) => {
       aWaits = resolve;
@@ -360,10 +359,11 @@ describe("The platform metrics, read from the serving store", () => {
     const socketFree = new Promise<void>((resolve) => {
       socketFrees = resolve;
     });
-    vi.spyOn(store, "getExperimentActivity").mockImplementationOnce(async (...args) => {
+    // Once: the read it then makes, and B's, go to the store.
+    vi.spyOn(store, "getExperimentActivity").mockImplementationOnce(async (experimentId, days) => {
       aWaits();
       await socketFree;
-      return read(...args);
+      return store.getExperimentActivity(experimentId, days);
     });
     const member = { id: ben, email: "" };
 

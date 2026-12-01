@@ -1362,12 +1362,9 @@ describe("ServingStoreAdapter against a store", () => {
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([date, measurements]) => ({ date, experimentId: experiment, measurements }));
       assertSuccess(result);
-      expect(result.value).toEqual({
-        daily: expected,
-        contributors: 2,
-        devices: 2,
-        readAt: expect.stringMatching(STORE_MICROSECONDS),
-      });
+      const { readAt, ...figures } = result.value;
+      expect(figures).toEqual({ daily: expected, contributors: 2, devices: 2 });
+      expect(readAt).toMatch(STORE_MICROSECONDS);
     });
 
     it("names nobody by an id that JavaScript's trim() empties, as the hourly figures drop it, and somebody by any other", async () => {
@@ -1375,7 +1372,7 @@ describe("ServingStoreAdapter against a store", () => {
         (char) => char.trim() === "",
       );
       // A C1 control and two format characters, which trim() keeps.
-      const named = ["\u0085", "᠎", "​"];
+      const named = ["\u0085", "\u180E", "\u200B"];
       await admin.insert({
         table: "measurements",
         values: [...blank, ...named].map((id, index) => ({
@@ -1396,12 +1393,9 @@ describe("ServingStoreAdapter against a store", () => {
       const result = await adapter.getExperimentActivity("e-activity-quiet", 60);
 
       assertSuccess(result);
-      expect(result.value).toEqual({
-        daily: [],
-        contributors: 0,
-        devices: 0,
-        readAt: expect.stringMatching(STORE_MICROSECONDS),
-      });
+      const { readAt, ...figures } = result.value;
+      expect(figures).toEqual({ daily: [], contributors: 0, devices: 0 });
+      expect(readAt).toMatch(STORE_MICROSECONDS);
     });
   });
 
