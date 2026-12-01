@@ -58,17 +58,21 @@ fields @timestamp, operation, deviceId
 | limit 20
 ```
 
-A device page whose store read fails or times out is read again from the warehouse, so its viewer
-sees a slow page, not an error, as long as both waits fit the 60 seconds CloudFront and the load
-balancer give a request. A store that hangs takes up to 35 of them before the read fails, and the
-warehouse may take 50 for a statement, so after a hang a warehouse read that needs more than about
-25 seconds, such as one that first starts a stopped warehouse, ends in a 504 instead. Only a
-failure of the store's own read is read again; a Postgres failure in the same request is returned
-as it is. Each request read again logs once:
+A device page gives the store 5 seconds for its readiness check and 5 for the page's reads, so a
+store that hangs costs a request at most 10 seconds. A store read that fails or takes longer reads
+that request again from the warehouse, whole, and the backend task then reads device pages from the
+warehouse until 10 seconds after the store's read ends; a page too large for one read falls back
+without that pause. The warehouse runs the device's experiments first and the page's reads after
+them, and the request ends in a 504 when they need more than the rest of the 60 seconds CloudFront
+and the load balancer give it, as when a stopped warehouse must start first. A Postgres failure
+does not send a request to the warehouse: it is returned as it is, except on Overview, which answers
+200 with `pipelineUnavailable: true` and marks the last activity unavailable. Each request picks
+its source on its own, so while the store fails, a page whose tabs or cards make several requests
+can show the store's answer beside the warehouse's. Each request read again logs once:
 
 ```text
-fields @timestamp, errorCode
-| filter msg = "Store read failed; answering the device page from the warehouse"
+fields @timestamp, msg, errorCode
+| filter msg like /answering the device page from the warehouse/
 | sort @timestamp desc
 | limit 20
 ```

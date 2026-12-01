@@ -65,8 +65,9 @@ export class DeviceDataSourceService {
 
   /**
    * Runs one request's reads on its source. When the store fails one, or keeps the request waiting
-   * past its patience, the whole request is read again from the warehouse, so a page's figures never
-   * mix the two: the store counts a capture once even when it arrived twice. Any other failure in
+   * past its patience, the whole request is read again from the warehouse, so one response never
+   * mixes the two: the store counts a capture once even when it arrived twice. Each request decides
+   * on its own, so a page that makes several can show one answer from each. Any other failure in
    * the request is returned as it is.
    */
   async readFrom<T>(
