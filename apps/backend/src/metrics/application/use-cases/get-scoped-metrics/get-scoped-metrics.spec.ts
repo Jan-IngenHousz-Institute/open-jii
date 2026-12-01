@@ -294,8 +294,8 @@ describe("GetScopedMetricsUseCase", () => {
 
     assertSuccess(fromWarehouse);
     assertSuccess(fromStore);
-    expect(fromWarehouse.value.source).toBe("warehouse");
-    expect(fromStore.value).toEqual({ ...fromWarehouse.value, source: "store" });
+    expect(fromStore.value).toEqual(fromWarehouse.value);
+    expect(fromStore.value.live).toBe(false);
     expect(warehouseRead).not.toHaveBeenCalled();
     const response = JSON.stringify(fromStore.value);
     for (const id of [orgExperimentId, "contributor-1", "logger-1"]) {
@@ -378,7 +378,7 @@ describe("GetScopedMetricsUseCase", () => {
       });
       expect(result.value.scoped?.activity).toHaveLength(30);
       expect(result.value.baseline).toEqual({ measurements30d: 4_000, activeExperiments30d: 23 });
-      expect(result.value.source).toBe("store");
+      expect(result.value.live).toBe(true);
       expect(userFlag).toHaveBeenCalledWith(FEATURE_FLAGS.STORE_EXPERIMENT_READS, user);
       expect(warehouseRead).not.toHaveBeenCalled();
       expect(hourlyRead).not.toHaveBeenCalled();
@@ -518,7 +518,7 @@ describe("GetScopedMetricsUseCase", () => {
         scoped: null,
         baseline: null,
         computedAt: null,
-        source: "store",
+        live: true,
       });
       assertSuccess(second);
       expect(second.value.scoped).toBeNull();
@@ -667,7 +667,30 @@ describe("GetScopedMetricsUseCase", () => {
     assertSuccess(result);
     expect(result.value.scoped?.measurements30d).toBe(1_000);
     expect(result.value.computedAt).toBe(windows.computedAt);
-    expect(result.value.source).toBe("warehouse");
+    expect(result.value.live).toBe(false);
     expect(storeCount).not.toHaveBeenCalled();
+  });
+
+  it("says an experiment's hourly figures are not its live count though the store answered them, as on dev", async () => {
+    const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
+    const analytics = testApp.module.get<AnalyticsPort>(ANALYTICS_PORT);
+    vi.spyOn(store, "isConfigured").mockReturnValue(true);
+    vi.spyOn(analytics, "isEnvironmentFeatureFlagEnabled").mockResolvedValue(true);
+    vi.spyOn(analytics, "isFeatureFlagEnabled").mockResolvedValue(false);
+    vi.spyOn(store, "getActivityWindows").mockResolvedValue(success(windows));
+    vi.spyOn(store, "getScopedDailyActivity").mockResolvedValue(
+      success([{ date: dayAt(1), experimentId: orgExperimentId, measurements: 300 }]),
+    );
+    vi.spyOn(store, "getContributorPairs").mockResolvedValue(success([]));
+    vi.spyOn(store, "getDevicePairs").mockResolvedValue(success([]));
+    const liveCount = vi.spyOn(store, "getExperimentActivity");
+    await testApp.module.get<CachePort>(CACHE_PORT).invalidate(scopedInputsCacheKey("store"));
+
+    const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+    assertSuccess(result);
+    expect(result.value.scoped?.measurements30d).toBe(300);
+    expect(result.value.live).toBe(false);
+    expect(liveCount).not.toHaveBeenCalled();
   });
 });

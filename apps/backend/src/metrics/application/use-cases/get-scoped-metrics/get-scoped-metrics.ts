@@ -124,10 +124,10 @@ export class GetScopedMetricsUseCase {
     if (inputs === null) {
       // A lagging or absent source degrades to empty slots. Nothing is
       // cached, so the next request retries instead of pinning the outage.
-      return success({ scope, scoped: null, baseline: null, computedAt: null, source });
+      return success({ scope, scoped: null, baseline: null, computedAt: null, live: false });
     }
 
-    return success({ ...this.aggregate(scope, new Set(scopeIds.value), inputs), source });
+    return success({ ...this.aggregate(scope, new Set(scopeIds.value), inputs), live: false });
   }
 
   /** Refused before any cached figure is touched, so a revoked caller reads nothing. */
@@ -224,7 +224,7 @@ export class GetScopedMetricsUseCase {
         scoped: null,
         baseline: null,
         computedAt: null,
-        source: "store",
+        live: true,
       };
     }
 
@@ -234,7 +234,7 @@ export class GetScopedMetricsUseCase {
       scoped: this.activityOf(daily, new Set([experimentId]), contributors, devices),
       baseline: windows === null ? null : this.baselineOf(windows),
       computedAt: new Date(countedAt).toISOString(),
-      source: "store",
+      live: true,
     };
   }
 
