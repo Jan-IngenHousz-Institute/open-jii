@@ -1,4 +1,7 @@
+import { isCategoricalColumnType } from "@repo/api/transforms/column-type-utils";
+
 import type { ChartFormConfig, ChartFormDataConfig } from "../chart-config";
+import type { ColorEncodingOptions } from "../chart-options";
 
 /**
  * Merge a persisted config over its chart type's `defaultConfig()` without
@@ -30,4 +33,11 @@ export function withResolvedColorMode(
     merged.colorMode = "categorical";
   }
   return merged;
+}
+
+export function usesContinuousColor(
+  mode: ColorEncodingOptions["colorMode"],
+  columnType: string | undefined,
+): boolean {
+  return mode === "continuous" || (mode === undefined && !isCategoricalColumnType(columnType));
 }

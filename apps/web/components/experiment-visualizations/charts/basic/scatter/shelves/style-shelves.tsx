@@ -1,12 +1,15 @@
 "use client";
 
 import { Circle, LayoutGrid, Minus, MoveVertical, Settings2 } from "lucide-react";
+import { useWatch } from "react-hook-form";
 
 import { DisplayOptionsSection } from "../../../../workspace/style-sections/display-options-section";
 import { ErrorBarStyleSection } from "../../../../workspace/style-sections/error-bar-style-section";
 import { FacetStyleSection } from "../../../../workspace/style-sections/facet-style-section";
 import { MarkerStyleSection } from "../../../../workspace/style-sections/marker-style-section";
 import { ReferenceLinesSection } from "../../../../workspace/style-sections/reference-lines-section";
+import { usesContinuousColor } from "../../../colors/color-mode";
+import { firstDataSourceByRole } from "../../../data/data-sources";
 import { hasAnyErrorColumn, hasFacetSource } from "../../../shelf-visibility";
 import type { ChartPanelProps, ShelfDef } from "../../../types";
 
@@ -14,8 +17,21 @@ function ScatterDisplay({ form, flat }: ChartPanelProps) {
   return <DisplayOptionsSection form={form} flat={flat} />;
 }
 
-function ScatterMarker({ form, flat }: ChartPanelProps) {
-  return <MarkerStyleSection form={form} titleKey="workspace.style.scatterOptions" flat={flat} />;
+function ScatterMarker({ form, columns, flat }: ChartPanelProps) {
+  const sources = useWatch({ control: form.control, name: "dataConfig.dataSources" });
+  const mode = useWatch({ control: form.control, name: "config.colorMode" });
+  const colorColumn = firstDataSourceByRole(sources, "color")?.source.columnName;
+  const columnType = columns.find((column) => column.name === colorColumn)?.type_text;
+  const canUseGroupShapes = Boolean(colorColumn) && !usesContinuousColor(mode, columnType);
+
+  return (
+    <MarkerStyleSection
+      form={form}
+      titleKey="workspace.style.scatterOptions"
+      flat={flat}
+      canUseGroupShapes={canUseGroupShapes}
+    />
+  );
 }
 
 function ScatterErrorBar({ form, flat }: ChartPanelProps) {

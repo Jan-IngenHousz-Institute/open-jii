@@ -253,6 +253,85 @@ describe("transformCartesianData", () => {
     expect(visibleInLegend.map((s) => s.name).sort()).toEqual(["Arabidopsis", "Tomato"]);
   });
 
+  it("uses the same group shape in each facet, Y series, and legend entry", () => {
+    const rows = [
+      { a: 1, b: 10, g: "B", site: "North" },
+      { a: 2, b: 20, g: "A", site: "South" },
+      { a: 3, b: 30, g: "B", site: "South" },
+    ];
+    const sources = [ds("y", "a"), ds("y", "b"), ds("color", "g"), ds("facet", "site")];
+    const config: ChartFormConfig = { colorMode: "categorical", marker: { symbol: "star" } };
+    const { chartSeries } = transformCartesianData(rows, sources, config, {
+      ...baseOptions,
+      markerShapePerGroup: true,
+    });
+    expect(chartSeries.map((series) => series.marker?.symbol)).toEqual([
+      "circle",
+      "square",
+      "circle",
+      "square",
+      "circle",
+      "square",
+      "circle",
+      "square",
+    ]);
+    expect(
+      chartSeries
+        .filter((series) => series.showlegend !== false)
+        .map((series) => [series.name, series.marker?.symbol]),
+    ).toEqual([
+      ["a — B", "square"],
+      ["b — B", "square"],
+      ["a — A", "circle"],
+      ["b — A", "circle"],
+    ]);
+  });
+
+  it("repeats the marker shape sequence after ten groups", () => {
+    const rows = Array.from({ length: 11 }, (_, i) => ({
+      v: i,
+      g: String(i).padStart(2, "0"),
+    }));
+    const { chartSeries } = transformCartesianData(
+      rows,
+      [ds("y", "v"), ds("color", "g")],
+      { colorMode: "categorical" },
+      { ...baseOptions, markerShapePerGroup: true },
+    );
+    expect(chartSeries.map((series) => series.marker?.symbol)).toEqual([
+      "circle",
+      "square",
+      "diamond",
+      "triangle-up",
+      "triangle-down",
+      "star",
+      "hexagon",
+      "cross",
+      "x",
+      "asterisk",
+      "circle",
+    ]);
+  });
+
+  it.each([
+    { sources: [ds("y", "v")], colorMode: "categorical" },
+    { sources: [ds("y", "v"), ds("color", "g")], colorMode: "continuous" },
+  ] as const)(
+    "keeps the single shape without a categorical split ($colorMode)",
+    ({ sources, colorMode }) => {
+      const { chartSeries } = transformCartesianData(
+        [
+          { v: 1, g: 10 },
+          { v: 2, g: 20 },
+        ],
+        [...sources],
+        { colorMode, marker: { symbol: "diamond" } },
+        { ...baseOptions, supportsContinuousColor: true, markerShapePerGroup: true },
+      );
+      expect(chartSeries.map((series) => series.marker?.symbol)).toEqual(["diamond"]);
+    },
+  );
+
   it("shows every (series x category) once across facet cells with multiple Y series", () => {
     const rows = [
       { a: 1, b: 10, g: "Students", region: "North" },

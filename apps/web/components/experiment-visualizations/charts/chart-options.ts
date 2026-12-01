@@ -1,6 +1,7 @@
 export interface ColorEncodingOptions {
   colorMode?: "continuous" | "categorical";
   colorMap?: Record<string, string>;
+  markerShapePerGroup?: boolean;
 }
 
 export interface BarChartOptions {
