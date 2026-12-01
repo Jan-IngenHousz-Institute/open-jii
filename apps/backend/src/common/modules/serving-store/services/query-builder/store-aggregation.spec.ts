@@ -671,6 +671,51 @@ describe("StoreAggregation", () => {
     }
   });
 
+  // The pick leaves as JSON text, which sorts [10] below [9] and a device by its text, not its rank.
+  it("refuses a sort by the least or greatest of a device or a list, even for the first row alone", () => {
+    const best = adapter.buildExperimentQuery({
+      ...storeRead("uploadListExtremes"),
+      aggregation: {
+        groupBy: [{ column: "plot" }],
+        functions: [{ column: "depths", function: "max", alias: "best" }],
+      },
+      ordering: { column: "best", direction: "DESC" },
+      limit: 1,
+    });
+    const devices = ["device", "top"].map((alias) => ({
+      alias,
+      read: adapter.buildExperimentQuery({
+        ...storeRead("groupedStats"),
+        aggregation: { functions: [{ column: "device", function: "max", alias }] },
+        ordering: { column: alias, direction: "ASC" },
+        orderByIds: [["reg-1"]],
+      }),
+    }));
+    const plain = adapter.buildExperimentQuery({
+      ...storeRead("uploadListExtremes"),
+      aggregation: {
+        groupBy: [{ column: "plot" }],
+        functions: [{ column: "ph", function: "max", alias: "best" }],
+      },
+      ordering: { column: "best", direction: "DESC" },
+      limit: 1,
+    });
+
+    assertFailure(best);
+    expect(best.error).toMatchObject({
+      code: "INVALID_QUERY_INPUT",
+      message: "The store cannot sort by 'best', the least or greatest of a device or a list",
+    });
+    for (const { alias, read } of devices) {
+      assertFailure(read);
+      expect(read.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        message: `The store cannot sort by '${alias}', the least or greatest of a device or a list`,
+      });
+    }
+    assertSuccess(plain);
+  });
+
   it("reads from the table only what a chart's groups, functions, sort and shown columns use", () => {
     const counted = adapter.buildExperimentQuery({
       ...storeRead("rawAnswerStats"),

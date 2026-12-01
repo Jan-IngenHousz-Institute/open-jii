@@ -676,6 +676,19 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     { column, direction = "ASC" }: QueryOrdering,
     output?: NamedOutput,
   ): string {
+    // A device's or a list's least or greatest leaves as JSON text, without the rank it was picked by.
+    const picked = output?.kind === "aggregate" ? output.item : undefined;
+    const isExtreme = picked?.function === "min" || picked?.function === "max";
+    const isRankedApart =
+      picked !== undefined &&
+      (this.isWholeDevice(picked.column) ||
+        (this.rowTypes.get(picked.column) ?? "").startsWith("ARRAY<"));
+    if (isExtreme && isRankedApart) {
+      throw new QueryBuilderInputError(
+        `The store cannot sort by '${column}', the least or greatest of a device or a list`,
+      );
+    }
+
     const nulls = direction === "ASC" ? "NULLS FIRST" : "NULLS LAST";
     const idOrder = this.orderIds;
     const [name, path] = this.structPath(column);
@@ -747,9 +760,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
    * by its label. A list ranks item by item, a shorter one before any it opens.
    */
   private sparkRankOf(name: string, sql: string): string | undefined {
-    const [base, path] = this.structPath(name);
-    const isWholeDevice = this.rowIdOf(name) === "device" && path === undefined;
-    if (isWholeDevice) {
+    const [base] = this.structPath(name);
+    if (this.isWholeDevice(name)) {
       if (this.orderIds === undefined) {
         throw new QueryBuilderInputError(
           `The least or greatest of '${name}' needs the registry's order`,
@@ -781,6 +793,12 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     }
     const items = `JSONExtract(assumeNotNull(${sql}), ${this.escapeValue(`Array(Nullable(${STORE_SCALARS[element]}))`)})`;
     return this.listRank(items, type);
+  }
+
+  /** Over another's rows, a device whole rather than a path into it. */
+  private isWholeDevice(name: string): boolean {
+    const [, path] = this.structPath(name);
+    return this.rowIdOf(name) === "device" && path === undefined;
   }
 
   /** Spark ranks a null item or field below every value, a struct field by field. */
