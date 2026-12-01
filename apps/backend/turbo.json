@@ -7,7 +7,8 @@
         "$TURBO_DEFAULT$",
         ".env*",
         "$TURBO_ROOT$/vitest.config.ts",
-        "$TURBO_ROOT$/apps/data/tests/fixtures/**"
+        "$TURBO_ROOT$/apps/data/tests/fixtures/**",
+        "$TURBO_ROOT$/apps/data/src/views/**"
       ]
     }
   }
