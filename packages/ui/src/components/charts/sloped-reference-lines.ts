@@ -18,7 +18,7 @@ type Point = { x: number; y: number };
 
 const SINGLE_PANEL: readonly Panel[] = [{ xaxisId: "x", yaxisId: "y" }];
 const LOG_STEPS = 64;
-const SLOPED_SHAPE_NAME = "openJII sloped reference line";
+const SLOPED_LINE_NAME = "openJII sloped reference line";
 
 function resolvedLayout(graph: Readonly<PlotlyHTMLElement>): AxisLayout {
   // Plotly's input layout can omit ranges or contain a previous autorange.
@@ -54,6 +54,25 @@ export function resolvedNumericAxes(graph: Readonly<PlotlyHTMLElement>): Numeric
   return axes;
 }
 
+export function setSlopedReferenceLinesVisible(graph: PlotlyHTMLElement, visible: boolean): void {
+  // Plotly draws these as SVG groups keyed by their index in the input layout.
+  const overlays = [
+    { items: graph.layout?.shapes, selector: ".shape-group" },
+    { items: graph.layout?.annotations, selector: ".annotation" },
+  ];
+  for (const { items, selector } of overlays) {
+    items?.forEach((item, index) => {
+      if (!("name" in item) || item.name !== SLOPED_LINE_NAME) return;
+      for (const element of graph.querySelectorAll<SVGElement>(
+        `${selector}[data-index="${index}"]`,
+      )) {
+        if (visible) element.style.removeProperty("visibility");
+        else element.style.visibility = "hidden";
+      }
+    });
+  }
+}
+
 export function withSlopedReferenceLines(
   layout: Partial<Layout>,
   lines: readonly SlopedReferenceLine[],
@@ -61,7 +80,7 @@ export function withSlopedReferenceLines(
   panels: readonly Panel[] = SINGLE_PANEL,
 ): Partial<Layout> {
   const shapes: Partial<Shape>[] = [];
-  const annotations: Partial<Annotations>[] = [];
+  const annotations: (Partial<Annotations> & { name: string })[] = [];
   const layoutAxes: AxisLayout = layout;
 
   panels.forEach(({ xaxisId, yaxisId }, index) => {
@@ -87,7 +106,7 @@ export function withSlopedReferenceLines(
       const color = line.color ?? referenceLineColor();
       const path = points.map(({ x, y }, i) => `${i === 0 ? "M" : "L"} ${x},${y}`).join(" ");
       shapes.push({
-        name: SLOPED_SHAPE_NAME,
+        name: SLOPED_LINE_NAME,
         type: "path",
         path,
         xref,
@@ -101,6 +120,7 @@ export function withSlopedReferenceLines(
         if (!point) continue;
         const nearTop = point.y > 0.9;
         annotations.push({
+          name: SLOPED_LINE_NAME,
           text: line.label,
           xref,
           yref,
@@ -134,7 +154,7 @@ export function withFixedReferenceLineAxes(
 ): Partial<Layout> {
   // The domain paths were measured at the displayed ranges. A different export
   // size can change Plotly's autorange padding, so retain those ranges in the snapshot.
-  if (!graph.layout.shapes?.some((shape) => shape.name === SLOPED_SHAPE_NAME)) return layout;
+  if (!graph.layout.shapes?.some((shape) => shape.name === SLOPED_LINE_NAME)) return layout;
   const axes = resolvedNumericAxes(graph);
   const result = { ...layout };
   const layoutAxes: AxisLayout = result;

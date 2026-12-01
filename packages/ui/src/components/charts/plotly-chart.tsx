@@ -19,6 +19,7 @@ import { PlotlyErrorBoundary } from "./plotly-error-boundary";
 import { loadPlotlyRuntime, loadedPlotlyRuntime, pendingTraceTypes } from "./plotly-loader";
 import { PlotlyTraceGate } from "./plotly-trace-gate";
 import { withBrandedPngExport, type PrepareImageLayout, type PreparePngLayout } from "./png-export";
+import { setSlopedReferenceLinesVisible } from "./sloped-reference-lines";
 
 // Type definitions for better type safety
 interface SafeDimensions {
@@ -466,7 +467,14 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       (figure, graphDiv) => {
         graphDivRef.current = graphDiv;
         if (isPlotlyElement(graphDiv)) {
-          graphDiv.on("plotly_relayout", (event) => onRelayoutRef.current?.(event));
+          graphDiv.on("plotly_relayouting", () => {
+            // Plotly moves the data before updating the domain-based sloped overlays.
+            setSlopedReferenceLinesVisible(graphDiv, false);
+          });
+          graphDiv.on("plotly_relayout", (event) => {
+            setSlopedReferenceLinesVisible(graphDiv, true);
+            onRelayoutRef.current?.(event);
+          });
           graphDiv.on("plotly_restyle", (event) => onRestyleRef.current?.(event));
           graphDiv.on("plotly_afterplot", () => onLayoutResolvedRef.current?.(graphDiv));
           onLayoutResolvedRef.current?.(graphDiv);

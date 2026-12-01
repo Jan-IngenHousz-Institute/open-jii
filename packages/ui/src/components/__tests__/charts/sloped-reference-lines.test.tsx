@@ -171,6 +171,47 @@ describe("sloped reference lines in Plotly", () => {
     expect(resolvedNumericAxes(graph)).toEqual(dataAxes);
   });
 
+  it("hides only the sloped overlay during Plotly's range gesture and restores it on relayout", async () => {
+    const { container } = render(
+      <CartesianChart
+        data={series}
+        config={{
+          ...config,
+          referenceLines: [{ axis: "x", value: 2, label: "Vertical" }, slopedLine],
+        }}
+      />,
+    );
+
+    const graph = await waitFor(() => {
+      const current = container.querySelector<PlotlyHTMLElement>(".js-plotly-plot");
+      expect(current?.querySelectorAll(".shapelayer .shape-group")).toHaveLength(2);
+      if (!current) throw new Error("Plotly has not finished rendering.");
+      return current;
+    });
+    const [vertical, sloped] = graph.querySelectorAll(".shapelayer .shape-group");
+    const [verticalLabel, slopedLabel] = graph.querySelectorAll(".annotation");
+    const updates = { "xaxis.range[0]": 1, "xaxis.range[1]": 3 };
+    const plot = graph as PlotlyHTMLElement & {
+      emit: (event: "plotly_relayouting", updates: Record<string, number>) => void;
+    };
+    plot.emit("plotly_relayouting", updates);
+
+    expect(vertical).toBeVisible();
+    expect(verticalLabel).toBeVisible();
+    expect(sloped).not.toBeVisible();
+    expect(slopedLabel).not.toBeVisible();
+
+    const { Plotly } = await import("../../charts/plotly-runtime");
+    await act(async () => {
+      await Plotly.relayout(graph, updates);
+    });
+    await waitFor(() => {
+      const shapes = graph.querySelectorAll(".shapelayer .shape-group");
+      expect(shapes[1]).toBeVisible();
+      expect(graph.querySelectorAll(".annotation")[1]).toBeVisible();
+    });
+  });
+
   it.each([
     ["date", ["2026-01-01", "2026-01-02", "2026-01-03"]],
     ["category", ["a", "b", "c"]],
