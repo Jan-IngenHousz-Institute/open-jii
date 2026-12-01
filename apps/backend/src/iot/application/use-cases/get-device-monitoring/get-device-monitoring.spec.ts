@@ -46,6 +46,7 @@ describe("GetDeviceMonitoringUseCase", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     testApp.afterEach();
   });
@@ -195,6 +196,9 @@ describe("GetDeviceMonitoringUseCase", () => {
   });
 
   it("reads every section again from the warehouse when the store fails one", async () => {
+    // The failure pauses the store for the app this file shares; on a clock in the past, the pause
+    // has lapsed for every spec after this one.
+    vi.useFakeTimers({ now: Date.UTC(2026, 7, 14), toFake: ["Date"] });
     const device = await testApp.createIotDevice({ createdBy: userId });
     const experimentId = faker.string.uuid();
     const storeThroughput = [{ bucketStart: "2026-08-13T01:00:00.000Z", experimentId, count: 11 }];

@@ -220,6 +220,24 @@ describe("DeviceDataSourceService", () => {
 
       expect(await task.sourceFor(user)).toBe("store");
     });
+
+    it("read the warehouse when the store paused while they chose it", async () => {
+      let answerFlag: (isOn: boolean) => void = () => undefined;
+      vi.spyOn(analyticsPort, "isFeatureFlagEnabled").mockReturnValueOnce(
+        new Promise<boolean>((resolve) => {
+          answerFlag = (isOn) => resolve(isOn);
+        }),
+      );
+      const choosing = task.sourceFor(user);
+
+      await task.readFrom("store", storeDown);
+      answerFlag(true);
+      const source = await choosing;
+      asked = [];
+      await task.readFrom(source, storeDown);
+
+      expect(asked).toEqual(["warehouse"]);
+    });
   });
 
   it("hands out each source's reads", () => {

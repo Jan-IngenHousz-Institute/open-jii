@@ -39,8 +39,7 @@ export class DeviceDataSourceService {
       return "warehouse";
     }
 
-    const isStorePaused = Date.now() < this.storePausedUntil;
-    if (isStorePaused) {
+    if (this.isStorePaused()) {
       return "warehouse";
     }
 
@@ -66,8 +65,14 @@ export class DeviceDataSourceService {
     source: DeviceDataSource,
     read: (source: DeviceDataSource) => Promise<Result<T>>,
   ): Promise<Result<T>> {
-    const result = await read(source);
-    if (source === "warehouse" || result.isSuccess()) {
+    // The store may have paused while this request chose its source and found its device.
+    const isStoreRead = source === "store" && !this.isStorePaused();
+    if (!isStoreRead) {
+      return read("warehouse");
+    }
+
+    const result = await read("store");
+    if (result.isSuccess()) {
       return result;
     }
 
@@ -98,5 +103,9 @@ export class DeviceDataSourceService {
 
   readsFor(source: DeviceDataSource): DeviceReads {
     return source === "store" ? this.servingStore : this.databricksPort;
+  }
+
+  private isStorePaused(): boolean {
+    return Date.now() < this.storePausedUntil;
   }
 }
