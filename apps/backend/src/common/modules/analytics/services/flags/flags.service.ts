@@ -168,6 +168,24 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
     return held.value;
   }
 
+  /**
+   * As `isFeatureFlagEnabledOrStale`, except that it answers null rather than the default when
+   * PostHog could not be asked and no answer is held, so a caller can tell an outage from a flag
+   * that is off.
+   */
+  async isFeatureFlagEnabledIfKnown(
+    flagKey: FeatureFlagKey,
+    distinctId = "anonymous",
+    personProperties?: Record<string, string>,
+  ): Promise<boolean | null> {
+    const isEnabled = await this.isFeatureFlagEnabledOrStale(flagKey, distinctId, personProperties);
+    // Unconfigured, the default is the answer; otherwise only an answer PostHog gave is held.
+    const isAnswered =
+      !this.initialized ||
+      this.flagCache.has(this.cacheKeyFor(flagKey, distinctId, personProperties));
+    return isAnswered ? isEnabled : null;
+  }
+
   private cacheKeyFor(
     flagKey: FeatureFlagKey,
     distinctId: string,

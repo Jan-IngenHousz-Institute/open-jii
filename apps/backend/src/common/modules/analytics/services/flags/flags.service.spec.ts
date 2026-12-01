@@ -620,6 +620,62 @@ describe("FlagsService", () => {
     });
   });
 
+  describe("isFeatureFlagEnabledIfKnown", () => {
+    const flagKey = FEATURE_FLAGS.STORE_EXPERIMENT_READS;
+    const read = () => service.isFeatureFlagEnabledIfKnown(flagKey, "reader");
+
+    /** PostHog's answers in turn, then a timeout for every request after them. */
+    function answering(...answers: boolean[]) {
+      const isFeatureEnabled = vi.fn().mockRejectedValue(new Error("timeout"));
+      for (const answer of answers) {
+        isFeatureEnabled.mockResolvedValueOnce(answer);
+      }
+      mockGetPostHogServerClient.mockReturnValue({
+        isFeatureEnabled,
+        on: vi.fn(() => () => undefined),
+        shutdown: vi.fn().mockResolvedValue(undefined),
+      });
+    }
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.spyOn(configService, "isConfigured").mockReturnValue(true);
+      vi.spyOn(configService, "posthogKey", "get").mockReturnValue("test-key");
+      await service.onModuleInit();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("keeps the held answer once it lapses while PostHog fails", async () => {
+      answering(true);
+
+      await read();
+      vi.setSystemTime(Date.now() + 60_001);
+
+      await expect(read()).resolves.toBe(true);
+      await expect(read()).resolves.toBe(true);
+    });
+
+    it("answers null, not the default, while PostHog fails and no answer is held", async () => {
+      answering();
+
+      await expect(read()).resolves.toBeNull();
+      // The failure pauses evaluations, which answer the default without asking.
+      await expect(read()).resolves.toBeNull();
+      await expect(service.isFeatureFlagEnabled(flagKey, "reader")).resolves.toBe(
+        FEATURE_FLAG_DEFAULTS[flagKey],
+      );
+    });
+
+    it("answers off for a flag PostHog says is off", async () => {
+      answering(false);
+
+      await expect(read()).resolves.toBe(false);
+    });
+  });
+
   describe("isInitialized", () => {
     it("should return a boolean value", () => {
       const result = service.isInitialized();

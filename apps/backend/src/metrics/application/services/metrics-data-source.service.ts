@@ -32,15 +32,21 @@ export class MetricsDataSourceService {
     return isStoreRead ? "store" : "warehouse";
   }
 
-  /** Where the user's experiment pages read, so an experiment's figures come from the same rows. */
-  async sourceForUser(user: FlagUser): Promise<MetricsDataSource> {
+  /**
+   * Where the user's experiment pages read, so an experiment's figures come from the same rows;
+   * null when the flag could not be evaluated and no answer is held.
+   */
+  async sourceForUser(user: FlagUser): Promise<MetricsDataSource | null> {
     if (!this.servingStore.isConfigured()) {
       return "warehouse";
     }
-    const isStoreRead = await this.analyticsPort.isFeatureFlagEnabled(
+    const isStoreRead = await this.analyticsPort.isFeatureFlagEnabledIfKnown(
       FEATURE_FLAGS.STORE_EXPERIMENT_READS,
       user,
     );
+    if (isStoreRead === null) {
+      return null;
+    }
     return isStoreRead ? "store" : "warehouse";
   }
 

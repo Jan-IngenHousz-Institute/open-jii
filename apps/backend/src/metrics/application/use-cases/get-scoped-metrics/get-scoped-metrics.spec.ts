@@ -320,7 +320,7 @@ describe("GetScopedMetricsUseCase", () => {
 
   describe("for a user whose experiment pages read the store", () => {
     const mark = { since: "2026-12-01 09:00:00.000000", revision: "3:2026-12-01 09:05:00|0|0:0" };
-    let userFlag: MockInstance<AnalyticsPort["isFeatureFlagEnabled"]>;
+    let userFlag: MockInstance<AnalyticsPort["isFeatureFlagEnabledIfKnown"]>;
     let markRead: MockInstance<ServingStorePort["getExperimentChangeMark"]>;
     let count: MockInstance<ServingStorePort["getExperimentActivity"]>;
     const moved = { ...mark, revision: "4:2026-12-01 09:06:00|0|0:0" };
@@ -350,7 +350,7 @@ describe("GetScopedMetricsUseCase", () => {
       vi.spyOn(store, "isConfigured").mockReturnValue(true);
       // Per user: the platform-wide reads stay on the warehouse.
       vi.spyOn(analytics, "isEnvironmentFeatureFlagEnabled").mockResolvedValue(false);
-      userFlag = vi.spyOn(analytics, "isFeatureFlagEnabled").mockResolvedValue(true);
+      userFlag = vi.spyOn(analytics, "isFeatureFlagEnabledIfKnown").mockResolvedValue(true);
       markRead = vi.spyOn(store, "getExperimentChangeMark").mockResolvedValue(success(mark));
       count = vi.spyOn(store, "getExperimentActivity").mockResolvedValue(countOf(orgExperimentId));
       vi.spyOn(store, "getActivityWindows").mockResolvedValue(success(windows));
@@ -723,7 +723,7 @@ describe("GetScopedMetricsUseCase", () => {
     vi.spyOn(store, "isConfigured").mockReturnValue(true);
     vi.spyOn(
       testApp.module.get<AnalyticsPort>(ANALYTICS_PORT),
-      "isFeatureFlagEnabled",
+      "isFeatureFlagEnabledIfKnown",
     ).mockResolvedValue(false);
     const storeCount = vi.spyOn(store, "getExperimentActivity");
 
@@ -736,12 +736,29 @@ describe("GetScopedMetricsUseCase", () => {
     expect(storeCount).not.toHaveBeenCalled();
   });
 
+  it("leaves live out of an experiment's hourly figures while the user's flag cannot be evaluated", async () => {
+    const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
+    vi.spyOn(store, "isConfigured").mockReturnValue(true);
+    vi.spyOn(
+      testApp.module.get<AnalyticsPort>(ANALYTICS_PORT),
+      "isFeatureFlagEnabledIfKnown",
+    ).mockResolvedValue(null);
+    const liveCount = vi.spyOn(store, "getExperimentActivity");
+
+    const result = await useCase.execute("experiment", user, undefined, orgExperimentId);
+
+    assertSuccess(result);
+    expect(result.value.scoped?.measurements30d).toBe(1_000);
+    expect(result.value).not.toHaveProperty("live");
+    expect(liveCount).not.toHaveBeenCalled();
+  });
+
   it("says an experiment's hourly figures are not its live count though the store answered them, as on dev", async () => {
     const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
     const analytics = testApp.module.get<AnalyticsPort>(ANALYTICS_PORT);
     vi.spyOn(store, "isConfigured").mockReturnValue(true);
     vi.spyOn(analytics, "isEnvironmentFeatureFlagEnabled").mockResolvedValue(true);
-    vi.spyOn(analytics, "isFeatureFlagEnabled").mockResolvedValue(false);
+    vi.spyOn(analytics, "isFeatureFlagEnabledIfKnown").mockResolvedValue(false);
     vi.spyOn(store, "getActivityWindows").mockResolvedValue(success(windows));
     vi.spyOn(store, "getScopedDailyActivity").mockResolvedValue(
       success([{ date: dayAt(1), experimentId: orgExperimentId, measurements: 300 }]),

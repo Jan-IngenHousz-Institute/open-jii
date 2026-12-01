@@ -7,5 +7,6 @@ export interface AnalyticsPort {
   /** After the first answer, the last one while a lapsed one refreshes, so a read does not wait. */
   isEnvironmentFeatureFlagEnabled(flagKey: FeatureFlagKey): Promise<boolean>;
 
-  isFeatureFlagEnabled(flagKey: FeatureFlagKey, user: FlagUser): Promise<boolean>;
+  /** The user's, the last answer while a lapsed one refreshes; null when none is held and PostHog fails. */
+  isFeatureFlagEnabledIfKnown(flagKey: FeatureFlagKey, user: FlagUser): Promise<boolean | null>;
 }

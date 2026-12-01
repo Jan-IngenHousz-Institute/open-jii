@@ -166,6 +166,28 @@ describe("AnalyticsAdapter", () => {
     });
   });
 
+  describe("isFeatureFlagEnabledIfKnown", () => {
+    it("asks for the user as isFeatureFlagEnabled does, and passes on an evaluation that failed", async () => {
+      const email = "flag-unknown@example.com";
+      const userId = await testApp.createTestUser({ email });
+      const organizationId = await joinNewOrganization(userId);
+      const flagsServiceSpy = vi
+        .spyOn(flagsService, "isFeatureFlagEnabledIfKnown")
+        .mockResolvedValue(null);
+
+      const result = await adapter.isFeatureFlagEnabledIfKnown(
+        FEATURE_FLAGS.STORE_EXPERIMENT_READS,
+        { id: userId, email },
+      );
+
+      expect(result).toBeNull();
+      expect(flagsServiceSpy).toHaveBeenCalledWith(FEATURE_FLAGS.STORE_EXPERIMENT_READS, email, {
+        email,
+        organization_ids: organizationId,
+      });
+    });
+  });
+
   describe("isEnvironmentFeatureFlagEnabled", () => {
     it("evaluates every read under one id, with the environment as its only property", async () => {
       const environment = testApp.module.get(AnalyticsConfigService).environment;
