@@ -36,8 +36,14 @@ LIMIT 10;
 ```
 
 The store masks every string value in its logs, so the example shows the read's shape with `'***'`
-for the experiment and the values it filters or sorts by. The backend logs which experiment and
-table each page read was for. In CloudWatch Logs Insights, on `/aws/ecs/backend-service-<env>`:
+for the experiment and the values it filters or sorts by. To run one again, put those values back
+and first run `USE store`, `SET prefer_column_name_to_alias = 1`,
+`SET do_not_merge_across_partitions_select_final = 1` and
+`SET use_skip_indexes_if_final_exact_mode = 1`, as the backend's client does. Without the last two
+the plan is not the backend's: the first makes FINAL merge each month separately, the second
+decides which granules a skip index keeps under FINAL.
+The backend logs which experiment and table each page read was for. In CloudWatch Logs Insights,
+on `/aws/ecs/backend-service-<env>`:
 
 ```text
 fields @timestamp, experimentId, tableName, mode, totalMs
@@ -58,6 +64,26 @@ fields @timestamp, operation, deviceId
 | limit 20
 ```
 
+A device page gives the store 5 seconds in all, its readiness check included. A store read that
+fails, or is still running then, is stopped on the store, and the whole request is read again from
+the warehouse. Nothing carries over from one request to the next, so while the store is down or
+hangs, every device page request waits up to 5 seconds before the warehouse answers. The warehouse
+runs the device's experiments first and the page's reads after them, and the request ends in a 504
+when they need more than the rest of the 60 seconds CloudFront and the load balancer give it, as
+when a stopped warehouse must start first. A Postgres failure does not send a request to the
+warehouse: it is returned as soon as it arrives, except on Overview, which answers 200 with
+`pipelineUnavailable: true` and marks the last activity unavailable. Each request picks its source
+on its own, so while the store fails, a page whose tabs or cards make several requests can show the
+store's answer beside the warehouse's. Each request read again logs once, a failed readiness check
+included, while a store not yet loaded logs nothing:
+
+```text
+fields @timestamp, msg, errorCode
+| filter msg like /answering the device page from the warehouse/
+| sort @timestamp desc
+| limit 20
+```
+
 ## Likely causes, most common first
 
 - **A page sorted by a contributor's or a device's name on a large experiment.** The store ranks
@@ -70,6 +96,27 @@ fields @timestamp, operation, deviceId
   `experiment_measurements` grouped by date; measured locally, one took about a second for 42
   million rows. A request between counts reads the experiment's change mark,
   or nothing within half a minute of a count.
+- **A chart's raw series on a large experiment.** A sorted series is one statement, with its
+  filters in `PREWHERE`, only when it shows, filters and sorts only columns the table stores, every
+  filter is safe to apply before FINAL (a sorting-key column; a device, macro, macro file or upload
+  table only by `equals` or `in` to text other than ''), and at least one filter is neither the
+  read's own scope, matched as the same text, nor on the key its sort already walks. So `in` with
+  the one macro a chart reads still counts, though it drops no rows. Any other sorted series finds its keys first and reads
+  the table twice; its statement shows `IN (SELECT`, which is not a fault. On dev on 30 November
+  2026, one device of a 37.8 million row experiment took 0.45 to 0.54 s sorted by capture time. A
+  key filter that keeps most of the experiment is slower as one statement when the series shows
+  many columns: 1.6 to 2.1 times with 11 columns, measured locally.
+- **The count of a series cut at its ceiling,** a second statement that passes over the
+  experiment: 0.46 to 0.83 s in the same measurement.
+- **A window of `processed_timestamp` on rows processed out of capture order.** The
+  `processed_times` index keeps each granule whose lowest to highest stored processed time meets the
+  window, a range that rows processed again widen once merged among older ones, and FINAL then adds
+  back granules whose keys overlap those kept. `EXPLAIN indexes = 1` in front of the read gives what
+  FINAL reads under `PrimaryKeyExpand`. `Skip` gives `Parts` and `Granules` for every part read
+  together: `Parts: n/n` means no whole part was skipped, and `Granules: n/n` that no granule was.
+  Parts the index is not yet built for (`serving-store-reload`) pass all their granules, and so do
+  built parts that lie inside the window, so the figures alone do not show whether older parts are
+  built.
 - **A device page for a device with many rows in its window.** Its measurement reads
   (`device_measurements`, `device_newest_measurements`, `device_last_activity` and
   `device_experiment_ids`) take the device's rows from `measurements_by_device` alone, where the
