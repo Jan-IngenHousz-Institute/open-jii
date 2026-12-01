@@ -16,7 +16,7 @@ import {
   zExperimentUploadSourceKind,
   zExperimentUploadTableName,
   zExperimentUploadTargetTable,
-} from "./experiment-uploads.schema";
+} from "./experiment-uploads.schema.js";
 
 describe("Upload schemas", () => {
   describe("zExperimentUploadSourceKind", () => {

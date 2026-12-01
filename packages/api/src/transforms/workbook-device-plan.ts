@@ -4,9 +4,9 @@ import type {
   DeviceAnswer,
   DeviceOnboardingConfig,
   DeviceProcedure,
-} from "../domains/iot/iot.schema";
-import type { zWorkbookCellArray } from "../domains/workbook/workbook-cells.schema";
-import type { EntitySnapshots } from "../domains/workbook/workbook-version.schema";
+} from "../domains/iot/iot.schema.js";
+import type { zWorkbookCellArray } from "../domains/workbook/workbook-cells.schema.js";
+import type { EntitySnapshots } from "../domains/workbook/workbook-version.schema.js";
 
 type WorkbookCells = z.infer<typeof zWorkbookCellArray>;
 

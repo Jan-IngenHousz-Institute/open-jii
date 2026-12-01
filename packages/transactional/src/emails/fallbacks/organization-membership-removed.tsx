@@ -1,7 +1,7 @@
 import { Section, Text } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../../components/email-layout";
-import { EmailLayout } from "../../components/email-layout";
+import type { EmailUnsubscribe } from "../../components/email-layout.js";
+import { EmailLayout } from "../../components/email-layout.js";
 
 export interface OrganizationMembershipRemovedProps {
   organizationName: string;

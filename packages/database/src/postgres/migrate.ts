@@ -1,6 +1,6 @@
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 
-import { db } from "./database";
+import { db } from "./database.js";
 
 const MIGRATIONS_FOLDER = "postgres/migrations";
 

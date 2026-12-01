@@ -9,7 +9,7 @@ import {
   verificationSeriesIssue,
   verificationSeriesNames,
   zCaptureProcedure,
-} from "./iot-calibration-procedure.schema";
+} from "./iot-calibration-procedure.schema.js";
 
 // The Ambit factory rig: a Kiprim DC source sweeping the lamp, two reference
 // MiniPARs, the ADPD dark-fixture step.

@@ -1,6 +1,6 @@
 import { Section, Text } from "@react-email/components";
 
-import { EmailLayout } from "../../components/email-layout";
+import { EmailLayout } from "../../components/email-layout.js";
 
 export interface OtpEmailProps {
   otp: string;

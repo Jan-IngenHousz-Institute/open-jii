@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base";
-import type { MockTransport } from "../../driver/testing/mock-transport";
-import { createMockTransport } from "../../driver/testing/mock-transport";
-import { KIPRIM_LIMITS } from "./commands";
-import { KiprimDcSource } from "./instrument";
+import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.js";
+import type { MockTransport } from "../../driver/testing/mock-transport.js";
+import { createMockTransport } from "../../driver/testing/mock-transport.js";
+import { KIPRIM_LIMITS } from "./commands.js";
+import { KiprimDcSource } from "./instrument.js";
 
 const IDN_REPLY = "KIPRIM,DC310S,25011669,FV:V5.2.0\n";
 

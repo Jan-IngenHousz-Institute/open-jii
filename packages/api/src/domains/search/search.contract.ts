@@ -1,6 +1,6 @@
 import { oc } from "@orpc/contract";
 
-import { zGlobalSearchQuery, zGlobalSearchResponse } from "./search.schema";
+import { zGlobalSearchQuery, zGlobalSearchResponse } from "./search.schema.js";
 
 export const searchContract = {
   globalSearch: oc

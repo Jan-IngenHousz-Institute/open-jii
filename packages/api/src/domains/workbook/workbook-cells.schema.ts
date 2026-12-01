@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { sanitizeQuestionLabel } from "../../transforms/label-sanitization";
-import { zCommandFormat, zExperimentQuestionContent } from "../experiment/experiment.schema";
-import { zMacroLanguage } from "../macro/macro.schema";
-import { zSensorFamily } from "../protocol/protocol.schema";
+import { sanitizeQuestionLabel } from "../../transforms/label-sanitization.js";
+import { zCommandFormat, zExperimentQuestionContent } from "../experiment/experiment.schema.js";
+import { zMacroLanguage } from "../macro/macro.schema.js";
+import { zSensorFamily } from "../protocol/protocol.schema.js";
 
 const zBaseCell = z.object({
   id: z.string().min(1, "Cell ID is required"),

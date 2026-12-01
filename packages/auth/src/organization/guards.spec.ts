@@ -1,7 +1,7 @@
 import { APIError } from "better-auth/api";
 import { describe, expect, it } from "vitest";
 
-import { assertVisibilityChangeAllowed, resolveCreateVisibility } from "./guards";
+import { assertVisibilityChangeAllowed, resolveCreateVisibility } from "./guards.js";
 
 describe("visibility on create", () => {
   it("honours the visibility the creator asked for", () => {

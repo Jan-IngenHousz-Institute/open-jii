@@ -1,8 +1,8 @@
 import { and, or } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database";
-import { flows, iotDevices } from "../../src/postgres/schema";
-import type { SeedUser } from "./types";
+import { db } from "../../src/postgres/database.js";
+import { flows, iotDevices } from "../../src/postgres/schema.js";
+import type { SeedUser } from "./types.js";
 
 /** Devices across families and statuses; nothing here talks to AWS. */
 export async function seedDevices(user: SeedUser, personalOrganizationId: string) {

@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 
-import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema";
-import { validateWorkbook } from "./validate-workbook";
-import type { WorkbookValidationContext } from "./validate-workbook";
+import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema.js";
+import { validateWorkbook } from "./validate-workbook.js";
+import type { WorkbookValidationContext } from "./validate-workbook.js";
 
 const protocolCell = (id: string, protocolId: string): WorkbookCell => ({
   id,

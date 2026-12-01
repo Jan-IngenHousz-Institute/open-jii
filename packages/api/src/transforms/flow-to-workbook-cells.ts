@@ -3,8 +3,8 @@ import type { z } from "zod";
 import type {
   zExperimentFlowEdge,
   zExperimentFlowNode,
-} from "../domains/experiment/experiment.schema";
-import type { QuestionCell, WorkbookCell } from "../domains/workbook/workbook-cells.schema";
+} from "../domains/experiment/experiment.schema.js";
+import type { QuestionCell, WorkbookCell } from "../domains/workbook/workbook-cells.schema.js";
 
 type FlowNode = z.infer<typeof zExperimentFlowNode>;
 type FlowEdge = z.infer<typeof zExperimentFlowEdge>;

@@ -1,7 +1,7 @@
-import { db } from "../../src/postgres/database";
-import { ensurePersonalOrganization } from "../../src/postgres/organizations";
-import { users, profiles } from "../../src/postgres/schema";
-import { NEWCOMER_EMAIL, SEED_EMAIL } from "./constants";
+import { db } from "../../src/postgres/database.js";
+import { ensurePersonalOrganization } from "../../src/postgres/organizations.js";
+import { users, profiles } from "../../src/postgres/schema.js";
+import { NEWCOMER_EMAIL, SEED_EMAIL } from "./constants.js";
 
 /** The account every other seeded row belongs to, and the personal organization it owns. */
 export async function seedUser() {

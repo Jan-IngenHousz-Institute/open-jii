@@ -69,7 +69,7 @@ import { QuietUploadRunReconcilerService } from "./quiet-upload-run-reconciler";
 import { emptyStore, testStoreAdmin } from "./store-admin";
 
 // Ensure test environment is loaded
-config({ path: resolve(__dirname, "../../.env.test") });
+config({ path: resolve(import.meta.dirname, "../../.env.test") });
 
 interface AdapterDefinition {
   real: Type;

@@ -1,9 +1,9 @@
 import { render } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../components/email-layout";
-import { Email } from "../emails/email";
-import { AccessGrantedNotification } from "../emails/fallbacks/access-granted-notification";
-import { getCmsEmail } from "../lib/contentful";
+import type { EmailUnsubscribe } from "../components/email-layout.js";
+import { Email } from "../emails/email.js";
+import { AccessGrantedNotification } from "../emails/fallbacks/access-granted-notification.js";
+import { getCmsEmail } from "../lib/contentful.js";
 
 export interface RenderAccessGrantedNotificationParams {
   host: string;

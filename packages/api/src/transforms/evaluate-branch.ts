@@ -3,10 +3,10 @@ import type {
   BranchCondition,
   BranchPath,
   WorkbookCell,
-} from "../domains/workbook/workbook-cells.schema";
-import { resolveOutputData } from "./build-cell-namespace";
-import type { DeviceContext } from "./device-context";
-import { DEVICE_CONTEXT_KEY } from "./device-context";
+} from "../domains/workbook/workbook-cells.schema.js";
+import { resolveOutputData } from "./build-cell-namespace.js";
+import type { DeviceContext } from "./device-context.js";
+import { DEVICE_CONTEXT_KEY } from "./device-context.js";
 
 /**
  * Host-supplied values that only exist at run time. `device` is the connected

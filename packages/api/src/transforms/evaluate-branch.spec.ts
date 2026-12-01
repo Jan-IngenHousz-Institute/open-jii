@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 
-import type { BranchCell, WorkbookCell } from "../domains/workbook/workbook-cells.schema";
+import type { BranchCell, WorkbookCell } from "../domains/workbook/workbook-cells.schema.js";
 import {
   evaluateBranch,
   evaluatePathConditions,
@@ -10,8 +10,8 @@ import {
   resolveConditionValue,
   validateBranchCell,
   validateDeviceBranch,
-} from "./evaluate-branch";
-import type { NormalizeMacroInputResult } from "./normalize-macro-input";
+} from "./evaluate-branch.js";
+import type { NormalizeMacroInputResult } from "./normalize-macro-input.js";
 
 interface NormalizationFixture {
   cases: {
@@ -22,7 +22,10 @@ interface NormalizationFixture {
 }
 
 const normalizationFixtures = JSON.parse(
-  readFileSync(resolve(__dirname, "../../fixtures/macro-input-normalization.json"), "utf8"),
+  readFileSync(
+    resolve(import.meta.dirname, "../../fixtures/macro-input-normalization.json"),
+    "utf8",
+  ),
 ) as NormalizationFixture;
 const branchFixtureCases = normalizationFixtures.cases.flatMap(({ name, input, expected }) => {
   if (

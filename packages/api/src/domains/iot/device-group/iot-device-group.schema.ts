@@ -1,14 +1,14 @@
 import { z } from "zod";
 
-import { zListFilter, zListSort, zPageInfo, zPaginationQuery } from "../../../shared/listing";
-import { zResourceCapabilities } from "../../authorization/capabilities.schema";
+import { zListFilter, zListSort, zPageInfo, zPaginationQuery } from "../../../shared/listing.js";
+import { zResourceCapabilities } from "../../authorization/capabilities.schema.js";
 import {
   zDeviceOnboardingConfig,
   zIotDeviceStatus,
   zDeviceType,
   zIssueIotCredentialsResponse,
   zMonitoringBucket,
-} from "../iot.schema";
+} from "../iot.schema.js";
 
 // Platform-native grouping: groups never mirror to AWS thing groups, whose
 // quota stays reserved for the parked broker-enforcement design.

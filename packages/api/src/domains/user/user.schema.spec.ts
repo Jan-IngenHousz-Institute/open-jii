@@ -10,7 +10,7 @@ import {
   zUserMetadata,
   zUserProfileResponse,
   zUserSearchResult,
-} from "./user.schema";
+} from "./user.schema.js";
 
 describe("User Schema", () => {
   describe("zUser", () => {

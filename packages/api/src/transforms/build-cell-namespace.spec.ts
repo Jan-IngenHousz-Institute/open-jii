@@ -2,15 +2,15 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 
-import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema";
+import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema.js";
 import {
   buildCellNamespace,
   isOutputDataNormalizationError,
   OutputDataNormalizationError,
   resolveOutputData,
-} from "./build-cell-namespace";
-import { resolveConditionValue } from "./evaluate-branch";
-import type { MacroInputErrorCode, NormalizeMacroInputResult } from "./normalize-macro-input";
+} from "./build-cell-namespace.js";
+import { resolveConditionValue } from "./evaluate-branch.js";
+import type { MacroInputErrorCode, NormalizeMacroInputResult } from "./normalize-macro-input.js";
 
 interface NormalizationFixture {
   cases: {
@@ -21,7 +21,10 @@ interface NormalizationFixture {
 }
 
 const normalizationFixtures = JSON.parse(
-  readFileSync(resolve(__dirname, "../../fixtures/macro-input-normalization.json"), "utf8"),
+  readFileSync(
+    resolve(import.meta.dirname, "../../fixtures/macro-input-normalization.json"),
+    "utf8",
+  ),
 ) as NormalizationFixture;
 
 const uuid = "11111111-1111-1111-1111-111111111111";

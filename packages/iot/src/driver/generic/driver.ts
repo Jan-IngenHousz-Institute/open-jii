@@ -22,22 +22,22 @@
  * });
  * ```
  */
-import type { DeviceIdentity } from "../../core/families";
-import type { ITransportAdapter } from "../../transport/interface";
-import type { Logger } from "../../utils/logger/logger";
-import { DeviceDriver } from "../driver-base";
-import type { CommandResult } from "../driver-base";
-import { GENERIC_COMMANDS } from "./commands";
-import type { GenericCommandWithParams, CustomCommandWithParams } from "./commands";
-import { GENERIC_FRAMING } from "./config";
-import type { GenericDriverConfig } from "./config";
+import type { DeviceIdentity } from "../../core/families.js";
+import type { ITransportAdapter } from "../../transport/interface.js";
+import type { Logger } from "../../utils/logger/logger.js";
+import { DeviceDriver } from "../driver-base.js";
+import type { CommandResult } from "../driver-base.js";
+import { GENERIC_COMMANDS } from "./commands.js";
+import type { GenericCommandWithParams, CustomCommandWithParams } from "./commands.js";
+import { GENERIC_FRAMING } from "./config.js";
+import type { GenericDriverConfig } from "./config.js";
 import type {
   GenericDeviceEvents,
   GenericDeviceInfo,
   GenericCommandResponse,
   GenericDeviceConfig,
   GenericMeasurementData,
-} from "./interface";
+} from "./interface.js";
 
 export class GenericDeviceDriver extends DeviceDriver<GenericDeviceEvents> {
   private responseBuffer = "";

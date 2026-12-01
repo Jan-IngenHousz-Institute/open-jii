@@ -7,7 +7,7 @@ import {
   zWorkbookVersionIdPathParam,
   zAttachWorkbookBody,
   zAttachWorkbookResponse,
-} from "./workbook-version.schema";
+} from "./workbook-version.schema.js";
 
 const validUuid = "11111111-1111-1111-1111-111111111111";
 

@@ -16,7 +16,7 @@ import {
   zDeviceExperiment,
   zMonitoringRangeQuery,
   zEnsureMobileDeviceBody,
-} from "./iot.schema";
+} from "./iot.schema.js";
 
 describe("Iot Schema", () => {
   describe("zIotCredentials", () => {

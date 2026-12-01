@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { zUpdateExperimentBody } from "../experiment.schema";
+import { zUpdateExperimentBody } from "../experiment.schema.js";
 import {
   zExperimentExportDownloadLinksResponse,
   zExperimentExportPart,
@@ -10,7 +10,7 @@ import {
   zExperimentInitiateExportResponse,
   zExperimentListExportsQuery,
   zExperimentListExportsResponse,
-} from "./experiment-exports.schema";
+} from "./experiment-exports.schema.js";
 
 const uuidA = "11111111-1111-1111-1111-111111111111";
 const uuidB = "22222222-2222-2222-2222-222222222222";

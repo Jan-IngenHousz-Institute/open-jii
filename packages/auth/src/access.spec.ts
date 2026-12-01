@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { GRANT_ROLES, STAFFING_GRANT_ROLES } from "@repo/database";
 
-import { RESOURCE_ACTIONS, RESOURCE_TYPES, grantRoleCan, orgRoleCan, roles } from "./access";
-import type { ResourceAction, ResourceType } from "./access";
+import { RESOURCE_ACTIONS, RESOURCE_TYPES, grantRoleCan, orgRoleCan, roles } from "./access.js";
+import type { ResourceAction, ResourceType } from "./access.js";
 
 /**
  * The capability matrix, pinned action by action. The asymmetry to hold: `contribute`

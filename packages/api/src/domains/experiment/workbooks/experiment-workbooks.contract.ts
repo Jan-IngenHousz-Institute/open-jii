@@ -4,8 +4,8 @@ import {
   zAttachWorkbookBody,
   zAttachWorkbookResponse,
   zSetWorkbookVersionBody,
-} from "../../workbook/workbook-version.schema";
-import { zExperiment, zExperimentIdPathParam } from "../experiment.schema";
+} from "../../workbook/workbook-version.schema.js";
+import { zExperiment, zExperimentIdPathParam } from "../experiment.schema.js";
 
 export const experimentWorkbooksContract = {
   attachWorkbook: oc

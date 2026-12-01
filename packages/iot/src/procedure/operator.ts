@@ -1,4 +1,4 @@
-import type { CaptureResult, SeriesCell, SeriesRow, SetpointValue } from "./types";
+import type { CaptureResult, SeriesCell, SeriesRow, SetpointValue } from "./types.js";
 
 /** How a procedure reaches the person at the bench; the interpreter never draws anything. */
 

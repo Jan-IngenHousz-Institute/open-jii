@@ -1,8 +1,8 @@
 import { Button, Link, Section, Text } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../../components/email-layout";
-import { EmailLayout } from "../../components/email-layout";
-import { LinesPanel } from "../../components/lines-panel";
+import type { EmailUnsubscribe } from "../../components/email-layout.js";
+import { EmailLayout } from "../../components/email-layout.js";
+import { LinesPanel } from "../../components/lines-panel.js";
 
 export interface DataUploadPartlyCompletedNotificationProps {
   experimentName: string;

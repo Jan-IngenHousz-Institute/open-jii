@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildIngestTopicPrefix } from "./iot-topic";
+import { buildIngestTopicPrefix } from "./iot-topic.js";
 
 describe("buildIngestTopicPrefix", () => {
   it("builds the platform-owned prefix of the ingest channel", () => {

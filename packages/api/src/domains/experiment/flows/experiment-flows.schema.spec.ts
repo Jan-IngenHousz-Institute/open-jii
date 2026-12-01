@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { zExperimentFlow, zExperimentUpsertFlowBody } from "./experiment-flows.schema";
+import { zExperimentFlow, zExperimentUpsertFlowBody } from "./experiment-flows.schema.js";
 
 const graph = {
   nodes: [

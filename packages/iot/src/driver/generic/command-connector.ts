@@ -7,12 +7,12 @@
  * JSON-stringified, plus a line ending; each newline-terminated reply line is
  * returned unchanged (JSON-parsed when possible).
  */
-import type { DeviceIdentity, SensorFamily } from "../../core/families";
-import type { ITransportAdapter } from "../../transport/interface";
-import { addLineEnding, stringifyIfObject, tryParseJson } from "../../utils/framing/framing";
-import type { Logger } from "../../utils/logger/logger";
-import { DeviceDriver } from "../driver-base";
-import type { CommandResult, ExecuteOptions } from "../driver-base";
+import type { DeviceIdentity, SensorFamily } from "../../core/families.js";
+import type { ITransportAdapter } from "../../transport/interface.js";
+import { addLineEnding, stringifyIfObject, tryParseJson } from "../../utils/framing/framing.js";
+import type { Logger } from "../../utils/logger/logger.js";
+import { DeviceDriver } from "../driver-base.js";
+import type { CommandResult, ExecuteOptions } from "../driver-base.js";
 
 /** Default response timeout (ms) for raw line commands. */
 const DEFAULT_CONNECTOR_TIMEOUT_MS = 10_000;

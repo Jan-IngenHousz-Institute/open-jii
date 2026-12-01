@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { zExperimentStatus } from "../experiment/experiment.schema";
-import { zShareableRole, zSharingResourceType } from "../sharing/sharing.schema";
-import { zPeopleSearchLimit, zPeopleSearchTerm } from "./people-search.schema";
+import { zExperimentStatus } from "../experiment/experiment.schema.js";
+import { zShareableRole, zSharingResourceType } from "../sharing/sharing.schema.js";
+import { zPeopleSearchLimit, zPeopleSearchTerm } from "./people-search.schema.js";
 
 export const zUser = z.object({
   id: z.string().guid(),

@@ -1,0 +1,4 @@
+{
+  "$schema": "https://swc.rs/schema.json",
+  "jsc": { "baseUrl": "./src" }
+}

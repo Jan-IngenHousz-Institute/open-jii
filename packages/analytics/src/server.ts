@@ -1,6 +1,6 @@
-import type { FeatureFlagKey } from "./feature-flags";
-import { FEATURE_FLAG_DEFAULTS } from "./feature-flags";
-import type { PostHogServerConfig, PostHogService, ServerEvent } from "./posthog-config";
+import type { FeatureFlagKey } from "./feature-flags.js";
+import { FEATURE_FLAG_DEFAULTS } from "./feature-flags.js";
+import type { PostHogServerConfig, PostHogService, ServerEvent } from "./posthog-config.js";
 
 /**
  * PostHog server client interface

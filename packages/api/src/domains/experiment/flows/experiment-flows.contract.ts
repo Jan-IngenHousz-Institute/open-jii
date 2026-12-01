@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 
-import { zExperimentIdPathParam } from "../experiment.schema";
-import { zExperimentFlow, zExperimentUpsertFlowBody } from "./experiment-flows.schema";
+import { zExperimentIdPathParam } from "../experiment.schema.js";
+import { zExperimentFlow, zExperimentUpsertFlowBody } from "./experiment-flows.schema.js";
 
 export const experimentFlowsContract = {
   getFlow: oc

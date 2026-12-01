@@ -1,7 +1,7 @@
 import { eq, isNull, like, not, or } from "drizzle-orm";
 
-import type { DbOrTx } from "./database";
-import { organizationMembers, organizations } from "./schema";
+import type { DbOrTx } from "./database.js";
+import { organizationMembers, organizations } from "./schema.js";
 
 /** The reserved slug namespace personal organizations live in. */
 export const PERSONAL_ORG_SLUG_PREFIX = "personal-";

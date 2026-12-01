@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderOtpEmail } from "@repo/transactional/render/otp-email";
 
-import { sendOtpEmail } from "./otpEmail";
+import { sendOtpEmail } from "./otpEmail.js";
 
 const sendMail = vi.fn(() => Promise.resolve());
 

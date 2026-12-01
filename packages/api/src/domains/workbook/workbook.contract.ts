@@ -1,12 +1,12 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema";
+import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.js";
 import {
   zWorkbookVersion,
   zWorkbookVersionIdPathParam,
   zWorkbookVersionList,
-} from "./workbook-version.schema";
+} from "./workbook-version.schema.js";
 import {
   zCreateWorkbookRequestBody,
   zUpdateWorkbookRequestBody,
@@ -15,7 +15,7 @@ import {
   zWorkbookFilterQuery,
   zWorkbookIdPathParam,
   zWorkbookListResponse,
-} from "./workbook.schema";
+} from "./workbook.schema.js";
 
 export const workbookContract = {
   listWorkbooks: oc

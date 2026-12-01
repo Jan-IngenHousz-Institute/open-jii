@@ -1,8 +1,8 @@
 /**
  * Generic command executor for device drivers
  */
-import type { IDeviceDriver } from "../driver/driver-base";
-import type { ITransportAdapter } from "../transport/interface";
+import type { IDeviceDriver } from "../driver/driver-base.js";
+import type { ITransportAdapter } from "../transport/interface.js";
 
 export interface ICommandExecutor {
   execute<T = unknown>(command: string | object): Promise<T>;

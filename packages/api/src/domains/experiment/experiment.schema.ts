@@ -6,15 +6,15 @@ import {
   zPaginated,
   zPaginationQuery,
   zResourceScope,
-} from "../../shared/listing";
-import { sanitizeQuestionLabel } from "../../transforms/label-sanitization";
-import { zResourceCapabilities } from "../authorization/capabilities.schema";
-import { zResourceSeries } from "../metrics/metrics.schema";
-import { zExperimentData } from "./data/experiment-data.schema";
+} from "../../shared/listing.js";
+import { sanitizeQuestionLabel } from "../../transforms/label-sanitization.js";
+import { zResourceCapabilities } from "../authorization/capabilities.schema.js";
+import { zResourceSeries } from "../metrics/metrics.schema.js";
+import { zExperimentData } from "./data/experiment-data.schema.js";
 import {
   zExperimentLocationInput,
   zExperimentLocationList,
-} from "./locations/experiment-locations.schema";
+} from "./locations/experiment-locations.schema.js";
 
 // Define Zod schemas for experiment models
 export const zExperimentStatus = z.enum(["active", "stale", "archived", "published"]);
@@ -520,6 +520,6 @@ export type ExperimentAccess = z.infer<typeof zExperimentAccess>;
 export type CreateExperimentResponse = z.infer<typeof zCreateExperimentResponse>;
 export type ExperimentIdPathParam = z.infer<typeof zExperimentIdPathParam>;
 
-export * from "./locations/experiment-locations.schema";
-export * from "./exports/experiment-exports.schema";
-export * from "./uploads/experiment-uploads.schema";
+export * from "./locations/experiment-locations.schema.js";
+export * from "./exports/experiment-exports.schema.js";
+export * from "./uploads/experiment-uploads.schema.js";

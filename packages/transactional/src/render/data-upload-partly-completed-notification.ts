@@ -1,10 +1,10 @@
 import { render } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../components/email-layout";
-import { linesPanelHtmlToTextOptions } from "../components/lines-panel";
-import { Email } from "../emails/email";
-import { DataUploadPartlyCompletedNotification } from "../emails/fallbacks/data-upload-partly-completed-notification";
-import { getCmsEmail } from "../lib/contentful";
+import type { EmailUnsubscribe } from "../components/email-layout.js";
+import { linesPanelHtmlToTextOptions } from "../components/lines-panel.js";
+import { Email } from "../emails/email.js";
+import { DataUploadPartlyCompletedNotification } from "../emails/fallbacks/data-upload-partly-completed-notification.js";
+import { getCmsEmail } from "../lib/contentful.js";
 
 export interface RenderDataUploadPartlyCompletedNotificationParams {
   host: string;

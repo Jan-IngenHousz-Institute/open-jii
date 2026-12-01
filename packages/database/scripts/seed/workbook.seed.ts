@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database";
+import { db } from "../../src/postgres/database.js";
 import {
   protocols,
   macros,
   experiments,
   workbooks,
   workbookVersions,
-} from "../../src/postgres/schema";
-import type { SeedExperiment, SeedProtocol, SeedUser, SeedWorkbook } from "./types";
+} from "../../src/postgres/schema.js";
+import type { SeedExperiment, SeedProtocol, SeedUser, SeedWorkbook } from "./types.js";
 
 /** Workbooks with a published version, pinned to the experiments that chart real data. */
 export async function seedWorkbooks(

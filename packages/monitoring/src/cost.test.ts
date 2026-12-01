@@ -366,7 +366,7 @@ describe("percentOfSpendLimit", () => {
 describe("the category file", () => {
   const services = parseCostServices(
     readFileSync(
-      join(resolve(__dirname, "../../.."), "docs/monitoring/cost-services.json"),
+      join(resolve(import.meta.dirname, "../../.."), "docs/monitoring/cost-services.json"),
       "utf8",
     ),
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sanitizeQuestionLabel, stripSpecialCharacters } from "./label-sanitization";
+import { sanitizeQuestionLabel, stripSpecialCharacters } from "./label-sanitization.js";
 
 describe("stripSpecialCharacters", () => {
   it("keeps letters, digits, underscores and spaces", () => {

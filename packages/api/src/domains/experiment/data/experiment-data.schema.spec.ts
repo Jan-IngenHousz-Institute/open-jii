@@ -19,7 +19,7 @@ import {
   zExperimentDistinctValuesResponse,
   zExperimentGroupByItem,
   zExperimentTimeBucketUnit,
-} from "./experiment-data.schema";
+} from "./experiment-data.schema.js";
 
 describe("Data filter primitives & distinct values", () => {
   it.each([

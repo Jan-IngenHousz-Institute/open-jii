@@ -1,6 +1,7 @@
 {
   "name": "backend",
   "version": "0.0.1",
+  "type": "module",
   "scripts": {
     "build": "nest build",
     "check-types": "tsc --noEmit -p tsconfig.json --incremental false",
@@ -91,11 +92,7 @@
     "eslint": "catalog:",
     "globals": "^15.15.0",
     "nock": "^14.0.11",
-    "source-map-support": "^0.5.21",
     "supertest": "^7.2.2",
-    "ts-loader": "^9.5.4",
-    "ts-node": "^10.9.2",
-    "tsconfig-paths": "^4.2.0",
     "typescript": "catalog:",
     "unplugin-swc": "^1.5.9",
     "vitest": "catalog:testing"

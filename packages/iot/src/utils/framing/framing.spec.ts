@@ -6,7 +6,7 @@ import {
   extractChecksum,
   addLineEnding,
   removeLineEnding,
-} from "./framing";
+} from "./framing.js";
 
 describe("framing utilities", () => {
   describe("stringifyIfObject", () => {

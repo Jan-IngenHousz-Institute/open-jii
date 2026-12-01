@@ -61,7 +61,7 @@ export const GENERIC_FRAMING = {
  * Shared transport-support registry for all device types.
  * Re-exported for convenience; see core/types.ts for per-device entries.
  */
-export { DEVICE_TRANSPORT_SUPPORT } from "../../core/types";
+export { DEVICE_TRANSPORT_SUPPORT } from "../../core/types.js";
 
 /**
  * Driver-level configuration (independent of transport).

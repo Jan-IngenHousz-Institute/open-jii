@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { cancelPasskeyCeremony } from "./client.web";
+import { cancelPasskeyCeremony } from "./client.web.js";
 
 const { cancelCeremony } = vi.hoisted(() => ({ cancelCeremony: vi.fn() }));
 

@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zExperimentIdPathParam } from "../experiment.schema";
+import { zExperimentIdPathParam } from "../experiment.schema.js";
 import {
   zCreateExperimentVisualizationBody,
   zCreateExperimentVisualizationResponse,
@@ -11,7 +11,7 @@ import {
   zListExperimentVisualizationsQuery,
   zUpdateExperimentVisualizationBody,
   zUpdateExperimentVisualizationResponse,
-} from "./experiment-visualizations.schema";
+} from "./experiment-visualizations.schema.js";
 
 export const experimentVisualizationsContract = {
   listExperimentVisualizations: oc

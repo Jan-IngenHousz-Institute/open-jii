@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compareFirmwareVersions, firmwareFloorIssue } from "./iot-calibration.schema";
+import { compareFirmwareVersions, firmwareFloorIssue } from "./iot-calibration.schema.js";
 
 describe("compareFirmwareVersions", () => {
   it("orders by major, minor, then patch", () => {

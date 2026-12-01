@@ -1,11 +1,11 @@
 /** Kiprim DC source: the calibration lamp's supply, stepping current through the PAR sweep. */
-import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base";
-import type { ITransportAdapter } from "../../transport/interface";
-import type { Logger } from "../../utils/logger/logger";
-import { defaultLogger } from "../../utils/logger/logger";
-import type { BenchInstrument, InstrumentSetpoint } from "../interface";
-import { findSetpoint } from "../interface";
-import { KIPRIM_COMMANDS, KIPRIM_IDENTITY_TOKEN, KIPRIM_LIMITS } from "./commands";
+import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.js";
+import type { ITransportAdapter } from "../../transport/interface.js";
+import type { Logger } from "../../utils/logger/logger.js";
+import { defaultLogger } from "../../utils/logger/logger.js";
+import type { BenchInstrument, InstrumentSetpoint } from "../interface.js";
+import { findSetpoint } from "../interface.js";
+import { KIPRIM_COMMANDS, KIPRIM_IDENTITY_TOKEN, KIPRIM_LIMITS } from "./commands.js";
 
 export interface KiprimConfig {
   identifyTimeoutMs?: number;

@@ -1,7 +1,7 @@
 import pino from "pino";
 import type { LoggerOptions } from "pino";
 
-import { redactRequestUrl } from "./redact-url";
+import { redactRequestUrl } from "./redact-url.js";
 
 const isProduction = process.env.NODE_ENV === "production";
 
