@@ -16,6 +16,7 @@ import type { Result } from "../../utils/fp-utils";
 import type { FilterCondition } from "../databricks/services/query-builder/query-builder.types";
 import { VariantSchema } from "../databricks/services/query-builder/schema/variant-schema";
 import { ServingStoreClientService } from "./services/client/client.service";
+import type { StoreResult } from "./services/client/client.service";
 import { ServingStoreConfigService } from "./services/config/config.service";
 import { StoreQueryBuilder } from "./services/query-builder/store-query-builder";
 import {
@@ -558,20 +559,16 @@ describe("ServingStoreAdapter", () => {
         vi.useRealTimers();
       });
 
-      it("asks the store once a minute, one check for reads that ask together", async () => {
+      it("asks the store once a minute once it has answered", async () => {
         const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [[1]] }));
 
-        const together = await Promise.all([
-          adapter.hasDeviceEventsLoaded(),
-          adapter.hasDeviceEventsLoaded(),
-          adapter.hasDeviceEventsLoaded(),
-        ]);
+        const first = await adapter.hasDeviceEventsLoaded();
         vi.setSystemTime(new Date("2026-10-21T12:00:59Z"));
         const withinTheMinute = await adapter.hasDeviceEventsLoaded();
         vi.setSystemTime(new Date("2026-10-21T12:01:01Z"));
         const afterIt = await adapter.hasDeviceEventsLoaded();
 
-        for (const result of [...together, withinTheMinute, afterIt]) {
+        for (const result of [first, withinTheMinute, afterIt]) {
           assertSuccess(result);
           expect(result.value).toBe(true);
         }
@@ -590,25 +587,85 @@ describe("ServingStoreAdapter", () => {
         expect(result.value).toBe(false);
       });
 
-      it("answers with a failed check for ten seconds before asking again", async () => {
+      it("keeps nothing from a failed check, so the next request asks again", async () => {
         const query = vi
           .spyOn(client, "query")
           .mockResolvedValueOnce(failure(AppError.internal("store timed out")))
           .mockResolvedValueOnce(success({ rows: [[1]] }));
 
         const failed = await adapter.hasDeviceEventsLoaded();
-        vi.setSystemTime(new Date("2026-10-21T12:00:09Z"));
-        const paused = await adapter.hasDeviceEventsLoaded();
-        vi.setSystemTime(new Date("2026-10-21T12:00:11Z"));
-        const recovered = await adapter.hasDeviceEventsLoaded();
+        const next = await adapter.hasDeviceEventsLoaded();
 
         assertFailure(failed);
-        assertFailure(paused);
-        expect(paused.error.message).toBe("store timed out");
-        assertSuccess(recovered);
-        expect(recovered.value).toBe(true);
+        assertSuccess(next);
+        expect(next.value).toBe(true);
         expect(query).toHaveBeenCalledTimes(2);
       });
+
+      it.each([
+        { finishing: "the earlier one last", isEarlierFirst: false },
+        { finishing: "the earlier one first", isEarlierFirst: true },
+      ])(
+        "keeps the answer of the check asked last when two asked in the same millisecond finish $finishing",
+        async ({ isEarlierFirst }) => {
+          // Two requests' checks across a reload, on a clock that does not move: the earlier one
+          // read the store before the reload, the later one after it.
+          let answerEarlier: (read: Result<StoreResult>) => void = () => undefined;
+          let answerLater: (read: Result<StoreResult>) => void = () => undefined;
+          const query = vi
+            .spyOn(client, "query")
+            .mockReturnValueOnce(
+              new Promise<Result<StoreResult>>((resolve) => {
+                answerEarlier = resolve;
+              }),
+            )
+            .mockReturnValueOnce(
+              new Promise<Result<StoreResult>>((resolve) => {
+                answerLater = resolve;
+              }),
+            );
+          const earlier = adapter.hasDeviceEventsLoaded();
+          const later = adapter.hasDeviceEventsLoaded();
+          const finishEarlier = () => {
+            answerEarlier(success({ rows: [] }));
+            return earlier;
+          };
+          const finishLater = () => {
+            answerLater(success({ rows: [[1]] }));
+            return later;
+          };
+          const [first, second] = isEarlierFirst
+            ? [finishEarlier, finishLater]
+            : [finishLater, finishEarlier];
+
+          await first();
+          await second();
+          const next = await adapter.hasDeviceEventsLoaded();
+
+          assertSuccess(next);
+          expect(next.value).toBe(true);
+          expect(query).toHaveBeenCalledTimes(2);
+        },
+      );
+    });
+
+    it("sends every device read inside a request's deadline with that request's signal", async () => {
+      const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+      const deadline = new AbortController();
+
+      await adapter.readUntil(deadline.signal, async () => {
+        await adapter.hasDeviceEventsLoaded();
+        await adapter.getDeviceExperimentIds("thing-1");
+        await adapter.getDeviceLastActivity("thing-1", EXPERIMENTS);
+      });
+      await adapter.getDeviceExperimentIds("thing-1");
+
+      expect(query.mock.calls.map((call) => call[2])).toEqual([
+        deadline.signal,
+        deadline.signal,
+        deadline.signal,
+        undefined,
+      ]);
     });
 
     it("bounds each read by the window, parsed as UTC", async () => {
@@ -3331,6 +3388,103 @@ describe("ServingStoreAdapter against a store", () => {
         await readerClient.onModuleDestroy();
         await adminClient.onModuleDestroy();
       });
+
+      const statementsWith = async (table: string, name: string) => {
+        const rows = await admin.query({
+          query: `SELECT query FROM ${table} WHERE query LIKE '%${name}%' AND query NOT LIKE '%${table}%'`,
+          format: "JSONEachRow",
+        });
+        return (await rows.json()).length;
+      };
+
+      const waitUntil = async (isDone: () => Promise<boolean>) => {
+        const startedAt = Date.now();
+        while (!(await isDone()) && Date.now() - startedAt < 5_000) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return Date.now() - startedAt;
+      };
+
+      it("stops a read on the store once its request gives up on it, and sends none after", async () => {
+        const marker = `gave_up_${Date.now()}`;
+        // Scans for minutes unless stopped, past the reader's 30 s limit. The store looks for a
+        // closed connection only while it reads rows, which a scan does throughout.
+        const scan = `SELECT count() AS ${marker} FROM numbers(1e11) WHERE cityHash64(number) = 0`;
+        const deadline = new AbortController();
+
+        const reading = readerClient.query(scan, {}, deadline.signal);
+        const startedWithinMs = await waitUntil(
+          async () => (await statementsWith("system.processes", marker)) === 1,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        deadline.abort();
+        const read = await reading;
+        const stoppedWithinMs = await waitUntil(
+          async () => (await statementsWith("system.processes", marker)) === 0,
+        );
+        const after = await readerClient.query(`SELECT 1 AS ${marker}_after`, {}, deadline.signal);
+        const sent = await readerClient.query(
+          `SELECT 1 AS ${marker}_sent`,
+          {},
+          new AbortController().signal,
+        );
+        await admin.command({ query: "SYSTEM FLUSH LOGS" });
+
+        expect(startedWithinMs).toBeLessThan(5_000);
+        assertFailure(read);
+        expect(read.error.code).toBe("STORE_CANCELLED");
+        expect(stoppedWithinMs).toBeLessThan(1_000);
+        assertFailure(after);
+        expect(after.error.code).toBe("STORE_CANCELLED");
+        assertSuccess(sent);
+        expect(await statementsWith("system.query_log", `${marker}_after`)).toBe(0);
+        expect(await statementsWith("system.query_log", `${marker}_sent`)).toBeGreaterThan(0);
+      }, 15_000);
+
+      it("stops a read whose answer is still arriving once its request gives up on it, and runs nothing after it", async () => {
+        const marker = `still_arriving_${Date.now()}`;
+        // The headers come with the first row and each later row a tenth of a second after the
+        // last, as a large answer does over a slow network.
+        const slowAnswer = `SELECT number AS ${marker}, sleepEachRow(0.1) FROM numbers(100)`;
+        const rowByRow = { wait_end_of_query: "0", max_block_size: "1" };
+        const deadline = new AbortController();
+        let rowsTaken = 0;
+        // Stands in for the Postgres lookup a device page makes with its first store read's rows.
+        const lookUp = vi.fn();
+        const takeRow = () => {
+          rowsTaken += 1;
+          return true;
+        };
+        const request = async () => {
+          const read = await readerClient.stream(slowAnswer, rowByRow, takeRow, deadline.signal);
+          if (read.isFailure()) {
+            return read;
+          }
+          lookUp();
+          return readerClient.query(`SELECT 1 AS ${marker}_after`, {}, deadline.signal);
+        };
+
+        const answering = request();
+        await waitUntil(() => Promise.resolve(rowsTaken >= 5));
+        const rowsBeforeAbort = rowsTaken;
+        deadline.abort();
+        const abortedAt = Date.now();
+        const answer = await answering;
+        const endedWithinMs = Date.now() - abortedAt;
+        const stoppedWithinMs = await waitUntil(
+          async () => (await statementsWith("system.processes", marker)) === 0,
+        );
+        await admin.command({ query: "SYSTEM FLUSH LOGS" });
+
+        expect(rowsBeforeAbort).toBeGreaterThanOrEqual(5);
+        assertFailure(answer);
+        expect(answer.error.code).toBe("STORE_CANCELLED");
+        expect(endedWithinMs).toBeLessThan(500);
+        expect(rowsTaken).toBe(rowsBeforeAbort);
+        expect(stoppedWithinMs).toBeLessThan(1_000);
+        expect(lookUp).not.toHaveBeenCalled();
+        expect(await statementsWith("system.query_log", `${marker}_after`)).toBe(0);
+      }, 20_000);
 
       function answers(results: Result<unknown>[]): unknown[] {
         return results.map((result) => {
