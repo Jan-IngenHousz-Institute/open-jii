@@ -12263,7 +12263,8 @@
                           "radar",
                           "polar",
                           "correlation-matrix",
-                          "alluvial"
+                          "alluvial",
+                          "trace"
                         ],
                         "type": "string"
                       },
@@ -12346,6 +12347,7 @@
                                     "size",
                                     "labels",
                                     "values",
+                                    "times",
                                     "source",
                                     "target",
                                     "value",
@@ -12670,7 +12672,8 @@
                       "radar",
                       "polar",
                       "correlation-matrix",
-                      "alluvial"
+                      "alluvial",
+                      "trace"
                     ],
                     "type": "string"
                   },
@@ -12753,6 +12756,7 @@
                                 "size",
                                 "labels",
                                 "values",
+                                "times",
                                 "source",
                                 "target",
                                 "value",
@@ -13055,7 +13059,8 @@
                         "radar",
                         "polar",
                         "correlation-matrix",
-                        "alluvial"
+                        "alluvial",
+                        "trace"
                       ],
                       "type": "string"
                     },
@@ -13138,6 +13143,7 @@
                                   "size",
                                   "labels",
                                   "values",
+                                  "times",
                                   "source",
                                   "target",
                                   "value",
@@ -13489,7 +13495,8 @@
                         "radar",
                         "polar",
                         "correlation-matrix",
-                        "alluvial"
+                        "alluvial",
+                        "trace"
                       ],
                       "type": "string"
                     },
@@ -13572,6 +13579,7 @@
                                   "size",
                                   "labels",
                                   "values",
+                                  "times",
                                   "source",
                                   "target",
                                   "value",
@@ -13905,7 +13913,8 @@
                       "radar",
                       "polar",
                       "correlation-matrix",
-                      "alluvial"
+                      "alluvial",
+                      "trace"
                     ],
                     "type": "string"
                   },
@@ -13988,6 +13997,7 @@
                                 "size",
                                 "labels",
                                 "values",
+                                "times",
                                 "source",
                                 "target",
                                 "value",
@@ -14290,7 +14300,8 @@
                         "radar",
                         "polar",
                         "correlation-matrix",
-                        "alluvial"
+                        "alluvial",
+                        "trace"
                       ],
                       "type": "string"
                     },
@@ -14373,6 +14384,7 @@
                                   "size",
                                   "labels",
                                   "values",
+                                  "times",
                                   "source",
                                   "target",
                                   "value",

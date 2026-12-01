@@ -6,6 +6,7 @@ import {
   CHART_TYPE_ROLE_CONTRACTS,
   filterColumnsForRole,
   getRoleContract,
+  isChartColumnCandidate,
   isDataConfigRenderable,
   listRequiredRoles,
   validateDataConfig,
@@ -51,6 +52,10 @@ describe("listRequiredRoles", () => {
 
   it("returns multiple required roles when the chart has them", () => {
     expect(listRequiredRoles("heatmap")).toEqual(["x", "y", "z"]);
+  });
+
+  it("requires only values for a trace", () => {
+    expect(listRequiredRoles("trace")).toEqual(["values"]);
   });
 
   it("returns an empty list for unregistered chart types", () => {
@@ -297,6 +302,41 @@ describe("filterColumnsForRole", () => {
     { name: "creator", type_name: "struct", type_text: WellKnownColumnTypes.CONTRIBUTOR },
     { name: "raw", type_name: "array", type_text: "ARRAY<INT>" },
   ];
+
+  it("offers only supported arrays to trace roles and leaves existing chart pickers unchanged", () => {
+    const traceColumns = [
+      ...cols,
+      { name: "timestamps", type_name: "array", type_text: "ARRAY<TIMESTAMP_NTZ>" },
+      {
+        name: "signal",
+        type_name: "array",
+        type_text: "ARRAY<OBJECT<t: BIGINT, v: DECIMAL(22,2)>>",
+      },
+      { name: "pairs", type_name: "array", type_text: "array<struct<`v`: double, `t`: bigint>>" },
+      { name: "nested", type_name: "array", type_text: "ARRAY<ARRAY<DOUBLE>>" },
+      { name: "words", type_name: "array", type_text: "ARRAY<STRING>" },
+      { name: "untyped", type_name: "array", type_text: "ARRAY" },
+    ];
+    expect(filterColumnsForRole(traceColumns, "trace", "values").map((col) => col.name)).toEqual([
+      "raw",
+      "signal",
+      "pairs",
+      "untyped",
+    ]);
+    expect(filterColumnsForRole(traceColumns, "trace", "times").map((col) => col.name)).toEqual([
+      "raw",
+      "timestamps",
+      "untyped",
+    ]);
+    expect(isChartColumnCandidate("ARRAY<INT>", "trace")).toBe(true);
+    for (const chartType of Object.keys(CHART_TYPE_ROLE_CONTRACTS) as ExperimentChartType[]) {
+      if (chartType !== "trace")
+        expect(isChartColumnCandidate("ARRAY<INT>", chartType)).toBe(false);
+    }
+    expect(filterColumnsForRole(traceColumns, "pie", "values")).toEqual([
+      { name: "ch1", type_name: "double", type_text: "DOUBLE" },
+    ]);
+  });
 
   it("drops complex columns globally even when the role would accept them", () => {
     const result = filterColumnsForRole(cols, "line", "x");

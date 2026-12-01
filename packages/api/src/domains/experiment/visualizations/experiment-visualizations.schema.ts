@@ -48,6 +48,7 @@ export const zExperimentChartType = z.enum([
   "polar",
   "correlation-matrix",
   "alluvial",
+  "trace",
 ]);
 
 // Roles a data source can play in a chart. The role contract per chart type
@@ -64,6 +65,8 @@ export const zExperimentRole = z.enum([
   // Categorical (pie, donut)
   "labels",
   "values",
+  // Sample times for a trace
+  "times",
   // Network / sankey
   "source",
   "target",
