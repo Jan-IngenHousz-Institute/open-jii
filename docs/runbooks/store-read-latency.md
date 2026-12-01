@@ -70,9 +70,10 @@ fields @timestamp, operation, deviceId
   experiment.
 - **A chart's raw series on a large experiment.** A sorted series is one statement, with its
   filters in `PREWHERE`, only when it shows, filters and sorts only columns the table stores, every
-  filter is safe to apply before FINAL (a sorting-key column; a device, macro or upload table only by
-  `equals` or `in` to text other than ''), and at least one filter narrows beyond the read's own
-  scope and the key its sort already walks. Any other sorted series finds its keys first and reads
+  filter is safe to apply before FINAL (a sorting-key column; a device, macro, macro file or upload
+  table only by `equals` or `in` to text other than ''), and at least one filter is neither the
+  read's own scope, matched as the same text, nor on the key its sort already walks. So `in` with
+  the one macro a chart reads still counts, though it drops no rows. Any other sorted series finds its keys first and reads
   the table twice; its statement shows `IN (SELECT`, which is not a fault. On dev on 30 November
   2026, one device of a 37.8 million row experiment took 0.45 to 0.54 s sorted by capture time. A
   key filter that keeps most of the experiment is slower as one statement when the series shows
@@ -83,9 +84,10 @@ fields @timestamp, operation, deviceId
   `processed_times` index keeps each granule whose lowest to highest stored processed time meets the
   window, a range that rows processed again widen once merged among older ones, and FINAL then adds
   back granules whose keys overlap those kept. `EXPLAIN indexes = 1` in front of the read gives what
-  FINAL reads under `PrimaryKeyExpand`. `Skip` is one figure for every part read: parts the index is
-  not yet built for (`serving-store-reload`) pass all their granules, so only a read of such parts
-  alone shows n/n, and a ratio below that does not show that older parts are indexed.
+  FINAL reads under `PrimaryKeyExpand`. `Skip` is one figure for every part read, and n/n means the
+  index pruned none of them: parts it is not yet built for (`serving-store-reload`) pass all their
+  granules, and so do built parts that lie inside the window. The figure alone does not show whether
+  older parts are built.
 - **A device page for a device with many rows in its window.** Its measurement reads
   (`device_measurements`, `device_newest_measurements`, `device_last_activity` and
   `device_experiment_ids`) take the device's rows from `measurements_by_device` alone, where the
