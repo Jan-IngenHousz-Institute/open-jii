@@ -129,12 +129,14 @@ jobs:
             echo "No infrastructure changes detected"
           fi
 
-          # The foundation roots use only these three modules, so other infrastructure changes skip their plans.
+          # The foundation roots use only these modules, so other infrastructure changes skip their plans.
           if git diff --name-only "$BASE_SHA" HEAD -- \
               infrastructure/foundation/ \
               infrastructure/modules/s3/ \
               infrastructure/modules/dynamodb/ \
               infrastructure/modules/iam-oidc/ \
+              infrastructure/modules/databricks/account-workspace/ \
+              infrastructure/modules/databricks/service_principal/ \
               .opentofu-version \
               .github/workflows/foundation.yml \
               .github/workflows/pr.yml \
@@ -751,6 +753,9 @@ jobs:
       contents: read
     env:
       environment: ${{ matrix.environment }}
+      TF_VAR_databricks_account_id: ${{ secrets.DATABRICKS_ACCOUNT_ID }}
+      TF_VAR_databricks_client_id: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      TF_VAR_databricks_auth_type: github-oidc
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -773,6 +778,17 @@ jobs:
         uses: ./.github/actions/tofu/tofu-init-validate
         with:
           root: foundation
+
+      # An import or a change to the workspace prints its URL and deployment name, which this public
+      # log must not show. The URL is a secret, but only one the job reads is masked.
+      - name: Mask the workspace's address
+        env:
+          WORKSPACE_HOST: ${{ secrets.DATABRICKS_HOST }}
+        run: |
+          if [[ -n "$WORKSPACE_HOST" ]]; then
+            deployment="${WORKSPACE_HOST#https://}"
+            echo "::add-mask::${deployment%%.*}"
+          fi
 
       - name: OpenTofu Plan
         uses: ./.github/actions/tofu/tofu-plan
