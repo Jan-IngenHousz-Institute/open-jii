@@ -1,9 +1,9 @@
 import { and, eq, inArray, like } from "drizzle-orm";
 
-import { db } from "../src/postgres/database.js";
-import { ensurePersonalOrganization, personalOrgSlug } from "../src/postgres/organizations.js";
-import { upsertGrant } from "../src/postgres/resource-grants.js";
-import type { GrantRole, ResourceType } from "../src/postgres/resource-grants.js";
+import { db } from "../src/postgres/database.ts";
+import { ensurePersonalOrganization, personalOrgSlug } from "../src/postgres/organizations.ts";
+import { upsertGrant } from "../src/postgres/resource-grants.ts";
+import type { GrantRole, ResourceType } from "../src/postgres/resource-grants.ts";
 import {
   experiments,
   iotDevices,
@@ -19,7 +19,7 @@ import {
   teams,
   users,
   workbooks,
-} from "../src/postgres/schema.js";
+} from "../src/postgres/schema.ts";
 
 /**
  * Local-dev seed for the organization detail pages.

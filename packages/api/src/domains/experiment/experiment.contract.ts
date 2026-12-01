@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.js";
+import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zCreateExperimentBody,
   zExperiment,
@@ -12,7 +12,7 @@ import {
   zHomeExperiments,
   zHomeExperimentsQuery,
   zUpdateExperimentBody,
-} from "./experiment.schema.js";
+} from "./experiment.schema.ts";
 
 export const experimentContract = {
   createExperiment: oc

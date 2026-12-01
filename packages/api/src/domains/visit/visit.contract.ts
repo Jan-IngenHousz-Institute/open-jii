@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zRecentlyOpened, zRecentlyOpenedQuery, zRecordVisitBody } from "./visit.schema.js";
+import { zRecentlyOpened, zRecentlyOpenedQuery, zRecordVisitBody } from "./visit.schema.ts";
 
 export const visitContract = {
   recordVisit: oc

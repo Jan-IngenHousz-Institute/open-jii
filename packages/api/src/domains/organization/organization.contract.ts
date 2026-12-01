@@ -13,7 +13,7 @@ import {
   zOrganizationResources,
   zOrganizationTeamGrantList,
   zOrganizationTeamList,
-} from "./organization.schema.js";
+} from "./organization.schema.ts";
 
 /**
  * Reads over the Better Auth organization models. Reads only: nobody is put on a

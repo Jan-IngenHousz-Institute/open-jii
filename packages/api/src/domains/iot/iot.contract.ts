@@ -29,7 +29,7 @@ import {
   zBulkRegisterIotDevicesResult,
   zRegisterIotDeviceBody,
   zRegisterIotDeviceResponse,
-} from "./iot.schema.js";
+} from "./iot.schema.ts";
 
 export const iotContract = {
   getCredentials: oc

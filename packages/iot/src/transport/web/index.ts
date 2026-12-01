@@ -3,5 +3,5 @@
  * Export all Web transport adapters
  */
 
-export { WebBluetoothAdapter } from "./bluetooth.js";
-export { WebSerialAdapter } from "./serial.js";
+export { WebBluetoothAdapter } from "./bluetooth.ts";
+export { WebSerialAdapter } from "./serial.ts";

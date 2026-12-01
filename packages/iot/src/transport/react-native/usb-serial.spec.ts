@@ -2,8 +2,8 @@ import type { UsbSerial } from "react-native-usb-serialport-for-android";
 import { UsbSerialManager } from "react-native-usb-serialport-for-android";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { toHex, fromHex } from "../../utils/hex/hex.js";
-import { RNUSBSerialAdapter } from "./usb-serial.js";
+import { toHex, fromHex } from "../../utils/hex/hex.ts";
+import { RNUSBSerialAdapter } from "./usb-serial.ts";
 
 vi.mock("react-native-usb-serialport-for-android", () => ({
   UsbSerialManager: {
@@ -19,7 +19,7 @@ vi.mock("react-native-usb-serialport-for-android", () => ({
 }));
 
 // Mock delay so we don't actually wait 2s in tests
-vi.mock("../../utils/async/async.js", () => ({
+vi.mock("../../utils/async/async.ts", () => ({
   delay: vi.fn().mockResolvedValue(undefined),
 }));
 

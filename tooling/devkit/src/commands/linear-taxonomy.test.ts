@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { LinearClient } from "../lib/linear.js";
-import { taxonomy } from "../linear/taxonomy.js";
-import type { TaxonomySpec } from "../linear/taxonomy.js";
-import { applyTaxonomy, parseArgs, planTaxonomy } from "./linear-taxonomy.js";
-import type { LiveLabel, PlannedOperation } from "./linear-taxonomy.js";
+import type { LinearClient } from "../lib/linear.ts";
+import { taxonomy } from "../linear/taxonomy.ts";
+import type { TaxonomySpec } from "../linear/taxonomy.ts";
+import { applyTaxonomy, parseArgs, planTaxonomy } from "./linear-taxonomy.ts";
+import type { LiveLabel, PlannedOperation } from "./linear-taxonomy.ts";
 
 const team = "OJD";
 

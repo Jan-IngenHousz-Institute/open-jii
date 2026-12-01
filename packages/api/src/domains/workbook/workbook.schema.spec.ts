@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { zWorkbookFilterQuery } from "./workbook.schema.js";
+import { zWorkbookFilterQuery } from "./workbook.schema.ts";
 
 describe("workbook list query", () => {
   it("accepts one or two allowed sort fields", () => {

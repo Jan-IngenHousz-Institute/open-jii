@@ -5,7 +5,7 @@ import type {
   protocols,
   users,
   workbooks,
-} from "../../src/postgres/schema.js";
+} from "../../src/postgres/schema.ts";
 
 export type SeedUser = typeof users.$inferSelect;
 export type SeedProtocol = typeof protocols.$inferSelect;

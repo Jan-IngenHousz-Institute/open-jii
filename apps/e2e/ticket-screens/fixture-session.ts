@@ -3,9 +3,9 @@ import type { Page } from "@playwright/test";
 import { zResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import { zExperimentAccess } from "@repo/api/domains/experiment/experiment.schema";
 
-import type { Fixture, Resolvable } from "./fixture.js";
-import { resolve } from "./fixture.js";
-import { HideTestPrefixes } from "./hide-test-prefixes.js";
+import type { Fixture, Resolvable } from "./fixture.ts";
+import { resolve } from "./fixture.ts";
+import { HideTestPrefixes } from "./hide-test-prefixes.ts";
 
 /**
  * Shows an experiment as a signed-in non-member sees it: the access answer keeps the experiment

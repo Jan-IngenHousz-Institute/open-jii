@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { DEFAULT_MAX_BUFFER_SIZE } from "../driver-base.js";
-import type { MockTransport } from "../testing/mock-transport.js";
-import { createMockTransport } from "../testing/mock-transport.js";
-import { MiniParDriver } from "./driver.js";
+import { DEFAULT_MAX_BUFFER_SIZE } from "../driver-base.ts";
+import type { MockTransport } from "../testing/mock-transport.ts";
+import { createMockTransport } from "../testing/mock-transport.ts";
+import { MiniParDriver } from "./driver.ts";
 
 const ENVELOPE = {
   device_name: "MiniPAR",

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import type { ITransportAdapter } from "../transport/interface.js";
-import { DeviceDriver } from "./driver-base.js";
-import type { CommandResult } from "./driver-base.js";
+import type { ITransportAdapter } from "../transport/interface.ts";
+import { DeviceDriver } from "./driver-base.ts";
+import type { CommandResult } from "./driver-base.ts";
 
 // Concrete subclass for testing the abstract base class
 class TestDriver extends DeviceDriver {

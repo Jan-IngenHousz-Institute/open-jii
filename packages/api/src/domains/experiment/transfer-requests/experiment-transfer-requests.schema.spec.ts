@@ -5,7 +5,7 @@ import {
   zExperimentTransferRequest,
   zExperimentTransferRequestList,
   zExperimentTransferRequestStatus,
-} from "./experiment-transfer-requests.schema.js";
+} from "./experiment-transfer-requests.schema.ts";
 
 describe("zExperimentTransferRequestStatus", () => {
   it("accepts each valid status", () => {

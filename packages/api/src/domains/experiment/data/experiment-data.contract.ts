@@ -1,6 +1,6 @@
 import { eventIterator, oc } from "@orpc/contract";
 
-import { zExperimentIdPathParam } from "../experiment.schema.js";
+import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zExperimentDataQuery,
   zExperimentDataResponse,
@@ -10,7 +10,7 @@ import {
   zExperimentTableColumnsResponse,
   zExperimentTablesEvent,
   zExperimentTablesListing,
-} from "./experiment-data.schema.js";
+} from "./experiment-data.schema.ts";
 
 export const experimentDataContract = {
   getExperimentTables: oc

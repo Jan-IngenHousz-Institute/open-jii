@@ -1,12 +1,12 @@
 /** Matches a procedure's declared rig to what is plugged in, by identity reply. */
-import type { ITransportAdapter } from "../transport/interface.js";
-import type { Logger } from "../utils/logger/logger.js";
-import { CalitoolSpectralBoard } from "./calitool/instrument.js";
-import type { BenchInstrument } from "./interface.js";
-import { identityMatches } from "./interface.js";
-import { KiprimDcSource } from "./kiprim/instrument.js";
-import { MicroPythonParReference } from "./micropython-par/instrument.js";
-import { MiniParReference } from "./minipar-reference/instrument.js";
+import type { ITransportAdapter } from "../transport/interface.ts";
+import type { Logger } from "../utils/logger/logger.ts";
+import { CalitoolSpectralBoard } from "./calitool/instrument.ts";
+import type { BenchInstrument } from "./interface.ts";
+import { identityMatches } from "./interface.ts";
+import { KiprimDcSource } from "./kiprim/instrument.ts";
+import { MicroPythonParReference } from "./micropython-par/instrument.ts";
+import { MiniParReference } from "./minipar-reference/instrument.ts";
 
 export type BenchInstrumentFactory = (logger?: Logger) => BenchInstrument;
 

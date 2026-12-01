@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pinoConfig } from "./logger.js";
+import { pinoConfig } from "./logger.ts";
 
 const TOKEN = "eyJ2IjoxfQ.c2lnbmF0dXJl";
 

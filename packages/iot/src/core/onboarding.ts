@@ -1,6 +1,6 @@
-import type { IDeviceDriver } from "../driver/driver-base.js";
-import type { DeviceType } from "./types.js";
-import { DEVICE_TRANSPORT_SUPPORT } from "./types.js";
+import type { IDeviceDriver } from "../driver/driver-base.ts";
+import type { DeviceType } from "./types.ts";
+import { DEVICE_TRANSPORT_SUPPORT } from "./types.ts";
 
 /**
  * Payload delivered to a device during onboarding. The shape of `config` is

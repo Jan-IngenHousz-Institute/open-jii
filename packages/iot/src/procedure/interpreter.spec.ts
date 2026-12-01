@@ -1,25 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { MockTransport } from "../driver/testing/mock-transport.js";
-import { createMockTransport } from "../driver/testing/mock-transport.js";
-import { KIPRIM_COMMANDS } from "../instrument/kiprim/commands.js";
-import { KiprimDcSource } from "../instrument/kiprim/instrument.js";
-import { MicroPythonParReference } from "../instrument/micropython-par/instrument.js";
+import type { MockTransport } from "../driver/testing/mock-transport.ts";
+import { createMockTransport } from "../driver/testing/mock-transport.ts";
+import { KIPRIM_COMMANDS } from "../instrument/kiprim/commands.ts";
+import { KiprimDcSource } from "../instrument/kiprim/instrument.ts";
+import { MicroPythonParReference } from "../instrument/micropython-par/instrument.ts";
 import {
   bindBenchInstrument,
   runCaptureProcedure,
   runVerificationProcedure,
   shutdownRig,
-} from "./interpreter.js";
-import type { ProcedureContext, RigBinding } from "./interpreter.js";
+} from "./interpreter.ts";
+import type { ProcedureContext, RigBinding } from "./interpreter.ts";
 import {
   ProcedureAborted,
   ProcedureDeclined,
   ProcedureRigError,
   ProcedureStopped,
-} from "./operator.js";
-import type { OperatorPort, ProcedureProgress } from "./operator.js";
-import type { CaptureProcedure, ProcedureRead } from "./types.js";
+} from "./operator.ts";
+import type { OperatorPort, ProcedureProgress } from "./operator.ts";
+import type { CaptureProcedure, ProcedureRead } from "./types.ts";
 
 /** The Ambit factory rig, as the platform-provided definition declares it. */
 const AMBIT_PROCEDURE: CaptureProcedure = {

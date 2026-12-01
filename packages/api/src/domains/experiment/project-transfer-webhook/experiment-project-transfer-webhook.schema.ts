@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { zMacroLanguage } from "../../macro/macro.schema.js";
-import { zJsonValue, zProtocolFamily } from "../../protocol/protocol.schema.js";
-import { zExperimentQuestionKind } from "../experiment.schema.js";
-import { zExperimentLocationInput } from "../locations/experiment-locations.schema.js";
+import { zMacroLanguage } from "../../macro/macro.schema.ts";
+import { zJsonValue, zProtocolFamily } from "../../protocol/protocol.schema.ts";
+import { zExperimentQuestionKind } from "../experiment.schema.ts";
+import { zExperimentLocationInput } from "../locations/experiment-locations.schema.ts";
 
 export const zExperimentProjectTransferQuestionInput = z.object({
   kind: zExperimentQuestionKind,

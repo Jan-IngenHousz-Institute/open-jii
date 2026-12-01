@@ -2,8 +2,8 @@ import type { Document } from "@contentful/rich-text-types";
 
 import { createContentfulClient } from "@repo/cms/client";
 
-import { VARIABLE_LIST_ITEM } from "../components/ctf-rich-text.js";
-import type { EmailRichTextInterface } from "../components/ctf-rich-text.js";
+import { VARIABLE_LIST_ITEM } from "../components/ctf-rich-text.tsx";
+import type { EmailRichTextInterface } from "../components/ctf-rich-text.tsx";
 
 /**
  * Each value must match the `internalName` of a `ComponentEmail` entry in Contentful.

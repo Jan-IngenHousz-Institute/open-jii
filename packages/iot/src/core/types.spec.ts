@@ -4,7 +4,7 @@ import {
   DEVICE_TRANSPORT_SUPPORT,
   getDeviceTransportSupport,
   isTransportSupported,
-} from "./types.js";
+} from "./types.ts";
 
 describe("DEVICE_TRANSPORT_SUPPORT", () => {
   it("should declare multispeq as serial-only with Bluetooth Classic but no BLE", () => {

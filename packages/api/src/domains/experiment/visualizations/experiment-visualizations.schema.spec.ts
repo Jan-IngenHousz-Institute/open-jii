@@ -11,7 +11,7 @@ import {
   zExperimentVisualization,
   zExperimentVisualizationPathParam,
   zListExperimentVisualizationsQuery,
-} from "./experiment-visualizations.schema.js";
+} from "./experiment-visualizations.schema.ts";
 
 describe("enums", () => {
   it("zExperimentChartFamily accepts the four families", () => {

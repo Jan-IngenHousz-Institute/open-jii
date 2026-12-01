@@ -1,7 +1,7 @@
 /**
  * PostHog configuration types and utilities
  */
-import { redactRequestUrl } from "./redact-url.js";
+import { redactRequestUrl } from "./redact-url.ts";
 
 /**
  * PostHog configuration interface (subset of actual PostHogConfig)

@@ -18,7 +18,7 @@ import {
   zOnboardIotDeviceGroupBody,
   zRemoveIotDeviceGroupMemberParams,
   zUpdateIotDeviceGroupBody,
-} from "./iot-device-group.schema.js";
+} from "./iot-device-group.schema.ts";
 
 export const iotDeviceGroupContract = {
   listIotDeviceGroups: oc

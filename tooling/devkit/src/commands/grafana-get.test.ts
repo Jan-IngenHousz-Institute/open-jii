@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseArgs } from "./grafana-get.js";
+import { parseArgs } from "./grafana-get.ts";
 
 describe("parseArgs", () => {
   it("takes an environment, an API path and an optional output file", () => {

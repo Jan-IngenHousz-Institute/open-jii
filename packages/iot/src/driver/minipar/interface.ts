@@ -1,4 +1,4 @@
-import type { OpenJiiMeasurementEnvelope } from "../../utils/framing/openjii-envelope.js";
+import type { OpenJiiMeasurementEnvelope } from "../../utils/framing/openjii-envelope.ts";
 
 /** Events emitted by the MiniPAR driver */
 export interface MiniParStreamEvents extends Record<string, unknown> {

@@ -1,4 +1,4 @@
-import { coverageEnabled } from "./coverage.js";
+import { coverageEnabled } from "./coverage.ts";
 
 export const sharedConfig = {
   test: {

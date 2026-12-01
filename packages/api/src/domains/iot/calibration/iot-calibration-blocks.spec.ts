@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { CalibrationOutputSchema } from "./iot-calibration.schema.js";
+import type { CalibrationOutputSchema } from "./iot-calibration.schema.ts";
 import {
   appliedCalibrationBlocks,
   hasComputedBlock,
   validateCalibrationBlocks,
-} from "./iot-calibration.schema.js";
+} from "./iot-calibration.schema.ts";
 
 const AMBIT_SCHEMA: CalibrationOutputSchema = {
   blocks: {

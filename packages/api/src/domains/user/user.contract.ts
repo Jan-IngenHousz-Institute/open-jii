@@ -19,7 +19,7 @@ import {
   zUserProfileResponse,
   zUserSearchResultList,
   zWhatsNewSeenResponse,
-} from "./user.schema.js";
+} from "./user.schema.ts";
 
 export const userContract = {
   searchUsers: oc

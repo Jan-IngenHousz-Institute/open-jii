@@ -1,9 +1,9 @@
 import { render } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../components/email-layout.js";
-import { Email } from "../emails/email.js";
-import { DataUploadCompletedNotification } from "../emails/fallbacks/data-upload-completed-notification.js";
-import { getCmsEmail } from "../lib/contentful.js";
+import type { EmailUnsubscribe } from "../components/email-layout.tsx";
+import { Email } from "../emails/email.tsx";
+import { DataUploadCompletedNotification } from "../emails/fallbacks/data-upload-completed-notification.tsx";
+import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderDataUploadCompletedNotificationParams {
   host: string;

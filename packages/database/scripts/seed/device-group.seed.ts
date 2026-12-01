@@ -1,8 +1,8 @@
 import { and } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database.js";
-import { deviceGroupMembers, deviceGroups } from "../../src/postgres/schema.js";
-import type { SeedDevice, SeedUser } from "./types.js";
+import { db } from "../../src/postgres/database.ts";
+import { deviceGroupMembers, deviceGroups } from "../../src/postgres/schema.ts";
+import type { SeedDevice, SeedUser } from "./types.ts";
 
 /** One populated fleet and one empty group, so both states have a page. */
 export async function seedDeviceGroups(

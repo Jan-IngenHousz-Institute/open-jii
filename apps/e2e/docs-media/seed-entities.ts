@@ -1,6 +1,6 @@
 import postgres from "postgres";
 
-import { databaseUrl, seedEmail } from "../helpers.js";
+import { databaseUrl, seedEmail } from "../helpers.ts";
 
 /**
  * Shots address seeded entities by name so the manifest stays readable and

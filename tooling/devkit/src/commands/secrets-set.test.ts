@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { parseArgs, servingStoreReloader, setSecret } from "./secrets-set.js";
-import type { SecretsSetDependencies, SsmCommands } from "./secrets-set.js";
+import { parseArgs, servingStoreReloader, setSecret } from "./secrets-set.ts";
+import type { SecretsSetDependencies, SsmCommands } from "./secrets-set.ts";
 
 function deps(current: string | null, input = "s3cr3t-value\n") {
   const lines: string[] = [];

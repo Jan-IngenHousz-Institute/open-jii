@@ -8,8 +8,8 @@ import {
   getLightPins,
   getDetectorPins,
   findProtocolErrorLine,
-} from "./protocol-validator.js";
-import type { ProtocolSet } from "./protocol-validator.js";
+} from "./protocol-validator.ts";
+import type { ProtocolSet } from "./protocol-validator.ts";
 
 describe("Comprehensive Protocol JSON Validator", () => {
   describe("Basic Protocol Validation", () => {

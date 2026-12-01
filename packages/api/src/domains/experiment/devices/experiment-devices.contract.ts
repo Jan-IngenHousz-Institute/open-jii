@@ -7,7 +7,7 @@ import {
   zExperimentDeviceSeriesQuery,
   zExperimentDevicesOverview,
   zExperimentDevicesQuery,
-} from "./experiment-devices.schema.js";
+} from "./experiment-devices.schema.ts";
 
 export const experimentDevicesContract = {
   listExperimentDevices: oc

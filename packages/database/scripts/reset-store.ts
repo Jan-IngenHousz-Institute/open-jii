@@ -8,8 +8,8 @@ import {
   checkClickHouseMigrations,
   migrateClickHouse,
   waitForClickHouse,
-} from "../src/clickhouse/migrate.js";
-import type { ClickHouseConfig } from "../src/clickhouse/migrate.js";
+} from "../src/clickhouse/migrate.ts";
+import type { ClickHouseConfig } from "../src/clickhouse/migrate.ts";
 
 function testSetting(name: string): string {
   const value = process.env[name];

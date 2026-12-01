@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { resolveAuthCallback } from "./redirects.js";
+import { resolveAuthCallback } from "./redirects.ts";
 
 vi.mock("better-auth/adapters/drizzle", async () => {
   const { memoryAdapter } = await import("better-auth/adapters/memory");
@@ -20,7 +20,7 @@ describe.each([
     vi.stubEnv("NEXT_PUBLIC_BASE_URL", baseUrl);
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.openjii.org");
     vi.stubEnv("AUTH_SECRET", "test-only-origin-contract-0123456789abcdef");
-    const { auth } = await import("./server.js");
+    const { auth } = await import("./server.ts");
     trustedOrigins = (await auth.$context).trustedOrigins;
   }, 30_000);
 

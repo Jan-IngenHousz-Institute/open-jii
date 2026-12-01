@@ -11,7 +11,7 @@ import {
   zSearchGranteeOrganizationsQuery,
   zSearchGranteeUsersQuery,
   zUpdateCollaboratorBody,
-} from "./sharing.schema.js";
+} from "./sharing.schema.ts";
 
 /**
  * Generic per-resource sharing (collaborators) over the polymorphic

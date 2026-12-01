@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { WebSerialAdapter } from "./serial.js";
+import { WebSerialAdapter } from "./serial.ts";
 
 // --- Mock helpers ---
 

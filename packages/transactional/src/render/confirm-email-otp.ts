@@ -1,8 +1,8 @@
 import { render } from "@react-email/components";
 
-import { Email } from "../emails/email.js";
-import { ConfirmEmailOtp } from "../emails/fallbacks/confirm-email-otp.js";
-import { getCmsEmail } from "../lib/contentful.js";
+import { Email } from "../emails/email.tsx";
+import { ConfirmEmailOtp } from "../emails/fallbacks/confirm-email-otp.tsx";
+import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderConfirmEmailOtpParams {
   otp: string;

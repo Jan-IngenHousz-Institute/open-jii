@@ -4,7 +4,7 @@ import {
   zNewsletterStatusResponse,
   zNewsletterSubscribeBody,
   zNewsletterSubscribeResponse,
-} from "./newsletter.schema.js";
+} from "./newsletter.schema.ts";
 
 export const newsletterContract = {
   subscribe: oc

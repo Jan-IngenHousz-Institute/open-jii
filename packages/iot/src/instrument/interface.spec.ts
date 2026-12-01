@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { handshakeMatches } from "./interface.js";
+import { handshakeMatches } from "./interface.ts";
 
 describe("handshakeMatches", () => {
   it("matches a handshake that appears anywhere in the reply, whatever its case", () => {

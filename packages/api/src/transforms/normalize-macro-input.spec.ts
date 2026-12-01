@@ -7,8 +7,8 @@ import {
   MACRO_INPUT_SOURCES,
   MACRO_INPUT_WARNING_CODES,
   normalizeMacroInput,
-} from "./normalize-macro-input.js";
-import type { NormalizeMacroInputResult } from "./normalize-macro-input.js";
+} from "./normalize-macro-input.ts";
+import type { NormalizeMacroInputResult } from "./normalize-macro-input.ts";
 
 interface NormalizationFixture {
   fixtureVersion: number;

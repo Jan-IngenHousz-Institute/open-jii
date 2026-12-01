@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createPostHogClientConfig } from "./posthog-config.js";
+import { createPostHogClientConfig } from "./posthog-config.ts";
 
 describe("createPostHogClientConfig", () => {
   it("keeps dead-click capture off whatever the project settings say", () => {

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { SensorFamily } from "../core/families.js";
-import type { IDeviceDriver } from "../driver/driver-base.js";
-import { DEVICE_SETPOINTS, bindDeviceSetpoints } from "./device-setpoints.js";
-import type { DeviceSetpointTarget } from "./device-setpoints.js";
+import type { SensorFamily } from "../core/families.ts";
+import type { IDeviceDriver } from "../driver/driver-base.ts";
+import { DEVICE_SETPOINTS, bindDeviceSetpoints } from "./device-setpoints.ts";
+import type { DeviceSetpointTarget } from "./device-setpoints.ts";
 
 interface FakeConsole {
   success: boolean;

@@ -16,7 +16,7 @@ import {
   zExperimentAnnotationType,
   zExperimentListAnnotationsQuery,
   zExperimentUpdateAnnotationBody,
-} from "./experiment-data-annotations.schema.js";
+} from "./experiment-data-annotations.schema.ts";
 
 const uuidA = "11111111-1111-1111-1111-111111111111";
 const uuidB = "22222222-2222-2222-2222-222222222222";

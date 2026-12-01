@@ -4,7 +4,7 @@ import {
   OPENJII_FRAME_FOOTER,
   parseOpenJiiEnvelope,
   parseOpenJiiTopLevelError,
-} from "./openjii-envelope.js";
+} from "./openjii-envelope.ts";
 
 const ENVELOPE = '{"device_name":"Ambit","sample":[{"protocol_id":"NaN","set":[{"s_630":[1]}]}]}';
 

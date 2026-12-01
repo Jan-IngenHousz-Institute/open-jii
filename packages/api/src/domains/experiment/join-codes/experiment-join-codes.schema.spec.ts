@@ -8,7 +8,7 @@ import {
   zCreateJoinCodeBody,
   zJoinCodePathParam,
   zJoinCodeValue,
-} from "./experiment-join-codes.schema.js";
+} from "./experiment-join-codes.schema.ts";
 
 describe("the join code alphabet", () => {
   it("leaves out every glyph that has a look-alike", () => {

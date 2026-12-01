@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExperimentDataColumn } from "../data/experiment-data.schema.js";
-import { WellKnownColumnTypes } from "../data/experiment-data.schema.js";
+import type { ExperimentDataColumn } from "../data/experiment-data.schema.ts";
+import { WellKnownColumnTypes } from "../data/experiment-data.schema.ts";
 import {
   CHART_TYPE_ROLE_CONTRACTS,
   filterColumnsForRole,
@@ -9,11 +9,11 @@ import {
   isDataConfigRenderable,
   listRequiredRoles,
   validateDataConfig,
-} from "./experiment-visualization-role-rules.js";
+} from "./experiment-visualization-role-rules.ts";
 import type {
   ExperimentChartDataConfig,
   ExperimentChartType,
-} from "./experiment-visualizations.schema.js";
+} from "./experiment-visualizations.schema.ts";
 
 // Synthetic chart-type label that the registry doesn't know about. Used
 // to exercise the "unregistered" fallbacks (`getRoleContract` undefined,

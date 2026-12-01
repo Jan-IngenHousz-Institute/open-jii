@@ -6,10 +6,10 @@ import {
   zPaginated,
   zPaginationQuery,
   zResourceScope,
-} from "../../shared/listing.js";
-import { zResourceCapabilities } from "../authorization/capabilities.schema.js";
-import { zResourceSeries } from "../metrics/metrics.schema.js";
-import { zVisibility } from "../visibility/visibility.schema.js";
+} from "../../shared/listing.ts";
+import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
+import { zResourceSeries } from "../metrics/metrics.schema.ts";
+import { zVisibility } from "../visibility/visibility.schema.ts";
 
 // ── Helpers ──────────────────────────────────────────────────────────
 function jsonStringOrValue<T extends z.ZodTypeAny>(schema: T) {

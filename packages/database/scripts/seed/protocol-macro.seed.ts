@@ -1,6 +1,6 @@
-import { db } from "../../src/postgres/database.js";
-import { protocols, macros, protocolMacros } from "../../src/postgres/schema.js";
-import type { SeedMacro, SeedProtocol } from "./types.js";
+import { db } from "../../src/postgres/database.ts";
+import { protocols, macros, protocolMacros } from "../../src/postgres/schema.ts";
+import type { SeedMacro, SeedProtocol } from "./types.ts";
 
 /** The cross-links, seeded wide enough that a protocol detail page is never empty. */
 export async function seedProtocolMacroLinks(

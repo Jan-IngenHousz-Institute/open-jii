@@ -1,8 +1,8 @@
 import { and } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database.js";
-import { macros } from "../../src/postgres/schema.js";
-import type { SeedUser } from "./types.js";
+import { db } from "../../src/postgres/database.ts";
+import { macros } from "../../src/postgres/schema.ts";
+import type { SeedUser } from "./types.ts";
 
 /** Analysis macros across the three sandbox languages. */
 export async function seedMacros(user: SeedUser, personalOrganizationId: string) {

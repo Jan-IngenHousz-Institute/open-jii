@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contract } from "./contract.js";
+import { contract } from "./contract.ts";
 
 // Walk every procedure in the aggregate oRPC contract and assert the HTTP
 // surface is well-formed: no missing routes, bad method/status, or (method, path)

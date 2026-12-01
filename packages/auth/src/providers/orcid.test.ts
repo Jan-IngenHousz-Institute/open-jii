@@ -3,7 +3,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { emailOTP, genericOAuth } from "better-auth/plugins";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { orcidProvider } from "./orcid.js";
+import { orcidProvider } from "./orcid.ts";
 
 const ORCID_ID = "0000-0002-1825-0097";
 const BASE_URL = "http://localhost:3020";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isDataJoinValid, isJoinMatchColumn, joinedColumns } from "./joined-columns.js";
+import { isDataJoinValid, isJoinMatchColumn, joinedColumns } from "./joined-columns.ts";
 
 const column = (name: string, type_text = "DOUBLE") => ({ name, type_text, type_name: type_text });
 

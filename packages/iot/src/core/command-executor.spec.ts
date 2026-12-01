@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import type { IDeviceDriver } from "../driver/driver-base.js";
-import type { ITransportAdapter } from "../transport/interface.js";
-import { CommandExecutor } from "./command-executor.js";
+import type { IDeviceDriver } from "../driver/driver-base.ts";
+import type { ITransportAdapter } from "../transport/interface.ts";
+import { CommandExecutor } from "./command-executor.ts";
 
 function createMockTransport(): ITransportAdapter {
   return {

@@ -4,7 +4,7 @@ import { organization as organizationPlugin } from "better-auth/plugins";
 
 import { ORGANIZATION_MEMBERSHIP_LIMIT } from "@repo/database";
 
-import { ac, roles } from "../access.js";
+import { ac, roles } from "../access.ts";
 import {
   assertCanListInvitations,
   assertCanReadOrganization,
@@ -15,22 +15,22 @@ import {
   canListInvitations,
   findOrganizationSlug,
   resolveCreateVisibility,
-} from "./guards.js";
-import { sendInvitationEmailUnlessAccountExists } from "./invitation-email.js";
+} from "./guards.ts";
+import { sendInvitationEmailUnlessAccountExists } from "./invitation-email.ts";
 import {
   assertOrganizationIsDeletable,
   assertOrganizationOwnsNoResources,
   rethrowAsOrganizationInUse,
   tearDownOrganizationGrants,
   tearDownTeamGrants,
-} from "./lifecycle.js";
-import { withoutOtherUsersEmails } from "./member-emails.js";
+} from "./lifecycle.ts";
+import { withoutOtherUsersEmails } from "./member-emails.ts";
 
 // Re-exported so the raced-delete refusal is reachable on its own.
-export { rethrowAsOrganizationInUse } from "./lifecycle.js";
+export { rethrowAsOrganizationInUse } from "./lifecycle.ts";
 // Re-exported so the backend can check its own invitee lookup against the predicate
 // this plugin splits the invitation email on; the two must always answer alike.
-export { hasAccountForEmail } from "./guards.js";
+export { hasAccountForEmail } from "./guards.ts";
 
 /** The read paths this plugin re-authorizes. Matched by exact equality. */
 const LIST_INVITATIONS_PATH = "/organization/list-invitations";
