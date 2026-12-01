@@ -66,8 +66,6 @@ interface ExperimentActivity extends ExperimentActivityRow {
   /** Read before the figures, so a row that arrives while they are counted moves it. */
   mark: ChangeMarkRow;
   windows: ActivityWindowsRow | null;
-  /** When the count began reading, which orders it against another task's. */
-  readAt: number;
   countedAt: number;
 }
 
@@ -235,7 +233,8 @@ export class GetScopedMetricsUseCase {
       scope: "experiment",
       scoped: this.activityOf(daily, new Set([experimentId]), contributors, devices),
       baseline: windows === null ? null : this.baselineOf(windows),
-      computedAt: new Date(readAt).toISOString(),
+      // The store's own time orders it against another task's count, however long either waited.
+      computedAt: readAt,
       live: true,
     };
   }
@@ -319,7 +318,6 @@ export class GetScopedMetricsUseCase {
       return null;
     }
 
-    const readAt = Date.now();
     const [activity, windows] = await Promise.all([
       this.store.getExperimentActivity(experimentId, LOADED_DAYS),
       this.store.getActivityWindows(),
@@ -334,7 +332,6 @@ export class GetScopedMetricsUseCase {
       mark: mark.value,
       // The platform's own figures stay hourly; the experiment's stand without them.
       windows: windows.isSuccess() ? windows.value : null,
-      readAt,
       countedAt: Date.now(),
     };
   }

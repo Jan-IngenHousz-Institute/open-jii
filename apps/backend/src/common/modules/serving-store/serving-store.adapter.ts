@@ -1028,7 +1028,9 @@ export class ServingStoreAdapter
     const result = await this.client.query(
       [
         "SELECT grouping(date) = 1 AS is_total, toString(toDate(timestamp)) AS date, count(),",
-        `  ${namedLastMonth("user_id")}, ${namedLastMonth("client_id")}`,
+        `  ${namedLastMonth("user_id")}, ${namedLastMonth("client_id")},`,
+        // One value for the whole query, taken as it starts; a second call would read the clock again.
+        "  formatDateTime(now64(6), '%Y-%m-%dT%H:%i:%S.%fZ', 'UTC')",
         `FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
         `WHERE timestamp >= ${this.time(from)} AND timestamp <= now64(6)`,
         "GROUP BY GROUPING SETS ((date), ())",
@@ -1041,7 +1043,7 @@ export class ServingStoreAdapter
 
     // The grand total's row comes on an empty read too.
     const isTotal = (row: unknown[]) => row[0] === 1;
-    const [, , , contributors, devices] = result.value.rows.find(isTotal) ?? [];
+    const [, , , contributors, devices, readAt] = result.value.rows.find(isTotal) ?? [];
     const daily = result.value.rows
       .filter((row) => !isTotal(row))
       .map(([, date, measurements]) => ({
@@ -1049,7 +1051,12 @@ export class ServingStoreAdapter
         experimentId,
         measurements: Number(measurements),
       }));
-    return success({ daily, contributors: Number(contributors), devices: Number(devices) });
+    return success({
+      daily,
+      contributors: Number(contributors),
+      devices: Number(devices),
+      readAt: String(readAt),
+    });
   }
 
   /**

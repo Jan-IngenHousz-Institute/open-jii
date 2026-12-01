@@ -20,6 +20,8 @@ export interface ExperimentActivityRow {
   /** Distinct over the last 30 days, as the hourly views count them. */
   contributors: number;
   devices: number;
+  /** The store's time as it read, to the microsecond in a fixed-width UTC form that orders as text. */
+  readAt: string;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { CACHE_MANAGER } from "@nestjs/cache-manager";
+import { createCache } from "cache-manager";
 import type { Cache } from "cache-manager";
 import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
@@ -10,20 +11,26 @@ import type {
   ScopedMetricsResponse,
 } from "@repo/api/domains/metrics/metrics.schema";
 
+import { AuthorizationService } from "../../authorization/authorization.service";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
+import { CacheAdapter } from "../../common/modules/cache/cache.adapter";
 import { ServingStoreAdapter } from "../../common/modules/serving-store/serving-store.adapter";
+import { assertSuccess } from "../../common/utils/fp-utils";
 import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import { emptyStore } from "../../test/store-admin";
 import { storeRefreshedViews } from "../../test/store-migrations";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
+import { MetricsDataSourceService } from "../application/services/metrics-data-source.service";
 import { publicMetricsCacheKey } from "../application/use-cases/get-public-metrics/get-public-metrics";
 import {
   experimentActivityCacheKey,
+  GetScopedMetricsUseCase,
   scopedInputsCacheKey,
 } from "../application/use-cases/get-scoped-metrics/get-scoped-metrics";
 import { CACHE_PORT, EXPERIMENT_ACTIVITY_CACHE_PORT } from "../core/ports/cache.port";
 import type { CachePort } from "../core/ports/cache.port";
+import { MetricsRepository } from "../core/repositories/metrics.repository";
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -331,6 +338,55 @@ describe("The platform metrics, read from the serving store", () => {
       taskThatHeldNothing: held,
     });
     expect(held).toBe(1);
+  });
+
+  it("orders two tasks' counts by the store's time as each read, though one waited for a socket first", async () => {
+    const store = testApp.module.get(ServingStoreAdapter);
+    const taskA = testApp.module.get(GetScopedMetricsUseCase);
+    const taskB = new GetScopedMetricsUseCase(
+      testApp.module.get(MetricsDataSourceService),
+      testApp.module.get<CachePort>(CACHE_PORT),
+      new CacheAdapter(createCache(), { prefix: "task-b:", ttlMs: HOUR }),
+      testApp.module.get(MetricsRepository),
+      testApp.module.get(AuthorizationService),
+      store,
+    );
+    const read = store.getExperimentActivity.bind(store);
+    let aWaits: () => void = () => undefined;
+    const aIsWaiting = new Promise<void>((resolve) => {
+      aWaits = resolve;
+    });
+    let socketFrees: () => void = () => undefined;
+    const socketFree = new Promise<void>((resolve) => {
+      socketFrees = resolve;
+    });
+    vi.spyOn(store, "getExperimentActivity").mockImplementationOnce(async (...args) => {
+      aWaits();
+      await socketFree;
+      return read(...args);
+    });
+    const member = { id: ben, email: "" };
+
+    // A asks first and waits for a socket; B reads the two rows held now; a third arrives before A
+    // reads.
+    const countedByA = taskA.execute("experiment", member, undefined, plots);
+    await aIsWaiting;
+    const fromB = await taskB.execute("experiment", member, undefined, plots);
+    await testApp.store.insert({
+      table: "measurements",
+      values: [measurement(plots, 4, ben, 0.5)],
+      format: "JSONEachRow",
+    });
+    socketFrees();
+    const fromA = await countedByA;
+
+    assertSuccess(fromA);
+    assertSuccess(fromB);
+    const [readByB, readByA] = [fromB.value.computedAt ?? "", fromA.value.computedAt ?? ""];
+    expect([fromB.value.scoped?.measurements30d, fromA.value.scoped?.measurements30d]).toEqual([
+      2, 3,
+    ]);
+    expect(readByA > readByB, `A read at ${readByA}, B at ${readByB}`).toBe(true);
   });
 
   it("refuses an experiment's figures to someone who is not a member", async () => {

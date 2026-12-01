@@ -332,7 +332,7 @@ describe("GetScopedMetricsUseCase", () => {
     }
 
     /** The store's count of the experiment: `yesterday` a day ago, 5 in the window before. */
-    function countOf(experimentId: string, yesterday = 12) {
+    function countOf(experimentId: string, yesterday = 12, readAt = "2026-12-01T09:05:00.000000Z") {
       return success({
         daily: [
           { date: dayAt(1), experimentId, measurements: yesterday },
@@ -340,6 +340,7 @@ describe("GetScopedMetricsUseCase", () => {
         ],
         contributors: 3,
         devices: 4,
+        readAt,
       });
     }
 
@@ -605,7 +606,7 @@ describe("GetScopedMetricsUseCase", () => {
       expect(aMinuteAfter.every(({ measurements }) => measurements === 13)).toBe(true);
     });
 
-    it("stamps a count with when it read the store, so a task whose platform figures came back later does not pass its earlier count as newer", async () => {
+    it("stamps a count with the store's time as it read, so a task whose platform figures came back later does not pass its earlier count as newer", async () => {
       const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
       const taskA = useCase;
       const taskB = new GetScopedMetricsUseCase(
@@ -634,9 +635,9 @@ describe("GetScopedMetricsUseCase", () => {
       count
         .mockImplementationOnce(() => {
           aIsCounting();
-          return Promise.resolve(countOf(orgExperimentId, 10));
+          return Promise.resolve(countOf(orgExperimentId, 10, "2026-12-01T12:00:01.000000Z"));
         })
-        .mockResolvedValueOnce(countOf(orgExperimentId, 11));
+        .mockResolvedValueOnce(countOf(orgExperimentId, 11, "2026-12-01T12:00:02.000000Z"));
 
       // Task A counts 10 at 0:01 and waits for the platform's figures until 0:34. A measurement
       // arrives, and task B counts 11 at 0:02.
@@ -657,11 +658,11 @@ describe("GetScopedMetricsUseCase", () => {
       expect(count).toHaveBeenCalledTimes(2);
       expect([fromA.value.scoped?.measurements30d, fromA.value.computedAt]).toEqual([
         10,
-        new Date(start + 1_000).toISOString(),
+        "2026-12-01T12:00:01.000000Z",
       ]);
       expect([fromB.value.scoped?.measurements30d, fromB.value.computedAt]).toEqual([
         11,
-        new Date(start + 2_000).toISOString(),
+        "2026-12-01T12:00:02.000000Z",
       ]);
     });
 

@@ -1308,6 +1308,8 @@ describe("ServingStoreAdapter against a store", () => {
 
   describe("an experiment's activity", () => {
     const experiment = "e-activity";
+    // The store's time as it read, which orders two counts as text.
+    const STORE_MICROSECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 
     /** A capture taken `hoursAgo`, as the feed writes it. */
     function capture(id: number, hoursAgo: number, userId: string | null, clientId: string | null) {
@@ -1360,7 +1362,12 @@ describe("ServingStoreAdapter against a store", () => {
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([date, measurements]) => ({ date, experimentId: experiment, measurements }));
       assertSuccess(result);
-      expect(result.value).toEqual({ daily: expected, contributors: 2, devices: 2 });
+      expect(result.value).toEqual({
+        daily: expected,
+        contributors: 2,
+        devices: 2,
+        readAt: expect.stringMatching(STORE_MICROSECONDS),
+      });
     });
 
     it("names nobody by an id that JavaScript's trim() empties, as the hourly figures drop it, and somebody by any other", async () => {
@@ -1389,7 +1396,12 @@ describe("ServingStoreAdapter against a store", () => {
       const result = await adapter.getExperimentActivity("e-activity-quiet", 60);
 
       assertSuccess(result);
-      expect(result.value).toEqual({ daily: [], contributors: 0, devices: 0 });
+      expect(result.value).toEqual({
+        daily: [],
+        contributors: 0,
+        devices: 0,
+        readAt: expect.stringMatching(STORE_MICROSECONDS),
+      });
     });
   });
 
