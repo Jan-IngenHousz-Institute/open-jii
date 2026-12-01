@@ -313,6 +313,7 @@ describe("filterColumnsForRole", () => {
         type_text: "ARRAY<OBJECT<t: BIGINT, v: DECIMAL(22,2)>>",
       },
       { name: "pairs", type_name: "array", type_text: "array<struct<`v`: double, `t`: bigint>>" },
+      { name: "mixed", type_name: "array", type_text: "ARRAY<VARIANT>" },
       { name: "nested", type_name: "array", type_text: "ARRAY<ARRAY<DOUBLE>>" },
       { name: "words", type_name: "array", type_text: "ARRAY<STRING>" },
       { name: "untyped", type_name: "array", type_text: "ARRAY" },
@@ -321,6 +322,7 @@ describe("filterColumnsForRole", () => {
       "raw",
       "signal",
       "pairs",
+      "mixed",
       "untyped",
     ]);
     expect(filterColumnsForRole(traceColumns, "trace", "times").map((col) => col.name)).toEqual([
@@ -328,7 +330,7 @@ describe("filterColumnsForRole", () => {
       "timestamps",
       "untyped",
     ]);
-    expect(isChartColumnCandidate("ARRAY<INT>", "trace")).toBe(true);
+    expect(isChartColumnCandidate("ARRAY<VARIANT>", "trace")).toBe(true);
     for (const chartType of Object.keys(CHART_TYPE_ROLE_CONTRACTS) as ExperimentChartType[]) {
       if (chartType !== "trace")
         expect(isChartColumnCandidate("ARRAY<INT>", chartType)).toBe(false);

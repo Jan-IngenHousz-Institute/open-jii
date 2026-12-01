@@ -864,8 +864,8 @@
       },
       "traceMeasurement": "Measurement {{index}}",
       "traceTime": "Time",
-      "traceRowsSkipped_one": "{{count}} row skipped because its samples have a different shape.",
-      "traceRowsSkipped_other": "{{count}} rows skipped because their samples have a different shape.",
+      "traceRowsSkipped_one": "{{count}} row skipped because it has no usable samples or uses a different sample format.",
+      "traceRowsSkipped_other": "{{count}} rows skipped because they have no usable samples or use a different sample format.",
       "descriptions": {
         "trace": "Draw one curve per measurement from a column of arrays",
         "line": "Data points connected by line segments",

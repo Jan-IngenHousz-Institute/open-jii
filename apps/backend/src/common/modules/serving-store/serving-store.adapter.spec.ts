@@ -1462,6 +1462,50 @@ describe("ServingStoreAdapter against a store", () => {
     ]);
   });
 
+  it("preserves numeric and paired trace samples within a variant array in chart reads", async () => {
+    const signals = [
+      [1, "2"],
+      [
+        { t: 1700000000000, v: 4 },
+        { t: 1700000000100, v: 6 },
+      ],
+      [true],
+    ];
+    await admin.insert({
+      table: "uploads",
+      values: signals.map((signal, index) => ({
+        experiment_id: "mixed-trace",
+        id: index + 1,
+        upload_table_id: "traces",
+        uploaded_at: "2026-09-01 10:00:00",
+        uploaded_data: { signal },
+        uploaded_data_text: JSON.stringify({ signal }),
+        _commit_version: 1,
+        _commit_timestamp: "2026-09-01 10:00:01",
+      })),
+      format: "JSONEachRow",
+    });
+
+    const data = await rowsOf({
+      tableName: "traces",
+      tableType: "upload",
+      experimentId: "mixed-trace",
+      variants: [
+        { columnName: "uploaded_data", schema: "OBJECT<signal: ARRAY<VARIANT>>", suffix: "upload" },
+      ],
+      columns: ["signal"],
+      ordering: { column: "id" },
+      isChartRead: true,
+    });
+
+    expect(data.columns).toEqual([expect.objectContaining({ type_text: "ARRAY<VARIANT>" })]);
+    expect(data.rows).toEqual([
+      [JSON.stringify(["1", '"2"'])],
+      [JSON.stringify(['{"t":1700000000000,"v":4}', '{"t":1700000000100,"v":6}'])],
+      [JSON.stringify(["true"])],
+    ]);
+  });
+
   it("shows a macro's fields from its text as Spark wrote it, a null one apart from a missing one", async () => {
     // Each output as the feed sends it: the JSON column's value, which the store reprints and
     // drops null keys from, and Spark's text of gold's VARIANT. Then the cell the warehouse shows.

@@ -186,7 +186,9 @@ describe("TraceRenderer", () => {
     );
 
     expect(
-      screen.getByText("2 rows skipped because their samples have a different shape."),
+      screen.getByText(
+        "2 rows skipped because they have no usable samples or use a different sample format.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText(/^Showing 5 of 10 rows/)).toBeInTheDocument();
     expect(vi.mocked(PlotlyChart).mock.lastCall?.[0].data).toHaveLength(3);

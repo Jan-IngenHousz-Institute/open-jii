@@ -40,6 +40,28 @@ describe("transformTraceRows", () => {
     ]);
   });
 
+  it("leaves a gap in both coordinates when an explicit time has no value", () => {
+    const { curves, xAxisType } = transformTraceRows(
+      [{ values: "[1,2,null]", times: "[5,6,1000000000]" }],
+      "values",
+      "times",
+    );
+
+    expect(xAxisType).toBe("linear");
+    expect(curves[0]).toMatchObject({ x: [5, 6, null], y: [1, 2, null] });
+  });
+
+  it("uses a date axis for drawable explicit times in epoch milliseconds", () => {
+    const { curves, xAxisType } = transformTraceRows(
+      [{ values: "[1,2,null]", times: '[1700000000000,"1700000000100",0]' }],
+      "values",
+      "times",
+    );
+
+    expect(xAxisType).toBe("date");
+    expect(curves[0]?.x).toEqual(["2023-11-14T22:13:20.000Z", "2023-11-14T22:13:20.100Z", null]);
+  });
+
   it("uses a date axis for a separate array of timestamps", () => {
     const { xAxisType, curves } = transformTraceRows(
       [{ values: "[3,6]", times: '["2026-03-01T10:00:00Z","2026-03-01T10:00:01Z"]' }],
@@ -89,7 +111,7 @@ describe("transformTraceRows", () => {
       curves: [{ rowIndex: 0, mode: "lines", x: [0, 1], y: [1, 2] }],
       hasPairedValues: false,
       xAxisType: "linear",
-      skippedRows: 0,
+      skippedRows: 1,
     });
   });
 
@@ -107,7 +129,7 @@ describe("transformTraceRows", () => {
     });
   });
 
-  it("uses the majority shape and counts only drawable rows skipped for their shape", () => {
+  it("uses the majority drawable shape and reports mismatched and unreadable rows", () => {
     const result = transformTraceRows(
       [
         { trace: "[1,2]" },
@@ -122,7 +144,7 @@ describe("transformTraceRows", () => {
     expect(result.xAxisType).toBe("linear");
     expect(result.hasPairedValues).toBe(false);
     expect(result.curves.map((curve) => curve.rowIndex)).toEqual([0, 2]);
-    expect(result.skippedRows).toBe(1);
+    expect(result.skippedRows).toBe(2);
   });
 
   it("chooses paired rows on a tie", () => {
@@ -136,6 +158,47 @@ describe("transformTraceRows", () => {
     expect(result.hasPairedValues).toBe(true);
     expect(result.curves.map((curve) => curve.rowIndex)).toEqual([1]);
     expect(result.skippedRows).toBe(1);
+  });
+
+  it.each([
+    {
+      source: "warehouse",
+      pairs: [
+        { t: 1700000000000, v: 4 },
+        { t: 1700000000100, v: 6 },
+      ],
+    },
+    {
+      source: "store",
+      pairs: ['{"t":1700000000000,"v":4}', '{"t":1700000000100,"v":6}'],
+    },
+  ])("plots paired rows from a mixed variant array on the $source", ({ pairs }) => {
+    const result = transformTraceRows(
+      [{ trace: '["1","2"]' }, { trace: JSON.stringify(pairs) }, { trace: '["null","true","{}"]' }],
+      "trace",
+      undefined,
+    );
+
+    expect(result.hasPairedValues).toBe(true);
+    expect(result.skippedRows).toBe(2);
+    expect(result.curves).toEqual([
+      {
+        rowIndex: 1,
+        mode: "lines",
+        x: ["2023-11-14T22:13:20.000Z", "2023-11-14T22:13:20.100Z"],
+        y: [4, 6],
+      },
+    ]);
+  });
+
+  it("reads JSON text variant strings as numeric samples", () => {
+    const { curves } = transformTraceRows(
+      [{ trace: JSON.stringify(['"1.25"', "2", '"bad"']) }],
+      "trace",
+      undefined,
+    );
+
+    expect(curves[0]?.y).toEqual([1.25, 2, null]);
   });
 
   it("chooses one numeric axis when any paired row has device-relative times", () => {

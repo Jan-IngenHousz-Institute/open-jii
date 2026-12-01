@@ -810,8 +810,8 @@
       },
       "traceMeasurement": "Meting {{index}}",
       "traceTime": "Tijd",
-      "traceRowsSkipped_one": "{{count}} rij overgeslagen omdat de meetpunten een andere vorm hebben.",
-      "traceRowsSkipped_other": "{{count}} rijen overgeslagen omdat de meetpunten een andere vorm hebben.",
+      "traceRowsSkipped_one": "{{count}} rij overgeslagen omdat die geen geldige meetpunten bevat of een ander formaat gebruikt.",
+      "traceRowsSkipped_other": "{{count}} rijen overgeslagen omdat ze geen geldige meetpunten bevatten of een ander formaat gebruiken.",
       "descriptions": {
         "trace": "Teken één curve per meting op basis van een kolom met reeksen",
         "line": "Datapunten verbonden door lijnsegmenten",
