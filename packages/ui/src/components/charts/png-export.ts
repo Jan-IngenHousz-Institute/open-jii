@@ -17,13 +17,18 @@ import {
   getCaptionHeight,
   getCaptionLines,
 } from "./figure-caption";
-import type { FigureCaption } from "./figure-caption";
+import type { FigureNotes } from "./figure-caption";
+import { FIGURE_RESOLUTIONS, FIGURE_SCREEN_DPI, PngFigureTooLargeError } from "./figure-export";
+import type { FigureResolution } from "./figure-export";
 import { setPngResolution } from "./png-resolution";
 
 const EXPORT_BUTTON = "downloadBrandedPng";
 // The light mark is dark teal, which disappears on a dark export.
 const LOGO_LIGHT = "/openJII_logo_RGB_horizontal_green_yellow_trimmed.svg";
 const LOGO_DARK = "/openJII_logo_RGB_horizontal_yellow_transparentBG.png";
+// Use Chromium's dimension limit and iOS WebKit's stricter area limit.
+const MAX_CANVAS_SIDE = 65_535;
+const MAX_CANVAS_AREA = 8_192 * 8_192;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -40,10 +45,15 @@ export type PreparePngLayout = (
   height: number,
 ) => Partial<Layout>;
 
-type PngExportOptions = NonNullable<Config["toImageButtonOptions"]> & {
-  caption?: FigureCaption;
-  dpi?: number;
-};
+type PngExportOptions = NonNullable<Config["toImageButtonOptions"]> &
+  FigureNotes & {
+    dpi?: number;
+  };
+
+interface ImageSize {
+  width: number;
+  height: number;
+}
 
 export async function downloadBrandedPng(
   graph: PlotlyHTMLElement,
@@ -78,49 +88,106 @@ export async function renderBrandedPng(
     height: options.height ?? null,
     scale: options.scale ?? 1,
   }).then(loadImage);
-  return addPngFooter(chartImage, options);
+  return addPngFooter({ image: chartImage }, options);
 }
 
 export async function renderBrandedPngFromSvg(
-  markup: string,
-  options: PngExportOptions,
+  svg: Element,
+  options: FigureNotes & { dpi: FigureResolution },
 ): Promise<Blob> {
-  const url = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml" }));
-  try {
-    return await addPngFooter(loadImage(url), options, options.scale);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  const size = {
+    width: Number(svg.getAttribute("width")),
+    height: Number(svg.getAttribute("height")),
+  };
+  return addPngFooter(
+    { svg, size, dpi: options.dpi },
+    { ...options, scale: options.dpi / FIGURE_SCREEN_DPI },
+  );
 }
 
-async function addPngFooter(
-  chartImage: Promise<HTMLImageElement>,
-  options: PngExportOptions,
-  imageScale = 1,
-): Promise<Blob> {
-  const isDark = document.documentElement.classList.contains("dark");
-  const [chart, logo] = await Promise.all([chartImage, loadImage(isDark ? LOGO_DARK : LOGO_LIGHT)]);
-
-  const canvas = document.createElement("canvas");
-  const chartWidth = Math.floor(chart.naturalWidth * imageScale);
-  const chartHeight = Math.floor(chart.naturalHeight * imageScale);
+function getPngLayout(
+  context: CanvasRenderingContext2D,
+  size: ImageSize,
+  logo: HTMLImageElement,
+  notes: FigureNotes,
+  scale: number,
+  imageScale: number,
+) {
+  const chartWidth = Math.floor(size.width * imageScale);
+  const chartHeight = Math.floor(size.height * imageScale);
   const logoWidth = Math.round(Math.min(chartWidth * 0.18, chartHeight * 0.4));
   const logoHeight = Math.round((logoWidth * logo.naturalHeight) / logo.naturalWidth);
   const padding = Math.max(1, Math.round(logoWidth * 0.1));
+  const captionLines = getCaptionLines(context, notes, chartWidth, scale);
+  const captionHeight = captionLines.length ? Math.ceil(getCaptionHeight(captionLines) * scale) : 0;
+  return {
+    chartWidth,
+    chartHeight,
+    logoWidth,
+    logoHeight,
+    padding,
+    captionLines,
+    captionHeight,
+    height: chartHeight + captionHeight + logoHeight + padding * 2,
+  };
+}
+
+function fitsCanvas({ chartWidth, chartHeight, height }: ReturnType<typeof getPngLayout>): boolean {
+  return (
+    chartWidth > 0 &&
+    chartHeight > 0 &&
+    chartWidth <= MAX_CANVAS_SIDE &&
+    height <= MAX_CANVAS_SIDE &&
+    chartWidth * height <= MAX_CANVAS_AREA
+  );
+}
+
+async function addPngFooter(
+  source:
+    | { image: Promise<HTMLImageElement> }
+    | { svg: Element; size: ImageSize; dpi: FigureResolution },
+  options: PngExportOptions,
+): Promise<Blob> {
+  const isDark = document.documentElement.classList.contains("dark");
+  const [size, logo] = await Promise.all([
+    "svg" in source
+      ? source.size
+      : source.image.then((image) => ({ width: image.naturalWidth, height: image.naturalHeight })),
+    loadImage(isDark ? LOGO_DARK : LOGO_LIGHT),
+  ]);
+  const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Image export is unavailable in this browser.");
 
   const scale = options.scale ?? 1;
-  const captionLines = options.caption
-    ? getCaptionLines(context, options.caption, chartWidth, scale)
-    : [];
-  const captionHeight = captionLines.length ? Math.ceil(getCaptionHeight(captionLines) * scale) : 0;
+  const layout = getPngLayout(context, size, logo, options, scale, "svg" in source ? scale : 1);
+  if ("svg" in source && !fitsCanvas(layout)) {
+    const lowerDpi = [...FIGURE_RESOLUTIONS].reverse().find((dpi) => {
+      if (dpi >= source.dpi) return false;
+      const lowerScale = dpi / FIGURE_SCREEN_DPI;
+      return fitsCanvas(getPngLayout(context, size, logo, options, lowerScale, lowerScale));
+    });
+    throw new PngFigureTooLargeError(lowerDpi);
+  }
+
+  const { chartWidth, chartHeight, logoWidth, logoHeight, padding, captionLines, captionHeight } =
+    layout;
   canvas.width = chartWidth;
-  canvas.height = chartHeight + captionHeight + logoHeight + padding * 2;
+  canvas.height = layout.height;
 
   // The footer carries the chart's own background, sampled from its corner, so
   // it continues the export instead of banding it white on a dark theme.
-  context.drawImage(chart, 0, 0, chartWidth, chartHeight);
+  if ("svg" in source) {
+    const markup = new XMLSerializer().serializeToString(source.svg);
+    const url = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml" }));
+    try {
+      context.drawImage(await loadImage(url), 0, 0, chartWidth, chartHeight);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } else {
+    context.drawImage(await source.image, 0, 0, chartWidth, chartHeight);
+  }
   const [r = 255, g = 255, b = 255, a = 255] = context.getImageData(0, 0, 1, 1).data;
   context.fillStyle = `rgba(${r},${g},${b},${a / 255})`;
   context.fillRect(0, chartHeight, canvas.width, canvas.height - chartHeight);

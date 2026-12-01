@@ -1,13 +1,23 @@
 import { downloadChartImage } from "./download-chart-image";
-import type { FigureCaption } from "./figure-caption";
+import type { FigureNotes } from "./figure-caption";
 
 // The dialog is server-rendered. The Plotly renderer stays behind the chart's client-only boundary.
 export const FIGURE_RESOLUTIONS = [150, 300, 600] as const;
+export const FIGURE_SCREEN_DPI = 96;
 export type FigureResolution = (typeof FIGURE_RESOLUTIONS)[number];
 export type FigureFormat = "png" | "svg";
-export type FigureExportOptions = ({ format: "png"; dpi: FigureResolution } | { format: "svg" }) & {
-  caption?: FigureCaption;
-};
+export type FigureExportOptions = ({ format: "png"; dpi: FigureResolution } | { format: "svg" }) &
+  FigureNotes;
+
+export class PngFigureTooLargeError extends Error {
+  constructor(readonly lowerDpi: FigureResolution | undefined) {
+    super(
+      lowerDpi
+        ? `This PNG is too large. Use ${lowerDpi} dpi or SVG.`
+        : "This PNG is too large. Use SVG.",
+    );
+  }
+}
 
 export interface ChartFigureSource {
   render: (options: FigureExportOptions) => Promise<Blob>;

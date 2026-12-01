@@ -146,7 +146,12 @@ describe("PlotlyChart", () => {
     it("exports the live graph through its registration until Plotly purges it", async () => {
       const unregister = vi.fn();
       const register = vi.fn<(source: ChartFigureSource) => () => void>(() => unregister);
-      const graph = Object.assign(document.createElement("div"), { on: vi.fn() });
+      const graph = Object.assign(document.createElement("div"), {
+        on: vi.fn(),
+        data: [{ type: "scatter", y: [1, 2] }],
+        layout: {},
+        _fullLayout: { width: 400, height: 300 },
+      });
       toImage.mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg"/>');
       mockPlotComponent.mockImplementation(({ onInitialized, onPurge }: PlotParams) => {
         React.useEffect(() => {
@@ -169,7 +174,14 @@ describe("PlotlyChart", () => {
       await expect(source?.render({ format: "svg" })).resolves.toMatchObject({
         type: "image/svg+xml",
       });
-      expect(toImage).toHaveBeenCalledWith(graph, expect.objectContaining({ format: "svg" }));
+      expect(toImage).toHaveBeenCalledWith(
+        {
+          data: graph.data,
+          layout: { width: 400, height: 300 },
+          config: { plotGlPixelRatio: 4 },
+        },
+        expect.objectContaining({ format: "svg" }),
+      );
       unmount();
       expect(unregister).toHaveBeenCalledOnce();
     });

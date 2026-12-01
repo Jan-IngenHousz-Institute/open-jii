@@ -3,6 +3,11 @@ export interface FigureCaption {
   url: string;
 }
 
+export interface FigureNotes {
+  caption?: FigureCaption;
+  truncationNotice?: string;
+}
+
 interface CaptionLine {
   text: string;
   fontSize: number;
@@ -15,13 +20,12 @@ export const CAPTION_FONT_FAMILY = "sans-serif";
 
 export function getCaptionLines(
   context: CanvasRenderingContext2D,
-  caption: FigureCaption,
+  { caption, truncationNotice }: FigureNotes,
   width: number,
   scale = 1,
 ): CaptionLine[] {
   context.font = `${CAPTION_FONT_SIZE * scale}px ${CAPTION_FONT_FAMILY}`;
   const maxWidth = Math.max(1, width - CAPTION_PADDING * 2 * scale);
-  const words = `${caption.name} ·`.trim().split(/\s+/);
   const lines: string[] = [];
   let line = "";
 
@@ -35,24 +39,37 @@ export function getCaptionLines(
     }
   }
 
-  for (const word of words) {
-    if (context.measureText(word).width <= maxWidth) {
-      append(word, " ");
-      continue;
-    }
+  function appendWords(text: string) {
+    for (const word of text.trim().split(/\s+/)) {
+      if (context.measureText(word).width <= maxWidth) {
+        append(word, " ");
+        continue;
+      }
 
-    if (line) lines.push(line);
-    line = "";
-    for (const character of word) {
-      append(character, "");
+      finishLine();
+      for (const character of word) {
+        append(character, "");
+      }
     }
   }
 
-  const origin = caption.url.match(/^[a-z][\w+.-]*:\/\/[^/]+\/?/i)?.[0] ?? "";
-  const path = caption.url.slice(origin.length);
-  const segments = [origin, ...(path.match(/[^/]*\/|[^/]+$/g) ?? [])].filter(Boolean);
-  segments.forEach((segment, index) => append(segment, index === 0 ? " " : ""));
-  if (line) lines.push(line);
+  function finishLine() {
+    if (line) lines.push(line);
+    line = "";
+  }
+
+  if (caption) {
+    appendWords(`${caption.name} ·`);
+    const origin = caption.url.match(/^[a-z][\w+.-]*:\/\/[^/]+\/?/i)?.[0] ?? "";
+    const path = caption.url.slice(origin.length);
+    const segments = [origin, ...(path.match(/[^/]*\/|[^/]+$/g) ?? [])].filter(Boolean);
+    segments.forEach((segment, index) => append(segment, index === 0 ? " " : ""));
+    finishLine();
+  }
+  if (truncationNotice) {
+    appendWords(truncationNotice);
+    finishLine();
+  }
 
   return lines.map((text) => ({
     text,

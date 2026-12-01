@@ -254,7 +254,10 @@
       "resolution": "Resolution",
       "dpi": "{{dpi}} dpi",
       "caption": "Include the chart name and link",
-      "webglNotice": "If the chart uses WebGL, those parts are embedded as a bitmap in the SVG.",
+      "webglNotice": "SVG embeds WebGL-drawn points as a bitmap at up to 4× screen resolution, about 384 dpi.",
+      "webglPngNotice": "WebGL-drawn points are capped at 4× screen resolution, about 384 dpi.",
+      "useLowerDpi": "This figure is too large for PNG at the selected resolution. Choose {{dpi}} dpi or SVG.",
+      "useSvg": "This figure is too large for PNG at any available resolution. Choose SVG.",
       "download": "Download",
       "downloading": "Preparing download…",
       "error": "Could not export the figure. Try downloading it again."

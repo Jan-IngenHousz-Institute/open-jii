@@ -10,7 +10,11 @@ import type {
   FigureFormat,
   FigureResolution,
 } from "@repo/ui/components/charts/figure-export";
-import { FIGURE_RESOLUTIONS, downloadChartFigure } from "@repo/ui/components/charts/figure-export";
+import {
+  FIGURE_RESOLUTIONS,
+  PngFigureTooLargeError,
+  downloadChartFigure,
+} from "@repo/ui/components/charts/figure-export";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import {
   Dialog,
@@ -51,7 +55,7 @@ export function ExportFigureDialog({
   const [dpi, setDpi] = useState<FigureResolution>(300);
   const [includeCaption, setIncludeCaption] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<PngFigureTooLargeError | "generic" | null>(null);
   const exporting = useRef(false);
 
   const handleDownload = async () => {
@@ -59,7 +63,7 @@ export function ExportFigureDialog({
 
     exporting.current = true;
     setIsExporting(true);
-    setFailed(false);
+    setFailure(null);
     try {
       const caption = includeCaption
         ? { name, url: new URL(chartPath, window.location.origin).href }
@@ -68,8 +72,8 @@ export function ExportFigureDialog({
         format === "png" ? { format, dpi, caption } : { format, caption };
       await downloadChartFigure(source, name, options);
       onClose();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(error instanceof PngFigureTooLargeError ? error : "generic");
     } finally {
       exporting.current = false;
       setIsExporting(false);
@@ -103,7 +107,10 @@ export function ExportFigureDialog({
               className="flex gap-6"
               value={format}
               disabled={isExporting}
-              onValueChange={(value) => setFormat(value === "svg" ? "svg" : "png")}
+              onValueChange={(value) => {
+                setFormat(value === "svg" ? "svg" : "png");
+                setFailure(null);
+              }}
             >
               <Label className="gap-2">
                 <RadioGroupItem value="png" /> PNG
@@ -114,7 +121,7 @@ export function ExportFigureDialog({
             </RadioGroup>
           </div>
 
-          {format === "png" ? (
+          {format === "png" && (
             <div className="space-y-2">
               <Label htmlFor={`${id}-resolution`}>{t("workspace.exportFigure.resolution")}</Label>
               <Select
@@ -122,7 +129,10 @@ export function ExportFigureDialog({
                 disabled={isExporting}
                 onValueChange={(value) => {
                   const resolution = FIGURE_RESOLUTIONS.find((item) => String(item) === value);
-                  if (resolution) setDpi(resolution);
+                  if (resolution) {
+                    setDpi(resolution);
+                    setFailure(null);
+                  }
                 }}
               >
                 <SelectTrigger id={`${id}-resolution`}>
@@ -137,23 +147,33 @@ export function ExportFigureDialog({
                 </SelectContent>
               </Select>
             </div>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              {t("workspace.exportFigure.webglNotice")}
-            </p>
           )}
+          <p className="text-muted-foreground text-sm">
+            {t(
+              format === "svg"
+                ? "workspace.exportFigure.webglNotice"
+                : "workspace.exportFigure.webglPngNotice",
+            )}
+          </p>
 
           <Label className="gap-2">
             <Checkbox
               checked={includeCaption}
               disabled={isExporting}
-              onCheckedChange={(checked) => setIncludeCaption(checked === true)}
+              onCheckedChange={(checked) => {
+                setIncludeCaption(checked === true);
+                setFailure(null);
+              }}
             />
             {t("workspace.exportFigure.caption")}
           </Label>
-          {failed && (
+          {failure && (
             <p role="alert" className="text-destructive text-sm">
-              {t("workspace.exportFigure.error")}
+              {failure === "generic"
+                ? t("workspace.exportFigure.error")
+                : failure.lowerDpi
+                  ? t("workspace.exportFigure.useLowerDpi", { dpi: failure.lowerDpi })
+                  : t("workspace.exportFigure.useSvg")}
             </p>
           )}
         </div>

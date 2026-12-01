@@ -250,7 +250,10 @@
       "resolution": "Resolutie",
       "dpi": "{{dpi}} dpi",
       "caption": "Grafieknaam en link toevoegen",
-      "webglNotice": "Als de grafiek WebGL gebruikt, komen die delen als rasterafbeelding in het SVG-bestand.",
+      "webglNotice": "SVG neemt punten die met WebGL zijn getekend op als rasterafbeelding met maximaal 4× de schermresolutie, ongeveer 384 dpi.",
+      "webglPngNotice": "Punten die met WebGL zijn getekend, hebben maximaal 4× de schermresolutie, ongeveer 384 dpi.",
+      "useLowerDpi": "Deze figuur is te groot voor PNG bij de gekozen resolutie. Kies {{dpi}} dpi of SVG.",
+      "useSvg": "Deze figuur is te groot voor PNG bij alle beschikbare resoluties. Kies SVG.",
       "download": "Downloaden",
       "downloading": "Download voorbereiden…",
       "error": "De figuur kon niet worden geëxporteerd. Probeer opnieuw te downloaden."

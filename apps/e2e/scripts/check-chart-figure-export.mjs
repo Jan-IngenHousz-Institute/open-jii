@@ -10,6 +10,7 @@ const requireUi = createRequire(new URL("../../../packages/ui/package.json", imp
 const modules = [
   "download-chart-image",
   "figure-caption",
+  "figure-export",
   "figure-fonts",
   "figure-legend",
   "figure-renderer",
@@ -18,7 +19,9 @@ const modules = [
 ];
 const logo = "openJII_logo_RGB_horizontal_green_yellow_trimmed.svg";
 const logoPath = new URL(`../../web/public/${logo}`, import.meta.url);
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
 try {
   const page = await browser.newPage();
   await page.route("http://figure.test/**", async (route) => {
@@ -46,6 +49,7 @@ try {
   });
   await page.goto("http://figure.test/");
   await page.addScriptTag({ path: requireUi.resolve("plotly.js/dist/plotly.min.js") });
+  console.log("Plotly " + (await page.evaluate(() => window.Plotly.version)));
 
   for (const position of ["top", "bottom", "right", "inside"]) {
     const result = await page.evaluate(async (position) => {
@@ -184,6 +188,202 @@ try {
   console.log(
     "Scrolled top, bottom, right and inside legends fit in PNG and SVG with resolved fonts.",
   );
+
+  const regression = await page.evaluate(async () => {
+    const { renderChartFigure } = await import("/charts/figure-renderer");
+    const { PngFigureTooLargeError } = await import("/charts/figure-export");
+    const chart = document.getElementById("chart");
+    const Plotly = window.Plotly;
+    const parseSvg = (markup) => new DOMParser().parseFromString(markup, "image/svg+xml");
+    const svgSize = (svg) => ["width", "height"].map((key) => Number(svg.getAttribute(key)));
+    const pngSize = (bytes) => [bytes.getUint32(16), bytes.getUint32(20)];
+    async function pngInfo(blob) {
+      const buffer = await blob.arrayBuffer();
+      const bytes = new DataView(buffer);
+      for (let offset = 8; offset < buffer.byteLength; offset += bytes.getUint32(offset) + 12) {
+        const type = String.fromCharCode(...new Uint8Array(buffer, offset + 4, 4));
+        if (type === "pHYs") {
+          return {
+            size: pngSize(bytes),
+            density: [bytes.getUint32(offset + 8), bytes.getUint32(offset + 12)],
+            unit: bytes.getUint8(offset + 16),
+          };
+        }
+      }
+      throw new Error("Missing PNG density");
+    }
+
+    function glBitmapSize(svg) {
+      const dataUrl = [...svg.querySelectorAll("image")]
+        .map((image) => image.getAttributeNS("http://www.w3.org/1999/xlink", "href"))
+        .find((href) => href?.startsWith("data:image/png;base64,"));
+      if (!dataUrl) throw new Error("Missing embedded WebGL bitmap");
+      const bytes = Uint8Array.from(atob(dataUrl.split(",")[1].slice(0, 32)), (char) =>
+        char.charCodeAt(0),
+      );
+      return pngSize(new DataView(bytes.buffer));
+    }
+
+    const pngSources = [];
+    const createObjectURL = URL.createObjectURL;
+    URL.createObjectURL = function (blob) {
+      if (blob.type === "image/svg+xml") pngSources.push(blob);
+      return createObjectURL.call(this, blob);
+    };
+
+    const positions = Array.from({ length: 5_001 }, (_, index) => index / 5_000);
+    const glTrace = { type: "scattergl", mode: "markers", x: positions, y: positions };
+    const points = { type: "scatter", mode: "markers", x: [1, 2], y: [3, 4] };
+    const gl = [];
+    for (const scrolling of [false, true]) {
+      const traces = scrolling
+        ? [glTrace, ...Array.from({ length: 12 }, (_, i) => ({ ...points, name: "Group " + i }))]
+        : [glTrace];
+      await Plotly.newPlot(
+        chart,
+        traces,
+        {
+          width: 640,
+          height: 400,
+          showlegend: true,
+          legend: { x: 0.9, y: 0.9, xanchor: "right", yanchor: "top", maxheight: 64 },
+          margin: { t: 60, b: 60, l: 50, r: 120, autoexpand: false },
+        },
+        { plotGlPixelRatio: 1 },
+      );
+      const pngs = [];
+      for (const dpi of [150, 300, 600]) {
+        pngSources.length = 0;
+        const png = await renderChartFigure(chart, { format: "png", dpi });
+        if (pngSources.length !== 1) throw new Error("Expected one SVG rasterization per PNG");
+        const svg = parseSvg(await pngSources[0].text()).documentElement;
+        pngs.push({
+          ...(await pngInfo(png)),
+          sourceSize: svgSize(svg),
+          bitmapSize: glBitmapSize(svg),
+        });
+      }
+      const svg = parseSvg(
+        await (await renderChartFigure(chart, { format: "svg" })).text(),
+      ).documentElement;
+      gl.push({
+        liveRatio: chart._context.plotGlPixelRatio,
+        pngs,
+        svg: { size: svgSize(svg), bitmapSize: glBitmapSize(svg) },
+      });
+      Plotly.purge(chart);
+    }
+
+    await Plotly.newPlot(
+      chart,
+      Array.from({ length: 560 }, (_, i) => ({
+        ...points,
+        name: "Group " + (i + 1),
+      })),
+      {
+        width: 420,
+        height: 260,
+        showlegend: true,
+        legend: { x: 0.9, y: 0.9, xanchor: "right", maxheight: 64 },
+      },
+    );
+    const legendOptions = { caption: { name: "Long legend", url: "http://figure.test/chart" } };
+    const tall = await pngInfo(
+      await renderChartFigure(chart, { format: "png", dpi: 300, ...legendOptions }),
+    );
+    async function rejectPng(dpi, options = {}) {
+      pngSources.length = 0;
+      try {
+        await renderChartFigure(chart, { format: "png", dpi, ...options });
+      } catch (error) {
+        if (!(error instanceof PngFigureTooLargeError)) throw error;
+        return {
+          message: error.message,
+          lowerDpi: error.lowerDpi,
+          rasterizations: pngSources.length,
+        };
+      }
+      throw new Error("Oversized PNG unexpectedly rendered");
+    }
+    const tallRejection = await rejectPng(600, legendOptions);
+    Plotly.purge(chart);
+
+    await Plotly.newPlot(chart, [points], { width: 11_100, height: 260 });
+    const wideRejection = await rejectPng(600);
+    Plotly.purge(chart);
+
+    // At 600 dpi the chart and logo fit. The caption puts it over the area cap.
+    await Plotly.newPlot(chart, [points], { width: 1_300, height: 1_200 });
+    const areaRejection = await rejectPng(600, legendOptions);
+    Plotly.purge(chart);
+
+    await Plotly.newPlot(chart, [points], { width: 1_500, height: 900 });
+    const notice = "Showing 2 of 12,000 rows";
+    const notes = { truncationNotice: notice };
+    const svg = parseSvg(
+      await (await renderChartFigure(chart, { format: "svg", ...notes })).text(),
+    ).documentElement;
+    const caption = [...svg.querySelectorAll(":scope > text > tspan")].map(
+      (row) => row.textContent,
+    );
+    const drawnText = [];
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      drawnText.push(text);
+      return fillText.call(this, text, ...args);
+    };
+    const large = await pngInfo(
+      await renderChartFigure(chart, { format: "png", dpi: 600, ...notes }),
+    );
+    Plotly.purge(chart);
+    return {
+      gl,
+      tall,
+      tallRejection,
+      wideRejection,
+      areaRejection,
+      large,
+      truncatedSvg: { size: svgSize(svg), caption },
+      drawnText,
+    };
+  });
+
+  for (const [index, figure] of regression.gl.entries()) {
+    assert.equal(figure.svg.size[1] > 400, index === 1);
+    assert.equal(figure.liveRatio, 1);
+    assert.deepEqual(figure.svg.bitmapSize, [2560, 1600]);
+    for (const [i, png] of figure.pngs.entries()) {
+      const dpi = [150, 300, 600][i];
+      const scale = dpi / 96;
+      const glScale = Math.min(4, scale);
+      assert.deepEqual(png.bitmapSize, [640 * glScale, 400 * glScale].map(Math.floor));
+      assert.deepEqual(png.density, Array(2).fill(Math.round(dpi / 0.0254)));
+      assert.equal(png.unit, 1);
+      assert.deepEqual(png.sourceSize, figure.svg.size);
+      assert.equal(png.size[0], Math.floor(png.sourceSize[0] * scale));
+      assert.ok(png.size[1] > Math.floor(png.sourceSize[1] * scale));
+    }
+  }
+  assert.deepEqual(regression.tall.density, [11811, 11811]);
+  assert.equal(regression.tall.size[0], 1312);
+  assert.ok(regression.tall.size[1] > 30_000);
+  for (const [rejection, lowerDpi] of [
+    [regression.tallRejection, 300],
+    [regression.wideRejection, 300],
+    [regression.areaRejection, 300],
+  ]) {
+    assert.equal(rejection.lowerDpi, lowerDpi);
+    assert.ok(rejection.message.includes("Use " + lowerDpi + " dpi or SVG"));
+    assert.equal(rejection.rasterizations, 0);
+  }
+  assert.equal(regression.large.size[0], 9375);
+  assert.deepEqual(regression.large.density, [23622, 23622]);
+  assert.deepEqual(regression.truncatedSvg, {
+    size: [1500, 932],
+    caption: ["Showing 2 of 12,000 rows"],
+  });
+  assert.deepEqual(regression.drawnText, ["Showing 2 of 12,000 rows"]);
+  console.log(JSON.stringify(regression, null, 2));
 } finally {
   await browser.close();
 }

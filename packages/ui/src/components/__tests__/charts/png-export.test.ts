@@ -225,6 +225,12 @@ describe("branded PNG export", () => {
 });
 
 describe("chart figures", () => {
+  const graph = Object.assign(document.createElement("div"), {
+    data: [{ y: [1, 2] }],
+    layout: {},
+    _fullLayout: { width: 640, height: 400 },
+    _context: { plotGlPixelRatio: 1 },
+  }) as unknown as PlotlyHTMLElement;
   const png = Uint8Array.from(
     atob(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aez8AAAAASUVORK5CYII=",
@@ -235,6 +241,10 @@ describe("chart figures", () => {
     name: "Yield <A> & <B>",
     url: "https://openjii.org/charts/1",
   };
+
+  beforeEach(() => {
+    toImage.mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"/>');
+  });
 
   function encodePng(bytes: BlobPart = png) {
     vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((callback) => {
@@ -263,12 +273,15 @@ describe("chart figures", () => {
     async (dpi, expectedCrc) => {
       encodePng();
       const blob = await renderChartFigure(graph, { format: "png", dpi, caption });
-      expect(toImage).toHaveBeenCalledWith(graph, {
-        format: "png",
-        width: null,
-        height: null,
-        scale: dpi / 96,
-      });
+      expect(toImage).toHaveBeenCalledExactlyOnceWith(
+        {
+          data: graph.data,
+          layout: { width: 640, height: 400 },
+          config: { plotGlPixelRatio: Math.min(4, dpi / 96) },
+        },
+        { format: "svg", width: null, height: null, imageDataOnly: true },
+      );
+      expect(canvas.width).toBe(Math.floor((640 * dpi) / 96));
       expect(fillText).toHaveBeenCalledWith(
         `${caption.name} · ${caption.url}`,
         expect.any(Number),
@@ -375,12 +388,10 @@ describe("chart figures", () => {
     const decoder = new TextDecoder();
     expect(decoder.decode(await readBlob(nativeSvg))).toBe(markup);
     const withCaption = await renderChartFigure(graph, { format: "svg", caption });
-    expect(toImage).toHaveBeenLastCalledWith(graph, {
-      format: "svg",
-      width: null,
-      height: null,
-      imageDataOnly: true,
-    });
+    expect(toImage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ config: { plotGlPixelRatio: 4 } }),
+      { format: "svg", width: null, height: null, imageDataOnly: true },
+    );
     const svg = new DOMParser().parseFromString(
       decoder.decode(await readBlob(withCaption)),
       "image/svg+xml",
@@ -497,6 +508,8 @@ describe("chart figures", () => {
 
 function graphWithLegend(height = 120): PlotlyHTMLElement {
   return Object.assign(document.createElement("div"), {
+    data: [{ y: [1, 2] }],
+    layout: { width: 240, height: 260 },
     _fullLayout: {
       _size: { l: 30, t: 80, w: 150, h: 100 },
       showlegend: true,
