@@ -2,6 +2,14 @@ packages:
   - "apps/*"
   - "packages/*"
   - "tooling/*"
+  # Lambda bundles, so their dependencies come from the catalog. Each zip is built with
+  # `pnpm run bundle` in its directory and committed for tofu.
+  - "infrastructure/modules/grafana/cost-publisher/lambda"
+  - "infrastructure/modules/grafana/metrics-publisher/lambda"
+  - "infrastructure/modules/monitoring/ingest-healthcheck/lambda"
+  - "infrastructure/modules/monitoring/metrics-forwarder/lambda"
+  - "infrastructure/modules/monitoring/status-publisher/lambda"
+  - "infrastructure/modules/monitoring/status-slack/lambda"
 
 engineStrict: true
 
@@ -97,12 +105,16 @@ catalogs:
   aws-sdk:
     "@aws-sdk/client-cognito-identity": 3.1048.0
     "@aws-sdk/client-cloudwatch": 3.1048.0
+    "@aws-sdk/client-cost-explorer": 3.1048.0
     "@aws-sdk/client-iot": 3.1048.0
+    "@aws-sdk/client-iot-data-plane": 3.1048.0
     "@aws-sdk/client-kinesis": 3.1048.0
     "@aws-sdk/client-location": 3.1048.0
     "@aws-sdk/client-lambda": 3.1048.0
     "@aws-sdk/client-rds": 3.1048.0
     "@aws-sdk/client-s3": 3.1048.0
     "@aws-sdk/client-secrets-manager": 3.1048.0
+    "@aws-sdk/client-sns": 3.1048.0
     "@aws-sdk/client-ssm": 3.1048.0
+    "@aws-sdk/rds-signer": 3.1048.0
     "@aws-sdk/s3-request-presigner": 3.1048.0

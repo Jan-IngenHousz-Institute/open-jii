@@ -170,11 +170,11 @@ jobs:
         run: pnpm format:check
 
   # These lambda zips are committed so terraform can plan from a fresh checkout,
-  # which puts them outside the pnpm workspace and outside every other job: their
-  # build runs only on whoever last touched them. This job is that build. It also
-  # catches the silent half of the problem, a committed bundle still carrying the
-  # previous catalog or the previous @repo/monitoring, where the lambda keeps
-  # running and simply applies the old rules.
+  # so their build runs only on whoever last touched them. This job is that build.
+  # It also catches the silent half of the problem, a committed bundle still
+  # carrying the previous catalog, the previous @repo/monitoring or dependencies
+  # from before a catalog bump, where the lambda keeps running and simply applies
+  # the old rules.
   lambda_bundle_check:
     name: Monitoring Lambda Bundle Build
     runs-on: ubuntu-latest
@@ -197,9 +197,8 @@ jobs:
         shell: bash
         run: pnpm turbo run build --filter=@repo/monitoring
 
-      # Each bundle's own build script: npm ci against its lockfile, copy the
-      # catalog and the compiled package in, zip. A package.json edited without
-      # its lockfile fails here, which nothing else in CI would notice.
+      # Each bundle's own script: copy the catalog and the compiled package in, deploy
+      # its production dependencies from the workspace lockfile, zip.
       - name: Rebuild every bundle from source
         shell: bash
         run: |
@@ -207,7 +206,7 @@ jobs:
 
           for dir in $BUNDLE_DIRS; do
             cp "$dir/function.zip" "$RUNNER_TEMP/$(basename "$(dirname "$dir")").committed.zip"
-            ( cd "$dir" && npm run build )
+            ( cd "$dir" && pnpm run bundle )
           done
 
       # A bundle whose handler cannot be loaded is a module error on first invoke, which
@@ -222,6 +221,7 @@ jobs:
             loaded=$(mktemp -d)
             unzip -q "$dir/function.zip" -d "$loaded"
             ( cd "$loaded" && node --input-type=module -e 'const { handler } = await import("./index.js"); if (typeof handler !== "function") { throw new Error("no handler export"); }' )
+            rm -rf "$loaded"
             echo "$dir loads"
           done
 
@@ -248,6 +248,20 @@ jobs:
               status=1
             fi
 
+            # A catalog bump can keep every file name, so compare each dependency's version.
+            versions() {
+              (cd "$1" && find node_modules -name package.json | sort | node -e '
+                const fs = require("fs");
+                for (const file of fs.readFileSync(0, "utf8").split("\n").filter(Boolean)) {
+                  const { name, version } = JSON.parse(fs.readFileSync(file, "utf8"));
+                  if (name) console.log(`${file} ${name}@${version}`);
+                }')
+            }
+            if ! diff -q <(versions "$committed") <(versions "$rebuilt") > /dev/null; then
+              echo "::error file=$dir/function.zip::committed bundle carries different dependency versions than a fresh build"
+              status=1
+            fi
+
             # Globbed from inside $rebuilt, because a bare lib/*.js expands against the
             # working directory, stays literal when it matches nothing, and silently
             # skips every compiled file it was meant to compare.
@@ -258,10 +272,11 @@ jobs:
                 status=1
               fi
             done
+            rm -rf "$committed" "$rebuilt"
           done
 
           if [ "$status" -ne 0 ]; then
-            echo "Rebuild with: pnpm turbo run build --filter=@repo/monitoring, then npm run build in each lambda dir"
+            echo "Rebuild with: pnpm turbo run build --filter=@repo/monitoring, then pnpm run bundle in each lambda dir"
             exit 1
           fi
 
