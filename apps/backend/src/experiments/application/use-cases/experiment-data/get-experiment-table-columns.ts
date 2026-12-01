@@ -63,8 +63,7 @@ export class GetExperimentTableColumnsUseCase {
       if (columnsResult.isFailure()) {
         return columnsResult;
       }
-      const { columns, schemaRevisions } = columnsResult.value;
-      return success({ columns, schemaRevisions });
+      return success({ columns: columnsResult.value });
     });
   }
 }

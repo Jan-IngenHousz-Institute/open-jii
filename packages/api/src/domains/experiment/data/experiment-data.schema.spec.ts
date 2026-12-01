@@ -18,7 +18,6 @@ import {
   zExperimentDistinctValuesQuery,
   zExperimentDistinctValuesResponse,
   zExperimentGroupByItem,
-  zExperimentTableColumnsResponse,
   zExperimentTimeBucketUnit,
 } from "./experiment-data.schema";
 
@@ -376,14 +375,6 @@ describe("data queries & tables", () => {
     ];
     expect(zExperimentDataTableList.parse(list)).toEqual(list);
     expect(zExperimentDataResponse.parse(list)).toEqual(list);
-  });
-
-  it("zExperimentTableColumnsResponse takes the tables' schema revisions or none", () => {
-    const columns = [{ name: "id", type_name: "LONG", type_text: "BIGINT" }];
-    const fromStore = { columns, schemaRevisions: { raw_data: "r2", "mac-1": null } };
-
-    expect(zExperimentTableColumnsResponse.parse(fromStore)).toEqual(fromStore);
-    expect(zExperimentTableColumnsResponse.parse({ columns })).toEqual({ columns });
   });
 });
 

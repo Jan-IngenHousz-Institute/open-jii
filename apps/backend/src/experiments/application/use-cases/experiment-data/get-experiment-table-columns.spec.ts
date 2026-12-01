@@ -50,7 +50,7 @@ describe("GetExperimentTableColumnsUseCase", () => {
 
     const repoSpy = vi
       .spyOn(experimentDataRepository, "getTableColumns")
-      .mockResolvedValue(success({ columns }));
+      .mockResolvedValue(success(columns));
 
     const result = await useCase.execute(
       experiment.id,
@@ -61,41 +61,11 @@ describe("GetExperimentTableColumnsUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toEqual({ columns });
-    expect(result.value.schemaRevisions).toBeUndefined();
     expect(repoSpy).toHaveBeenCalledWith({
       experimentId: experiment.id,
       tableName: "raw_data",
       source: "warehouse",
     });
-  });
-
-  it("answers with the schema revisions the columns were built from, reading no listing of its own", async () => {
-    const { experiment } = await testApp.createExperiment({
-      name: "Test Experiment",
-      userId: testUserId,
-    });
-    const listing = vi.spyOn(experimentDataRepository, "tablesMetadata");
-    vi.spyOn(experimentDataRepository, "getTableColumns").mockResolvedValue(
-      success({ columns, schemaRevisions: { raw_data: "r1", "mac-1": "r2" } }),
-    );
-    const join = {
-      tableName: "mac-1",
-      matchColumn: "device_id",
-      primaryTimeColumn: "timestamp",
-      secondaryTimeColumn: "timestamp",
-      toleranceMinutes: 5,
-    };
-
-    const result = await useCase.execute(
-      experiment.id,
-      testUserId,
-      { tableName: "raw_data", join },
-      "store",
-    );
-
-    assertSuccess(result);
-    expect(result.value).toEqual({ columns, schemaRevisions: { raw_data: "r1", "mac-1": "r2" } });
-    expect(listing).not.toHaveBeenCalled();
   });
 
   it("should return not found error when experiment does not exist", async () => {

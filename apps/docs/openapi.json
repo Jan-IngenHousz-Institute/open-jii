@@ -3908,23 +3908,6 @@
                         ]
                       },
                       "description": "The columns a read of the table returns, in order"
-                    },
-                    "schemaRevisions": {
-                      "type": "object",
-                      "propertyNames": {
-                        "type": "string"
-                      },
-                      "additionalProperties": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "description": "By table name, the schema revision of the read's table and the table it joins that the columns were built from. Only columns the serving store built carry them"
                     }
                   },
                   "required": [

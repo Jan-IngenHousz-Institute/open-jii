@@ -128,7 +128,7 @@ describe("ExperimentDataRepository", () => {
         }),
       );
       expect(build.mock.calls[0]?.[0].exceptColumns).toContain("client_id");
-      expect(result.value.columns[0]).not.toHaveProperty("renamedFrom");
+      expect(result.value[0]).not.toHaveProperty("renamedFrom");
     },
   );
 
@@ -2347,7 +2347,7 @@ describe("ExperimentDataRepository", () => {
 
       assertSuccess(first);
       assertSuccess(second);
-      expect(second.value.columns).toEqual(columns);
+      expect(second.value).toEqual(columns);
       expect(executeSpy).toHaveBeenCalledTimes(1);
       expect(databricksPort.buildExperimentQuery).toHaveBeenCalledWith(
         expect.objectContaining({ tableName: "raw_data", limit: 1 }),
@@ -2388,7 +2388,7 @@ describe("ExperimentDataRepository", () => {
       assertFailure(first);
       expect(first.error).toBe(error);
       assertSuccess(second);
-      expect(second.value.columns).toEqual(columns);
+      expect(second.value).toEqual(columns);
       expect(executeSpy).toHaveBeenCalledTimes(2);
     });
 
@@ -2430,7 +2430,7 @@ describe("ExperimentDataRepository", () => {
       });
 
       assertSuccess(result);
-      expect(result.value.columns[1]).toEqual({
+      expect(result.value[1]).toEqual({
         name: "device_output",
         type_name: "STRING",
         type_text: "STRING",
@@ -2768,7 +2768,7 @@ describe("ExperimentDataRepository", () => {
         join,
       });
       assertSuccess(result);
-      expect(result.value.columns.find((c) => c.name === "second__station")?.sourceTable).toEqual({
+      expect(result.value.find((c) => c.name === "second__station")?.sourceTable).toEqual({
         tableName: "weather",
         columnName: "station",
       });
@@ -3001,7 +3001,7 @@ describe("ExperimentDataRepository", () => {
       expect(execute.mock.calls.map(([query]) => query.sql).join("\n")).toContain(
         "AS `payload_annotations_output`",
       );
-      expect(result.value.columns).toContainEqual(
+      expect(result.value).toContainEqual(
         expect.objectContaining({
           name: "payload_annotations_output",
           renamedFrom: { name: "payload_annotations", source: "macro_output" },
@@ -3658,33 +3658,9 @@ describe("ExperimentDataRepository", () => {
 
       assertSuccess(joined);
       assertSuccess(alone);
-      expect(joined.value.columns.map(({ name }) => name)).toContain("device_id");
-      expect(alone.value.columns.map(({ name }) => name)).toEqual(["id", "timestamp", "device_id"]);
-      expect(joined.value.schemaRevisions).toBeUndefined();
-      expect(alone.value.schemaRevisions).toBeUndefined();
+      expect(joined.value.map(({ name }) => name)).toContain("device_id");
+      expect(alone.value.map(({ name }) => name)).toEqual(["id", "timestamp", "device_id"]);
       expect(store).not.toHaveBeenCalled();
-    });
-
-    it("lists joined columns the store built with the revision of each table they were built from", async () => {
-      vi.spyOn(servingStore, "getExperimentTableMetadata").mockResolvedValue(
-        success([
-          largeTable,
-          { ...largeTable, identifier: "macro_1", tableType: "macro", schemaRevision: "r2" },
-        ]),
-      );
-      vi.spyOn(servingStore, "executeQuery").mockResolvedValue(
-        success({ columns: joinableColumns, rows: [], totalRows: 0, truncated: false }),
-      );
-
-      const result = await repository.getTableColumns({
-        experimentId: faker.string.uuid(),
-        tableName: "raw_data",
-        join: macroJoin,
-        source: "store",
-      });
-
-      assertSuccess(result);
-      expect(result.value.schemaRevisions).toEqual({ raw_data: "r1", macro_1: "r2" });
     });
 
     it("takes a join to the warehouse when the store does not hold its second table", async () => {
@@ -4518,7 +4494,7 @@ describe("ExperimentDataRepository", () => {
       });
 
       assertSuccess(result);
-      expect(result.value.columns.map(({ name }) => name)).toEqual(["id", "annotations"]);
+      expect(result.value.map(({ name }) => name)).toEqual(["id", "annotations"]);
     });
   });
 });

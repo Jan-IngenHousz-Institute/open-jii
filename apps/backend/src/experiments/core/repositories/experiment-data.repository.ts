@@ -46,7 +46,6 @@ import type {
   ExperimentTableType,
   FlaggedRows,
   SchemaDataDto,
-  TableColumnsDto,
   TableDataDto,
   VariantColumn,
 } from "../models/experiment-data.model";
@@ -504,26 +503,23 @@ export class ExperimentDataRepository {
   }
 
   /**
-   * The columns a read of the table returns, with the schema revisions of the shapes they were
-   * built from. Columns only arrive or leave with a new schema revision, so the answer is cached
-   * per revision and rows landing in the table do not re-run the statement.
+   * The columns a read of the table returns. Columns only arrive or leave with a new schema
+   * revision, so the answer is cached per revision and rows landing in the table do not re-run
+   * the statement.
    */
   async getTableColumns(params: {
     experimentId: string;
     tableName: string;
     join?: ExperimentDataJoin;
     source: ExperimentDataSource;
-  }): Promise<Result<TableColumnsDto>> {
+  }): Promise<Result<SchemaDataDto["columns"]>> {
     const { experimentId, tableName, join, source } = params;
     if (join) {
       const shape = await this.listedShape(experimentId, tableName, source, join);
       if (shape.isFailure()) return shape;
       const joined = await this.joinedShape(experimentId, tableName, shape.value, join);
       if (joined.isFailure()) return joined;
-      return success({
-        columns: joined.value.columns,
-        schemaRevisions: joined.value.schemaRevisions,
-      });
+      return success(joined.value.columns);
     }
 
     const shapeResult = await this.listedShape(experimentId, tableName, source);
@@ -547,11 +543,7 @@ export class ExperimentDataRepository {
         }
         return this.describeColumns(dataResult.value.columns, shape);
       });
-      const isStoreShape = shape.source === "store";
-      return {
-        columns: columns ?? [],
-        schemaRevisions: isStoreShape ? { [tableName]: shape.metadata.schemaRevision } : undefined,
-      };
+      return columns ?? [];
     });
   }
 
@@ -692,8 +684,7 @@ export class ExperimentDataRepository {
       return columnsResult;
     }
 
-    const referenceOf = (name: string) =>
-      this.contributorReference(name, columnsResult.value.columns);
+    const referenceOf = (name: string) => this.contributorReference(name, columnsResult.value);
 
     const contributorOrder = aggregation?.functions?.find(
       (item) => item.orderColumn !== undefined && referenceOf(item.orderColumn) !== undefined,
@@ -966,7 +957,7 @@ export class ExperimentDataRepository {
     tableName: string,
     shape: TableShape,
     join: ExperimentDataJoin,
-  ): Promise<Result<TableShape & TableColumnsDto>> {
+  ): Promise<Result<TableShape & { columns: SchemaDataDto["columns"] }>> {
     if (join.tableName === tableName)
       return failure(AppError.badRequest("Choose a different second table"));
     // Both tables read from one source; a table the store lacks takes the join to the warehouse.
@@ -989,8 +980,8 @@ export class ExperimentDataRepository {
       source: shape.source,
     });
     if (secondaryColumns.isFailure()) return secondaryColumns;
-    const left = primaryColumns.value.columns;
-    const right = secondaryColumns.value.columns;
+    const left = primaryColumns.value;
+    const right = secondaryColumns.value;
     const matchLeft = left.find((c) => c.name === join.matchColumn);
     const matchRight = right.find((c) => c.name === join.matchColumn);
     if (
@@ -1018,13 +1009,9 @@ export class ExperimentDataRepository {
     }
     const resolved = joinedColumns(left, right, join.tableName);
     const { metadata, variants, exceptColumns, reservedColumns } = secondary.value;
-    const primaryRevisions = primaryColumns.value.schemaRevisions;
-    const secondaryRevisions = secondaryColumns.value.schemaRevisions;
-    const isStoreBuilt = primaryRevisions !== undefined && secondaryRevisions !== undefined;
     return success({
       ...shape,
       columns: [...left, ...resolved],
-      schemaRevisions: isStoreBuilt ? { ...primaryRevisions, ...secondaryRevisions } : undefined,
       join: {
         ...join,
         primaryTimeType: primaryTime.type_text,
@@ -1180,14 +1167,14 @@ export class ExperimentDataRepository {
     let effectiveAggregation = aggregation;
     if (aggregation?.functions?.some((item) => takesWindow(item.function))) {
       const columnsResult = shape.columns
-        ? success({ columns: shape.columns })
+        ? success(shape.columns)
         : await this.getTableColumns({
             experimentId,
             tableName: metadata.identifier,
             source: shape.source,
           });
       if (columnsResult.isFailure()) return columnsResult;
-      const tableColumns = columnsResult.value.columns;
+      const tableColumns = columnsResult.value;
       effectiveAggregation = {
         ...aggregation,
         functions: aggregation.functions.map((item) => ({
