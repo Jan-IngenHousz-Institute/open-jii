@@ -10,7 +10,7 @@ import type { CatalogMetric } from "./types.js";
 // These tests read the real catalog, not fixtures. Their job is to make the hand checks
 // that would otherwise happen at review time fail loudly at test time instead.
 
-const repoRoot = resolve(import.meta.dirname, "../../..");
+const repoRoot = resolve(__dirname, "../../..");
 const catalogSource = readFileSync(join(repoRoot, "docs/monitoring/metrics-catalog.yaml"), "utf8");
 const runbookFiles = readdirSync(join(repoRoot, "docs/runbooks")).filter((name) =>
   name.endsWith(".md"),

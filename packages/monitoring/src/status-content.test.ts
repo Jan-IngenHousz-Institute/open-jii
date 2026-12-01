@@ -682,7 +682,7 @@ describe("toStatusContent dropped entries", () => {
 });
 
 describe("the content models and the publisher", () => {
-  const repoRoot = resolve(import.meta.dirname, "../../..");
+  const repoRoot = resolve(__dirname, "../../..");
   const validationsSchema = z.optional(
     z.array(
       z.object({

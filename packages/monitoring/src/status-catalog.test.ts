@@ -10,7 +10,7 @@ import type { CatalogMetric } from "./types.js";
 // Reads the real catalog, so a renamed metric or dimension fails here rather than reading
 // no data for the status page forever.
 
-const repoRoot = resolve(import.meta.dirname, "../../..");
+const repoRoot = resolve(__dirname, "../../..");
 const catalog = parseCatalog(
   readFileSync(join(repoRoot, "docs/monitoring/metrics-catalog.yaml"), "utf8"),
 ).filter((metric) => metric.active);
