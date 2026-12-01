@@ -4236,18 +4236,19 @@ describe("StoreTables against the migrations", () => {
     ["measurements", MEASUREMENTS_TABLE],
     ["macro_results", MACRO_RESULTS_TABLE],
   ])(
-    "%s gets its index on the processed time built for the rows it already holds",
+    "%s gets its index on the processed time, which the release leaves unbuilt for older parts",
     (name, table) => {
       const statements = storeMigrationStatements();
       const added = `ALTER TABLE ${name} ADD INDEX IF NOT EXISTS processed_times processed_timestamp TYPE minmax GRANULARITY 1`;
-      const built = `ALTER TABLE ${name} MATERIALIZE INDEX processed_times SETTINGS mutations_sync = 2`;
 
       expect(table.columns.map(({ expression }) => expression)).toContain("processed_timestamp");
       expect(table.key).not.toContain("processed_timestamp");
-      expect(statements.findIndex((statement) => statement.endsWith(added))).toBeGreaterThan(-1);
-      expect(statements.findIndex((statement) => statement.endsWith(built))).toBeGreaterThan(
-        statements.findIndex((statement) => statement.endsWith(added)),
+      expect(statements.some((statement) => statement.endsWith(added))).toBe(true);
+      // Building it waits behind any running mutation, such as a reload's delete.
+      const isBuilt = statements.some((statement) =>
+        statement.includes("MATERIALIZE INDEX processed_times"),
       );
+      expect(isBuilt).toBe(false);
     },
   );
 

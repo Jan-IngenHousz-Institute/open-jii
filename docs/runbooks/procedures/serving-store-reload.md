@@ -147,6 +147,26 @@ before it carried them, and only a reload of `measurements` fills them from silv
 `device_events` starts empty, and only a reload brings it the events from before its sink's start
 version. The next section covers both.
 
+## After a migration adds a skip index
+
+A skip index, such as 0013's `processed_times`, covers only the parts written or merged after its
+migration, and skips nothing in older parts until it is built for them. That build waits behind a
+running mutation, such as a reload's delete, so the release leaves it to you. After the deploy, as
+the admin:
+
+```sql
+ALTER TABLE store.measurements MATERIALIZE INDEX processed_times;
+ALTER TABLE store.macro_results MATERIALIZE INDEX processed_times;
+```
+
+Each returns at once and runs after the table's earlier mutations. It is done when both rows read
+`is_done` 1:
+
+```sql
+SELECT table, is_done, latest_fail_reason FROM system.mutations
+WHERE database = 'store' AND command LIKE '%MATERIALIZE INDEX processed_times%';
+```
+
 ## Before device pages read the store
 
 Device pages need two reloads before they read the store: `measurements`, for the firmware and
