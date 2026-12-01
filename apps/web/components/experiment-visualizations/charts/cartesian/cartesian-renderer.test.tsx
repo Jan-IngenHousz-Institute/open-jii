@@ -453,6 +453,31 @@ describe("CartesianRenderer", () => {
       expect(reads.calls.every((call) => readOf(call).aggregation !== undefined)).toBe(true);
     });
 
+    it("says the buckets it draws were cut short", async () => {
+      mountTable(80_000);
+      const isBucketRead = (call: SpyCall) =>
+        JSON.stringify(readOf(call).aggregation ?? {}).includes("widthBucket");
+      server.mount(contract.experiments.queryExperimentData, {
+        body: (call: SpyCall) =>
+          answer(call).map((table) =>
+            isBucketRead(call) && table.data
+              ? { ...table, data: { ...table.data, totalRows: 3, truncated: true } }
+              : table,
+          ),
+      });
+
+      render(
+        <CartesianRenderer
+          visualization={buildViz()}
+          experimentId="exp-1"
+          defaultTraceType="line"
+        />,
+      );
+
+      expect(await screen.findByText("charts.truncated")).toBeInTheDocument();
+      expect(renderedProps().data[0]?.x).toHaveLength(4);
+    });
+
     it("reads a small table's rows whole", async () => {
       const reads = mountTable(500);
 

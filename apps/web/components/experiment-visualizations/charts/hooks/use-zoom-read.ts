@@ -2,7 +2,7 @@
 
 import { shouldRetryQuery } from "@/util/query-retry";
 import { relativeFilterQueryOptions } from "@/util/relative-filter-query-options";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { orpc } from "~/lib/orpc";
 
@@ -19,6 +19,8 @@ import { axisPosition } from "../cartesian/series-reduction";
 import type { AxisRange } from "../cartesian/series-reduction";
 import { BUCKETED_ROWS, WINDOW_BUCKETS } from "../cartesian/zoom-read-plan";
 import type { AxisScale } from "../cartesian/zoom-read-plan";
+import { truncationOf } from "./use-chart-data";
+import type { ChartTruncation } from "./use-chart-data";
 
 const STALE_TIME = 2 * 60 * 1000;
 
@@ -50,6 +52,8 @@ export interface ZoomRead {
   /** How many table rows the drawing stands for. */
   total: number | undefined;
   isBucketed: boolean;
+  /** How much of its read the drawing holds when the backend stopped the read short. */
+  truncation: ChartTruncation | undefined;
   error: unknown;
 }
 
@@ -103,11 +107,23 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   // One query for every series, so a new window keeps the last drawing; more series than one
   // read's aggregates can hold are sent in runs over the same buckets and merged.
   const chunks = seriesChunks(yColumns);
+  // Buckets name each series by its position, so a drawing stands in only for the same series.
+  const seriesShape = JSON.stringify([
+    experimentId,
+    tableName,
+    xColumn,
+    scale,
+    yColumns,
+    splitColumns,
+  ]);
+  const freshness = relativeFilterQueryOptions(windowFilters, STALE_TIME);
   const bucketOptions = orpc.experiments.queryExperimentData.queryOptions({
     input: bucketInput({ offset: 0, columns: yColumns }),
     enabled: enabled && window !== undefined,
-    placeholderData: keepPreviousData,
-    ...relativeFilterQueryOptions(windowFilters, STALE_TIME),
+    ...freshness,
+    meta: { ...freshness.meta, seriesShape },
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.meta?.seriesShape === seriesShape ? previous : undefined,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: shouldRetryQuery,
@@ -146,10 +162,12 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   );
 
   const windowRows = fitsOneRead ? windowRead.data?.rows : undefined;
+  const isBucketed = windowRows === undefined && drawnBuckets !== undefined;
   return {
     rows: windowRows ?? drawnBuckets,
     total,
-    isBucketed: windowRows === undefined && drawnBuckets !== undefined,
+    isBucketed,
+    truncation: truncationOf(isBucketed ? buckets.data?.[0]?.data : windowRead.data),
     error: extent.error ?? buckets.error ?? windowRead.error,
   };
 }

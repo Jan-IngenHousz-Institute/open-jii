@@ -502,6 +502,53 @@ describe("useZoomRead", () => {
     expect(read?.truncated).toBe(true);
   });
 
+  it("says how much of the buckets it draws when runs that agree were cut short", async () => {
+    server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) => {
+        const rows = namedBuckets(call);
+        const isBucketRead = aggregationOf(call)?.groupBy !== undefined;
+        return [
+          createExperimentDataTable({
+            data: { columns: [], rows, totalRows: isBucketRead ? 3 : 1, truncated: isBucketRead },
+          }),
+        ];
+      },
+    });
+    const yColumns = seriesNamed(24);
+
+    const { result } = renderHook(() => useZoomRead({ ...INPUT, yColumns }), {
+      queryClient: appQueryClient(),
+    });
+
+    await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(yColumns)));
+    expect(result.current.truncation).toEqual({ shown: 2, total: 3 });
+  });
+
+  it("draws no earlier window under new series names while the new series load", async () => {
+    server.mount(contract.experiments.queryExperimentData, { body: namedSeriesAnswer });
+    const { result, rerender } = renderHook(
+      (yColumns: string[]) => useZoomRead({ ...INPUT, yColumns, window: FIRST_WINDOW }),
+      { initialProps: seriesNamed(24), queryClient: appQueryClient() },
+    );
+    await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(seriesNamed(24))));
+
+    let reply: () => void = () => undefined;
+    const next = server.mount(contract.experiments.queryExperimentData, {
+      body: namedSeriesAnswer,
+      unblock: new Promise<void>((resolve) => {
+        reply = resolve;
+      }),
+    });
+    const reversed = seriesNamed(24).reverse();
+    rerender(reversed);
+    await waitFor(() => expect(bucketCallsOf(next)).toHaveLength(2));
+
+    expect(result.current.rows).toBeUndefined();
+
+    reply();
+    await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(reversed)));
+  });
+
   it("sends a ten-series chart's reads by POST, with nothing but the experiment id in the URL", async () => {
     const yColumns = Array.from({ length: 10 }, (_, index) => `series_${index}`);
     const spy = server.mount(contract.experiments.queryExperimentData, {

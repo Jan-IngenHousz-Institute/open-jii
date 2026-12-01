@@ -218,7 +218,7 @@ export function CartesianRenderer({
       isRefreshing={isRefreshing}
       error={error}
       hasRows={drawnRows.length > 0}
-      truncation={isDrawingZoomRead ? undefined : truncation}
+      truncation={isDrawingZoomRead ? zoomRead.truncation : truncation}
       resolution={resolution}
     >
       <div className="flex h-full w-full flex-col">
