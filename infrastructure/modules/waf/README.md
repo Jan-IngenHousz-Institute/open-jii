@@ -6,7 +6,7 @@ Creates a WAFv2 Web ACL for CloudFront distributions with common security rules.
 
 - AWS Managed Rules: Common Rule Set + Known Bad Inputs
 - Optional Bot Control rule set (opt-in, adds ~$10/month)
-- IP-based rate limiting (configurable requests per 5-minute window)
+- Rate limiting per source address (configurable requests per 5-minute window), blocking or counting
 - Optional geo-blocking by country code
 - Large body bypass for specific routes (e.g., file upload endpoints)
 - CloudWatch logging with configurable retention
@@ -44,6 +44,7 @@ module "backend_waf" {
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | -------- |
 | `service_name`                 | Base name for the service                                                                                                  | `string`       | none     | yes      |
 | `environment`                  | Environment name                                                                                                           | `string`       | none     | yes      |
+| `rate_limit_action`            | What the rate rules do with requests over their limit: `block`, or `count` to log them and let them through                | `string`       | `block`  | no       |
 | `rate_limit`                   | Requests per 5-min window per IP                                                                                           | `number`       | `500`    | no       |
 | `read_rate_limit`              | A higher `limit` for GET requests whose path matches `path_regex`, which `rate_limit` then leaves out                      | `object`       | `null`   | no       |
 | `blocked_countries`            | ISO 3166-1 alpha-2 country codes to block                                                                                  | `list(string)` | `[]`     | no       |
@@ -61,3 +62,18 @@ module "backend_waf" {
 | `web_acl_id`             | ID of the WAF Web ACL                                    |
 | `cloudfront_web_acl_arn` | ARN of the WAF Web ACL (use for CloudFront `web_acl_id`) |
 | `log_group_name`         | CloudWatch log group name for WAF logs                   |
+
+## Counting before blocking
+
+With `rate_limit_action = "count"` the rate rules let every request through and log each one over the limit under `nonTerminatingMatchingRules`; their metrics, `RateLimitRuleMetric` and `ReadRateLimitRuleMetric`, report it as `CountedRequests`. This CloudWatch Logs Insights query, run in us-east-1 on the `aws-waf-logs-<service_name>-<environment>` log groups, lists for each source address in how many 5-minute windows each rule would have blocked it. The windows are clock-aligned, while WAF's own window slides.
+
+```
+fields httpRequest.clientIp as ip
+| filter @message like /"ruleId":\s*"(ReadRateLimitRule|RateLimitRule)"/
+| parse @message /"ruleId":\s*"(?<rule>ReadRateLimitRule|RateLimitRule)"/
+| stats count(*) as requests by @log, rule, ip, bin(5m)
+| stats count(*) as windows, sum(requests) as over_limit by @log, rule, ip
+| sort windows desc
+```
+
+To block, set `rate_limit_action = "block"`, the default, on the environment's WAF modules in `infrastructure/env/<environment>/main.tf`.
