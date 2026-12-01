@@ -530,7 +530,8 @@ describe("QueryBuilderService", () => {
       expect(sql).toContain("`e` LIKE '%foo%'");
       expect(sql).toContain("`f` IN ('a', 'b')");
       expect(sql).toContain(
-        "AND (COALESCE(`plot` NOT IN ('Recovery', 'O\\'Brien'), true) OR `plot` IS NULL)",
+        "AND (COALESCE(`plot` NOT IN (try_variant_get(CAST('Recovery' AS VARIANT), '$', typeof(`plot`)), " +
+          "try_variant_get(CAST('O\\'Brien' AS VARIANT), '$', typeof(`plot`))), true) OR `plot` IS NULL)",
       );
     });
 
@@ -1122,17 +1123,21 @@ describe("number question answers", () => {
     expect(sql).toContain(`${plot} = '007'`);
   });
 
-  it("keeps other rows when a numeric exclusion contains uncastable text", () => {
+  it.each([
+    ["id", "`id`"],
+    ["height", height],
+  ])("types exclusion tokens from %s before comparing them", (column, expression) => {
     const sql = unwrap(
       service.buildQuery({
         table: "measurements",
         variants,
-        filters: [{ column: "height", operator: "not_in", value: [2, "bad"] }],
+        filters: [{ column, operator: "not_in", value: [2, "bad"] }],
       }),
     );
 
     expect(sql).toContain(
-      `(COALESCE(${height} NOT IN (2, try_cast('bad' AS DOUBLE)), true) OR ${height} IS NULL)`,
+      `(COALESCE(${expression} NOT IN (try_variant_get(CAST('2' AS VARIANT), '$', typeof(${expression})), ` +
+        `try_variant_get(CAST('bad' AS VARIANT), '$', typeof(${expression}))), true) OR ${expression} IS NULL)`,
     );
   });
 });

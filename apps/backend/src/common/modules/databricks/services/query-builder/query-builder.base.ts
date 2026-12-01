@@ -7,7 +7,7 @@ import { isNumericType } from "@repo/api/transforms/column-type-utils";
 import { buildAggregateExpression } from "./expressions/aggregation";
 import type { NamedOutput } from "./expressions/aggregation";
 import { buildCumsumExpression } from "./expressions/cumsum";
-import { buildFilterCondition } from "./expressions/filter";
+import { buildFilterCondition, decimalPlacesOfFilterValue } from "./expressions/filter";
 import {
   numericStringKeys,
   numericStringOrder,
@@ -155,6 +155,19 @@ export abstract class BaseQueryBuilder {
     _compared?: FilterValue,
   ): string {
     return this.escapeScalarValue(value);
+  }
+
+  /** Spark resolves typeof at analysis time. A token that cannot take the column's type is null. */
+  exclusionLiteral(columnSql: string, _column: string, value: string | number): string {
+    const text = String(value);
+    const type = `typeof(${columnSql})`;
+    const literal = `try_variant_get(CAST(${this.escapeValue(text)} AS VARIANT), '$', ${type})`;
+    const scale = decimalPlacesOfFilterValue(text);
+    if (scale === 0) return literal;
+
+    // Decimal casts can round a token to a different stored value.
+    const columnScale = `try_cast(regexp_extract(${type}, '^decimal[(][0-9]+, *([0-9]+)[)]$', 1) AS INT)`;
+    return `IF(${columnScale} < ${scale}, NULL, ${literal})`;
   }
 
   /** The column side of a filter comparing `column` with `value`. Spark coerces it itself. */

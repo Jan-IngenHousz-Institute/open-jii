@@ -8,6 +8,7 @@ import { isNumericType } from "@repo/api/transforms/column-type-utils";
 import type { StoreMetadataSheet } from "../../../../../experiments/core/ports/serving-store.port";
 import type { NamedOutput } from "../../../databricks/services/query-builder/expressions/aggregation";
 import { deviceLabel } from "../../../databricks/services/query-builder/expressions/device-label";
+import { decimalPlacesOfFilterValue } from "../../../databricks/services/query-builder/expressions/filter";
 import { numericStringOrdering } from "../../../databricks/services/query-builder/expressions/numeric-string-order";
 import type { NumericStringKeys } from "../../../databricks/services/query-builder/expressions/numeric-string-order";
 import { buildWindowSpec } from "../../../databricks/services/query-builder/expressions/window";
@@ -486,6 +487,24 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       return `toDecimal256(${this.escapeValue(text)}, ${fraction.length})`;
     }
     return this.escapeScalarValue(value);
+  }
+
+  exclusionLiteral(_columnSql: string, column: string, value: string | number): string {
+    const type = this.typeOf(column);
+    if (!isNumericType(type)) {
+      return this.filterLiteral(column, value);
+    }
+
+    const decimal = VariantSchema.decimalOf(type);
+    const text = String(value);
+    const literal = this.escapeValue(text);
+    if (decimal === null) {
+      return this.typedScalar(literal, type);
+    }
+    if (decimalPlacesOfFilterValue(text) > decimal.scale) return "NULL";
+
+    const storeType = this.escapeValue(`Decimal(${decimal.precision}, ${decimal.scale})`);
+    return `accurateCastOrNull(${literal}, ${storeType})`;
   }
 
   /** Spark compares a payload's integer or decimal with text as two doubles, so text past 2^53

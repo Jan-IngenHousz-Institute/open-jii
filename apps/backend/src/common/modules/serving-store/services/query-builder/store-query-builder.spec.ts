@@ -192,6 +192,7 @@ describe("StoreQueryBuilder", () => {
       .select(["id"])
       .filter({ column: "treatment", operator: "not_in", value: ["Recovery", "O'Brien"] })
       .filter({ column: "dose", operator: "not_in", value: [2, "bad"] })
+      .filter({ column: "id", operator: "not_in", value: [2, "bad"] })
       .build();
 
     const dose = "accurateCastOrNull(uploaded_data.`dose`, 'Int64')";
@@ -200,10 +201,22 @@ describe("StoreQueryBuilder", () => {
       `AND (COALESCE(${treatment} NOT IN ('Recovery', 'O\\'Brien'), true) OR ${treatment} IS NULL)`,
     );
     expect(sql).toContain(
-      `AND (COALESCE(toFloat64(${dose}) NOT IN (toFloat64(2), toFloat64OrNull(`,
+      `AND (COALESCE(${dose} NOT IN (accurateCastOrNull('2', 'Int64'), accurateCastOrNull('bad', 'Int64')), true) OR ${dose} IS NULL)`,
     );
-    expect(sql).toContain("replaceRegexpAll('bad',");
-    expect(sql).toContain(`), true) OR ${dose} IS NULL)`);
+    expect(sql).toContain(
+      "AND (COALESCE(id NOT IN (accurateCastOrNull('2', 'Int64'), accurateCastOrNull('bad', 'Int64')), true) OR id IS NULL)",
+    );
+  });
+
+  it("does not round an exclusion token to a different decimal", () => {
+    const sql = new StoreQueryBuilder()
+      .read(UPLOADS_TABLE, "e1", "t1")
+      .parseVariant("uploaded_data", "OBJECT<dose: DECIMAL(4,2)>", "upload")
+      .select(["id"])
+      .filter({ column: "dose", operator: "not_in", value: [2.835, "2.00"] })
+      .build();
+
+    expect(sql).toContain("NOT IN (NULL, accurateCastOrNull('2.00', 'Decimal(4, 2)'))");
   });
 
   it("filters a contributor by id, and by the pseudonym an anonymized picker sends", () => {

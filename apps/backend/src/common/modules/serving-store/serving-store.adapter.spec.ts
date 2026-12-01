@@ -13,6 +13,7 @@ import { storeMigrationStatements, storeRefreshedViews } from "../../../test/sto
 import { STORE_READER_ACCESS, STORE_READER_PROFILE } from "../../../test/store-reader";
 import { AppError, assertFailure, assertSuccess, failure, success } from "../../utils/fp-utils";
 import type { Result } from "../../utils/fp-utils";
+import { buildFilterCondition } from "../databricks/services/query-builder/expressions/filter";
 import type { FilterCondition } from "../databricks/services/query-builder/query-builder.types";
 import { VariantSchema } from "../databricks/services/query-builder/schema/variant-schema";
 import { ServingStoreClientService } from "./services/client/client.service";
@@ -1719,6 +1720,23 @@ describe("ServingStoreAdapter against a store", () => {
     expect(result.value.rows).toEqual([["Contributor-AC2F1B"]]);
   });
 
+  it("only excludes matched built-in BIGINT values when other tokens cannot cast", async () => {
+    const builder = new StoreQueryBuilder().read(MEASUREMENTS_TABLE, EXPERIMENT);
+    async function readIds(operator: FilterCondition["operator"], value: FilterCondition["value"]) {
+      const condition = buildFilterCondition({ column: "id", operator, value }, builder);
+      const result = await client.query(
+        `SELECT toString(id) FROM values('id Nullable(Int64)', 2, 3, NULL) WHERE ${condition} ORDER BY id ASC NULLS LAST`,
+      );
+      assertSuccess(result);
+      return result.value.rows;
+    }
+
+    expect(await readIds("not_in", [2, "bad"])).toEqual([["3"], [null]]);
+    expect(await readIds("not_in", ["bad"])).toEqual([["2"], ["3"], [null]]);
+    expect(await readIds("in", [2])).toEqual([["2"]]);
+    expect(await readIds("not_equals", 2)).toEqual([["3"]]);
+  });
+
   it("sorts text answers by the number they hold, then text, then empty ones, as the warehouse does", async () => {
     const answers = ["10", "9", "abc", "", " 2.5 ", "+1"];
     await admin.insert({
@@ -2163,6 +2181,9 @@ describe("ServingStoreAdapter against a store", () => {
       ["2"],
     ]);
     expect(await ids([{ column: "plot", operator: "in", value: [text] }])).toEqual([["1"], ["2"]]);
+    expect(await ids([{ column: "plot", operator: "not_in", value: [text, "bad"] }])).toEqual([
+      ["1"],
+    ]);
   });
 
   it("sorts a double field with NaN above every number, its distinct values too", async () => {

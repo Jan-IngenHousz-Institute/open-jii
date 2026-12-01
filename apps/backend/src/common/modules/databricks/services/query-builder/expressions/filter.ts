@@ -1,6 +1,21 @@
 import type { BaseQueryBuilder } from "../query-builder.base";
 import type { FilterCondition } from "../query-builder.types";
 
+export function decimalPlacesOfFilterValue(value: string): number {
+  const match = /^[+-]?(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(value.trim());
+  if (!match) return 0;
+
+  const [, whole, fraction = "", exponent = "0"] = match;
+  const digits = whole + fraction;
+  let end = digits.length;
+  while (digits[end - 1] === "0") end--;
+  if (end === 0) return 0;
+
+  const scale = fraction.length - (digits.length - end) - Number(exponent);
+  // Spark decimals stop at scale 38. Cap even exponents that overflow a JavaScript number.
+  return Math.max(0, Math.min(39, scale));
+}
+
 /**
  * Compile a user filter into a SQL boolean expression. Schema-level validation
  * (`zDataFilter`) has already enforced operator/value compatibility, so the
@@ -54,12 +69,15 @@ export function buildFilterCondition(filter: FilterCondition, builder: BaseQuery
         throw new Error(`'${operator}' operator requires a non-empty array of values`);
       }
 
-      const list = value.map((v) => builder.filterLiteral(filter.column, v, value)).join(", ");
       if (operator === "in") {
+        const list = value.map((v) => builder.filterLiteral(filter.column, v, value)).join(", ");
         return `${col} IN (${list})`;
       }
+      const list = value
+        .map((v) => builder.exclusionLiteral(columnSql, filter.column, v))
+        .join(", ");
       // A failed numeric cast can put NULL in the list. Only a definite match excludes a row.
-      return `(COALESCE(${col} NOT IN (${list}), true) OR ${columnSql} IS NULL)`;
+      return `(COALESCE(${columnSql} NOT IN (${list}), true) OR ${columnSql} IS NULL)`;
     }
     case "between": {
       if (!Array.isArray(value) || value.length !== 2) {
