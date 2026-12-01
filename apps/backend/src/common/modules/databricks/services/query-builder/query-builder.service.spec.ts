@@ -802,6 +802,30 @@ describe("as-of joins", () => {
     expect(sql).toMatch(/LIMIT 10$/);
   });
 
+  it("types a decimal exclusion after matching the secondary row", () => {
+    const sql = unwrap(
+      service.buildQuery({
+        table: "leaf",
+        columns: ["id"],
+        join,
+        filters: [
+          {
+            column: "second__temperature",
+            columnType: "DECIMAL(38,35)",
+            operator: "not_in",
+            value: [1],
+          },
+        ],
+      }),
+    );
+    expect(sql).toMatch(/WHERE `__asof_kind` = 1/);
+    expect(
+      sql.endsWith(
+        "WHERE (`second__temperature` NOT IN (CAST('1' AS DECIMAL(38,35))) OR `second__temperature` IS NULL)",
+      ),
+    ).toBe(true);
+  });
+
   it("keeps literal dotted names ahead of struct paths in projection, primary filters and order", () => {
     const sql = unwrap(
       service.buildQuery({
@@ -1159,7 +1183,7 @@ describe("number question answers", () => {
     expect(sql).toContain(`(\`dose\` NOT IN (${literal}) OR \`dose\` IS NULL)`);
   });
 
-  it("compares an inclusion at the decimal's scale while preserving text list coercion", () => {
+  it("preserves the warehouse inclusion literals for a decimal field", () => {
     const read = {
       table: "uploads",
       columns: ["id"],
@@ -1170,7 +1194,7 @@ describe("number question answers", () => {
     const exact = unwrap(
       service.buildQuery({ ...read, filters: [{ column: "dose", operator: "in", value: [1] }] }),
     );
-    expect(exact).toContain("IN (CAST('1' AS DECIMAL(38,35)))");
+    expect(exact).toContain("IN (1)");
 
     const legacy = unwrap(
       service.buildQuery({

@@ -172,37 +172,6 @@ export abstract class BaseQueryBuilder {
     return this.escapeScalarValue(value);
   }
 
-  inclusionCondition(
-    columnSql: string,
-    column: string,
-    values: (string | number)[],
-    columnType?: string,
-  ): string {
-    const type = columnType?.toUpperCase().replaceAll(" ", "") ?? "";
-    const decimal = filterDecimalType(type);
-    if (decimal && values.every((value) => typeof value === "number")) {
-      const exact = numericExclusionValues(type, values);
-      if (exact.length === values.length) {
-        const literals = exact.map(({ mantissa, scale }) =>
-          this.decimalFilterLiteral(decimal, mantissa, scale),
-        );
-        return `${columnSql} IN (${literals.join(", ")})`;
-      }
-    }
-
-    const literals = values.map((value) => this.filterLiteral(column, value, values));
-    return `${columnSql} IN (${literals.join(", ")})`;
-  }
-
-  protected decimalFilterLiteral(
-    decimal: { precision: number; scale: number },
-    mantissa: string,
-    scale: number,
-  ): string {
-    const text = this.escapeValue(fixedPointLiteral(mantissa, scale));
-    return `CAST(${text} AS DECIMAL(${decimal.precision},${decimal.scale}))`;
-  }
-
   exclusionCondition(
     columnSql: string,
     column: string,
@@ -221,7 +190,10 @@ export abstract class BaseQueryBuilder {
 
     const decimal = filterDecimalType(type);
     const literals = numericExclusionValues(type, values).map(({ value, mantissa, scale }) => {
-      if (decimal) return this.decimalFilterLiteral(decimal, mantissa, scale);
+      if (decimal) {
+        const text = this.escapeValue(fixedPointLiteral(mantissa, scale));
+        return `CAST(${text} AS DECIMAL(${decimal.precision},${decimal.scale}))`;
+      }
       if (isSinglePrecisionFilterType(type)) {
         return `CAST(${this.escapeValue(String(value))} AS FLOAT)`;
       }
@@ -549,16 +521,6 @@ export class VariantQueryBuilder extends BaseQueryBuilder {
 
   columnExpression(column: string): string {
     return this.fieldExpressions().get(column) ?? super.columnExpression(column);
-  }
-
-  override inclusionCondition(
-    columnSql: string,
-    column: string,
-    values: (string | number)[],
-    columnType?: string,
-  ): string {
-    const field = this.flattenedFields().find(({ key }) => key === column);
-    return super.inclusionCondition(columnSql, column, values, field?.field.type ?? columnType);
   }
 
   exclusionCondition(

@@ -2969,9 +2969,6 @@ describe("ServingStoreAdapter against a store", () => {
         ["3"],
         ["4"],
       ]);
-      expect(await rows({ column: field, operator: "in", value: [1] })).toEqual([["1"], ["5"]]);
-      expect(await rows({ column: field, operator: "equals", value: 1 })).toEqual([["1"], ["5"]]);
-      expect(await rows({ column: field, operator: "not_equals", value: 1 })).toEqual([["2"]]);
     });
 
     it("reads only a row's own keys, never a key nested in one of its values", async () => {

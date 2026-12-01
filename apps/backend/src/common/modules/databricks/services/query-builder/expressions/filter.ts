@@ -96,7 +96,8 @@ export function buildFilterCondition(filter: FilterCondition, builder: BaseQuery
       }
 
       if (operator === "in") {
-        return builder.inclusionCondition(col, filter.column, value, filter.columnType);
+        const list = value.map((v) => builder.filterLiteral(filter.column, v, value)).join(", ");
+        return `${col} IN (${list})`;
       }
       return builder.exclusionCondition(
         columnSql,

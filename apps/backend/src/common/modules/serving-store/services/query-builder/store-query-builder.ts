@@ -26,7 +26,6 @@ import { BaseQueryBuilder } from "../../../databricks/services/query-builder/que
 import type {
   AggregateExpression,
   FilterCondition,
-  FilterOperator,
   FilterValue,
   QueryOrdering,
   TimeBucketUnit,
@@ -92,7 +91,6 @@ const SAMPLE_SPREADS: Record<"std" | "var", string> = {
 };
 
 const INTEGER_TYPES = new Set(["BIGINT", "INT"]);
-const DECIMAL_PREDICATES = new Set<FilterOperator>(["in", "not_in", "equals", "not_equals"]);
 
 /** The functions whose output is one of the values they read. */
 const PICKS = new Set(["min", "max", "latest", "earliest", "previous"]);
@@ -460,21 +458,19 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   override filterColumnExpression(filter: FilterCondition): string {
     const { column, operator } = filter;
-    if (DECIMAL_PREDICATES.has(operator)) {
-      const decimal = this.matchedDecimalFilters.get(column) ?? this.decimalFieldPredicate(column);
-      if (decimal !== undefined) return decimal;
-    }
+    if (operator !== "not_in") return this.columnExpression(column);
 
-    if (operator === "not_in" && !this.flattenedFields().has(column)) {
-      const whole = this.wholeVariant(column);
-      if (whole) {
-        const decimal = SparkDecimal.of(this.variantCastType(whole.schema));
-        const text = this.payloadTexts[column];
-        if (text && decimal) {
-          return this.payloadDecimal(text, text, `${column}._value`, decimal);
-        }
-        return this.wholeColumn(whole);
+    const exact = this.matchedDecimalFilters.get(column) ?? this.decimalFieldPredicate(column);
+    if (exact !== undefined) return exact;
+
+    const whole = this.flattenedFields().has(column) ? undefined : this.wholeVariant(column);
+    if (whole) {
+      const decimal = SparkDecimal.of(this.variantCastType(whole.schema));
+      const text = this.payloadTexts[column];
+      if (text && decimal) {
+        return this.payloadDecimal(text, text, `${column}._value`, decimal);
       }
+      return this.wholeColumn(whole);
     }
     return this.columnExpression(column);
   }
@@ -526,23 +522,6 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     return this.escapeScalarValue(value);
   }
 
-  override inclusionCondition(
-    columnSql: string,
-    column: string,
-    values: (string | number)[],
-  ): string {
-    return super.inclusionCondition(columnSql, column, values, this.typeOf(column));
-  }
-
-  protected override decimalFilterLiteral(
-    decimal: { scale: number },
-    mantissa: string,
-    scale: number,
-  ): string {
-    const text = this.escapeValue(fixedPointLiteral(mantissa, scale));
-    return `toDecimal256(${text}, ${decimal.scale})`;
-  }
-
   exclusionCondition(columnSql: string, column: string, values: (string | number)[]): string {
     const whole = this.flattenedFields().has(column) ? undefined : this.wholeVariant(column);
     const type = (whole ? this.variantCastType(whole.schema) : this.typeOf(column))
@@ -560,7 +539,10 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     const decimal = filterDecimalType(type);
     const singlePrecision = isSinglePrecisionFilterType(type);
     const literals = numericExclusionValues(type, values).map(({ value, mantissa, scale }) => {
-      if (decimal) return this.decimalFilterLiteral(decimal, mantissa, scale);
+      if (decimal) {
+        const text = this.escapeValue(fixedPointLiteral(mantissa, scale));
+        return `toDecimal256(${text}, ${decimal.scale})`;
+      }
       if (singlePrecision) return `toFloat32(${this.escapeValue(String(value))})`;
       return this.escapeScalarValue(value);
     });
@@ -1118,9 +1100,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     const key = this.matchKey(match.column);
     const at = this.instantOf(this.columnExpression(match.time));
     const predicateColumns = new Set(
-      match.filters
-        ?.filter(({ operator }) => DECIMAL_PREDICATES.has(operator))
-        .map(({ column }) => column),
+      match.filters?.filter(({ operator }) => operator === "not_in").map(({ column }) => column),
     );
     const values = match.columns.map(({ name, alias }, index) => {
       const { type, idOf } = this.outputColumn(name);
@@ -1572,16 +1552,18 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   /**
    * A field's text from the newest sheet with that top-level key, even when its value is null.
    * simpleJSON copies digits as written and can read past 64-bit integers. For sheets with
-   * objects it can pick a nested key, so those sheets use the full JSON parser instead.
+   * objects it can pick a nested key. It also expects unescaped keys. For decimal exclusions,
+   * those cases quote the numbers before the full JSON parser reads them.
    */
   private metadataText(name: string, exactDecimal = false): string {
     const key = this.escapeValue(name);
+    const escapedKey = JSON.stringify(name) !== `"${name}"`;
     const newestFirst = this.matchedSheets()
       .filter(({ fields }) => fields.has(name))
       .reverse();
     const branches = newestFirst.flatMap(({ alias, nestsObjects }) => {
       const text = `${alias}_fields`;
-      if (exactDecimal) {
+      if (exactDecimal && (nestsObjects || escapedKey)) {
         const json = this.jsonWithQuotedNumbers(text);
         return [`JSONHas(${json}, ${key})`, `JSONExtractString(${json}, ${key})`];
       }

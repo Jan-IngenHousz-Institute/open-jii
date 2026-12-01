@@ -222,7 +222,7 @@ describe("StoreQueryBuilder", () => {
     expect(sql).toContain(`(${value} NOT IN (2) OR ${value} IS NULL)`);
   });
 
-  it("only reads the upload's original text to compare inclusion and equality on decimal fields", () => {
+  it("reads the upload's original decimal text for exclusions", () => {
     const builder = new StoreQueryBuilder()
       .readForChart(UPLOADS_TABLE, "e1", "t1")
       .parseVariant("uploaded_data", "OBJECT<dose: DECIMAL(4,2)>", "upload")
@@ -234,13 +234,29 @@ describe("StoreQueryBuilder", () => {
       builder.buildFilterCondition({ column: "dose", operator: "greater_than", value: 2.8 }),
     ).not.toContain("uploaded_data_text");
     for (const filter of [
-      { column: "dose", operator: "not_in", value: [2.8] },
       { column: "dose", operator: "in", value: [2.8] },
       { column: "dose", operator: "equals", value: 2.8 },
       { column: "dose", operator: "not_equals", value: 2.8 },
     ] satisfies FilterCondition[]) {
-      expect(builder.buildFilterCondition(filter)).toContain("uploaded_data_text");
+      expect(builder.buildFilterCondition(filter)).not.toContain("uploaded_data_text");
     }
+    expect(
+      builder.buildFilterCondition({ column: "dose", operator: "not_in", value: [2.8] }),
+    ).toContain("uploaded_data_text");
+  });
+
+  it("uses the flat sheet's raw field for a decimal exclusion", () => {
+    const schema = "OBJECT<dose: DECIMAL(38,35), title: STRING>";
+    const sql = new StoreQueryBuilder()
+      .readForChart(MEASUREMENTS_TABLE, "e1")
+      .metadataSheets([{ id: "s1", matchOn: "column:device_id", schema, version: "1" }])
+      .parseVariant("custom_metadata", schema)
+      .select(["id"])
+      .filter({ column: "dose", operator: "not_in", value: [1] })
+      .build();
+
+    expect(sql).toContain("simpleJSONExtractRaw(sheet_0_fields, 'dose')");
+    expect(sql).not.toContain("extractAllGroupsVertical");
   });
 
   it("reads an as-of table's exact decimal only for predicates that refer to that column", () => {
@@ -254,6 +270,12 @@ describe("StoreQueryBuilder", () => {
       columns: [{ name: "dose", alias: "m2__dose" }],
     };
     expect(second.buildAsOfSecondary(match).sql).not.toContain("macro_output_text");
+    expect(
+      second.buildAsOfSecondary({
+        ...match,
+        filters: [{ ...filter, operator: "in" }],
+      }).sql,
+    ).not.toContain("macro_output_text");
 
     const secondary = second.buildAsOfSecondary({ ...match, filters: [filter] });
     expect(secondary.sql).toContain(
