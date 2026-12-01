@@ -42,7 +42,6 @@ function refreshTable(
   queryClient: QueryClient,
   experimentId: string,
   table: ExperimentTableMetadata,
-  before: ExperimentTableMetadata | undefined,
 ): void {
   void queryClient.invalidateQueries({
     queryKey: orpc.experiments.getExperimentData.key({
@@ -54,19 +53,6 @@ function refreshTable(
     queryKey: orpc.experiments.getExperimentData.key({ input: { id: experimentId } }),
     predicate: (query) => query.meta?.secondaryTableName === table.identifier,
   });
-
-  const hasNewSchema = before?.schemaRevision !== table.schemaRevision;
-  if (hasNewSchema) {
-    void queryClient.invalidateQueries({
-      queryKey: orpc.experiments.getExperimentTableColumns.key({
-        input: { id: experimentId, tableName: table.identifier },
-      }),
-    });
-    void queryClient.invalidateQueries({
-      queryKey: orpc.experiments.getExperimentTableColumns.key({ input: { id: experimentId } }),
-      predicate: (query) => query.meta?.secondaryTableName === table.identifier,
-    });
-  }
 }
 
 /** Whether a read of a table's rows, its own or joined to another table's, is under way. */
@@ -100,9 +86,9 @@ function isFocused(): boolean {
 /**
  * Follows the experiment's table listing while the page is visible and in use, and
  * refetches a table's rows and charts only when its count, newest row, schema or
- * the store's content revision moves, and its columns only when its schema does, so an open page follows the
- * pipeline without resetting what the user is doing. A listing the store answered
- * is followed through the store's change stream, one from the warehouse by polling.
+ * the store's content revision moves, so an open page follows the pipeline without
+ * resetting what the user is doing. A listing the store answered is followed through
+ * the store's change stream, one from the warehouse by polling.
  * `tableNames` picks whose newest data to report; omitted, the whole experiment.
  */
 export const useExperimentDataFreshness = (experimentId: string, tableNames?: string[]) => {
@@ -167,7 +153,7 @@ export const useExperimentDataFreshness = (experimentId: string, tableNames?: st
       if (isReadingRows(queryClient, experimentId, table.identifier)) {
         return;
       }
-      refreshTable(queryClient, experimentId, table, refreshedTables.get(table.identifier)?.table);
+      refreshTable(queryClient, experimentId, table);
       refreshedTables.set(table.identifier, { table, at: Date.now() });
     };
 

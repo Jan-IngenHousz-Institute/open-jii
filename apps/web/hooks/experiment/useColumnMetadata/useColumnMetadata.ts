@@ -1,6 +1,5 @@
 import { shouldRetryQuery } from "@/util/query-retry";
-import { useQuery } from "@tanstack/react-query";
-import type { QueryClient } from "@tanstack/react-query";
+import { matchQuery, useQuery } from "@tanstack/react-query";
 import { orpc } from "~/lib/orpc";
 
 import type {
@@ -19,38 +18,31 @@ export interface ColumnMetadata {
 const NO_COLUMNS: ExperimentDataColumn[] = [];
 
 /**
- * How many more times columns are asked for while their answer names another schema revision than
- * the tables listing holds, as a server still on the previous release answers during a rolling
- * deploy. The client's retry delays space them out; the last answer is kept whatever it names.
+ * An answer for another schema revision than the listing's, as a server still on the previous
+ * release gives during a rolling deploy, is asked again every 15 s six times, the last 90 s after
+ * the first, then every five minutes while the page is visible.
  */
-const RETRIES_FOR_LISTED_REVISION = 6;
+const ASK_AGAIN_MS = 15_000;
+const ASKS_AGAIN = 6;
+const ASK_LATER_MS = 5 * 60_000;
 
-/** An answer for another schema revision than the tables listing holds. */
-class ColumnsNotYetCurrent extends Error {}
-
-function isForListedRevisions(
-  client: QueryClient,
-  experimentId: string,
-  answer: ExperimentTableColumnsResponse,
+function isForAnotherRevision(
+  answer: ExperimentTableColumnsResponse | undefined,
+  listed: Record<string, string | null> | undefined,
 ): boolean {
-  const listing = client.getQueryData(
-    orpc.experiments.getExperimentTables.queryKey({ input: { id: experimentId } }),
-  );
-  const listed = new Map(
-    listing?.body.map(({ identifier, schemaRevision }): [string, string | null] => [
-      identifier,
-      schemaRevision,
-    ]),
-  );
-  return Object.entries(answer.schemaRevisions ?? {}).every(
-    ([table, revision]) => !listed.has(table) || listed.get(table) === revision,
+  if (listed === undefined) {
+    return false;
+  }
+
+  return Object.entries(answer?.schemaRevisions ?? {}).some(
+    ([table, revision]) => table in listed && listed[table] !== revision,
   );
 }
 
 /**
  * The columns of a table, without its rows. Columns change only with the table's schema
- * revision, and the experiment's freshness poll refreshes them when it moves, so the answer
- * never goes stale on its own.
+ * revision, so the answer is kept under the revisions the experiment's tables listing holds, as
+ * the page's other hooks keep it, and never goes stale on its own.
  */
 export function useColumnMetadata(
   experimentId: string,
@@ -64,26 +56,39 @@ export function useColumnMetadata(
     tableName: tableName ?? "",
     join: validJoin && join ? JSON.stringify(join) : undefined,
   };
+  const readKey = orpc.experiments.getExperimentTableColumns.queryKey({ input });
+
+  const { data: schemaRevisions } = useQuery({
+    ...orpc.experiments.getExperimentTables.queryOptions({ input: { id: experimentId } }),
+    enabled: false,
+    select: ({ body }) =>
+      Object.fromEntries(
+        body
+          .filter(({ identifier }) => identifier === tableName || identifier === secondaryTableName)
+          .map(({ identifier, schemaRevision }) => [identifier, schemaRevision]),
+      ),
+  });
 
   const { data, isLoading, error } = useQuery(
     orpc.experiments.getExperimentTableColumns.queryOptions({
       input,
-      queryFn: async ({ client, queryKey, signal }) => {
-        const answer = await orpc.experiments.getExperimentTableColumns.call(input, { signal });
-        const failures = client.getQueryState(queryKey)?.fetchFailureCount ?? 0;
-        const isLastTry = failures >= RETRIES_FOR_LISTED_REVISION;
-        if (!isLastTry && !isForListedRevisions(client, experimentId, answer)) {
-          throw new ColumnsNotYetCurrent();
-        }
-        return answer;
-      },
-      meta: { secondaryTableName },
+      queryKey: [...readKey, { schemaRevisions }],
+      // Another revision's columns stand in until this one's answer, never another read's.
+      placeholderData: (previous, previousQuery) =>
+        previousQuery && matchQuery({ queryKey: readKey }, previousQuery) ? previous : undefined,
       staleTime: Infinity,
       enabled: Boolean(tableName),
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
-      retry: (failureCount, retryError) =>
-        retryError instanceof ColumnsNotYetCurrent || shouldRetryQuery(failureCount, retryError),
+      refetchInterval: ({ state }) => {
+        if (!isForAnotherRevision(state.data, schemaRevisions)) {
+          return false;
+        }
+
+        const hasAsksLeft = state.dataUpdateCount <= ASKS_AGAIN;
+        return hasAsksLeft ? ASK_AGAIN_MS : ASK_LATER_MS;
+      },
+      retry: shouldRetryQuery,
     }),
   );
 
