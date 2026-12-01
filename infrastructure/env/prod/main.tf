@@ -2199,7 +2199,7 @@ module "serving_store_reload_cluster_policy" {
     }
     "aws_attributes.first_on_demand" = {
       type  = "fixed"
-      value = 1
+      value = 2
     }
     "aws_attributes.zone_id" = {
       type  = "fixed"
@@ -3006,7 +3006,7 @@ module "backend_ecs" {
     },
     {
       name  = "FIRMWARE_REPO_MINIPAR"
-      value = ""
+      value = "Jan-IngenHousz-Institute/miniPar"
     },
     {
       name  = "AWS_IOT_DEVICE_THING_TYPE_NAME"
