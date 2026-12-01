@@ -17,6 +17,7 @@ export function pivotToMatrix(
   xColumn: string,
   yColumn: string,
   zRowKey: string,
+  includeEmptyAxes = false,
 ): { xCategories: (string | number)[]; yCategories: (string | number)[]; z: number[][] } {
   const xSeen = new Set<string | number>();
   const ySeen = new Set<string | number>();
@@ -31,7 +32,7 @@ export function pivotToMatrix(
     if (xCell === null || yCell === null) {
       continue;
     }
-    if (typeof zCell !== "number") {
+    if (!includeEmptyAxes && typeof zCell !== "number") {
       continue;
     }
 
@@ -43,7 +44,9 @@ export function pivotToMatrix(
       ySeen.add(yCell);
       yCategoriesRaw.push(yCell);
     }
-    cells.push({ x: xCell, y: yCell, z: zCell });
+    if (typeof zCell === "number") {
+      cells.push({ x: xCell, y: yCell, z: zCell });
+    }
   }
 
   const xCategories = orderCategories(xCategoriesRaw);

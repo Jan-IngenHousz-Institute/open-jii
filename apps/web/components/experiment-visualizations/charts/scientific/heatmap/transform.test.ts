@@ -195,6 +195,46 @@ describe("transformHeatmapData", () => {
       expect(result.series[0].hovertemplate).toContain("%{customdata}");
     });
 
+    it("keeps a null time bucket between readings from a single sensor", () => {
+      const x = ["2026-03-01T10:00:00Z", "2026-03-01T10:15:00Z", "2026-03-01T10:30:00Z"];
+      const rows = [1, null, 2].map((z, i) => ({ x: x[i], y: "sensor", z }));
+      const result = transformHeatmapData(rows, sources, presence);
+
+      expect(result.series[0]).toMatchObject({
+        x,
+        y: ["sensor"],
+        z: [[0, NaN, 0]],
+        customdata: [[1, NaN, 2]],
+        hoverongaps: false,
+      });
+    });
+
+    it("keeps an all-null interior row and column in the grid", () => {
+      const rows = [
+        { x: 1, y: 1, z: 1 },
+        { x: 2, y: 1, z: null },
+        { x: 1, y: 2, z: null },
+        { x: 2, y: 2, z: null },
+        { x: 3, y: 3, z: 2 },
+      ];
+      const result = transformHeatmapData(rows, sources, presence);
+
+      expect(result.series[0]).toMatchObject({
+        x: [1, 2, 3],
+        y: [1, 2, 3],
+        z: [
+          [0, NaN, NaN],
+          [NaN, NaN, NaN],
+          [NaN, NaN, 0],
+        ],
+      });
+      for (const mode of ["continuous", "threshold"] as const) {
+        expect(
+          transformHeatmapData(rows, sources, { heatmapColorMode: mode }).series[0],
+        ).toMatchObject({ x: [1, 3], y: [1, 3] });
+      }
+    });
+
     it.each([
       {
         grid: "one column",

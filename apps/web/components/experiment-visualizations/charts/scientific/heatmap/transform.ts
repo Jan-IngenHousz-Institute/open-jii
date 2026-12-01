@@ -70,13 +70,19 @@ export function transformHeatmapData(
   // to the column name.
   const zRowKey = rowKeyForSource(zEntry.source, zEntry.index);
 
-  const { xCategories, yCategories, z } = pivotToMatrix(rows, xColumn, yColumn, zRowKey);
+  const mode = getHeatmapColorMode(chartConfig.heatmapColorMode);
+  const { xCategories, yCategories, z } = pivotToMatrix(
+    rows,
+    xColumn,
+    yColumn,
+    zRowKey,
+    mode === "presence",
+  );
 
   if (xCategories.length === 0 || yCategories.length === 0) {
     return { series: [], degenerateReason: null };
   }
 
-  const mode = getHeatmapColorMode(chartConfig.heatmapColorMode);
   if (mode !== "presence" && (xCategories.length < 2 || yCategories.length < 2)) {
     return { series: [], degenerateReason: "singleAxisValue" };
   }
