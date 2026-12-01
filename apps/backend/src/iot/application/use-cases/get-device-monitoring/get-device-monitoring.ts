@@ -83,14 +83,7 @@ export class GetDeviceMonitoringUseCase {
     }
     const experimentIds = experimentsResult.value;
 
-    const [
-      sessionsResult,
-      throughputResult,
-      batteryResult,
-      payloadResult,
-      measurementsResult,
-      firmwareResult,
-    ] = await Promise.all([
+    const sections = await this.dataSource.allOrNonStoreFailure([
       this.getDeviceSessions.execute(thingName, from, to, source),
       this.getDeviceThroughput.execute(thingName, experimentIds, from, to, bucket, source),
       this.getDeviceBattery.execute(thingName, experimentIds, from, to, bucket, source),
@@ -98,17 +91,18 @@ export class GetDeviceMonitoringUseCase {
       this.getDeviceMeasurements.execute(thingName, experimentIds, from, to, source),
       this.getDeviceFirmwareHistory.execute(thingName, experimentIds, from, to, bucket, source),
     ]);
-    const nonStoreFailure = this.dataSource.nonStoreFailure([
+    if (sections instanceof AppError) {
+      return failure(sections);
+    }
+
+    const [
       sessionsResult,
       throughputResult,
       batteryResult,
       payloadResult,
       measurementsResult,
       firmwareResult,
-    ]);
-    if (nonStoreFailure !== undefined) {
-      return failure(nonStoreFailure);
-    }
+    ] = sections;
     if (sessionsResult.isFailure()) {
       return failure(sessionsResult.error);
     }

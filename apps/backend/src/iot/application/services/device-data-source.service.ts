@@ -3,7 +3,8 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import type { FlagUser } from "@repo/analytics";
 
-import type { AppError, Result } from "../../../common/utils/fp-utils";
+import { AppError } from "../../../common/utils/fp-utils";
+import type { Result } from "../../../common/utils/fp-utils";
 import type { DeviceDataSource } from "../../core/models/device-data.model";
 import { ANALYTICS_PORT } from "../../core/ports/analytics.port";
 import type { AnalyticsPort } from "../../core/ports/analytics.port";
@@ -96,13 +97,25 @@ export class DeviceDataSourceService {
   }
 
   /**
-   * Of a request's reads, the first failure the store did not cause, such as Postgres's. The request
-   * returns it rather than a store failure beside it, which would read it again from the warehouse.
+   * A request's reads once all have settled, or sooner the first failure among them the store did
+   * not cause, such as Postgres's, which the request returns without waiting on slower reads.
    */
-  nonStoreFailure(results: Result<unknown>[]): AppError | undefined {
-    return results
-      .flatMap((result) => (result.isFailure() ? [result.error] : []))
-      .find((error) => !this.servingStore.isStoreFailure(error));
+  allOrNonStoreFailure<T extends readonly Promise<Result<unknown>>[] | []>(
+    reads: T,
+  ): Promise<{ -readonly [K in keyof T]: Awaited<T[K]> } | AppError> {
+    const nonStoreFailure = new Promise<AppError>((resolve) => {
+      for (const pending of reads) {
+        void pending.then(
+          (result) => {
+            if (result.isFailure() && !this.servingStore.isStoreFailure(result.error)) {
+              resolve(result.error);
+            }
+          },
+          () => undefined,
+        );
+      }
+    });
+    return Promise.race([nonStoreFailure, Promise.all(reads)]);
   }
 
   readsFor(source: DeviceDataSource): DeviceReads {

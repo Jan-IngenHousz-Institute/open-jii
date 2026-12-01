@@ -14,6 +14,7 @@ import type { Result } from "../../../../common/utils/fp-utils";
 import { ExperimentRepository } from "../../../../experiments/core/repositories/experiment.repository";
 import { testStoreAdmin } from "../../../../test/store-admin";
 import { TestHarness } from "../../../../test/test-harness";
+import { WorkbookVersionRepository } from "../../../../workbooks/core/repositories/workbook-version.repository";
 import type { DeviceReads } from "../../../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
@@ -506,6 +507,26 @@ describe("GetDeviceMonitoringUseCase", () => {
       expect(sent.map(({ at }) => at)).toEqual([0]);
       // The abandoned request went on to ask for its sections' seven reads, and none was sent.
       expect(query).toHaveBeenCalledTimes(8);
+    });
+
+    it("returns a Postgres failure as soon as it lands, stopping a store read still running beside it", async () => {
+      storeAnswersAfter((sql) => (sql.includes("avg(device_battery)") ? Infinity : 20));
+      vi.spyOn(
+        testApp.module.get(WorkbookVersionRepository),
+        "findWorkbookRefsByIds",
+      ).mockResolvedValue(
+        failure(AppError.internal("Database operation failed", "REPOSITORY_ERROR")),
+      );
+      const warehouse = vi.spyOn(databricksAdapter, "getDeviceExperimentIds");
+
+      const { result, answeredAt } = await monitoringAt();
+
+      assertFailure(result);
+      expect(result.error.code).toBe("REPOSITORY_ERROR");
+      expect(answeredAt).toBe(40);
+      expect(warehouse).not.toHaveBeenCalled();
+      const battery = cancelled.find(({ sql }) => sql.includes("avg(device_battery)"));
+      expect(battery?.at).toBe(40);
     });
   });
 });
