@@ -95,6 +95,7 @@
     "showLegend": "Legende anzeigen",
     "truncated": "{{shown}} von {{total}} Zeilen werden angezeigt. Fügen Sie einen Filter hinzu, um alle passenden Zeilen zu sehen.",
     "reduced": "In Bildschirmauflösung aus {{total}} Zeilen gezeichnet.",
+    "partialResolution": "In Bildschirmauflösung aus einem Teil der passenden Zeilen gezeichnet. Fügen Sie einen Filter hinzu, um alle zu sehen.",
     "showingAllPoints": "Jeder Punkt wird angezeigt.",
     "showAllPoints": "Jeden Punkt anzeigen",
     "drawAtResolution": "In Bildschirmauflösung zeichnen",

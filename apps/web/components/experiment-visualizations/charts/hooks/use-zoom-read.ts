@@ -52,7 +52,9 @@ export interface ZoomRead {
   /** How many table rows the drawing stands for. */
   total: number | undefined;
   isBucketed: boolean;
-  /** How much of its read the drawing holds when the backend stopped the read short. */
+  /** Drawn from buckets the backend cut short; their counts are buckets, so none are given. */
+  isPartial: boolean;
+  /** How many of a window's rows a cut-short read of them holds. */
   truncation: ChartTruncation | undefined;
   error: unknown;
 }
@@ -167,7 +169,8 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
     rows: windowRows ?? drawnBuckets,
     total,
     isBucketed,
-    truncation: truncationOf(isBucketed ? buckets.data?.[0]?.data : windowRead.data),
+    isPartial: isBucketed && buckets.data?.[0]?.data?.truncated === true,
+    truncation: isBucketed ? undefined : truncationOf(windowRead.data),
     error: extent.error ?? buckets.error ?? windowRead.error,
   };
 }

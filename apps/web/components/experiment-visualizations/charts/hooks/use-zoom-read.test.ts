@@ -502,7 +502,7 @@ describe("useZoomRead", () => {
     expect(read?.truncated).toBe(true);
   });
 
-  it("says how much of the buckets it draws when runs that agree were cut short", async () => {
+  it("says some of the drawing is missing, without counting buckets as rows, when agreeing runs were cut short", async () => {
     server.mount(contract.experiments.queryExperimentData, {
       body: (call: SpyCall) => {
         const rows = namedBuckets(call);
@@ -521,7 +521,31 @@ describe("useZoomRead", () => {
     });
 
     await waitFor(() => expect(result.current.rows).toEqual(namedSeriesRows(yColumns)));
-    expect(result.current.truncation).toEqual({ shown: 2, total: 3 });
+    expect(result.current.isPartial).toBe(true);
+    expect(result.current.truncation).toBeUndefined();
+  });
+
+  it("counts the rows of a window's read that was cut short", async () => {
+    server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) => {
+        const aggregation = aggregationOf(call);
+        if (aggregation) {
+          return answer([300, 200])(call);
+        }
+        const rows = [{ timestamp: "2026-09-25T01:00:00.000Z", fluo: "0.4", device_id: "d1" }];
+        return [
+          createExperimentDataTable({
+            data: { columns: [], rows, totalRows: 900, truncated: true },
+          }),
+        ];
+      },
+    });
+
+    const { result } = renderHook(() => useZoomRead({ ...INPUT, window: FIRST_WINDOW }));
+
+    await waitFor(() => expect(result.current.isBucketed).toBe(false));
+    await waitFor(() => expect(result.current.truncation).toEqual({ shown: 1, total: 900 }));
+    expect(result.current.isPartial).toBe(false);
   });
 
   it("draws no earlier window under new series names while the new series load", async () => {

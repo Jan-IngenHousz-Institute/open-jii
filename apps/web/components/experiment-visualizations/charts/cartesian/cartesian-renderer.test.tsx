@@ -453,7 +453,7 @@ describe("CartesianRenderer", () => {
       expect(reads.calls.every((call) => readOf(call).aggregation !== undefined)).toBe(true);
     });
 
-    it("says the buckets it draws were cut short", async () => {
+    it("says part of a screen-resolution drawing is missing, without counting rows", async () => {
       mountTable(80_000);
       const isBucketRead = (call: SpyCall) =>
         JSON.stringify(readOf(call).aggregation ?? {}).includes("widthBucket");
@@ -474,7 +474,8 @@ describe("CartesianRenderer", () => {
         />,
       );
 
-      expect(await screen.findByText("charts.truncated")).toBeInTheDocument();
+      expect(await screen.findByText("charts.partialResolution")).toBeInTheDocument();
+      expect(screen.queryByText("charts.truncated")).not.toBeInTheDocument();
       expect(renderedProps().data[0]?.x).toHaveLength(4);
     });
 

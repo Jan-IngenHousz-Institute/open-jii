@@ -188,6 +188,7 @@ export function CartesianRenderer({
     isReduced: reduction.isReduced || (isDrawingZoomRead && zoomRead.isBucketed),
     isShowingAll,
     total: isDrawingZoomRead ? (zoomRead.total ?? rows.length) : rows.length,
+    isPartial: isDrawingZoomRead && zoomRead.isPartial,
     onToggle: toggleShowingAll,
   };
 
