@@ -212,7 +212,7 @@ describe("StoreQueryBuilder", () => {
       .filter({ column: "dose", operator: "not_in", value: [2.835, "2.80", "2.8300000000000001"] })
       .build();
 
-    expect(sql).toContain("NOT IN (divideDecimal(toDecimal256(28, 0), toDecimal256(10, 0), 1))");
+    expect(sql).toContain("NOT IN (toDecimal256('2.8', 2))");
   });
 
   it("filters a contributor by id, and by the pseudonym an anonymized picker sends", () => {

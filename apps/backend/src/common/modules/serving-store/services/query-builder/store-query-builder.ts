@@ -10,6 +10,7 @@ import type { NamedOutput } from "../../../databricks/services/query-builder/exp
 import { deviceLabel } from "../../../databricks/services/query-builder/expressions/device-label";
 import {
   excludeList,
+  fixedPointLiteral,
   numericExclusionValues,
 } from "../../../databricks/services/query-builder/expressions/filter";
 import { numericStringOrdering } from "../../../databricks/services/query-builder/expressions/numeric-string-order";
@@ -493,10 +494,12 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   }
 
   exclusionCondition(columnSql: string, column: string, values: (string | number)[]): string {
-    const type = this.typeOf(column);
+    const whole = this.flattenedFields().has(column) ? undefined : this.wholeVariant(column);
+    const expression = whole ? this.wholeColumn(whole) : columnSql;
+    const type = whole ? this.variantCastType(whole.schema) : this.typeOf(column);
     if (!isNumericType(type)) {
       return excludeList(
-        columnSql,
+        expression,
         values.map((value) => this.filterLiteral(column, value)),
       );
     }
@@ -505,12 +508,10 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     const literals = numericExclusionValues(type, values).map(({ value, mantissa, scale }) => {
       if (!decimal) return this.escapeScalarValue(value);
 
-      // Parsing a dotted numeric literal as Float64 can shift a fixed-scale decimal.
-      const integer = `toDecimal256(${mantissa}, 0)`;
-      if (scale === 0) return integer;
-      return `divideDecimal(${integer}, toDecimal256(1${"0".repeat(scale)}, 0), ${scale})`;
+      const text = this.escapeValue(fixedPointLiteral(mantissa, scale));
+      return `toDecimal256(${text}, ${decimal.scale})`;
     });
-    return excludeList(columnSql, literals);
+    return excludeList(expression, literals);
   }
 
   /** Spark compares a payload's integer or decimal with text as two doubles, so text past 2^53
@@ -1526,9 +1527,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
         ...this.textSource(field.column, field.field.name),
       };
     }
-    const whole = this.variantColumns.find(
-      ({ column, schema }) => column === name && !VariantSchema.isObject(schema),
-    );
+    const whole = this.wholeVariant(name);
     if (whole !== undefined) {
       return {
         name,
@@ -1568,10 +1567,14 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     if (field !== undefined) {
       return field;
     }
-    const whole = this.variantColumns.find(
+    const whole = this.wholeVariant(name);
+    return whole === undefined ? this.columnExpression(name) : this.wholeColumn(whole);
+  }
+
+  private wholeVariant(name: string): FlattenedSource | undefined {
+    return this.variantColumns.find(
       ({ column, schema }) => column === name && !VariantSchema.isObject(schema),
     );
-    return whole === undefined ? this.columnExpression(name) : this.wholeColumn(whole);
   }
 
   /** Spark sorts nulls first going up and last going down; the store puts them last both ways. */

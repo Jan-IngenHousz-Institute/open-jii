@@ -7,7 +7,12 @@ import { isNumericType } from "@repo/api/transforms/column-type-utils";
 import { buildAggregateExpression } from "./expressions/aggregation";
 import type { NamedOutput } from "./expressions/aggregation";
 import { buildCumsumExpression } from "./expressions/cumsum";
-import { buildFilterCondition, excludeList, numericExclusionValues } from "./expressions/filter";
+import {
+  buildFilterCondition,
+  excludeList,
+  fixedPointLiteral,
+  numericExclusionValues,
+} from "./expressions/filter";
 import {
   numericStringKeys,
   numericStringOrder,
@@ -176,9 +181,7 @@ export abstract class BaseQueryBuilder {
         return `CAST(${this.escapeScalarValue(value)} AS FLOAT)`;
       if (scale === 0 || !VariantSchema.decimalOf(type)) return this.escapeScalarValue(value);
 
-      const sign = mantissa.startsWith("-") ? "-" : "";
-      const digits = mantissa.slice(sign.length).padStart(scale + 1, "0");
-      return `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+      return fixedPointLiteral(mantissa, scale);
     });
     return excludeList(columnSql, literals);
   }
@@ -511,6 +514,19 @@ export class VariantQueryBuilder extends BaseQueryBuilder {
     columnType?: string,
   ): string {
     const field = this.flattenedFields().find(({ key }) => key === column);
+    const whole = field
+      ? undefined
+      : this.variantColumns.find(
+          (variant) => variant.column === column && !VariantSchema.isObject(variant.schema),
+        );
+    if (whole) {
+      return super.exclusionCondition(
+        this.wholeValue(whole),
+        column,
+        values,
+        this.variantCastType(whole.schema),
+      );
+    }
     return super.exclusionCondition(columnSql, column, values, columnType ?? field?.field.type);
   }
 
@@ -638,9 +654,13 @@ export class VariantQueryBuilder extends BaseQueryBuilder {
 
   /** A VARIANT whose schema is no object (an array, a scalar, all nulls) has no fields to
    *  flatten, so it is read whole under its own name. */
-  private wholeColumn({ column, schema }: FlattenedSource): string {
+  private wholeColumn(variant: FlattenedSource): string {
+    return `${this.wholeValue(variant)} AS ${this.quoteName(variant.column)}`;
+  }
+
+  private wholeValue({ column, schema }: FlattenedSource): string {
     const castType = this.escapeValue(this.variantCastType(schema));
-    return `try_variant_get(${this.escapeIdentifier(column)}, '$', ${castType}) AS ${this.quoteName(column)}`;
+    return `try_variant_get(${this.escapeIdentifier(column)}, '$', ${castType})`;
   }
 
   private projectColumn(column: string): string {

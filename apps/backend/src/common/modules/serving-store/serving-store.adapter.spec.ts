@@ -1602,8 +1602,8 @@ describe("ServingStoreAdapter against a store", () => {
     expect(data.rows).toEqual([["1.5E-4", "1.2345678E7"]]);
   });
 
-  it("sorts a page by a payload read whole as numbers", async () => {
-    const values = [2.5, 10, 1.5];
+  it("sorts and filters ids by a payload read whole as numbers", async () => {
+    const values = [2, 3, 1.5, null];
     await admin.insert({
       table: "macro_results",
       values: values.map((value, index) => ({
@@ -1612,7 +1612,7 @@ describe("ServingStoreAdapter against a store", () => {
         raw_id: 40 + index,
         timestamp: "2026-09-14 16:56:31.972123",
         macro_id: "mac3",
-        macro_output: { _value: value },
+        macro_output: value === null ? null : { _value: value },
         macro_output_text: String(value),
         questions_data: {},
         annotations: [],
@@ -1622,17 +1622,49 @@ describe("ServingStoreAdapter against a store", () => {
       format: "JSONEachRow",
     });
 
-    const data = await rowsOf({
+    const query = {
       tableName: "mac3",
       tableType: "macro",
       experimentId: "whole",
       variants: [{ columnName: "macro_output", schema: "DOUBLE", suffix: "output" }],
       columns: ["id"],
-      ordering: { column: "macro_output", direction: "ASC" },
       limit: 10,
-    });
+    } satisfies Parameters<typeof rowsOf>[0];
 
-    expect(data.rows).toEqual([["42"], ["40"], ["41"]]);
+    const sorted = await rowsOf({
+      ...query,
+      ordering: { column: "macro_output", direction: "ASC" },
+    });
+    expect(sorted.rows.filter(([id]) => id !== "43")).toEqual([["42"], ["40"], ["41"]]);
+
+    const filtered = await rowsOf({
+      ...query,
+      ordering: { column: "id" },
+      filters: [{ column: "macro_output", operator: "not_in", value: [2] }],
+    });
+    expect(filtered.rows).toEqual([["41"], ["42"], ["43"]]);
+  });
+
+  it("excludes a scale-20 decimal while keeping its zero neighbour", async () => {
+    const builder = new StoreQueryBuilder().read(
+      {
+        ...MEASUREMENTS_TABLE,
+        columns: [{ name: "dose", type: "DECIMAL(24,20)", expression: "dose" }],
+      },
+      EXPERIMENT,
+    );
+    const condition = buildFilterCondition(
+      { column: "dose", operator: "not_in", value: ["1e-20"] },
+      builder,
+    );
+    const result = await client.query(
+      `SELECT id FROM values('id Int32, dose Nullable(Decimal(24,20))',
+        (1, '0'), (2, '0.00000000000000000001'), (3, NULL))
+      WHERE ${condition} ORDER BY id`,
+    );
+
+    assertSuccess(result);
+    expect(result.value.rows).toEqual([[1], [3]]);
   });
 
   it("reads a payload that is no object whole", async () => {

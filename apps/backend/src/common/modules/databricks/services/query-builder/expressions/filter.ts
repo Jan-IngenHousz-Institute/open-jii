@@ -29,6 +29,13 @@ export function excludeList(columnSql: string, literals: string[]): string {
     : `(${columnSql} NOT IN (${literals.join(", ")}) OR ${columnSql} IS NULL)`;
 }
 
+export function fixedPointLiteral(mantissa: string, scale: number): string {
+  if (scale === 0) return mantissa;
+  const sign = mantissa.startsWith("-") ? "-" : "";
+  const digits = mantissa.slice(sign.length).padStart(scale + 1, "0");
+  return `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+}
+
 /**
  * Compile a user filter into a SQL boolean expression. Schema-level validation
  * (`zDataFilter`) has already enforced operator/value compatibility, so the

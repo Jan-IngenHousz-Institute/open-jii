@@ -1138,4 +1138,22 @@ describe("number question answers", () => {
 
     expect(sql).toContain(`(${expression} NOT IN (2) OR ${expression} IS NULL)`);
   });
+
+  it("filters a whole scalar macro output when only the id is projected", () => {
+    const sql = unwrap(
+      service.buildQuery({
+        table: "macro_rows",
+        columns: ["id"],
+        variants: [{ columnName: "macro_output", schema: "DOUBLE", suffix: "output" }],
+        filters: [
+          { column: "macro_output", columnType: "VARIANT", operator: "not_in", value: [2] },
+        ],
+      }),
+    );
+
+    const value = "try_variant_get(`macro_output`, '$', 'DOUBLE')";
+    expect(sql).toBe(
+      `SELECT \`id\`\nFROM macro_rows\nWHERE (${value} NOT IN (2) OR ${value} IS NULL)`,
+    );
+  });
 });
