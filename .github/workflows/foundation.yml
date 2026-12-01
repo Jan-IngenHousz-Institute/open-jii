@@ -1,8 +1,9 @@
 # Foundation Workflow
-# Plans and applies infrastructure/foundation: CI's roles, the GitHub trust and the state backend.
-# The plan runs with the environment's deploy role, which can read all of it. The apply runs with
-# the foundation role, which only the foundation-<env> environment can assume, so in prod it waits
-# for that environment's reviewers. It runs only when the plan changes something.
+# Plans and applies infrastructure/foundation: CI's roles, the GitHub trust, the state backend and,
+# in dev, the Databricks workspace and its service principals. The plan runs with the environment's
+# deploy identities, which can read all of it. The apply runs with the foundation's, which only the
+# foundation-<env> environment can use, so it waits for that environment's reviewers. It runs
+# only when the plan changes something.
 
 name: Foundation Workflow
 
@@ -35,6 +36,9 @@ jobs:
       contents: read
     env:
       environment: ${{ inputs.environment }}
+      TF_VAR_databricks_account_id: ${{ secrets.DATABRICKS_ACCOUNT_ID }}
+      TF_VAR_databricks_client_id: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      TF_VAR_databricks_auth_type: github-oidc
     steps:
       - name: Validate environment
         env:
@@ -68,11 +72,60 @@ jobs:
         with:
           root: foundation
 
+      # An import or a change to the workspace prints its URL and deployment name, and an import of a
+      # service principal prints its application ID, a client ID. This public log must show none of
+      # them. They are secrets, but only the ones a job reads are masked, so this reads them here.
+      # An unset secret reads as empty and would skip its mask, so dev, whose foundation holds the
+      # workspace, stops here instead. Prod's foundation holds no Databricks object yet.
+      - name: Mask the workspace's address and the principals' IDs
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_NODE_CLIENT_ID: ${{ secrets.DATABRICKS_NODE_CLIENT_ID }}
+          DATABRICKS_GHA_CLIENT_ID: ${{ secrets.DATABRICKS_GHA_CLIENT_ID }}
+        run: |
+          if [[ "$TARGET_ENV" == dev ]]; then
+            for name in DATABRICKS_HOST DATABRICKS_NODE_CLIENT_ID DATABRICKS_GHA_CLIENT_ID; do
+              if [[ -z "${!name}" ]]; then
+                echo "::error::The dev environment has no $name secret, so the plan would print it unmasked."
+                exit 1
+              fi
+            done
+          fi
+          if [[ -n "$DATABRICKS_HOST" ]]; then
+            deployment="${DATABRICKS_HOST#https://}"
+            echo "::add-mask::${deployment%%.*}"
+          fi
+          for id in "$DATABRICKS_NODE_CLIENT_ID" "$DATABRICKS_GHA_CLIENT_ID"; do
+            if [[ -n "$id" ]]; then
+              echo "::add-mask::$id"
+            fi
+          done
+
       - name: OpenTofu Plan
         uses: ./.github/actions/tofu/tofu-plan
         with:
           root: foundation
           out: ${{ runner.temp }}/tfplan
+
+      # Moving objects in from another root must change none of them, and pull request plans cannot
+      # read account objects to show an import, so a plan that imports may change nothing else. The
+      # JSON holds sensitive values, so it comes from the real binary, not the wrapper that copies
+      # stdout into step outputs, and is deleted after.
+      - name: Check an import changes nothing else
+        working-directory: infrastructure/foundation/${{ inputs.environment }}
+        run: |
+          TOFU=$(command -v tofu-bin || command -v tofu)
+          JSON="$RUNNER_TEMP/tfplan.json"
+          "$TOFU" show -json "$RUNNER_TEMP/tfplan" > "$JSON"
+          imports=$(jq '[.resource_changes[]? | select(.change.importing)] | length' "$JSON")
+          others=$(jq '[.resource_changes[]? | select(.change.actions != ["no-op"])] | length' "$JSON")
+          rm -f "$JSON"
+          if (( imports > 0 && others > 0 )); then
+            echo "::error::This plan imports ${imports} objects and also changes ${others}. Import first, with nothing else to change."
+            exit 1
+          fi
+          echo "Imports: ${imports}, other changes: ${others}"
 
       # Both jobs derive the key from the run ID: GitHub drops a job output that contains any
       # secret's value, and a one-character secret matches most run IDs.
@@ -116,9 +169,29 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    # The apply takes every other input from the plan, which must not differ from it. The client ID
+    # is ephemeral, so the plan holds none and this job signs in as the foundation's own identity.
     env:
       environment: ${{ inputs.environment }}
+      TF_VAR_databricks_client_id: ${{ secrets.DATABRICKS_CLIENT_ID }}
     steps:
+      # The apply prints each import's ID, and an account object's ID starts with the account ID,
+      # which reaches this job only inside the saved plan. GitHub masks only the secrets a job reads,
+      # so this reads it here, for the mask alone. In dev an unset secret stops the apply instead of
+      # skipping the mask.
+      - name: Mask the Databricks account ID
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          DATABRICKS_ACCOUNT_ID: ${{ secrets.DATABRICKS_ACCOUNT_ID }}
+        run: |
+          if [[ "$TARGET_ENV" == dev && -z "$DATABRICKS_ACCOUNT_ID" ]]; then
+            echo "::error::The foundation-dev environment has no DATABRICKS_ACCOUNT_ID secret, so the apply would print it unmasked."
+            exit 1
+          fi
+          if [[ -n "$DATABRICKS_ACCOUNT_ID" ]]; then
+            echo "::add-mask::$DATABRICKS_ACCOUNT_ID"
+          fi
+
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
