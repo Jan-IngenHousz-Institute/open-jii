@@ -89,6 +89,25 @@ jobs:
           root: foundation
           out: ${{ runner.temp }}/tfplan
 
+      # Moving objects in from another root must change none of them, and pull request plans cannot
+      # read account objects to show an import, so a plan that imports may change nothing else. The
+      # JSON holds sensitive values, so it comes from the real binary, not the wrapper that copies
+      # stdout into step outputs, and is deleted after.
+      - name: Check an import changes nothing else
+        working-directory: infrastructure/foundation/${{ inputs.environment }}
+        run: |
+          TOFU=$(command -v tofu-bin || command -v tofu)
+          JSON="$RUNNER_TEMP/tfplan.json"
+          "$TOFU" show -json "$RUNNER_TEMP/tfplan" > "$JSON"
+          imports=$(jq '[.resource_changes[]? | select(.change.importing)] | length' "$JSON")
+          others=$(jq '[.resource_changes[]? | select(.change.actions != ["no-op"])] | length' "$JSON")
+          rm -f "$JSON"
+          if (( imports > 0 && others > 0 )); then
+            echo "::error::This plan imports ${imports} objects and also changes ${others}. Import first, with nothing else to change."
+            exit 1
+          fi
+          echo "Imports: ${imports}, other changes: ${others}"
+
       # Both jobs derive the key from the run ID: GitHub drops a job output that contains any
       # secret's value, and a one-character secret matches most run IDs.
       - name: Save the plan for the apply
@@ -137,6 +156,17 @@ jobs:
       environment: ${{ inputs.environment }}
       TF_VAR_databricks_client_id: ${{ secrets.DATABRICKS_CLIENT_ID }}
     steps:
+      # The apply prints each import's ID, and an account object's ID starts with the account ID,
+      # which reaches this job only inside the saved plan. GitHub masks only the secrets a job reads,
+      # so this reads it here, for the mask alone.
+      - name: Mask the Databricks account ID
+        env:
+          ACCOUNT_ID: ${{ secrets.DATABRICKS_ACCOUNT_ID }}
+        run: |
+          if [[ -n "$ACCOUNT_ID" ]]; then
+            echo "::add-mask::$ACCOUNT_ID"
+          fi
+
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

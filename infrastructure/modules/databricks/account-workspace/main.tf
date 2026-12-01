@@ -61,10 +61,16 @@ resource "databricks_mws_workspaces" "this" {
   }
 }
 
+# Removing an assignment revokes that principal's access, the backend's included, so it is refused
+# like a deletion of the workspace.
 resource "databricks_mws_permission_assignment" "workspace_access" {
   provider     = databricks.mws
   for_each     = var.principal_ids
   workspace_id = databricks_mws_workspaces.this.workspace_id
   principal_id = each.value
   permissions  = ["USER"]
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
