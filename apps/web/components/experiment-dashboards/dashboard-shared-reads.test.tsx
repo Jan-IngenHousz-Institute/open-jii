@@ -14,7 +14,10 @@ import { render, screen, waitFor } from "@/test/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  zExperimentDataReadBody,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type {
   ExperimentRole,
   ExperimentVisualization,
@@ -235,4 +238,66 @@ describe("dashboard shared reads", () => {
     expect(listSpy.called).toBe(false);
     expect(dataSpy.called).toBe(false);
   });
+
+  const answers: {
+    state: string;
+    answer: { delay?: "infinite"; status?: number; rows?: Record<string, unknown>[] };
+    says: string;
+    testId?: string;
+  }[] = [
+    { state: "loading", answer: { delay: "infinite" }, says: "errors.loadingData" },
+    { state: "failed", answer: { status: 400 }, says: "errors.failedToLoadData" },
+    { state: "empty", answer: { rows: [] }, says: "errors.noData" },
+    {
+      state: "drawing",
+      answer: {
+        rows: [{ timestamp: "2024-01-01T00:00:00Z", f0: 1, fm: 2, channel: "a", signal: 3 }],
+      },
+      says: "widget.filtersSkipped",
+      testId: "chart",
+    },
+  ];
+
+  it.each(answers)(
+    "names a dashboard filter its shared charts leave out while $state",
+    async ({ answer, says, testId }) => {
+      mountEndpoints();
+      const rows = answer.rows ?? [];
+      server.mount(contract.experiments.queryExperimentData, {
+        delay: answer.delay,
+        status: answer.status,
+        body: answer.status
+          ? { message: "Bad request" }
+          : [
+              createExperimentDataTable({
+                data: { columns: [], rows, totalRows: rows.length, truncated: false },
+              }),
+            ],
+      });
+      const dashboard = buildDashboard();
+      const tooLong = createFilterWidget({
+        config: {
+          tableName: "macro",
+          column: "device_id",
+          operator: "in",
+          title: "Devices",
+          defaultValue: Array.from(
+            { length: DISTINCT_VALUES_MAX_LIMIT + 1 },
+            (_, index) => `SN-${index}`,
+          ),
+        },
+      });
+      dashboard.widgets = [tooLong, ...dashboard.widgets];
+
+      render(<DashboardRenderer dashboard={dashboard} experimentId={EXPERIMENT_ID} />);
+
+      await waitFor(() => expect(screen.getAllByText(says)).toHaveLength(vizes.length), {
+        timeout: 10000,
+      });
+      expect(screen.getAllByText("widget.filtersSkipped")).toHaveLength(vizes.length);
+      if (testId) {
+        await waitFor(() => expect(screen.getAllByTestId(testId)).toHaveLength(vizes.length));
+      }
+    },
+  );
 });

@@ -9,7 +9,11 @@ import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  zExperimentDataReadBody,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { zExperimentChartDataConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
@@ -493,6 +497,109 @@ describe("CartesianRenderer", () => {
       await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(1));
       expect(reads.calls.some((call) => readOf(call).aggregation !== undefined)).toBe(false);
     });
+
+    const tooLong: ExperimentDataFilter = {
+      column: "device_id",
+      operator: "in",
+      value: Array.from({ length: DISTINCT_VALUES_MAX_LIMIT + 1 }, (_, index) => `SN-${index}`),
+    };
+    // Bucket reads and row reads come back empty; the extent read still answers its range.
+    const emptyAnswer = (call: SpyCall) => {
+      const aggregation = JSON.stringify(readOf(call).aggregation ?? "");
+      const isExtent = aggregation.includes("x_from") && !aggregation.includes("widthBucket");
+      return isExtent
+        ? answer(call)
+        : [
+            createExperimentDataTable({
+              data: { columns: [], rows: [], totalRows: 0, truncated: false },
+            }),
+          ];
+    };
+    const grid: {
+      read: string;
+      tableRows: number;
+      state: string;
+      answer: { delay?: "infinite"; status?: number; body?: (call: SpyCall) => unknown };
+      says?: string;
+    }[] = [
+      {
+        read: "whole",
+        tableRows: 500,
+        state: "loading",
+        answer: { delay: "infinite" },
+        says: "errors.loadingData",
+      },
+      {
+        read: "whole",
+        tableRows: 500,
+        state: "failed",
+        answer: { status: 400 },
+        says: "errors.failedToLoadData",
+      },
+      {
+        read: "whole",
+        tableRows: 500,
+        state: "empty",
+        answer: { body: emptyAnswer },
+        says: "errors.noData",
+      },
+      { read: "whole", tableRows: 500, state: "drawing", answer: { body: answer } },
+      {
+        read: "zoomed",
+        tableRows: 80_000,
+        state: "loading",
+        answer: { delay: "infinite" },
+        says: "errors.loadingData",
+      },
+      {
+        read: "zoomed",
+        tableRows: 80_000,
+        state: "failed",
+        answer: { status: 400 },
+        says: "errors.failedToLoadData",
+      },
+      {
+        read: "zoomed",
+        tableRows: 80_000,
+        state: "empty",
+        answer: { body: emptyAnswer },
+        says: "errors.noData",
+      },
+      { read: "zoomed", tableRows: 80_000, state: "drawing", answer: { body: answer } },
+    ];
+
+    it.each(grid)(
+      "names a filter of its own its $read read leaves out while $state",
+      async ({ tableRows, answer: reply, says }) => {
+        mountTable(tableRows);
+        server.mount(contract.experiments.queryExperimentData, {
+          delay: reply.delay,
+          status: reply.status,
+          body: reply.body ?? { message: "Bad request" },
+        });
+        const viz = buildViz({
+          dataConfig: {
+            tableName: "readings",
+            dataSources: [
+              { tableName: "readings", columnName: "time", role: "x" },
+              { tableName: "readings", columnName: "load", role: "y" },
+            ],
+            filters: [tooLong],
+          },
+        });
+
+        render(
+          <CartesianRenderer visualization={viz} experimentId="exp-1" defaultTraceType="line" />,
+        );
+
+        if (says) {
+          expect(await screen.findByText(says)).toBeInTheDocument();
+        } else {
+          await waitFor(() => expect(renderedProps().data[0]?.x.length).toBeGreaterThan(0));
+        }
+        expect(screen.getByText("widget.filtersSkipped")).toBeInTheDocument();
+      },
+    );
   });
 
   describe("with no colorMode saved", () => {
