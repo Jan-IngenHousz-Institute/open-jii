@@ -113,12 +113,12 @@ export const zScopedActivity = z.object({
   lastActivityDate: z.string().nullable(),
 });
 
-export const zMetricsDataSource = z.enum(["warehouse", "store"]);
-
 /**
  * `scoped` and `baseline` are null before the pipeline's first refresh and
  * while the warehouse is unavailable; both endpoints degrade to empty slots
- * rather than an error. `source` names the source that answered.
+ * rather than an error. `live` is true when the figures are the experiment's
+ * own count of the rows held now, which asking again can move; `computedAt` is
+ * then when that count began reading, so of two such replies the later is newer.
  */
 export const zScopedMetricsResponse = z.object({
   scope: zMetricsScope,
@@ -130,7 +130,7 @@ export const zScopedMetricsResponse = z.object({
     })
     .nullable(),
   computedAt: z.string().nullable(),
-  source: zMetricsDataSource.optional(),
+  live: z.boolean().optional(),
 });
 
 export const zResourceKind = z.enum(["experiment", "protocol", "macro", "workbook"]);

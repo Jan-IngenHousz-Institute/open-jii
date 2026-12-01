@@ -32006,12 +32006,8 @@
                         }
                       ]
                     },
-                    "source": {
-                      "enum": [
-                        "warehouse",
-                        "store"
-                      ],
-                      "type": "string"
+                    "live": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
