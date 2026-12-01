@@ -65,7 +65,11 @@ function mountTablesAndData(tableNames: string[] = ["readings"]) {
 }
 
 describe("VisualizationWorkspace", () => {
-  it("starts Threshold bands at the rounded midpoint of the heatmap preview", async () => {
+  it.each([
+    { min: 1, max: 8, cut: 5 },
+    { min: 0.1, max: 0.3, cut: 0.2 },
+    { min: 0.5, max: 0.5000000000000001, cut: 0.5000000000000001 },
+  ])("seeds cut $cut for range $min to $max", async ({ min, max, cut }) => {
     mountTablesAndData();
     server.mount(contract.experiments.getExperimentData, {
       body: [
@@ -77,9 +81,9 @@ describe("VisualizationWorkspace", () => {
               { name: "count", type_name: "DOUBLE", type_text: "DOUBLE" },
             ],
             rows: [
-              { hour: 1, sensor: "A", count: 1 },
-              { hour: 2, sensor: "A", count: 3 },
-              { hour: 1, sensor: "B", count: 8 },
+              { hour: 1, sensor: "A", count: min },
+              { hour: 2, sensor: "A", count: max },
+              { hour: 1, sensor: "B", count: max },
             ],
             totalRows: 4,
             truncated: true,
@@ -115,7 +119,7 @@ describe("VisualizationWorkspace", () => {
     );
 
     expect(screen.getByRole("spinbutton", { name: "workspace.style.heatmapCutPoint" })).toHaveValue(
-      5,
+      cut,
     );
   });
 

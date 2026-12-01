@@ -135,6 +135,45 @@ describe("HeatmapStylePanel", () => {
     expect(form.getValues("config.heatmapThresholds")).toEqual([5, 10]);
   });
 
+  it("keeps the saved cut point when cleared and restores the input on Escape", async () => {
+    const user = userEvent.setup();
+    const { form } = renderPanel(
+      defaults({ config: { heatmapColorMode: "threshold", heatmapThresholds: [5] } }),
+    );
+    expandSection("workspace.style.heatmapOptions");
+
+    const input = screen.getByRole("spinbutton", { name: "workspace.style.heatmapCutPoint" });
+    await user.clear(input);
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("workspace.style.heatmapCutPointNumber");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(form.getValues("config.heatmapThresholds")).toEqual([5]);
+
+    await user.click(input);
+    await user.keyboard("{Escape}");
+    expect(input).toHaveValue(5);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("discards a new cut point when left empty or canceled with Escape", async () => {
+    const user = userEvent.setup();
+    const { form } = renderPanel(
+      defaults({ config: { heatmapColorMode: "threshold", heatmapThresholds: [5] } }),
+    );
+    expandSection("workspace.style.heatmapOptions");
+
+    await user.click(screen.getByRole("button", { name: "workspace.style.heatmapAddCutPoint" }));
+    expect(screen.getAllByRole("spinbutton")).toHaveLength(2);
+    await user.tab();
+    expect(screen.getByRole("spinbutton")).toHaveValue(5);
+    expect(form.getValues("config.heatmapThresholds")).toEqual([5]);
+
+    await user.click(screen.getByRole("button", { name: "workspace.style.heatmapAddCutPoint" }));
+    await user.keyboard("8{Escape}");
+    expect(screen.getByRole("spinbutton")).toHaveValue(5);
+    expect(form.getValues("config.heatmapThresholds")).toEqual([5]);
+  });
+
   it("hides unused controls in Presence and restores the saved settings when switching back", async () => {
     const user = userEvent.setup();
     const { form } = renderPanel(
