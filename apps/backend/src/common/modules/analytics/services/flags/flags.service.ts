@@ -30,7 +30,11 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
   // Keyed per (flag, user, person properties); insertion order makes the oldest the
   // eviction candidate.
   private static readonly FLAG_CACHE_MAX_ENTRIES = 5_000;
-  private readonly flagCache = new Map<string, { value: boolean; expiresAt: number }>();
+  // `isEvaluated` is false when PostHog's reply had no answer for the flag and the default is held.
+  private readonly flagCache = new Map<
+    string,
+    { value: boolean; expiresAt: number; isEvaluated: boolean }
+  >();
   // A page load evaluates one flag for several requests at once; they share one round trip.
   private readonly pendingEvaluations = new Map<string, Promise<boolean>>();
   private pausedUntil = 0;
@@ -169,21 +173,29 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * As `isFeatureFlagEnabledOrStale`, except that it answers null rather than the default when
-   * PostHog could not be asked and no answer is held, so a caller can tell an outage from a flag
-   * that is off.
+   * The flag as PostHog last evaluated it, or null when it has no such answer, so a caller can tell
+   * an outage, a reply that could not evaluate the flag, or a spent quota from a flag that is off.
+   * An on stands while a lapsed one refreshes; an off is asked for again once it lapses.
    */
   async isFeatureFlagEnabledIfKnown(
     flagKey: FeatureFlagKey,
     distinctId = "anonymous",
     personProperties?: Record<string, string>,
   ): Promise<boolean | null> {
-    const isEnabled = await this.isFeatureFlagEnabledOrStale(flagKey, distinctId, personProperties);
-    // Unconfigured, the default is the answer; otherwise only an answer PostHog gave is held.
-    const isAnswered =
-      !this.initialized ||
-      this.flagCache.has(this.cacheKeyFor(flagKey, distinctId, personProperties));
-    return isAnswered ? isEnabled : null;
+    const cacheKey = this.cacheKeyFor(flagKey, distinctId, personProperties);
+    const held = this.flagCache.get(cacheKey);
+    const isHeldOn = held !== undefined && held.isEvaluated && held.value;
+    const isEnabled = isHeldOn
+      ? await this.isFeatureFlagEnabledOrStale(flagKey, distinctId, personProperties)
+      : await this.isFeatureFlagEnabled(flagKey, distinctId, personProperties);
+    if (!this.initialized || isHeldOn) {
+      return isEnabled;
+    }
+
+    const answer = this.flagCache.get(cacheKey);
+    const isEvaluatedNow =
+      answer !== undefined && answer.isEvaluated && answer.expiresAt > Date.now();
+    return isEvaluatedNow ? isEnabled : null;
   }
 
   private cacheKeyFor(
@@ -239,6 +251,7 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
         cacheKey,
         result,
         isRealEvaluation ? FlagsService.FLAG_CACHE_TTL_MS : FlagsService.FLAG_FALLBACK_TTL_MS,
+        isRealEvaluation,
       );
 
       return result;
@@ -260,7 +273,7 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
     this.pausedUntil = Date.now() + FlagsService.FLAG_FALLBACK_TTL_MS;
   }
 
-  private remember(cacheKey: string, value: boolean, ttlMs: number) {
+  private remember(cacheKey: string, value: boolean, ttlMs: number, isEvaluated: boolean) {
     // A Map keeps a re-set key in its old place, which would make the newest entry the next
     // evicted.
     this.flagCache.delete(cacheKey);
@@ -271,7 +284,7 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    this.flagCache.set(cacheKey, { value, expiresAt: Date.now() + ttlMs });
+    this.flagCache.set(cacheKey, { value, expiresAt: Date.now() + ttlMs, isEvaluated });
   }
 
   /**
