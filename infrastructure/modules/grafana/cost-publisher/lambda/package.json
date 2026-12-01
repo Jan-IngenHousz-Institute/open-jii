@@ -2,10 +2,11 @@
   "name": "cost-publisher",
   "private": true,
   "version": "1.0.0",
+  "type": "module",
   "description": "Publishes Cost Explorer's daily, weekly and monthly spend into CloudWatch",
   "main": "index.js",
   "scripts": {
-    "sync": "rm -rf ./lib && cp -R ../../../../../packages/monitoring/dist ./lib && cp ../../../../../docs/monitoring/cost-services.json ./cost-services.json",
+    "sync": "rm -rf ./lib && mkdir ./lib && cp ../../../../../packages/monitoring/dist/*.js ./lib/ && cp ../../../../../docs/monitoring/cost-services.json ./cost-services.json",
     "build": "npm run sync && npm ci --omit=dev && rm -f function.zip && zip -Xr function.zip index.js package.json cost-services.json lib node_modules > /dev/null"
   },
   "dependencies": {

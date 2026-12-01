@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { StatusComponent, StatusDocument } from "./status-document.js";
+import type { StatusComponent, StatusDocument } from "./status-document.ts";
 import {
   DAY_MINUTES,
   dayRecordSchema,
@@ -8,7 +8,7 @@ import {
   readableStatusDocumentSchema,
   STATUS_DOCUMENT_CACHE_CONTROL,
   statusDocumentSchema,
-} from "./status-document.js";
+} from "./status-document.ts";
 
 function component(id: StatusComponent["id"]): StatusComponent {
   return {

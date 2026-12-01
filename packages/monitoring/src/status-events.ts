@@ -8,15 +8,15 @@ import {
   nonEmptyText,
   noticeSchema,
   statusComponentIdSchema,
-} from "./status-document.js";
+} from "./status-document.ts";
 import type {
   ComponentState,
   Incident,
   IncidentUpdate,
   StatusComponent,
   StatusDocument,
-} from "./status-document.js";
-import { isOpen } from "./status-judge.js";
+} from "./status-document.ts";
+import { isOpen } from "./status-judge.ts";
 
 // What changed on the status page since subscribers were last told, for a channel such as Slack.
 // The publisher keeps the snapshot of what it announced, and only stores a new one once the events

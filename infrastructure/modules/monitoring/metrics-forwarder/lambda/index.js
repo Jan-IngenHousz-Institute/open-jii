@@ -1,13 +1,11 @@
-"use strict";
-
 // Handler only: AWS I/O. Parsing and batching live in @repo/monitoring, whose
 // compiled output is copied to ./lib at build time.
-const { S3Client, GetObjectCommand } = require("@aws-sdk/client-s3");
-const { CloudWatchClient, PutMetricDataCommand } = require("@aws-sdk/client-cloudwatch");
+import { CloudWatchClient, PutMetricDataCommand } from "@aws-sdk/client-cloudwatch";
+import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 
 // Imported directly rather than through the barrel: that would pull in the
 // catalog module and its js-yaml dependency, which this function does not ship
-const { batchByNamespace, parseObservations } = require("./lib/forwarder.js");
+import { batchByNamespace, parseObservations } from "./lib/forwarder.js";
 
 const s3 = new S3Client({});
 const cloudwatch = new CloudWatchClient({});
@@ -28,7 +26,7 @@ async function forwardObject(bucket, key) {
   return { published: observations.length, skipped: skipped.map((line) => ({ key, ...line })) };
 }
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   let published = 0;
   const skipped = [];
   const failed = [];
