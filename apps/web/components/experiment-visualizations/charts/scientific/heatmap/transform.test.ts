@@ -311,6 +311,23 @@ describe("transformHeatmapData", () => {
       { x: "b", y: "p", z: 2.5 },
     ];
 
+    it("uses the canonical RdBu midpoint for the middle of three bands", () => {
+      const result = transformHeatmapData(rows, sources, {
+        heatmapColorMode: "threshold",
+        heatmapThresholds: [-5, 2.5],
+        heatmapColorscale: "RdBu",
+      });
+
+      expect(result.series[0].colorscale).toEqual([
+        [0, "rgb(5,10,172)"],
+        [1 / 3, "rgb(5,10,172)"],
+        [1 / 3, "rgb(190,190,190)"],
+        [2 / 3, "rgb(190,190,190)"],
+        [2 / 3, "rgb(178,10,28)"],
+        [1, "rgb(178,10,28)"],
+      ]);
+    });
+
     it("sorts numeric cuts, includes each boundary in the higher band and labels every band", () => {
       const result = transformHeatmapData(rows, sources, {
         heatmapColorMode: "threshold",
