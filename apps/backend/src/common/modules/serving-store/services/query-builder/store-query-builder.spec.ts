@@ -926,6 +926,48 @@ describe("StoreQueryBuilder", () => {
       },
     );
 
+    // The read's scope already holds it to that macro or upload table, so the filter drops no row.
+    it.each([
+      ["a macro", MACRO_RESULTS_TABLE, "m1", "macro_id"],
+      ["an upload table", UPLOADS_TABLE, "t1", "upload_table_id"],
+    ])("finds the keys first for %s filtered again by itself", (_, table, name, column) => {
+      const scopedKey = table.key.join(", ");
+      const sql = new StoreQueryBuilder()
+        .readForChart(table, "e1", name)
+        .select(["id"])
+        .filter({ column, operator: "equals", value: name })
+        .orderBy({ column: "id", direction: "DESC" })
+        .limit(100_001)
+        .build();
+
+      expect(sql).toContain(`(${scopedKey}) IN (SELECT ${scopedKey}`);
+      expect(sql).not.toContain("PREWHERE");
+    });
+
+    it.each<[string, FilterCondition[], string]>([
+      [
+        "itself and a device",
+        [{ column: "macro_id", operator: "equals", value: "m1" }, byDevice],
+        "PREWHERE macro_id = 'm1' AND device_id = 'd1'\nWHERE experiment_id = 'e1'\n",
+      ],
+      [
+        "another macro",
+        [{ column: "macro_id", operator: "equals", value: "m2" }],
+        "PREWHERE macro_id = 'm2'\nWHERE macro_id = 'm1' AND experiment_id = 'e1'\n",
+      ],
+    ])("reads a macro filtered by %s as one statement", (_, filters, clauses) => {
+      const builder = new StoreQueryBuilder()
+        .readForChart(MACRO_RESULTS_TABLE, "e1", "m1")
+        .select(["id"]);
+      for (const filter of filters) {
+        builder.filter(filter);
+      }
+      const sql = builder.orderBy({ column: "id", direction: "DESC" }).limit(100_001).build();
+
+      expect(sql).not.toContain("IN (SELECT");
+      expect(sql).toContain(`\nFROM macro_results FINAL\n${clauses}`);
+    });
+
     it("finds the keys first beside a second table, and on a page through the view", () => {
       const secondary = new StoreQueryBuilder()
         .readForChart(MACRO_RESULTS_TABLE, "e1", "m2")

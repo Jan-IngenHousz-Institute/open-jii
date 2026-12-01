@@ -65,12 +65,12 @@ fields @timestamp, operation, deviceId
 - **A filter or sort on a payload field,** which reads the JSON column of every row in the
   experiment.
 - **A chart's raw series on a large experiment.** Filtered only on sorting-key columns (a device,
-  a macro, an upload table, a row id, or a time range sorted by another column), it is one
-  statement with those filters in `PREWHERE`. Any other sorted series finds its keys first and
-  reads the table twice; its statement shows `IN (SELECT`. On dev on 30 November 2026, one device
-  of a 37.8 million row experiment took 0.45 to 0.54 s sorted by capture time. A key filter that
-  keeps most of the experiment is slower as one statement when the series shows many columns: 1.6
-  to 2.1 times with 11 columns, measured locally.
+  a row id, or a time range sorted by another column), it is one statement with those filters in
+  `PREWHERE`. Any other sorted series finds its keys first and reads the table twice; its statement
+  shows `IN (SELECT`. On dev on 30 November 2026, one device of a 37.8 million row experiment took
+  0.45 to 0.54 s sorted by capture time. A key filter that keeps most of the experiment is slower as
+  one statement when the series shows many columns: 1.6 to 2.1 times with 11 columns, measured
+  locally.
 - **The count of a series cut at its ceiling,** a second statement that passes over the
   experiment: 0.46 to 0.83 s in the same measurement.
 - **A window of `processed_timestamp` on rows processed out of capture order.** The

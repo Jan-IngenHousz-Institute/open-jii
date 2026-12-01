@@ -133,7 +133,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   private filterColumns: string[] = [];
   /** The filters every stored copy of a row answers alike, which may run before FINAL merges them. */
   private keyConditions: string[] = [];
-  /** The columns those filters read. */
+  /** The columns those filters narrow by; one the scope already holds, such as a chart of one macro
+   *  filtered by that macro again, drops no row. */
   private keyFiltered: string[] = [];
   /** The key column the scope holds to one macro or upload table. */
   private heldKey?: string;
@@ -333,8 +334,12 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   override filter(condition: FilterCondition): this {
     this.filterColumns.push(condition.column);
     if (this.isAnsweredByKey(condition)) {
-      this.keyConditions.push(this.buildFilterCondition(condition));
-      this.keyFiltered.push(this.columnExpression(condition.column));
+      const keyCondition = this.buildFilterCondition(condition);
+      this.keyConditions.push(keyCondition);
+      const isScoped = this.scope.includes(keyCondition);
+      if (!isScoped) {
+        this.keyFiltered.push(this.columnExpression(condition.column));
+      }
     }
     return super.filter(condition);
   }
