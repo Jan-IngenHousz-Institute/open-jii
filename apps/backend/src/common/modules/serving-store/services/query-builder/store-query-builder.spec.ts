@@ -60,6 +60,7 @@ describe("StoreQueryBuilder", () => {
       "device",
       "protocol_id",
       "workbook_run_id",
+      "workbook_version_id",
       "latitude",
       "longitude",
       "data",
@@ -70,6 +71,21 @@ describe("StoreQueryBuilder", () => {
       "plot",
     ]);
     expect(builder.build()).toContain("questions_data['plot'] AS `plot`");
+  });
+
+  it("reads and filters the workbook version of a measurement and of a macro result", () => {
+    for (const table of [MEASUREMENTS_TABLE, MACRO_RESULTS_TABLE]) {
+      const sql = new StoreQueryBuilder()
+        .read(table, "e1")
+        .select(["id", "workbook_version_id"])
+        .filter({ column: "workbook_version_id", operator: "equals", value: "wv1" })
+        .build();
+
+      expect(sql).toContain(
+        "SELECT toString(id) AS `id`, workbook_version_id AS `workbook_version_id`",
+      );
+      expect(sql).toContain("workbook_version_id = 'wv1'");
+    }
   });
 
   it("types contributors and devices as the warehouse does, holding their ids", () => {
@@ -475,6 +491,30 @@ describe("StoreQueryBuilder", () => {
     expect(sql).toContain(`${plot} > 5`);
     expect(sql).not.toContain(`toFloat64(${plot}) > 5`);
     expect(sql).toContain(`toString(${plot}) LIKE '%900%'`);
+  });
+
+  it("reads an in list once per value, not once per value for each value", () => {
+    const values = Array.from({ length: 1_000 }, (_, index) => index);
+    let reads = 0;
+    const counted = new Proxy(values, {
+      get(target, property, receiver) {
+        if (typeof property === "string" && /^\d+$/.test(property)) {
+          reads += 1;
+        }
+        const value: unknown = Reflect.get(target, property, receiver);
+        return value;
+      },
+    });
+
+    const sql = new StoreQueryBuilder()
+      .read(UPLOADS_TABLE, "e1", "t1")
+      .parseVariant("uploaded_data", "OBJECT<plot: BIGINT>", "upload")
+      .select(["plot"])
+      .filter({ column: "plot", operator: "in", value: counted })
+      .build();
+
+    expect(sql).toContain("IN (0, 1, 2,");
+    expect(reads).toBeLessThan(5 * values.length);
   });
 
   it("sorts a contributor's name by the place of each row's id, with Spark's null order", () => {

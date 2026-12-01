@@ -120,7 +120,7 @@ describe("WidgetSlot", () => {
 
   it("renders a table widget through the editor when given one (no API errors)", () => {
     // The table editor pulls table data; mount empty defaults so the request resolves.
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         {
           name: "raw_data",

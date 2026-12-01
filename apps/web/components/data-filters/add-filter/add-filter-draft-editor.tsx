@@ -25,6 +25,7 @@ import {
   operatorValueShape,
   operatorsForColumn,
 } from "../filter-operators";
+import { TooManyValuesMessage } from "../too-many-values-message";
 import { FilterValueInput } from "../value-input";
 
 export interface AddFilterDraftEditorProps {
@@ -49,6 +50,7 @@ export function AddFilterDraftEditor({
   const operator = useWatch({ control: form.control, name: "operator" });
   const value = useWatch({ control: form.control, name: "value" });
   const canApply = form.formState.isValid;
+  const draft: ExperimentDataFilter = { column: column.name, operator, value };
 
   const handleOperatorChange = (op: string) => {
     const next = op as ExperimentDataFilterOperator;
@@ -91,6 +93,7 @@ export function AddFilterDraftEditor({
         experimentId={experimentId}
         tableName={tableName}
       />
+      <TooManyValuesMessage filter={draft} />
       <div className="flex items-center justify-end gap-2 pt-1">
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           {t("dataFilters.cancel")}

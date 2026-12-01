@@ -3,14 +3,23 @@ import {
   createExperimentTable,
   createFilterWidget,
 } from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  zExperimentDataReadBody,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { DashboardFiltersProvider } from "../../dashboard-filters-context";
 import { LoadedTableView } from "./loaded-table-view";
+
+/** The read a request carried in its body. */
+const readOf = (call: SpyCall | undefined) => zExperimentDataReadBody.parse(call?.body);
 
 function mountDataAndTables(opts: {
   tableName: string;
@@ -18,7 +27,7 @@ function mountDataAndTables(opts: {
   rows?: Record<string, unknown>[];
 }) {
   const rows = opts.rows ?? [{ id: "r1", value: 1 }];
-  const spy = server.mount(contract.experiments.getExperimentData, {
+  const spy = server.mount(contract.experiments.queryExperimentData, {
     body: [
       createExperimentDataTable({
         name: opts.tableName,
@@ -71,7 +80,7 @@ describe("LoadedTableView", () => {
     await user.click(next);
     await waitFor(() => {
       const last = spy.calls[spy.calls.length - 1];
-      expect(last.query.page).toBe("2");
+      expect(readOf(last).page).toBe(2);
     });
   });
 
@@ -87,7 +96,7 @@ describe("LoadedTableView", () => {
     await user.click(next);
     await waitFor(() => {
       const last = spy.calls[spy.calls.length - 1];
-      expect(last.query.page).toBe("2");
+      expect(readOf(last).page).toBe(2);
     });
 
     // Apply a filter: the new request still paginates (page=1), and the
@@ -102,13 +111,13 @@ describe("LoadedTableView", () => {
     );
     await waitFor(() => {
       const last = spy.calls[spy.calls.length - 1];
-      expect(last.query.filters).toBeDefined();
-      expect(last.query.page).toBe("1");
+      expect(readOf(last).filters).toBeDefined();
+      expect(readOf(last).page).toBe(1);
     });
   });
 
   it("shows the load-failed empty state when the data fetch errors", async () => {
-    server.mount(contract.experiments.getExperimentData, { status: 500 });
+    server.mount(contract.experiments.queryExperimentData, { status: 500 });
     server.mount(contract.experiments.getExperimentTables, {
       body: [createExperimentTable({ identifier: "raw_data" })],
     });
@@ -124,9 +133,9 @@ describe("LoadedTableView", () => {
     const header = await screen.findByRole("columnheader", { name: /value/i });
     await user.click(header);
     await waitFor(() => {
-      const ordered = spy.calls.find((c) => c.query.orderBy === "value");
+      const ordered = spy.calls.find((c) => readOf(c).orderBy === "value");
       expect(ordered).toBeDefined();
-      expect(ordered?.query.orderDirection).toBe("ASC");
+      expect(readOf(ordered).orderDirection).toBe("ASC");
     });
   });
 
@@ -145,14 +154,14 @@ describe("LoadedTableView", () => {
     );
     await waitFor(() => expect(screen.getByText("7")).toBeInTheDocument());
     expect(screen.getByRole("columnheader", { name: /value/i })).toBeInTheDocument();
-    expect(spy.calls.map((call) => call.query.columns)).toEqual(["value,id"]);
+    expect(spy.calls.map((call) => readOf(call).columns)).toEqual(["value,id"]);
   });
 
   it("reads every column once the API rejects the selected ones, and keeps doing so", async () => {
     server.mount(contract.experiments.getExperimentTables, {
       body: [createExperimentTable({ identifier: "raw_data" })],
     });
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       status: 400,
       body: { message: "Unknown column" },
     });
@@ -175,7 +184,11 @@ describe("LoadedTableView", () => {
       />,
     );
     await waitFor(() => expect(spy.calls).toHaveLength(3));
-    expect(spy.calls.map((call) => call.query.columns)).toEqual(["gone,id", undefined, undefined]);
+    expect(spy.calls.map((call) => readOf(call).columns)).toEqual([
+      "gone,id",
+      undefined,
+      undefined,
+    ]);
   });
 
   it("survives a re-render while data is still loading (no autoReset loop)", async () => {
@@ -185,7 +198,7 @@ describe("LoadedTableView", () => {
     // Hold the data in a loading state briefly so the re-render lands while
     // `tableRows` is undefined — the window where an unstable `[]` data ref
     // used to send react-table's autoReset into an infinite microtask loop.
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       delay: 50,
       body: [
         createExperimentDataTable({
@@ -250,9 +263,80 @@ describe("LoadedTableView", () => {
       </DashboardFiltersProvider>,
     );
     await waitFor(() => expect(screen.getByText("11")).toBeInTheDocument());
-    expect(spy.calls[0]?.query.filters).toBe(
-      JSON.stringify([{ column: "value", operator: "not_in", value: [0, 20] }]),
-    );
+    expect(readOf(spy.calls[0]).filters).toEqual([
+      { column: "value", operator: "not_in", value: [0, 20] },
+    ]);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  const tooLong: ExperimentDataFilter = {
+    column: "device_id",
+    operator: "in",
+    value: Array.from({ length: DISTINCT_VALUES_MAX_LIMIT + 1 }, (_, index) => `SN-${index}`),
+  };
+  const answerRows = (rows: Record<string, unknown>[]) => [
+    createExperimentDataTable({
+      name: "raw_data",
+      data: {
+        columns: [{ name: "value", type_name: "DOUBLE", type_text: "DOUBLE" }],
+        rows,
+        totalRows: rows.length,
+        truncated: false,
+      },
+    }),
+  ];
+  const notice = () => screen.getByText("widget.filtersSkipped");
+
+  function renderWithTooLong() {
+    server.mount(contract.experiments.getExperimentTables, {
+      body: [createExperimentTable({ identifier: "raw_data" })],
+    });
+    return render(
+      <LoadedTableView
+        tableName="raw_data"
+        pageSize={25}
+        experimentId="exp-1"
+        widgetFilters={[tooLong]}
+      />,
+    );
+  }
+
+  it("names a filter of its own it leaves out while loading", async () => {
+    const held = server.mount(contract.experiments.queryExperimentData, { delay: "infinite" });
+
+    const { container } = renderWithTooLong();
+
+    await waitFor(() => expect(held.called).toBe(true));
+    expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names a filter of its own it leaves out once its read failed", async () => {
+    server.mount(contract.experiments.queryExperimentData, { status: 400 });
+
+    renderWithTooLong();
+
+    expect(await screen.findByText("widget.tableLoadFailed")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names a filter of its own it leaves out once its read came back empty", async () => {
+    server.mount(contract.experiments.queryExperimentData, { body: answerRows([]) });
+
+    renderWithTooLong();
+
+    expect(await screen.findByText("dataTable.noResults")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names a filter of its own it leaves out while showing rows", async () => {
+    server.mount(contract.experiments.queryExperimentData, {
+      body: answerRows([{ id: "r1", value: 11 }]),
+    });
+
+    renderWithTooLong();
+
+    expect(await screen.findByText("11")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
   });
 });

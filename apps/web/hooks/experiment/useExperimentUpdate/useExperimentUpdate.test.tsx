@@ -122,7 +122,7 @@ describe("useExperimentUpdate", () => {
       orpc.experiments.getDistinctColumnValues.key({ input: { id: "exp-1" } }),
     );
     expect(invalidatedKeys).toContainEqual(
-      orpc.experiments.getExperimentData.key({ input: { id: "exp-1" } }),
+      orpc.experiments.queryExperimentData.key({ input: { params: { id: "exp-1" } } }),
     );
   });
 
@@ -147,7 +147,7 @@ describe("useExperimentUpdate", () => {
       orpc.experiments.getDistinctColumnValues.key({ input: { id: "exp-1" } }),
     );
     expect(invalidatedKeys).not.toContainEqual(
-      orpc.experiments.getExperimentData.key({ input: { id: "exp-1" } }),
+      orpc.experiments.queryExperimentData.key({ input: { params: { id: "exp-1" } } }),
     );
   });
 });

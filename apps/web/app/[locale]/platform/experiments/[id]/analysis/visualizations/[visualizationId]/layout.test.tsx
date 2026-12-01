@@ -98,7 +98,7 @@ function mountEndpoints(
   server.mount(contract.experiments.getExperimentTableColumns, {
     body: { columns: table.data?.columns ?? [] },
   });
-  const data = server.mount(contract.experiments.getExperimentData, { body: [table] });
+  const data = server.mount(contract.experiments.queryExperimentData, { body: [table] });
   const update = server.mount(contract.experiments.updateExperimentVisualization, {
     body: visualization,
   });
