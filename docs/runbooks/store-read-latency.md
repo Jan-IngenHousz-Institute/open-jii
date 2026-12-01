@@ -37,9 +37,11 @@ LIMIT 10;
 
 The store masks every string value in its logs, so the example shows the read's shape with `'***'`
 for the experiment and the values it filters or sorts by. To run one again, put those values back
-and first run `USE store`, `SET prefer_column_name_to_alias = 1` and
-`SET do_not_merge_across_partitions_select_final = 1`, as the backend's client does. Without the
-last, FINAL merges across months and the plan is not the backend's.
+and first run `USE store`, `SET prefer_column_name_to_alias = 1`,
+`SET do_not_merge_across_partitions_select_final = 1` and
+`SET use_skip_indexes_if_final_exact_mode = 1`, as the backend's client does. Without the last two
+the plan is not the backend's: the first makes FINAL merge each month separately, the second
+decides which granules a skip index keeps under FINAL.
 The backend logs which experiment and table each page read was for. In CloudWatch Logs Insights,
 on `/aws/ecs/backend-service-<env>`:
 
@@ -84,10 +86,11 @@ fields @timestamp, operation, deviceId
   `processed_times` index keeps each granule whose lowest to highest stored processed time meets the
   window, a range that rows processed again widen once merged among older ones, and FINAL then adds
   back granules whose keys overlap those kept. `EXPLAIN indexes = 1` in front of the read gives what
-  FINAL reads under `PrimaryKeyExpand`. `Skip` is one figure for every part read, and n/n means the
-  index pruned none of them: parts it is not yet built for (`serving-store-reload`) pass all their
-  granules, and so do built parts that lie inside the window. The figure alone does not show whether
-  older parts are built.
+  FINAL reads under `PrimaryKeyExpand`. `Skip` gives `Parts` and `Granules` for every part read
+  together: `Parts: n/n` means no whole part was skipped, and `Granules: n/n` that no granule was.
+  Parts the index is not yet built for (`serving-store-reload`) pass all their granules, and so do
+  built parts that lie inside the window, so the figures alone do not show whether older parts are
+  built.
 - **A device page for a device with many rows in its window.** Its measurement reads
   (`device_measurements`, `device_newest_measurements`, `device_last_activity` and
   `device_experiment_ids`) take the device's rows from `measurements_by_device` alone, where the
