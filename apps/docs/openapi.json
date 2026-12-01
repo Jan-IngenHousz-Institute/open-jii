@@ -32005,6 +32005,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "live": {
+                      "type": "boolean"
                     }
                   },
                   "required": [

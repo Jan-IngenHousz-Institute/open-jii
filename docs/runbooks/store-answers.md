@@ -4,8 +4,10 @@
 store's instance scrapes ClickHouse's Prometheus endpoint (port 9363) every minute and ships its
 uptime, so the series stops when ClickHouse stops answering, or when the instance or the agent
 stops. While ClickHouse is the cause, the pipelines cannot write to the store and nothing can read
-from it. The deploy's database migrations fail too, since they migrate the store first, and that
-holds back the backend and web deploys; see
+from it. Device pages answer from the warehouse meanwhile: a request whose store read fails, or
+takes more than 5 seconds, is read again there, so each device page waits up to 5 seconds first. The
+deploy's database migrations fail too, since they migrate the store first, and that holds back the
+backend and web deploys; see
 [Shipping a Postgres change while the store is down](#shipping-a-postgres-change-while-the-store-is-down).
 
 A change to the instance's user data replaces the instance, so an apply that changes it fires this

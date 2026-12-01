@@ -6,8 +6,9 @@ import type { ExperimentDataFlagged } from "@repo/api/domains/experiment/data/ex
 
 import { hasAggregationContent } from "../../../common/modules/databricks/services/query-builder/expressions/aggregation";
 import { FlattenedFields } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
+import type { FlattenedField } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
-import { success } from "../../../common/utils/fp-utils";
+import { AppError, failure, success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import { UserRepository } from "../../../users/core/repositories/user.repository";
 import type {
@@ -118,7 +119,18 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
 
     const sortsByRegistry =
       devices !== undefined &&
-      (this.sortsWholeDevice(params, idColumns) || this.sumsByDevice(params, idColumns));
+      (this.sortsWholeDevice(params, idColumns) ||
+        this.sumsByDevice(params, idColumns) ||
+        this.picksExtremeDevice(params, idColumns));
+    // A read hands the store one order of ids, and a sort by name needs the contributors' order.
+    if (sortsByRegistry && this.sortsByContributorName(params, idColumns)) {
+      return failure(
+        AppError.badRequest(
+          "The store cannot sort by a contributor's name beside the least, greatest or running sum of a device",
+          "INVALID_QUERY_INPUT",
+        ),
+      );
+    }
     const orderResult = sortsByRegistry
       ? success(this.registryOrder(devices))
       : await this.contributorOrder(params, idColumns);
@@ -208,12 +220,7 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     params: ExperimentQueryParams,
     idColumns: IdColumns,
   ): Promise<Result<string[][] | undefined>> {
-    if (params.ordering === undefined || params.ordering.mode !== undefined) {
-      return success(undefined);
-    }
-    const [column, field] = this.structPath(params.ordering.column);
-    const isContributorName = idColumns.get(column) === "contributor" && field === "name";
-    if (!isContributorName) {
+    if (!this.sortsByContributorName(params, idColumns)) {
       return success(undefined);
     }
 
@@ -231,6 +238,33 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
         ({ id }) => id,
       ),
     );
+  }
+
+  private sortsByContributorName(params: ExperimentQueryParams, idColumns: IdColumns): boolean {
+    const path = this.sortedPath(params);
+    if (path === undefined) {
+      return false;
+    }
+    // A payload field's own name comes before a path into a contributor, as the store reads it.
+    const isField = this.payloadFields(params).some(({ key }) => key === path);
+    const [column, field] = this.structPath(path);
+    return !isField && idColumns.get(column) === "contributor" && field === "name";
+  }
+
+  /**
+   * The path into the rows a read's sort orders them by. An aggregate of the sort's name is what
+   * the read sorts, but a running sum with nothing grouped still adds the rows up along the path.
+   */
+  private sortedPath({ ordering, aggregation }: ExperimentQueryParams): string | undefined {
+    if (ordering === undefined || ordering.mode !== undefined) {
+      return undefined;
+    }
+    const functions = aggregation?.functions ?? [];
+    const isAggregate = functions.some(({ alias }) => alias === ordering.column);
+    const isUngroupedSum =
+      (aggregation?.groupBy ?? []).length === 0 &&
+      functions.some((item) => item.function === "cumsum");
+    return isAggregate && !isUngroupedSum ? undefined : ordering.column;
   }
 
   /**
@@ -392,17 +426,22 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     if (!this.store.takesCustomMetadata(source.tableType, source.tableName)) {
       return new Set();
     }
+    return new Set(
+      this.payloadFields(source)
+        .filter(({ column }) => column === "custom_metadata")
+        .map(({ key }) => key),
+    );
+  }
+
+  /** A table's payload fields under the names a read gives them, which may hold a dot. */
+  private payloadFields(source: ExperimentQuerySource): FlattenedField[] {
     const sources = (source.variants ?? []).map(({ columnName, schema, suffix }) => ({
       column: columnName,
       schema,
       suffix: suffix ?? columnName,
     }));
     const reserved = [...this.store.reservedNames(), ...(source.reservedColumns ?? [])];
-    return new Set(
-      FlattenedFields.resolve(reserved, sources)
-        .filter(({ column }) => column === "custom_metadata")
-        .map(({ key }) => key),
-    );
+    return FlattenedFields.resolve(reserved, sources);
   }
 
   /** Every registered device, with only a serial a label shows; any other device reads none. */
@@ -424,11 +463,24 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     return hasRunningSum && first !== undefined && idColumns.get(first.column) === "device";
   }
 
-  private sortsWholeDevice({ ordering }: ExperimentQueryParams, idColumns: IdColumns): boolean {
-    if (ordering === undefined || ordering.mode !== undefined) {
+  /** The least or greatest whole device is the first or last in the registry's order. */
+  private picksExtremeDevice(
+    { aggregation }: ExperimentQueryParams,
+    idColumns: IdColumns,
+  ): boolean {
+    return (aggregation?.functions ?? []).some(
+      (item) =>
+        (item.function === "min" || item.function === "max") &&
+        idColumns.get(item.column) === "device",
+    );
+  }
+
+  private sortsWholeDevice(params: ExperimentQueryParams, idColumns: IdColumns): boolean {
+    const path = this.sortedPath(params);
+    if (path === undefined) {
       return false;
     }
-    const [column, field] = this.structPath(ordering.column);
+    const [column, field] = this.structPath(path);
     return idColumns.get(column) === "device" && field === undefined;
   }
 
