@@ -1,10 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import { redactRequestUrl } from "./redact-url.ts";
+import { redactRequestUrl, signedRequestQueryKeys } from "./redact-url.ts";
 
 const TOKEN = "eyJ2IjoxfQ.c2lnbmF0dXJl";
+const request = "client_id=fixture&ba_param=sig&sig=signature";
+const consent = `/en-US/oauth/consent?${request}`;
 
 describe("redactRequestUrl", () => {
+  it.each([
+    ["consent", consent, "/en-US/oauth/consent"],
+    ["login", `/en-US/login?${request}`, "/en-US/login"],
+    [
+      "registration",
+      `/en-US/register?callbackUrl=${encodeURIComponent(consent)}`,
+      "/en-US/register",
+    ],
+    ["referrer", `https://openjii.org${consent}`, "https://openjii.org/en-US/oauth/consent"],
+  ])("redacts the signed request in a %s URL", (_kind, url, expected) => {
+    expect(redactRequestUrl(url)).toBe(expected);
+    expect(signedRequestQueryKeys(url)).toEqual([
+      ...(_kind === "registration" ? ["callbackUrl"] : []),
+      "client_id",
+      "ba_param",
+      "sig",
+    ]);
+  });
   it.each(["unsubscribe", "resubscribe"])("redacts the token on the %s route", (route) => {
     expect(redactRequestUrl(`/api/v1/notifications/email/${route}/${TOKEN}`)).toBe(
       `/api/v1/notifications/email/${route}/[redacted]`,

@@ -3,6 +3,7 @@
 import { DepartureLink } from "@/components/navigation/list-departure/departure-link";
 import { Globe } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { isAuthFlowPath, localizedAuthHref } from "~/lib/auth-locale";
 import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -63,17 +64,30 @@ export function LanguageSwitcher({ locale, variant = "default" }: LanguageSwitch
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {locales.map((loc) => (
-          <DropdownMenuItem key={loc.code} asChild>
-            <DepartureLink
-              href={getLanguageSwitchUrl(loc.code)}
+        {locales.map((loc) =>
+          isAuthFlowPath(pathname) ? (
+            <DropdownMenuItem
+              key={loc.code}
               className={`w-full cursor-pointer ${loc.code === locale ? "bg-accent" : ""}`}
+              onSelect={() =>
+                window.location.assign(localizedAuthHref(new URL(window.location.href), loc.code))
+              }
             >
               <span className="mr-2">{loc.flag}</span>
               {loc.name}
-            </DepartureLink>
-          </DropdownMenuItem>
-        ))}
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem key={loc.code} asChild>
+              <DepartureLink
+                href={getLanguageSwitchUrl(loc.code)}
+                className={`w-full cursor-pointer ${loc.code === locale ? "bg-accent" : ""}`}
+              >
+                <span className="mr-2">{loc.flag}</span>
+                {loc.name}
+              </DepartureLink>
+            </DropdownMenuItem>
+          ),
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

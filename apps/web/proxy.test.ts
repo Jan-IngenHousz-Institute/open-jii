@@ -34,6 +34,18 @@ describe("locale proxy", () => {
     expect(response.headers.get("location")).toBe("https://openjii.org/en-US/about?source=e2e");
   });
 
+  it.each([
+    "/login",
+    "/register",
+    "/oauth/consent",
+    "/en-US/login",
+    "/en-US/register",
+    "/en-US/oauth/consent",
+  ])("sets the referrer policy on %s", async (path) => {
+    const response = await proxy(new NextRequest(`https://openjii.org${path}?sig=fixture`));
+    expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+  });
+
   it("passes a default-locale route's path on without asking PostHog", async () => {
     const response = await proxy(
       new NextRequest("https://openjii.org/en-US/login?callbackUrl=%2Fplatform"),
