@@ -379,17 +379,18 @@ describe("OAuth authorization server", () => {
     }
 
     const oauth_query = location.search.slice(1);
-    for (const [path, body] of [
-      ["/oauth2/consent", { accept: true, oauth_query }],
-      ["/oauth2/continue", { selected: true, oauth_query }],
-      ["/oauth2/delete-consent", { id: consent.id }],
+    for (const [path, body, status] of [
+      ["/oauth2/consent", { accept: true, oauth_query }, 401],
+      ["/oauth2/continue", { selected: true, oauth_query }, 401],
+      ["/oauth2/delete-consent", { id: consent.id }, 401],
+      ["/oauth2/update-consent", { id: consent.id, update: { scopes } }, 404],
     ] as const) {
       const result = await request(path, {
         method: "POST",
         headers: { ...keyHeaders, origin: webOrigin, "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-      expect(result.status, path).toBe(401);
+      expect(result.status, path).toBe(status);
     }
     expect((await request("/oauth2/get-consents", { headers: keyHeaders })).status).toBe(401);
     expect(await listConsents(cookie)).toEqual([consent]);
