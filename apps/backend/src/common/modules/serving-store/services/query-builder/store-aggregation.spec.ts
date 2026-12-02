@@ -863,7 +863,7 @@ describe("StoreAggregation", () => {
     expect(query.error.code).toBe("INVALID_QUERY_INPUT");
   });
 
-  it("refuses arithmetic over a list or a whole payload, and still counts and ranks a list", () => {
+  it("refuses arithmetic over anything but numbers and text, and still counts and ranks a list", () => {
     const read = (functions: AggregateExpression[]) =>
       adapter.buildExperimentQuery({
         ...storeRead("rawAnswerStats"),
@@ -877,6 +877,11 @@ describe("StoreAggregation", () => {
       ["annotations", { column: "annotations", function: "var" }],
       ["macros", { column: "macros", function: "cumsum" }],
       ["macros", { column: "macros", function: "corr", secondColumn: "latitude" }],
+      ["timestamp", { column: "timestamp", function: "avg" }],
+      ["date", { column: "date", function: "sum" }],
+      ["contributor", { column: "contributor", function: "sum" }],
+      ["contributor.id", { column: "contributor.id", function: "avg" }],
+      ["device", { column: "device", function: "avg" }],
     ];
 
     for (const [column, item] of refused) {
@@ -884,7 +889,7 @@ describe("StoreAggregation", () => {
       assertFailure(query);
       expect(query.error).toMatchObject({
         code: "INVALID_QUERY_INPUT",
-        message: `The store cannot read '${column}', a list or a whole payload, as a number`,
+        message: `The store cannot read '${column}' as a number: it holds no number or text`,
       });
     }
     assertSuccess(
@@ -893,6 +898,8 @@ describe("StoreAggregation", () => {
         { column: "macros", function: "count_distinct" },
         { column: "macros", function: "min" },
         { column: "id", function: "avg" },
+        { column: "latitude", function: "sum" },
+        { column: "device_name", function: "std" },
       ]),
     );
   });

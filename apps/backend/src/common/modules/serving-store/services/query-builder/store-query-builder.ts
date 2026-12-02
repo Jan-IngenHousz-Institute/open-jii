@@ -918,15 +918,15 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   /**
    * What arithmetic reads of a column: text as Spark casts it to a double. Spark's ANSI mode fails
-   * the read on text that holds no number, CAST_INVALID_INPUT, and so does the read here. A list or
-   * a whole payload holds no number to read.
+   * the read on text that holds no number, CAST_INVALID_INPUT, and so does the read here. A list, a
+   * payload, a time, a contributor or a device holds no number to read.
    */
   private numeric(name: string, sql: string): string {
     const type = this.rowTypes.get(name) ?? "";
-    const isListOrPayload = type.startsWith("ARRAY<") || type === "VARIANT";
-    if (isListOrPayload) {
+    const holdsNumber = isNumericType(type) || type === "STRING" || type === "BOOLEAN";
+    if (!holdsNumber) {
       throw new QueryBuilderInputError(
-        `The store cannot read '${name}', a list or a whole payload, as a number`,
+        `The store cannot read '${name}' as a number: it holds no number or text`,
       );
     }
     if (type !== "STRING") {
