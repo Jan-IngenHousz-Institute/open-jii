@@ -3,7 +3,8 @@
 import { Fingerprint, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSignInPasskey } from "~/hooks/auth/useSignInPasskey/useSignInPasskey";
-import { getAuthCallback } from "~/lib/auth-callback";
+import { getAuthCallback, getExpiredOAuthReturn } from "~/lib/auth-callback";
+import { isOAuthRedirect } from "~/lib/oauth-redirect";
 
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -13,18 +14,21 @@ import { LastUsedBadge } from "./last-used-badge";
 
 interface PasskeyLoginButtonProps {
   callbackUrl: string | undefined;
+  locale: string;
   isLastUsed?: boolean;
 }
 
-export function PasskeyLoginButton({ callbackUrl, isLastUsed }: PasskeyLoginButtonProps) {
+export function PasskeyLoginButton({ callbackUrl, locale, isLastUsed }: PasskeyLoginButtonProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const signInPasskey = useSignInPasskey();
 
   const handleClick = async () => {
     try {
-      await signInPasskey.mutateAsync(undefined);
-      router.push(getAuthCallback(callbackUrl));
+      const data = await signInPasskey.mutateAsync(undefined);
+      if (!isOAuthRedirect(data)) {
+        router.push(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl));
+      }
     } catch {
       // Covers WebAuthn ceremony cancellation too.
       toast({ description: t("auth.passkeyError"), variant: "destructive" });

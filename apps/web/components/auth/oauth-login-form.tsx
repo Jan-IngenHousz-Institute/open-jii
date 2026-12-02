@@ -3,7 +3,7 @@
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { env } from "~/env";
-import { getAuthCallback } from "~/lib/auth-callback";
+import { getAuthCallback, getExpiredOAuthReturn } from "~/lib/auth-callback";
 
 import { authClient } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
@@ -33,7 +33,7 @@ export function OAuthLoginForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setIsPending(true);
-    const destination = getAuthCallback(callbackUrl);
+    const destination = getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl);
     const callback = new URL(destination, env.NEXT_PUBLIC_BASE_URL);
     const redirectUrl =
       callback.origin === new URL(env.NEXT_PUBLIC_BASE_URL).origin

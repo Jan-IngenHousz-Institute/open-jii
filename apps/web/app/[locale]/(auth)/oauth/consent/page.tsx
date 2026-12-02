@@ -1,0 +1,68 @@
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import z from "zod";
+import { auth } from "~/app/actions/auth";
+import { AuthBackground } from "~/components/auth/auth-background";
+import { OAuthConsentForm } from "~/components/auth/oauth-consent-form";
+import { PublicNavbar } from "~/components/navigation/public-navbar";
+import { getOAuthAppName, getOAuthConsentRequest } from "~/lib/oauth-consent";
+import type { SearchParamsType } from "~/util/searchParams";
+
+async function consentContent({
+  locale,
+  searchParams,
+}: {
+  locale: string;
+  searchParams: SearchParamsType;
+}) {
+  const params = await searchParams;
+  if (params.expired === "1") return <OAuthConsentForm error="expiredRequest" />;
+
+  const request = getOAuthConsentRequest(params);
+  if (!request) return <OAuthConsentForm error="invalidRequest" />;
+  if (request.expiresAt <= Date.now()) return <OAuthConsentForm error="expiredRequest" />;
+
+  const session = await auth();
+  if (!session?.user) redirect(`/${locale}/login?${request.query}`);
+
+  const cookie = (await headers()).get("cookie") ?? "";
+  const name = await getOAuthAppName(request.clientId, cookie);
+  if (!name) return <OAuthConsentForm error="appUnavailable" />;
+
+  if (!session.user.registered || !z.string().email().safeParse(session.user.email).success) {
+    const destination = `/${locale}/oauth/consent?${request.query}`;
+    const registration = new URLSearchParams({ callbackUrl: destination });
+    redirect(`/${locale}/register?${registration}`);
+  }
+
+  return (
+    <OAuthConsentForm
+      key={request.query}
+      app={{
+        name,
+        email: session.user.email,
+        query: request.query,
+        permissionKeys: request.permissionKeys,
+      }}
+    />
+  );
+}
+
+export default async function OAuthConsentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: SearchParamsType;
+}) {
+  const { locale } = await params;
+  return (
+    <>
+      <PublicNavbar locale={locale} />
+      <AuthBackground alt="" />
+      <main className="relative z-10 flex min-h-[calc(100svh-4rem)] items-center justify-center px-4 py-8">
+        {await consentContent({ locale, searchParams })}
+      </main>
+    </>
+  );
+}

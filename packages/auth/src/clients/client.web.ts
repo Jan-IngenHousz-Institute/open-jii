@@ -1,4 +1,5 @@
 import { apiKeyClient } from "@better-auth/api-key/client";
+import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import {
@@ -14,6 +15,24 @@ import { ac, roles } from "../access.ts";
 import type { auth } from "../server.ts";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020";
+
+function getOAuthRequest() {
+  if (typeof window === "undefined") return;
+  const query = new URLSearchParams(window.location.search);
+  return query.has("sig") && query.getAll("ba_param").includes("exp") ? query : undefined;
+}
+
+function isExpired(query: URLSearchParams) {
+  const expiry = Number(query.get("exp"));
+  return expiry > 0 && expiry * 1_000 <= Date.now();
+}
+
+export function hasExpiredOAuthRequest() {
+  const query = getOAuthRequest();
+  return query !== undefined && isExpired(query);
+}
+
+const providerClient = oauthProviderClient();
 
 export const authClient = createAuthClient({
   baseURL: `${BACKEND_URL}/api/v1/auth`,
@@ -31,6 +50,19 @@ export const authClient = createAuthClient({
     }),
     apiKeyClient(),
     passkeyClient(),
+    {
+      ...providerClient,
+      fetchPlugins: providerClient.fetchPlugins.map((plugin) => ({
+        ...plugin,
+        hooks: {
+          ...plugin.hooks,
+          async onRequest(context) {
+            const query = getOAuthRequest();
+            if (query && !isExpired(query)) await plugin.hooks.onRequest(context);
+          },
+        },
+      })),
+    },
     lastLoginMethodClient(),
   ],
 });

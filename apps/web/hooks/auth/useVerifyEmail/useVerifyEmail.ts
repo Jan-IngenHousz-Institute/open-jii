@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { revalidateAuth } from "~/app/actions/revalidate";
+import { isOAuthRedirect } from "~/lib/oauth-redirect";
 
 import { authClient } from "@repo/auth/client";
 
@@ -20,7 +21,7 @@ export function useVerifyEmail() {
       return response;
     },
     onSuccess: async (response) => {
-      if (response.data) {
+      if (response.data && !isOAuthRedirect(response.data)) {
         // Update session cache
         queryClient.setQueryData(["auth", "session"], response.data);
 

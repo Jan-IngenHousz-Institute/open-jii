@@ -1032,7 +1032,21 @@
     "checkEmail": null,
     "loginWith-passkey": null,
     "lastUsed": null,
-    "passkeyError": null
+    "passkeyError": null,
+    "consent": {
+      "title": "{{app}} verbinden",
+      "account": "openJII-account: {{email}}",
+      "read": "Kan lezen wat u in openJII kunt openen",
+      "write": "Kan wijzigingen doorvoeren die u goedkeurt",
+      "approve": "Goedkeuren",
+      "decline": "Weigeren",
+      "pending": "Het verzoek wordt beantwoord …",
+      "errorTitle": "De app kon niet worden verbonden",
+      "invalidRequest": "Dit verzoek ontbreekt, is ongeldig of is verlopen. Start een nieuwe verbinding vanuit de app.",
+      "expiredRequest": "Dit verzoek is verlopen. Start een nieuwe verbinding vanuit de app.",
+      "appUnavailable": "openJII kon de gegevens van deze app niet laden. Start een nieuwe verbinding vanuit de app.",
+      "submitFailed": "openJII kon uw antwoord niet opslaan. Start een nieuwe verbinding vanuit de app."
+    }
   },
   "registration": {
     "title": null,

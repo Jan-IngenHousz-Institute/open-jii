@@ -13,7 +13,7 @@ describe("PasskeyLoginButton", () => {
 
   it("signs in with a passkey and redirects to the callback URL", async () => {
     const user = userEvent.setup();
-    const { router } = render(<PasskeyLoginButton callbackUrl="/cb" />);
+    const { router } = render(<PasskeyLoginButton locale="en-US" callbackUrl="/cb" />);
 
     await user.click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
 
@@ -23,7 +23,7 @@ describe("PasskeyLoginButton", () => {
 
   it("falls back to /platform without a callback URL", async () => {
     const user = userEvent.setup();
-    const { router } = render(<PasskeyLoginButton callbackUrl={undefined} />);
+    const { router } = render(<PasskeyLoginButton locale="en-US" callbackUrl={undefined} />);
 
     await user.click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
 
@@ -34,7 +34,7 @@ describe("PasskeyLoginButton", () => {
     ["http://localhost:3100/login/openjii", "http://localhost:3100/login/openjii"],
     ["https://example.com", "/platform"],
   ])("validates the return address %s", async (callbackUrl, expected) => {
-    const { router } = render(<PasskeyLoginButton callbackUrl={callbackUrl} />);
+    const { router } = render(<PasskeyLoginButton locale="en-US" callbackUrl={callbackUrl} />);
     await userEvent.setup().click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(expected));
   });
@@ -45,7 +45,7 @@ describe("PasskeyLoginButton", () => {
       error: { message: "Cancelled" },
     } as never);
     const user = userEvent.setup();
-    const { router } = render(<PasskeyLoginButton callbackUrl="/cb" />);
+    const { router } = render(<PasskeyLoginButton locale="en-US" callbackUrl="/cb" />);
 
     await user.click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
 
@@ -59,13 +59,13 @@ describe("PasskeyLoginButton", () => {
   });
 
   it("shows the last used badge when isLastUsed is set", () => {
-    render(<PasskeyLoginButton callbackUrl="/cb" isLastUsed />);
+    render(<PasskeyLoginButton locale="en-US" callbackUrl="/cb" isLastUsed />);
 
     expect(screen.getByText("auth.lastUsed")).toBeInTheDocument();
   });
 
   it("hides the last used badge by default", () => {
-    render(<PasskeyLoginButton callbackUrl="/cb" />);
+    render(<PasskeyLoginButton locale="en-US" callbackUrl="/cb" />);
 
     expect(screen.queryByText("auth.lastUsed")).not.toBeInTheDocument();
   });
