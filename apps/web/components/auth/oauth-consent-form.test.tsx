@@ -2,17 +2,18 @@ import { createSession } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { http, HttpResponse } from "msw";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import Page from "~/app/[locale]/(auth)/oauth/consent/page";
-import { auth } from "~/app/actions/auth";
+import type ConsentPage from "~/app/[locale]/(auth)/oauth/consent/page";
 import { env } from "~/env";
 import type { SearchParamType } from "~/util/searchParams";
 
 import { createInstance } from "@repo/i18n/client";
 import common from "@repo/i18n/locales/en-US/common.json";
 
+vi.unmock("@repo/auth/client");
 vi.unmock("@repo/i18n");
 vi.unmock("@repo/i18n/client");
 vi.mock("~/components/navigation/public-navbar", () => ({ PublicNavbar: () => null }));
@@ -21,8 +22,24 @@ const i18n = createInstance();
 const provider = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/oauth2`;
 const appName = "Research Notebook";
 const email = "seed@openjii.local";
+const sessionCookie = "better-auth.session_token=researcher";
+const sessionUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/get-session`;
+
+function mountSession(user: { email?: string; id?: string; registered?: boolean } = { email }) {
+  const requestHeaders = vi.fn<(headers: Headers) => void>();
+  server.use(
+    http.get(sessionUrl, ({ request }) => {
+      requestHeaders(request.headers);
+      return HttpResponse.json(createSession({ user }));
+    }),
+  );
+  return requestHeaders;
+}
+
+let Page: typeof ConsentPage;
 
 beforeAll(async () => {
+  ({ default: Page } = await import("~/app/[locale]/(auth)/oauth/consent/page"));
   await i18n.init({
     lng: "en-US",
     resources: { "en-US": { common } },
@@ -32,11 +49,12 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  vi.mocked(auth).mockResolvedValue(createSession({ user: { email } }));
+  vi.mocked(headers).mockResolvedValue(new Headers({ cookie: sessionCookie }));
+  mountSession();
 });
 
 afterEach(() => {
-  vi.mocked(auth).mockReset();
+  vi.mocked(headers).mockReset();
   vi.mocked(redirect).mockReset();
 });
 
@@ -92,6 +110,46 @@ describe("App consent", () => {
     expect(screen.getByRole("button", { name: "Approve" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Decline" })).toHaveFocus();
+  });
+
+  it("uses the displayed researcher's cookie for the session and approval", async () => {
+    mountApp();
+    const lookups = mountSession({ email, id: "cookie-researcher" });
+    vi.mocked(headers).mockResolvedValue(
+      new Headers({ cookie: sessionCookie, "x-api-key": "another-researcher" }),
+    );
+    const approve = vi.fn<(headers: Headers) => void>();
+    server.use(
+      http.post(`${provider}/consent`, ({ request }) => {
+        approve(request.headers);
+        return HttpResponse.json({
+          redirect: true,
+          url: "com.example.notebook:/callback?code=approved",
+        });
+      }),
+    );
+
+    await showConsent();
+    expect(screen.getByText(`openJII account: ${email}`)).toBeVisible();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("heading", { name: "App approved" })).toBeVisible();
+    expect(lookups).toHaveBeenCalledTimes(2);
+    expect(approve).toHaveBeenCalledOnce();
+    for (const [headers] of [...lookups.mock.calls, ...approve.mock.calls]) {
+      expect(headers.get("cookie")).toBe(sessionCookie);
+      expect(headers.get("x-api-key")).toBeNull();
+    }
+  });
+
+  it("asks the researcher to sign in when there is no session cookie", async () => {
+    const lookups = mountSession();
+    vi.mocked(headers).mockResolvedValue(new Headers({ "x-api-key": "another-researcher" }));
+    vi.mocked(redirect).mockImplementation((destination) => {
+      throw new Error(destination);
+    });
+
+    await expect(showConsent()).rejects.toThrow(/^\/en-US\/login\?/);
+    expect(lookups).not.toHaveBeenCalled();
   });
 
   it("shows both requested permissions", async () => {
@@ -218,7 +276,7 @@ describe("App consent", () => {
       }),
     );
     await showConsent();
-    vi.mocked(auth).mockResolvedValue(createSession({ user: { id: "another-researcher" } }));
+    mountSession({ id: "another-researcher" });
     await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -249,7 +307,7 @@ describe("App consent", () => {
 
   it("preserves the provider request while a new user completes registration", async () => {
     mountApp();
-    vi.mocked(auth).mockResolvedValue(createSession({ user: { email, registered: false } }));
+    mountSession({ email, registered: false });
     const navigation = new Error("Redirect");
     vi.mocked(redirect).mockImplementation(() => {
       throw navigation;

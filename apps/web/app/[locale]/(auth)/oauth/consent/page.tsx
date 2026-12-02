@@ -1,8 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import z from "zod";
-import { auth } from "~/app/actions/auth";
-import { submitOAuthConsent } from "~/app/actions/oauth-consent";
+import { getOAuthCookieSession, submitOAuthConsent } from "~/app/actions/oauth-consent";
 import { AuthBackground } from "~/components/auth/auth-background";
 import { OAuthConsentForm } from "~/components/auth/oauth-consent-form";
 import { PublicNavbar } from "~/components/navigation/public-navbar";
@@ -24,10 +23,10 @@ async function consentContent({
   if (!request) return <OAuthConsentForm error="invalidRequest" />;
   if (request.expiresAt <= Date.now()) return <OAuthConsentForm error="expiredRequest" />;
 
-  const session = await auth();
+  const cookie = (await headers()).get("cookie") ?? "";
+  const session = await getOAuthCookieSession(cookie);
   if (!session?.user) redirect(`/${locale}/login?${request.query}`);
 
-  const cookie = (await headers()).get("cookie") ?? "";
   const name = await getOAuthAppName(request.clientId, cookie);
   if (!name) return <OAuthConsentForm error="appUnavailable" />;
 
