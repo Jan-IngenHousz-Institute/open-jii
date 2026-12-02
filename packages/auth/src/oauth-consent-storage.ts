@@ -2,7 +2,9 @@ import type { DBAdapter } from "better-auth";
 import { z } from "zod";
 
 import type { DatabaseInstance } from "@repo/database";
-import { and, eq, gt, inArray, like, oauthConsents, verifications } from "@repo/database";
+import { and, eq, gt, inArray, like, oauthConsents, sql, verifications } from "@repo/database";
+
+const authorizationCodeIdentifier = "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$";
 
 const authorizationCodeOwner = z.object({
   type: z.literal("authorization_code"),
@@ -17,6 +19,11 @@ function readCodeOwner(value: string) {
   } catch {
     return undefined;
   }
+}
+
+function jsonFieldPattern(field: string, value: string) {
+  const fragment = `${JSON.stringify(field)}:${JSON.stringify(value)}`;
+  return `%${fragment.replace(/[\\%_]/g, "\\$&")}%`;
 }
 
 export function withOAuthConsentStorage(adapter: DBAdapter, database: DatabaseInstance): DBAdapter {
@@ -35,6 +42,7 @@ export function withOAuthConsentStorage(adapter: DBAdapter, database: DatabaseIn
       }
 
       const id = filter.value;
+      // Remove this consent and token wrapper with Better Auth 1.8 (better-auth/better-auth#10386).
       await database.transaction(async (tx) => {
         const removed = await tx
           .delete(oauthConsents)
@@ -44,10 +52,18 @@ export function withOAuthConsentStorage(adapter: DBAdapter, database: DatabaseIn
         const [{ userId, clientId }] = removed;
         if (!userId) return;
 
+        // Remove outstanding authorization codes with consent (better-auth/better-auth#11318).
         const candidates = await tx
           .select({ id: verifications.id, value: verifications.value })
           .from(verifications)
-          .where(and(gt(verifications.expiresAt, new Date()), like(verifications.value, "{%")));
+          .where(
+            and(
+              gt(verifications.expiresAt, new Date()),
+              sql`${verifications.identifier} ~ ${authorizationCodeIdentifier}`,
+              like(verifications.value, jsonFieldPattern("userId", userId)),
+              like(verifications.value, jsonFieldPattern("client_id", clientId)),
+            ),
+          );
         const codeIds = candidates
           .filter(({ value }) => {
             const code = readCodeOwner(value);

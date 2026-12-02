@@ -295,7 +295,7 @@ describe("OAuth authorization server", () => {
     async (_kind, scope) => {
       const alice = await signIn();
       const bob = await signIn();
-      const { clientId } = await seedClient();
+      const { clientId } = await seedClient({ clientId: String.raw`research%_\app` });
       await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
       const options = { resource: mcpResource, scope };
       const aliceRequest = await authorize(clientId, alice.cookie, options);
@@ -303,6 +303,19 @@ describe("OAuth authorization server", () => {
       const aliceCode = await approve(aliceRequest.location, alice.cookie);
       const bobCode = await approve(bobRequest.location, bob.cookie);
       const [consent] = await listConsents(alice.cookie);
+      const otherVerifications = ["x".repeat(43), "auth-state:example"];
+      const value = JSON.stringify({
+        type: "authorization_code",
+        userId: alice.userId,
+        query: { client_id: clientId },
+      });
+      await db.insert(verifications).values(
+        otherVerifications.map((identifier) => ({
+          identifier,
+          value,
+          expiresAt: new Date(Date.now() + 60_000),
+        })),
+      );
 
       expect((await post("/oauth2/delete-consent", { id: consent.id }, alice.cookie)).status).toBe(
         200,
@@ -310,8 +323,16 @@ describe("OAuth authorization server", () => {
       const pending = await db
         .select({ identifier: verifications.identifier })
         .from(verifications)
-        .where(inArray(verifications.identifier, [hash(aliceCode), hash(bobCode)]));
-      expect(pending).toEqual([{ identifier: hash(bobCode) }]);
+        .where(
+          inArray(verifications.identifier, [
+            hash(aliceCode),
+            hash(bobCode),
+            ...otherVerifications,
+          ]),
+        );
+      expect(pending.map(({ identifier }) => identifier).sort()).toEqual(
+        [hash(bobCode), ...otherVerifications].sort(),
+      );
       const result = await exchange(clientId, aliceCode, aliceRequest.verifier, mcpResource);
       expect(result.status).toBe(400);
       const error = z
