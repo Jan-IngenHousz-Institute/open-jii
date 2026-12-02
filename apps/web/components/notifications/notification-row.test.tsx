@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Notification } from "@repo/api/domains/notification/notification.schema";
 import * as translations from "@repo/i18n";
 
+import common from "../../../../packages/i18n/locales/en-US/common.json";
 import english from "../../../../packages/i18n/locales/en-US/notifications.json";
 import { NotificationRow } from "./notification-row";
 
@@ -58,7 +59,7 @@ async function renderRow(notification: Notification) {
   await i18n.init({
     lng: "en-US",
     defaultNS: "notifications",
-    resources: { "en-US": { notifications: english } },
+    resources: { "en-US": { notifications: english, common } },
     interpolation: { escapeValue: false },
   });
   vi.spyOn(translations, "useTranslation").mockImplementation(
@@ -230,5 +231,27 @@ describe("NotificationRow", () => {
       "href",
       expect.stringMatching(/\/platform\/account\/security$/),
     );
+  });
+
+  it("shows a connected app's permissions and links to Security", async () => {
+    await renderRow({
+      ...passkeyAdded({ appName: "Research Notebook", readAccess: "true", writeAccess: "true" }),
+      type: "app_connected",
+    });
+
+    const link = screen.getByRole("link", { name: /Research Notebook/ });
+    expect(link).toHaveTextContent(
+      "Research Notebook was connected to your openJII account. Can read what you can open in openJII. Can make changes you approve",
+    );
+    expect(link).toHaveAttribute("href", "/en-US/platform/account/security");
+  });
+
+  it("says that a disconnected app with no name can no longer act and links to Security", async () => {
+    await renderRow({ ...passkeyAdded({}), type: "app_disconnected" });
+
+    const link = screen.getByRole("link", {
+      name: /An app was disconnected and can no longer act for you/,
+    });
+    expect(link).toHaveAttribute("href", "/en-US/platform/account/security");
   });
 });

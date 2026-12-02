@@ -1,3 +1,6 @@
+import { Test } from "@nestjs/testing";
+import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
+import type { BetterAuthOptions } from "better-auth";
 import { toNodeHandler } from "better-auth/node";
 import nock from "nock";
 import {
@@ -22,17 +25,26 @@ import {
   eq,
   inArray,
   like,
+  notifications,
+  notificationPreferences,
   oauthAccessTokens,
   oauthClientResources,
   oauthClients,
   oauthConsents,
   oauthRefreshTokens,
   oauthResources,
+  profiles,
+  sql,
   verifications,
 } from "@repo/database";
 
+import { EmailAdapter } from "../../common/modules/email/services/email.adapter";
+import { success } from "../../common/utils/fp-utils";
+import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
 import { TestHarness } from "../../test/test-harness";
 import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
+import { NotifyAppConnectionUseCase } from "../application/use-cases/notify-app-connection/notify-app-connection";
+import { AppConnectionAuthHook } from "./hooks/app-connection-auth.hook";
 
 nock.disableNetConnect();
 nock.enableNetConnect(/^(localhost|127\.0\.0\.1):\d+$/);
@@ -109,7 +121,7 @@ async function signIn() {
     .getSetCookie()
     .map((entry) => entry.split(";", 1)[0])
     .join("; ");
-  return { cookie, userId: response.user.id };
+  return { cookie, userId: response.user.id, email };
 }
 
 async function seedClient(overrides: Partial<typeof oauthClients.$inferInsert> = {}) {
@@ -1222,4 +1234,225 @@ describe("OAuth token requests over HTTP", () => {
       expect(await issuedCodes(clientId)).toEqual([]);
     },
   );
+});
+
+describe("app connection notices", () => {
+  const appName = "Research Notebook";
+  const hooks: NonNullable<BetterAuthOptions["hooks"]> = auth.options.hooks;
+  const originalHooks = { ...hooks };
+  let hookApp: Awaited<ReturnType<typeof registerAppHook>> | undefined;
+
+  async function registerAppHook() {
+    const module = await Test.createTestingModule({
+      imports: [BetterAuthModule.forRoot({ auth, disableGlobalAuthGuard: true })],
+      providers: [
+        AppConnectionAuthHook,
+        { provide: "DATABASE", useValue: testApp.database },
+        {
+          provide: NotifyAppConnectionUseCase,
+          useValue: testApp.module.get<NotifyAppConnectionUseCase>(NotifyAppConnectionUseCase),
+        },
+      ],
+    }).compile();
+    return module.createNestApplication().init();
+  }
+
+  beforeAll(async () => {
+    hookApp = await registerAppHook();
+  });
+
+  afterAll(async () => {
+    hooks.before = originalHooks.before;
+    hooks.after = originalHooks.after;
+    await hookApp?.close();
+  });
+
+  const appNotices = () =>
+    db
+      .select({
+        recipientId: notifications.recipientId,
+        type: notifications.type,
+        params: notifications.params,
+      })
+      .from(notifications)
+      .where(inArray(notifications.type, ["app_connected", "app_disconnected"]));
+
+  const remove = (id: string, cookie: string) => post("/oauth2/delete-consent", { id }, cookie);
+
+  async function signInResearcher() {
+    const researcher = await signIn();
+    await db.insert(profiles).values({
+      userId: researcher.userId,
+      firstName: "Alice",
+      lastName: "Researcher",
+      activated: true,
+    });
+    return researcher;
+  }
+
+  function watchEmail() {
+    return vi
+      .spyOn(testApp.module.get(EmailAdapter), "sendAppConnectionNotification")
+      .mockResolvedValue(success(undefined));
+  }
+
+  function drain() {
+    return testApp.module.get(NotificationOutboxWorker).drain();
+  }
+
+  it("notifies only the researcher who connects an app and stays quiet when they sign in again", async () => {
+    const owner = await signInResearcher();
+    await signIn();
+    const app = await seedClient({ name: appName });
+    const email = watchEmail();
+    await db.insert(notificationPreferences).values({
+      userId: owner.userId,
+      category: "account_security",
+      channel: "email",
+      enabled: false,
+    });
+
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const notices = await appNotices();
+    expect(notices).toHaveLength(1);
+    const [notice] = notices;
+    const connectedAt = z.iso.datetime().parse(notice.params.connectedAt);
+    expect(notice).toEqual({
+      recipientId: owner.userId,
+      type: "app_connected",
+      params: { appName, readAccess: "true", connectedAt },
+    });
+    await drain();
+    expect(email).toHaveBeenCalledExactlyOnceWith({
+      type: "app_connected",
+      email: owner.email,
+      ...notice.params,
+    });
+
+    const { location } = await authorize(app.clientId, owner.cookie);
+    expect(location.searchParams.get("code")).toBeTruthy();
+    expect(await appNotices()).toEqual([notice]);
+    await drain();
+    expect(email).toHaveBeenCalledTimes(1);
+  });
+
+  it("notifies once when the researcher adds permission to make changes", async () => {
+    const owner = await signInResearcher();
+    const approvedScopes = [...scopes, MCP_SCOPES.write];
+    const app = await seedClient({ name: appName, scopes: approvedScopes });
+    const email = watchEmail();
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    await drain();
+    email.mockClear();
+    const priorNotices = await appNotices();
+
+    const { location } = await authorize(app.clientId, owner.cookie, {
+      scope: approvedScopes.join(" "),
+    });
+    await approve(location, owner.cookie);
+
+    const notices = await appNotices();
+    expect(notices).toHaveLength(2);
+    expect(notices).toContainEqual(priorNotices[0]);
+    const upgrade = notices.find(({ params }) => params.writeAccess === "true");
+    const connectedAt = z.iso.datetime().parse(upgrade?.params.connectedAt);
+    expect(notices).toContainEqual({
+      recipientId: owner.userId,
+      type: "app_connected",
+      params: { appName, readAccess: "true", writeAccess: "true", connectedAt },
+    });
+    await drain();
+    expect(email).toHaveBeenCalledExactlyOnceWith({
+      type: "app_connected",
+      email: owner.email,
+      appName,
+      readAccess: "true",
+      writeAccess: "true",
+      connectedAt,
+    });
+  });
+
+  it("stays quiet when a researcher declines or a request is refused", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    const email = watchEmail();
+    const { location } = await authorize(app.clientId, owner.cookie);
+    const oauth_query = location.search.slice(1);
+
+    const declined = await post("/oauth2/consent", { accept: false, oauth_query }, owner.cookie);
+    expect(declined.status).toBe(200);
+    const { url } = redirectResponse.parse(await declined.json());
+    expect(new URL(url).searchParams.get("error")).toBe("access_denied");
+    expect((await post("/oauth2/consent", { accept: true, oauth_query })).status).toBe(401);
+    const refused = await post(
+      "/oauth2/consent",
+      { accept: true, oauth_query, scope: "profile" },
+      owner.cookie,
+    );
+    expect(refused.status).toBe(400);
+
+    expect(await listConsents(owner.cookie)).toEqual([]);
+    expect(await appNotices()).toEqual([]);
+    await drain();
+    expect(email).not.toHaveBeenCalled();
+  });
+
+  it.each([appName, null])("notifies only the owner once when disconnecting %s", async (name) => {
+    const owner = await signInResearcher();
+    const other = await signIn();
+    const app = await seedClient({ name });
+    const email = watchEmail();
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const [{ id }] = await listConsents(owner.cookie);
+    await drain();
+    email.mockClear();
+
+    expect((await remove(id, other.cookie)).status).toBe(401);
+    expect(await listConsents(owner.cookie)).toEqual([{ id, clientId: app.clientId }]);
+    expect(await appNotices()).toHaveLength(1);
+    await drain();
+    expect(email).not.toHaveBeenCalled();
+
+    expect((await remove(id, owner.cookie)).status).toBe(200);
+    expect((await remove(id, owner.cookie)).status).toBe(404);
+
+    expect(await listConsents(owner.cookie)).toEqual([]);
+    expect((await appNotices()).filter((notice) => notice.type === "app_disconnected")).toEqual([
+      {
+        recipientId: owner.userId,
+        type: "app_disconnected",
+        params: name ? { appName: name } : {},
+      },
+    ]);
+    await drain();
+    expect(email).toHaveBeenCalledExactlyOnceWith({
+      type: "app_disconnected",
+      email: owner.email,
+      ...(name ? { appName: name } : {}),
+    });
+  });
+
+  it("keeps the approval and the removal even when notification storage fails", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    const email = watchEmail();
+    await db.execute(sql`
+      alter table notifications add constraint test_app_notice_failure
+      check (type not in ('app_connected', 'app_disconnected'))
+    `);
+
+    try {
+      await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+      const [{ id }] = await listConsents(owner.cookie);
+      expect(id).toBeTruthy();
+
+      expect((await remove(id, owner.cookie)).status).toBe(200);
+      expect(await listConsents(owner.cookie)).toEqual([]);
+      expect(await appNotices()).toEqual([]);
+      await drain();
+      expect(email).not.toHaveBeenCalled();
+    } finally {
+      await db.execute(sql`alter table notifications drop constraint test_app_notice_failure`);
+    }
+  });
 });

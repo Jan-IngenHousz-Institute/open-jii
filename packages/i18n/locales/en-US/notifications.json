@@ -5,6 +5,7 @@
   "settings": "Notification settings",
   "unreadCount": "{{count}} unread",
   "someone": "Someone",
+  "unnamedApp": "An app",
   "empty": {
     "title": "You're all caught up",
     "filteredTitle": "Nothing here",
@@ -53,7 +54,7 @@
     },
     "account_security": {
       "label": "Account security",
-      "description": "Someone adds an API key or a passkey to your account."
+      "description": "An API key or passkey is added, or an app is connected to or disconnected from your account."
     }
   },
   "types": {
@@ -95,7 +96,9 @@
     "api_key_created": "A new API key, {{keyName}}, was added to your account",
     "passkey_added": "A new passkey, {{passkeyName}}, was added to your account",
     "passkey_added_unnamed": "A new passkey was added to your account",
-    "email_address_changed": "Your email address was changed from {{previousEmail}} to {{newEmail}}."
+    "email_address_changed": "Your email address was changed from {{previousEmail}} to {{newEmail}}.",
+    "app_connected": "{{appName}} was connected to your openJII account",
+    "app_disconnected": "{{appName}} was disconnected and can no longer act for you"
   },
   "preferences": {
     "title": "Email notifications",
