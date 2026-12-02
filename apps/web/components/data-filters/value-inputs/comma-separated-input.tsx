@@ -4,10 +4,7 @@ import type { ChangeEvent } from "react";
 import { useId, useState } from "react";
 
 import type { ExperimentDataFilterValue } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import {
-  parseNumericExclusionToken,
-  parseNumericFilterToken,
-} from "@repo/api/transforms/numeric-filter-token";
+import { parseNumericExclusionToken } from "@repo/api/transforms/numeric-filter-token";
 import { useTranslation } from "@repo/i18n";
 import { Input } from "@repo/ui/components/input";
 
@@ -24,7 +21,7 @@ interface InputDraft {
   text: string;
   source: string;
   pending: string;
-  entryMode: "saved" | "numeric" | "text";
+  edited: boolean;
 }
 
 function commaSeparatedParts(text: string): string[] {
@@ -34,14 +31,12 @@ function commaSeparatedParts(text: string): string[] {
     .filter(Boolean);
 }
 
-function numericParts(parts: (string | number)[], exclusionType?: string) {
+function numericParts(parts: (string | number)[], exclusionType: string) {
   const values: number[] = [];
   const notNumbers: string[] = [];
   const tooPrecise: string[] = [];
   for (const part of parts) {
-    const result = exclusionType
-      ? parseNumericExclusionToken(part, exclusionType)
-      : parseNumericFilterToken(part);
+    const result = parseNumericExclusionToken(part, exclusionType);
     if (result.kind === "number") values.push(result.value);
     else if (result.kind === "notNumber") notNumbers.push(String(part));
     else tooPrecise.push(String(part));
@@ -62,7 +57,7 @@ export function CommaSeparatedInput({
     text: formatted,
     source: formatted,
     pending: formatted,
-    entryMode: "saved",
+    edited: false,
   });
 
   if (draft.source !== formatted) {
@@ -71,7 +66,7 @@ export function CommaSeparatedInput({
       text: isEcho ? draft.text : formatted,
       source: formatted,
       pending: formatted,
-      entryMode: isEcho ? draft.entryMode : "saved",
+      edited: isEcho && draft.edited,
     });
   }
 
@@ -79,28 +74,28 @@ export function CommaSeparatedInput({
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const text = e.target.value;
     const parts = commaSeparatedParts(text);
-    const nextValue = numericType ? numericParts(parts, exclusionType).values : parts;
+    let nextValue: (string | number)[] = parts;
+    if (exclusionType) {
+      nextValue = numericParts(parts, exclusionType).values;
+    } else if (numericType) {
+      nextValue = parts.map((part) => (Number.isFinite(Number(part)) ? Number(part) : part));
+    }
     // Keep separators in the input when the parent echoes the parsed list back.
     setDraft({
       text,
       source: formatted,
       pending: scalarFilterDisplay(nextValue),
-      entryMode: numericType ? "numeric" : "text",
+      edited: true,
     });
     onChange(nextValue);
   };
 
-  const warnings =
-    numericType && (exclude || draft.entryMode === "numeric")
-      ? numericParts(
-          draft.entryMode !== "saved"
-            ? commaSeparatedParts(draft.text)
-            : Array.isArray(value)
-              ? value
-              : [],
-          exclusionType,
-        )
-      : undefined;
+  const warnings = exclusionType
+    ? numericParts(
+        draft.edited ? commaSeparatedParts(draft.text) : Array.isArray(value) ? value : [],
+        exclusionType,
+      )
+    : undefined;
   const hasWarning = warnings && (warnings.notNumbers.length > 0 || warnings.tooPrecise.length > 0);
 
   return (

@@ -1170,6 +1170,8 @@ describe("number question answers", () => {
 
   it.each([
     ["FLOAT", "0.1", "CAST('0.1' AS FLOAT)"],
+    ["DOUBLE", "0.6923076923076923", "0.6923076923076923"],
+    ["BIGINT", "9007199254740991", "9007199254740991"],
     ["DECIMAL(24,20)", "1e-20", "CAST('0.00000000000000000001' AS DECIMAL(24,20))"],
     ["DECIMAL(38,35)", "1", "CAST('1' AS DECIMAL(38,35))"],
   ])("uses an exact comparison literal in a %s exclusion", (columnType, value, literal) => {
@@ -1181,6 +1183,24 @@ describe("number question answers", () => {
     );
 
     expect(sql).toContain(`(\`dose\` NOT IN (${literal}) OR \`dose\` IS NULL)`);
+  });
+
+  it("ignores an exclusion token that would round to its decimal neighbour", () => {
+    const sql = unwrap(
+      service.buildQuery({
+        table: "measurements",
+        filters: [
+          {
+            column: "dose",
+            columnType: "DECIMAL(20,18)",
+            operator: "not_in",
+            value: ["1.0000000000000001"],
+          },
+        ],
+      }),
+    );
+
+    expect(sql).toContain("WHERE TRUE");
   });
 
   it("preserves the warehouse inclusion literals for a decimal field", () => {

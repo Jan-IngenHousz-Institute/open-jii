@@ -23,7 +23,7 @@ import type {
 import type { ExperimentDataJoin } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isNumericType } from "@repo/api/transforms/column-type-utils";
 import { joinedColumns } from "@repo/api/transforms/joined-columns";
-import { parseNumericFilterToken } from "@repo/api/transforms/numeric-filter-token";
+import { parseNumericExclusionToken } from "@repo/api/transforms/numeric-filter-token";
 import {
   hasRelativeTimeFilters,
   relativeTimeMinute,
@@ -223,7 +223,7 @@ export class FixtureQuery {
   ): ExperimentDataTable {
     const filters = resolveRelativeTimeFilters(query.filters ?? [], evaluatedAt);
     const filtered = table.rows.filter((row) =>
-      filters.every((filter) => this.matches(row, filter)),
+      filters.every((filter) => this.matches(row, filter, table.columns)),
     );
     const ceiling = query.limit ?? DATA_QUERY_MAX_LIMIT;
 
@@ -309,6 +309,7 @@ export class FixtureQuery {
   private matches(
     row: FixtureRow,
     filter: ReturnType<typeof resolveRelativeTimeFilters>[number],
+    columns: readonly ExperimentDataColumn[],
   ): boolean {
     const cell = this.cell(row, filter.column);
     if (cell === null) return filter.operator === "not_in";
@@ -340,12 +341,14 @@ export class FixtureQuery {
         return typeof scalar === "string" && this.like(String(cell), `%${scalar}%`);
       case "in":
         return list.some((item) => this.equal(cell, item));
-      case "not_in":
+      case "not_in": {
+        const type = columns.find((column) => column.name === filter.column)?.type_text ?? "DOUBLE";
         return !list.some((item) => {
           if (typeof cell !== "number") return String(cell) === String(item);
-          const token = parseNumericFilterToken(item);
+          const token = parseNumericExclusionToken(item, type);
           return token.kind === "number" && token.value === cell;
         });
+      }
     }
   }
 

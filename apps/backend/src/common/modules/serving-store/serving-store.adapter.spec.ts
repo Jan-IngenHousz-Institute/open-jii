@@ -1875,6 +1875,27 @@ describe("ServingStoreAdapter against a store", () => {
       expected: [[3], [4]],
     },
     {
+      type: "DOUBLE",
+      storeType: "Float64",
+      rows: "(1, '0.6923076923076923'), (2, '0.6923076923076924'), (3, NULL)",
+      tokens: [0.6923076923076923],
+      expected: [[2], [3]],
+    },
+    {
+      type: "BIGINT",
+      storeType: "Int64",
+      rows: "(1, 9007199254740991), (2, 9007199254740992), (3, NULL)",
+      tokens: [Number.MAX_SAFE_INTEGER, "9007199254740993"],
+      expected: [[2], [3]],
+    },
+    {
+      type: "DECIMAL(20,18)",
+      storeType: "Decimal(20,18)",
+      rows: "(1, '1'), (2, '1.0000000000000001'), (3, NULL)",
+      tokens: ["1.0000000000000001"],
+      expected: [[1], [2], [3]],
+    },
+    {
       type: "FLOAT",
       storeType: "Float32",
       rows: "(1, '0.0'), (2, '16777216'), (3, '0.1'), (4, NULL)",

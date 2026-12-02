@@ -45,14 +45,24 @@ describe("CommaSeparatedInput", () => {
 
   it("converts strict decimal tokens and reports the ignored text", () => {
     const onChange = vi.fn();
-    render(
-      <CommaSeparatedInput value={[]} onChange={onChange} numericType="DOUBLE" exclude={false} />,
-    );
+    render(<CommaSeparatedInput value={[]} onChange={onChange} numericType="DOUBLE" exclude />);
     fireEvent.change(screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated"), {
       target: { value: "1,2.5,-3e2,1d,Infinity,1e400" },
     });
     expect(onChange).toHaveBeenLastCalledWith([1, 2.5, -300]);
     expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredNonNumbers");
+  });
+
+  it("keeps numeric inclusion's Number conversion and string fallback without a warning", () => {
+    const onChange = vi.fn();
+    render(
+      <CommaSeparatedInput value={[]} onChange={onChange} numericType="DOUBLE" exclude={false} />,
+    );
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "0x10,1d,Infinity,1e400" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith([16, "1d", "Infinity", "1e400"]);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("drops empty entries", () => {

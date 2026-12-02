@@ -103,59 +103,77 @@ describe("FilterValueInput", () => {
     },
   );
 
-  it.each(["in", "not_in"] as const)(
-    "ignores BIGINT tokens beyond the precision limit for %s",
-    async (operator) => {
-      const onChange = vi.fn();
-      const user = userEvent.setup();
-      render(
-        <FilterValueInput
-          column={{ name: "id", type_name: "BIGINT", type_text: "BIGINT" }}
-          operator={operator}
-          value={[]}
-          onChange={onChange}
-          experimentId="exp-1"
-          tableName="raw_data"
-        />,
-      );
-      const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
-      await user.click(input);
-      const text = "999999999999999, 9007199254740991, 9007199254740992, 9007199254740993";
-      await user.paste(text);
-      expect(input).toHaveValue(text);
-      expect(onChange).toHaveBeenLastCalledWith([999999999999999]);
-      expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredPreciseNumbers");
-    },
-  );
+  it.each([
+    ["in", "DOUBLE", 0.6923076923076923],
+    ["not_in", "DOUBLE", 0.6923076923076923],
+    ["in", "BIGINT", Number.MAX_SAFE_INTEGER],
+    ["not_in", "BIGINT", Number.MAX_SAFE_INTEGER],
+  ] as const)("accepts %s on a %s column with value %s", async (operator, type, value) => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <FilterValueInput
+        column={{ name: "value", type_name: type, type_text: type }}
+        operator={operator}
+        value={[]}
+        onChange={onChange}
+        experimentId="exp-1"
+        tableName="raw_data"
+      />,
+    );
+    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    await user.click(input);
+    const text = String(value);
+    await user.paste(text);
+    expect(input).toHaveValue(text);
+    expect(onChange).toHaveBeenLastCalledWith([value]);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
 
-  it.each(["in", "not_in"] as const)(
-    "ignores exact decimal tokens that %s would otherwise round to a different value",
-    async (operator) => {
-      const onChange = vi.fn();
-      const user = userEvent.setup();
-      render(
-        <FilterValueInput
-          column={{ name: "dose", type_name: "DECIMAL", type_text: "DECIMAL(22,18)" }}
-          operator={operator}
-          value={[]}
-          onChange={onChange}
-          experimentId="exp-1"
-          tableName="raw_data"
-        />,
-      );
-      const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
-      await user.click(input);
-      await user.paste("1.0000000000000001, 2.8300000000000001");
-      expect(input).toHaveValue("1.0000000000000001, 2.8300000000000001");
-      expect(onChange).toHaveBeenLastCalledWith([]);
-      expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredPreciseNumbers");
+  it("ignores BIGINT exclusion tokens beyond the safe integer range", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <FilterValueInput
+        column={{ name: "id", type_name: "BIGINT", type_text: "BIGINT" }}
+        operator="not_in"
+        value={[]}
+        onChange={onChange}
+        experimentId="exp-1"
+        tableName="raw_data"
+      />,
+    );
+    await user.click(screen.getByRole("textbox"));
+    await user.paste("9007199254740991, 9007199254740992, 9007199254740993");
+    expect(onChange).toHaveBeenLastCalledWith([Number.MAX_SAFE_INTEGER]);
+    expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredPreciseNumbers");
+  });
 
-      await user.clear(input);
-      await user.paste("1, 2.5, -3e2");
-      expect(onChange).toHaveBeenLastCalledWith([1, 2.5, -300]);
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    },
-  );
+  it("ignores exclusion decimals that would otherwise round to a different value", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <FilterValueInput
+        column={{ name: "dose", type_name: "DECIMAL", type_text: "DECIMAL(20,18)" }}
+        operator="not_in"
+        value={[]}
+        onChange={onChange}
+        experimentId="exp-1"
+        tableName="raw_data"
+      />,
+    );
+    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    await user.click(input);
+    await user.paste("1.0000000000000001, 2.8300000000000001");
+    expect(input).toHaveValue("1.0000000000000001, 2.8300000000000001");
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredPreciseNumbers");
+
+    await user.clear(input);
+    await user.paste("1, 2.5, -3e1");
+    expect(onChange).toHaveBeenLastCalledWith([1, 2.5, -30]);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
 
   it("warns when an exclusion token exceeds the column's decimal scale", async () => {
     const onChange = vi.fn();

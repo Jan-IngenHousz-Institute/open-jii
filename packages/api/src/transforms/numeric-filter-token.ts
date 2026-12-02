@@ -1,4 +1,10 @@
-const INTEGER_TYPES = new Set(["TINYINT", "SMALLINT", "INT", "BIGINT", "LONG"]);
+const INTEGER_MAX = new Map([
+  ["TINYINT", 127],
+  ["SMALLINT", 32767],
+  ["INT", 2147483647],
+  ["BIGINT", Number.MAX_SAFE_INTEGER],
+  ["LONG", Number.MAX_SAFE_INTEGER],
+]);
 const DECIMAL_TYPE = /^(?:DECIMAL|NUMERIC)(?:\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\))?$/;
 
 export function filterDecimalType(type: string) {
@@ -26,16 +32,20 @@ function fitsFloat(value: number): boolean {
 }
 
 export function parseNumericExclusionToken(input: string | number, type: string) {
-  const token = parseNumericFilterToken(input);
+  const decimal = filterDecimalType(type);
+  const singlePrecision = isSinglePrecisionFilterType(type);
+  const token = parseNumericFilterToken(input, decimal !== undefined || singlePrecision);
   if (token.kind !== "number") return token;
 
-  const decimal = filterDecimalType(type);
+  const integerMax = INTEGER_MAX.get(type);
+  const { value } = token;
   const digits = token.mantissa.replace(/^-/, "").length;
-  const wholeDigits = token.value === 0 ? 0 : Math.max(0, digits - token.scale);
+  const wholeDigits = value === 0 ? 0 : Math.max(0, digits - token.scale);
   if (
-    (INTEGER_TYPES.has(type) && token.scale !== 0) ||
+    (integerMax !== undefined &&
+      (!Number.isSafeInteger(value) || value > integerMax || value < -integerMax - 1)) ||
     (decimal && (token.scale > decimal.scale || wholeDigits > decimal.precision - decimal.scale)) ||
-    (isSinglePrecisionFilterType(type) && !fitsFloat(token.value))
+    (singlePrecision && !fitsFloat(value))
   ) {
     return { kind: "precision" } as const;
   }
@@ -59,7 +69,7 @@ function decimalParts(text: string) {
   };
 }
 
-export function parseNumericFilterToken(token: string | number) {
+function parseNumericFilterToken(token: string | number, capSignificantDigits: boolean) {
   const text = String(token).trim();
   const parts = decimalParts(text);
   const value = Number(text);
@@ -70,8 +80,7 @@ export function parseNumericFilterToken(token: string | number) {
 
   const roundTrip = decimalParts(String(value));
   if (
-    parts.digits.length > 15 ||
-    (Number.isInteger(value) && !Number.isSafeInteger(value)) ||
+    (capSignificantDigits && parts.digits.length > 15) ||
     roundTrip?.digits !== parts.digits ||
     roundTrip.scale !== parts.scale
   ) {

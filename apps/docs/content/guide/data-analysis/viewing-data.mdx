@@ -421,9 +421,11 @@ vertical axis.
 A filter widget narrows every chart and table on the dashboard that reads the
 same data table. To leave out specific values, choose **not in**. On a text
 or Boolean column, pick the values to exclude. On a number column, type values
-separated by commas. **Not in** warns about entries it ignores. Use finite
-decimal numbers with up to 15 significant digits that fit the column's type.
-Scientific notation such as `-3e2` also works.
+separated by commas. **Not in** accepts finite decimal numbers that fit the
+column's type and warns about entries it ignores. Scientific notation such as
+`-3e2` also works. On Decimal and Float columns, use up to 15 significant
+digits. On integer columns, stay within the column's range and between
+−9,007,199,254,740,991 and 9,007,199,254,740,991.
 
 **Not in** keeps rows with no value in the filtered column and rows whose
 values are outside your list. **Not equals** drops rows with no value in the
