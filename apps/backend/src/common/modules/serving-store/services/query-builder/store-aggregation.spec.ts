@@ -932,6 +932,30 @@ describe("StoreAggregation", () => {
     assertSuccess(byId);
   });
 
+  it("refuses a window partitioned or ordered by a contributor's name, which the store does not hold", () => {
+    const read = (item: Partial<AggregateExpression>) =>
+      adapter.buildExperimentQuery({
+        ...storeRead("rawAnswerStats"),
+        aggregation: {
+          functions: [{ column: "id", function: "previous", orderColumn: "timestamp", ...item }],
+        },
+        ordering: { column: "timestamp", direction: "ASC" },
+      });
+
+    for (const query of [
+      read({ partitionColumn: "contributor.name" }),
+      read({ orderColumn: "contributor.name" }),
+    ]) {
+      assertFailure(query);
+      expect(query.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        message:
+          "The store cannot read 'contributor.name', a field of a contributor or a device it holds as an id",
+      });
+    }
+    assertSuccess(read({ partitionColumn: "contributor" }));
+  });
+
   it("refuses an aggregate named as a column the read also shows", () => {
     const runningSum = (alias: string, columns?: string[]) =>
       adapter.buildExperimentQuery({

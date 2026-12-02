@@ -65,6 +65,18 @@ export class StoreAggregation {
       this.rows.keepFirst(firstRows, page.limit + (page.offset ?? 0));
     }
 
+    // A window partitions and orders only by what the store holds, as its outputs read.
+    const windowColumns = (this.aggregation.functions ?? []).flatMap((item) => [
+      item.secondColumn,
+      item.partitionColumn,
+      item.orderColumn,
+    ]);
+    for (const name of windowColumns) {
+      if (name !== undefined) {
+        this.columnOf(inner, name);
+      }
+    }
+
     const names = inner.map(({ name }) => name);
     const dialect = new StoreQueryBuilder(names).over(inner);
     dialect.idOrder(idOrder);
