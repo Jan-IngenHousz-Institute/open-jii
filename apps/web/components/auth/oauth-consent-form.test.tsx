@@ -13,6 +13,8 @@ import type { SearchParamType } from "~/util/searchParams";
 import { createInstance } from "@repo/i18n/client";
 import common from "@repo/i18n/locales/en-US/common.json";
 
+import { OAuthConsentForm } from "./oauth-consent-form";
+
 vi.unmock("@repo/auth/client");
 vi.unmock("@repo/i18n");
 vi.unmock("@repo/i18n/client");
@@ -153,6 +155,15 @@ describe("App consent", () => {
     expect(lookups).not.toHaveBeenCalled();
   });
 
+  it("asks the researcher to sign in when the session lookup loses its connection", async () => {
+    server.use(http.get(sessionUrl, () => HttpResponse.error()));
+    vi.mocked(redirect).mockImplementation((destination) => {
+      throw new Error(destination);
+    });
+
+    await expect(showConsent()).rejects.toThrow(/^\/en-US\/login\?/);
+  });
+
   it("shows both requested permissions", async () => {
     mountApp();
     await showConsent(request({ scope: "openjii:read openjii:write offline_access" }));
@@ -172,10 +183,25 @@ describe("App consent", () => {
   });
 
   it.each([
+    ["loses its connection", () => HttpResponse.error()],
+    ["returns a blank name", () => HttpResponse.json({ client_name: " " })],
+  ])("shows a readable error when the app lookup %s", async (_reason, response) => {
+    server.use(http.get(`${provider}/public-client`, response));
+    await showConsent();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "could not load information about this app",
+    );
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it.each([
     ["missing", () => ({})],
     ["repeated app", () => request({ client_id: ["other-app", "research-app"] })],
     ["repeated permissions", () => request({ scope: ["openjii:read", "openjii:write"] })],
     ["unlabeled permission", () => request({ scope: "openjii:read openjii:future" })],
+    ["invalid expiration", () => request({ exp: "tomorrow" })],
+    ["unsupported response type", () => request({ response_type: "token" })],
     [
       "explicit profile claims",
       () => {
@@ -297,6 +323,44 @@ describe("App consent", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(window.location.href).toBe(previousUrl);
+  });
+
+  it.each([
+    ["the provider connection drops", () => HttpResponse.error()],
+    [
+      "the provider reply does not contain a code",
+      () =>
+        HttpResponse.json({
+          redirect: true,
+          url: "https://research-app.example/callback?state=research-state",
+        }),
+    ],
+  ])("cannot confirm approval when %s", async (_reason, response) => {
+    mountApp();
+    const previousUrl = window.location.href;
+    server.use(http.post(`${provider}/consent`, response));
+
+    await showConsent();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not confirm your response");
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(window.location.href).toBe(previousUrl);
+  });
+
+  it("cannot confirm approval when the browser loses its connection to the server action", async () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <OAuthConsentForm
+          app={{ name: appName, email, permissionKeys: ["auth.consent.read"] }}
+          submitAction={() => Promise.reject(new TypeError("Failed to fetch"))}
+        />
+      </I18nextProvider>,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not confirm your response");
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
   it("asks the researcher to restart if the signed-in account changes", async () => {
