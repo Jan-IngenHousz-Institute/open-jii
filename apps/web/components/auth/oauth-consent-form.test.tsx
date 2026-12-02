@@ -129,7 +129,7 @@ describe("App consent", () => {
       }),
     );
 
-    await showConsent();
+    await showConsent(request({ redirect_uri: "com.example.notebook:/callback" }));
     expect(screen.getByText(`openJII account: ${email}`)).toBeVisible();
     await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByRole("heading", { name: "App approved" })).toBeVisible();
@@ -225,7 +225,10 @@ describe("App consent", () => {
           return HttpResponse.json({ redirect: true, url: redirectUrl });
         }),
       );
-      const params = request({ callbackUrl: "https://unrelated.example" });
+      const params = request({
+        redirect_uri: new URL("/callback#returned", window.location.href).href,
+        callbackUrl: "https://unrelated.example",
+      });
       await showConsent(params);
       await userEvent.setup().click(screen.getByRole("button", { name: button }));
 
@@ -296,13 +299,33 @@ describe("App consent", () => {
         HttpResponse.json({ redirect: true, url: `com.example.notebook:/callback?${query}` }),
       ),
     );
-    await showConsent();
+    await showConsent(request({ redirect_uri: "com.example.notebook:/callback" }));
     await userEvent.setup().click(screen.getByRole("button", { name: button }));
 
     expect(await screen.findByRole("heading", { name: title })).toBeVisible();
     expect(screen.getByText("You can return to the app.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
+  });
+
+  it("shows a request error when a decline cannot be returned to the app", async () => {
+    mountApp();
+    const previousUrl = window.location.href;
+    server.use(
+      http.post(`${provider}/consent`, () =>
+        HttpResponse.json({
+          redirect: true,
+          url: `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/error?error=access_denied`,
+        }),
+      ),
+    );
+
+    await showConsent();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Decline" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("missing, invalid, or expired");
+    expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
+    expect(window.location.href).toBe(previousUrl);
   });
 
   it("preserves the provider request while a new user completes registration", async () => {
