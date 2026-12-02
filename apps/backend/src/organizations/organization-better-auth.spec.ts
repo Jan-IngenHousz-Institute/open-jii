@@ -828,14 +828,6 @@ describe("organization plugin configuration and protection hooks", () => {
   });
 
   describe("invitations", () => {
-    /**
-     * Better Auth's own `list-invitations` requires only *some* membership and then
-     * returns every invitee's address, role and expiry. openJII treats Invited as a
-     * management view, so the plugin re-authorizes that read — and its gating is the
-     * only thing that makes it a management view: the web client decides what to
-     * render, never what the endpoint will answer. `get-full-organization` carries
-     * the same rows and is narrowed to the same rule, below.
-     */
     describe("invitation visibility", () => {
       it("refuses a plain member the organization's pending invitations", async () => {
         const { member, org } = await orgWithPlainMember();
@@ -871,6 +863,39 @@ describe("organization plugin configuration and protection hooks", () => {
         expect(invitations).toEqual([
           expect.objectContaining({ id: context.invitation.id, email: "invitee@example.com" }),
         ]);
+      });
+
+      it("lists pending invitations for the roles each manager can grant", async () => {
+        const { owner, admin, org } = await orgWithAdmin();
+        const ownerInvite = await auth.api.createInvitation({
+          body: { email: "successor@example.com", role: "owner", organizationId: org.id },
+          headers: owner.headers,
+        });
+        const memberInvite = await auth.api.createInvitation({
+          body: { email: "newcomer@example.com", role: "member", organizationId: org.id },
+          headers: owner.headers,
+        });
+
+        for (const [caller, expectedIds] of [
+          [owner, [ownerInvite.id, memberInvite.id]],
+          [admin, [memberInvite.id]],
+        ] as const) {
+          const query = { organizationId: org.id };
+          const listed = await auth.api.listInvitations({ query, headers: caller.headers });
+          const full = await auth.api.getFullOrganization({ query, headers: caller.headers });
+
+          expect(listed.map(({ id }) => id).sort()).toEqual([...expectedIds].sort());
+          expect(full?.invitations.map(({ id }) => id).sort()).toEqual([...expectedIds].sort());
+        }
+
+        const rows = await invitationsOf(org.id);
+        expect(rows).toHaveLength(2);
+        expect(rows).toEqual(
+          expect.arrayContaining([
+            { id: ownerInvite.id, role: "owner", status: "pending" },
+            { id: memberInvite.id, role: "member", status: "pending" },
+          ]),
+        );
       });
 
       /**
@@ -978,7 +1003,7 @@ describe("organization plugin configuration and protection hooks", () => {
       async (role) => {
         const { admin, org } = await orgWithAdmin();
 
-        await expect(
+        const refusal = await refusalOf(
           auth.api.createInvitation({
             body: {
               email: "successor@example.com",
@@ -987,8 +1012,11 @@ describe("organization plugin configuration and protection hooks", () => {
             },
             headers: admin.headers,
           }),
-        ).rejects.toThrow(NOT_ALLOWED_TO_INVITE_WITH_ROLE);
+        );
 
+        expect(refusal.statusCode).toBe(403);
+        expect(refusal.body?.code).toBe("YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE");
+        expect(refusal.body?.message).toBe("You are not allowed to invite a user with this role");
         expect(await invitationsOf(org.id)).toEqual([]);
       },
     );
