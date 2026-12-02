@@ -97,7 +97,11 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   const fullRange = extentRow ? rangeOf(extentRow.x_from, extentRow.x_to) : undefined;
   const window = input.window ?? fullRange;
   const hasNoRange = extent.isSuccess && window === undefined;
-  const windowFilters = window ? [...(filters ?? []), windowFilter(xColumn, scale, window)] : [];
+  // Unzoomed, the window is the extent, whose millisecond bounds would cut finer timestamps at its
+  // edges; only a zoom narrows the read.
+  const windowFilters = input.window
+    ? [...(filters ?? []), windowFilter(xColumn, scale, input.window)]
+    : (filters ?? []);
 
   const bucketInput = (chunk: SeriesChunk) => ({
     params: { id: experimentId },

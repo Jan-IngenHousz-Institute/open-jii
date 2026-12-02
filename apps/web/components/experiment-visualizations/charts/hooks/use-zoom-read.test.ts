@@ -193,7 +193,6 @@ describe("useZoomRead", () => {
     });
     expect(readOf(bucketCall).filters).toEqual([
       { column: "device_id", operator: "equals", value: "d1" },
-      { column: "timestamp", operator: "between", value: [DAY_START, DAY_END] },
     ]);
   });
 
@@ -319,6 +318,32 @@ describe("useZoomRead", () => {
     for (const call of spy.calls) {
       expect(zExperimentDataReadBody.safeParse(call.body).success).toBe(true);
     }
+  });
+
+  it("keeps a shared x value finer than a millisecond, which the extent reports to the millisecond", async () => {
+    // The rows sit at .123456; the extent's bounds and a window filter only reach .123.
+    const at = "2026-09-25T00:00:00.123Z";
+    const row = { timestamp: at, fluo: "0.4", device_id: "d1" };
+    const isCutToTheMillisecond = (call: SpyCall) =>
+      readOf(call).filters?.some((filter) => filter.column === "timestamp") === true;
+    server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) => {
+        const aggregation = aggregationOf(call);
+        if (!aggregation?.groupBy && aggregation) {
+          return table([{ x_from: at, x_to: at }]);
+        }
+        if (isCutToTheMillisecond(call)) {
+          return table([]);
+        }
+        return aggregation
+          ? table([{ timestamp_bucket: "0", device_id: "d1", x_from: at, x_to: at, rows: "1" }])
+          : table([row]);
+      },
+    });
+
+    const { result } = renderHook(() => useZoomRead(INPUT));
+
+    await waitFor(() => expect(result.current.rows).toEqual([row]));
   });
 
   it("waits for a new window's counts before reading its rows whole", async () => {
