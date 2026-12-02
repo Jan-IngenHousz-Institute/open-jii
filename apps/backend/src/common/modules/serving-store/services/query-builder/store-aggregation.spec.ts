@@ -1422,16 +1422,27 @@ describe("StoreAggregation against a store", () => {
       ...sums,
     });
 
+    const spread = adapter.buildExperimentQuery({
+      ...storeRead("groupedStats", "word-text"),
+      aggregation: { functions: [{ column: "device_name", function: "std" }] },
+      ordering: undefined,
+    });
+
     expect(numbers.rows).toEqual([["4.0", "2.0"]]);
     assertSuccess(words);
-    const refused = await adapter.executeQuery(words.value);
-    assertFailure(refused);
-    expect(refused.error).toMatchObject({
-      code: "INVALID_QUERY_INPUT",
-      statusCode: 400,
-      message:
-        "The read adds up or averages text that holds no number, or a sum or mean that passes the range of its type",
-    });
+    assertSuccess(spread);
+    for (const refused of [
+      await adapter.executeQuery(words.value),
+      await adapter.executeQuery(spread.value),
+    ]) {
+      assertFailure(refused);
+      expect(refused.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        statusCode: 400,
+        message:
+          "The read takes text that holds no number as a number, or a sum or mean passes the range of its type",
+      });
+    }
   });
 
   it("gives null for a constant series, where the warehouse fails the read", async () => {
