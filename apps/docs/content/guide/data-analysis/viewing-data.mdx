@@ -420,12 +420,14 @@ vertical axis.
 
 A filter widget narrows every chart and table on the dashboard that reads the
 same data table. To leave out specific values, choose **not in**. On a text
-column, pick the values to exclude. On a number column, type values separated
-by commas. Both **in** and **not in** warn about entries they ignore. Use finite
-decimal numbers with up to 15 significant digits. Scientific notation such as
-`-3e2` also works.
-Rows with an empty value stay in, as do rows with new values
-that aren't in your list. The chart editor and table filters offer **not in** too.
+or Boolean column, pick the values to exclude. On a number column, type values
+separated by commas. **Not in** warns about entries it ignores. Use finite
+decimal numbers with up to 15 significant digits that fit the column's type.
+Scientific notation such as `-3e2` also works.
+
+**Not in** keeps rows with no value in the filtered column and rows whose
+values are outside your list. **Not equals** drops rows with no value in the
+filtered column. The chart editor and table filters offer **not in** too.
 
 For a date column, choose **Last hour**, **Last 24 hours** or
 **Last 7, 30 or 90 days** to save a rolling window. Each visit works out the

@@ -1774,6 +1774,141 @@ describe("ServingStoreAdapter against a store", () => {
     expect(filtered.rows).toEqual([["41"], ["42"], ["43"]]);
   });
 
+  it.each([
+    {
+      tableType: "upload",
+      columnName: "uploaded_data",
+      suffix: "upload",
+      table: "uploads",
+      key: "upload_table_id",
+    },
+    {
+      tableType: "macro",
+      columnName: "macro_output",
+      suffix: "output",
+      table: "macro_results",
+      key: "macro_id",
+    },
+  ] as const)(
+    "excludes exact decimals from $tableType payloads in pages and charts",
+    async ({ tableType, columnName, suffix, table, key }) => {
+      const experimentId = `decimal-${tableType}`;
+      const tableName = "dose-read";
+      const payloads = [
+        {
+          json: { "dose.ml": 2.8, tiny: 1e-7, precise: 1 },
+          text: '{"dose.ml":2.8,"tiny":1e-7,"precise":1}',
+        },
+        {
+          json: { "dose.ml": 2.83, tiny: 2e-7, precise: 1 },
+          text: '{"dose.ml":2.83,"tiny":2e-7,"precise":1.00000000000000000000000000000000001}',
+        },
+        { json: {}, text: "{}" },
+        { json: { "dose.ml": 2.8, tiny: 1e-7, precise: 1 }, text: null },
+      ];
+      await admin.insert({
+        table,
+        values: payloads.map(({ json, text }, index) => ({
+          experiment_id: experimentId,
+          id: index + 1,
+          [key]: tableName,
+          ...(tableType === "upload"
+            ? { uploaded_at: "2026-09-14 16:56:31" }
+            : { raw_id: index + 1, timestamp: "2026-09-14 16:56:31" }),
+          [columnName]: json,
+          [`${columnName}_text`]: text,
+          _commit_version: 1,
+          _commit_timestamp: "2026-09-14 17:07:00",
+        })),
+        format: "JSONEachRow",
+      });
+
+      for (const isChartRead of [false, true]) {
+        for (const [column, value] of [
+          ["dose.ml", 2.8],
+          ["tiny", "1e-7"],
+          ["precise", 1],
+        ] as const) {
+          const { rows } = await rowsOf({
+            experimentId,
+            tableName,
+            tableType,
+            variants: [
+              {
+                columnName,
+                schema:
+                  "OBJECT<`dose.ml`: DECIMAL(3,2), tiny: DECIMAL(7,7), precise: DECIMAL(38,35)>",
+                suffix,
+              },
+            ],
+            columns: ["id"],
+            filters: [{ column, operator: "not_in", value: [value] }],
+            ordering: { column: "id" },
+            isChartRead,
+          });
+          expect(rows).toEqual([["2"], ["3"]]);
+        }
+      }
+    },
+  );
+
+  it.each([
+    {
+      type: "BOOLEAN",
+      storeType: "Bool",
+      rows: "(1, true), (2, false), (3, NULL)",
+      tokens: [1],
+      expected: [[2], [3]],
+    },
+    {
+      type: "BOOLEAN",
+      storeType: "Bool",
+      rows: "(1, true), (2, false), (3, NULL)",
+      tokens: [" FALSE ", "unknown"],
+      expected: [[1], [3]],
+    },
+    {
+      type: "DOUBLE",
+      storeType: "Float64",
+      rows: "(1, '0.0'), (2, '-0.0'), (3, '0.1'), (4, NULL)",
+      tokens: [0],
+      expected: [[3], [4]],
+    },
+    {
+      type: "FLOAT",
+      storeType: "Float32",
+      rows: "(1, '0.0'), (2, '16777216'), (3, '0.1'), (4, NULL)",
+      tokens: ["1e-50", 16777217, "0.1"],
+      expected: [[1], [2], [4]],
+    },
+    {
+      type: "DECIMAL(38,35)",
+      storeType: "Decimal(38,35)",
+      rows: "(1, '1'), (2, '1.00000000000000000000000000000000001'), (3, NULL)",
+      tokens: [1],
+      expected: [[2], [3]],
+    },
+  ])(
+    "returns the expected rows for $type excluding $tokens",
+    async ({ type, storeType, rows, tokens, expected }) => {
+      const builder = new StoreQueryBuilder().read(
+        { ...MEASUREMENTS_TABLE, columns: [{ name: "dose", type, expression: "dose" }] },
+        EXPERIMENT,
+      );
+      const condition = buildFilterCondition(
+        { column: "dose", operator: "not_in", value: tokens },
+        builder,
+      );
+      const result = await client.query(
+        `SELECT id FROM values('id Int32, dose Nullable(${storeType})', ${rows})
+       WHERE ${condition} ORDER BY id`,
+      );
+
+      assertSuccess(result);
+      expect(result.value.rows).toEqual(expected);
+    },
+  );
+
   it("excludes a scale-20 decimal while keeping its zero neighbour", async () => {
     const builder = new StoreQueryBuilder().read(
       {
@@ -2901,6 +3036,120 @@ describe("ServingStoreAdapter against a store", () => {
         ["52", "29667.680253587514", "2", "dry"],
       ]);
       expect(found).toEqual([["52"]]);
+    });
+
+    it("compares the original decimal in a sheet with nested keys and honours null and missing fields", async () => {
+      const experimentId = "nested-decimals";
+      const field = "dose.2\\";
+      const key = JSON.stringify(field);
+      const older = "2026-09-01 08:00:00";
+      const newer = "2026-09-02 08:00:00";
+
+      await admin.insert({
+        table: "measurements",
+        values: [1, 2, 3, 4, 5].map((id) => ({
+          ...reading(id, String(id), null),
+          experiment_id: experimentId,
+        })),
+        format: "JSONEachRow",
+      });
+      const neighbour = "1.00000000000000000000000000000000001";
+      const nested = `"sibling":{${key}:1},"note":${JSON.stringify(`Example "${field}": 1.2`)}`;
+      const fields = [
+        [1, `{${nested},${key}:1}`],
+        [2, `{${nested}, ${key}: ${neighbour}}`],
+        [3, `{${nested}}`],
+        [4, `{${nested},${key}:null}`],
+        [5, `{${nested}}`],
+      ] as const;
+      await admin.insert({
+        table: "metadata_rows",
+        values: [
+          ...fields.map(([id, fields]) => ({
+            ...sheetRow("s-new", newer, "plot", String(id), {}),
+            fields,
+            experiment_id: experimentId,
+          })),
+          ...[4, 5].map((id) => ({
+            ...sheetRow("s-old", older, "plot", String(id), { [field]: 1 }),
+            experiment_id: experimentId,
+          })),
+        ],
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "metadata_sheets",
+        values: [
+          sheet("s-old", older, "plot", `OBJECT<\`${field}\`: DECIMAL(38,35)>`),
+          sheet(
+            "s-new",
+            newer,
+            "plot",
+            `OBJECT<\`${field}\`: DECIMAL(38,35), sibling: OBJECT<\`${field}\`: BIGINT>, note: STRING>`,
+          ),
+        ].map((value) => ({ ...value, experiment_id: experimentId })),
+        format: "JSONEachRow",
+      });
+
+      const rows = (filter: FilterCondition) =>
+        page({ columns: ["id"], ordering: { column: "id" }, filters: [filter] }, experimentId);
+      expect(await rows({ column: field, operator: "not_in", value: [1] })).toEqual([
+        ["2"],
+        ["3"],
+        ["4"],
+      ]);
+    });
+
+    it("ignores an escaped sibling key when excluding a flat sheet decimal", async () => {
+      const experimentId = "escaped-metadata-decimals";
+      const sibling = 'A"dose';
+      const created = "2026-09-01 08:00:00";
+      const fields = [
+        { [sibling]: 2.5, dose: 1.25 },
+        { [sibling]: 1.25, dose: 2.5 },
+        { [sibling]: 1.25 },
+      ];
+      await admin.insert({
+        table: "measurements",
+        values: fields.map((_, index) => ({
+          ...reading(index + 1, String(index + 1), null),
+          experiment_id: experimentId,
+        })),
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "metadata_rows",
+        values: fields.map((fields, index) => ({
+          ...sheetRow("s-escaped", created, "plot", String(index + 1), fields),
+          experiment_id: experimentId,
+        })),
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "metadata_sheets",
+        values: [
+          {
+            ...sheet(
+              "s-escaped",
+              created,
+              "plot",
+              'OBJECT<`A"dose`: DECIMAL(3,2), dose: DECIMAL(3,2)>',
+            ),
+            experiment_id: experimentId,
+          },
+        ],
+        format: "JSONEachRow",
+      });
+
+      const rows = await page(
+        {
+          columns: ["id"],
+          ordering: { column: "id" },
+          filters: [{ column: "dose", operator: "not_in", value: [1.25] }],
+        },
+        experimentId,
+      );
+      expect(rows).toEqual([["2"], ["3"]]);
     });
 
     it("reads only a row's own keys, never a key nested in one of its values", async () => {

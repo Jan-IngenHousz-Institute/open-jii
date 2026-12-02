@@ -518,7 +518,12 @@ describe("QueryBuilderService", () => {
             { column: "d", operator: "less_than_or_equal", value: 10 },
             { column: "e", operator: "contains", value: "foo" },
             { column: "f", operator: "in", value: ["a", "b"] },
-            { column: "plot", operator: "not_in", value: ["Recovery", "O'Brien"] },
+            {
+              column: "plot",
+              columnType: "STRING",
+              operator: "not_in",
+              value: ["Recovery", "O'Brien"],
+            },
           ],
         }),
       );
@@ -795,6 +800,30 @@ describe("as-of joins", () => {
     );
     expect(sql).toContain("AVG(`second__temperature`) AS `air`");
     expect(sql).toMatch(/LIMIT 10$/);
+  });
+
+  it("types a decimal exclusion after matching the secondary row", () => {
+    const sql = unwrap(
+      service.buildQuery({
+        table: "leaf",
+        columns: ["id"],
+        join,
+        filters: [
+          {
+            column: "second__temperature",
+            columnType: "DECIMAL(38,35)",
+            operator: "not_in",
+            value: [1],
+          },
+        ],
+      }),
+    );
+    expect(sql).toMatch(/WHERE `__asof_kind` = 1/);
+    expect(
+      sql.endsWith(
+        "WHERE (`second__temperature` NOT IN (CAST('1' AS DECIMAL(38,35))) OR `second__temperature` IS NULL)",
+      ),
+    ).toBe(true);
   });
 
   it("keeps literal dotted names ahead of struct paths in projection, primary filters and order", () => {
@@ -1140,8 +1169,9 @@ describe("number question answers", () => {
   });
 
   it.each([
-    ["FLOAT", "0.1", "CAST(0.1 AS FLOAT)"],
-    ["DECIMAL(24,20)", "1e-20", "0.00000000000000000001"],
+    ["FLOAT", "0.1", "CAST('0.1' AS FLOAT)"],
+    ["DECIMAL(24,20)", "1e-20", "CAST('0.00000000000000000001' AS DECIMAL(24,20))"],
+    ["DECIMAL(38,35)", "1", "CAST('1' AS DECIMAL(38,35))"],
   ])("uses an exact comparison literal in a %s exclusion", (columnType, value, literal) => {
     const sql = unwrap(
       service.buildQuery({
@@ -1151,6 +1181,50 @@ describe("number question answers", () => {
     );
 
     expect(sql).toContain(`(\`dose\` NOT IN (${literal}) OR \`dose\` IS NULL)`);
+  });
+
+  it("preserves the warehouse inclusion literals for a decimal field", () => {
+    const read = {
+      table: "uploads",
+      columns: ["id"],
+      variants: [
+        { columnName: "uploaded_data", schema: "OBJECT<dose: DECIMAL(38,35)>", suffix: "upload" },
+      ],
+    };
+    const exact = unwrap(
+      service.buildQuery({ ...read, filters: [{ column: "dose", operator: "in", value: [1] }] }),
+    );
+    expect(exact).toContain("IN (1)");
+
+    const legacy = unwrap(
+      service.buildQuery({
+        ...read,
+        filters: [{ column: "dose", operator: "in", value: [1, "1d"] }],
+      }),
+    );
+    expect(legacy).toContain("IN (1, try_cast('1d' AS DOUBLE))");
+  });
+
+  it("compares the extracted upload field when it shares its name with the physical column", () => {
+    const sql = unwrap(
+      service.buildQuery({
+        table: "uploads",
+        columns: ["id"],
+        variants: [
+          {
+            columnName: "uploaded_data",
+            schema: "OBJECT<uploaded_data: DOUBLE>",
+            suffix: "upload",
+          },
+        ],
+        filters: [
+          { column: "uploaded_data", columnType: "VARIANT", operator: "not_in", value: [2] },
+        ],
+      }),
+    );
+
+    const value = "try_variant_get(`uploaded_data`, '$[\"uploaded_data\"]', 'DOUBLE')";
+    expect(sql).toContain(`(${value} NOT IN (2) OR ${value} IS NULL)`);
   });
 
   it("filters a whole scalar macro output when only the id is projected", () => {

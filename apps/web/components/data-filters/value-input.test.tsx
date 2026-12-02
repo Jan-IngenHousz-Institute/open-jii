@@ -135,7 +135,7 @@ describe("FilterValueInput", () => {
       const user = userEvent.setup();
       render(
         <FilterValueInput
-          column={{ name: "dose", type_name: "DECIMAL", type_text: "DECIMAL(20,18)" }}
+          column={{ name: "dose", type_name: "DECIMAL", type_text: "DECIMAL(22,18)" }}
           operator={operator}
           value={[]}
           onChange={onChange}
@@ -156,6 +156,28 @@ describe("FilterValueInput", () => {
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
     },
   );
+
+  it("warns when an exclusion token exceeds the column's decimal scale", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <FilterValueInput
+        column={{ name: "dose", type_name: "DECIMAL", type_text: "DECIMAL(4,2)" }}
+        operator="not_in"
+        value={[]}
+        onChange={onChange}
+        experimentId="exp-1"
+        tableName="raw_data"
+      />,
+    );
+
+    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    await user.click(input);
+    await user.paste("2.83, 2.835");
+    expect(input).toHaveValue("2.83, 2.835");
+    expect(onChange).toHaveBeenLastCalledWith([2.83]);
+    expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredPreciseNumbers");
+  });
 
   it("renders the date-time picker for temporal scalar operators", () => {
     render(

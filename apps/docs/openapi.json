@@ -3460,7 +3460,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "JSON-encoded array of filter conditions applied as a WHERE clause, at most 100, each in list at most 1000 values"
+              "description": "JSON-encoded array of filter conditions applied as a WHERE clause. A read accepts at most 100 filters and 1000 values per list. not_in supports numeric, STRING, and BOOLEAN columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded."
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -3765,7 +3765,8 @@
                             "less_than_or_equal",
                             "between",
                             "contains",
-                            "in"
+                            "in",
+                            "not_in"
                           ],
                           "type": "string"
                         },
@@ -3779,7 +3780,7 @@
                         "value"
                       ]
                     },
-                    "description": "Filter conditions applied as a WHERE clause, at most 100, each in list at most 1000 values"
+                    "description": "Filter conditions applied as a WHERE clause. A read accepts at most 100 filters and 1000 values per list. not_in supports numeric, STRING, and BOOLEAN columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded."
                   },
                   "join": {
                     "type": "object",

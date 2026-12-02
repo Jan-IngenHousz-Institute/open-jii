@@ -3,13 +3,19 @@ import {
   requiresGroupBy,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isNumericType } from "@repo/api/transforms/column-type-utils";
+import {
+  filterDecimalType,
+  isSinglePrecisionFilterType,
+} from "@repo/api/transforms/numeric-filter-token";
 
 import { buildAggregateExpression } from "./expressions/aggregation";
 import type { NamedOutput } from "./expressions/aggregation";
 import { buildCumsumExpression } from "./expressions/cumsum";
 import {
+  booleanExclusionLiterals,
   buildFilterCondition,
   excludeList,
+  exclusionKind,
   fixedPointLiteral,
   numericExclusionValues,
 } from "./expressions/filter";
@@ -132,6 +138,10 @@ export abstract class BaseQueryBuilder {
     return this.escapeIdentifier(column);
   }
 
+  filterColumnExpression(filter: FilterCondition): string {
+    return this.columnExpression(filter.column);
+  }
+
   protected buildOrdering(ordering: QueryOrdering, target: string): string {
     const { direction = "ASC", mode } = ordering;
     const rowId = this.rowIdFor(ordering);
@@ -164,24 +174,30 @@ export abstract class BaseQueryBuilder {
 
   exclusionCondition(
     columnSql: string,
-    _column: string,
+    column: string,
     values: (string | number)[],
     columnType?: string,
   ): string {
     const type = columnType?.toUpperCase().replaceAll(" ", "") ?? "";
-    if (!isNumericType(type)) {
+    const kind = exclusionKind(type, column);
+    if (kind === "boolean") return excludeList(columnSql, booleanExclusionLiterals(values));
+    if (kind === "text") {
       return excludeList(
         `CAST(${columnSql} AS STRING)`,
         values.map((value) => this.escapeValue(String(value))),
       );
     }
 
+    const decimal = filterDecimalType(type);
     const literals = numericExclusionValues(type, values).map(({ value, mantissa, scale }) => {
-      if (type === "FLOAT" || type === "REAL")
-        return `CAST(${this.escapeScalarValue(value)} AS FLOAT)`;
-      if (scale === 0 || !VariantSchema.decimalOf(type)) return this.escapeScalarValue(value);
-
-      return fixedPointLiteral(mantissa, scale);
+      if (decimal) {
+        const text = this.escapeValue(fixedPointLiteral(mantissa, scale));
+        return `CAST(${text} AS DECIMAL(${decimal.precision},${decimal.scale}))`;
+      }
+      if (isSinglePrecisionFilterType(type)) {
+        return `CAST(${this.escapeValue(String(value))} AS FLOAT)`;
+      }
+      return this.escapeScalarValue(value);
     });
     return excludeList(columnSql, literals);
   }
@@ -527,7 +543,12 @@ export class VariantQueryBuilder extends BaseQueryBuilder {
         this.variantCastType(whole.schema),
       );
     }
-    return super.exclusionCondition(columnSql, column, values, columnType ?? field?.field.type);
+    return super.exclusionCondition(
+      columnSql,
+      column,
+      values,
+      field ? this.variantCastType(field.field.type) : columnType,
+    );
   }
 
   /** Text compared with a numeric field casts to a number, so text that is not one matches no row

@@ -263,9 +263,9 @@ describe("LoadedTableView", () => {
       </DashboardFiltersProvider>,
     );
     await waitFor(() => expect(screen.getByText("11")).toBeInTheDocument());
-    expect(spy.calls[0]?.query.filters).toBe(
-      JSON.stringify([{ column: "value", operator: "not_in", value: [0, 20] }]),
-    );
+    expect(readOf(spy.calls[0]).filters).toEqual([
+      { column: "value", operator: "not_in", value: [0, 20] },
+    ]);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 

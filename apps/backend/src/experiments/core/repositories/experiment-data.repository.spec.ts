@@ -2849,6 +2849,33 @@ describe("ExperimentDataRepository", () => {
       expect(query?.join?.primaryColumns).toEqual(baseColumns.map((c) => c.name));
     });
 
+    it("passes the type of a matched column for exclusion", async () => {
+      vi.mocked(databricksPort.executeSqlQuery).mockResolvedValue(
+        success({
+          columns: [...baseColumns, column("dose", "DECIMAL(38,35)")],
+          rows: [],
+          totalRows: 0,
+          truncated: false,
+        }),
+      );
+      const exclusion = { column: "second__dose", operator: "not_in" as const, value: [1] };
+      const result = await repository.getTableData({
+        source: WAREHOUSE,
+        experimentId,
+        experiment: mockExperiment,
+        tableName: "raw_data",
+        columns: ["id"],
+        join,
+        filters: [exclusion],
+      });
+      assertSuccess(result);
+      expect(databricksPort.buildExperimentQuery).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filters: [{ ...exclusion, columnType: "DECIMAL(38,35)" }],
+        }),
+      );
+    });
+
     it("pseudonymizes secondary contributor filters and ordering", async () => {
       const result = await repository.getTableData({
         source: WAREHOUSE,

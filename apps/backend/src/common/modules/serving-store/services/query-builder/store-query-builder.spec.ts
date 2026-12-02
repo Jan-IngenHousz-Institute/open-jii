@@ -147,7 +147,7 @@ describe("StoreQueryBuilder", () => {
     expect(sql).toContain("ORDER BY if(dynamicType(macro_output.`vH+`) != 'None'");
   });
 
-  it("reads a chart's payload fields as values from the JSON column, never the payload's text", () => {
+  it("reads a chart's double payload field as a value from the JSON column", () => {
     const builder = new StoreQueryBuilder()
       .readForChart(MACRO_RESULTS_TABLE, "e1", "m1")
       .parseVariant("macro_output", "OBJECT<PAR: DOUBLE>", "output")
@@ -218,6 +218,118 @@ describe("StoreQueryBuilder", () => {
     );
     expect(sql).toContain(`AND (${dose} NOT IN (2) OR ${dose} IS NULL)`);
     expect(sql).toContain("AND (id NOT IN (2) OR id IS NULL)");
+  });
+
+  it.each(["macros", "timestamp"])("rejects exclusion on raw_data.%s", (column) => {
+    expect(() => measurements().filter({ column, operator: "not_in", value: ["x"] })).toThrow(
+      QueryBuilderInputError,
+    );
+  });
+
+  it("compares the extracted upload field when it shares its name with the physical column", () => {
+    const sql = new StoreQueryBuilder()
+      .read(UPLOADS_TABLE, "e1", "t1")
+      .parseVariant("uploaded_data", "OBJECT<uploaded_data: DOUBLE>", "upload")
+      .select(["id"])
+      .filter({ column: "uploaded_data", operator: "not_in", value: [2] })
+      .build();
+
+    const value = "(accurateCastOrNull(uploaded_data.`uploaded_data`, 'Float64') + 0)";
+    expect(sql).toContain(`(${value} NOT IN (2) OR ${value} IS NULL)`);
+  });
+
+  it("reads the upload's original decimal text for exclusions", () => {
+    const builder = new StoreQueryBuilder()
+      .readForChart(UPLOADS_TABLE, "e1", "t1")
+      .parseVariant("uploaded_data", "OBJECT<dose: DECIMAL(4,2)>", "upload")
+      .select(["dose"])
+      .orderBy({ column: "dose" });
+
+    expect(builder.build()).not.toContain("uploaded_data_text");
+    expect(
+      builder.buildFilterCondition({ column: "dose", operator: "greater_than", value: 2.8 }),
+    ).not.toContain("uploaded_data_text");
+    for (const filter of [
+      { column: "dose", operator: "in", value: [2.8] },
+      { column: "dose", operator: "equals", value: 2.8 },
+      { column: "dose", operator: "not_equals", value: 2.8 },
+    ] satisfies FilterCondition[]) {
+      expect(builder.buildFilterCondition(filter)).not.toContain("uploaded_data_text");
+    }
+    expect(
+      builder.buildFilterCondition({ column: "dose", operator: "not_in", value: [2.8] }),
+    ).toContain("uploaded_data_text");
+  });
+
+  it("casts a FLOAT field to Float32 for exclusions and uses its existing path for other filters", () => {
+    const builder = new StoreQueryBuilder()
+      .readForChart(MACRO_RESULTS_TABLE, "e1", "m1")
+      .parseVariant("macro_output", "OBJECT<reading: FLOAT>", "output");
+    const column = "reading";
+    for (const [operator, value] of [
+      ["in", [0.1]],
+      ["equals", 0.1],
+      ["not_equals", 0.1],
+    ] as const) {
+      const sql = builder.buildFilterCondition({
+        column,
+        operator,
+        value: typeof value === "number" ? value : [...value],
+      });
+      expect(sql).toContain("accurateCastOrNull(macro_output.`reading`, 'String')");
+      expect(sql).not.toContain("Float32");
+    }
+    const sql = builder.buildFilterCondition({ column, operator: "not_in", value: [0.1] });
+    expect(sql).toContain("toFloat32OrNull");
+    expect(sql).toContain("NOT IN (toFloat32('0.1'))");
+  });
+
+  it("uses the flat sheet's raw field for a decimal exclusion", () => {
+    const schema = "OBJECT<dose: DECIMAL(38,35), title: STRING>";
+    const sql = new StoreQueryBuilder()
+      .readForChart(MEASUREMENTS_TABLE, "e1")
+      .metadataSheets([{ id: "s1", matchOn: "column:device_id", schema, version: "1" }])
+      .parseVariant("custom_metadata", schema)
+      .select(["id"])
+      .filter({ column: "dose", operator: "not_in", value: [1] })
+      .build();
+
+    expect(sql).toContain("simpleJSONExtractRaw(sheet_0_fields, 'dose')");
+    expect(sql).not.toContain("extractAllGroupsVertical");
+  });
+
+  it("reads an as-of table's exact decimal only for predicates that refer to that column", () => {
+    const second = new StoreQueryBuilder()
+      .readForChart(MACRO_RESULTS_TABLE, "e1", "m2")
+      .parseVariant("macro_output", "OBJECT<dose: DECIMAL(38,35)>", "output");
+    const filter: FilterCondition = { column: "m2__dose", operator: "not_in", value: [1] };
+    const match = {
+      column: "device_id",
+      time: "timestamp",
+      columns: [{ name: "dose", alias: "m2__dose" }],
+    };
+    expect(second.buildAsOfSecondary(match).sql).not.toContain("macro_output_text");
+    expect(
+      second.buildAsOfSecondary({
+        ...match,
+        filters: [{ ...filter, operator: "in" }],
+      }).sql,
+    ).not.toContain("macro_output_text");
+
+    const secondary = second.buildAsOfSecondary({ ...match, filters: [filter] });
+    expect(secondary.sql).toContain(
+      "accurateCastOrNull(macro_output.`dose`, 'String') AS `m2__dose`",
+    );
+    expect(secondary.sql).toContain("macro_output_text");
+    const primary = measurements().joinAsOf(secondary, {
+      column: "device_id",
+      time: "timestamp",
+      toleranceMinutes: 60,
+    });
+    expect(primary.columnExpression("m2__dose")).toContain("__asof_secondary.`m2__dose`");
+    expect(primary.buildFilterCondition(filter)).toContain(
+      "__asof_secondary.__asof_decimal_filter_0",
+    );
   });
 
   it("does not round an exclusion token to a different decimal", () => {

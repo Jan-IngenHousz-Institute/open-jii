@@ -4,7 +4,6 @@ import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/exp
 import { WellKnownColumnTypes } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import {
-  ALL_OPERATORS,
   classifyFilter,
   coerceOperatorForColumn,
   defaultOperatorForColumn,
@@ -42,7 +41,8 @@ const arrayColumn: ExperimentDataColumn = {
 
 describe("operatorsForKind", () => {
   it("returns the unknown set when kind is undefined", () => {
-    expect(operatorsForKind(undefined)).toEqual(ALL_OPERATORS);
+    expect(operatorsForKind(undefined).map(({ value }) => value)).toContain("in");
+    expect(operatorsForKind(undefined).map(({ value }) => value)).not.toContain("not_in");
   });
 
   it("returns numeric ops with arithmetic labels", () => {
@@ -73,8 +73,8 @@ describe("operatorsForKind", () => {
     expect(values).toEqual(["equals", "not_equals", "contains", "in", "not_in"]);
   });
 
-  it("falls back to unknown ops for complex kind", () => {
-    expect(operatorsForKind("complex")).toEqual(ALL_OPERATORS);
+  it("omits not in for complex columns", () => {
+    expect(operatorsForKind("complex").map(({ value }) => value)).not.toContain("not_in");
   });
 });
 
@@ -87,6 +87,11 @@ describe("operatorsForColumn", () => {
 
   it("treats CONTRIBUTOR struct as categorical", () => {
     expect(operatorsForColumn(contributorColumn)).toBe(operatorsForKind("categorical"));
+  });
+
+  it("omits not in for a categorical type the query builders cannot compare", () => {
+    const column = { name: "code", type_name: "CHAR", type_text: "CHAR" };
+    expect(operatorsForColumn(column).map(({ value }) => value)).not.toContain("not_in");
   });
 
   it("falls back to unknown ops when column is undefined", () => {

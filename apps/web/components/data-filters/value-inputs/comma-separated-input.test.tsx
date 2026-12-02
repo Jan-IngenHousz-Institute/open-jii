@@ -8,7 +8,7 @@ describe("CommaSeparatedInput", () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     const { rerender } = render(
-      <CommaSeparatedInput value={[]} onChange={onChange} kind="numeric" />,
+      <CommaSeparatedInput value={[]} onChange={onChange} numericType="DOUBLE" exclude={false} />,
     );
     const input = screen.getByRole("textbox");
     await user.click(input);
@@ -16,12 +16,19 @@ describe("CommaSeparatedInput", () => {
     expect(onChange).toHaveBeenLastCalledWith([1, 2]);
     expect(input).toHaveValue("1, 2");
 
-    rerender(<CommaSeparatedInput value={[4, 5]} onChange={onChange} kind="numeric" />);
+    rerender(
+      <CommaSeparatedInput
+        value={[4, 5]}
+        onChange={onChange}
+        numericType="DOUBLE"
+        exclude={false}
+      />,
+    );
     expect(input).toHaveValue("4, 5");
   });
 
   it("renders an array value as a comma-separated string", () => {
-    render(<CommaSeparatedInput value={["a", "b"]} onChange={vi.fn()} kind="categorical" />);
+    render(<CommaSeparatedInput value={["a", "b"]} onChange={vi.fn()} exclude={false} />);
     expect(screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated")).toHaveValue(
       "a, b",
     );
@@ -29,7 +36,7 @@ describe("CommaSeparatedInput", () => {
 
   it("splits user input and trims whitespace", () => {
     const onChange = vi.fn();
-    render(<CommaSeparatedInput value={[]} onChange={onChange} kind="categorical" />);
+    render(<CommaSeparatedInput value={[]} onChange={onChange} exclude={false} />);
     fireEvent.change(screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated"), {
       target: { value: "foo, bar ,baz" },
     });
@@ -38,7 +45,9 @@ describe("CommaSeparatedInput", () => {
 
   it("converts strict decimal tokens and reports the ignored text", () => {
     const onChange = vi.fn();
-    render(<CommaSeparatedInput value={[]} onChange={onChange} kind="numeric" />);
+    render(
+      <CommaSeparatedInput value={[]} onChange={onChange} numericType="DOUBLE" exclude={false} />,
+    );
     fireEvent.change(screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated"), {
       target: { value: "1,2.5,-3e2,1d,Infinity,1e400" },
     });
@@ -48,7 +57,7 @@ describe("CommaSeparatedInput", () => {
 
   it("drops empty entries", () => {
     const onChange = vi.fn();
-    render(<CommaSeparatedInput value={[]} onChange={onChange} kind="categorical" />);
+    render(<CommaSeparatedInput value={[]} onChange={onChange} exclude={false} />);
     fireEvent.change(screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated"), {
       target: { value: "a,,b," },
     });

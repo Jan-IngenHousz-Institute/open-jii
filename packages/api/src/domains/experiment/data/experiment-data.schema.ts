@@ -515,6 +515,7 @@ function experimentDataReadNumbers<N extends z.ZodNumber | z.ZodCoercedNumber>(n
 }
 
 const experimentDataQueryNumbers = experimentDataReadNumbers(() => z.coerce.number());
+const readFilterDescription = `A read accepts at most ${MAX_READ_FILTERS} filters and ${DISTINCT_VALUES_MAX_LIMIT} values per list. not_in supports numeric, STRING, and BOOLEAN columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded.`;
 
 export const zExperimentDataQuery = z.object({
   page: experimentDataQueryNumbers.page,
@@ -535,7 +536,7 @@ export const zExperimentDataQuery = z.object({
   filters: jsonQuerySchema(zExperimentDataFilters)
     .optional()
     .describe(
-      `JSON-encoded array of filter conditions applied as a WHERE clause, at most ${MAX_READ_FILTERS}, each in list at most ${DISTINCT_VALUES_MAX_LIMIT} values`,
+      `JSON-encoded array of filter conditions applied as a WHERE clause. ${readFilterDescription}`,
     ),
   join: jsonQuerySchema(zExperimentDataJoin)
     .optional()
@@ -558,9 +559,7 @@ export const zExperimentDataReadBody = zExperimentDataQuery.extend({
   ...experimentDataReadNumbers(() => z.number()),
   filters: zExperimentDataFilters
     .optional()
-    .describe(
-      `Filter conditions applied as a WHERE clause, at most ${MAX_READ_FILTERS}, each in list at most ${DISTINCT_VALUES_MAX_LIMIT} values`,
-    ),
+    .describe(`Filter conditions applied as a WHERE clause. ${readFilterDescription}`),
   join: zExperimentDataJoin
     .optional()
     .describe("Second-table settings for latest earlier readings matched by key and time"),
