@@ -185,6 +185,33 @@ _READS = {
         "SELECT client_id, count(), max(timestamp) FROM "
         f"{_experiment_rows('e1')} WHERE {_SILVER_WINDOW} GROUP BY client_id",
     ),
+    "devices' hourly counts": (
+        "SELECT date_trunc('HOUR', timestamp), client_id, count(*) FROM clean_data "
+        f"WHERE client_id IN ('c1', 'c2', 'c3') AND {_SILVER_WINDOW} GROUP BY 1, 2",
+        "SELECT toStartOfHour(timestamp), client_id, count() FROM "
+        f"{_device_rows('c1', 'c2', 'c3')} WHERE {_SILVER_WINDOW} GROUP BY 1, 2",
+    ),
+    "devices' daily counts per experiment": (
+        "SELECT date_trunc('DAY', timestamp), experiment_id, count(*) FROM clean_data "
+        f"WHERE client_id IN ('c1', 'c2', 'c3') AND {_SILVER_WINDOW} GROUP BY 1, 2",
+        "SELECT toStartOfDay(timestamp), experiment_id, count() FROM "
+        f"{_device_rows('c1', 'c2', 'c3')} WHERE {_SILVER_WINDOW} GROUP BY 1, 2",
+    ),
+    "devices' firmware": (
+        "SELECT client_id, device_version, max(timestamp) FROM clean_data "
+        f"WHERE client_id IN ('c1', 'c2', 'c3') AND {_SILVER_WINDOW} GROUP BY 1, 2",
+        "SELECT client_id, device_version, max(timestamp) FROM "
+        f"{_device_rows('c1', 'c2', 'c3')} WHERE {_SILVER_WINDOW} GROUP BY 1, 2",
+    ),
+    # c3's connect is the window's oldest event, which the limit cuts.
+    "devices' newest events": (
+        "SELECT client_id, event_type, event_timestamp, disconnect_reason "
+        f"FROM clean_device_lifecycle_events WHERE client_id IN ('c1', 'c3') AND {_EVENT_WINDOW} "
+        "ORDER BY event_timestamp DESC LIMIT 3",
+        "SELECT client_id, event_type, event_timestamp, disconnect_reason FROM "
+        f"{_store_view('device_lifecycle_events', 'c1', 'c3')} WHERE {_EVENT_WINDOW} "
+        "ORDER BY event_timestamp DESC LIMIT 3",
+    ),
     "experiment device series": (
         "SELECT date_trunc('HOUR', timestamp), count(*) FROM clean_data "
         f"WHERE experiment_id = 'e2' AND client_id = 'c1' AND {_SILVER_WINDOW} GROUP BY 1",
@@ -490,6 +517,14 @@ def _last_data(store: _Store, device: str) -> str:
     return last_data_at
 
 
+def _devices_hourly_counts(store: _Store, *devices: str) -> list[list]:
+    return store.rows(
+        "SELECT toHour(timestamp) AS hour, client_id, count() FROM "
+        f"{_device_rows(*devices, database=_RESENT_DATABASE)} GROUP BY hour, client_id "
+        "ORDER BY hour, client_id"
+    )
+
+
 def _devices_last_data(store: _Store, *devices: str) -> list[list]:
     return store.rows(
         "SELECT client_id, max(timestamp) FROM "
@@ -510,6 +545,14 @@ def test_a_capture_sent_again_through_another_client_reads_only_for_that_client(
         "2026-10-19 13:00:00.000000",
         "2026-10-20 09:00:00.000000",
     )
+    assert _devices_hourly_counts(resent, "c1", "c2") == [
+        [10, "c1", 1],
+        [10, "c2", 2],
+        [11, "c1", 1],
+        [12, "c1", 1],
+        [13, "c1", 1],
+        [13, "c2", 1],
+    ]
     assert _devices_last_data(resent, "c1", "c2") == [
         ["c1", "2026-10-19 13:00:00.000000"],
         ["c2", "2026-10-20 09:00:00.000000"],
