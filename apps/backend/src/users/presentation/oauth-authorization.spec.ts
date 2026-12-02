@@ -434,6 +434,9 @@ describe("OAuth authorization server", () => {
       tokenEndpointAuthMethod: "client_secret_post",
       clientSecret: hash("test-client-secret"),
     });
+    const authorization = await authorize(client.clientId, cookie);
+    await approve(authorization.location, cookie);
+    const [consent] = await listConsents(cookie);
     const clientReference = { client_id: client.clientId };
     const registration = { redirect_uris: [redirectUri], token_endpoint_auth_method: "none" };
     const update = { ...clientReference, update: { client_name: "Changed app" } };
@@ -442,7 +445,7 @@ describe("OAuth authorization server", () => {
       ["/oauth2/create-client", "POST", registration, 401],
       ["/oauth2/update-client", "POST", update, 401],
       ["/oauth2/delete-client", "POST", clientReference, 401],
-      ["/oauth2/update-consent", "POST", { id: randomUUID(), update: { scopes } }, 404],
+      ["/oauth2/update-consent", "POST", { id: consent.id, update: { scopes } }, 404],
       ["/oauth2/client/rotate-secret", "POST", clientReference, 401],
       [
         "/oauth2/client/rotate-keys",
