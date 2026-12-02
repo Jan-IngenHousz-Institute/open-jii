@@ -53,7 +53,7 @@ describe("ExperimentVisualizationReadOnly", () => {
     server.mount(contract.experiments.getExperimentVisualization, {
       body: createVisualization({ id: "viz-42", name: "My Chart" }),
     });
-    server.mount(contract.experiments.getExperimentData, { body: [dataTable()] });
+    server.mount(contract.experiments.queryExperimentData, { body: [dataTable()] });
 
     render(<ExperimentVisualizationReadOnly experimentId="exp-1" visualizationId="viz-42" />);
 
@@ -66,7 +66,7 @@ describe("ExperimentVisualizationReadOnly", () => {
     server.mount(contract.experiments.getExperimentVisualization, {
       body: createVisualization({ id: "viz-1", description: "Some description" }),
     });
-    server.mount(contract.experiments.getExperimentData, { body: [dataTable()] });
+    server.mount(contract.experiments.queryExperimentData, { body: [dataTable()] });
 
     render(<ExperimentVisualizationReadOnly experimentId="exp-1" visualizationId="viz-1" />);
 

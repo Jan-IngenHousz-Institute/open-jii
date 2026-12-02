@@ -14,8 +14,10 @@ import { Card } from "@repo/ui/components/card";
 
 import { useExperimentVisualizationData } from "../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
 import "../../../styles/plotly-chart.css";
+import { useReadFilters } from "../../experiment-dashboards/dashboard-filters-context";
 import type { ChartFormValues } from "../charts/chart-config";
 import { getChartTypeDef } from "../charts/chart-registry";
+import { ChartWithReadNotice } from "../charts/chart-with-read-notice";
 import { sanitizeDataConfigForSave } from "../charts/data/aggregation";
 import { dataSourcesByRole } from "../charts/data/data-sources";
 import { truncationOf } from "../charts/hooks/use-chart-data";
@@ -64,7 +66,8 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
     dataConfigReady && joinReady && Boolean(def) && Boolean(tableName) && hasAnyColumn;
 
   const aggregation = dataConfig.aggregation;
-  const filters = dataConfig.filters;
+  // The filters a viewer of the saved chart reads; the frame names any it leaves out.
+  const { filters, skipped } = useReadFilters(tableName, dataConfig.filters);
   // Keep color/facet columns through aggregation so renderer can split traces.
   const colorColumn = dataSourcesByRole(configuredSources, "color")[0]?.source.columnName;
   const facetColumn = dataSourcesByRole(configuredSources, "facet")[0]?.source.columnName;
@@ -163,26 +166,31 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
     );
   }
 
+  // The renderer names the filters left out once it draws; until then these panels do.
   if (isLoading) {
     return (
-      <InsetPanel
-        dashed
-        padding="none"
-        className="flex h-[clamp(420px,60vh,640px)] flex-col items-center justify-center gap-3"
-      >
-        <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-        <span className="text-muted-foreground text-sm">{t("workspace.canvas.loading")}</span>
-      </InsetPanel>
+      <ChartWithReadNotice skippedFilters={skipped}>
+        <InsetPanel
+          dashed
+          padding="none"
+          className="flex h-[clamp(420px,60vh,640px)] flex-col items-center justify-center gap-3"
+        >
+          <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+          <span className="text-muted-foreground text-sm">{t("workspace.canvas.loading")}</span>
+        </InsetPanel>
+      </ChartWithReadNotice>
     );
   }
 
   // Surface fetch failures here; forwarding undefined would double-subscribe.
   if (fetchError) {
     return (
-      <CanvasPlaceholder
-        title={t("errors.failedToLoadData")}
-        body={t("workspace.canvas.fetchErrorBody")}
-      />
+      <ChartWithReadNotice skippedFilters={skipped}>
+        <CanvasPlaceholder
+          title={t("errors.failedToLoadData")}
+          body={t("workspace.canvas.fetchErrorBody")}
+        />
+      </ChartWithReadNotice>
     );
   }
 

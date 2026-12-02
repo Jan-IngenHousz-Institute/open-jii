@@ -50,7 +50,8 @@
     "addWidget": "Add widget",
     "modebar": {
       "cursor": "Select",
-      "dropHint": "Click to place"
+      "dropHint": "Click to place",
+      "filterLimit": "A dashboard takes at most {{max}} filters"
     },
     "widgetTypes": {
       "visualization": "Visualization",
@@ -162,6 +163,10 @@
     "filterRangeMissingStart": "Add a From value, or clear To.",
     "filterRangeReversed": "Swap From and To, or change one of them.",
     "filterInvalidValue": "This value can't be used as a filter.",
+    "filterTooManyValues": "Pick at most {{maxValues}} values. A longer list is not applied.",
+    "filterTooManyFilters": "This dashboard has more than {{maxFilters}} filters on this table, so this one is not applied.",
+    "filterSkippedTooManyValues": "{{name}} (more than {{max}} values)",
+    "filterSkippedTooManyFilters": "{{name}} (more filters than one read takes)",
     "filtersSkipped_one": "{{count}} filter skipped: {{names}}",
     "filtersSkipped_other": "{{count}} filters skipped: {{names}}",
     "expand": "Expand",

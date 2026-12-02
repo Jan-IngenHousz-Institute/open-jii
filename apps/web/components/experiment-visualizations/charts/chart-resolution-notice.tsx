@@ -14,6 +14,8 @@ export interface ChartResolution {
   isShowingAll: boolean;
   /** Table rows the drawing stands for. */
   total: number;
+  /** Part of the range is missing because the read of it was cut short. */
+  isPartial?: boolean;
   onToggle: () => void;
 }
 
@@ -35,9 +37,10 @@ export function ChartResolutionNotice({ resolution, truncation }: ChartResolutio
   const drawingMessage = resolution.isShowingAll
     ? t("charts.showingAllPoints")
     : t("charts.reduced", { total: formatLocaleNumber(resolution.total, locale) });
+  const partialMessage = resolution.isPartial ? t("charts.partialResolution") : undefined;
 
   // A chart drawing a cut read says so first, whichever way it draws it.
-  const message = truncatedMessage ?? drawingMessage;
+  const message = truncatedMessage ?? partialMessage ?? drawingMessage;
   const action = resolution.isShowingAll ? t("charts.drawAtResolution") : t("charts.showAllPoints");
 
   return (

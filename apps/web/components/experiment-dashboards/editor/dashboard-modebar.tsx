@@ -1,11 +1,14 @@
 "use client";
 
 import { MousePointer2 } from "lucide-react";
+import { useFormContext, useWatch } from "react-hook-form";
 
+import { MAX_DASHBOARD_FILTERS } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { useTranslation } from "@repo/i18n";
 import { Separator } from "@repo/ui/components/separator";
 import { TooltipProvider } from "@repo/ui/components/tooltip";
 
+import type { DashboardFormValues } from "../dashboard-form-shell";
 import type { PlacementTool } from "../widgets/widget-meta";
 import { widgetMetaForTool } from "../widgets/widget-meta";
 import type { DashboardTool } from "./context/dashboard-editor-context";
@@ -24,6 +27,10 @@ interface DashboardModebarProps {
 export function DashboardModebar({ visible }: DashboardModebarProps) {
   const { t } = useTranslation("experimentDashboards");
   const { tool, setTool } = useDashboardEditor();
+  const { control } = useFormContext<DashboardFormValues>();
+  const widgets = useWatch({ control, name: "widgets" });
+  const filterCount = widgets.filter((widget) => widget.type === "filter").length;
+  const isFilterShareFull = filterCount >= MAX_DASHBOARD_FILTERS;
   const pickTool = (next: DashboardTool) => {
     setTool(tool === next ? "cursor" : next);
   };
@@ -44,6 +51,7 @@ export function DashboardModebar({ visible }: DashboardModebarProps) {
             key={placementTool}
             placementTool={placementTool}
             active={tool === placementTool}
+            isFull={placementTool === "filter" && isFilterShareFull}
             onPick={pickTool}
           />
         ))}
@@ -55,14 +63,25 @@ export function DashboardModebar({ visible }: DashboardModebarProps) {
 interface PlacementToolButtonProps {
   placementTool: PlacementTool;
   active: boolean;
+  /** The dashboard holds as many of these as a read leaves room for. */
+  isFull: boolean;
   onPick: (tool: PlacementTool) => void;
 }
 
-function PlacementToolButton({ placementTool, active, onPick }: PlacementToolButtonProps) {
+function PlacementToolButton({ placementTool, active, isFull, onPick }: PlacementToolButtonProps) {
   const { t } = useTranslation("experimentDashboards");
   const meta = widgetMetaForTool(placementTool);
   const handleClick = () => onPick(placementTool);
+  const label = isFull
+    ? t("editor.modebar.filterLimit", { max: MAX_DASHBOARD_FILTERS })
+    : t(meta.labelKey);
   return (
-    <ToolButton icon={meta.icon} label={t(meta.labelKey)} active={active} onClick={handleClick} />
+    <ToolButton
+      icon={meta.icon}
+      label={label}
+      active={active}
+      disabled={isFull}
+      onClick={handleClick}
+    />
   );
 }
