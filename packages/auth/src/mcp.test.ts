@@ -40,3 +40,19 @@ describe.each([
     });
   },
 );
+
+describe("OAuth addresses without configured origins", () => {
+  afterAll(() => vi.unstubAllEnvs());
+
+  it("uses the local backend and web app", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_API_URL", undefined);
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", undefined);
+    const mcp = await import("./mcp.ts");
+
+    expect(mcp.mcpIssuer).toBe("http://localhost:3020/api/v1/auth");
+    expect(mcp.mcpResource).toBe("http://localhost:3020/mcp");
+    expect(mcp.oauthLoginPage).toBe("http://localhost:3000/login");
+    expect(mcp.oauthConsentPage).toBe("http://localhost:3000/oauth/consent");
+  });
+});
