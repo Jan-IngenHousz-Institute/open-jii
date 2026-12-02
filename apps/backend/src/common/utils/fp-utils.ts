@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { isAxiosError } from "axios";
 import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
@@ -68,13 +69,14 @@ enum CauseMessageCheck {
   REFERENCE = "reference",
 }
 
-function getCauseCode(error: unknown): CauseCode | undefined {
-  const cause = error instanceof Error ? error.cause : undefined;
-  const causeCode =
-    cause != null && typeof cause === "object" && "code" in cause
-      ? String((cause as Record<string, unknown>).code)
-      : undefined;
-  return causeCode as CauseCode | undefined;
+function codeOf(error: unknown): string | undefined {
+  return typeof error === "object" && error !== null && "code" in error
+    ? String(error.code)
+    : undefined;
+}
+
+function getCauseCode(error: unknown): string | undefined {
+  return codeOf(error instanceof Error ? error.cause : undefined);
 }
 
 export function isForeignKeyViolation(error: unknown): boolean {
@@ -90,17 +92,44 @@ function getCauseMessage(error: unknown): string {
   return causeMessage ? `${message} ${causeMessage}` : message;
 }
 
-function mapErrorMessage(error: unknown): {
-  causeCode: CauseCode | undefined;
-  causeMessage: string;
-  causeMessageLower: string;
-} {
-  const causeMessage = getCauseMessage(error);
-  return {
-    causeCode: getCauseCode(error),
-    causeMessage,
-    causeMessageLower: causeMessage.toLowerCase(),
-  };
+/** Drizzle wraps the driver's error as the cause of one whose message is the statement. */
+function databaseErrorOf(error: unknown): unknown {
+  return error instanceof Error && error.cause !== undefined ? error.cause : error;
+}
+
+function repositoryFailureCode(error: unknown): keyof typeof REPOSITORY_FAILURES {
+  const databaseError = databaseErrorOf(error);
+  const code = codeOf(databaseError);
+  const message = (
+    databaseError instanceof Error ? databaseError.message : String(databaseError)
+  ).toLowerCase();
+
+  if (
+    message.includes(CauseMessageCheck.NOT_FOUND) ||
+    message.includes(CauseMessageCheck.NO_ROWS) ||
+    message.includes(CauseMessageCheck.DOES_NOT_EXIST)
+  ) {
+    return "REPOSITORY_NOT_FOUND";
+  }
+
+  if (
+    message.includes(CauseMessageCheck.DUPLICATE) ||
+    message.includes(CauseMessageCheck.UNIQUE_CONSTRAINT) ||
+    message.includes(CauseMessageCheck.ALREADY_EXISTS) ||
+    message.includes(CauseMessageCheck.CONFLICT) ||
+    code === CauseCode.UNIQUE_VIOLATION
+  ) {
+    return "REPOSITORY_DUPLICATE";
+  }
+
+  if (
+    message.includes(CauseMessageCheck.FOREIGN_KEY) ||
+    message.includes(CauseMessageCheck.REFERENCE)
+  ) {
+    return "REPOSITORY_REFERENCE";
+  }
+
+  return "REPOSITORY_ERROR";
 }
 
 /**
@@ -290,6 +319,21 @@ export async function tryCatch<T>(
   }
 }
 
+const repositoryLogger = new Logger("Repository");
+
+/**
+ * Every class a repository failure falls into, with the message the caller gets. Drizzle's message
+ * holds the statement and its parameters and the driver's can name a host, so both stay in the log.
+ */
+const REPOSITORY_FAILURES = {
+  REPOSITORY_NOT_FOUND: (code: string) => AppError.notFound("The record was not found", code),
+  REPOSITORY_DUPLICATE: (code: string) => AppError.conflict("The record already exists", code),
+  REPOSITORY_REFERENCE: (code: string) =>
+    AppError.badRequest("The record is linked to one that is missing or still in use", code),
+  REPOSITORY_ERROR: (code: string) =>
+    AppError.repositoryError("The database could not complete the request", code),
+};
+
 /**
  * Default error mapper for repository operations
  */
@@ -297,35 +341,23 @@ export function defaultRepositoryErrorMapper(error: unknown): AppError {
   if (error instanceof AppError) {
     return error;
   }
-  const { causeCode, causeMessage, causeMessageLower } = mapErrorMessage(error);
 
-  // Check for common database error patterns
-  if (
-    causeMessageLower.includes(CauseMessageCheck.NOT_FOUND) ||
-    causeMessageLower.includes(CauseMessageCheck.NO_ROWS) ||
-    causeMessageLower.includes(CauseMessageCheck.DOES_NOT_EXIST)
-  ) {
-    return AppError.notFound(causeMessage, "REPOSITORY_NOT_FOUND");
+  const code = repositoryFailureCode(error);
+  const mapped = REPOSITORY_FAILURES[code](code);
+
+  const logObject = {
+    msg: "Repository operation failed",
+    errorCode: code,
+    detail: getCauseMessage(error),
+    error,
+  };
+  if (mapped.statusCode >= 500) {
+    repositoryLogger.error(logObject);
+  } else {
+    repositoryLogger.warn(logObject);
   }
 
-  if (
-    causeMessageLower.includes(CauseMessageCheck.DUPLICATE) ||
-    causeMessageLower.includes(CauseMessageCheck.UNIQUE_CONSTRAINT) ||
-    causeMessageLower.includes(CauseMessageCheck.ALREADY_EXISTS) ||
-    causeMessageLower.includes(CauseMessageCheck.CONFLICT) ||
-    causeCode === CauseCode.UNIQUE_VIOLATION
-  ) {
-    return AppError.conflict(causeMessage, "REPOSITORY_DUPLICATE");
-  }
-
-  if (
-    causeMessageLower.includes(CauseMessageCheck.FOREIGN_KEY) ||
-    causeMessageLower.includes(CauseMessageCheck.REFERENCE)
-  ) {
-    return AppError.badRequest(causeMessage, "REPOSITORY_REFERENCE");
-  }
-
-  return AppError.repositoryError(causeMessage);
+  return mapped;
 }
 
 /**
