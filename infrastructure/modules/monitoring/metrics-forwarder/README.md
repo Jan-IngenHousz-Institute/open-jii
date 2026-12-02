@@ -20,5 +20,5 @@ Duplicate delivery is safe. All heartbeat metrics use the `Maximum` statistic, s
 
 ```bash
 pnpm turbo run build --filter=@repo/monitoring   # refresh dist/ first
-cd infrastructure/modules/monitoring/metrics-forwarder/lambda && npm run build
+cd infrastructure/modules/monitoring/metrics-forwarder/lambda && pnpm run bundle
 ```

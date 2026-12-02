@@ -1,7 +1,7 @@
 import type { Config, Layout, LayoutAxis } from "plotly.js";
 
 import { PLATFORM_SERIES_FALLBACK, PLATFORM_SERIES_TOKENS, PLOTLY_SERIES_TAIL } from "./colorway";
-import type { PlotlyChartConfig, WebGLRenderer } from "./types";
+import type { PlotlyChartConfig, ReferenceLineSpec, WebGLRenderer } from "./types";
 
 /**
  * Detects WebGL support in the browser
@@ -1286,21 +1286,7 @@ export function defaultFacetColumns(n: number): number {
 }
 
 /**
- * One static reference line: an axis-aligned marker for thresholds /
- * baselines / targets. `axis: "x"` is vertical at `value`, `axis: "y"`
- * is horizontal. Spans the cell's full opposite-axis domain.
- */
-export interface ReferenceLineSpec {
-  axis: "x" | "y";
-  value: number;
-  label?: string;
-  color?: string;
-  dash?: "solid" | "dash" | "dot" | "dashdot";
-  width?: number;
-}
-
-/**
- * Materialise reference-line specs into Plotly shapes (and annotations
+ * Materialise axis-aligned reference lines into Plotly shapes (and annotations
  * for labelled lines) and splice them into `layout`. For faceted charts,
  * pass the cells so the line repeats in every cell; labels are emitted
  * only on the first cell. No-op when `referenceLines` is empty.
@@ -1319,7 +1305,7 @@ export function applyReferenceLines(
   const firstCell = cells[0];
 
   for (const line of referenceLines) {
-    if (!Number.isFinite(line.value)) continue;
+    if (line.axis === "sloped" || !Number.isFinite(line.value)) continue;
     const color = line.color ?? referenceLineColor();
     const dash = line.dash ?? "dash";
     const width = line.width ?? 1.5;
