@@ -328,6 +328,24 @@ describe("CartesianRenderer", () => {
     expect(screen.getByText("errors.noData")).toBeInTheDocument();
   });
 
+  it("names a configured column the table no longer holds, rather than a failed read", async () => {
+    server.mount(contract.experiments.getExperimentTables, {
+      body: [createExperimentTable({ identifier: "readings", totalRows: 6 })],
+    });
+    server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [{ name: "time", type_name: "TIMESTAMP", type_text: "TIMESTAMP" }] },
+    });
+    server.mount(contract.experiments.queryExperimentData, { status: 400 });
+
+    render(
+      <CartesianRenderer visualization={buildViz()} experimentId="exp-1" defaultTraceType="line" />,
+    );
+
+    expect(await screen.findByText("errors.missingColumn:load")).toBeInTheDocument();
+    expect(screen.getByText("errors.configuration")).toBeInTheDocument();
+    expect(screen.queryByText("errors.failedToLoadData")).not.toBeInTheDocument();
+  });
+
   it("renders the chart frame with rows + both axes configured", () => {
     const rows = [
       { time: 1, load: 10 },

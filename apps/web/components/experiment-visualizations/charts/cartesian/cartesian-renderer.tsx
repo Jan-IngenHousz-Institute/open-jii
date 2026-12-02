@@ -7,13 +7,15 @@ import { useCallback, useMemo, useState } from "react";
 
 import type { ExperimentSeriesTraceType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { supportsSlopedReferenceLines } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import { useTranslation } from "@repo/i18n";
 import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
 import { useChartAxisPreviewPublisher } from "../../workspace/context/chart-axis-preview-context";
 import { narrowChartConfig } from "../chart-config";
-import { ChartFrame } from "../chart-frame";
+import { ChartConfigError, ChartFrame } from "../chart-frame";
 import type { ChartResolution } from "../chart-resolution-notice";
+import { readColumnsOf } from "../data/data-sources";
 import { useAxisRanges } from "../hooks/use-axis-ranges";
 import { useChartData } from "../hooks/use-chart-data";
 import { useZoomRead } from "../hooks/use-zoom-read";
@@ -50,6 +52,7 @@ export function CartesianRenderer({
   supportsContinuousColor = false,
   supportsSize = false,
 }: CartesianRendererProps) {
+  const { t } = useTranslation("experimentVisualizations");
   const dataSources = visualization.dataConfig.dataSources;
   const xColumn = dataSources.find((ds) => ds.role === "x")?.columnName;
 
@@ -223,6 +226,15 @@ export function CartesianRenderer({
     }),
     [chartConfig, useIndexForX, isLargeChart, supportsSloped],
   );
+
+  // Until the table's columns are in, every configured column would read as missing.
+  const hasColumns = columns.length > 0;
+  const missingColumn = hasColumns
+    ? readColumnsOf(dataSources).find((name) => !columns.some((column) => column.name === name))
+    : undefined;
+  if (missingColumn !== undefined) {
+    return <ChartConfigError message={t("errors.missingColumn", { column: missingColumn })} />;
+  }
 
   return (
     <ChartFrame
