@@ -10,6 +10,7 @@ import {
   eq,
   inArray,
   oauthAccessTokens,
+  oauthClientResources,
   oauthClients,
   oauthRefreshTokens,
   verifications,
@@ -28,9 +29,16 @@ const tokenResponse = z.object({
   access_token: z.string(),
   refresh_token: z.string(),
   expires_in: z.number(),
+  scope: z.string(),
 });
 const consentsResponse = z.array(z.object({ id: z.string(), clientId: z.string() }));
 const redirectResponse = z.object({ url: z.url() });
+
+function accessTokenScope(token: string) {
+  const [, payload] = token.split(".");
+  const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
+  return z.object({ scope: z.string() }).parse(claims).scope;
+}
 
 function hash(value: string) {
   return createHash("sha256").update(value).digest("base64url");
@@ -88,27 +96,52 @@ async function seedClient(overrides: Partial<typeof oauthClients.$inferInsert> =
   return client;
 }
 
-async function authorize(clientId: string, cookie: string, resource?: string) {
+interface AuthorizationOptions {
+  resource?: string;
+  scope?: string | null;
+}
+
+function authorizationParameters(
+  clientId: string,
+  { resource, scope = scopes.join(" ") }: AuthorizationOptions = {},
+) {
   const verifier = randomBytes(32).toString("base64url");
   const query = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: scopes.join(" "),
+    ...(scope === null ? {} : { scope }),
     code_challenge: hash(verifier),
     code_challenge_method: "S256",
     state: randomUUID(),
     ...(resource ? { resource } : {}),
   });
-  const response = await request(`/oauth2/authorize?${query}`, {
-    headers: { cookie, accept: "text/html", "sec-fetch-mode": "navigate" },
+  return { query, verifier };
+}
+
+function requestAuthorization(
+  query: URLSearchParams,
+  method: "GET" | "POST",
+  headers: HeadersInit,
+) {
+  return method === "GET"
+    ? request(`/oauth2/authorize?${query}`, { headers })
+    : request("/oauth2/authorize", { method, headers, body: query });
+}
+
+async function authorize(clientId: string, cookie: string, options: AuthorizationOptions = {}) {
+  const { query, verifier } = authorizationParameters(clientId, options);
+  const response = await requestAuthorization(query, "GET", {
+    cookie,
+    origin: webOrigin,
+    accept: "text/html",
+    "sec-fetch-mode": "navigate",
   });
   expect(response.status).toBe(302);
   return { location: new URL(response.headers.get("location") ?? ""), verifier };
 }
 
-async function connect(clientId: string, cookie: string, resource?: string) {
-  const { location, verifier } = await authorize(clientId, cookie, resource);
+async function approve(location: URL, cookie: string) {
   expect(location.pathname).toBe("/oauth/consent");
   const answer = await post(
     "/oauth2/consent",
@@ -119,13 +152,11 @@ async function connect(clientId: string, cookie: string, resource?: string) {
   const { url } = redirectResponse.parse(await answer.json());
   const code = new URL(url).searchParams.get("code");
   if (!code) throw new Error("Consent did not issue an authorization code");
-  const [{ identifier }] = await db
-    .select({ identifier: verifications.identifier })
-    .from(verifications)
-    .where(eq(verifications.identifier, hash(code)));
-  expect(identifier).toBe(hash(code));
+  return code;
+}
 
-  const result = await token({
+function exchange(clientId: string, code: string, verifier: string, resource?: string) {
+  return token({
     client_id: clientId,
     grant_type: "authorization_code",
     redirect_uri: redirectUri,
@@ -133,6 +164,18 @@ async function connect(clientId: string, cookie: string, resource?: string) {
     code_verifier: verifier,
     ...(resource ? { resource } : {}),
   });
+}
+
+async function connect(clientId: string, cookie: string) {
+  const { location, verifier } = await authorize(clientId, cookie);
+  const code = await approve(location, cookie);
+  const [{ identifier }] = await db
+    .select({ identifier: verifications.identifier })
+    .from(verifications)
+    .where(eq(verifications.identifier, hash(code)));
+  expect(identifier).toBe(hash(code));
+
+  const result = await exchange(clientId, code, verifier);
   expect(result.status).toBe(200);
   return tokenResponse.parse(await result.json());
 }
@@ -244,7 +287,94 @@ describe("OAuth authorization server", () => {
     expect((await authorize(clientId, alice.cookie)).location.pathname).toBe("/oauth/consent");
   });
 
-  it("registers a public client from the maker's metadata and stores no client secret", async () => {
+  it.each([
+    ["online", "openid openjii:read"],
+    ["offline", "openid offline_access openjii:read"],
+  ])(
+    "revokes an outstanding %s authorization code when its owner disconnects",
+    async (_kind, scope) => {
+      const alice = await signIn();
+      const bob = await signIn();
+      const { clientId } = await seedClient();
+      await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+      const options = { resource: mcpResource, scope };
+      const aliceRequest = await authorize(clientId, alice.cookie, options);
+      const bobRequest = await authorize(clientId, bob.cookie, options);
+      const aliceCode = await approve(aliceRequest.location, alice.cookie);
+      const bobCode = await approve(bobRequest.location, bob.cookie);
+      const [consent] = await listConsents(alice.cookie);
+
+      expect((await post("/oauth2/delete-consent", { id: consent.id }, alice.cookie)).status).toBe(
+        200,
+      );
+      const pending = await db
+        .select({ identifier: verifications.identifier })
+        .from(verifications)
+        .where(inArray(verifications.identifier, [hash(aliceCode), hash(bobCode)]));
+      expect(pending).toEqual([{ identifier: hash(bobCode) }]);
+      const result = await exchange(clientId, aliceCode, aliceRequest.verifier, mcpResource);
+      expect(result.status).toBe(400);
+      const error = z
+        .object({ error: z.literal("invalid_grant") })
+        .passthrough()
+        .parse(await result.json());
+      expect(error).not.toHaveProperty("access_token");
+      expect(error).not.toHaveProperty("refresh_token");
+      expect((await exchange(clientId, bobCode, bobRequest.verifier, mcpResource)).status).toBe(
+        200,
+      );
+    },
+  );
+
+  it("requires a researcher session to authorize and manage apps", async () => {
+    const { cookie, userId } = await signIn();
+    const { clientId } = await seedClient();
+    const { location } = await authorize(clientId, cookie);
+    await approve(location, cookie);
+    const [consent] = await listConsents(cookie);
+    const created = await post("/api-key/create", { name: "Research key" }, cookie);
+    expect(created.status).toBe(200);
+    const { key } = z.object({ key: z.string() }).parse(await created.json());
+    const keyHeaders = { "x-api-key": key };
+    const session = await request("/get-session", { headers: keyHeaders });
+    expect(session.status).toBe(200);
+    expect(
+      z.object({ user: z.object({ id: z.string() }) }).parse(await session.json()).user.id,
+    ).toBe(userId);
+
+    const { query } = authorizationParameters(clientId, { scope: null });
+    for (const method of ["GET", "POST"] as const) {
+      const response = await requestAuthorization(query, method, {
+        ...keyHeaders,
+        origin: webOrigin,
+        accept: "text/html",
+        "sec-fetch-mode": "navigate",
+      });
+      expect(response.status, method).toBe(302);
+      const redirect = new URL(response.headers.get("location") ?? "");
+      expect(redirect.pathname).toBe("/login");
+      expect(redirect.searchParams.has("code")).toBe(false);
+      expect(redirect.searchParams.get("scope")).toBe(scopes.join(" "));
+    }
+
+    const oauth_query = location.search.slice(1);
+    for (const [path, body] of [
+      ["/oauth2/consent", { accept: true, oauth_query }],
+      ["/oauth2/continue", { selected: true, oauth_query }],
+      ["/oauth2/delete-consent", { id: consent.id }],
+    ] as const) {
+      const result = await request(path, {
+        method: "POST",
+        headers: { ...keyHeaders, origin: webOrigin, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      expect(result.status, path).toBe(401);
+    }
+    expect((await request("/oauth2/get-consents", { headers: keyHeaders })).status).toBe(401);
+    expect(await listConsents(cookie)).toEqual([consent]);
+  });
+
+  it("uses default scopes for a metadata client and grants write after explicit consent", async () => {
     const { cookie } = await signIn();
     const metadataOrigin = "https://8.8.8.8";
     const clientId = `${metadataOrigin}/oauth/client.json`;
@@ -258,11 +388,33 @@ describe("OAuth authorization server", () => {
         token_endpoint_auth_method: "none",
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
-        scope: scopes.join(" "),
       });
 
-    const tokens = await connect(clientId, cookie, mcpResource);
+    const initial = await authorize(clientId, cookie, {
+      resource: mcpResource,
+      scope: null,
+    });
+    expect(initial.location.searchParams.get("scope")).toBe(scopes.join(" "));
+    const code = await approve(initial.location, cookie);
+    const tokenResult = await exchange(clientId, code, initial.verifier, mcpResource);
+    expect(tokenResult.status).toBe(200);
+    const tokens = tokenResponse.parse(await tokenResult.json());
     expect(tokens.access_token.split(".")).toHaveLength(3);
+    expect(tokens.scope).toBe(scopes.join(" "));
+    expect(accessTokenScope(tokens.access_token)).toBe(scopes.join(" "));
+
+    const writeScope = [...scopes, MCP_SCOPES.write].join(" ");
+    const writing = await authorize(clientId, cookie, {
+      resource: mcpResource,
+      scope: writeScope,
+    });
+    expect(writing.location.searchParams.get("scope")).toBe(writeScope);
+    const writeCode = await approve(writing.location, cookie);
+    const writeResult = await exchange(clientId, writeCode, writing.verifier, mcpResource);
+    expect(writeResult.status).toBe(200);
+    const writeTokens = tokenResponse.parse(await writeResult.json());
+    expect(writeTokens.scope).toBe(writeScope);
+    expect(accessTokenScope(writeTokens.access_token)).toBe(writeScope);
     expect(metadata.isDone()).toBe(true);
     const [client] = await db
       .select()
@@ -275,7 +427,7 @@ describe("OAuth authorization server", () => {
     });
   });
 
-  it("refuses every HTTP client mutation even for the client owner", async () => {
+  it("limits client and consent management to supported operations", async () => {
     const { cookie, userId } = await signIn();
     const client = await seedClient({
       userId,
@@ -290,6 +442,7 @@ describe("OAuth authorization server", () => {
       ["/oauth2/create-client", "POST", registration, 401],
       ["/oauth2/update-client", "POST", update, 401],
       ["/oauth2/delete-client", "POST", clientReference, 401],
+      ["/oauth2/update-consent", "POST", { id: randomUUID(), update: { scopes } }, 404],
       ["/oauth2/client/rotate-secret", "POST", clientReference, 401],
       [
         "/oauth2/client/rotate-keys",
