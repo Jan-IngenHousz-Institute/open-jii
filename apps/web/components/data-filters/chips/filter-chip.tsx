@@ -6,7 +6,7 @@ import type {
   ExperimentDataFilter,
   ExperimentDataFilterOperator,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import { zExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { zExperimentDataReadFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isRelativeTimeWindow } from "@repo/api/transforms/relative-time-filter";
 import { useTranslation } from "@repo/i18n";
@@ -27,6 +27,7 @@ import {
   operatorValueShape,
   operatorsForColumn,
 } from "../filter-operators";
+import { TooManyValuesMessage } from "../too-many-values-message";
 import { FilterValueInput } from "../value-input";
 import { FilterChipFace } from "./chip-face";
 
@@ -59,7 +60,7 @@ export function FilterChip({
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) {
-      if (zExperimentDataFilter.safeParse(draft).success) {
+      if (zExperimentDataReadFilter.safeParse(draft).success) {
         if (!filtersEqual(draft, filter)) {
           onChange(draft);
         }
@@ -122,6 +123,7 @@ export function FilterChip({
           experimentId={experimentId}
           tableName={tableName}
         />
+        <TooManyValuesMessage filter={draft} />
         <div className="flex items-center justify-between pt-1">
           <Button
             type="button"
@@ -135,7 +137,7 @@ export function FilterChip({
           <Button
             type="button"
             size="sm"
-            disabled={!zExperimentDataFilter.safeParse(draft).success}
+            disabled={!zExperimentDataReadFilter.safeParse(draft).success}
             onClick={() => handleOpenChange(false)}
           >
             {t("dataFilters.apply")}

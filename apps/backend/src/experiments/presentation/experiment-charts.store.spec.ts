@@ -90,6 +90,7 @@ describe("A chart read from the serving store", () => {
       device_name: row.device_name,
       latitude: row.latitude,
       macro_id: macroId,
+      workbook_version_id: `wv${String(row.id % 2)}`,
       macro_output: z.record(z.string(), z.unknown()).parse(JSON.parse(row.output)),
       macro_output_text: row.output,
       questions_data: {},
@@ -182,6 +183,18 @@ describe("A chart read from the serving store", () => {
 
     expect(rows.map((row) => row.id)).toEqual(SERIES.map(({ id }) => String(id)));
     rows.forEach((row, index) => expectCell(row.v, "DOUBLE", SERIES[index].v));
+  });
+
+  it("plots a member's rows by the workbook version that produced them", async () => {
+    const rows = await chartRows(ben, {
+      columns: "id,workbook_version_id",
+      orderBy: "id",
+      orderDirection: "ASC",
+    });
+
+    expect(rows.map((row) => row.workbook_version_id)).toEqual(
+      SERIES.map(({ id }) => `wv${String(id % 2)}`),
+    );
   });
 
   // The warehouse's view adds a comment made on the web to the phone's annotations before MAX

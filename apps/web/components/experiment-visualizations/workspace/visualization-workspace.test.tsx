@@ -46,7 +46,7 @@ function mountTablesAndData(tableNames: string[] = ["readings"]) {
       createExperimentTable({ identifier, displayName: identifier }),
     ),
   });
-  server.mount(contract.experiments.getExperimentData, {
+  server.mount(contract.experiments.queryExperimentData, {
     body: [
       createExperimentDataTable({
         data: {

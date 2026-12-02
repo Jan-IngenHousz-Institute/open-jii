@@ -3,7 +3,10 @@ import type {
   ExperimentDataFilterOperator,
   ExperimentDataFilterValue,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import { zExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  zExperimentDataFilter,
+  zExperimentDataReadFilter,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { getColumnKind } from "@repo/api/transforms/column-type-utils";
 import type { ColumnKind } from "@repo/api/transforms/column-type-utils";
@@ -130,7 +133,9 @@ export type FilterIssue =
   | "rangeMissingEnd"
   | "rangeMissingStart"
   | "rangeReversed"
-  | "invalidValue";
+  | "invalidValue"
+  | "tooManyValues"
+  | "tooManyFilters";
 
 export type FilterClassification =
   | { status: "unset" }
@@ -170,6 +175,10 @@ export function classifyFilter({ column, operator, value }: FilterDraft): Filter
   const filter: ExperimentDataFilter = { column, operator, value };
   if (!zExperimentDataFilter.safeParse(filter).success) {
     return { status: "invalid", reason: "invalidValue" };
+  }
+  // The read's schema is the saved one plus the length of an in list.
+  if (!zExperimentDataReadFilter.safeParse(filter).success) {
+    return { status: "invalid", reason: "tooManyValues" };
   }
   if (operator === "between" && Array.isArray(value) && isReversedRange(value[0], value[1])) {
     return { status: "invalid", reason: "rangeReversed" };

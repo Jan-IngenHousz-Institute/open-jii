@@ -49,7 +49,8 @@
     "addWidget": "Widget hinzufügen",
     "modebar": {
       "cursor": "Auswählen",
-      "dropHint": "Klicken zum Platzieren"
+      "dropHint": "Klicken zum Platzieren",
+      "filterLimit": "Ein Dashboard nimmt höchstens {{max}} Filter"
     },
     "widgetTypes": {
       "visualization": "Visualisierung",
@@ -163,7 +164,11 @@
     "expandedPreviewDescription": "Full-size preview of the widget content.",
     "tableLoadFailed": "Tabelle konnte nicht geladen werden",
     "tableLoadFailedDescription": "Die Tabelle, auf die dieses Widget verweist, wurde möglicherweise entfernt oder ist nicht verfügbar.",
-    "tablePageOf": "Seite {{page}} von {{totalPages}}"
+    "tablePageOf": "Seite {{page}} von {{totalPages}}",
+    "filterTooManyValues": "Wähle höchstens {{maxValues}} Werte. Eine längere Liste wird nicht angewendet.",
+    "filterTooManyFilters": "Dieses Dashboard hat mehr als {{maxFilters}} Filter auf dieser Tabelle, daher wird dieser nicht angewendet.",
+    "filterSkippedTooManyValues": "{{name}} (mehr als {{max}} Werte)",
+    "filterSkippedTooManyFilters": "{{name}} (mehr Filter, als eine Abfrage nimmt)"
   },
   "overview": {
     "title": "Dashboards",

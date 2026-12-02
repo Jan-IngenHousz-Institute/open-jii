@@ -2,15 +2,21 @@ import { describe, expect, it } from "vitest";
 
 import {
   DISTINCT_VALUES_MAX_LIMIT,
+  MAX_CHART_FILTERS,
+  MAX_DASHBOARD_FILTERS,
+  MAX_READ_FILTERS,
   isBivariateAggregate,
   isWindowOnlyAggregation,
   zExperimentAggregationFunction,
   zExperimentAggregationItem,
   zExperimentDataAggregation,
+  zExperimentDataChartFilters,
   zExperimentDataFilter,
   zExperimentDataFilterOperator,
   zExperimentDataFilterValue,
   zExperimentDataQuery,
+  zExperimentDataReadBody,
+  zExperimentDataReadFilter,
   zExperimentDataJoin,
   zExperimentDataResponse,
   zExperimentDataTable,
@@ -563,5 +569,161 @@ describe("aggregation query bounds", () => {
       expect(result.error.issues[0]?.message).toContain(
         "10 different Per and Ordered by combinations",
       );
+  });
+});
+
+describe("a read by POST", () => {
+  // The read as a query string carries it: structured fields JSON-encoded, numbers as text.
+  const asQuery = (read: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(read).map(([field, value]) => [
+        field,
+        typeof value === "string" ? value : JSON.stringify(value),
+      ]),
+    );
+
+  const aggregation = {
+    groupBy: [
+      {
+        column: "timestamp",
+        widthBucket: { origin: 1788652800000, width: 3600000, scale: "time" },
+      },
+      { column: "device" },
+    ],
+    functions: [
+      { column: "timestamp", function: "min", alias: "x_from" },
+      { column: "phi2", function: "max", alias: "y0_high" },
+      { column: "*", function: "count", alias: "rows" },
+    ],
+  };
+  const join = {
+    tableName: "raw_data",
+    matchColumn: "device",
+    primaryTimeColumn: "timestamp",
+    secondaryTimeColumn: "timestamp",
+    toleranceMinutes: 30,
+  };
+
+  it("takes the same fields as the GET's query", () => {
+    expect(Object.keys(zExperimentDataReadBody.shape).sort()).toEqual(
+      Object.keys(zExperimentDataQuery.shape).sort(),
+    );
+  });
+
+  it.each([
+    { name: "a page", read: { tableName: "raw_data", page: 2, pageSize: 50, orderBy: "id" } },
+    {
+      name: "a filtered projection",
+      read: {
+        tableName: "m1",
+        columns: "id,v",
+        orderDirection: "DESC",
+        filters: [
+          { column: "device", operator: "in", value: ["A", "B"] },
+          { column: "timestamp", operator: "between", value: { last: 7, unit: "days" } },
+        ],
+        flagged: "exclude",
+        limit: 500,
+      },
+    },
+    {
+      name: "a bucketed chart joined to a second table",
+      read: { tableName: "m1", aggregation, join },
+    },
+    { name: "no table", read: { page: 1 } },
+    { name: "page zero", read: { tableName: "raw_data", page: 0 } },
+    { name: "a page size past 1,000", read: { tableName: "raw_data", pageSize: 1001 } },
+    { name: "a limit past the cap", read: { tableName: "raw_data", limit: 100_001 } },
+    {
+      name: "a between with one bound",
+      read: { tableName: "raw_data", filters: [{ column: "t", operator: "between", value: [1] }] },
+    },
+    { name: "an empty aggregation", read: { tableName: "raw_data", aggregation: {} } },
+    {
+      name: "51 aggregates",
+      read: {
+        tableName: "raw_data",
+        aggregation: {
+          functions: Array.from({ length: 51 }, () => ({ column: "v", function: "avg" })),
+        },
+      },
+    },
+    {
+      name: "a negative tolerance",
+      read: { tableName: "m1", join: { ...join, toleranceMinutes: -1 } },
+    },
+    { name: "an unknown flag filter", read: { tableName: "raw_data", flagged: "some" } },
+  ])("decides $name as the GET's query does", ({ read }) => {
+    const byQuery = zExperimentDataQuery.safeParse(asQuery(read));
+    const byBody = zExperimentDataReadBody.safeParse(read);
+
+    expect(byBody.success).toBe(byQuery.success);
+    expect(byBody.data).toEqual(byQuery.data);
+  });
+
+  it("takes structured fields as JSON values and numbers as numbers", () => {
+    const filters = [{ column: "device", operator: "equals", value: "A" }];
+
+    expect(zExperimentDataReadBody.safeParse({ tableName: "raw_data", filters }).success).toBe(
+      true,
+    );
+    expect(
+      zExperimentDataReadBody.safeParse({ tableName: "raw_data", filters: JSON.stringify(filters) })
+        .success,
+    ).toBe(false);
+    expect(zExperimentDataReadBody.safeParse({ tableName: "raw_data", page: "2" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("read filter bounds", () => {
+  const listOf = (length: number) => ({
+    column: "device",
+    operator: "in",
+    value: Array.from({ length }, (_, index) => `d${index}`),
+  });
+  const filtersOf = (length: number) =>
+    Array.from({ length }, () => ({ column: "plot", operator: "equals", value: "A1" }));
+
+  // Each read is tried by POST body and by GET query, which share the bound.
+  const readsAccept = (filters: unknown[]) => {
+    const byBody = zExperimentDataReadBody.safeParse({ tableName: "raw_data", filters }).success;
+    const byQuery = zExperimentDataQuery.safeParse({
+      tableName: "raw_data",
+      filters: JSON.stringify(filters),
+    }).success;
+    expect(byQuery).toBe(byBody);
+    return byBody;
+  };
+
+  it("takes an in list of one page of distinct values, and no more", () => {
+    expect(readsAccept([listOf(DISTINCT_VALUES_MAX_LIMIT)])).toBe(true);
+    expect(readsAccept([listOf(DISTINCT_VALUES_MAX_LIMIT + 1)])).toBe(false);
+    expect(zExperimentDataReadFilter.safeParse(listOf(DISTINCT_VALUES_MAX_LIMIT + 1)).success).toBe(
+      false,
+    );
+  });
+
+  it(`takes ${MAX_READ_FILTERS} filters, and no more`, () => {
+    expect(readsAccept(filtersOf(MAX_READ_FILTERS))).toBe(true);
+    expect(readsAccept(filtersOf(MAX_READ_FILTERS + 1))).toBe(false);
+  });
+
+  it("still takes a longer list in a saved chart's filter, so the chart loads", () => {
+    expect(zExperimentDataFilter.safeParse(listOf(DISTINCT_VALUES_MAX_LIMIT + 1)).success).toBe(
+      true,
+    );
+  });
+
+  it("leaves a chart's own filters room for every dashboard filter and a zoomed window", () => {
+    expect(readsAccept(filtersOf(MAX_CHART_FILTERS + MAX_DASHBOARD_FILTERS + 1))).toBe(true);
+    expect(zExperimentDataChartFilters.safeParse(filtersOf(MAX_CHART_FILTERS)).success).toBe(true);
+    expect(zExperimentDataChartFilters.safeParse(filtersOf(MAX_CHART_FILTERS + 1)).success).toBe(
+      false,
+    );
+    expect(
+      zExperimentDataChartFilters.safeParse([listOf(DISTINCT_VALUES_MAX_LIMIT + 1)]).success,
+    ).toBe(false);
   });
 });

@@ -1504,7 +1504,9 @@
     "presetThisMonth": "Dieser Monat",
     "presetLastMonth": "Letzter Monat",
     "presetThisYear": "Dieses Jahr",
-    "presetYearToDate": "Seit Jahresbeginn"
+    "presetYearToDate": "Seit Jahresbeginn",
+    "filterLimit": "Ein Diagramm oder eine Tabelle nimmt höchstens {{max}} Filter.",
+    "tooManyValues": "Ein Filter nimmt höchstens {{max}} Werte. Entferne einige, um ihn anzuwenden."
   },
   "ui": {
     "actions": {

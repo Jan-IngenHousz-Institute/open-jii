@@ -46,7 +46,11 @@ describe("The data page, read from the serving store", () => {
   let ben: string;
 
   /** Inserts the feed's lines as this experiment's, each contributor as the user standing in for it. */
-  async function seedFeed(experimentId: string, contributors: Record<string, string>) {
+  async function seedFeed(
+    experimentId: string,
+    contributors: Record<string, string>,
+    workbookVersions: Record<string, string> = {},
+  ) {
     const contributor = (id: unknown) => (typeof id === "string" ? (contributors[id] ?? id) : id);
 
     for (const [table, lines] of Object.entries(FEED)) {
@@ -56,6 +60,9 @@ describe("The data page, read from the serving store", () => {
           ...line,
           experiment_id: experimentId,
           ...("user_id" in line ? { user_id: contributor(line.user_id) } : {}),
+          ...(table === "measurements"
+            ? { workbook_version_id: workbookVersions[String(line.id)] ?? null }
+            : {}),
           ...("annotations" in line
             ? {
                 annotations: zFeedAnnotations.parse(line.annotations).map((annotation) => ({
@@ -72,14 +79,17 @@ describe("The data page, read from the serving store", () => {
   }
 
   /** A private experiment of Ada's, Ben a member of it, whose rows the feed wrote to the store. */
-  async function experimentInStore(options: { anonymizeContributors?: boolean } = {}) {
+  async function experimentInStore(
+    options: { anonymizeContributors?: boolean; workbookVersions?: Record<string, string> } = {},
+  ) {
+    const { workbookVersions, ...experimentOptions } = options;
     const { experiment } = await testApp.createExperiment({
       name: "Plots",
       userId: ada,
-      ...options,
+      ...experimentOptions,
     });
     await testApp.addExperimentCollaborator(experiment.id, ben);
-    await seedFeed(experiment.id, { u1: ada, u2: ben });
+    await seedFeed(experiment.id, { u1: ada, u2: ben }, workbookVersions);
     return experiment.id;
   }
 
@@ -203,6 +213,20 @@ describe("The data page, read from the serving store", () => {
     for (const identity of [ada, ben, "Ada", "Ben"]) {
       expect(shown).not.toContain(identity);
     }
+  });
+
+  it("shows and filters each row's workbook version, as the warehouse does", async () => {
+    const experimentId = await experimentInStore({ workbookVersions: { 1: "wv1", 3: "wv2" } });
+
+    const all = await page(experimentId, ben);
+    const ofFirstVersion = await page(experimentId, ben, {
+      filters: JSON.stringify([
+        { column: "workbook_version_id", operator: "equals", value: "wv1" },
+      ]),
+    });
+
+    expect(cells(all, "workbook_version_id")).toEqual(["wv1", null, "wv2"]);
+    expect(cells(ofFirstVersion, "id")).toEqual(["1"]);
   });
 
   it("filters and sorts the rows as the feed's rows say", async () => {

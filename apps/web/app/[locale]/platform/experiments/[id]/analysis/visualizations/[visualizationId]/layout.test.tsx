@@ -12,7 +12,7 @@ import {
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
-import { useParams } from "next/navigation";
+import { redirect, useParams } from "next/navigation";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -98,7 +98,7 @@ function mountEndpoints(
   server.mount(contract.experiments.getExperimentTableColumns, {
     body: { columns: table.data?.columns ?? [] },
   });
-  const data = server.mount(contract.experiments.getExperimentData, { body: [table] });
+  const data = server.mount(contract.experiments.queryExperimentData, { body: [table] });
   const update = server.mount(contract.experiments.updateExperimentVisualization, {
     body: visualization,
   });
@@ -116,6 +116,43 @@ function renderEditor() {
     </StrictMode>,
   );
 }
+
+describe("VisualizationLayout archive links", () => {
+  beforeEach(() => {
+    vi.mocked(useParams).mockReturnValue({ id: "exp-1", visualizationId: "viz-1" });
+  });
+
+  it("redirects an existing figure link to the archived chart for a reader", async () => {
+    server.mount(contract.experiments.getExperimentAccess, {
+      body: createExperimentAccess({
+        isAdmin: false,
+        experiment: { id: "exp-1", status: "archived" },
+      }),
+    });
+    server.mount(contract.experiments.getExperimentVisualization, {
+      body: visualizationFor(getChartTypeDef("line")),
+    });
+
+    render(<VisualizationLayout>Editor</VisualizationLayout>);
+
+    await waitFor(() =>
+      expect(redirect).toHaveBeenCalledWith(
+        "/en-US/platform/experiments-archive/exp-1/analysis/visualizations/viz-1",
+      ),
+    );
+    expect(screen.queryByText("Editor")).not.toBeInTheDocument();
+  });
+
+  it("does not redirect a reader without experiment access", async () => {
+    server.mount(contract.experiments.getExperimentAccess, { status: 403 });
+    server.mount(contract.experiments.getExperimentVisualization, { status: 403 });
+
+    render(<VisualizationLayout>Editor</VisualizationLayout>);
+
+    await screen.findByRole("alert");
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
 
 async function switchToScatter() {
   const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });

@@ -2,6 +2,8 @@ import { createFilterWidget, createVisualization } from "@/test/factories";
 import { render, screen, userEvent } from "@/test/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
+import { DISTINCT_VALUES_MAX_LIMIT } from "@repo/api/domains/experiment/data/experiment-data.schema";
+
 import { DashboardFiltersProvider } from "../../experiment-dashboards/dashboard-filters-context";
 import { ChartConfigError, ChartFrame } from "./chart-frame";
 
@@ -221,5 +223,71 @@ describe("ChartFrame on a dashboard", () => {
       </DashboardFiltersProvider>,
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("ChartFrame with a filter of its own past a read's limits", () => {
+  it("draws the chart and names the filter it leaves out", () => {
+    const serials = Array.from(
+      { length: DISTINCT_VALUES_MAX_LIMIT + 1 },
+      (_, index) => `SN-${index}`,
+    );
+    const visualization = createVisualization({
+      id: "viz-1",
+      dataConfig: {
+        ...baseProps.visualization.dataConfig,
+        filters: [{ column: "device_id", operator: "in", value: serials }],
+      },
+    });
+    render(
+      <ChartFrame {...baseProps} visualization={visualization} isLoading={false} error={undefined}>
+        <div>chart-body</div>
+      </ChartFrame>,
+    );
+    expect(screen.getByText("chart-body")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("widget.filtersSkipped");
+  });
+
+  it.each([
+    {
+      state: "loading",
+      isLoading: true,
+      error: undefined,
+      hasRows: false,
+      says: "errors.loadingData",
+    },
+    {
+      state: "failed",
+      isLoading: false,
+      error: new Error("boom"),
+      hasRows: false,
+      says: "errors.failedToLoadData",
+    },
+    { state: "empty", isLoading: false, error: undefined, hasRows: false, says: "errors.noData" },
+  ])("names the filter it leaves out while $state", ({ isLoading, error, hasRows, says }) => {
+    const serials = Array.from(
+      { length: DISTINCT_VALUES_MAX_LIMIT + 1 },
+      (_, index) => `SN-${index}`,
+    );
+    const visualization = createVisualization({
+      id: "viz-1",
+      dataConfig: {
+        ...baseProps.visualization.dataConfig,
+        filters: [{ column: "device_id", operator: "in", value: serials }],
+      },
+    });
+    render(
+      <ChartFrame
+        {...baseProps}
+        visualization={visualization}
+        isLoading={isLoading}
+        error={error}
+        hasRows={hasRows}
+      >
+        <div>chart-body</div>
+      </ChartFrame>,
+    );
+    expect(screen.getByText(says)).toBeInTheDocument();
+    expect(screen.getByText("widget.filtersSkipped")).toBeInTheDocument();
   });
 });
