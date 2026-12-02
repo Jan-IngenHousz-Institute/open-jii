@@ -1,35 +1,36 @@
-import { Controller, Get, Req, Res } from "@nestjs/common";
+import { Controller, Get, Res } from "@nestjs/common";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
-import type { Request, Response } from "express";
+import type { Response } from "express";
 
+import { mcpIssuer } from "@repo/auth/mcp";
 import {
   oauthAuthorizationServerMetadata,
   oauthOpenIdConfigurationMetadata,
 } from "@repo/auth/server";
 
-const ISSUER_PATH = "api/v1/auth";
+const issuerPath = new URL(mcpIssuer).pathname;
 
 // RFC 8414 inserts the well-known suffix before the issuer path.
 @AllowAnonymous()
 @Controller(".well-known")
 export class OAuthMetadataController {
-  @Get(`oauth-authorization-server/${ISSUER_PATH}`)
-  authorizationServerMetadata(@Req() request: Request, @Res() response: Response) {
-    return this.send(oauthAuthorizationServerMetadata, request, response);
+  @Get(`oauth-authorization-server${issuerPath}`)
+  authorizationServerMetadata(@Res() response: Response) {
+    return this.send(oauthAuthorizationServerMetadata, "oauth-authorization-server", response);
   }
 
-  @Get(`openid-configuration/${ISSUER_PATH}`)
-  openIdConfigurationMetadata(@Req() request: Request, @Res() response: Response) {
-    return this.send(oauthOpenIdConfigurationMetadata, request, response);
+  @Get(`openid-configuration${issuerPath}`)
+  openIdConfigurationMetadata(@Res() response: Response) {
+    return this.send(oauthOpenIdConfigurationMetadata, "openid-configuration", response);
   }
 
   private async send(
     handler: (request: globalThis.Request) => Promise<globalThis.Response>,
-    request: Request,
+    document: string,
     response: Response,
   ): Promise<void> {
-    const url = `${request.protocol}://${request.get("host") ?? "localhost"}${request.originalUrl}`;
-    const result = await handler(new globalThis.Request(url, { method: "GET" }));
+    const url = new URL(`/.well-known/${document}${issuerPath}`, mcpIssuer);
+    const result = await handler(new globalThis.Request(url));
     result.headers.forEach((value, name) => response.setHeader(name, value));
     response.status(result.status).send(await result.text());
   }
