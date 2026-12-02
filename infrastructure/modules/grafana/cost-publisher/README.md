@@ -43,5 +43,5 @@ Cost Explorer charges a cent per request. A run makes three, so the publisher co
 
 ```bash
 pnpm turbo run build --filter=@repo/monitoring   # refresh dist/ first
-cd infrastructure/modules/grafana/cost-publisher/lambda && npm run build
+cd infrastructure/modules/grafana/cost-publisher/lambda && pnpm run bundle
 ```

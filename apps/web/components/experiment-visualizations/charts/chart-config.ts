@@ -27,6 +27,7 @@ import type {
   ReferenceLinesOptions,
   SecondaryAxisOptions,
 } from "./chart-options";
+import { configWithSupportedReferenceLines } from "./chart-options";
 import { CATEGORY_PALETTE } from "./colors/palettes";
 import { sanitizeDataConfigForSave } from "./data/aggregation";
 import type { AlluvialChartOptions } from "./scientific/alluvial/options";
@@ -154,6 +155,7 @@ const zChartForm = zCreateExperimentVisualizationBody.superRefine((chart, ctx) =
 export function validateChartForm(values: ChartFormValues) {
   return zChartForm.safeParse({
     ...values,
+    config: configWithSupportedReferenceLines(values.chartType, values.config),
     dataConfig: sanitizeDataConfigForSave(values.dataConfig),
   });
 }
@@ -185,6 +187,8 @@ export const chartFormResolver: Resolver<ChartFormValues, ChartFormContext | und
     if (isFilter && issue.message === FILTERS_PAST_READ_LIMITS)
       key = "workspace.validation.filtersPastReadLimits";
     else if (isFilter) key = "workspace.validation.invalidFilters";
+    else if (path[0] === "config" && path[1] === "referenceLines")
+      key = "workspace.style.referenceLineInvalidNumber";
     else if (path.at(-1) === "orderColumn") {
       key =
         issue.message === ORDER_COLUMN_REQUIRED_MESSAGE || issue.code !== "custom"

@@ -542,12 +542,17 @@
         "dot": "Dotted",
         "solid": "Solid"
       },
+      "referenceLineIntercept": "Y-Achsenabschnitt",
+      "referenceLineInvalidNumber": "Geben Sie eine endliche Zahl ein.",
       "referenceLineLabel": "Label",
       "referenceLineLabelPlaceholder": "Optional label",
       "referenceLineRemove": "Remove reference line",
+      "referenceLineSlope": "Steigung",
+      "referenceLineSloped": "Schräg",
+      "referenceLineSlopedRequiresNumericAxes": "Schräge Linien benötigen numerische X- und Y-Achsen.",
       "referenceLineValue": "Value",
       "referenceLines": "Reference lines",
-      "referenceLinesEmpty": "Add a vertical or horizontal line at a fixed value - useful for thresholds, targets, and baselines.",
+      "referenceLinesEmpty": "Füge eine Referenzlinie hinzu, um einen Schwellenwert, Zielwert oder Ausgangswert zu markieren.",
       "alluvialColor": "Color",
       "alluvialColorMode": "Color mode",
       "alluvialColorModes": {
