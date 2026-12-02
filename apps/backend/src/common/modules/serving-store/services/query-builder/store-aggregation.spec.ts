@@ -862,6 +862,92 @@ describe("StoreAggregation", () => {
     assertFailure(query);
     expect(query.error.code).toBe("INVALID_QUERY_INPUT");
   });
+
+  it("refuses arithmetic over a list or a whole payload, and still counts and ranks a list", () => {
+    const read = (functions: AggregateExpression[]) =>
+      adapter.buildExperimentQuery({
+        ...storeRead("rawAnswerStats"),
+        aggregation: { functions },
+        ordering: { column: "timestamp", direction: "ASC" },
+      });
+    const refused: [string, AggregateExpression][] = [
+      ["macros", { column: "macros", function: "sum" }],
+      ["macros", { column: "macros", function: "avg" }],
+      ["data", { column: "data", function: "std" }],
+      ["annotations", { column: "annotations", function: "var" }],
+      ["macros", { column: "macros", function: "cumsum" }],
+      ["macros", { column: "macros", function: "corr", secondColumn: "latitude" }],
+    ];
+
+    for (const [column, item] of refused) {
+      const query = read([item]);
+      assertFailure(query);
+      expect(query.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        message: `The store cannot read '${column}', a list or a whole payload, as a number`,
+      });
+    }
+    assertSuccess(
+      read([
+        { column: "macros", function: "count" },
+        { column: "macros", function: "count_distinct" },
+        { column: "macros", function: "min" },
+        { column: "id", function: "avg" },
+      ]),
+    );
+  });
+
+  it("refuses a group by a contributor's name, which the store does not hold", () => {
+    const read = (aggregation: StoreQueryParams["aggregation"]) =>
+      adapter.buildExperimentQuery({ ...storeRead("groupedStats"), aggregation, ordering: undefined });
+    const byName = read({
+      groupBy: [{ column: "contributor.name" }],
+      functions: [{ column: "*", function: "count" }],
+    });
+    const namesCounted = read({ functions: [{ column: "contributor.name", function: "count" }] });
+    const byId = read({
+      groupBy: [{ column: "contributor.id" }],
+      functions: [{ column: "*", function: "count" }],
+    });
+
+    for (const query of [byName, namesCounted]) {
+      assertFailure(query);
+      expect(query.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        message:
+          "The store cannot read 'contributor.name', a field of a contributor or a device it holds as an id",
+      });
+    }
+    assertSuccess(byId);
+  });
+
+  it("refuses an aggregate named as a column the read also shows", () => {
+    const runningSum = (alias: string, columns?: string[]) =>
+      adapter.buildExperimentQuery({
+        ...storeRead("rowWindows"),
+        columns,
+        aggregation: { functions: [{ column: "*", function: "cumsum", alias }] },
+        ordering: { column: "timestamp", direction: "ASC" },
+      });
+    const grouped = adapter.buildExperimentQuery({
+      ...storeRead("groupedStats"),
+      aggregation: {
+        groupBy: [{ column: "device_name" }],
+        functions: [{ column: "id", function: "max", alias: "device_name" }],
+      },
+      ordering: undefined,
+    });
+
+    for (const query of [runningSum("device"), runningSum("id", ["timestamp", "id"]), grouped]) {
+      assertFailure(query);
+      expect(query.error.code).toBe("INVALID_QUERY_INPUT");
+    }
+    const shown = runningSum("device");
+    assertFailure(shown);
+    expect(shown.error.message).toBe("The read names two of its columns 'device'");
+    assertSuccess(runningSum("running"));
+    assertSuccess(runningSum("device", ["timestamp", "id"]));
+  });
 });
 
 /**
@@ -1303,7 +1389,14 @@ describe("StoreAggregation against a store", () => {
 
     expect(numbers.rows).toEqual([["4.0", "2.0"]]);
     assertSuccess(words);
-    assertFailure(await adapter.executeQuery(words.value));
+    const refused = await adapter.executeQuery(words.value);
+    assertFailure(refused);
+    expect(refused.error).toMatchObject({
+      code: "INVALID_QUERY_INPUT",
+      statusCode: 400,
+      message:
+        "The read adds up or averages text that holds no number, or a sum or mean that passes the range of its type",
+    });
   });
 
   it("gives null for a constant series, where the warehouse fails the read", async () => {
@@ -1628,6 +1721,66 @@ describe("StoreAggregation against a store", () => {
       ["one empty", [], [[null, "z"]]],
     ]);
     expect(ofNoRows.rows).toEqual([[null, null]]);
+  });
+
+  it("groups by a list, lists its distinct values and runs a sum named apart from its columns", async () => {
+    const experiment = "list-controls";
+    const macro = (id: string, name: string) => ({ id, name, filename: name });
+    const lists = [[macro("a", "x")], [macro("a", "x")], [macro("b", "y")]];
+    await admin.insert({
+      table: "measurements",
+      values: lists.map((macros, index) => ({
+        experiment_id: experiment,
+        id: index + 1,
+        timestamp: `2026-09-0${index + 1} 00:00:00`,
+        device_name: "d1",
+        macros,
+        questions_data: {},
+        annotations: [],
+        _commit_version: 1,
+        _commit_timestamp: "2026-09-07 00:00:01",
+      })),
+      format: "JSONEachRow",
+    });
+    const chart = { ...storeRead("rawAnswerStats", experiment), filters: undefined };
+
+    const grouped = await rowsOf({
+      ...chart,
+      aggregation: {
+        groupBy: [{ column: "macros" }],
+        functions: [
+          { column: "*", function: "count" },
+          { column: "id", function: "avg" },
+        ],
+      },
+      ordering: { column: "macros", direction: "ASC" },
+    });
+    const distinct = await rowsOf({
+      tableName: "raw_data",
+      tableType: "static",
+      experimentId: experiment,
+      columns: ["macros"],
+      distinct: true,
+      ordering: { column: "macros", direction: "ASC" },
+      limit: 11,
+    });
+    const running = await rowsOf({
+      ...chart,
+      columns: ["id", "device"],
+      aggregation: { functions: [{ column: "*", function: "cumsum", alias: "running" }] },
+      ordering: { column: "timestamp", direction: "ASC" },
+    });
+
+    expect(grouped.rows.map((row) => row.slice(1))).toEqual([
+      ["2", "1.5"],
+      ["1", "3.0"],
+    ]);
+    expect(distinct.rows).toHaveLength(2);
+    expect(running.rows.map(([id, , total]) => [id, total])).toEqual([
+      ["1", "1"],
+      ["2", "2"],
+      ["3", "3"],
+    ]);
   });
 
   it("filters a chart by contributor as a page filters", async () => {

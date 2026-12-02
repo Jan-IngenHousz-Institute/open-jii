@@ -91,6 +91,11 @@ export class StoreAggregation {
             sql: dialect.quoteName(column.name),
           })),
     );
+    const shownNames = cells.map(({ column }) => column.name);
+    const repeated = shownNames.find((name, index) => shownNames.indexOf(name) !== index);
+    if (repeated !== undefined) {
+      throw new QueryBuilderInputError(`The read names two of its columns '${repeated}'`);
+    }
     // The outer statement keeps the aggregate's order; under prefer_column_name_to_alias each text
     // conversion reads the inner column, not its own alias.
     const projection = cells.map(({ column, sql: source }) => this.cell(dialect, column, source));
@@ -320,6 +325,15 @@ export class StoreAggregation {
     const owner = inner.find(({ name: candidate }) => name.startsWith(`${candidate}.`));
     if (owner?.idOf === undefined) {
       throw new QueryBuilderInputError(`Unknown column '${name}'`);
+    }
+    const field = name.slice(owner.name.length + 1);
+    const isHeldField =
+      (owner.idOf === "contributor" && field === "id") ||
+      (owner.idOf === "device" && field === "serial_number");
+    if (!isHeldField) {
+      throw new QueryBuilderInputError(
+        `The store cannot read '${name}', a field of a contributor or a device it holds as an id`,
+      );
     }
     return { name, type: "STRING" };
   }

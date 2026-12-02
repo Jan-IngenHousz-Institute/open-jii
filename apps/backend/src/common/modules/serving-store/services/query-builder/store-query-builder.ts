@@ -574,7 +574,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     const column = agg.column === "*" ? "*" : this.escapeIdentifier(agg.column);
     // Over values that may be null an empty input gives null, as Spark's does, not the store's zero.
     const value = `toNullable(${column})`;
-    const number = agg.column === "*" ? value : `toNullable(${this.numeric(agg.column, column)})`;
+    const number = () =>
+      agg.column === "*" ? value : `toNullable(${this.numeric(agg.column, column)})`;
 
     switch (agg.function) {
       case "sum":
@@ -586,7 +587,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
         const decimal = SparkDecimal.of(this.rowTypes.get(agg.column) ?? "");
         return {
           sql:
-            decimal === null ? `avg(${number})` : this.decimalAverage(agg.column, column, decimal),
+            decimal === null ? `avg(${number()})` : this.decimalAverage(agg.column, column, decimal),
           alias,
         };
       }
@@ -616,7 +617,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       case "var":
         // Spark's sample spreads are null below two values, where the store's are NaN.
         return {
-          sql: `if(count(${number}) > 1, ${SAMPLE_SPREADS[agg.function]}(${number}), NULL)`,
+          sql: `if(count(${number()}) > 1, ${SAMPLE_SPREADS[agg.function]}(${number()}), NULL)`,
           alias,
         };
       case "corr": {
@@ -911,10 +912,18 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   /**
    * What arithmetic reads of a column: text as Spark casts it to a double. Spark's ANSI mode fails
-   * the read on text that holds no number, CAST_INVALID_INPUT, and so does the read here.
+   * the read on text that holds no number, CAST_INVALID_INPUT, and so does the read here. A list or
+   * a whole payload holds no number to read.
    */
   private numeric(name: string, sql: string): string {
-    if (this.rowTypes.get(name) !== "STRING") {
+    const type = this.rowTypes.get(name) ?? "";
+    const isListOrPayload = type.startsWith("ARRAY<") || type === "VARIANT";
+    if (isListOrPayload) {
+      throw new QueryBuilderInputError(
+        `The store cannot read '${name}', a list or a whole payload, as a number`,
+      );
+    }
+    if (type !== "STRING") {
       return sql;
     }
     const number = this.textAsDouble(sql);
