@@ -12,7 +12,8 @@ import { AutosaveStatusProvider } from "@/components/shared/autosave/autosave-st
 import { EntityLayoutShell } from "@/components/shared/entity-layout-shell";
 import { useExperimentAccess } from "@/hooks/experiment/useExperimentAccess/useExperimentAccess";
 import { useExperimentVisualization } from "@/hooks/experiment/useExperimentVisualization/useExperimentVisualization";
-import { notFound, useParams } from "next/navigation";
+import { useLocale } from "@/hooks/useLocale";
+import { redirect, useParams } from "next/navigation";
 import { useMemo } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 
@@ -29,13 +30,16 @@ export default function VisualizationLayout({ children }: LayoutProps) {
     visualizationId: string;
   }>();
   const { t } = useTranslation("common");
+  const locale = useLocale();
 
   const { data: accessData } = useExperimentAccess(experimentId);
   const { data, isLoading, error } = useExperimentVisualization(visualizationId, experimentId);
   const canEdit = accessData?.isAdmin ?? false;
 
-  if (accessData?.experiment.status === "archived") {
-    notFound();
+  if (accessData?.hasAccess && accessData.experiment.status === "archived") {
+    return redirect(
+      `/${locale}/platform/experiments-archive/${experimentId}/analysis/visualizations/${visualizationId}`,
+    );
   }
 
   return (
