@@ -7,6 +7,7 @@ Creates a WAFv2 Web ACL for CloudFront distributions with common security rules.
 - AWS Managed Rules: Common Rule Set + Known Bad Inputs
 - Optional Bot Control rule set (opt-in, adds ~$10/month)
 - Rate limiting per source address (configurable requests per 5-minute window), blocking or counting
+- Optional blocking rate limit for `POST /mcp` per source address in a 60-second window
 - Optional geo-blocking by country code
 - Large body bypass for specific routes (e.g., file upload endpoints)
 - CloudWatch logging with configurable retention
@@ -47,6 +48,8 @@ module "backend_waf" {
 | `rate_limit_action`            | What the rate rules do with requests over their limit: `block`, or `count` to log them and let them through                | `string`       | `block`  | no       |
 | `rate_limit`                   | Requests per 5-min window per IP                                                                                           | `number`       | `500`    | no       |
 | `read_rate_limit`              | A higher `limit` for GET and POST requests on `path_regex`, which must match no write route; `rate_limit` leaves them out  | `object`       | `null`   | no       |
+| `enable_mcp_rate_limit`        | Enable the blocking rule for `POST /mcp`                                                                                   | `bool`         | `false`  | no       |
+| `mcp_rate_limit`               | `POST /mcp` requests per 60-second window per source IP                                                                    | `number`       | `60`     | no       |
 | `blocked_countries`            | ISO 3166-1 alpha-2 country codes to block                                                                                  | `list(string)` | `[]`     | no       |
 | `log_retention_days`           | Days to retain WAF logs                                                                                                    | `number`       | `365`    | no       |
 | `enable_bot_control`           | Enable AWS Bot Control rule set                                                                                            | `bool`         | `false`  | no       |
@@ -65,7 +68,7 @@ module "backend_waf" {
 
 ## Counting before blocking
 
-With `rate_limit_action = "count"` the rate rules let every request through and log each one over the limit under `nonTerminatingMatchingRules`; their metrics, `RateLimitRuleMetric` and `ReadRateLimitRuleMetric`, report it as `CountedRequests`. This CloudWatch Logs Insights query, run in us-east-1 on the `aws-waf-logs-<service_name>-<environment>` log groups, lists for each source address the requests WAF counted over a limit, and in how many 5-minute windows. It is not the address's traffic: WAF takes some seconds to detect a burst and never flags a short one. The windows are clock-aligned, while WAF's own window slides.
+With `rate_limit_action = "count"`, the general and read rate rules let requests through and log each one over the limit under `nonTerminatingMatchingRules`; their metrics, `RateLimitRuleMetric` and `ReadRateLimitRuleMetric`, report it as `CountedRequests`. This CloudWatch Logs Insights query, run in us-east-1 on the `aws-waf-logs-<service_name>-<environment>` log groups, lists for each source address the requests WAF counted over a limit, and in how many 5-minute windows. It is not the address's traffic: WAF takes some seconds to detect a burst and never flags a short one. The windows are clock-aligned, while WAF's own window slides.
 
 ```
 fields httpRequest.clientIp as ip
@@ -106,3 +109,7 @@ fields httpRequest.clientIp as ip
 Set each limit above what it must allow, with headroom, and check the top addresses for our own servers. Counted by source address, server-to-server calls share one budget per AWS or Databricks egress address: the web app's server rendering calls the backend through the public API domain, the Databricks jobs call the backend's webhooks there, and OpenNext's revalidation requests pass the web ACL. Exempt those callers, with a scope-down or an IP set, and confirm the exemption covers each of them, or set the limit above their peak first, or a busy rendering instance is blocked and its pages fail for everyone it serves.
 
 To block, set `rate_limit_action = "block"`, the default, on the environment's WAF modules in `infrastructure/env/<environment>/main.tf`.
+
+## MCP request limit
+
+The backend ACLs in dev and prod enable `McpRateLimitRule`. It counts only `POST /mcp` by viewer IP and blocks over the configured limit independently of `rate_limit_action`. AWS WAF estimates the rate over the previous 60 seconds, so enforcement can lag. The general rate rule still counts these requests. See [AWS WAF rate-based rule settings](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html).
