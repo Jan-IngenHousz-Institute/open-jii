@@ -295,6 +295,30 @@ describe("OAuth authorization server", () => {
     expect((await authorize(clientId, alice.cookie)).location.pathname).toBe("/oauth/consent");
   });
 
+  it("never lets one app's token operations affect another app's access", async () => {
+    const { cookie } = await signIn();
+    const appA = await seedClient();
+    const appB = await seedClient();
+    const first = await connect(appA.clientId, cookie);
+    const other = await connect(appB.clientId, cookie);
+    const rotated = await refresh(appA.clientId, first.refresh_token);
+    expect(rotated.status).toBe(200);
+    const current = tokenResponse.parse(await rotated.json());
+
+    const revocation = await request("/oauth2/revoke", {
+      method: "POST",
+      body: new URLSearchParams({
+        token: first.refresh_token,
+        token_type_hint: "refresh_token",
+        client_id: appB.clientId,
+      }),
+    });
+    expect(revocation.status).toBe(400);
+
+    expect((await refresh(appB.clientId, other.refresh_token)).status).toBe(200);
+    expect((await refresh(appA.clientId, current.refresh_token)).status).toBe(200);
+  });
+
   it.each([
     ["online", "openid openjii:read"],
     ["offline", "openid offline_access openjii:read"],
