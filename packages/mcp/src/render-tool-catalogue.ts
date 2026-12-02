@@ -11,16 +11,20 @@ export function renderToolCatalogue(entries: readonly ToolEntry[]): string {
   const sections = Object.entries(SECTION_HEADINGS).map(([section, heading]) => {
     const tools = entries
       .filter((entry) => entry.catalogueSection === section)
-      .map((entry) => `- \`${entry.name}\` ${entry.description} Built by ${entry.ticket}.`);
-    return [`## ${heading}`, ...tools].join("\n\n");
+      .map((entry) => `- \`${entry.name}\`: ${entry.description} Built by ${entry.ticket}.`);
+    const body = tools.length > 0 ? tools.join("\n") : "No tool yet.";
+
+    return `## ${heading}\n\n${body}`;
   });
 
   return [
-    "One line for every tool the platform serves to external agents and to the assistant panel.",
+    "One line for every tool the platform serves to external agents and to the assistant panel. " +
+      "This page is rendered from the tool registry in `packages/mcp`. A tool is added there by " +
+      "the ticket that builds it, with the name and the description a model reads.",
     ...sections,
     "## Not in the first release",
-    "The first release is read-only. When a future tool needs write access, it will request " +
-      "permission and ask the researcher to confirm the change.",
+    "No tool changes anything. The permission for changes exists and is asked for only when a " +
+      "tool that needs it is called, so the first such tool brings its own confirm step and its own ticket.",
     "",
   ].join("\n\n");
 }
