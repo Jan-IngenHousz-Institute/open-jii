@@ -14,14 +14,12 @@ import {
   seedEmail,
   waitForFreshOtp,
 } from "../helpers.ts";
+import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
 
 const authFile = path.join(import.meta.dirname, "..", ".auth", "seed.json");
 const newcomerAuthFile = path.join(import.meta.dirname, "..", ".auth", "newcomer.json");
 
-async function authenticate(page: Page, email: string, outputFile: string) {
-  await fs.mkdir(path.dirname(outputFile), { recursive: true });
-  // A second login in a row loses the typed email if it starts before the form hydrates.
-  await page.goto(`/${locale}/login`, { waitUntil: "networkidle" });
+async function signInWithEmailCode(page: Page, email: string) {
   await dismissCookieBanner(page);
 
   const emailInput = page.getByPlaceholder("Enter your email...");
@@ -35,6 +33,10 @@ async function authenticate(page: Page, email: string, outputFile: string) {
   const codeInput = page.locator('input[autocomplete="one-time-code"]');
   await expect(codeInput).toBeVisible({ timeout: 10_000 });
   await codeInput.fill(otp);
+}
+
+async function saveSession(page: Page, outputFile: string) {
+  await fs.mkdir(path.dirname(outputFile), { recursive: true });
   await page.waitForURL(`**/${locale}/platform`, { timeout: 15_000 });
 
   const passkeyDismiss = page.getByRole("button", { name: "Not now" });
@@ -47,10 +49,29 @@ async function authenticate(page: Page, email: string, outputFile: string) {
   await page.context().storageState({ path: outputFile });
 }
 
-setup("authenticate as the seed user", async ({ page }) => {
-  await authenticate(page, seedEmail, authFile);
-});
+setup(
+  "returns a signed-out researcher to the same app request and saves the seed session",
+  async ({ page, baseURL }) => {
+    if (!baseURL) throw new Error("Missing browser base URL");
+    const callback = new URL(`/${locale}/login`, baseURL).href;
+    await withOAuthApp(callback, async (clientId) => {
+      const request = authorization(clientId, callback, "openid offline_access openjii:read");
+      await page.goto(request.url, { waitUntil: "networkidle" });
+      await expect(page).toHaveURL(new RegExp(`/${locale}/login\\?`));
+      await signInWithEmailCode(page, seedEmail);
+      await expect(page).toHaveURL(new RegExp(`/${locale}/oauth/consent\\?`));
+      await expect(page.getByRole("heading", { name: `Connect ${appName}` })).toBeVisible();
+      const query = new URL(page.url()).searchParams;
+      expect(query.get("state")).toBe(request.state);
+      expect(query.get("client_id")).toBe(clientId);
+    });
+    await page.goto(`/${locale}/platform`);
+    await saveSession(page, authFile);
+  },
+);
 
 setup("authenticate as the newcomer", async ({ page }) => {
-  await authenticate(page, newcomerEmail, newcomerAuthFile);
+  await page.goto(`/${locale}/login`, { waitUntil: "networkidle" });
+  await signInWithEmailCode(page, newcomerEmail);
+  await saveSession(page, newcomerAuthFile);
 });
