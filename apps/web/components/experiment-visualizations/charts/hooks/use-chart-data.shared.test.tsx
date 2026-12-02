@@ -172,7 +172,7 @@ describe("useChartData on a dashboard", () => {
       expect(result.current.byTime.rows).toHaveLength(3);
       expect(result.current.byChannel.rows).toHaveLength(3);
     });
-    expect(reads.calls.map((call) => call.query.columns).sort()).toEqual([
+    expect(reads.calls.map((call) => readOf(call).columns).sort()).toEqual([
       "channel,f0,timestamp",
       "signal,sample_times",
     ]);

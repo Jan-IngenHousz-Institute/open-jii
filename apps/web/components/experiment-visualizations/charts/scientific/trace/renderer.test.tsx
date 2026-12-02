@@ -3,12 +3,14 @@ import {
   createFilterWidget,
   createVisualization,
 } from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render as renderWithApp, screen } from "@/test/test-utils";
 import type { ReactElement } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { createInstance, I18nextProvider } from "@repo/i18n/client";
 import translations from "@repo/i18n/locales/en-US/experimentVisualizations.json";
 import * as PlotlyModule from "@repo/ui/components/charts/plotly-chart";
@@ -27,6 +29,7 @@ vi.unmock("@repo/i18n/client");
 
 const TABLE = "readings";
 const i18n = createInstance();
+const readOf = (call: SpyCall | undefined) => zExperimentDataReadBody.parse(call?.body);
 
 beforeAll(async () => {
   await i18n.init({
@@ -65,7 +68,7 @@ describe("TraceRenderer", () => {
         defaultValue: "sensor-2",
       },
     });
-    const read = server.mount(contract.experiments.getExperimentData, {
+    const read = server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           name: TABLE,
@@ -85,11 +88,11 @@ describe("TraceRenderer", () => {
     );
 
     await screen.findByTestId("plotly-chart");
-    expect(read.calls[0]?.query).toMatchObject({
+    expect(readOf(read.calls[0])).toMatchObject({
       columns: "signal",
-      filters: JSON.stringify([{ column: "device_id", operator: "equals", value: "sensor-2" }]),
+      filters: [{ column: "device_id", operator: "equals", value: "sensor-2" }],
     });
-    expect(read.calls[0]?.query).not.toHaveProperty("orderBy");
+    expect(readOf(read.calls[0]).orderBy).toBeUndefined();
     expect(screen.getByText(/^Showing 2 of 50,001 rows/)).toBeInTheDocument();
 
     const plot = vi.mocked(PlotlyModule.PlotlyChart).mock.lastCall?.[0];
