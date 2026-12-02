@@ -26,6 +26,10 @@
       "types": "./src/sign-in-methods.ts",
       "default": "./dist/sign-in-methods.js"
     },
+    "./mcp": {
+      "types": "./src/mcp.ts",
+      "default": "./dist/mcp.js"
+    },
     "./options": {
       "types": "./src/options.ts",
       "default": "./dist/options.js"
@@ -65,7 +69,10 @@
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.29",
+    "@better-auth/cimd": "1.7.29",
     "@better-auth/expo": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
     "@better-auth/passkey": "1.7.29",
     "@repo/database": "workspace:*",
     "@repo/transactional": "workspace:*",
