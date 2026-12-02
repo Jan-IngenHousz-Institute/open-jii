@@ -23,6 +23,11 @@ export function hasOAuthRequestInUrl(url: URL): boolean {
   });
 }
 
+export function isOAuthRequestDocument() {
+  const navigation = performance.getEntriesByType("navigation").at(0);
+  return hasOAuthRequestInUrl(new URL(navigation?.name ?? window.location.href));
+}
+
 export function hasOAuthRequestInParams(params: Record<string, SearchParamType>, baseUrl: string) {
   const url = new URL(baseUrl);
   for (const [key, values] of Object.entries(params)) {

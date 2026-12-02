@@ -19,12 +19,47 @@ describe("CookieBanner", () => {
     mockConsentStatus = "pending";
   });
 
-  it("shows the banner when consent is pending", () => {
+  const consent = "/en-US/oauth/consent?sig=example&ba_param=exp";
+  it.each([
+    consent,
+    "/en-US/login?sig=example&ba_param=exp",
+    `/en-US/register?${new URLSearchParams({ callbackUrl: consent })}`,
+  ])("does not ask for or record a cookie choice on %s", (href) => {
+    window.history.replaceState(null, "", href);
+    const cookies = document.cookie;
     render(<CookieBanner />);
-    expect(screen.getByText("cookieBanner.intro", { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /cookieBanner.acceptAll/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /cookieBanner.rejectAll/i })).toBeInTheDocument();
+
+    expect(screen.queryByRole("button", { name: /cookieBanner.acceptAll/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /cookieBanner.rejectAll/i })).toBeNull();
+    expect(setAnalyticsConsent).not.toHaveBeenCalled();
+    expect(document.cookie).toBe(cookies);
   });
+
+  it("uses the original document address after a same-document navigation", () => {
+    const start = performance.mark(new URL(consent, window.location.href).href);
+    const entries = vi.spyOn(performance, "getEntriesByType").mockReturnValue([start]);
+    try {
+      window.history.replaceState(null, "", "/en-US/platform");
+      render(<CookieBanner />);
+
+      expect(screen.queryByRole("button", { name: /cookieBanner.acceptAll/i })).toBeNull();
+      expect(setAnalyticsConsent).not.toHaveBeenCalled();
+    } finally {
+      entries.mockRestore();
+      performance.clearMarks(start.name);
+    }
+  });
+
+  it.each(["/en-US/oauth/consent", "/en-US/login", "/en-US/register"])(
+    "asks for a cookie choice on %s without an app request",
+    (href) => {
+      window.history.replaceState(null, "", href);
+      render(<CookieBanner />);
+      expect(screen.getByText("cookieBanner.intro", { exact: false })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /cookieBanner.acceptAll/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /cookieBanner.rejectAll/i })).toBeInTheDocument();
+    },
+  );
 
   it("hides the banner when already consented", () => {
     mockConsentStatus = "accepted";
