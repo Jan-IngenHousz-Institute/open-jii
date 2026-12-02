@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
 
-import { pathFromRoot, repositoryRoot } from "../lib/config.js";
-import { parseDraft } from "../lib/ticket-draft.js";
-import type { Draft } from "../lib/ticket-draft.js";
-import { advisories, checkBody, checkTitle } from "../lib/ticket-standard.js";
-import type { Finding, Report } from "../lib/ticket-standard.js";
+import { pathFromRoot, repositoryRoot } from "../lib/config.ts";
+import { parseDraft } from "../lib/ticket-draft.ts";
+import type { Draft } from "../lib/ticket-draft.ts";
+import { advisories, checkBody, checkTitle } from "../lib/ticket-standard.ts";
+import type { Finding, Report } from "../lib/ticket-standard.ts";
 
 export interface TicketReport {
   index: number;

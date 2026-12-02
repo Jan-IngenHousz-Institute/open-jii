@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
-import { parseWith } from "./content-model.js";
+import { parseWith } from "./content-model.ts";
 
 export interface Control {
   fieldId: string;

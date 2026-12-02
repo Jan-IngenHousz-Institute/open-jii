@@ -1,8 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { cleanupDataExperiment, seedDataExperiment } from "../experiment-data-fixtures.js";
-import { expect, test } from "../fixtures.js";
-import { dismissCookieBanner, locale } from "../helpers.js";
+import { cleanupDataExperiment, seedDataExperiment } from "../experiment-data-fixtures.ts";
+import { expect, test } from "../fixtures.ts";
+import { dismissCookieBanner, locale } from "../helpers.ts";
 import {
   dataRequest,
   fixtureRows,
@@ -10,8 +10,8 @@ import {
   numericSortExperimentName,
   numericSortFilter,
   numericSortRowCount,
-} from "../numeric-question-sorting-fixtures.js";
-import type { DataRequest, RequestStep } from "../numeric-question-sorting-fixtures.js";
+} from "../numeric-question-sorting-fixtures.ts";
+import type { DataRequest, RequestStep } from "../numeric-question-sorting-fixtures.ts";
 
 let experimentId: string;
 test.setTimeout(90_000);

@@ -82,7 +82,8 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     }),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
-    BetterAuthModule.forRoot({ auth }),
+    // The module would register AuthGuard globally as well, and each registration reads the session.
+    BetterAuthModule.forRoot({ auth, disableGlobalAuthGuard: true }),
     ORPCModule.forRootAsync({
       imports: [AnalyticsModule],
       inject: [OrpcErrorInterceptor],

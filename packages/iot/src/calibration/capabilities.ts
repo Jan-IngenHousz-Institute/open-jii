@@ -3,15 +3,15 @@
  * authoring surface can offer and check those names. A block no writer covers is the
  * silent one: it computes, passes review, is approved, and never reaches the device.
  */
-import type { SensorFamily } from "../core/families";
-import { AMBIT_COMMANDS } from "../driver/ambit/commands";
-import { GENERIC_COMMANDS } from "../driver/generic/commands";
-import { MINIPAR_COMMANDS } from "../driver/minipar/commands";
-import { MULTISPEQ_COMMANDS } from "../driver/multispeq/commands";
-import type { InstrumentReading, InstrumentSetpoint } from "../instrument/interface";
-import { BENCH_INSTRUMENTS } from "../instrument/registry";
-import { DEVICE_SETPOINTS } from "../procedure/device-setpoints";
-import { CALIBRATION_WRITERS } from "./write-back";
+import type { SensorFamily } from "../core/families.ts";
+import { AMBIT_COMMANDS } from "../driver/ambit/commands.ts";
+import { GENERIC_COMMANDS } from "../driver/generic/commands.ts";
+import { MINIPAR_COMMANDS } from "../driver/minipar/commands.ts";
+import { MULTISPEQ_COMMANDS } from "../driver/multispeq/commands.ts";
+import type { InstrumentReading, InstrumentSetpoint } from "../instrument/interface.ts";
+import { BENCH_INSTRUMENTS } from "../instrument/registry.ts";
+import { DEVICE_SETPOINTS } from "../procedure/device-setpoints.ts";
+import { CALIBRATION_WRITERS } from "./write-back.ts";
 
 /**
  * The console surface each family's driver knows. A read step names one of these, and a

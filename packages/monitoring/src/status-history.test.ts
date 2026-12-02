@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { DayRecord } from "./status-document.js";
-import { DAY_MINUTES, dayRecordSchema } from "./status-document.js";
+import type { DayRecord } from "./status-document.ts";
+import { DAY_MINUTES, dayRecordSchema } from "./status-document.ts";
 import {
   DAY_DEGRADED_MINUTES,
   dayState,
@@ -10,7 +10,7 @@ import {
   recordUnknown,
   totalDegradedMinutes,
   uptimePercent,
-} from "./status-history.js";
+} from "./status-history.ts";
 
 interface Counts {
   recorded?: number;

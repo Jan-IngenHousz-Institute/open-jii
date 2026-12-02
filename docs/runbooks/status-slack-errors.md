@@ -72,7 +72,7 @@ logs `{"skipped": "<event type>", "id": "<event id>", "reason": "already posted"
   tries all fail.
 - **A deploy shipped a stale bundle.** A `Cannot find module` error means `function.zip` was built
   before `@repo/monitoring` changed. Rebuild it with `pnpm turbo run build --filter=@repo/monitoring`
-  and then `npm run build` in `infrastructure/modules/monitoring/status-slack/lambda`.
+  and then `pnpm run bundle` in `infrastructure/modules/monitoring/status-slack/lambda`.
 - **A timeout.** The function is cut off at 30 seconds, and the webhook request and the secret read
   give up after 10 seconds each, so `Task timed out` in the log needs a closer look at what else it
   waited on.

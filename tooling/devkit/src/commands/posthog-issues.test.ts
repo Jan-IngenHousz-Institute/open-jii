@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { PostHogClient } from "../lib/posthog.js";
+import type { PostHogClient } from "../lib/posthog.ts";
 import {
   applyPlan,
   exceptionSamples,
@@ -9,8 +9,8 @@ import {
   parseReview,
   planApply,
   showIssue,
-} from "./posthog-issues.js";
-import type { ReviewEntry } from "./posthog-issues.js";
+} from "./posthog-issues.ts";
+import type { ReviewEntry } from "./posthog-issues.ts";
 
 const id = "01a057bc-5c81-7b73-b5e5-dcbeac21303d";
 

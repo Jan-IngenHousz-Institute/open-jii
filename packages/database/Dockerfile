@@ -12,13 +12,13 @@ ENV TURBO_TELEMETRY_DISABLED=1
 # Setup pnpm and turbo on the alpine base
 FROM alpine AS base
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
+ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
 # pnpm prompts before purging a stale modules dir; CI=true keeps builds non-interactive
 ENV CI=true
 RUN npm install --global corepack@0.36.0 && corepack enable
 # The repository's own turbo, so `turbo prune` behaves as it does outside Docker.
 COPY package.json /tmp/package.json
-RUN npm install --global "turbo@$(node -p "require('/tmp/package.json').devDependencies.turbo")"
+RUN cd /tmp && pnpm add --global "turbo@$(node -p "require('/tmp/package.json').devDependencies.turbo")"
 
 # Prune projects
 FROM base AS pruner

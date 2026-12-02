@@ -1,8 +1,8 @@
 import { createVisualization } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { act, fireEvent, render, screen, waitFor } from "@/test/test-utils";
+import { act, fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import type { ReactNode } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +19,7 @@ import { AutosaveStatusProvider } from "../../../shared/autosave/autosave-status
 import { lineChartType } from "../../charts/basic/line";
 import { chartFormResolver } from "../../charts/chart-config";
 import type { ChartFormValues } from "../../charts/chart-config";
+import { ReferenceLinesSection } from "../style-sections/reference-lines-section";
 import { useVisualizationAutosave } from "./use-visualization-autosave";
 
 const serials = (count: number) => Array.from({ length: count }, (_, index) => `SN-${index}`);
@@ -227,6 +228,11 @@ function Inner({
   );
 }
 
+function ReferenceLineEditor() {
+  const form = useFormContext<ChartFormValues>();
+  return <ReferenceLinesSection form={form} flat />;
+}
+
 afterEach(() => vi.restoreAllMocks());
 
 describe("useVisualizationAutosave", () => {
@@ -264,6 +270,46 @@ describe("useVisualizationAutosave", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("holds a sloped line when its intercept is cleared and saves when zero is entered", async () => {
+    const update = server.mount(contract.experiments.updateExperimentVisualization, {
+      body: createVisualization({ id: "viz-1" }),
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(
+      <Wrapper
+        initialValues={defaults({
+          config: {
+            ...lineChartType.defaultConfig(),
+            referenceLines: [{ axis: "sloped", slope: 1, intercept: 3 }],
+          },
+        })}
+      >
+        <ReferenceLineEditor />
+        <AutosaveIndicator />
+      </Wrapper>,
+    );
+
+    const intercept = screen.getByRole("spinbutton", {
+      name: "workspace.style.referenceLineIntercept",
+    });
+    await user.clear(intercept);
+    expect(intercept).toHaveAccessibleDescription("workspace.style.referenceLineInvalidNumber");
+    expect(intercept).toBeInvalid();
+    expect(screen.getByText("autosave.invalid")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(update.called).toBe(false);
+
+    await user.type(intercept, "0");
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    await waitFor(() =>
+      expect(update.body).toMatchObject({
+        config: { referenceLines: [{ axis: "sloped", slope: 1, intercept: 0 }] },
+      }),
+    );
+    expect(intercept).toBeValid();
+    expect(await screen.findByText("autosave.saved")).toBeInTheDocument();
   });
 
   it("holds incomplete windows and invalid bucket mixes with visible errors, then resumes saving", async () => {

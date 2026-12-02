@@ -1,10 +1,10 @@
 import { oc } from "@orpc/contract";
 
-import { zExperimentIdPathParam } from "../experiment.schema";
+import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zExperimentListUploadsQuery,
   zExperimentListUploadsResponse,
-} from "./experiment-uploads.schema";
+} from "./experiment-uploads.schema.ts";
 
 export const experimentUploadsContract = {
   listUploads: oc

@@ -249,6 +249,21 @@
       "allChangesSaved": "All changes saved",
       "saveFailed": "Couldn't save your changes"
     },
+    "exportFigure": {
+      "title": "Export figure",
+      "format": "File format",
+      "resolution": "Resolution",
+      "dpi": "{{dpi}} dpi",
+      "caption": "Include the chart name and link",
+      "webglNotice": "SVG embeds WebGL-drawn points as a bitmap at up to 4× screen resolution, about 384 dpi.",
+      "webglPngNotice": "WebGL-drawn points are capped at 4× screen resolution, about 384 dpi.",
+      "useLowerDpi": "This figure is too large for PNG at the selected resolution. Choose {{dpi}} dpi or SVG.",
+      "useSvg": "This figure is too large for PNG at any available resolution. Choose SVG.",
+      "pngAllocationError": "Your browser could not create a PNG at this size. Try a lower resolution or choose SVG.",
+      "download": "Download",
+      "downloading": "Preparing download…",
+      "error": "Could not export the figure. Try downloading it again."
+    },
     "detailsSidebar": {
       "title": "Details",
       "collapsedSummary": "Updated {{updatedAt}}",
@@ -555,12 +570,17 @@
         "dot": "Dotted",
         "solid": "Solid"
       },
+      "referenceLineIntercept": "Intercept",
+      "referenceLineInvalidNumber": "Enter a finite number.",
       "referenceLineLabel": "Label",
       "referenceLineLabelPlaceholder": "Optional label",
       "referenceLineRemove": "Remove reference line",
+      "referenceLineSlope": "Slope",
+      "referenceLineSloped": "Sloped",
+      "referenceLineSlopedRequiresNumericAxes": "Sloped lines need numeric X and Y axes.",
       "referenceLineValue": "Value",
       "referenceLines": "Reference lines",
-      "referenceLinesEmpty": "Add a vertical or horizontal line at a fixed value - useful for thresholds, targets, and baselines.",
+      "referenceLinesEmpty": "Add a reference line to mark a threshold, target, or baseline.",
       "alluvialColor": "Color",
       "alluvialColorMode": "Color mode",
       "alluvialColorModes": {

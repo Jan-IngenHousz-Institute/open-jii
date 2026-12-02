@@ -1,8 +1,8 @@
 import { render } from "@react-email/components";
 
-import { Email } from "../emails/email";
-import { ApiKeyCreatedNotification } from "../emails/fallbacks/api-key-created-notification";
-import { getCmsEmail } from "../lib/contentful";
+import { Email } from "../emails/email.tsx";
+import { ApiKeyCreatedNotification } from "../emails/fallbacks/api-key-created-notification.tsx";
+import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderApiKeyCreatedNotificationParams {
   host: string;

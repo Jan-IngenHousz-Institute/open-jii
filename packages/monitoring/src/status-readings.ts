@@ -1,4 +1,4 @@
-import type { RegionQueries, StatusReadings, StatusSignal } from "./status-components.js";
+import type { RegionQueries, StatusReadings, StatusSignal } from "./status-components.ts";
 
 /** The parts of a GetMetricData result a reading needs, so the package needs no SDK. */
 interface MetricDataResult {

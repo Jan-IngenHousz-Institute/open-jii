@@ -1,8 +1,8 @@
 import { writeFile } from "node:fs/promises";
 
-import { pathFromRoot, repositoryRoot } from "../lib/config.js";
-import { parseGrafanaEnvironment, requireGrafanaClient } from "../lib/grafana.js";
-import type { GrafanaEnvironment } from "../lib/grafana.js";
+import { pathFromRoot, repositoryRoot } from "../lib/config.ts";
+import { parseGrafanaEnvironment, requireGrafanaClient } from "../lib/grafana.ts";
+import type { GrafanaEnvironment } from "../lib/grafana.ts";
 
 export interface GetArgs {
   environment: GrafanaEnvironment;

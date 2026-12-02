@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import type { ITransportAdapter } from "../../transport/interface";
-import { GENERIC_COMMANDS } from "./commands";
-import { GENERIC_FRAMING } from "./config";
-import { GenericDeviceDriver } from "./driver";
+import type { ITransportAdapter } from "../../transport/interface.ts";
+import { GENERIC_COMMANDS } from "./commands.ts";
+import { GENERIC_FRAMING } from "./config.ts";
+import { GenericDeviceDriver } from "./driver.ts";
 
 /** Default INFO payload returned by the mock transport */
 const DEFAULT_INFO = {

@@ -1,4 +1,4 @@
-import type { AmbitParReading, AmbitTempReading } from "./interface";
+import type { AmbitParReading, AmbitTempReading } from "./interface.ts";
 
 /**
  * Upgrades known raw text replies into structured objects. Unknown commands
