@@ -45,7 +45,7 @@ The role may call `secretsmanager:GetSecretValue` on the webhook secret only, an
 
 ```bash
 pnpm turbo run build --filter=@repo/monitoring   # refresh dist/ first
-cd infrastructure/modules/monitoring/status-slack/lambda && npm run build
+cd infrastructure/modules/monitoring/status-slack/lambda && pnpm run bundle
 ```
 
 The bundle check in `.github/workflows/pr.yml` rebuilds every bundle listed in `BUNDLE_DIRS`, so a change to `packages/monitoring` means rebuilding them all and committing the zips that change.
