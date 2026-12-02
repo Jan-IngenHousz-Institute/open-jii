@@ -17,6 +17,7 @@ import {
   organizationMembers,
   profiles,
   resourceGrants,
+  sessions,
   users,
 } from "@repo/database";
 
@@ -451,6 +452,58 @@ describe("changing the address of an account that has one", () => {
       expect(listed.map(({ id }) => id)).toContain(invitationId);
       expect(accepted.invitation).toMatchObject({ status: "accepted", email: NEW_EMAIL });
       expect(await membersOf(organizationId, first.userId)).toHaveLength(1);
+    });
+
+    it("refuses a browser whose session is gone, though its cookie still carries a cached copy", async () => {
+      const first = await signIn(OLD_EMAIL);
+      const second = await anotherBrowser(OLD_EMAIL);
+      expect((await changeTo(NEW_EMAIL, first.headers)).status).toBe(200);
+      // Signed out everywhere; the second browser's cookie cache still holds the old address.
+      await db.delete(sessions).where(eq(sessions.userId, first.userId));
+      await signIn(OLD_EMAIL);
+      const { organizationId, invitationId } = await invite(OLD_EMAIL);
+
+      const asBrowser = (path: string, body?: unknown) =>
+        auth.handler(
+          new Request(`http://localhost:3020/api/v1/auth/organization/${path}`, {
+            method: body ? "POST" : "GET",
+            headers: {
+              "content-type": "application/json",
+              origin: "http://localhost:3020",
+              cookie: second.headers.get("cookie") ?? "",
+            },
+            ...(body ? { body: JSON.stringify(body) } : {}),
+          }),
+        );
+
+      for (const refused of [
+        await asBrowser("list-user-invitations"),
+        await asBrowser(`get-invitation?id=${invitationId}`),
+        await asBrowser("accept-invitation", { invitationId }),
+        await asBrowser("reject-invitation", { invitationId }),
+      ]) {
+        expect(refused.status).toBe(401);
+        expect(await refused.json()).toMatchObject({ code: "UNAUTHORIZED" });
+      }
+
+      expect(await membersOf(organizationId, first.userId)).toEqual([]);
+      expect(await statusOf(invitationId)).toBe("pending");
+    });
+
+    it("leaves a call with no session to the library's own refusal", async () => {
+      await signIn(OLD_EMAIL);
+      const { invitationId } = await invite(OLD_EMAIL);
+
+      const unsigned = await auth.handler(
+        new Request("http://localhost:3020/api/v1/auth/organization/accept-invitation", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost:3020" },
+          body: JSON.stringify({ invitationId }),
+        }),
+      );
+
+      expect(unsigned.status).toBe(401);
+      expect(await statusOf(invitationId)).toBe("pending");
     });
 
     it("still lists by address for a server-side call that names one", async () => {

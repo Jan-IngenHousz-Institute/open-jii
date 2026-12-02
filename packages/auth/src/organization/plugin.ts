@@ -220,7 +220,15 @@ export const openJiiOrganization = () => {
           matcher: (ctx: { path?: string }) =>
             !!ctx.path && INVITEE_INVITATION_PATHS.includes(ctx.path),
           handler: createAuthMiddleware(async (ctx) => {
-            await getAuthoritativeSessionFromCtx(ctx);
+            const session = await getAuthoritativeSessionFromCtx(ctx);
+            // Unconfirmed here, the route would read the session again from the cookie's
+            // cached copy, which can outlive the session itself.
+            if (!session && ctx.getCookie(ctx.context.authCookies.sessionToken.name)) {
+              throw APIError.from("UNAUTHORIZED", {
+                message: "Unauthorized",
+                code: "UNAUTHORIZED",
+              });
+            }
           }),
         },
         {
