@@ -1,3 +1,4 @@
+import { configWithSupportedReferenceLines } from "@/components/experiment-visualizations/charts/chart-options";
 import { useAutosaveStatus } from "@/components/shared/autosave/autosave-status-context";
 import { orpc } from "@/lib/orpc";
 import { useIsMutating, useQueryClient } from "@tanstack/react-query";
@@ -63,7 +64,7 @@ export function useExperimentVisualizationDuplicate(
         description: source.description ?? undefined,
         chartFamily: source.chartFamily,
         chartType: source.chartType,
-        config: source.config,
+        config: configWithSupportedReferenceLines(source.chartType, source.config),
         dataConfig: source.dataConfig,
       });
     } catch (error) {

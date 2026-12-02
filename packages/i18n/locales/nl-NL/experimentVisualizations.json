@@ -516,12 +516,17 @@
         "dot": "Dotted",
         "solid": "Solid"
       },
+      "referenceLineIntercept": "Snijpunt met de Y-as",
+      "referenceLineInvalidNumber": "Voer een eindig getal in.",
       "referenceLineLabel": "Label",
       "referenceLineLabelPlaceholder": "Optional label",
       "referenceLineRemove": "Remove reference line",
+      "referenceLineSlope": "Helling",
+      "referenceLineSloped": "Schuin",
+      "referenceLineSlopedRequiresNumericAxes": "Schuine lijnen vereisen numerieke X- en Y-assen.",
       "referenceLineValue": "Value",
       "referenceLines": "Reference lines",
-      "referenceLinesEmpty": "Add a vertical or horizontal line at a fixed value - useful for thresholds, targets, and baselines.",
+      "referenceLinesEmpty": "Voeg een referentielijn toe om een drempelwaarde, streefwaarde of uitgangswaarde te markeren.",
       "alluvialColor": "Color",
       "alluvialColorMode": "Color mode",
       "alluvialColorModes": {
