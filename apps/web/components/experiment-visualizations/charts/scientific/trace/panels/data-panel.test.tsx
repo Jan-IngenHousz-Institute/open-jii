@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
-import type { ChartFormValues } from "../../chart-config";
-import { traceChartType } from "./chart-type";
-import { TraceDataPanel } from "./panels";
+import type { ChartFormValues } from "../../../chart-config";
+import { traceDefaultConfig } from "../defaults";
+import { TraceDataPanel } from "./data-panel";
 
 const columns: ExperimentDataColumn[] = [
   { name: "signal", type_name: "ARRAY", type_text: "ARRAY<DOUBLE>" },
@@ -24,7 +24,7 @@ function renderPanel(dataSources: ChartFormValues["dataConfig"]["dataSources"]) 
           name: "Example trace",
           chartFamily: "scientific",
           chartType: "trace",
-          config: traceChartType.defaultConfig(),
+          config: traceDefaultConfig(),
           dataConfig: { tableName: "readings", dataSources },
         },
       },

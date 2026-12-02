@@ -1,9 +1,11 @@
 import { Activity } from "lucide-react";
 
-import { makeDataSource } from "../../data/data-sources";
 import type { ChartTypeDef } from "../../types";
-import { TraceDataPanel, TraceStylePanel, traceDataShelves } from "./panels";
+import { traceDefaultConfig, traceDefaultDataConfig } from "./defaults";
+import { TraceDataPanel } from "./panels/data-panel";
+import { TraceStylePanel } from "./panels/style-panel";
 import { TraceRenderer } from "./renderer";
+import { traceDataShelves } from "./shelves/data-shelves";
 
 export const traceChartType: ChartTypeDef = {
   type: "trace",
@@ -12,11 +14,8 @@ export const traceChartType: ChartTypeDef = {
   descriptionKey: "workspace.charts.descriptions.trace",
   icon: Activity,
   plotlyTraceTypes: ["scattergl"],
-  defaultConfig: () => ({ showLegend: false, showGrid: true, useWebGL: true }),
-  defaultDataConfig: (tableName = "") => ({
-    tableName,
-    dataSources: [makeDataSource(tableName, "values"), makeDataSource(tableName, "times")],
-  }),
+  defaultConfig: traceDefaultConfig,
+  defaultDataConfig: traceDefaultDataConfig,
   DataPanel: TraceDataPanel,
   StylePanel: TraceStylePanel,
   Renderer: TraceRenderer,

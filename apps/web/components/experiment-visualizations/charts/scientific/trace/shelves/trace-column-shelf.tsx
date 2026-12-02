@@ -1,6 +1,5 @@
 "use client";
 
-import { Clock, List } from "lucide-react";
 import { useId } from "react";
 import { useWatch } from "react-hook-form";
 import { ColumnName } from "~/components/experiment-data/column-name";
@@ -19,15 +18,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
-import { Separator } from "@repo/ui/components/separator";
 
-import { DisplayOptionsSection } from "../../../workspace/style-sections/display-options-section";
-import { firstDataSourceByRole, makeDataSource } from "../../data/data-sources";
-import type { ChartPanelProps, ShelfDef } from "../../types";
+import { firstDataSourceByRole, makeDataSource } from "../../../data/data-sources";
+import type { ChartPanelProps } from "../../../types";
 
 const NO_TIMES = "__none__";
 
-function TraceColumnShelf({ form, columns, role }: ChartPanelProps & { role: "values" | "times" }) {
+export function TraceColumnShelf({
+  form,
+  columns,
+  role,
+}: ChartPanelProps & { role: "values" | "times" }) {
   const { t } = useTranslation("experimentVisualizations");
   const id = useId();
   const sources = useWatch({ control: form.control, name: "dataConfig.dataSources" });
@@ -97,44 +98,3 @@ function TraceColumnShelf({ form, columns, role }: ChartPanelProps & { role: "va
     </section>
   );
 }
-
-function TraceValuesShelf(props: ChartPanelProps) {
-  return <TraceColumnShelf {...props} role="values" />;
-}
-
-function TraceTimesShelf(props: ChartPanelProps) {
-  return <TraceColumnShelf {...props} role="times" />;
-}
-
-export function TraceDataPanel(props: ChartPanelProps) {
-  return (
-    <div className="space-y-6">
-      <TraceValuesShelf {...props} />
-      <Separator />
-      <TraceTimesShelf {...props} />
-    </div>
-  );
-}
-
-export function TraceStylePanel({ form, flat }: ChartPanelProps) {
-  return <DisplayOptionsSection form={form} hideLegend flat={flat} />;
-}
-
-export const traceDataShelves: ShelfDef[] = [
-  {
-    key: "values",
-    labelKey: "workspace.shelves.values",
-    icon: List,
-    Component: TraceValuesShelf,
-    summary: (form) =>
-      firstDataSourceByRole(form.getValues("dataConfig.dataSources"), "values")?.source.columnName,
-  },
-  {
-    key: "times",
-    labelKey: "workspace.shelves.traceTimes",
-    icon: Clock,
-    Component: TraceTimesShelf,
-    summary: (form) =>
-      firstDataSourceByRole(form.getValues("dataConfig.dataSources"), "times")?.source.columnName,
-  },
-];

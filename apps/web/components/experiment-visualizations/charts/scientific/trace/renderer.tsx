@@ -1,22 +1,20 @@
 "use client";
 
-import { PlotlyChart } from "@/components/charts/plotly-chart";
+import { TracePlot } from "@/components/charts/trace";
 import { useMemo } from "react";
 
 import { useTranslation } from "@repo/i18n";
-import type { PlotlyChartProps } from "@repo/ui/components/charts/plotly-chart";
-import { useChartThemeRefresh } from "@repo/ui/components/charts/use-chart-theme-refresh";
-import { useChartSizing } from "@repo/ui/components/charts/use-is-compact";
-import { createBaseLayout, createPlotlyConfig } from "@repo/ui/components/charts/utils";
 
 import { narrowChartConfig } from "../../chart-config";
 import { ChartFrame } from "../../chart-frame";
 import { ChartWithReadNotice } from "../../chart-with-read-notice";
+import { getCategoryColor } from "../../colors/palettes";
 import { firstDataSourceByRole } from "../../data/data-sources";
 import { useChartData } from "../../hooks/use-chart-data";
 import type { ChartRendererProps } from "../../types";
-import { buildTracePlotData } from "./plot-data";
 import { transformTraceRows } from "./transform";
+
+const TRACE_COLOR = getCategoryColor(0);
 
 export function TraceRenderer({ visualization, experimentId, data }: ChartRendererProps) {
   const { t } = useTranslation("experimentVisualizations");
@@ -32,15 +30,6 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
   const { curves, hasPairedValues, hasMixedTimes, xAxisType, skippedRows, omittedCurves } = useMemo(
     () => transformTraceRows(rows, values, times),
     [rows, values, times],
-  );
-  const plotData = useMemo(
-    () =>
-      buildTracePlotData(
-        curves,
-        t("workspace.charts.traceMeasurement", { index: "%{customdata}" }),
-        hasMixedTimes,
-      ),
-    [curves, hasMixedTimes, t],
   );
   const config = narrowChartConfig(visualization);
   const xAxisTitle = hasPairedValues
@@ -67,7 +56,13 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
       truncation={truncation}
     >
       <div className="flex h-full min-h-0 flex-col">
-        <TracePlot data={plotData} config={plotConfig} />
+        <TracePlot
+          curves={curves}
+          measurementLabel={t("workspace.charts.traceMeasurement", { index: "%{customdata}" })}
+          hasMixedTimes={hasMixedTimes}
+          color={TRACE_COLOR}
+          config={plotConfig}
+        />
         {hasPairedValues && (
           <p className="text-muted-foreground px-3 py-1 text-xs">
             {t("workspace.shelves.traceEmbeddedTimes")}
@@ -96,25 +91,6 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
           {t("workspace.charts.traceDrawingLimit", { count: omittedCurves })}
         </p>
       )}
-    </div>
-  );
-}
-
-function TracePlot({
-  data,
-  config,
-}: {
-  data: PlotlyChartProps["data"];
-  config: ReturnType<typeof narrowChartConfig>;
-}) {
-  const [ref, sizing] = useChartSizing<HTMLDivElement>();
-  const themeVersion = useChartThemeRefresh();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- Theme colors are read by createBaseLayout.
-  const layout = useMemo(() => createBaseLayout(config, sizing), [config, sizing, themeVersion]);
-  const plotlyConfig = useMemo(() => createPlotlyConfig(config, sizing), [config, sizing]);
-  return (
-    <div ref={ref} className="min-h-0 flex-1">
-      <PlotlyChart data={data} layout={layout} config={plotlyConfig} />
     </div>
   );
 }

@@ -20,7 +20,7 @@ import { parallelCoordinatesChartType } from "./scientific/parallel-coordinates"
 import { polarChartType } from "./scientific/polar";
 import { radarChartType } from "./scientific/radar";
 import { ternaryChartType } from "./scientific/ternary";
-import { traceChartType } from "./scientific/trace/chart-type";
+import { traceChartType } from "./scientific/trace";
 import { windRoseChartType } from "./scientific/wind-rose";
 import { boxPlotChartType } from "./statistical/box-plot";
 import { densityPlotChartType } from "./statistical/density-plot";

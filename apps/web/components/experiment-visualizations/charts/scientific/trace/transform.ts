@@ -1,3 +1,4 @@
+import type { TraceCurve } from "@repo/ui/components/charts/trace";
 import { detectAxisType } from "@repo/ui/components/charts/utils";
 
 type Time = number | string | null;
@@ -7,13 +8,6 @@ const FIRST_EPOCH_TIME = Date.UTC(2000, 0, 1);
 const LAST_PLOTLY_DATE = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
 export const TRACE_MAX_CURVES = 4_000;
 export const TRACE_MAX_SAMPLES = 100_000;
-
-export interface TraceCurve {
-  x: Time[];
-  y: (number | null)[];
-  rowIndex: number;
-  utcTimes?: (string | undefined)[];
-}
 
 interface CurveGroup {
   curves: TraceCurve[];

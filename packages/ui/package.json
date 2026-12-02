@@ -12,7 +12,6 @@
     "./components/charts/figure-export-context": "./src/components/charts/figure-export-context.ts",
     "./components/charts/plotly-trace-types": "./src/components/charts/plotly-trace-types.ts",
     "./components/charts/use-chart-theme-refresh": "./src/components/charts/use-chart-theme-refresh.ts",
-    "./components/charts/use-is-compact": "./src/components/charts/use-is-compact.ts",
     "./hooks/use-toast": "./src/hooks/use-toast.ts",
     "./hooks/use-mobile": "./src/hooks/use-mobile.tsx",
     "./hooks/use-in-view": "./src/hooks/use-in-view.ts",
