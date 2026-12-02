@@ -12,6 +12,46 @@ const permissions = new Map([
   ["offline_access", null],
 ]);
 
+const approvalParameters = ["code", "state", "iss"];
+const declineParameters = ["error", "error_description", "error_uri", "state", "iss"];
+const responseParameters = new Set([...approvalParameters, ...declineParameters]);
+
+export function getOAuthAppRedirectUri(value: string | null) {
+  if (!value || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return [...url.searchParams.keys()].some((key) => responseParameters.has(key)) ? null : url;
+}
+
+export function matchesOAuthAppRedirect(
+  destination: URL,
+  expected: URL,
+  state: string | null,
+  accept: boolean,
+) {
+  const returned = destination.searchParams;
+  if (returned.get("state") !== state) return false;
+
+  const fixed = new URLSearchParams(returned);
+  for (const name of accept ? approvalParameters : declineParameters) {
+    if (fixed.getAll(name).length > 1) return false;
+    fixed.delete(name);
+  }
+
+  const original = expected.searchParams;
+  if (fixed.size !== original.size) return false;
+  for (const name of new Set(original.keys())) {
+    const wanted = original.getAll(name).sort();
+    const actual = fixed.getAll(name).sort();
+    if (wanted.length !== actual.length || wanted.some((value, i) => value !== actual[i])) {
+      return false;
+    }
+  }
+
+  const address = new URL(destination);
+  address.search = expected.search;
+  return address.href === expected.href;
+}
+
 export function getOAuthConsentRequest(searchParams: Record<string, SearchParamType>) {
   const signedNames = new Set([searchParams.ba_param].flat());
   if (!signedNames.has("ba_param")) return null;
@@ -30,7 +70,9 @@ export function getOAuthConsentRequest(searchParams: Record<string, SearchParamT
 
   const clientId = query.get("client_id");
   const expiry = Number(query.get("exp"));
-  if (!clientId || !query.get("sig") || !query.get("redirect_uri")) return null;
+  if (!clientId || !query.get("sig") || !getOAuthAppRedirectUri(query.get("redirect_uri"))) {
+    return null;
+  }
   if (query.get("response_type") !== "code" || !Number.isSafeInteger(expiry) || expiry <= 0) {
     return null;
   }

@@ -64,6 +64,7 @@ function request(overrides: Record<string, SearchParamType> = {}) {
     scope: "openid profile offline_access openjii:read",
     redirect_uri: "https://research-app.example/callback",
     response_type: "code",
+    state: "research-state",
     exp: String(Math.floor(Date.now() / 1000) + 60),
   };
   return {
@@ -124,7 +125,7 @@ describe("App consent", () => {
         approve(request.headers);
         return HttpResponse.json({
           redirect: true,
-          url: "com.example.notebook:/callback?code=approved",
+          url: "com.example.notebook:/callback?code=approved&state=research-state",
         });
       }),
     );
@@ -210,8 +211,8 @@ describe("App consent", () => {
   );
 
   it.each([
-    { button: "Approve", accept: true, callback: "?code=issued" },
-    { button: "Decline", accept: false, callback: "?error=access_denied" },
+    { button: "Approve", accept: true, callback: "?code=issued&state=research-state" },
+    { button: "Decline", accept: false, callback: "?error=access_denied&state=research-state" },
   ])(
     "submits and follows the provider response on $button",
     async ({ button, accept, callback }) => {
@@ -290,23 +291,87 @@ describe("App consent", () => {
   });
 
   it.each([
-    ["Approve", "code=issued", "App approved"],
-    ["Decline", "error=access_denied", "App declined"],
-  ])("shows %s as settled when returning to a native app", async (button, query, title) => {
+    {
+      button: "Approve",
+      redirectUri: "com.example.notebook:/callback?tenant=field",
+      returned: "com.example.notebook:/callback?tenant=field&code=issued&state=research-state",
+      title: "App approved",
+    },
+    {
+      button: "Decline",
+      redirectUri: "com.example.notebook:/callback",
+      returned: "com.example.notebook:/callback?error=access_denied&state=research-state",
+      title: "App declined",
+    },
+    {
+      button: "Approve",
+      redirectUri: "http://127.0.0.1:49153/callback?tenant=field&tenant=lab&tenant=field",
+      returned:
+        "http://127.0.0.1:49153/callback?tenant=lab&tenant=field&code=issued&state=research-state&tenant=field&iss=https%3A%2F%2Fopenjii.example",
+      title: "App approved",
+    },
+  ])(
+    "settles $button at the requested return address $redirectUri",
+    async ({ button, redirectUri, returned, title }) => {
+      mountApp();
+      server.use(
+        http.post(`${provider}/consent`, () =>
+          HttpResponse.json({ redirect: true, url: returned }),
+        ),
+      );
+      await showConsent(request({ redirect_uri: redirectUri }));
+      await userEvent.setup().click(screen.getByRole("button", { name: button }));
+
+      expect(await screen.findByRole("heading", { name: title })).toBeVisible();
+      expect(screen.getByText("You can return to the app.")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
+    },
+  );
+
+  it.each([
+    ["changed fixed value", "tenant=other&tenant=field&state=research-state"],
+    ["missing fixed value", "tenant=field&state=research-state"],
+    ["extra fixed value", "tenant=field&tenant=field&tenant=field&state=research-state"],
+    ["unknown parameter", "tenant=field&tenant=field&extra=1&state=research-state"],
+    ["wrong state", "tenant=field&tenant=field&state=other"],
+    ["repeated state", "tenant=field&tenant=field&state=research-state&state=other"],
+    [
+      "decline parameter on approval",
+      "tenant=field&tenant=field&state=research-state&error_uri=other",
+    ],
+  ])("stays on the page when the approval return has a %s", async (_label, returnedQuery) => {
     mountApp();
+    const previousUrl = window.location.href;
     server.use(
       http.post(`${provider}/consent`, () =>
-        HttpResponse.json({ redirect: true, url: `com.example.notebook:/callback?${query}` }),
+        HttpResponse.json({
+          redirect: true,
+          url: `https://research-app.example/callback?code=issued&${returnedQuery}`,
+        }),
       ),
     );
-    await showConsent(request({ redirect_uri: "com.example.notebook:/callback" }));
-    await userEvent.setup().click(screen.getByRole("button", { name: button }));
+    await showConsent(
+      request({ redirect_uri: "https://research-app.example/callback?tenant=field&tenant=field" }),
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
 
-    expect(await screen.findByRole("heading", { name: title })).toBeVisible();
-    expect(screen.getByText("You can return to the app.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not confirm your response");
+    expect(window.location.href).toBe(previousUrl);
   });
+
+  it.each(["code", "state", "iss", "error", "error_description", "error_uri"])(
+    "refuses an app return address containing the response parameter %s",
+    async (name) => {
+      const lookup = mountApp();
+      await showConsent(
+        request({ redirect_uri: `https://research-app.example/callback?${name}=fixed` }),
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent("missing, invalid, or expired");
+      expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+      expect(lookup).not.toHaveBeenCalled();
+    },
+  );
 
   it("shows a request error when a decline cannot be returned to the app", async () => {
     mountApp();
@@ -315,7 +380,7 @@ describe("App consent", () => {
       http.post(`${provider}/consent`, () =>
         HttpResponse.json({
           redirect: true,
-          url: `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/error?error=access_denied`,
+          url: `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/error?error=access_denied&state=research-state`,
         }),
       ),
     );

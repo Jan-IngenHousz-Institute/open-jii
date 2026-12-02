@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { env } from "~/env";
-import { providerUrl } from "~/lib/oauth-consent";
+import { getOAuthAppRedirectUri, matchesOAuthAppRedirect, providerUrl } from "~/lib/oauth-consent";
 
 import { authClient } from "@repo/auth/client";
 import { getAuthRedirectUrl } from "@repo/auth/redirects";
@@ -22,6 +22,10 @@ export async function submitOAuthConsent(userId: string, query: string, accept: 
   const cookie = (await headers()).get("cookie") ?? "";
   const session = await getOAuthCookieSession(cookie);
   if (session?.user.id !== userId) return { error: "accountChanged" } as const;
+
+  const request = new URLSearchParams(query);
+  const expected = getOAuthAppRedirectUri(request.get("redirect_uri"));
+  if (!expected) return { error: "invalidRequest" } as const;
 
   try {
     const response = await fetch(`${providerUrl}/consent`, {
@@ -47,12 +51,9 @@ export async function submitOAuthConsent(userId: string, query: string, accept: 
       const code = destination.searchParams.get("code");
       const error = destination.searchParams.get("error");
       if (accept ? code && !error : !code && error === "access_denied") {
-        const redirectUri = new URLSearchParams(query).get("redirect_uri");
-        if (!redirectUri) return { error: "invalidRequest" } as const;
-
-        const expected = new URL(redirectUri);
-        expected.search = destination.search;
-        if (destination.href !== expected.href) return { error: "invalidRequest" } as const;
+        if (!matchesOAuthAppRedirect(destination, expected, request.get("state"), accept)) {
+          return { error: accept ? "submitFailed" : "invalidRequest" } as const;
+        }
 
         return { url: destination.href };
       }
