@@ -47,7 +47,7 @@ describe("EmailVisibilityService", () => {
 
   async function sharedOrganization(callerRole: string, targetRole: "owner" | "admin" | "member") {
     const orgId = await testApp.createOrganization();
-    // Insert directly to exercise legacy role values.
+    // Insert directly because the fixture helper takes only canonical roles.
     await testApp.database
       .insert(organizationMembers)
       .values({ organizationId: orgId, userId: callerId, role: callerRole });

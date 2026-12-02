@@ -137,12 +137,13 @@ export const openJiiOrganization = () => {
         assertCanonicalOrgRole(invitation.role);
         return Promise.resolve();
       },
+      // The server-side add hook checks the normalized name against openJII's role set.
       beforeAddMember({ member, organization }) {
         assertNotPersonalOrganization(organization.slug, "members");
         assertCanonicalOrgRole(member.role);
         return Promise.resolve();
       },
-      // Better Auth normalizes the role names. openJII allows one role per member.
+      // A member has one role even when the submitted names are individually valid.
       beforeUpdateMemberRole({ newRole }) {
         assertCanonicalOrgRole(newRole);
         return Promise.resolve();
@@ -238,9 +239,8 @@ export const openJiiOrganization = () => {
               throw new APIError("UNAUTHORIZED", { message: "Not authenticated" });
             }
 
-            // Must match Better Auth's `||`: under `??` an empty `?organizationId=`
-            // survives, this gate bails out below, and Better Auth resolves the active
-            // organization under its own members-only check.
+            // With Better Auth's `||`, an empty `organizationId` falls back to the
+            // active organization, so the hook checks the same organization as the endpoint.
             //
             // Both are read through explicit narrowings: the hook context is generic
             // over every endpoint, and `activeOrganizationId` is an additional field

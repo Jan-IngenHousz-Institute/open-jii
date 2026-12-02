@@ -899,14 +899,8 @@ describe("organization plugin configuration and protection hooks", () => {
         );
       });
 
-      /**
-       * Better Auth resolves the target with `||`, so an *empty* `?organizationId=`
-       * is not a target at all — it falls through to the session's active
-       * organization, which `/organization/set-active` lets any member of that
-       * organization set. A gate coalescing on nullishness instead would keep the
-       * `""`, treat the call as naming nothing, and hand the fallback straight to
-       * Better Auth's own members-only check.
-       */
+      // Better Auth uses `||` to fall back from an empty `organizationId` to the
+      // session's active organization, so the hook checks the same organization as the endpoint.
       it("refuses a plain member an empty organizationId behind their active organization", async () => {
         const { member, org } = await orgWithPlainMember();
         const active = await auth.api.setActiveOrganization({

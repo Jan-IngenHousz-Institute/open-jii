@@ -140,7 +140,10 @@ export async function findMemberRole(
   return rows[0]?.role ?? null;
 }
 
-/** Restricts invitation reads to managers. Better Auth filters by the roles they can grant. */
+/**
+ * Apply the same manager policy to both server reads.
+ * Personal workspaces have no invitations because creation rejects them.
+ */
 export async function canListInvitations(organizationId: string, userId: string): Promise<boolean> {
   return isMembershipManagerRole(await findMemberRole(organizationId, userId));
 }
