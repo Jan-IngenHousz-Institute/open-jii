@@ -29,10 +29,6 @@ import type {
   ExperimentDeviceSeriesRow,
   ExperimentDeviceStatsRow,
   ExperimentPublisherRow,
-  GroupExperimentRow,
-  GroupFirmwareRow,
-  GroupLifecycleEventRow,
-  GroupThroughputRow,
 } from "../../../iot/core/ports/device-reads.port";
 import type { ServingStorePort as IotServingStorePort } from "../../../iot/core/ports/serving-store.port";
 import { MetricsTable } from "../../../metrics/core/models/metrics-table.model";
@@ -870,22 +866,6 @@ export class ServingStoreAdapter
     );
   }
 
-  getDevicesThroughput(): Promise<Result<GroupThroughputRow[]>> {
-    return this.unservedRead("getDevicesThroughput");
-  }
-
-  getDevicesLifecycleEvents(): Promise<Result<GroupLifecycleEventRow[]>> {
-    return this.unservedRead("getDevicesLifecycleEvents");
-  }
-
-  getDevicesDataByExperiment(): Promise<Result<GroupExperimentRow[]>> {
-    return this.unservedRead("getDevicesDataByExperiment");
-  }
-
-  getDevicesFirmware(): Promise<Result<GroupFirmwareRow[]>> {
-    return this.unservedRead("getDevicesFirmware");
-  }
-
   /** Newest publishers first, so a hit ceiling sheds the ones that went quiet earliest. */
   async getExperimentPublishers(
     experimentId: string,
@@ -987,10 +967,6 @@ export class ServingStoreAdapter
         count: Number(count),
       })),
     );
-  }
-
-  private unservedRead<T>(read: string): Promise<Result<T>> {
-    return Promise.resolve(failure(AppError.internal(`The serving store does not serve ${read}`)));
   }
 
   async getPublicPlatformTotals(): Promise<Result<PlatformTotalsRow | null>> {

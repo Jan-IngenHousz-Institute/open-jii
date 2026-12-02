@@ -421,9 +421,15 @@ describe("ListExperimentDevicesUseCase", () => {
     expect(warehouse.activity).not.toHaveBeenCalled();
   });
 
-  it.each(facts)(
-    "reads the whole tab again from the warehouse when the store fails to read $name",
-    async ({ read }) => {
+  // Unpaged, the bound devices' activity is read beside the facts rather than after them.
+  const pagings: { paging: string; query: { page?: number } }[] = [
+    { paging: "paged", query: { page: 1 } },
+    { paging: "unpaged", query: {} },
+  ];
+
+  it.each(facts.flatMap((fact) => pagings.map((paging) => ({ ...fact, ...paging }))))(
+    "reads the whole $paging tab again from the warehouse when the store fails to read $name",
+    async ({ read, query }) => {
       const { experiment, device } = await boundDevice();
       answerFacts(servingStore, device.thingName, STORE);
       vi.spyOn(servingStore, read).mockResolvedValue(
@@ -431,7 +437,7 @@ describe("ListExperimentDevicesUseCase", () => {
       );
       const warehouse = answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
 
-      const result = await useCase.execute(experiment.id, userId, "store", NOW, { page: 1 });
+      const result = await useCase.execute(experiment.id, userId, "store", NOW, query);
 
       assertSuccess(result);
       expect(result.value.devices[0]).toMatchObject(factsOf(WAREHOUSE));
@@ -475,6 +481,42 @@ describe("ListExperimentDevicesUseCase", () => {
     expect(counts).toEqual([STORE.count, WAREHOUSE.count, STORE.count, WAREHOUSE.count]);
     expect(store.publishers).toHaveBeenCalledOnce();
     expect(warehouse.publishers).toHaveBeenCalledOnce();
+  });
+
+  it("reads the store again on the next page after a failed store load", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "E", userId });
+    const store = answerFacts(servingStore, "publisher", STORE);
+    store.publishers.mockResolvedValueOnce(
+      failure(AppError.timeout("store timed out", "STORE_TIMEOUT")),
+    );
+    answerFacts(databricksAdapter, "publisher", WAREHOUSE);
+
+    const failed = await useCase.execute(experiment.id, userId, "store", NOW, { page: 1 });
+    const next = await useCase.execute(experiment.id, userId, "store", NOW, { page: 1 });
+
+    assertSuccess(failed);
+    assertSuccess(next);
+    expect(failed.value.devices[0].recentData?.measurementCount).toBe(WAREHOUSE.count);
+    expect(next.value.devices[0].recentData?.measurementCount).toBe(STORE.count);
+    expect(store.publishers).toHaveBeenCalledTimes(2);
+  });
+
+  it("flags the pipeline unavailable when the store fails and then the warehouse does", async () => {
+    const { experiment, device } = await boundDevice();
+    answerFacts(servingStore, device.thingName, STORE);
+    vi.spyOn(servingStore, "getExperimentPublishers").mockResolvedValue(
+      failure(AppError.timeout("store timed out", "STORE_TIMEOUT")),
+    );
+    answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
+    vi.spyOn(databricksAdapter, "getExperimentPublishers").mockResolvedValue(
+      failure(AppError.internal("warehouse down")),
+    );
+
+    const result = await useCase.execute(experiment.id, userId, "store", NOW);
+
+    assertSuccess(result);
+    expect(result.value.devices[0]).toMatchObject({ ...factsOf(WAREHOUSE), recentData: null });
+    expect(result.value.pipelineUnavailable).toBe(true);
   });
 
   it("renders connectivity as unknown when the fleet index fails", async () => {
