@@ -1,16 +1,16 @@
-import type { ToolArea, ToolEntry } from "./tool-registry.ts";
+import type { CatalogueSection, ToolEntry } from "./tool-registry.ts";
 
-const AREA_HEADINGS = {
+const SECTION_HEADINGS = {
   account: "Account",
   "finding-work": "Finding work",
   "reading-work": "Reading work",
   "reading-data": "Reading data",
-} satisfies Record<ToolArea, string>;
+} satisfies Record<CatalogueSection, string>;
 
 export function renderToolCatalogue(entries: readonly ToolEntry[]): string {
-  const sections = Object.entries(AREA_HEADINGS).map(([area, heading]) => {
+  const sections = Object.entries(SECTION_HEADINGS).map(([section, heading]) => {
     const tools = entries
-      .filter((entry) => entry.area === area)
+      .filter((entry) => entry.catalogueSection === section)
       .map((entry) => `- \`${entry.name}\` ${entry.description} Built by ${entry.ticket}.`);
     return [`## ${heading}`, ...tools].join("\n\n");
   });
