@@ -5,6 +5,7 @@ import { useForm, FormProvider } from "react-hook-form";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { AutosaveStatusProvider } from "../../shared/autosave/autosave-status-context";
 import { lineChartType } from "../charts/basic/line";
@@ -71,7 +72,7 @@ describe("VisualizationWorkspace", () => {
     { min: 0.5, max: 0.5000000000000001, cut: 0.5000000000000001 },
   ])("seeds cut $cut for range $min to $max", async ({ min, max, cut }) => {
     mountTablesAndData();
-    server.mount(contract.experiments.getExperimentData, {
+    const previewRead = server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: {
@@ -111,6 +112,10 @@ describe("VisualizationWorkspace", () => {
     );
 
     expect(await screen.findByText("charts.truncated")).toBeInTheDocument();
+    const read = zExperimentDataReadBody.parse(previewRead.calls[0]?.body);
+    expect(read).toMatchObject({ tableName: "readings", orderBy: "hour" });
+    expect(read.columns?.split(",").sort()).toEqual(["count", "hour", "sensor"]);
+
     await user.click(screen.getByRole("tab", { name: "workspace.inspector.tabs.style" }));
     await user.click(screen.getByRole("button", { name: "workspace.style.heatmapOptions" }));
     await user.click(screen.getByRole("combobox", { name: "workspace.style.heatmapColorMode" }));
