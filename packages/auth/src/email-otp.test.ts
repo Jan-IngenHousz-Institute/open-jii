@@ -832,6 +832,39 @@ describe("openJiiEmailOTP", () => {
         expect(taken).toEqual(free);
       });
 
+      it("leaves a confirm without a code, or without a session, to the library's own refusal", async () => {
+        const auth = createAuth(unconfigured);
+        const { cookie, user } = await addressAccount(auth, CURRENT_EMAIL);
+
+        const noCode = await auth.request("/email-otp/change-email", {
+          cookie,
+          body: { newEmail: NEW_EMAIL },
+        });
+        const noSession = await auth.request("/email-otp/change-email", {
+          body: { newEmail: NEW_EMAIL, otp: "123456" },
+        });
+
+        expect(noCode.status).toBe(400);
+        expect(noSession.status).toBe(401);
+        expect(user.email).toBe(CURRENT_EMAIL);
+      });
+
+      it("writes no stand-in when the request itself is refused", async () => {
+        const auth = createAuth(unconfigured);
+        const { cookie } = await addressAccount(auth, CURRENT_EMAIL);
+        const codesBefore = auth.tables.verification.length;
+
+        const same = await auth.request("/email-otp/request-email-change", {
+          cookie,
+          body: { newEmail: CURRENT_EMAIL },
+        });
+
+        expect(same.status).toBe(400);
+        expect(await same.json()).toMatchObject({ message: "Email is the same" });
+        expect(auth.tables.verification).toHaveLength(codesBefore);
+        expect(auth.sendEmail).not.toHaveBeenCalled();
+      });
+
       it("takes only the latest code once another is requested", async () => {
         const auth = createAuth(unconfigured);
         const { cookie, user } = await addressAccount(auth, CURRENT_EMAIL);

@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import React from "react";
 
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "../input-otp";
@@ -13,6 +13,18 @@ describe("InputOTPSlot", () => {
 
   afterAll(() => {
     document.elementFromPoint = elementFromPoint;
+  });
+
+  // input-otp re-reads the selection on timers it never clears. They run here, after the
+  // unmount and while the document exists, rather than after the environment is gone.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   it("removes no node when the field loses focus", () => {

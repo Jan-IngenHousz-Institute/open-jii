@@ -328,4 +328,69 @@ describe("ChangeEmailDialog", () => {
     );
     expect(dialog().getByRole("heading", { name: "Change email address" })).toBeInTheDocument();
   });
+
+  const GENERIC = "The address could not be changed. Try again, or use another address.";
+
+  it("shows the generic message under the address when the request never reaches the server", async () => {
+    vi.mocked(authClient.emailOtp.requestEmailChange).mockRejectedValueOnce(
+      new TypeError("Failed to fetch"),
+    );
+    const user = userEvent.setup();
+    await openAndRequest(user, NEW);
+
+    expect(await dialog().findByRole("alert")).toHaveTextContent(GENERIC);
+    expect(dialog().getByRole("heading", { name: "Change email address" })).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "is refused",
+      () => refusal(undefined, 429),
+      "Too many attempts. Wait a minute and try again.",
+    ],
+    ["never reaches the server", () => Promise.reject(new TypeError("Failed to fetch")), GENERIC],
+  ] as const)(
+    "stays on the code step with its message when a resend %s",
+    async (_case, answer, message) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await openAndRequest(user, NEW);
+      await dialog().findByRole("heading", { name: "Enter the code" });
+      for (let second = 0; second < 30; second++) {
+        act(() => {
+          vi.advanceTimersByTime(1000);
+        });
+      }
+      vi.mocked(authClient.emailOtp.requestEmailChange).mockImplementationOnce(() =>
+        Promise.resolve(answer()),
+      );
+
+      await user.click(dialog().getByRole("button", { name: /^Resend code/ }));
+
+      expect(await dialog().findByRole("alert")).toHaveTextContent(message);
+      expect(dialog().getByRole("heading", { name: "Enter the code" })).toBeInTheDocument();
+    },
+  );
+
+  it("lets a confirmation that never reached the server be sent again with Confirm", async () => {
+    vi.mocked(authClient.emailOtp.changeEmail).mockRejectedValueOnce(
+      new TypeError("Failed to fetch"),
+    );
+    const user = userEvent.setup();
+    await openAndRequest(user, NEW);
+    await dialog().findByRole("heading", { name: "Enter the code" });
+    await typeCode(user, "482913");
+
+    expect(await dialog().findByRole("alert")).toHaveTextContent(GENERIC);
+    await user.click(dialog().getByRole("button", { name: "Confirm" }));
+
+    expect(
+      await dialog().findByRole("heading", { name: "Email address changed" }),
+    ).toBeInTheDocument();
+    expect(authClient.emailOtp.changeEmail).toHaveBeenCalledTimes(2);
+    expect(authClient.emailOtp.changeEmail).toHaveBeenLastCalledWith({
+      newEmail: NEW,
+      otp: "482913",
+    });
+  });
 });
