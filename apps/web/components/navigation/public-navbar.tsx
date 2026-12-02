@@ -1,7 +1,10 @@
 import { unstable_cache } from "next/cache";
 import { draftMode } from "next/headers";
+import { env } from "~/env";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
+import { hasOAuthRequestInParams } from "~/lib/oauth-request-url";
+import type { SearchParamType } from "~/util/searchParams";
 
 import { publicNavigationHref } from "./public-navigation-links";
 import type { PublicNavigationLink } from "./public-navigation-links";
@@ -33,9 +36,11 @@ const getPublishedNavigation = unstable_cache(
 export async function PublicNavbar({
   locale,
   isHomePage = false,
+  searchParams,
 }: {
   locale: string;
   isHomePage?: boolean;
+  searchParams?: Record<string, SearchParamType>;
 }) {
   const { isEnabled: preview } = await draftMode();
   let links: PublicNavigationLink[] | null = null;
@@ -44,5 +49,15 @@ export async function PublicNavbar({
   } catch {
     // Keep home and sign-in reachable if CMS content is unavailable.
   }
-  return <UnifiedNavbar locale={locale} isHomePage={isHomePage} links={links} />;
+  return (
+    <UnifiedNavbar
+      locale={locale}
+      isHomePage={isHomePage}
+      links={links}
+      documentNavigation={
+        searchParams !== undefined &&
+        hasOAuthRequestInParams(searchParams, env.NEXT_PUBLIC_BASE_URL)
+      }
+    />
+  );
 }

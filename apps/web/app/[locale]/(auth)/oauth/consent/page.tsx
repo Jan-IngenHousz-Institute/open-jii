@@ -6,16 +6,15 @@ import { AuthBackground } from "~/components/auth/auth-background";
 import { OAuthConsentForm } from "~/components/auth/oauth-consent-form";
 import { PublicNavbar } from "~/components/navigation/public-navbar";
 import { getOAuthAppName, getOAuthConsentRequest } from "~/lib/oauth-consent";
-import type { SearchParamsType } from "~/util/searchParams";
+import type { SearchParamType, SearchParamsType } from "~/util/searchParams";
 
 async function consentContent({
   locale,
-  searchParams,
+  params,
 }: {
   locale: string;
-  searchParams: SearchParamsType;
+  params: Record<string, SearchParamType>;
 }) {
-  const params = await searchParams;
   if (params.expired === "1") return <OAuthConsentForm error="expiredRequest" />;
   if (params.invalid === "1") return <OAuthConsentForm error="invalidRequest" />;
 
@@ -64,12 +63,13 @@ export default async function OAuthConsentPage({
   searchParams: SearchParamsType;
 }) {
   const { locale } = await params;
+  const query = await searchParams;
   return (
     <>
-      <PublicNavbar locale={locale} />
+      <PublicNavbar locale={locale} searchParams={query} />
       <AuthBackground alt="" />
       <main className="relative z-10 flex min-h-[calc(100svh-4rem)] items-center justify-center px-4 py-8">
-        {await consentContent({ locale, searchParams })}
+        {await consentContent({ locale, params: query })}
       </main>
     </>
   );

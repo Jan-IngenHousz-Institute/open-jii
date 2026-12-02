@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { getAuthCallback, getExpiredOAuthReturn } from "~/lib/auth-callback";
+import { getAuthCallback, getExpiredOAuthReturn, navigateFromAuth } from "~/lib/auth-callback";
 import { getOAuthErrorReturn } from "~/lib/oauth-redirect";
 
 import { cancelPasskeyCeremony, didFollowAppRedirect } from "@repo/auth/client";
@@ -83,12 +83,15 @@ export function EmailLoginForm({
           .mutateAsync({ autoFill: true })
           .then((data) => {
             if (!didFollowAppRedirect(data)) {
-              router.push(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl));
+              navigateFromAuth(
+                getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl),
+                router,
+              );
             }
           })
           .catch((error: unknown) => {
             const destination = getOAuthErrorReturn(locale, error);
-            if (destination) router.push(destination);
+            if (destination) navigateFromAuth(destination, router);
           });
       })
       .catch(() => undefined);
@@ -157,7 +160,7 @@ export function EmailLoginForm({
       if (result.error) {
         const destination = getOAuthErrorReturn(locale, result.error);
         if (destination) {
-          router.push(destination);
+          navigateFromAuth(destination, router);
           return;
         }
         otpForm.setError("code", { message: errorMessage });
@@ -174,9 +177,9 @@ export function EmailLoginForm({
         const registerUrl = destination
           ? `/${locale}/register?callbackUrl=${encodeURIComponent(destination)}`
           : `/${locale}/register`;
-        router.push(registerUrl);
+        navigateFromAuth(registerUrl, router);
       } else {
-        router.push(destination ?? getAuthCallback(undefined));
+        navigateFromAuth(destination ?? getAuthCallback(undefined), router);
       }
     } catch {
       otpForm.setError("code", { message: errorMessage });

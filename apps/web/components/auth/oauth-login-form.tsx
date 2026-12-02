@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { env } from "~/env";
-import { getAuthCallback, getExpiredOAuthReturn } from "~/lib/auth-callback";
+import { getAuthCallback, getExpiredOAuthReturn, navigateFromAuth } from "~/lib/auth-callback";
 import { getOAuthErrorReturn } from "~/lib/oauth-redirect";
 
 import { authClient } from "@repo/auth/client";
@@ -55,10 +55,10 @@ export function OAuthLoginForm({
         errorCallbackURL: errorURL,
       });
       const next = getOAuthErrorReturn(locale, result.error);
-      if (next) router.push(next);
+      if (next) navigateFromAuth(next, router);
     } catch (error) {
       const next = getOAuthErrorReturn(locale, error);
-      if (next) router.push(next);
+      if (next) navigateFromAuth(next, router);
     } finally {
       setIsPending(false);
     }

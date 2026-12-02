@@ -1,9 +1,8 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
 import type { PostHog } from "posthog-js";
 import type { ReactNode } from "react";
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { env } from "../env";
 import { getConsentStatus } from "../lib/cookie-consent";
@@ -27,22 +26,6 @@ import { PostHogContext } from "./posthog-context";
 export function PostHogProvider({ children }: { children: ReactNode }) {
   const [client, setClient] = useState<PostHog | null>(null);
 
-  return (
-    <PostHogContext.Provider value={client}>
-      {!client && (
-        <Suspense fallback={null}>
-          <PostHogInitializer onLoad={setClient} />
-        </Suspense>
-      )}
-      {children}
-    </PostHogContext.Provider>
-  );
-}
-
-function PostHogInitializer({ onLoad }: { onLoad: (client: PostHog) => void }) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
   useEffect(() => {
     const posthogKey = env.NEXT_PUBLIC_POSTHOG_KEY;
 
@@ -55,10 +38,7 @@ function PostHogInitializer({ onLoad }: { onLoad: (client: PostHog) => void }) {
       return;
     }
 
-    let cancelled = false;
     void loadPostHog().then((posthog) => {
-      if (cancelled || hasOAuthRequestInUrl(new URL(window.location.href))) return;
-
       if (!posthog.__loaded) {
         // Get consent status from cookie
         const consentStatus = getConsentStatus();
@@ -72,12 +52,9 @@ function PostHogInitializer({ onLoad }: { onLoad: (client: PostHog) => void }) {
           opt_out_capturing_by_default: consentStatus !== "accepted", // Don't capture events until consent
         });
       }
-      onLoad(posthog);
+      setClient(posthog);
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname, searchParams, onLoad]);
+  }, []);
 
-  return null;
+  return <PostHogContext.Provider value={client}>{children}</PostHogContext.Provider>;
 }

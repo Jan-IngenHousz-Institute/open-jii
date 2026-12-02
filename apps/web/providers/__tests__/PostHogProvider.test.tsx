@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@/test/test-utils";
+import { act, render, screen } from "@/test/test-utils";
 import { ReadonlyURLSearchParams, usePathname, useSearchParams } from "next/navigation";
 import posthog from "posthog-js";
 import { I18nextProvider } from "react-i18next";
@@ -110,16 +110,17 @@ describe("PostHog on authentication routes", () => {
     );
   });
 
-  it("initializes and loads flags after navigating off an app request in the same document", async () => {
+  it("keeps analytics off for the lifetime of a document opened with an app request", () => {
     navigate(requestPages[1]);
     const { rerender } = render(<AuthPage />);
+
+    act(() => {
+      navigate("/de-DE/login");
+      rerender(<AuthPage />);
+    });
+
     expect(screen.queryByRole("button", { name: "Switch language" })).toBeNull();
     expect(loadPostHog).not.toHaveBeenCalled();
-
-    navigate("/de-DE/login");
-    rerender(<AuthPage />);
-
-    await waitFor(() => expect(posthog.init).toHaveBeenCalledOnce());
-    expect(await screen.findByRole("button", { name: "Switch language" })).toBeVisible();
+    expect(posthog.init).not.toHaveBeenCalled();
   });
 });
