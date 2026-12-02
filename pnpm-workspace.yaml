@@ -30,7 +30,7 @@ overrides:
   shell-quote: "^1.11.0"
   postcss: ">=8.5.18"
   "serialize-javascript@6": 7.0.5
-  "ws@8": 8.21.0
+  "ws@8": 8.23.1
   "qs@6": 6.16.1
   "multer@2": 2.5.0
   lightningcss: 1.30.1
