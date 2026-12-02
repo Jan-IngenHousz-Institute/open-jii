@@ -1,6 +1,6 @@
 import yaml from "js-yaml";
 
-import type { CatalogMetric, CatalogPass } from "./types.js";
+import type { CatalogMetric, CatalogPass } from "./types.ts";
 
 interface CatalogDocument {
   passes?: CatalogPass[];

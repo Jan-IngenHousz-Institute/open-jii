@@ -1,9 +1,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { pathFromRoot, posthogKey, repositoryRoot, requireDevkitKey } from "../lib/config.js";
-import { createPostHogClient, createPostHogFileAudit, issueUrl, rowsOf } from "../lib/posthog.js";
-import type { IssueStatus, PostHogClient } from "../lib/posthog.js";
+import { pathFromRoot, posthogKey, repositoryRoot, requireDevkitKey } from "../lib/config.ts";
+import { createPostHogClient, createPostHogFileAudit, issueUrl, rowsOf } from "../lib/posthog.ts";
+import type { IssueStatus, PostHogClient } from "../lib/posthog.ts";
 
 export const decisions = ["", "keep", "resolve", "suppress", "ticket"] as const;
 export type Decision = (typeof decisions)[number];

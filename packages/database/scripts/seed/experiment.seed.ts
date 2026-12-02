@@ -1,14 +1,14 @@
 import { and } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database";
-import { upsertGrant } from "../../src/postgres/resource-grants";
-import { experiments } from "../../src/postgres/schema";
+import { db } from "../../src/postgres/database.ts";
+import { upsertGrant } from "../../src/postgres/resource-grants.ts";
+import { experiments } from "../../src/postgres/schema.ts";
 import {
   EXPERIMENT_ID_SOIL_HEALTH,
   EXPERIMENT_ID_WINTER_WHEAT,
   EXPERIMENT_ID_CORN_QUESTIONS,
-} from "./constants";
-import type { SeedUser } from "./types";
+} from "./constants.ts";
+import type { SeedUser } from "./types.ts";
 
 /**
  * Insert experiments in seed order and grant the user admin access in their personal organization.

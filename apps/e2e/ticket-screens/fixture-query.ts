@@ -30,7 +30,7 @@ import {
   resolveRelativeTimeFilters,
 } from "@repo/api/transforms/relative-time-filter";
 
-import type { FixtureRow, FixtureTable, FixtureValue } from "./fixture-tables.js";
+import type { FixtureRow, FixtureTable, FixtureValue } from "./fixture-tables.ts";
 
 export type DataRouteAnswer =
   | {

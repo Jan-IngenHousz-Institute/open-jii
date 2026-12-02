@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { parseResources, planResources } from "./resources.js";
-import type { ProjectResource } from "./resources.js";
+import { parseResources, planResources } from "./resources.ts";
+import type { ProjectResource } from "./resources.ts";
 
 const file = `---
 project: Notifications

@@ -1,7 +1,7 @@
 import { and, eq, inArray, like, or } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database";
-import { personalOrgSlug } from "../../src/postgres/organizations";
+import { db } from "../../src/postgres/database.ts";
+import { personalOrgSlug } from "../../src/postgres/organizations.ts";
 import {
   users,
   profiles,
@@ -20,15 +20,15 @@ import {
   resourceGrants,
   resourceVisits,
   workbooks,
-} from "../../src/postgres/schema";
+} from "../../src/postgres/schema.ts";
 import {
   NEWCOMER_EMAIL,
   SEED_EMAIL,
   SEED_PREFIX,
   SEED_EXPERIMENT_IDS,
   CONTRIBUTOR_SEEDS,
-} from "./constants";
-import { FIXTURE_ORG_SLUGS } from "./organization.seed";
+} from "./constants.ts";
+import { FIXTURE_ORG_SLUGS } from "./organization.seed.ts";
 
 /**
  * Delete seed users, contributor users, their personal organizations, directory

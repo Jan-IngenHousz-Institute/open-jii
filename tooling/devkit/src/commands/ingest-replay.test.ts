@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ArchiveObject, ArchiveReader, StreamRecord, StreamWriter } from "../lib/aws.js";
-import type { Warehouse } from "../lib/databricks.js";
-import { isComplete, parseArgs, runReplay } from "./ingest-replay.js";
-import type { ReplayArgs, ReplayDeps } from "./ingest-replay.js";
+import type { ArchiveObject, ArchiveReader, StreamRecord, StreamWriter } from "../lib/aws.ts";
+import type { Warehouse } from "../lib/databricks.ts";
+import { isComplete, parseArgs, runReplay } from "./ingest-replay.ts";
+import type { ReplayArgs, ReplayDeps } from "./ingest-replay.ts";
 
 const experiment = "11111111-1111-4111-8111-111111111111";
 const topic = `experiment/data_ingest/v1/${experiment}/multispeq/v1.0/protocol`;

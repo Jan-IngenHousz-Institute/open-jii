@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 
-import { optionAfter } from "../lib/args.js";
-import { pathFromRoot, repositoryRoot, requireLinearApiKey } from "../lib/config.js";
-import { createFileAudit, createLinearClient, expectSuccess } from "../lib/linear.js";
-import type { LinearClient } from "../lib/linear.js";
-import { findProject } from "../lib/projects.js";
-import { parseResources, planResources } from "../lib/resources.js";
-import type { ProjectResource, ResourceAction, ResourceFile } from "../lib/resources.js";
+import { optionAfter } from "../lib/args.ts";
+import { pathFromRoot, repositoryRoot, requireLinearApiKey } from "../lib/config.ts";
+import { createFileAudit, createLinearClient, expectSuccess } from "../lib/linear.ts";
+import type { LinearClient } from "../lib/linear.ts";
+import { findProject } from "../lib/projects.ts";
+import { parseResources, planResources } from "../lib/resources.ts";
+import type { ProjectResource, ResourceAction, ResourceFile } from "../lib/resources.ts";
 
 export interface ResourcesArgs {
   file: string;

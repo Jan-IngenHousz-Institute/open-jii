@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { generateOpenApiDocument } from "./openapi";
+import { generateOpenApiDocument } from "./openapi.ts";
 
 describe("OpenAPI tables listing", () => {
   it("keeps the tables as the body and names the answering source in a header", async () => {

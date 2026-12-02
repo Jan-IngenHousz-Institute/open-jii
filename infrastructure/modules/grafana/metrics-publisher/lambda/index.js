@@ -1,16 +1,10 @@
-"use strict";
-
-const { Signer } = require("@aws-sdk/rds-signer");
-const {
-  CloudWatchClient,
-  PutMetricDataCommand,
-  StandardUnit,
-} = require("@aws-sdk/client-cloudwatch");
-const postgres = require("postgres");
+import { CloudWatchClient, PutMetricDataCommand, StandardUnit } from "@aws-sdk/client-cloudwatch";
+import { Signer } from "@aws-sdk/rds-signer";
+import postgres from "postgres";
 
 const cw = new CloudWatchClient({ region: process.env.AWS_RDS_REGION ?? "us-east-1" });
 
-exports.handler = async () => {
+export const handler = async () => {
   const host = process.env.DB_HOST;
   const port = parseInt(process.env.DB_PORT ?? "5432", 10);
   const database = process.env.DB_NAME;
