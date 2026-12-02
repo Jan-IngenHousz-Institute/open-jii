@@ -126,13 +126,10 @@ export const openJiiOrganization = () => {
       },
       beforeAddMember({ member, organization }) {
         assertNotPersonalOrganization(organization.slug, "members");
-        // Better Auth's add-member path has no role check of its own at all.
         assertCanonicalOrgRole(member.role);
         return Promise.resolve();
       },
-      // The last membership write without the guard. Better Auth accepts a
-      // comma-joined list of otherwise-valid roles here and stores it verbatim, which
-      // every reader then splits but the roster renders as-is.
+      // Better Auth normalizes the role names. openJII allows one role per member.
       beforeUpdateMemberRole({ newRole }) {
         assertCanonicalOrgRole(newRole);
         return Promise.resolve();
