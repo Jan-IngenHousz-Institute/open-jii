@@ -350,7 +350,7 @@ importers:
   .:
     devDependencies:
       '@babel/core':
-        specifier: ^7.29.7
+        specifier: ^7.29.0
         version: 7.29.7(supports-color@8.1.1)
       '@babel/runtime':
         specifier: ^7.29.7
