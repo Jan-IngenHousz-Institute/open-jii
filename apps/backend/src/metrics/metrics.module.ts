@@ -74,9 +74,9 @@ import { ScopedMetricsController } from "./presentation/scoped-metrics.controlle
     {
       provide: EXPERIMENT_ACTIVITY_CACHE_PORT,
       // The store counts a large experiment in seconds, so a first open waits for the count rather
-      // than answering empty after the platform figures' wait. The shared cache keeps a lapsed key
-      // until it is read again, so every experiment opened would stay held; this store keeps at most
-      // a thousand, dropping the least recently asked.
+      // than answering empty after the platform figures' wait. Kept apart from the shared cache, so
+      // a key per experiment opened never competes with the platform figures for its room; this
+      // store keeps at most a thousand, dropping the least recently asked.
       useFactory: () =>
         new CacheAdapter(
           createCache({ stores: [new Keyv({ store: new QuickLRU({ maxSize: 500 }) })] }),

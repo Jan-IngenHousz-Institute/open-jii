@@ -605,4 +605,20 @@ describe("CacheAdapter", () => {
       expect(fetchFn).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe("shared store", () => {
+    it("holds at most five thousand entries, dropping the least recently read", async () => {
+      await cacheManager.set("first", "first");
+      await cacheManager.set("kept", "kept");
+      for (let other = 0; other < 4_998; other++) {
+        await cacheManager.set(`other-${other}`, other);
+        if (other % 2_000 === 0) {
+          await cacheManager.get("kept");
+        }
+      }
+
+      expect(await cacheManager.get("kept")).toBe("kept");
+      expect(await cacheManager.get("first")).toBeUndefined();
+    });
+  });
 });
