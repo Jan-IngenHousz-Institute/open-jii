@@ -27,6 +27,7 @@ import type {
   ReferenceLinesOptions,
   SecondaryAxisOptions,
 } from "./chart-options";
+import { configWithSupportedReferenceLines } from "./chart-options";
 import { CATEGORY_PALETTE } from "./colors/palettes";
 import { sanitizeDataConfigForSave } from "./data/aggregation";
 import type { AlluvialChartOptions } from "./scientific/alluvial/options";
@@ -154,6 +155,7 @@ const zChartForm = zCreateExperimentVisualizationBody.superRefine((chart, ctx) =
 export function validateChartForm(values: ChartFormValues) {
   return zChartForm.safeParse({
     ...values,
+    config: configWithSupportedReferenceLines(values.chartType, values.config),
     dataConfig: sanitizeDataConfigForSave(values.dataConfig),
   });
 }

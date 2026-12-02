@@ -50,6 +50,15 @@ export const zExperimentChartType = z.enum([
   "alluvial",
 ]);
 
+export function supportsSlopedReferenceLines(chartType: ExperimentChartType): boolean {
+  return (
+    chartType === "scatter" ||
+    chartType === "line" ||
+    chartType === "bubble" ||
+    chartType === "area"
+  );
+}
+
 // Roles a data source can play in a chart. The role contract per chart type
 // lives in `@repo/api/domains/experiment/visualizations/experiment-visualization-role-rules`
 // and decides which of these are required, optional, single, or many.
@@ -154,13 +163,17 @@ const zSlopedReferenceLineCoefficients = z.object({
   intercept: z.number().finite(),
 });
 
+export function isSlopedReferenceLine(line: unknown): line is { axis: "sloped" } {
+  return typeof line === "object" && line !== null && "axis" in line && line.axis === "sloped";
+}
+
 // Keep older stored configs readable so the editor can repair incomplete lines.
 const zExperimentChartConfigForWrite = zExperimentChartConfig.superRefine((config, ctx) => {
   const lines = config?.referenceLines;
   if (!Array.isArray(lines)) return;
 
   lines.forEach((line: unknown, index) => {
-    if (!line || typeof line !== "object" || !("axis" in line) || line.axis !== "sloped") return;
+    if (!isSlopedReferenceLine(line)) return;
     const result = zSlopedReferenceLineCoefficients.safeParse(line);
     if (!result.success) {
       for (const issue of result.error.issues) {
@@ -169,6 +182,24 @@ const zExperimentChartConfigForWrite = zExperimentChartConfig.superRefine((confi
     }
   });
 });
+
+function validateReferenceLineChartType(
+  body: { chartType?: ExperimentChartType; config?: ExperimentChartConfig },
+  ctx: z.RefinementCtx,
+): void {
+  if (body.chartType === undefined || supportsSlopedReferenceLines(body.chartType)) return;
+  const lines = body.config?.referenceLines;
+  if (!Array.isArray(lines)) return;
+
+  lines.forEach((line: unknown, index) => {
+    if (!isSlopedReferenceLine(line)) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["config", "referenceLines", index, "axis"],
+      message: "This chart type does not support sloped reference lines.",
+    });
+  });
+}
 
 // Data configuration schema for visualization data sources. tableName allows
 // empty strings to match the draft state of zExperimentDataSourceConfig.
@@ -250,24 +281,28 @@ export const zExperimentVisualization = z.object({
 export const zExperimentVisualizationList = z.array(zExperimentVisualization);
 
 // Create visualization request
-export const zCreateExperimentVisualizationBody = z.object({
-  name: z.string().min(1).max(255),
-  description: z.string().optional(),
-  chartFamily: zExperimentChartFamily,
-  chartType: zExperimentChartType,
-  config: zExperimentChartConfigForWrite,
-  dataConfig: zExperimentChartDataConfig,
-});
+export const zCreateExperimentVisualizationBody = z
+  .object({
+    name: z.string().min(1).max(255),
+    description: z.string().optional(),
+    chartFamily: zExperimentChartFamily,
+    chartType: zExperimentChartType,
+    config: zExperimentChartConfigForWrite,
+    dataConfig: zExperimentChartDataConfig,
+  })
+  .superRefine(validateReferenceLineChartType);
 
 // Update visualization request
-export const zUpdateExperimentVisualizationBody = z.object({
-  name: z.string().min(1).max(255),
-  description: z.string().optional(),
-  chartFamily: zExperimentChartFamily,
-  chartType: zExperimentChartType,
-  config: zExperimentChartConfigForWrite,
-  dataConfig: zExperimentChartDataConfig,
-});
+export const zUpdateExperimentVisualizationBody = z
+  .object({
+    name: z.string().min(1).max(255),
+    description: z.string().optional(),
+    chartFamily: zExperimentChartFamily,
+    chartType: zExperimentChartType,
+    config: zExperimentChartConfigForWrite,
+    dataConfig: zExperimentChartDataConfig,
+  })
+  .superRefine(validateReferenceLineChartType);
 
 // List visualizations query parameters
 export const zListExperimentVisualizationsQuery = z.object({

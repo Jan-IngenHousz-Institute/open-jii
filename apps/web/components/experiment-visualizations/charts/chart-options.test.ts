@@ -1,6 +1,9 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import { zCreateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import {
+  supportsSlopedReferenceLines,
+  zCreateExperimentVisualizationBody,
+} from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import { narrowChartConfig } from "./chart-config";
 import type {
@@ -12,7 +15,6 @@ import type {
   ReferenceLinesOptions,
   SecondaryAxisOptions,
 } from "./chart-options";
-import { supportsSlopedReferenceLines } from "./chart-options";
 
 describe("ColorEncodingOptions", () => {
   it("accepts categorical or continuous colorMode", () => {

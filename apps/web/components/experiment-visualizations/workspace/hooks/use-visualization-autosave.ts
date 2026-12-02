@@ -12,6 +12,7 @@ import { isDataJoinValid } from "@repo/api/transforms/joined-columns";
 import { useReportAutosaveStatus } from "../../../shared/autosave/autosave-status-context";
 import { validateChartForm } from "../../charts/chart-config";
 import type { ChartFormValues } from "../../charts/chart-config";
+import { configWithSupportedReferenceLines } from "../../charts/chart-options";
 import { sanitizeDataConfigForSave } from "../../charts/data/aggregation";
 
 // Module-scoped: inline arrows churn useAutosave's memo every render.
@@ -53,7 +54,7 @@ export function useVisualizationAutosave({
       const body: UpdateExperimentVisualizationBody = {
         ...snapshot,
         dataConfig: sanitizeDataConfigForSave(snapshot.dataConfig),
-        config: { ...snapshot.config },
+        config: { ...configWithSupportedReferenceLines(snapshot.chartType, snapshot.config) },
       };
       await mutateAsync({ id: experimentId, visualizationId, ...body });
     },

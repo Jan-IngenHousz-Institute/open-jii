@@ -5,6 +5,7 @@ import type { UseFormReturn } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { supportsSlopedReferenceLines } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 
@@ -12,7 +13,6 @@ import { effectiveSeriesAxis } from "../../charts/cartesian/series-axis";
 import type { ChartFormValues } from "../../charts/chart-config";
 import { defaultAxisTypeFor } from "../../charts/chart-config";
 import type { ReferenceLine } from "../../charts/chart-options";
-import { supportsSlopedReferenceLines } from "../../charts/chart-options";
 import { forcesLinearAxis } from "../../charts/data/aggregation";
 import { dataSourcesByRole, firstDataSourceByRole } from "../../charts/data/data-sources";
 import { useChartAxisPreview } from "../context/chart-axis-preview-context";

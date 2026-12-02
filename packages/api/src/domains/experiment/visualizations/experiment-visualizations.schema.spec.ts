@@ -115,6 +115,24 @@ describe("zExperimentVisualization + CRUD", () => {
     expect(zExperimentVisualization.parse(viz)).toMatchObject({ id: viz.id, chartType: "line" });
   });
 
+  it("preserves a stored sloped reference line when reading an unsupported chart", () => {
+    const config = { referenceLines: [{ axis: "sloped", slope: 1, intercept: 0 }] };
+    const chart = zExperimentVisualization.parse({
+      id: "11111111-1111-1111-1111-111111111111",
+      name: "Readings",
+      description: null,
+      experimentId: "22222222-2222-2222-2222-222222222222",
+      chartFamily: "scientific",
+      chartType: "correlation-matrix",
+      config,
+      dataConfig,
+      createdBy: "33333333-3333-3333-3333-333333333333",
+      createdAt: "2024-01-01T00:00:00.000Z",
+      updatedAt: "2024-01-01T00:00:00.000Z",
+    });
+    expect(chart.config).toEqual(config);
+  });
+
   it("zCreateExperimentVisualizationBody requires a name", () => {
     expect(
       zCreateExperimentVisualizationBody.safeParse({
@@ -147,6 +165,38 @@ describe("zExperimentVisualization + CRUD", () => {
           ]);
         }
       }
+    },
+  );
+
+  it.each([zCreateExperimentVisualizationBody, zUpdateExperimentVisualizationBody])(
+    "limits sloped reference lines to supported chart types on writes",
+    (schema) => {
+      const body = {
+        name: "Readings",
+        chartFamily: "scientific",
+        chartType: "correlation-matrix",
+        dataConfig,
+      };
+      const axisAlignedLines = [
+        { axis: "x", value: 2 },
+        { axis: "y", value: 5 },
+      ];
+      const referenceLines = [...axisAlignedLines, { axis: "sloped", slope: 1, intercept: 0 }];
+
+      expect(schema.safeParse({ ...body, config: { referenceLines } }).error?.issues).toMatchObject(
+        [{ path: ["config", "referenceLines", 2, "axis"] }],
+      );
+      expect(
+        schema.parse({ ...body, config: { referenceLines: axisAlignedLines } }).config,
+      ).toEqual({ referenceLines: axisAlignedLines });
+      expect(
+        schema.parse({
+          ...body,
+          chartFamily: "basic",
+          chartType: "scatter",
+          config: { referenceLines },
+        }).config,
+      ).toEqual({ referenceLines });
     },
   );
 

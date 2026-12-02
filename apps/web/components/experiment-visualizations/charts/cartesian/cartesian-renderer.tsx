@@ -6,13 +6,13 @@ import { useTableRowCounts } from "@/hooks/experiment/useTableRowCounts/useTable
 import { useCallback, useMemo, useState } from "react";
 
 import type { ExperimentSeriesTraceType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import { supportsSlopedReferenceLines } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
 import { useChartAxisPreviewPublisher } from "../../workspace/context/chart-axis-preview-context";
 import { narrowChartConfig } from "../chart-config";
 import { ChartFrame } from "../chart-frame";
-import { supportsSlopedReferenceLines } from "../chart-options";
 import type { ChartResolution } from "../chart-resolution-notice";
 import { useAxisRanges } from "../hooks/use-axis-ranges";
 import { useChartData } from "../hooks/use-chart-data";

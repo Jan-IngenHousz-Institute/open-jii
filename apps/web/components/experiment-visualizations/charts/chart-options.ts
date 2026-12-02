@@ -1,4 +1,8 @@
 import type { ExperimentChartType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import {
+  isSlopedReferenceLine,
+  supportsSlopedReferenceLines,
+} from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { ReferenceLineSpec } from "@repo/ui/components/charts/types";
 
 export interface ColorEncodingOptions {
@@ -30,13 +34,14 @@ export interface ReferenceLinesOptions {
   referenceLines?: ReferenceLine[];
 }
 
-export function supportsSlopedReferenceLines(chartType: ExperimentChartType): boolean {
-  return (
-    chartType === "scatter" ||
-    chartType === "line" ||
-    chartType === "bubble" ||
-    chartType === "area"
-  );
+export function configWithSupportedReferenceLines<
+  T extends ReferenceLinesOptions | Record<string, unknown> | undefined,
+>(chartType: ExperimentChartType, config: T): T {
+  if (supportsSlopedReferenceLines(chartType) || !Array.isArray(config?.referenceLines))
+    return config;
+  const lines: readonly unknown[] = config.referenceLines;
+  const referenceLines = lines.filter((line) => !isSlopedReferenceLine(line));
+  return referenceLines.length === lines.length ? config : { ...config, referenceLines };
 }
 
 /** Error-bar appearance. Attached to any cartesian series via `DataSourceConfig.errorColumn`. */
