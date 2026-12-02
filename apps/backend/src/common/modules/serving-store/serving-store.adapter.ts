@@ -29,6 +29,10 @@ import type {
   ExperimentDeviceSeriesRow,
   ExperimentDeviceStatsRow,
   ExperimentPublisherRow,
+  GroupExperimentRow,
+  GroupFirmwareRow,
+  GroupLifecycleEventRow,
+  GroupThroughputRow,
 } from "../../../iot/core/ports/device-reads.port";
 import type { ServingStorePort as IotServingStorePort } from "../../../iot/core/ports/serving-store.port";
 import { MetricsTable } from "../../../metrics/core/models/metrics-table.model";
@@ -863,6 +867,143 @@ export class ServingStoreAdapter
           CellValues.text(lastDataAt, "TIMESTAMP"),
         ]),
       ),
+    );
+  }
+
+  /** Each named device's rows per bucket, in every experiment. */
+  async getDevicesThroughput(
+    thingNames: string[],
+    from: string,
+    to: string,
+    bucket: "hour" | "day",
+    limit: number,
+  ): Promise<Result<GroupThroughputRow[]>> {
+    if (thingNames.length === 0) {
+      return success([]);
+    }
+    const result = await this.deviceQuery(
+      [
+        `SELECT ${this.timeBucket(bucket)} AS bucket_start, client_id, count()`,
+        `FROM device_measurements(${this.devicesWindowArguments(thingNames, { from, to })})`,
+        `WHERE ${this.window("timestamp", from, to)}`,
+        "GROUP BY bucket_start, client_id",
+        "ORDER BY bucket_start ASC",
+        `LIMIT ${limit}`,
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([bucketStart, clientId, count]) => ({
+        bucketStart: CellValues.text(bucketStart, "TIMESTAMP"),
+        clientId: CellValues.textOrNull(clientId),
+        count: Number(count),
+      })),
+    );
+  }
+
+  /**
+   * Newest first, `limit` across all the devices after ordering, so a device that reconnects often
+   * may fill the window it dominates.
+   */
+  async getDevicesLifecycleEvents(
+    thingNames: string[],
+    from: string,
+    to: string,
+    limit: number,
+  ): Promise<Result<GroupLifecycleEventRow[]>> {
+    if (thingNames.length === 0) {
+      return success([]);
+    }
+    const result = await this.deviceQuery(
+      [
+        "SELECT client_id, event_type, event_timestamp, disconnect_reason",
+        `FROM device_lifecycle_events(${this.devicesArgument(thingNames)})`,
+        `WHERE ${this.window("event_timestamp", from, to)}`,
+        "ORDER BY event_timestamp DESC",
+        `LIMIT ${limit}`,
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([clientId, eventType, eventTimestamp, disconnectReason]) => ({
+        clientId: CellValues.textOrNull(clientId),
+        eventType: CellValues.textOrNull(eventType),
+        eventTimestamp: CellValues.text(eventTimestamp, "TIMESTAMP"),
+        disconnectReason: CellValues.textOrNull(disconnectReason),
+      })),
+    );
+  }
+
+  /** The named devices' rows per bucket and experiment; the store holds none without one. */
+  async getDevicesDataByExperiment(
+    thingNames: string[],
+    from: string,
+    to: string,
+    bucket: "hour" | "day",
+    limit: number,
+  ): Promise<Result<GroupExperimentRow[]>> {
+    if (thingNames.length === 0) {
+      return success([]);
+    }
+    const result = await this.deviceQuery(
+      [
+        `SELECT ${this.timeBucket(bucket)} AS bucket_start, experiment_id, count()`,
+        `FROM device_measurements(${this.devicesWindowArguments(thingNames, { from, to })})`,
+        `WHERE ${this.window("timestamp", from, to)}`,
+        "GROUP BY bucket_start, experiment_id",
+        "ORDER BY bucket_start ASC",
+        `LIMIT ${limit}`,
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([bucketStart, experimentId, count]) => ({
+        bucketStart: CellValues.text(bucketStart, "TIMESTAMP"),
+        experimentId: CellValues.textOrNull(experimentId),
+        count: Number(count),
+      })),
+    );
+  }
+
+  /** Newest sightings first, so a hit ceiling can only shed stale rows. */
+  async getDevicesFirmware(
+    thingNames: string[],
+    from: string,
+    to: string,
+    limit: number,
+  ): Promise<Result<GroupFirmwareRow[]>> {
+    if (thingNames.length === 0) {
+      return success([]);
+    }
+    const result = await this.deviceQuery(
+      [
+        "SELECT client_id, device_version, max(timestamp) AS last_seen",
+        `FROM device_measurements(${this.devicesWindowArguments(thingNames, { from, to })})`,
+        `WHERE ${this.window("timestamp", from, to)}`,
+        "GROUP BY client_id, device_version",
+        "ORDER BY last_seen DESC",
+        `LIMIT ${limit}`,
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([clientId, version, lastSeen]) => ({
+        clientId: CellValues.textOrNull(clientId),
+        version: CellValues.textOrNull(version),
+        lastSeen: CellValues.text(lastSeen, "TIMESTAMP"),
+      })),
     );
   }
 

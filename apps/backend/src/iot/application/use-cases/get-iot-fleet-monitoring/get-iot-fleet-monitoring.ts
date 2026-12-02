@@ -4,11 +4,11 @@ import type { IotFleetMonitoring, MonitoringBucket } from "@repo/api/domains/iot
 
 import { Result, success } from "../../../../common/utils/fp-utils";
 import { IOT_DATABRICKS_PORT } from "../../../core/ports/databricks.port";
+import type { DatabricksPort } from "../../../core/ports/databricks.port";
 import type {
-  DatabricksPort,
   GroupLifecycleEventRow,
   GroupThroughputRow,
-} from "../../../core/ports/databricks.port";
+} from "../../../core/ports/device-reads.port";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 
 export interface FleetMonitoringWindow {
