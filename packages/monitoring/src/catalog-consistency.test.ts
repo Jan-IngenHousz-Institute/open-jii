@@ -2,15 +2,15 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { parseCatalog, parsePasses } from "./catalog.js";
-import { COST_METRICS, COST_NAMESPACE, parseCostServices } from "./cost.js";
-import { ALLOWED_NAMESPACES } from "./forwarder.js";
-import type { CatalogMetric } from "./types.js";
+import { parseCatalog, parsePasses } from "./catalog.ts";
+import { COST_METRICS, COST_NAMESPACE, parseCostServices } from "./cost.ts";
+import { ALLOWED_NAMESPACES } from "./forwarder.ts";
+import type { CatalogMetric } from "./types.ts";
 
 // These tests read the real catalog, not fixtures. Their job is to make the hand checks
 // that would otherwise happen at review time fail loudly at test time instead.
 
-const repoRoot = resolve(__dirname, "../../..");
+const repoRoot = resolve(import.meta.dirname, "../../..");
 const catalogSource = readFileSync(join(repoRoot, "docs/monitoring/metrics-catalog.yaml"), "utf8");
 const runbookFiles = readdirSync(join(repoRoot, "docs/runbooks")).filter((name) =>
   name.endsWith(".md"),

@@ -210,8 +210,9 @@ jobs:
             ( cd "$dir" && npm run build )
           done
 
-      # A bundle whose handler cannot be required is a MODULE_NOT_FOUND on first
-      # invoke, which for these functions means silence rather than a visible error.
+      # A bundle whose handler cannot be loaded is a module error on first invoke, which
+      # for these functions means silence rather than a visible error. import() loads
+      # CommonJS and ES module handlers alike, as the Lambda runtime does.
       - name: Load each rebuilt handler
         shell: bash
         run: |
@@ -220,7 +221,7 @@ jobs:
           for dir in $BUNDLE_DIRS; do
             loaded=$(mktemp -d)
             unzip -q "$dir/function.zip" -d "$loaded"
-            ( cd "$loaded" && node -e 'if (typeof require("./index.js").handler !== "function") { throw new Error("no handler export"); }' )
+            ( cd "$loaded" && node --input-type=module -e 'const { handler } = await import("./index.js"); if (typeof handler !== "function") { throw new Error("no handler export"); }' )
             echo "$dir loads"
           done
 
@@ -250,7 +251,7 @@ jobs:
             # Globbed from inside $rebuilt, because a bare lib/*.js expands against the
             # working directory, stays literal when it matches nothing, and silently
             # skips every compiled file it was meant to compare.
-            for source in index.js catalog.yaml cost-services.json $(cd "$rebuilt" && ls lib/*.js 2>/dev/null); do
+            for source in index.js package.json catalog.yaml cost-services.json $(cd "$rebuilt" && ls lib/*.js 2>/dev/null); do
               [ -e "$rebuilt/$source" ] || continue
               if ! diff -q "$committed/$source" "$rebuilt/$source" > /dev/null 2>&1; then
                 echo "::error file=$dir/function.zip::committed $source differs from a fresh build"

@@ -1,4 +1,4 @@
-import type { ForwarderDatum, SkippedLine } from "./types.js";
+import type { ForwarderDatum, SkippedLine } from "./types.ts";
 
 /** Namespaces the forwarder role is allowed to publish into. */
 export const ALLOWED_NAMESPACES = new Set(["OpenJII/Data", "OpenJII/Usage"]);
