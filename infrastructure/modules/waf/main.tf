@@ -432,20 +432,54 @@ resource "aws_wafv2_web_acl" "main" {
   }
 
   dynamic "rule" {
-    for_each = var.enable_mcp_rate_limit ? [1] : []
+    for_each = var.enable_mcp_rate_limit ? {
+      McpIpRateLimitRule = {
+        priority           = 9
+        limit              = var.mcp_ip_rate_limit
+        aggregate_key_type = "IP"
+        action             = var.rate_limit_action
+      }
+      McpRateLimitRule = {
+        priority           = 10
+        limit              = var.mcp_rate_limit
+        aggregate_key_type = "CUSTOM_KEYS"
+        action             = "block"
+      }
+    } : {}
     content {
-      name     = "McpRateLimitRule"
-      priority = 9
+      name     = rule.key
+      priority = rule.value.priority
 
       action {
-        block {}
+        dynamic "block" {
+          for_each = rule.value.action == "block" ? [1] : []
+          content {}
+        }
+
+        dynamic "count" {
+          for_each = rule.value.action == "count" ? [1] : []
+          content {}
+        }
       }
 
       statement {
         rate_based_statement {
-          limit                 = var.mcp_rate_limit
+          limit                 = rule.value.limit
           evaluation_window_sec = 60
-          aggregate_key_type    = "IP"
+          aggregate_key_type    = rule.value.aggregate_key_type
+
+          dynamic "custom_key" {
+            for_each = rule.value.aggregate_key_type == "CUSTOM_KEYS" ? [local.mcp_rate_header] : []
+            content {
+              header {
+                name = custom_key.value
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+          }
 
           scope_down_statement {
             and_statement {
@@ -483,7 +517,7 @@ resource "aws_wafv2_web_acl" "main" {
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = "McpRateLimitRuleMetric"
+        metric_name                = "${rule.key}Metric"
         sampled_requests_enabled   = true
       }
     }

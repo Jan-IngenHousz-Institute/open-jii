@@ -9,7 +9,7 @@ variable "environment" {
 }
 
 variable "rate_limit_action" {
-  description = "How the general and read rate rules handle requests over their limits: block them, or count them in logs and metrics and let them through."
+  description = "Action for requests over the general, read, or MCP source IP limit. Options are block and count."
   type        = string
   default     = "block"
 
@@ -40,19 +40,32 @@ variable "read_rate_limit" {
 }
 
 variable "enable_mcp_rate_limit" {
-  description = "Enable the blocking rate limit for POST /mcp."
+  description = "Enable the Authorization and source IP rate rules for POST /mcp."
   type        = bool
   default     = false
 }
 
 variable "mcp_rate_limit" {
-  description = "Rate limit for POST /mcp requests per 60-second window from a single IP."
+  description = "Blocking rate limit for POST /mcp requests per Authorization header value in a 60-second window."
   type        = number
   default     = 60
+  nullable    = false
 
   validation {
     condition     = var.mcp_rate_limit >= 10 && var.mcp_rate_limit <= 2000000000 && floor(var.mcp_rate_limit) == var.mcp_rate_limit
     error_message = "mcp_rate_limit must be an integer between 10 and 2000000000."
+  }
+}
+
+variable "mcp_ip_rate_limit" {
+  description = "Rate limit for POST /mcp requests per source IP in a 60-second window."
+  type        = number
+  default     = 600
+  nullable    = false
+
+  validation {
+    condition     = var.mcp_ip_rate_limit >= 10 && var.mcp_ip_rate_limit <= 2000000000 && floor(var.mcp_ip_rate_limit) == var.mcp_ip_rate_limit
+    error_message = "mcp_ip_rate_limit must be an integer between 10 and 2000000000."
   }
 }
 
