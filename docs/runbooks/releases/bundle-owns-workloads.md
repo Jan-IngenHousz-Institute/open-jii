@@ -9,6 +9,13 @@ The release that moves the three pipelines and seven jobs from OpenTofu into the
 3. On dev, stop merging changes under `apps/data` until the deploy in step 5 of the next section has finished.
 4. On dev, once before the first bind, run `DEV Release Workflow` from this branch with `deploy_infrastructure` unticked and `deploy_app=databricks`. CI validates and plans the bundle as its own principal, and the plan check stops the run at the ten workloads that are not bound yet, so nothing deploys. A failure before that check, such as a lookup the CI principal cannot resolve, is fixed before binding.
 5. `databricks --version` prints 1.23.0, the CLI that CI runs, so the state the binds write is the state CI reads.
+6. Read the rule set of `node-service-principal-<env>`, in the account console under the principal's permissions or with the API. The account id is the `DATABRICKS_ACCOUNT_ID` secret, and `system.access.audit` also carries it.
+
+   ```text
+   databricks api get "/api/2.0/preview/accounts/access-control/rule-sets?name=accounts/<account-id>/servicePrincipals/<node-app-id>/ruleSets/default&etag="
+   ```
+
+   The release replaces it with one grant: the User role for `github-cicd-service-principal-<env>`, which the bundle needs to deploy with the node principal as run-as. OpenTofu's grants can go, because its principal is an account admin and sets no run-as once the jobs leave it. So can a person's User grant, which is only needed to save a pipeline or job that runs as the node principal by hand. Add any other principal that still relies on its grant to `databricks_access_control_rule_set.node_service_principal`, in `infrastructure/foundation/dev` or `infrastructure/env/prod`.
 
 ## Bind and release
 
@@ -44,7 +51,7 @@ Work from the release ref in `apps/data`, signed in to the environment's workspa
    | `serving_store_reload`       | `Serving-Store-Reload-<ENV>`         |
 
 3. Run `databricks bundle plan -t <env>`. Each of the ten keys shows `update` or `skip`, and none shows `create`, `delete` or `recreate`. Each key's `.permissions` shows one `create`, because a bind records the resource and not its permissions, and the permissions it sets are the ones the resource already has. The updates are the ones the move makes: notebook paths and wheels under the new root, the code version, the dropped `pipeline.*` keys and publishing-mode flag, and on dev the metrics pipeline leaving development mode and the macro pipeline dropping the start versions it never read.
-4. Merge the pull request on dev, or start the release on prod. Approve the OpenTofu apply only if its plan forgets the ten modules, replaces the backend's task definition, which loses the two job ids, updates the node principal's rule set, where OpenTofu's principal loses its User role, and destroys nothing else.
+4. Merge the pull request on dev, or start the release on prod. On dev the foundation's apply runs first: approve it only if it sets the node principal's rule set and changes nothing else. Approve the OpenTofu apply only if its plan forgets the ten modules, replaces the backend's task definition, which loses the two job ids, on prod also sets the node principal's rule set, and destroys nothing else.
 5. The Databricks deploy follows the apply. It uploads to the new root and updates the ten resources in place, and Centrum and macro each restart once. If the deploy does not finish green, run the environment's release workflow again at once with `deploy_infrastructure` unticked and `deploy_app=databricks`: between the apply and the deploy nothing manages the pipelines, and a rerun with the infrastructure ticked plans again and, on prod, waits for another approval.
 
 ## Verify
