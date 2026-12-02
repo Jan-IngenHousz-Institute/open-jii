@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { zNotificationCategory } from "@repo/api/domains/notification/notification.schema";
+import {
+  zNotificationCategory,
+  zNotificationType,
+} from "@repo/api/domains/notification/notification.schema";
 import deNotifications from "@repo/i18n/locales/de-DE/notifications.json";
 import enNotifications from "@repo/i18n/locales/en-US/notifications.json";
 import nlNotifications from "@repo/i18n/locales/nl-NL/notifications.json";
@@ -49,6 +52,14 @@ describe("notifications locale coverage", () => {
       expect(Object.keys(bundle.categories).sort()).toEqual(
         [...zNotificationCategory.options].sort(),
       );
+    });
+
+    it.each(zNotificationType.options)("has copy for %s", (type) => {
+      expect(bundle.types).toHaveProperty(type, expect.stringMatching(/\S/));
+    });
+
+    it("has a label for an unnamed app", () => {
+      expect(bundle.unnamedApp).toMatch(/\S/);
     });
 
     it("keeps preferences.* in parity with en-US, with no empty value", () => {

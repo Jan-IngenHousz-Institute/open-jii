@@ -5,6 +5,7 @@
   "settings": "Benachrichtigungseinstellungen",
   "unreadCount": "{{count}} ungelesen",
   "someone": "Jemand",
+  "unnamedApp": "Eine App",
   "empty": {
     "title": "Alles gelesen",
     "filteredTitle": "Nichts hier",
@@ -53,7 +54,7 @@
     },
     "account_security": {
       "label": "Kontosicherheit",
-      "description": "Jemand fügt Ihrem Konto einen API-Schlüssel oder einen Passkey hinzu."
+      "description": "Ein API-Schlüssel oder Passkey wird hinzugefügt, oder eine App wird mit Ihrem Konto verbunden oder davon getrennt."
     }
   },
   "types": {
@@ -94,7 +95,9 @@
     "calibration_run_rejected": "{{actor}} hat die {{definitionName}}-Kalibrierung von {{deviceName}} abgelehnt",
     "api_key_created": "Ihrem Konto wurde ein neuer API-Schlüssel hinzugefügt: {{keyName}}",
     "passkey_added": "Ihrem Konto wurde ein neuer Passkey hinzugefügt: {{passkeyName}}",
-    "passkey_added_unnamed": "Ihrem Konto wurde ein neuer Passkey hinzugefügt"
+    "passkey_added_unnamed": "Ihrem Konto wurde ein neuer Passkey hinzugefügt",
+    "app_connected": "{{appName}} wurde mit Ihrem openJII-Konto verbunden",
+    "app_disconnected": "{{appName}} wurde getrennt und kann nicht mehr in Ihrem Namen handeln"
   },
   "preferences": {
     "title": "E-Mail-Benachrichtigungen",

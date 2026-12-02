@@ -32879,7 +32879,9 @@
                               "data_upload_completed",
                               "data_upload_failed",
                               "api_key_created",
-                              "passkey_added"
+                              "passkey_added",
+                              "app_connected",
+                              "app_disconnected"
                             ],
                             "type": "string"
                           },

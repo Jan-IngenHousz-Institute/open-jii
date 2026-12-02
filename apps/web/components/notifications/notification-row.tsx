@@ -16,6 +16,8 @@ import {
   Gauge,
   Globe,
   KeyRound,
+  Plug,
+  Unplug,
   QrCode,
   Trash2,
   Upload,
@@ -68,6 +70,8 @@ const TYPE_ICON: Record<NotificationType, LucideIcon> = {
   data_upload_failed: Upload,
   api_key_created: KeyRound,
   passkey_added: Fingerprint,
+  app_connected: Plug,
+  app_disconnected: Unplug,
 };
 
 const RESOURCE_SEGMENT: Record<NotificationResourceType, string> = {
@@ -126,6 +130,8 @@ const TYPE_PATH: Record<NotificationType, (resource: NotificationResource) => st
   data_upload_failed: resourceSubpage("data"),
   api_key_created: fixedPage("account/api-keys"),
   passkey_added: fixedPage("account/security"),
+  app_connected: fixedPage("account/security"),
+  app_disconnected: fixedPage("account/security"),
 };
 
 /**
@@ -155,7 +161,7 @@ interface NotificationRowProps {
 }
 
 export function NotificationRow({ notification, onOpen, layout = "feed" }: NotificationRowProps) {
-  const { t } = useTranslation("notifications");
+  const { t } = useTranslation(["notifications", "common"]);
   const locale = useLocale();
 
   const Icon = TYPE_ICON[notification.type];
@@ -165,14 +171,25 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
   // named `count` or `context` interpolates instead of changing how `t` behaves. The
   // options set on purpose are `context`, which picks a type's variant copy, and `count`,
   // set only for an upload that left files out, which picks that copy's plural.
-  const message = t(`types.${notification.type}`, {
+  const isAppNotice =
+    notification.type === "app_connected" || notification.type === "app_disconnected";
+  const summary = t(`types.${notification.type}`, {
     replace: {
       ...notification.params,
+      ...(isAppNotice && { appName: notification.params.appName || t("unnamedApp") }),
       actor: personName({ displayName: notification.actor?.name }, t, { placement: "text" }),
     },
     context: copyContext(notification),
     ...pluralCount(notification),
   });
+  const message =
+    notification.type === "app_connected"
+      ? [
+          summary,
+          ...(notification.params.readAccess ? [t("common:auth.consent.read")] : []),
+          ...(notification.params.writeAccess ? [t("common:auth.consent.write")] : []),
+        ].join(". ")
+      : summary;
 
   const handleOpen = () => onOpen(notification);
   const time = <LocalTime value={notification.createdAt} locale={locale} isRelative />;

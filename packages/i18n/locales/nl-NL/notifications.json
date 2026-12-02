@@ -5,6 +5,7 @@
   "settings": "Meldingsinstellingen",
   "unreadCount": "{{count}} ongelezen",
   "someone": "Iemand",
+  "unnamedApp": "Een app",
   "empty": {
     "title": "Je bent helemaal bij",
     "filteredTitle": "Niets hier",
@@ -53,7 +54,7 @@
     },
     "account_security": {
       "label": "Accountbeveiliging",
-      "description": "Iemand voegt een API-sleutel of een passkey toe aan je account."
+      "description": "Er wordt een API-sleutel of passkey toegevoegd, of een app wordt aan je account gekoppeld of losgekoppeld."
     }
   },
   "types": {
@@ -94,7 +95,9 @@
     "calibration_run_rejected": "{{actor}} heeft de {{definitionName}}-kalibratie van {{deviceName}} afgewezen",
     "api_key_created": "Er is een nieuwe API-sleutel aan je account toegevoegd: {{keyName}}",
     "passkey_added": "Er is een nieuwe passkey aan je account toegevoegd: {{passkeyName}}",
-    "passkey_added_unnamed": "Er is een nieuwe passkey aan je account toegevoegd"
+    "passkey_added_unnamed": "Er is een nieuwe passkey aan je account toegevoegd",
+    "app_connected": "{{appName}} is gekoppeld aan je openJII-account",
+    "app_disconnected": "{{appName}} is losgekoppeld en kan niet meer namens jou handelen"
   },
   "preferences": {
     "title": "E-mailmeldingen",

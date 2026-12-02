@@ -20,6 +20,7 @@ import { GetUserUseCase } from "./application/use-cases/get-user/get-user";
 import { GetUsersMetadataUseCase } from "./application/use-cases/get-users-metadata/get-users-metadata";
 import { GetWhatsNewSeenUseCase } from "./application/use-cases/get-whats-new-seen/get-whats-new-seen";
 import { MarkWhatsNewSeenUseCase } from "./application/use-cases/mark-whats-new-seen/mark-whats-new-seen";
+import { NotifyAppConnectionUseCase } from "./application/use-cases/notify-app-connection/notify-app-connection";
 import { NotifyCredentialAddedUseCase } from "./application/use-cases/notify-credential-added/notify-credential-added";
 import { NotifyPendingOrganizationInvitationsUseCase } from "./application/use-cases/notify-pending-organization-invitations/notify-pending-organization-invitations";
 import { ReactivateProfileUseCase } from "./application/use-cases/reactivate-profile/reactivate-profile";
@@ -30,6 +31,7 @@ import { EMAIL_PORT } from "./core/ports/email.port";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
 import { UserRepository } from "./core/repositories/user.repository";
 import { AccountSecurityAuthHook } from "./presentation/hooks/account-security-auth.hook";
+import { AppConnectionAuthHook } from "./presentation/hooks/app-connection-auth.hook";
 import { SignInMethodsAuthHook } from "./presentation/hooks/sign-in-methods-auth.hook";
 import { UserAuthHook } from "./presentation/hooks/user-auth.hook";
 import { OAuthMetadataController } from "./presentation/oauth-metadata.controller";
@@ -87,6 +89,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     AcceptPendingInvitationsUseCase,
     NotifyPendingOrganizationInvitationsUseCase,
     NotifyCredentialAddedUseCase,
+    NotifyAppConnectionUseCase,
     CreateInvitationUseCase,
     GetInvitationsUseCase,
     RevokeInvitationUseCase,
@@ -94,6 +97,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     // Auth hooks
     UserAuthHook,
     AccountSecurityAuthHook,
+    AppConnectionAuthHook,
     SignInMethodsAuthHook,
   ],
   exports: [
