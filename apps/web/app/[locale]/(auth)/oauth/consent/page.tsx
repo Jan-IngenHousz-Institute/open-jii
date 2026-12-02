@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import z from "zod";
 import { auth } from "~/app/actions/auth";
+import { submitOAuthConsent } from "~/app/actions/oauth-consent";
 import { AuthBackground } from "~/components/auth/auth-background";
 import { OAuthConsentForm } from "~/components/auth/oauth-consent-form";
 import { PublicNavbar } from "~/components/navigation/public-navbar";
@@ -17,6 +18,7 @@ async function consentContent({
 }) {
   const params = await searchParams;
   if (params.expired === "1") return <OAuthConsentForm error="expiredRequest" />;
+  if (params.invalid === "1") return <OAuthConsentForm error="invalidRequest" />;
 
   const request = getOAuthConsentRequest(params);
   if (!request) return <OAuthConsentForm error="invalidRequest" />;
@@ -35,15 +37,22 @@ async function consentContent({
     redirect(`/${locale}/register?${registration}`);
   }
 
+  const userId = session.user.id;
+  const query = request.query;
+  const submitAction = async (accept: boolean) => {
+    "use server";
+    return submitOAuthConsent(userId, query, accept);
+  };
+
   return (
     <OAuthConsentForm
       key={request.query}
       app={{
         name,
         email: session.user.email,
-        query: request.query,
         permissionKeys: request.permissionKeys,
       }}
+      submitAction={submitAction}
     />
   );
 }

@@ -116,6 +116,18 @@ describe("App consent", () => {
     ["missing", () => ({})],
     ["repeated app", () => request({ client_id: ["other-app", "research-app"] })],
     ["repeated permissions", () => request({ scope: ["openjii:read", "openjii:write"] })],
+    ["unlabeled permission", () => request({ scope: "openjii:read openjii:future" })],
+    [
+      "explicit profile claims",
+      () => {
+        const signed = request();
+        return {
+          ...signed,
+          ba_param: [...signed.ba_param, "claims"],
+          claims: '{"userinfo":{"name":null}}',
+        };
+      },
+    ],
   ])("has no approval controls for a %s request", async (_label, params) => {
     const lookup = mountApp();
     await showConsent(params());
@@ -180,7 +192,7 @@ describe("App consent", () => {
 
   it.each([
     [400, "missing, invalid, or expired"],
-    [503, "could not save your response"],
+    [503, "could not confirm your response"],
   ])("ends the request without navigation when submission returns %s", async (status, message) => {
     mountApp();
     const previousUrl = window.location.href;
@@ -191,6 +203,48 @@ describe("App consent", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(window.location.href).toBe(previousUrl);
+  });
+
+  it("asks the researcher to restart if the signed-in account changes", async () => {
+    mountApp();
+    const submit = vi.fn();
+    server.use(
+      http.post(`${provider}/consent`, () => {
+        submit();
+        return HttpResponse.json({
+          redirect: true,
+          url: "https://research-app.example/?code=fixture",
+        });
+      }),
+    );
+    await showConsent();
+    vi.mocked(auth).mockResolvedValue(createSession({ user: { id: "another-researcher" } }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You are now signed in as someone else",
+    );
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Approve", "code=issued", "App approved"],
+    ["Decline", "error=access_denied", "App declined"],
+  ])("shows %s as settled when returning to a native app", async (button, query, title) => {
+    mountApp();
+    server.use(
+      http.post(`${provider}/consent`, () =>
+        HttpResponse.json({ redirect: true, url: `com.example.notebook:/callback?${query}` }),
+      ),
+    );
+    await showConsent();
+    await userEvent.setup().click(screen.getByRole("button", { name: button }));
+
+    expect(await screen.findByRole("heading", { name: title })).toBeVisible();
+    expect(screen.getByText("You can return to the app.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
   });
 
   it("preserves the provider request while a new user completes registration", async () => {

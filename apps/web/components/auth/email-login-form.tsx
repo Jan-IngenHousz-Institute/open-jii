@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { getAuthCallback, getExpiredOAuthReturn } from "~/lib/auth-callback";
-import { isOAuthRedirect } from "~/lib/oauth-redirect";
+import { getOAuthErrorReturn, isOAuthRedirect } from "~/lib/oauth-redirect";
 
 import { cancelPasskeyCeremony } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
@@ -86,7 +86,10 @@ export function EmailLoginForm({
               router.push(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl));
             }
           })
-          .catch(() => undefined);
+          .catch((error: unknown) => {
+            const destination = getOAuthErrorReturn(locale, error);
+            if (destination) router.push(destination);
+          });
       })
       .catch(() => undefined);
     return () => {
@@ -152,6 +155,11 @@ export function EmailLoginForm({
       const result = await verifyEmailMutation.mutateAsync({ email, code: data.code });
 
       if (result.error) {
+        const destination = getOAuthErrorReturn(locale, result.error);
+        if (destination) {
+          router.push(destination);
+          return;
+        }
         otpForm.setError("code", { message: errorMessage });
         return;
       }

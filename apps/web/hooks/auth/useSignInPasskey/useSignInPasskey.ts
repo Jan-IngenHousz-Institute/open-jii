@@ -21,7 +21,7 @@ export function useSignInPasskey() {
         | Awaited<ReturnType<typeof authClient.signIn.passkey>>
         | undefined;
       if (!response) throw new Error("Passkey sign-in returned no response");
-      if (response.error) throw new Error(response.error.message);
+      if (response.error) throw Object.assign(new Error(response.error.message), response.error);
       return response.data;
     },
     onSuccess: async (data) => {

@@ -1045,7 +1045,11 @@
       "invalidRequest": "Diese Anfrage fehlt, ist ungültig oder ist abgelaufen. Starten Sie die Verbindung erneut in der App.",
       "expiredRequest": "Diese Anfrage ist abgelaufen. Starten Sie die Verbindung erneut in der App.",
       "appUnavailable": "openJII konnte die Informationen zu dieser App nicht laden. Starten Sie die Verbindung erneut in der App.",
-      "submitFailed": "openJII konnte Ihre Antwort nicht speichern. Starten Sie die Verbindung erneut in der App."
+      "accountChanged": "Sie sind jetzt mit einem anderen Konto angemeldet oder abgemeldet. Starten Sie die Verbindung erneut in der App.",
+      "submitFailed": "openJII konnte Ihre Antwort nicht bestätigen. Kehren Sie zur App zurück, um die Verbindung zu prüfen.",
+      "approved": "App genehmigt",
+      "declined": "App abgelehnt",
+      "returnToApp": "Sie können zur App zurückkehren."
     }
   },
   "registration": {
