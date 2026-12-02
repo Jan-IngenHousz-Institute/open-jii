@@ -17,9 +17,9 @@ export function useVerifyEmail() {
         email,
         otp: code,
       });
-      if (response.error || didFollowAppRedirect(response.data) || response.data?.user) {
-        return response;
-      }
+      const data: unknown = response.data;
+      if (response.error || didFollowAppRedirect(data)) return response;
+      if (data && typeof data === "object" && "user" in data && data.user) return response;
 
       const session = await authClient.getSession();
       if (!session.data?.user) throw new Error("Email sign-in returned no session");
