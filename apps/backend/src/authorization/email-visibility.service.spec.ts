@@ -47,7 +47,7 @@ describe("EmailVisibilityService", () => {
 
   async function sharedOrganization(callerRole: string, targetRole: "owner" | "admin" | "member") {
     const orgId = await testApp.createOrganization();
-    // Inserted directly: Better Auth may store a comma-joined role the helper won't take.
+    // Insert directly to exercise legacy role values.
     await testApp.database
       .insert(organizationMembers)
       .values({ organizationId: orgId, userId: callerId, role: callerRole });

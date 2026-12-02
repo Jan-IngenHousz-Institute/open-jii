@@ -851,16 +851,12 @@ export class OrganizationRepository {
   }
 }
 
-/**
- * Better Auth stores the role verbatim and may hold a comma-joined multi-role
- * string, so a token match is what decides who may decide a join request. Owners
- * and admins both can — admins run the membership surface.
- */
+/** Lets owners and admins decide join requests, including when a legacy row has multiple roles. */
 function orgRoleDecides(roleRef: typeof organizationMembers.role): SQL {
   return orgRoleIncludes(roleRef, ["owner", "admin"]);
 }
 
-/** Better Auth may persist more than one role as a comma-separated string. */
+/** Matches roles in canonical and comma-separated legacy values. */
 function orgRoleIncludes(
   roleRef: typeof organizationMembers.role,
   acceptedRoles: readonly string[],

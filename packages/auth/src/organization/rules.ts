@@ -34,15 +34,7 @@ export function organizationSlugRejection(slug: string): string | null {
   return null;
 }
 
-/**
- * The organization roles a caller may ask for. Better Auth accepts a comma-joined
- * multi-role string and validates it only after trimming, while gating who may hand
- * out the creator role on the *un-trimmed* string — so `" owner"` or `"member, owner"`
- * passes its check and is then stored verbatim. Everything that reads a role back
- * trims, so such a row would read as a full owner that Better Auth's own permission
- * check and last-owner counters do not recognise. One exact spelling, no whitespace
- * and no lists is what keeps the two readings the same.
- */
+/** Each organization membership write accepts one of these roles after normalization. */
 export const ORG_ROLES = ["owner", "admin", "member"] as const;
 
 export type OrgRoleName = (typeof ORG_ROLES)[number];
