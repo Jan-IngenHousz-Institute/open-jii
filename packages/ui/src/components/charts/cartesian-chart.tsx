@@ -35,7 +35,7 @@ import type { PrepareImageLayout, PreparePngLayout } from "./png-export";
 import {
   resolvedNumericAxes,
   resolvedPrimaryAxisTypes,
-  withFixedReferenceLineAxes,
+  prepareSlopedReferenceLinesForExport,
   withSlopedReferenceLines,
   type SlopedReferenceLine,
 } from "./sloped-reference-lines";
@@ -664,7 +664,8 @@ export function CartesianChart({
     [bounded.layout, slopedLines, numericAxes, panelCells],
   );
   const prepareImageLayout: PrepareImageLayout | undefined = hasSlopedLines
-    ? (current, graph) => withFixedReferenceLineAxes(current, graph, panelCells)
+    ? (current, graph) =>
+        prepareSlopedReferenceLinesForExport(current, graph, slopedLines, panelCells)
     : undefined;
   const plotConfig = useMemo(() => createPlotlyConfig(config, sizing), [config, sizing]);
   const handleRelayout = React.useCallback(

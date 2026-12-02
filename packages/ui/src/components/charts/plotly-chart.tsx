@@ -15,6 +15,8 @@ import type { PlotParams } from "react-plotly.js";
 
 import { cn } from "../../lib/utils";
 import { useDrawTurn } from "./draw-queue";
+import { ChartFigureRegistration } from "./figure-export-context";
+import { renderChartFigure } from "./figure-renderer";
 import { PlotlyErrorBoundary } from "./plotly-error-boundary";
 import { loadPlotlyRuntime, loadedPlotlyRuntime, pendingTraceTypes } from "./plotly-loader";
 import { PlotlyTraceGate } from "./plotly-trace-gate";
@@ -458,6 +460,15 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
 
     const { onInitialized, onPurge, onWebGlContextLost } = plotProps;
     const Plot = loadedPlotlyRuntime()?.Plot ?? LazyPlot;
+    const registerFigure = React.useContext(ChartFigureRegistration);
+    const preparePngLayoutRef = useRef(preparePngLayout);
+    const prepareImageLayoutRef = useRef(prepareImageLayout);
+    useEffect(() => {
+      preparePngLayoutRef.current = preparePngLayout;
+      prepareImageLayoutRef.current = prepareImageLayout;
+    }, [preparePngLayout, prepareImageLayout]);
+
+    const unregisterFigureRef = useRef<(() => void) | undefined>(undefined);
 
     // Charts revealed together draw one per task, so the page keeps responding between them.
     const isDrawable = isClient && !loading && !error && !localError;
@@ -482,15 +493,22 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
           graphDiv.on("plotly_restyle", (event) => onRestyleRef.current?.(event));
           graphDiv.on("plotly_afterplot", () => onLayoutResolvedRef.current?.(graphDiv));
           onLayoutResolvedRef.current?.(graphDiv);
+          unregisterFigureRef.current?.();
+          unregisterFigureRef.current = registerFigure?.({
+            render: (options) =>
+              renderChartFigure(graphDiv, options, prepareImageLayoutRef.current),
+          });
         }
         onDrawn();
         onInitialized?.(figure, graphDiv);
       },
-      [onInitialized, onDrawn],
+      [onInitialized, onDrawn, registerFigure],
     );
     const handlePurge = React.useCallback<NonNullable<PlotParams["onPurge"]>>(
       (figure, graphDiv) => {
         graphDivRef.current = null;
+        unregisterFigureRef.current?.();
+        unregisterFigureRef.current = undefined;
         onPurge?.(figure, graphDiv);
       },
       [onPurge],
@@ -655,13 +673,6 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
 
       return validatedLayout;
     }, [layout]);
-
-    const preparePngLayoutRef = useRef(preparePngLayout);
-    const prepareImageLayoutRef = useRef(prepareImageLayout);
-    useEffect(() => {
-      preparePngLayoutRef.current = preparePngLayout;
-      prepareImageLayoutRef.current = prepareImageLayout;
-    }, [preparePngLayout, prepareImageLayout]);
 
     // Plotly compares modebar handlers as part of the figure configuration.
     const preparesImageLayout = prepareImageLayout !== undefined;

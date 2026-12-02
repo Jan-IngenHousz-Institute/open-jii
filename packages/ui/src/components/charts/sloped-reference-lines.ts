@@ -149,22 +149,36 @@ export function withSlopedReferenceLines(
   };
 }
 
-export function withFixedReferenceLineAxes(
+export function prepareSlopedReferenceLinesForExport(
   layout: Partial<Layout>,
   graph: PlotlyHTMLElement,
+  lines: readonly SlopedReferenceLine[],
   panels: readonly Panel[] = SINGLE_PANEL,
 ): Partial<Layout> {
-  // The domain paths were measured at the displayed ranges. A different export
-  // size can change Plotly's autorange padding, so retain those ranges in the snapshot.
-  if (!graph.layout.shapes?.some((shape) => shape.name === SLOPED_LINE_NAME)) return layout;
+  const isSlopedOverlay = (item: object) => "name" in item && item.name === SLOPED_LINE_NAME;
+  const shapes = layout.shapes?.filter((shape) => !isSlopedOverlay(shape));
+  const annotations = layout.annotations?.filter((annotation) => !isSlopedOverlay(annotation));
+  const base =
+    shapes?.length === layout.shapes?.length && annotations?.length === layout.annotations?.length
+      ? layout
+      : { ...layout, shapes, annotations };
+
+  // Plotly can finish a zoom before React redraws the overlay. Project against
+  // the ranges we will put in the snapshot, which also survive export reflow.
   const axes = resolvedNumericAxes(graph);
-  const result = { ...layout };
+  const result = withSlopedReferenceLines(base, lines, axes, panels);
+  if (result === base) return base;
   const layoutAxes: AxisLayout = result;
   for (const { xaxisId, yaxisId } of panels) {
     for (const key of [axisKey(xaxisId), axisKey(yaxisId)]) {
       const axis = axes[key];
       if (axis) {
-        layoutAxes[key] = { ...layoutAxes[key], autorange: false, range: axis.range };
+        layoutAxes[key] = {
+          ...layoutAxes[key],
+          type: axis.type,
+          autorange: false,
+          range: axis.range,
+        };
       }
     }
   }

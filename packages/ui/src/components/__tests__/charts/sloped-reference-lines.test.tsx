@@ -3,6 +3,8 @@ import type { Layout, PlotlyHTMLElement } from "plotly.js";
 import { describe, expect, it, vi } from "vitest";
 
 import { CartesianChart, type CartesianSeries } from "../../charts/cartesian-chart";
+import type { ChartFigureSource } from "../../charts/figure-export";
+import { ChartFigureRegistration } from "../../charts/figure-export-context";
 import {
   resolvedNumericAxes,
   withSlopedReferenceLines,
@@ -151,6 +153,34 @@ function translationOf(element: Element | null): [number, number] {
   return [x, y];
 }
 
+async function readSvg(blob: Blob): Promise<Document> {
+  const text = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsText(blob);
+  });
+  const svg = new DOMParser().parseFromString(text, "image/svg+xml");
+  return svg;
+}
+
+function expectEquationMarkers(svg: Document) {
+  const points = Array.from(svg.querySelectorAll(".scatterlayer .point")).slice(0, 2);
+  const path = svg.querySelector(".shapelayer path");
+  const [start, end] = pointsFromPath(path?.getAttribute("d") ?? undefined);
+  if (!start || !end) throw new Error("The SVG has no visible reference line.");
+  const [left, top] = translationOf(path);
+  const dx = end[0] - start[0];
+  const dy = end[1] - start[1];
+  expect(points).toHaveLength(2);
+  for (const point of points) {
+    const [x, y] = translationOf(point);
+    const distance =
+      Math.abs(dx * (y - top - start[1]) - dy * (x - left - start[0])) / Math.hypot(dx, dy);
+    expect(distance).toBeLessThan(0.1);
+  }
+}
+
 describe("sloped reference lines in Plotly", () => {
   const series: CartesianSeries[] = [{ traceType: "scatter", x: [1, 2, 3], y: [3, 5, 6] }];
   const config: PlotlyChartConfig = { width: 600, height: 400 };
@@ -296,28 +326,9 @@ describe("sloped reference lines in Plotly", () => {
         if (!saved) throw new Error("The SVG has not been downloaded.");
         return saved;
       });
-      const text = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = reject;
-        reader.readAsText(blob);
-      });
-      const svg = new DOMParser().parseFromString(text, "image/svg+xml");
+      const svg = await readSvg(blob);
       expect(svg.documentElement.getAttribute("width")).toBe("1200");
-      const points = Array.from(svg.querySelectorAll(".scatterlayer .point")).slice(0, 2);
-      const path = svg.querySelector(".shapelayer path");
-      const [start, end] = pointsFromPath(path?.getAttribute("d") ?? undefined);
-      if (!start || !end) throw new Error("The SVG has no visible reference line.");
-      const [left, top] = translationOf(path);
-      const dx = end[0] - start[0];
-      const dy = end[1] - start[1];
-      expect(points).toHaveLength(2);
-      for (const point of points) {
-        const [x, y] = translationOf(point);
-        const distance =
-          Math.abs(dx * (y - top - start[1]) - dy * (x - left - start[0])) / Math.hypot(dx, dy);
-        expect(distance).toBeLessThan(0.1);
-      }
+      expectEquationMarkers(svg);
     } finally {
       click.mockRestore();
       if (objectUrl) Object.defineProperty(URL, "createObjectURL", objectUrl);
@@ -325,5 +336,57 @@ describe("sloped reference lines in Plotly", () => {
       if (revokeUrl) Object.defineProperty(URL, "revokeObjectURL", revokeUrl);
       else Reflect.deleteProperty(URL, "revokeObjectURL");
     }
+  });
+
+  it("reprojects a sloped line onto the zoomed ranges in a registered figure export", async () => {
+    const register = vi.fn((_source: ChartFigureSource) => () => undefined);
+    const data: CartesianSeries[] = [
+      { traceType: "scatter", x: [1, 2, 3], y: [1, 2, 6], marker: { size: 26 } },
+    ];
+    const { container } = render(
+      <ChartFigureRegistration.Provider value={register}>
+        <CartesianChart
+          data={data}
+          config={{
+            ...config,
+            referenceLines: [{ axis: "sloped", slope: 1, intercept: 0, label: "1:1" }],
+          }}
+        />
+      </ChartFigureRegistration.Provider>,
+    );
+    const graph = await waitFor(() => {
+      const current = container.querySelector<PlotlyHTMLElement>(".js-plotly-plot");
+      if (!current?.querySelector(".shapelayer path"))
+        throw new Error("The reference line has not rendered.");
+      return current;
+    });
+    const initialShapes = graph.layout.shapes;
+    const initialAnnotations = graph.layout.annotations;
+    const { Plotly } = await import("../../charts/plotly-runtime");
+    const zoom: Partial<Layout> & {
+      "xaxis.range": [number, number];
+      "yaxis.range": [number, number];
+    } = {
+      "xaxis.range": [0, 4],
+      "yaxis.range": [0, 9],
+    };
+    await act(async () => {
+      await Plotly.relayout(graph, zoom);
+    });
+    expect(resolvedNumericAxes(graph).yaxis?.range).toEqual([0, 9]);
+
+    // Simulate exporting between Plotly applying the zoom and React redrawing the overlay.
+    graph.layout.shapes = initialShapes;
+    graph.layout.annotations = initialAnnotations;
+    const source = register.mock.calls.at(-1)?.[0];
+    if (!source) throw new Error("The chart figure was not registered.");
+    const svg = await readSvg(await source.render({ format: "svg" }));
+
+    expectEquationMarkers(svg);
+    expect(svg.querySelectorAll(".shapelayer path")).toHaveLength(1);
+    expect(
+      Array.from(svg.querySelectorAll(".annotation-text"), (label) => label.textContent),
+    ).toEqual(["1:1"]);
+    expect(graph.layout.shapes).toBe(initialShapes);
   });
 });
