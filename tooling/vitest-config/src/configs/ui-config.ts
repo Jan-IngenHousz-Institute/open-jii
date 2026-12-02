@@ -1,13 +1,10 @@
 import react from "@vitejs/plugin-react";
-import { dirname, resolve } from "path";
-import { fileURLToPath } from "url";
+import { resolve } from "path";
 import { defineProject, mergeConfig } from "vitest/config";
 
-import { baseConfig } from "./base-config.js";
+import { baseConfig } from "./base-config.ts";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const setupFilePath = resolve(__dirname, "../setup.js");
+const setupFilePath = resolve(import.meta.dirname, "../setup.js");
 
 export const uiConfig = mergeConfig(
   baseConfig,

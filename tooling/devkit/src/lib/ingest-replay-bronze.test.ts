@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bronzeProgressQuery, contentQuery, recordIdQuery } from "./ingest-replay-bronze.js";
+import { bronzeProgressQuery, contentQuery, recordIdQuery } from "./ingest-replay-bronze.ts";
 
 const experiment = "11111111-1111-4111-8111-111111111111";
 

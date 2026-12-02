@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { resolveInlineCommand, validateInlineCommand } from "./command-payload";
+import { resolveInlineCommand, validateInlineCommand } from "./command-payload.ts";
 
 describe("resolveInlineCommand", () => {
   it("returns a raw string unchanged", () => {

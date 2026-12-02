@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { LinearClient } from "../lib/linear.js";
-import { parseResources } from "../lib/resources.js";
-import { parseArgs, writeResources } from "./linear-resources.js";
+import type { LinearClient } from "../lib/linear.ts";
+import { parseResources } from "../lib/resources.ts";
+import { parseArgs, writeResources } from "./linear-resources.ts";
 
 interface Call {
   document: string;

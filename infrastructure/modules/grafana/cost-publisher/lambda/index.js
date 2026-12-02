@@ -1,19 +1,17 @@
-"use strict";
-
 // Handler only: AWS I/O. Which windows to ask Cost Explorer for, and how its answers become
 // datapoints, live in @repo/monitoring, whose compiled output is copied to ./lib at build time.
-const {
+import { CloudWatchClient, PutMetricDataCommand } from "@aws-sdk/client-cloudwatch";
+import {
   CostExplorerClient,
   GetCostAndUsageCommand,
   GetCostForecastCommand,
-} = require("@aws-sdk/client-cost-explorer");
-const { CloudWatchClient, PutMetricDataCommand } = require("@aws-sdk/client-cloudwatch");
+} from "@aws-sdk/client-cost-explorer";
 
+import services from "./cost-services.json" with { type: "json" };
 // Imported directly rather than through a barrel, which would pull in the catalog module and
 // its js-yaml dependency, which this function does not ship
-const { costDatums, costRequests } = require("./lib/cost.js");
-const { batchByNamespace } = require("./lib/forwarder.js");
-const services = require("./cost-services.json");
+import { costDatums, costRequests } from "./lib/cost.js";
+import { batchByNamespace } from "./lib/forwarder.js";
 
 // Cost Explorer answers from us-east-1 only, whichever region calls it.
 const costExplorer = new CostExplorerClient({ region: "us-east-1" });
@@ -53,7 +51,7 @@ async function monthForecast(request) {
   }
 }
 
-exports.handler = async () => {
+export const handler = async () => {
   // A defaulted environment would label every datapoint with the wrong one.
   const environment = process.env.ENVIRONMENT;
   if (!environment) {

@@ -1,9 +1,9 @@
 import { render } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../components/email-layout";
-import { Email } from "../emails/email";
-import { ResourceDeletedNotification } from "../emails/fallbacks/resource-deleted-notification";
-import { getCmsEmail } from "../lib/contentful";
+import type { EmailUnsubscribe } from "../components/email-layout.tsx";
+import { Email } from "../emails/email.tsx";
+import { ResourceDeletedNotification } from "../emails/fallbacks/resource-deleted-notification.tsx";
+import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderResourceDeletedNotificationParams {
   host: string;

@@ -1,13 +1,11 @@
-"use strict";
-
 // Handler only: the secret read, the webhook request and the webhook address cache. Reading an
 // event, turning it into a Slack message, checking the address and remembering posted ids live in
 // @repo/monitoring, copied to ./lib at build time.
-const { GetSecretValueCommand, SecretsManagerClient } = require("@aws-sdk/client-secrets-manager");
+import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
 
-const { statusEventSchema } = require("./lib/status-events.js");
-const { slackMessage } = require("./lib/status-slack.js");
-const { PostedIds, webhookUrlOf } = require("./lib/status-slack-delivery.js");
+import { statusEventSchema } from "./lib/status-events.js";
+import { PostedIds, webhookUrlOf } from "./lib/status-slack-delivery.js";
+import { slackMessage } from "./lib/status-slack.js";
 
 const WEBHOOK_TIMEOUT_MS = 10_000;
 // Without throwOnRequestTimeout the SDK only logs a request that outlives its timeout.
@@ -91,7 +89,7 @@ async function post(secretArn, record) {
   console.log(JSON.stringify({ posted: event.type, id: event.id }));
 }
 
-exports.handler = async (snsEvent) => {
+export const handler = async (snsEvent) => {
   const secretArn = required("STATUS_SLACK_SECRET_ARN");
 
   // SNS hands a function one message per invocation; the loop keeps a batch in order if that changes.

@@ -8,8 +8,8 @@ import {
   checkClickHouseMigrations,
   migrateClickHouse,
   waitForClickHouse,
-} from "../src/clickhouse/migrate";
-import type { ClickHouseConfig } from "../src/clickhouse/migrate";
+} from "../src/clickhouse/migrate.ts";
+import type { ClickHouseConfig } from "../src/clickhouse/migrate.ts";
 
 function testSetting(name: string): string {
   const value = process.env[name];
@@ -35,7 +35,9 @@ const READER = z
     rowFilter: z.string().nullable(),
     settings: z.array(z.string()),
   })
-  .parse(JSON.parse(readFileSync(resolve(__dirname, "../test-store/reader.json"), "utf-8")));
+  .parse(
+    JSON.parse(readFileSync(resolve(import.meta.dirname, "../test-store/reader.json"), "utf-8")),
+  );
 
 async function run(admin: ClickHouseClient, statements: string[]): Promise<void> {
   for (const query of statements) {

@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { zExperimentCallerRole, zExperimentStatus } from "../experiment/experiment.schema";
-import { zMacroLanguage } from "../macro/macro.schema";
-import { zSensorFamily } from "../protocol/protocol.schema";
+import { zExperimentCallerRole, zExperimentStatus } from "../experiment/experiment.schema.ts";
+import { zMacroLanguage } from "../macro/macro.schema.ts";
+import { zSensorFamily } from "../protocol/protocol.schema.ts";
 
 /** The types whose overview page records a visit. */
 export const zVisitedResourceType = z.enum(["experiment", "protocol", "macro", "workbook"]);

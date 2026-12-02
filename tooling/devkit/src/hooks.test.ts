@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { repositoryRoot } from "./lib/config.js";
+import { repositoryRoot } from "./lib/config.ts";
 
 const hook = join(repositoryRoot(), ".claude", "hooks", "docs-reminder.sh");
 const hasJq = spawnSync("jq", ["--version"]).status === 0;

@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { zMacroLanguage } from "../macro/macro.schema";
-import { zProtocolFamily } from "../protocol/protocol.schema";
-import { zWorkbookCellArray } from "./workbook-cells.schema";
+import { zMacroLanguage } from "../macro/macro.schema.ts";
+import { zProtocolFamily } from "../protocol/protocol.schema.ts";
+import { zWorkbookCellArray } from "./workbook-cells.schema.ts";
 
 // `family` and macro `language` are captured at publish so the pinned snapshot
 // runs without the live row; the cell payload's language can go stale when the

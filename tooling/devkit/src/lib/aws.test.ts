@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createArchiveReader, createStreamWriter, streamWriterConfig } from "./aws.js";
+import { createArchiveReader, createStreamWriter, streamWriterConfig } from "./aws.ts";
 
 const s3 = mockClient(S3Client);
 const kinesis = mockClient(KinesisClient);

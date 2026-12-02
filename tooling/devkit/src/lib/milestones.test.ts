@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { checkMilestones, parseMilestones, planMilestones } from "./milestones.js";
-import type { DesiredMilestone } from "./milestones.js";
-import type { ProjectMilestone } from "./projects.js";
+import { checkMilestones, parseMilestones, planMilestones } from "./milestones.ts";
+import type { DesiredMilestone } from "./milestones.ts";
+import type { ProjectMilestone } from "./projects.ts";
 
 const file = `---
 project: "Notifications"

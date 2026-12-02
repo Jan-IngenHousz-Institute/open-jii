@@ -10,8 +10,8 @@ import {
 } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
-import { ac, roles } from "../access";
-import type { auth } from "../server";
+import { ac, roles } from "../access.ts";
+import type { auth } from "../server.ts";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020";
 

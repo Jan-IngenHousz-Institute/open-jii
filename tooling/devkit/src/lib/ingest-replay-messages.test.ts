@@ -5,7 +5,7 @@ import {
   messageOf,
   sampleDigest,
   utcMillis,
-} from "./ingest-replay-messages.js";
+} from "./ingest-replay-messages.ts";
 
 const experiment = "11111111-1111-4111-8111-111111111111";
 const topic = `experiment/data_ingest/v1/${experiment}/multispeq/v1.0/protocol`;

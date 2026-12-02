@@ -3,8 +3,8 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { genericOAuth } from "better-auth/plugins";
 import { describe, expect, it } from "vitest";
 
-import { legacyOAuth2SignIn } from "./legacy-oauth2-sign-in";
-import { orcidProvider } from "./orcid";
+import { legacyOAuth2SignIn } from "./legacy-oauth2-sign-in.ts";
+import { orcidProvider } from "./orcid.ts";
 
 const BASE_URL = "http://localhost:3020";
 const BASE_PATH = "/api/v1/auth";

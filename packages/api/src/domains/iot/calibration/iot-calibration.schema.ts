@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-import { zResourceCapabilities } from "../../authorization/capabilities.schema";
-import { zSensorFamily } from "../../protocol/protocol.schema";
-import { zVisibility } from "../../visibility/visibility.schema";
-import { zIotDevicePathParam } from "../iot.schema";
-import { MAX_PROCEDURE_STEPS, zCaptureProcedure } from "./iot-calibration-procedure.schema";
+import { zResourceCapabilities } from "../../authorization/capabilities.schema.ts";
+import { zSensorFamily } from "../../protocol/protocol.schema.ts";
+import { zVisibility } from "../../visibility/visibility.schema.ts";
+import { zIotDevicePathParam } from "../iot.schema.ts";
+import { MAX_PROCEDURE_STEPS, zCaptureProcedure } from "./iot-calibration-procedure.schema.ts";
 
 // Phones self-register and have no calibration surface.
 export const zCalibrationFamily = zSensorFamily.exclude(["mobile"]);

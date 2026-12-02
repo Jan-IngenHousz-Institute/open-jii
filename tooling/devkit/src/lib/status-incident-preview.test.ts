@@ -9,7 +9,7 @@ import {
   publisherView,
   renderPreview,
   slackPosts,
-} from "./status-incident-preview.js";
+} from "./status-incident-preview.ts";
 
 const NOW = new Date("2026-11-04T10:00:00.000Z");
 
