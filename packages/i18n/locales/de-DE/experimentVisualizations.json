@@ -530,6 +530,8 @@
       "lineDash": "Line style",
       "markerSize": "Marker size",
       "markerShape": "Marker shape",
+      "markerShapePerGroup": "Markerform pro Gruppe",
+      "markerShapePerGroupNeedsCategorical": "Wähle eine Spalte zum Gruppieren und stelle den Modus auf kategorial.",
       "markerOpacity": "Marker opacity",
       "markerColor": "Marker color",
       "referenceLineAdd": "Add reference line",
