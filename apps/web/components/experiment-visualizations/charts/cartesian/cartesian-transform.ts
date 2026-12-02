@@ -18,7 +18,7 @@ import { aggregateAliasForSource } from "../data/aggregation";
 import { coerceCell, toBucketKey } from "../data/cell-coercion";
 import type { IndexedDataSource } from "../data/data-sources";
 import { dataSourcesByRole } from "../data/data-sources";
-import { MARKER_SYMBOLS } from "./marker-symbols";
+import { GROUP_MARKER_SYMBOLS } from "./marker-symbols";
 import { canUseHorizontalBars, effectiveSeriesAxis, effectiveSeriesTraceType } from "./series-axis";
 
 export interface CartesianTransformOptions {
@@ -322,7 +322,7 @@ export function transformCartesianData(
             baseName,
           ),
           markerSymbol: options.markerShapePerGroup
-            ? MARKER_SYMBOLS[catIndex % MARKER_SYMBOLS.length].value
+            ? GROUP_MARKER_SYMBOLS[catIndex % GROUP_MARKER_SYMBOLS.length].value
             : undefined,
           sizeContext: sizeContextForGroup,
           // Group per (series x category) so each combo gets its own legend

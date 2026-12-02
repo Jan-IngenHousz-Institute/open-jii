@@ -1,4 +1,4 @@
-// Plotly's scatter and scattergl both use these symbols from the same registry.
+// Plotly's symbol_defs.js flags stroke-only symbols with noFill.
 export const MARKER_SYMBOLS = [
   { value: "circle", label: "circle" },
   { value: "square", label: "square" },
@@ -9,5 +9,7 @@ export const MARKER_SYMBOLS = [
   { value: "hexagon", label: "hexagon" },
   { value: "cross", label: "cross" },
   { value: "x", label: "x" },
-  { value: "asterisk", label: "asterisk" },
+  { value: "asterisk", label: "asterisk", noFill: true },
 ];
+
+export const GROUP_MARKER_SYMBOLS = MARKER_SYMBOLS.filter((symbol) => !symbol.noFill);

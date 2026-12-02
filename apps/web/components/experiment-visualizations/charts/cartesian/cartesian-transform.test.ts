@@ -325,7 +325,7 @@ describe("transformCartesianData", () => {
     },
   );
 
-  it("repeats the marker shape sequence after ten groups", () => {
+  it("repeats the filled marker shape sequence after nine groups", () => {
     const rows = Array.from({ length: 11 }, (_, i) => ({
       v: i,
       g: String(i).padStart(2, "0"),
@@ -346,8 +346,8 @@ describe("transformCartesianData", () => {
       "hexagon",
       "cross",
       "x",
-      "asterisk",
       "circle",
+      "square",
     ]);
   });
 
