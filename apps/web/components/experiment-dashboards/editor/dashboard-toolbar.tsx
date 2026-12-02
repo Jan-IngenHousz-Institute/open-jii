@@ -28,6 +28,7 @@ import { Separator } from "@repo/ui/components/separator";
 import { TooltipProvider } from "@repo/ui/components/tooltip";
 import { cn } from "@repo/ui/lib/utils";
 
+import { ChartAxisPreviewScope } from "../../experiment-visualizations/workspace/context/chart-axis-preview-context";
 import type { DashboardFormValues } from "../dashboard-form-shell";
 import { widgetMetaFor } from "../widgets/widget-meta";
 import { compactWidgets } from "./canvas/dashboard-grid-helpers";
@@ -243,11 +244,13 @@ function ActiveStrip({
       );
     }
     return (
-      <VisualizationStripsHost
-        visualizationId={widget.config.visualizationId}
-        experimentId={experimentId}
-        section={section}
-      />
+      <ChartAxisPreviewScope id={widget.id}>
+        <VisualizationStripsHost
+          visualizationId={widget.config.visualizationId}
+          experimentId={experimentId}
+          section={section}
+        />
+      </ChartAxisPreviewScope>
     );
   }
   if (widget.type === "table") {
