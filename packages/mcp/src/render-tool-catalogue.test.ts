@@ -4,20 +4,29 @@ import { renderToolCatalogue } from "./render-tool-catalogue.ts";
 import { TOOL_NAMES, TOOL_REGISTRY } from "./tool-registry.ts";
 import type { ToolEntry } from "./tool-registry.ts";
 
-it("renders each catalogue section and prints the registered tool under Account", () => {
+it("renders the catalogue copy, registered tool, and empty sections", () => {
   const [name] = TOOL_NAMES;
   const entry = TOOL_REGISTRY[name];
   const markdown = renderToolCatalogue(Object.values(TOOL_REGISTRY));
 
-  expect(markdown.match(/^## .+$/gm)).toEqual([
-    "## Account",
-    "## Finding work",
-    "## Reading work",
-    "## Reading data",
-    "## Not in the first release",
-  ]);
-  expect(markdown).toContain(
-    `## Account\n\n- \`${entry.name}\` ${entry.description} Built by ${entry.ticket}.\n\n## Finding work`,
+  expect(markdown).toBe(
+    [
+      "One line for every tool the platform serves to external agents and to the assistant panel. " +
+        "This page is rendered from the tool registry in `packages/mcp`. A tool is added there by " +
+        "the ticket that builds it, with the name and the description a model reads.",
+      "## Account",
+      `- \`${entry.name}\`: ${entry.description} Built by ${entry.ticket}.`,
+      "## Finding work",
+      "No tool yet.",
+      "## Reading work",
+      "No tool yet.",
+      "## Reading data",
+      "No tool yet.",
+      "## Not in the first release",
+      "No tool changes anything. The permission for changes exists and is asked for only when a " +
+        "tool that needs it is called, so the first such tool brings its own confirm step and its own ticket.",
+      "",
+    ].join("\n\n"),
   );
 });
 
