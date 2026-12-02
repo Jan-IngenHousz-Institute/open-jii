@@ -10,4 +10,4 @@ export {
   type PostHogService,
 } from "./posthog-config.ts";
 export { logger, pinoConfig } from "./logger.ts";
-export { redactRequestUrl, signedRequestQueryKeys } from "./redact-url.ts";
+export { redactRequestUrl } from "./redact-url.ts";
