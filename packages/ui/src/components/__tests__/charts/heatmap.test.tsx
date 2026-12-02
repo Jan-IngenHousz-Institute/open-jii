@@ -2,11 +2,11 @@ import { render } from "@testing-library/react";
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { Heatmap, CorrelationMatrix } from "../../charts/heatmap.tsx";
-import type { HeatmapSeriesData } from "../../charts/heatmap.tsx";
+import { Heatmap, CorrelationMatrix } from "../../charts/heatmap";
+import type { HeatmapSeriesData } from "../../charts/heatmap";
 
 // Mock common utilities
-vi.mock("../../charts/plotly-chart.tsx", () => ({
+vi.mock("../../charts/plotly-chart", () => ({
   PlotlyChart: ({ data, layout, config, loading, error }: any) => (
     <div data-testid="plotly-chart">
       <div data-testid="chart-data">{JSON.stringify(data)}</div>
@@ -18,8 +18,8 @@ vi.mock("../../charts/plotly-chart.tsx", () => ({
   ),
 }));
 
-vi.mock("../../charts/utils.ts", async (importOriginal) => ({
-  detectAxisType: (await importOriginal<typeof import("../../charts/utils.ts")>()).detectAxisType,
+vi.mock("../../charts/utils", async (importOriginal) => ({
+  detectAxisType: (await importOriginal<typeof import("../../charts/utils")>()).detectAxisType,
   chartGridColor: vi.fn(() => "#E6E6E6"),
   readThemeColor: vi.fn(() => undefined),
   createBaseLayout: vi.fn((config: any) => ({
