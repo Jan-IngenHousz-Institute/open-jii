@@ -3326,9 +3326,10 @@ module "backend_waf" {
     limit      = 2500
     path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
-  enable_mcp_rate_limit = true
-  mcp_rate_limit        = 60
-  enable_bot_control    = true
+  enable_mcp_rate_limit     = true
+  mcp_rate_limit            = 60
+  protected_request_headers = ["authorization"]
+  enable_bot_control        = true
 
   large_body_bypass_routes = [
     {

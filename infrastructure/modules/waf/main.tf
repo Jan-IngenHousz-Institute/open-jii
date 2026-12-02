@@ -15,6 +15,7 @@ locals {
   # A read too long for a URL goes by POST. The provider nests a rate rule's scope-down too shallowly
   # to pair each method with its own paths, so read_rate_limit.path_regex must name no write route.
   read_methods_regex = "^(?:GET|POST)$"
+  mcp_rate_header    = "authorization"
 }
 
 # Web Application Firewall (WAF) v2 for comprehensive application-layer protection
@@ -30,6 +31,29 @@ resource "aws_wafv2_web_acl" "main" {
   # Consider changing to "block" for high-security environments with comprehensive rules
   default_action {
     allow {}
+  }
+
+  dynamic "data_protection_config" {
+    for_each = length(var.protected_request_headers) > 0 ? [var.protected_request_headers] : []
+    content {
+      data_protection {
+        action                     = "SUBSTITUTION"
+        exclude_rate_based_details = false
+        exclude_rule_match_details = false
+
+        field {
+          field_type = "SINGLE_HEADER"
+          field_keys = sort(distinct(data_protection_config.value))
+        }
+      }
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = !var.enable_mcp_rate_limit || contains(var.protected_request_headers, local.mcp_rate_header)
+      error_message = "The MCP rate limit requires data protection for the authorization header."
+    }
   }
 
   # Rule to block requests for sensitive paths like .git
@@ -460,7 +484,7 @@ resource "aws_wafv2_web_acl" "main" {
       visibility_config {
         cloudwatch_metrics_enabled = true
         metric_name                = "McpRateLimitRuleMetric"
-        sampled_requests_enabled   = false
+        sampled_requests_enabled   = true
       }
     }
   }
