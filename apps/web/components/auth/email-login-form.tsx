@@ -166,7 +166,7 @@ export function EmailLoginForm({
 
       if (didFollowAppRedirect(result.data)) return;
 
-      const isRegistered = result.data?.user?.registered;
+      const isRegistered = result.data.user.registered;
       const destination =
         getExpiredOAuthReturn(locale) ?? (callbackUrl ? getAuthCallback(callbackUrl) : undefined);
 
