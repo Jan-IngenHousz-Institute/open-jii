@@ -16,7 +16,7 @@ export function hasOAuthRequestInUrl(url: URL): boolean {
   if (searchParams.has("sig") && searchParams.has("ba_param")) return true;
 
   return searchParams.getAll("callbackUrl").some((callback) => {
-    if (!callback || !URL.canParse(callback, url)) return false;
-    return hasOAuthRequestInUrl(new URL(callback, url));
+    if (!callback || !URL.canParse(callback, url.origin)) return false;
+    return hasOAuthRequestInUrl(new URL(callback, url.origin));
   });
 }
