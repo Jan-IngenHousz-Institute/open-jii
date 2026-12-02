@@ -32,7 +32,11 @@ import { canUseHorizontalBars, effectiveSeriesAxis } from "../../charts/cartesia
 import { defaultAxisTypeFor } from "../../charts/chart-config";
 import type { ChartFormValues } from "../../charts/chart-config";
 import { getDefaultSeriesColor } from "../../charts/colors/palettes";
-import { getDataSourceAggregate, setDataSourceAggregate } from "../../charts/data/aggregation";
+import {
+  forcesLinearAxis,
+  getDataSourceAggregate,
+  setDataSourceAggregate,
+} from "../../charts/data/aggregation";
 import {
   dataSourcesByRole,
   firstDataSourceByRole,
@@ -183,10 +187,7 @@ export function YAxisShelf({
       const picked = columns.find((c) => c.name === value);
       form.setValue(
         "config.yAxisType",
-        ySources[seriesIndex].source.aggregate === "count" ||
-          ySources[seriesIndex].source.aggregate === "count_distinct" ||
-          ySources[seriesIndex].source.aggregate === "row_number" ||
-          ySources[seriesIndex].source.aggregate === "change_from_previous"
+        forcesLinearAxis(yEntry.source.aggregate)
           ? "linear"
           : defaultAxisTypeFor(picked?.type_text),
         {
@@ -514,13 +515,6 @@ export function YAxisShelf({
 
 function pickAggregate(raw: string): ExperimentAggregationFunction | undefined {
   return AGG_FUNCTIONS.find((agg) => agg.value === raw)?.value;
-}
-
-function forcesLinearAxis(fn: ExperimentAggregationFunction | undefined): boolean {
-  return (
-    fn !== undefined &&
-    ["count", "count_distinct", "row_number", "change_from_previous"].includes(fn)
-  );
 }
 
 function buildAggregateOptions(

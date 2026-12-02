@@ -22,10 +22,6 @@ function LineErrorBar({ form, flat }: ChartPanelProps) {
   return <ErrorBarStyleSection form={form} flat={flat} />;
 }
 
-function LineReferenceLines({ form, flat }: ChartPanelProps) {
-  return <ReferenceLinesSection form={form} flat={flat} />;
-}
-
 function LineFacetStyle({ form, flat }: ChartPanelProps) {
   return <FacetStyleSection form={form} flat={flat} />;
 }
@@ -54,7 +50,7 @@ export const lineStyleShelves: ShelfDef[] = [
     key: "referenceLines",
     labelKey: "workspace.style.referenceLines",
     icon: Minus,
-    Component: LineReferenceLines,
+    Component: ReferenceLinesSection,
   },
   {
     key: "facet",

@@ -6,9 +6,11 @@ import { useTableRowCounts } from "@/hooks/experiment/useTableRowCounts/useTable
 import { useCallback, useMemo, useState } from "react";
 
 import type { ExperimentSeriesTraceType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import { supportsSlopedReferenceLines } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
+import { useChartAxisPreviewPublisher } from "../../workspace/context/chart-axis-preview-context";
 import { narrowChartConfig } from "../chart-config";
 import { ChartFrame } from "../chart-frame";
 import type { ChartResolution } from "../chart-resolution-notice";
@@ -66,6 +68,8 @@ export function CartesianRenderer({
   const chartConfig = narrowChartConfig(visualization);
   const markerShapePerGroup =
     visualization.chartType === "scatter" && chartConfig.markerShapePerGroup === true;
+  const supportsSloped = supportsSlopedReferenceLines(visualization.chartType);
+  const publishAxisTypes = useChartAxisPreviewPublisher();
 
   const [isShowingAll, setIsShowingAll] = useState(false);
   const toggleShowingAll = useCallback(() => setIsShowingAll((showing) => !showing), []);
@@ -211,8 +215,11 @@ export function CartesianRenderer({
       ...chartConfig,
       xAxisType: useIndexForX ? "linear" : chartConfig.xAxisType,
       useWebGL: chartConfig.useWebGL === true || isLargeChart,
+      referenceLines: supportsSloped
+        ? chartConfig.referenceLines
+        : chartConfig.referenceLines?.filter((line) => line.axis !== "sloped"),
     }),
-    [chartConfig, useIndexForX, isLargeChart],
+    [chartConfig, useIndexForX, isLargeChart, supportsSloped],
   );
 
   return (
@@ -234,6 +241,7 @@ export function CartesianRenderer({
           colorAxis={colorAxis}
           uirevision={`${visualization.id}:${xColumn ?? ""}`}
           onRelayout={onRelayout}
+          onPrimaryAxisTypes={supportsSloped ? publishAxisTypes : undefined}
         />
       </div>
     </ChartFrame>

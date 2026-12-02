@@ -39,10 +39,6 @@ function ScatterErrorBar({ form, flat }: ChartPanelProps) {
   return <ErrorBarStyleSection form={form} flat={flat} />;
 }
 
-function ScatterReferenceLines({ form, flat }: ChartPanelProps) {
-  return <ReferenceLinesSection form={form} flat={flat} />;
-}
-
 function ScatterFacetStyle({ form, flat }: ChartPanelProps) {
   return <FacetStyleSection form={form} flat={flat} />;
 }
@@ -71,7 +67,7 @@ export const scatterStyleShelves: ShelfDef[] = [
     key: "referenceLines",
     labelKey: "workspace.style.referenceLines",
     icon: Minus,
-    Component: ScatterReferenceLines,
+    Component: ReferenceLinesSection,
   },
   {
     key: "facet",
