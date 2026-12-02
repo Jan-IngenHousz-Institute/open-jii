@@ -11,7 +11,7 @@ import { useConfirmEmailChange } from "~/hooks/auth/useConfirmEmailChange/useCon
 import { useRequestEmailChange } from "~/hooks/auth/useRequestEmailChange/useRequestEmailChange";
 import { useUpdateUser } from "~/hooks/auth/useUpdateUser/useUpdateUser";
 import { useCreateUserProfile } from "~/hooks/profile/useCreateUserProfile/useCreateUserProfile";
-import { getAuthCallback } from "~/lib/auth-callback";
+import { getAuthCallback, navigateFromAuth } from "~/lib/auth-callback";
 import { orpc } from "~/lib/orpc";
 import { parseApiError } from "~/util/apiError";
 
@@ -155,7 +155,7 @@ export function RegistrationForm({
     }
 
     toast({ description: t("registration.successMessage") });
-    router.push(destination);
+    navigateFromAuth(destination, router);
   };
 
   const { mutateAsync: createUserProfile } = useCreateUserProfile({

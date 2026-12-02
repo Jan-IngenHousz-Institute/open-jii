@@ -1,3 +1,5 @@
+import type { SearchParamType } from "~/util/searchParams";
+
 import { locales } from "@repo/i18n/config";
 
 const authPaths = new Set(["/login", "/register", "/oauth/consent"]);
@@ -19,4 +21,14 @@ export function hasOAuthRequestInUrl(url: URL): boolean {
     if (!callback || !URL.canParse(callback, url.origin)) return false;
     return hasOAuthRequestInUrl(new URL(callback, url.origin));
   });
+}
+
+export function hasOAuthRequestInParams(params: Record<string, SearchParamType>, baseUrl: string) {
+  const url = new URL(baseUrl);
+  for (const [key, values] of Object.entries(params)) {
+    for (const value of [values].flat()) {
+      if (value !== undefined) url.searchParams.append(key, value);
+    }
+  }
+  return hasOAuthRequestInUrl(url);
 }

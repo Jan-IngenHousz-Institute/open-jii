@@ -3,6 +3,7 @@
 import { DepartureLink } from "@/components/navigation/list-departure/departure-link";
 import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { useMemo, useState } from "react";
+import { hasOAuthRequestInUrl } from "~/lib/oauth-request-url";
 import { usePostHog } from "~/providers/posthog-context";
 
 import { useTranslation } from "@repo/i18n";
@@ -52,19 +53,21 @@ export function CookieBanner() {
     return null;
   }
 
+  const documentNavigation = hasOAuthRequestInUrl(new URL(window.location.href));
+  const CookiePolicyLink = documentNavigation ? "a" : DepartureLink;
   return (
     <>
       <div className="bg-card border-border fixed inset-x-0 bottom-0 z-50 border-t shadow-[0_-8px_24px_rgba(0,0,0,0.1)]">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-muted-foreground text-sm sm:pr-6">
             {t("cookieBanner.intro")}
-            <DepartureLink
+            <CookiePolicyLink
               href="/cookie-policy"
               className="text-primary hover:underline"
-              prefetch={false}
+              {...(documentNavigation ? {} : { prefetch: false })}
             >
               {t("cookieBanner.cookiePolicy")}
-            </DepartureLink>
+            </CookiePolicyLink>
           </p>
 
           <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">

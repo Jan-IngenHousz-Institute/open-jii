@@ -10,6 +10,10 @@ import type { OAuthLoginForm as OAuthLoginFormComponent } from "./oauth-login-fo
 import type { PasskeyLoginButton as PasskeyLoginButtonComponent } from "./passkey-login-button";
 
 vi.unmock("@repo/auth/client");
+vi.mock(import("~/lib/auth-callback"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  navigateFromAuth: (destination, router) => router.push(destination),
+}));
 
 const authUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth`;
 const expiryPage = "/en-US/oauth/consent?expired=1";

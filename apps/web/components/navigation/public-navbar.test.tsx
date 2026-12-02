@@ -1,10 +1,14 @@
 import { render, screen } from "@/test/test-utils";
 import { draftMode } from "next/headers";
+import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getContentfulClients } from "~/lib/contentful";
 
 import { PublicNavbar } from "./public-navbar";
 
+vi.mock("next/link", () => ({
+  default: (props: ComponentProps<"a">) => <a {...props} data-router-link="true" />,
+}));
 vi.mock("@/components/language-switcher", () => ({ LanguageSwitcher: () => null }));
 
 const published = vi.fn();
@@ -48,6 +52,23 @@ describe("CMS public navigation", () => {
     expect(published).toHaveBeenCalledWith({ locale: "en-US", preview: false });
     expect(preview).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { searchParams: {}, documentNavigation: false },
+    { searchParams: { sig: "fixture", ba_param: ["exp"] }, documentNavigation: true },
+    {
+      searchParams: { callbackUrl: "/en-US/oauth/consent?sig=fixture&ba_param=exp" },
+      documentNavigation: true,
+    },
+  ])(
+    "uses document navigation only for an app request",
+    async ({ searchParams, documentNavigation }) => {
+      render(await PublicNavbar({ locale: "en-US", searchParams }));
+      const destination = screen.getByRole("link", { name: "News" });
+      expect(destination).toHaveAttribute("href", "/en-US/blog");
+      expect(destination.hasAttribute("data-router-link")).toBe(!documentNavigation);
+    },
+  );
 
   it("fetches unpublished navigation through the preview client", async () => {
     vi.mocked(draftMode).mockResolvedValue({ isEnabled: true } as never);

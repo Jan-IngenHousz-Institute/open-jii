@@ -3,7 +3,7 @@
 import { Fingerprint, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSignInPasskey } from "~/hooks/auth/useSignInPasskey/useSignInPasskey";
-import { getAuthCallback, getExpiredOAuthReturn } from "~/lib/auth-callback";
+import { getAuthCallback, getExpiredOAuthReturn, navigateFromAuth } from "~/lib/auth-callback";
 import { getOAuthErrorReturn } from "~/lib/oauth-redirect";
 
 import { didFollowAppRedirect } from "@repo/auth/client";
@@ -28,12 +28,12 @@ export function PasskeyLoginButton({ callbackUrl, locale, isLastUsed }: PasskeyL
     try {
       const data = await signInPasskey.mutateAsync(undefined);
       if (!didFollowAppRedirect(data)) {
-        router.push(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl));
+        navigateFromAuth(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl), router);
       }
     } catch (error) {
       const destination = getOAuthErrorReturn(locale, error);
       if (destination) {
-        router.push(destination);
+        navigateFromAuth(destination, router);
         return;
       }
       // Covers WebAuthn ceremony cancellation too.
