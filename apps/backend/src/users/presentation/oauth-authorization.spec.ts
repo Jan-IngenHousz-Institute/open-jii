@@ -1,5 +1,6 @@
 import nock from "nock";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { syncBuiltinESMExports } from "node:module";
 import { z } from "zod";
 
 import { mcpResource, MCP_SCOPES } from "@repo/auth/mcp";
@@ -18,6 +19,9 @@ import {
 
 import { TestHarness } from "../../test/test-harness";
 
+nock.disableNetConnect();
+nock.enableNetConnect(/^(localhost|127\.0\.0\.1):\d+$/);
+syncBuiltinESMExports();
 const { auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server");
 const webOrigin = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const redirectUri = "https://research-app.example/callback";
@@ -209,7 +213,11 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  await testApp.teardown();
+  try {
+    await testApp.teardown();
+  } finally {
+    nock.enableNetConnect();
+  }
 });
 
 describe("OAuth authorization server", () => {
