@@ -405,35 +405,6 @@ module "github_cicd_service_principal" {
   }
 }
 
-# The bundle deploys as the CI principal with the node principal as run-as, which needs the
-# Service Principal User role. The rule set is authoritative, so it also keeps OpenTofu's own
-# roles: manager, which it holds as the node principal's creator, and user for the run-as it
-# sets on jobs.
-resource "databricks_access_control_rule_set" "node_service_principal" {
-  provider = databricks.mws
-  name     = "accounts/${var.databricks_account_id}/servicePrincipals/${module.node_service_principal.service_principal_application_id}/ruleSets/default"
-
-  grant_rules {
-    principals = ["servicePrincipals/${local.opentofu_application_id}"]
-    role       = "roles/servicePrincipal.manager"
-  }
-
-  grant_rules {
-    principals = [
-      "servicePrincipals/${local.opentofu_application_id}",
-      "servicePrincipals/${module.github_cicd_service_principal.service_principal_application_id}",
-    ]
-    role = "roles/servicePrincipal.user"
-  }
-}
-
-# A local plan under databricks-cli has no client id, so it finds OpenTofu's principal by name.
-data "databricks_service_principal" "opentofu" {
-  count        = var.databricks_client_id == null ? 1 : 0
-  provider     = databricks.mws
-  display_name = "terraform-cicd-${var.environment}"
-}
-
 # Workers keep 8 GB per core: Python UDF workers run outside Spark's heap and cannot
 # spill, and the end state has not yet run on long-lived clusters. r6id is the newest
 # r generation the disk cache runs on, and spot rarely reclaims it. The driver runs no
