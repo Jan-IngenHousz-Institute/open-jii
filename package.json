@@ -58,6 +58,8 @@
     "secrets:set": "pnpm --filter @repo/devkit secrets:set --"
   },
   "devDependencies": {
+    "@babel/core": "^7.29.7",
+    "@babel/runtime": "^7.29.7",
     "@repo/vitest-config": "workspace:*",
     "@trivago/prettier-plugin-sort-imports": "^5.2.2",
     "@types/node": "catalog:",

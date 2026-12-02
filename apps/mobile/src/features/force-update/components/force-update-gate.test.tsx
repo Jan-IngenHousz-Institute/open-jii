@@ -1,3 +1,4 @@
+import { BLOCKS } from "@contentful/rich-text-types";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
 import { Linking, Text } from "react-native";
@@ -32,7 +33,7 @@ vi.mock("expo-application", () => ({
 function makeGate(): PageForceUpdateFieldsFragment {
   return {
     __typename: "PageForceUpdate",
-    sys: { __typename: "Sys", id: "force-update-1" },
+    sys: { id: "force-update-1" },
     internalName: "force-update",
     title: "Please update",
     body: null,
@@ -102,14 +103,14 @@ describe("ForceUpdateGate", () => {
       gated: true,
       gate: {
         ...makeGate(),
-        body: { json: { nodeType: "document", data: {}, content: [] } },
+        body: { json: { nodeType: BLOCKS.DOCUMENT, data: {}, content: [] } },
         updateCta: {
           __typename: "ComponentButton",
-          sys: { __typename: "Sys", id: "btn-1" },
+          sys: { id: "btn-1", publishedAt: null, environmentId: "master" },
           label: "Update now",
           url: "https://play.google.com/store/apps/details?id=com.openjii.app",
         },
-      } as PageForceUpdateFieldsFragment,
+      },
     };
 
     render(

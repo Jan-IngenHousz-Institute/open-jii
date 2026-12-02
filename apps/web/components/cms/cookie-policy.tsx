@@ -4,7 +4,6 @@ import {
   useContentfulInspectorMode,
   useContentfulLiveUpdates,
 } from "@contentful/live-preview/react";
-import type { Document } from "@contentful/rich-text-types";
 import React from "react";
 
 import type { PageCookiePolicyFieldsFragment } from "@repo/cms/lib/__generated/sdk";
@@ -53,7 +52,7 @@ export const CookiePolicyContent: React.FC<CookiePolicyContentProps> = ({
       {currentCookiePolicy.content?.json ? (
         <div className="mt-16" {...inspectorProps({ fieldId: "content" })}>
           <CtfRichText
-            json={currentCookiePolicy.content.json as Document}
+            json={currentCookiePolicy.content.json}
             links={
               currentCookiePolicy.content.links as {
                 entries: {
