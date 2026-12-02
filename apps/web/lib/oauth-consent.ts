@@ -1,9 +1,8 @@
-import { env } from "~/env";
 import type { SearchParamType } from "~/util/searchParams";
 
-import { MCP_SCOPES } from "@repo/auth/mcp";
+import { MCP_SCOPES, mcpIssuer } from "@repo/auth/mcp";
 
-export const providerUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/oauth2`;
+export const providerUrl = `${mcpIssuer}/oauth2`;
 
 const permissions = new Map([
   [MCP_SCOPES.read, "auth.consent.read"],

@@ -15,7 +15,10 @@ import { ac, roles } from "../access.ts";
 import { getAuthRedirectUrl } from "../redirects.ts";
 import type { auth } from "../server.ts";
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020";
+const BACKEND_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020").replace(
+  /\/+$/,
+  "",
+);
 const baseURL = `${BACKEND_URL}/api/v1/auth`;
 const basePath = new URL(baseURL).pathname;
 const credentialPaths = new Set(["/sign-in/email-otp", "/passkey/verify-authentication"]);
