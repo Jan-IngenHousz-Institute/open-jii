@@ -3,6 +3,36 @@
  */
 import { redactRequestUrl } from "./redact-url.ts";
 
+const privateQueryParameters = [
+  "token",
+  "callbackUrl",
+  "sig",
+  "exp",
+  "ba_iat",
+  "ba_param",
+  "ba_pl",
+  "client_id",
+  "redirect_uri",
+  "response_type",
+  "scope",
+  "state",
+  "resource",
+  "code_challenge",
+  "code_challenge_method",
+  "nonce",
+  "prompt",
+  "request",
+  "request_uri",
+  "display",
+  "ui_locales",
+  "max_age",
+  "acr_values",
+  "login_hint",
+  "id_token_hint",
+  "claims",
+  "dpop_jkt",
+];
+
 /**
  * PostHog configuration interface (subset of actual PostHogConfig)
  * This avoids direct dependency on posthog-js types
@@ -16,6 +46,7 @@ export interface PostHogConfig {
   capture_exceptions?: boolean;
   capture_dead_clicks?: boolean;
   debug?: boolean;
+  custom_personal_data_properties?: string[];
   session_recording?: PostHogSessionRecordingConfig;
   [key: string]: unknown;
 }
@@ -23,6 +54,10 @@ export interface PostHogConfig {
 /** The part of a recorded network request this package reads: `name` is its URL. */
 export interface RecordedNetworkRequest {
   name: string;
+  requestBody?: string | null;
+  responseBody?: string | null;
+  requestHeaders?: unknown;
+  responseHeaders?: unknown;
 }
 
 export interface PostHogSessionRecordingConfig {
@@ -30,14 +65,21 @@ export interface PostHogSessionRecordingConfig {
   [key: string]: unknown;
 }
 
-/**
- * Replay records every request's URL as it was sent, and the personal-data masking covers only
- * the page addresses, so the unsubscribe token is taken out of each request here.
- */
-const maskRecordedRequest = <T extends RecordedNetworkRequest>(request: T): T => ({
-  ...request,
-  name: redactRequestUrl(request.name),
-});
+const maskRecordedRequest = <T extends RecordedNetworkRequest>(request: T): T => {
+  const name = redactRequestUrl(request.name);
+  const page = typeof window === "undefined" ? "" : window.location.href;
+  const authRequest =
+    /\/api\/v1\/auth\/(?:oauth2|sign-in|passkey\/verify-authentication)(?:[/?#]|$)/.test(name);
+  if (authRequest || name !== request.name || page !== redactRequestUrl(page)) {
+    const masked = { ...request, name };
+    delete masked.requestBody;
+    delete masked.responseBody;
+    delete masked.requestHeaders;
+    delete masked.responseHeaders;
+    return masked;
+  }
+  return request;
+};
 
 /** The `service` property every app puts on its events, so one project can tell them apart. */
 export type PostHogService = "web" | "backend" | "mobile";
@@ -71,13 +113,15 @@ export function createPostHogClientConfig(
     // Off in code, so a PostHog project setting cannot turn it back on: its observer adds work to
     // every click.
     capture_dead_clicks: false,
-    // The unsubscribe page carries a credential in its query string; PostHog records the URL.
     mask_personal_data_properties: true,
-    custom_personal_data_properties: ["token"],
+    custom_personal_data_properties: privateQueryParameters,
+    get_current_url: redactRequestUrl,
+    disable_capture_url_hashes: true,
     debug: false, // Set to true for debugging PostHog issues
     ...options,
     session_recording: {
       maskCapturedNetworkRequestFn: maskRecordedRequest,
+      maskAttributeFn: (_name: string, value: string) => redactRequestUrl(value),
       ...options?.session_recording,
     },
   };

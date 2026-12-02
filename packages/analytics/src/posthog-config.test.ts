@@ -13,7 +13,9 @@ describe("createPostHogClientConfig", () => {
     const config = createPostHogClientConfig("/ingest", "https://eu.posthog.com");
 
     expect(config.mask_personal_data_properties).toBe(true);
-    expect(config.custom_personal_data_properties).toEqual(["token"]);
+    expect(config.custom_personal_data_properties).toContain("token");
+    expect(config.custom_personal_data_properties).toContain("sig");
+    expect(config.custom_personal_data_properties).toContain("callbackUrl");
   });
 
   describe("the session replay network mask", () => {
@@ -45,6 +47,19 @@ describe("createPostHogClientConfig", () => {
       const name = "https://openjii.org/_next/static/chunks/main.js?v=2";
 
       expect(mask(name)).toEqual({ name, method: "POST", initiatorType: "fetch" });
+    });
+
+    it("keeps app sign-in request content out of replay", () => {
+      const config = createPostHogClientConfig("/ingest", "https://eu.posthog.com");
+      const name = "https://api.openjii.org/api/v1/auth/sign-in/email-otp";
+      expect(
+        config.session_recording?.maskCapturedNetworkRequestFn?.({
+          name,
+          requestBody: '{"oauth_query":"sig=fixture"}',
+          responseBody: '{"url":"/oauth/consent?sig=fixture"}',
+          responseHeaders: { location: "/oauth/consent?sig=fixture" },
+        }),
+      ).toEqual({ name });
     });
   });
 
