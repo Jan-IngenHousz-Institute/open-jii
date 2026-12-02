@@ -10,6 +10,7 @@ import { GithubAdapter } from "../common/modules/github/github.adapter";
 import { GithubModule } from "../common/modules/github/github.module";
 import { ServingStoreAdapter } from "../common/modules/serving-store/serving-store.adapter";
 import { ServingStoreModule } from "../common/modules/serving-store/serving-store.module";
+import type { Result } from "../common/utils/fp-utils";
 import { ExperimentModule } from "../experiments/experiment.module";
 import { NotificationModule } from "../notifications/notification.module";
 import { SharingModule } from "../sharing/sharing.module";
@@ -78,8 +79,8 @@ import { UpdateIotDeviceGroupUseCase } from "./application/use-cases/update-iot-
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
 import { AWS_PORT } from "./core/ports/aws.port";
 import { IOT_DATABRICKS_PORT } from "./core/ports/databricks.port";
-import { EXPERIMENT_DEVICE_WAREHOUSE_CACHE } from "./core/ports/experiment-device-warehouse-cache.port";
-import type { ExperimentDeviceWarehouseFacts } from "./core/ports/experiment-device-warehouse-cache.port";
+import { EXPERIMENT_DEVICE_CACHE } from "./core/ports/experiment-device-cache.port";
+import type { ExperimentDeviceFacts } from "./core/ports/experiment-device-cache.port";
 import { GITHUB_PORT } from "./core/ports/github.port";
 import { GROUP_MONITORING_CACHE } from "./core/ports/group-monitoring-cache.port";
 import { IOT_SERVING_STORE_PORT } from "./core/ports/serving-store.port";
@@ -205,10 +206,11 @@ import { IotController } from "./presentation/iot.controller";
       useClass: GroupMonitoringCacheAdapter,
     },
     {
-      provide: EXPERIMENT_DEVICE_WAREHOUSE_CACHE,
+      provide: EXPERIMENT_DEVICE_CACHE,
       useFactory: () =>
-        new DeviceSnapshotCache<ExperimentDeviceWarehouseFacts>(
-          ({ publishers, stats }) => publishers !== null && stats !== null,
+        new DeviceSnapshotCache<Result<ExperimentDeviceFacts>>(
+          (facts) =>
+            facts.isSuccess() && facts.value.publishers !== null && facts.value.stats !== null,
         ),
     },
     {
