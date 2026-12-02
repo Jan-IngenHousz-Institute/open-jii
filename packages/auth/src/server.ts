@@ -7,14 +7,14 @@ import { genericOAuth, lastLoginMethod } from "better-auth/plugins";
 
 import { db, ensurePersonalOrganization } from "@repo/database";
 
-import { getApiKeyForSessionCheck } from "./api-key-session";
-import { openJiiEmailOTP } from "./email-otp";
-import { sendConfirmEmailOtpEmail } from "./email/confirmEmailOtpEmail";
-import { sendOtpEmail } from "./email/otpEmail";
-import { authSchema, sharedAuthOptions } from "./options";
-import { openJiiOrganization } from "./organization/plugin";
-import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in";
-import { orcidProvider } from "./providers/orcid";
+import { getApiKeyForSessionCheck } from "./api-key-session.ts";
+import { openJiiEmailOTP } from "./email-otp.ts";
+import { sendConfirmEmailOtpEmail } from "./email/confirmEmailOtpEmail.ts";
+import { sendOtpEmail } from "./email/otpEmail.ts";
+import { authSchema, sharedAuthOptions } from "./options.ts";
+import { openJiiOrganization } from "./organization/plugin.ts";
+import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in.ts";
+import { orcidProvider } from "./providers/orcid.ts";
 
 const environmentPrefix = process.env.ENVIRONMENT_PREFIX ?? "dev";
 const clientUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";

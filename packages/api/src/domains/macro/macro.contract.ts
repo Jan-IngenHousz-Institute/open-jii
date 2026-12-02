@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema";
+import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleProtocolsBody,
   zCreateMacroRequestBody,
@@ -17,7 +17,7 @@ import {
   zMacroProtocolPathParams,
   zMacroListResponse,
   zUpdateMacroRequestBody,
-} from "./macro.schema";
+} from "./macro.schema.ts";
 
 export const macroContract = {
   listMacros: oc

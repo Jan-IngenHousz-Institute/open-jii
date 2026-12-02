@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 
-import { FixtureQuery } from "./fixture-query.js";
-import type { FixtureTable } from "./fixture-tables.js";
-import type { Fixture, Resolvable } from "./fixture.js";
-import { resolve } from "./fixture.js";
+import { FixtureQuery } from "./fixture-query.ts";
+import type { FixtureTable } from "./fixture-tables.ts";
+import type { Fixture, Resolvable } from "./fixture.ts";
+import { resolve } from "./fixture.ts";
 
 /** Serves one experiment's data routes from fixture tables instead of the warehouse. */
 export class FixtureWarehouse implements Fixture {

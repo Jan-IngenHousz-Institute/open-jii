@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { toStatusContent } from "./status-content.js";
-import type { ComponentState, StatusDocument } from "./status-document.js";
-import { SNS_BATCH_BYTES, statusEvents } from "./status-events.js";
-import type { Announced, StatusEvent } from "./status-events.js";
+import { toStatusContent } from "./status-content.ts";
+import type { ComponentState, StatusDocument } from "./status-document.ts";
+import { SNS_BATCH_BYTES, statusEvents } from "./status-events.ts";
+import type { Announced, StatusEvent } from "./status-events.ts";
 import {
   CONTENT_READ_MINUTES,
   CONTENT_STALE_MINUTES,
@@ -12,8 +12,8 @@ import {
   contentFailure,
   isContentDue,
   statusFeedStateSchema,
-} from "./status-feed.js";
-import type { SendBatch, StatusFeedState } from "./status-feed.js";
+} from "./status-feed.ts";
+import type { SendBatch, StatusFeedState } from "./status-feed.ts";
 
 const NOW = "2026-11-03T12:00:00.000Z";
 

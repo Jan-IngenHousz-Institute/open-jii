@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getApiKeyForSessionCheck } from "./api-key-session";
+import { getApiKeyForSessionCheck } from "./api-key-session.ts";
 
 const API_KEY = "jii_test-key";
 const apiKeyHeaders = new Headers({ "x-api-key": API_KEY });

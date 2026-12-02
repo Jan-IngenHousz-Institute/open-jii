@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { readLatestSignInOtp } from "@repo/devkit/otp";
 
-import { expect, test as setup } from "../fixtures.js";
+import { expect, test as setup } from "../fixtures.ts";
 import {
   authSecret,
   databaseUrl,
@@ -13,7 +13,7 @@ import {
   newcomerEmail,
   seedEmail,
   waitForFreshOtp,
-} from "../helpers.js";
+} from "../helpers.ts";
 
 const authFile = path.join(import.meta.dirname, "..", ".auth", "seed.json");
 const newcomerAuthFile = path.join(import.meta.dirname, "..", ".auth", "newcomer.json");

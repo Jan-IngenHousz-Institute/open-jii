@@ -5,7 +5,7 @@ import type { ExperimentExportRecord } from "@repo/api/domains/experiment/export
 import type { ExperimentMetadata } from "@repo/api/domains/experiment/metadata/experiment-metadata.schema";
 import type { ExperimentUploadRecord } from "@repo/api/domains/experiment/uploads/experiment-uploads.schema";
 
-import { assertSafeFixtureDatabase, databaseUrl, seedEmail } from "./helpers.js";
+import { assertSafeFixtureDatabase, databaseUrl, seedEmail } from "./helpers.ts";
 
 const defaultExperimentName = "[E2E] Dialog fit experiment";
 const tableName = "raw_data";

@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
-import { mockLakehouse } from "./experiment-data-fixtures.js";
+import { mockLakehouse } from "./experiment-data-fixtures.ts";
 
 export const numericSortExperimentName = "[E2E] Numeric question sorting";
 export const numericSortFilters: ExperimentDataFilter[] = [

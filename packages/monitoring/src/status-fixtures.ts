@@ -1,4 +1,4 @@
-import { STATUS_DOCUMENT_VERSION } from "./status-document.js";
+import { STATUS_DOCUMENT_VERSION } from "./status-document.ts";
 import type {
   ComponentState,
   DayRecord,
@@ -6,13 +6,13 @@ import type {
   StatusComponent,
   StatusComponentId,
   StatusDocument,
-} from "./status-document.js";
+} from "./status-document.ts";
 import {
   DAY_DEGRADED_MINUTES,
   dayState,
   totalDegradedMinutes,
   uptimePercent,
-} from "./status-history.js";
+} from "./status-history.ts";
 
 const FIRST_DAY_UTC = Date.UTC(2026, 7, 6);
 const DAYS = 90;

@@ -8,10 +8,10 @@ import {
   zExperimentTablesMetadataList,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
-import { FixtureQuery } from "./fixture-query.js";
-import type { DataRouteAnswer } from "./fixture-query.js";
-import { DROUGHT_TRIAL_TABLE, SENSOR_FLEET_TABLE } from "./fixture-tables.js";
-import type { FixtureTable } from "./fixture-tables.js";
+import { FixtureQuery } from "./fixture-query.ts";
+import type { DataRouteAnswer } from "./fixture-query.ts";
+import { DROUGHT_TRIAL_TABLE, SENSOR_FLEET_TABLE } from "./fixture-tables.ts";
+import type { FixtureTable } from "./fixture-tables.ts";
 
 const PLOTS: FixtureTable = {
   identifier: "plots",

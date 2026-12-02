@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { AmbitDeviceInfo } from "./device-info";
+import type { AmbitDeviceInfo } from "./device-info.ts";
 import {
   ambitStoredCoefficients,
   parseAmbitBootDump,
   AMBIT_BOOT_DUMP_MAX_LINES,
-} from "./device-info";
+} from "./device-info.ts";
 
 /**
  * A boot dump in the shape the firmware prints it: every line tab-separated, the MAC as

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { upsertEnvFile } from "./env-file.js";
+import { upsertEnvFile } from "./env-file.ts";
 
 describe("upsertEnvFile", () => {
   it("replaces the variable's line, keeps other lines, and sets owner-only mode", async () => {

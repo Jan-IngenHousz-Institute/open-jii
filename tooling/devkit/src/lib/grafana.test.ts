@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createGrafanaClient, grafanaKeys, parseGrafanaEnvironment, rulesOf } from "./grafana.js";
+import { createGrafanaClient, grafanaKeys, parseGrafanaEnvironment, rulesOf } from "./grafana.ts";
 
 function respond(status: number, body: unknown): Response {
   return new Response(body === null ? "" : JSON.stringify(body), { status });
