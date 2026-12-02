@@ -56,6 +56,20 @@ variable "mcp_rate_limit" {
   }
 }
 
+variable "protected_request_headers" {
+  description = "Lowercase header names whose values WAF replaces in the web ACL's outputs."
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition = length(var.protected_request_headers) <= 100 && alltrue([
+      for name in var.protected_request_headers : can(regex("^[!#$%&'*+.^_\\x60|~a-z0-9-]{1,64}$", name))
+    ])
+    error_message = "Supply at most 100 lowercase HTTP header names, each 1 to 64 characters long."
+  }
+}
+
 variable "blocked_countries" {
   description = "List of country codes to block (ISO 3166-1 alpha-2)"
   type        = list(string)
