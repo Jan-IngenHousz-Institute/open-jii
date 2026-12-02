@@ -211,6 +211,18 @@ describe("DeviceOverviewCards", () => {
     ).toBeInTheDocument();
   });
 
+  it("says the last data arrival is unavailable when its request fails", async () => {
+    server.mount(contract.iot.listDeviceExperiments, { body: [] });
+    server.mount(contract.iot.getIotDeviceActivity, { status: 500 });
+
+    render(<DeviceOverviewCards device={makeDevice()} />);
+
+    expect(
+      await screen.findByText("iot.devices.monitoring.lastDataUnavailable"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.detail.cards.activityLoading")).not.toBeInTheDocument();
+  });
+
   it("admits an unknown firmware version instead of guessing one", async () => {
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
 

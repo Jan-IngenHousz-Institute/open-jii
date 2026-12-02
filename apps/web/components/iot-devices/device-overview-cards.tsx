@@ -66,7 +66,7 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
   } = useDeviceExperiments(device.id);
   const bound = boundData ?? [];
 
-  const { data: activity } = useIotDeviceActivity(device.id);
+  const { data: activity, isError: isActivityError } = useIotDeviceActivity(device.id);
 
   // A month covers a daily reporter for both warehouse-backed cards.
   const lookback = useMemo(() => resolveMonitoringPreset("last30d"), []);
@@ -258,6 +258,9 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
   }
 
   function activityLine(): string {
+    if (isActivityError) {
+      return t("iot.devices.monitoring.lastDataUnavailable");
+    }
     if (activity === undefined) {
       return t("iot.devices.detail.cards.activityLoading");
     }
