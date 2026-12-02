@@ -1,20 +1,26 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 
 import type { IotFleetMonitoring, MonitoringBucket } from "@repo/api/domains/iot/iot.schema";
 
-import { Result, success } from "../../../../common/utils/fp-utils";
-import { IOT_DATABRICKS_PORT } from "../../../core/ports/databricks.port";
-import type { DatabricksPort } from "../../../core/ports/databricks.port";
+import { Result, failure, success } from "../../../../common/utils/fp-utils";
+import type { DeviceDataSource } from "../../../core/models/device-data.model";
 import type {
   GroupLifecycleEventRow,
   GroupThroughputRow,
 } from "../../../core/ports/device-reads.port";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+import { DeviceDataSourceService } from "../../services/device-data-source.service";
 
 export interface FleetMonitoringWindow {
   from: string;
   to: string;
   bucket: MonitoringBucket;
+}
+
+interface FleetFacts {
+  activity: Map<string, string | null> | null;
+  throughput: GroupThroughputRow[] | null;
+  events: GroupLifecycleEventRow[] | null;
 }
 
 /** Latest-first event cap: enough for a busy window without unbounded payloads. */
@@ -32,8 +38,9 @@ function bucketsInWindow(window: FleetMonitoringWindow): number {
  * The devices overview's one orchestrated read, over every device the caller
  * can read: last-data, per-device throughput and lifecycle events, each as ONE
  * grouped scan over the fleet's thing names. Identity and live connectivity
- * stay on the list endpoint; a warehouse fact failing sets
- * `pipelineUnavailable` and empties that fact, never the response.
+ * stay on the list endpoint. On the warehouse a fact failing sets
+ * `pipelineUnavailable` and empties that fact, never the response; on the store
+ * it reads every fact again from the warehouse, so one answer never mixes the two.
  */
 @Injectable()
 export class GetIotFleetMonitoringUseCase {
@@ -41,19 +48,20 @@ export class GetIotFleetMonitoringUseCase {
 
   constructor(
     private readonly deviceRepository: IotDeviceRepository,
-    @Inject(IOT_DATABRICKS_PORT)
-    private readonly databricksPort: DatabricksPort,
+    private readonly dataSource: DeviceDataSourceService,
   ) {}
 
   async execute(
     userId: string,
     window: FleetMonitoringWindow,
+    source: DeviceDataSource,
   ): Promise<Result<IotFleetMonitoring>> {
     this.logger.log({
       msg: "Getting fleet monitoring",
       operation: "getIotFleetMonitoring",
       userId,
       bucket: window.bucket,
+      source,
     });
 
     const devicesResult = await this.deviceRepository.listAccessible(userId);
@@ -69,11 +77,13 @@ export class GetIotFleetMonitoringUseCase {
     const thingNames = devices.map((device) => device.thingName);
     const deviceIdByThing = new Map(devices.map((device) => [device.thingName, device.id]));
 
-    const [activity, throughput, events] = await Promise.all([
-      this.lookupActivity(thingNames),
-      this.lookupThroughput(thingNames, window, bucketsInWindow(window) * thingNames.length),
-      this.lookupEvents(thingNames, window),
-    ]);
+    const factsResult = await this.dataSource.readFrom(source, (readSource) =>
+      this.lookupFacts(thingNames, window, readSource),
+    );
+    if (factsResult.isFailure()) {
+      return failure(factsResult.error);
+    }
+    const { activity, throughput, events } = factsResult.value;
 
     const toDeviceId = (clientId: string | null) =>
       clientId === null ? null : (deviceIdByThing.get(clientId) ?? null);
@@ -98,49 +108,80 @@ export class GetIotFleetMonitoringUseCase {
     });
   }
 
-  private async lookupActivity(thingNames: string[]): Promise<Map<string, string | null> | null> {
-    const result = await this.databricksPort.getDevicesLastActivity(thingNames);
-    if (result.isFailure()) {
-      this.warn("Warehouse last-activity lookup failed", result);
-      return null;
+  private async lookupFacts(
+    thingNames: string[],
+    window: FleetMonitoringWindow,
+    source: DeviceDataSource,
+  ): Promise<Result<FleetFacts>> {
+    const [activity, throughput, events] = await Promise.all([
+      this.lookupActivity(thingNames, source),
+      this.lookupThroughput(
+        thingNames,
+        window,
+        bucketsInWindow(window) * thingNames.length,
+        source,
+      ),
+      this.lookupEvents(thingNames, window, source),
+    ]);
+    if (activity.isFailure()) {
+      return failure(activity.error);
     }
-    return result.value;
+    if (throughput.isFailure()) {
+      return failure(throughput.error);
+    }
+    if (events.isFailure()) {
+      return failure(events.error);
+    }
+    return success({
+      activity: activity.value,
+      throughput: throughput.value,
+      events: events.value,
+    });
+  }
+
+  // On the warehouse a failed fact degrades to null; on the store it fails the read, which
+  // `readFrom` answers from the warehouse.
+  private async lookupActivity(
+    thingNames: string[],
+    source: DeviceDataSource,
+  ): Promise<Result<Map<string, string | null> | null>> {
+    const result = await this.dataSource.readsFor(source).getDevicesLastActivity(thingNames);
+    if (result.isFailure() && source === "warehouse") {
+      this.warn("Warehouse last-activity lookup failed", result);
+      return success(null);
+    }
+    return result;
   }
 
   private async lookupThroughput(
     thingNames: string[],
     window: FleetMonitoringWindow,
     limit: number,
-  ): Promise<GroupThroughputRow[] | null> {
-    const result = await this.databricksPort.getDevicesThroughput(
-      thingNames,
-      window.from,
-      window.to,
-      window.bucket,
-      limit,
-    );
-    if (result.isFailure()) {
+    source: DeviceDataSource,
+  ): Promise<Result<GroupThroughputRow[] | null>> {
+    const result = await this.dataSource
+      .readsFor(source)
+      .getDevicesThroughput(thingNames, window.from, window.to, window.bucket, limit);
+    if (result.isFailure() && source === "warehouse") {
       this.warn("Warehouse throughput lookup failed", result);
-      return null;
+      return success(null);
     }
-    return result.value;
+    return result;
   }
 
   private async lookupEvents(
     thingNames: string[],
     window: FleetMonitoringWindow,
-  ): Promise<GroupLifecycleEventRow[] | null> {
-    const result = await this.databricksPort.getDevicesLifecycleEvents(
-      thingNames,
-      window.from,
-      window.to,
-      EVENT_LIMIT,
-    );
-    if (result.isFailure()) {
+    source: DeviceDataSource,
+  ): Promise<Result<GroupLifecycleEventRow[] | null>> {
+    const result = await this.dataSource
+      .readsFor(source)
+      .getDevicesLifecycleEvents(thingNames, window.from, window.to, EVENT_LIMIT);
+    if (result.isFailure() && source === "warehouse") {
       this.warn("Warehouse lifecycle-event lookup failed", result);
-      return null;
+      return success(null);
     }
-    return result.value;
+    return result;
   }
 
   private warn(msg: string, result: { error: { code: string } }) {

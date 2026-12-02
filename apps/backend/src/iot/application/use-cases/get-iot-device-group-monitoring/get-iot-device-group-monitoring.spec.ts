@@ -1,3 +1,5 @@
+import type { IotDeviceGroupMonitoring } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
+
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
 import {
@@ -8,6 +10,10 @@ import {
   success,
 } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
+import type { DeviceDataSource } from "../../../core/models/device-data.model";
+import type { DeviceReads } from "../../../core/ports/device-reads.port";
+import { IOT_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
+import type { ServingStorePort } from "../../../core/ports/serving-store.port";
 import { IotDeviceGroupRepository } from "../../../core/repositories/iot-device-group.repository";
 import { CreateIotDeviceGroupUseCase } from "../create-iot-device-group/create-iot-device-group";
 import { GetIotDeviceGroupMonitoringUseCase } from "./get-iot-device-group-monitoring";
@@ -24,6 +30,7 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
   let groupRepository: IotDeviceGroupRepository;
   let awsAdapter: AwsAdapter;
   let databricksAdapter: DatabricksAdapter;
+  let servingStore: ServingStorePort;
   let userId: string;
 
   beforeAll(async () => {
@@ -37,6 +44,8 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
     groupRepository = testApp.module.get(IotDeviceGroupRepository);
     awsAdapter = testApp.module.get(AwsAdapter);
     databricksAdapter = testApp.module.get(DatabricksAdapter);
+    servingStore = testApp.module.get(IOT_SERVING_STORE_PORT);
+    vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
   });
 
   afterEach(() => {
@@ -96,7 +105,7 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
       ]),
     );
 
-    const result = await useCase.execute(groupId, WINDOW);
+    const result = await useCase.execute(groupId, WINDOW, "warehouse");
 
     assertSuccess(result);
     expect(result.value.pipelineUnavailable).toBe(false);
@@ -134,7 +143,7 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
     const aws = vi.spyOn(awsAdapter, "searchThingsConnectivity");
     const warehouse = vi.spyOn(databricksAdapter, "getDevicesLastActivity");
 
-    const result = await useCase.execute(created.value.id, WINDOW);
+    const result = await useCase.execute(created.value.id, WINDOW, "warehouse");
 
     assertSuccess(result);
     expect(result.value).toEqual({
@@ -161,14 +170,14 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
     vi.spyOn(databricksAdapter, "getDevicesDataByExperiment").mockResolvedValue(success([]));
     vi.spyOn(databricksAdapter, "getDevicesFirmware").mockResolvedValue(success([]));
 
-    const result = await useCase.execute(groupId, WINDOW);
+    const result = await useCase.execute(groupId, WINDOW, "warehouse");
 
     assertSuccess(result);
     expect(result.value.members[0].connectivity).toBeNull();
     expect(result.value.pipelineUnavailable).toBe(false);
 
-    const recovered = await useCase.execute(groupId, WINDOW);
-    const cached = await useCase.execute(groupId, WINDOW);
+    const recovered = await useCase.execute(groupId, WINDOW, "warehouse");
+    const cached = await useCase.execute(groupId, WINDOW, "warehouse");
     assertSuccess(recovered);
     assertSuccess(cached);
     expect(cached.value).toEqual(recovered.value);
@@ -187,13 +196,13 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
     vi.spyOn(databricksAdapter, "getDevicesDataByExperiment").mockResolvedValue(success([]));
     vi.spyOn(databricksAdapter, "getDevicesFirmware").mockResolvedValue(success([]));
 
-    const result = await useCase.execute(groupId, WINDOW);
+    const result = await useCase.execute(groupId, WINDOW, "warehouse");
 
     assertSuccess(result);
     expect(result.value.pipelineUnavailable).toBe(true);
     expect(result.value.members[0].lastDataAt).toBeNull();
 
-    const recovered = await useCase.execute(groupId, WINDOW);
+    const recovered = await useCase.execute(groupId, WINDOW, "warehouse");
     assertSuccess(recovered);
     expect(recovered.value.pipelineUnavailable).toBe(false);
     expect(activity).toHaveBeenCalledTimes(2);
@@ -216,7 +225,7 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
       failure(AppError.internal("events down")),
     );
 
-    const result = await useCase.execute(groupId, WINDOW);
+    const result = await useCase.execute(groupId, WINDOW, "warehouse");
 
     assertSuccess(result);
     expect(result.value.pipelineUnavailable).toBe(true);
@@ -258,7 +267,7 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
       ),
     );
 
-    const result = await useCase.execute(groupId, WINDOW);
+    const result = await useCase.execute(groupId, WINDOW, "warehouse");
 
     assertSuccess(result);
     expect(result.value.pipelineUnavailable).toBe(true);
@@ -267,9 +276,235 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
 
     vi.spyOn(databricksAdapter, "getDevicesDataByExperiment").mockResolvedValue(success([]));
     vi.spyOn(databricksAdapter, "getDevicesFirmware").mockResolvedValue(success([]));
-    const recovered = await useCase.execute(groupId, WINDOW);
+    const recovered = await useCase.execute(groupId, WINDOW, "warehouse");
     assertSuccess(recovered);
     expect(recovered.value.pipelineUnavailable).toBe(false);
+  });
+
+  // The store counts a capture sent twice once, so its facts differ from the warehouse's.
+  const STORE = { count: 5, at: "2026-08-17T10:00:00.000Z" };
+  const WAREHOUSE = { count: 7, at: "2026-08-17T11:00:00.000Z" };
+
+  function answerFacts(reads: DeviceReads, thingName: string, facts: typeof STORE) {
+    return {
+      activity: vi
+        .spyOn(reads, "getDevicesLastActivity")
+        .mockResolvedValue(success(new Map([[thingName, facts.at]]))),
+      throughput: vi
+        .spyOn(reads, "getDevicesThroughput")
+        .mockResolvedValue(
+          success([{ bucketStart: facts.at, clientId: thingName, count: facts.count }]),
+        ),
+      dataByExperiment: vi
+        .spyOn(reads, "getDevicesDataByExperiment")
+        .mockResolvedValue(
+          success([{ bucketStart: facts.at, experimentId: "experiment", count: facts.count }]),
+        ),
+      firmware: vi
+        .spyOn(reads, "getDevicesFirmware")
+        .mockResolvedValue(
+          success([{ clientId: thingName, version: `v${facts.count}`, lastSeen: facts.at }]),
+        ),
+      events: vi.spyOn(reads, "getDevicesLifecycleEvents").mockResolvedValue(
+        success([
+          {
+            clientId: thingName,
+            eventType: "connected",
+            eventTimestamp: facts.at,
+            disconnectReason: null,
+          },
+        ]),
+      ),
+    };
+  }
+
+  function factsIn(monitoring: IotDeviceGroupMonitoring) {
+    return {
+      lastDataAt: monitoring.members[0].lastDataAt,
+      throughput: monitoring.throughput,
+      dataByExperiment: monitoring.dataByExperiment,
+      firmware: monitoring.firmware,
+      events: monitoring.events,
+    };
+  }
+
+  function expectedFacts(deviceId: string, facts: typeof STORE) {
+    return {
+      lastDataAt: facts.at,
+      throughput: [{ bucketStart: facts.at, deviceId, count: facts.count }],
+      dataByExperiment: [{ bucketStart: facts.at, experimentId: "experiment", count: facts.count }],
+      firmware: [{ deviceId, version: `v${facts.count}`, lastSeen: facts.at }],
+      events: [
+        { deviceId, eventType: "connected", eventTimestamp: facts.at, disconnectReason: null },
+      ],
+    };
+  }
+
+  const facts: {
+    name: string;
+    read:
+      | "getDevicesLastActivity"
+      | "getDevicesThroughput"
+      | "getDevicesDataByExperiment"
+      | "getDevicesFirmware"
+      | "getDevicesLifecycleEvents";
+    field: "lastDataAt" | "throughput" | "dataByExperiment" | "firmware" | "events";
+  }[] = [
+    { name: "the last activity", read: "getDevicesLastActivity", field: "lastDataAt" },
+    { name: "the throughput", read: "getDevicesThroughput", field: "throughput" },
+    {
+      name: "the data by experiment",
+      read: "getDevicesDataByExperiment",
+      field: "dataByExperiment",
+    },
+    { name: "the firmware", read: "getDevicesFirmware", field: "firmware" },
+    { name: "the events", read: "getDevicesLifecycleEvents", field: "events" },
+  ];
+
+  it("reads every fact from the store and none from the warehouse when the source is the store", async () => {
+    const { groupId, device } = await seedGroupWithDevice();
+    vi.spyOn(awsAdapter, "searchThingsConnectivity").mockResolvedValue(success(new Map()));
+    const store = answerFacts(servingStore, device.thingName, STORE);
+    const warehouse = answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
+
+    const result = await useCase.execute(groupId, WINDOW, "store");
+
+    assertSuccess(result);
+    expect(factsIn(result.value)).toEqual(expectedFacts(device.id, STORE));
+    expect(result.value.pipelineUnavailable).toBe(false);
+    for (const read of Object.values(store)) {
+      expect(read).toHaveBeenCalledOnce();
+    }
+    for (const read of Object.values(warehouse)) {
+      expect(read).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each(facts)(
+    "reads every fact again from the warehouse when the store fails to read $name",
+    async ({ read }) => {
+      const { groupId, device } = await seedGroupWithDevice();
+      const connectivity = vi
+        .spyOn(awsAdapter, "searchThingsConnectivity")
+        .mockResolvedValue(success(new Map()));
+      answerFacts(servingStore, device.thingName, STORE);
+      vi.spyOn(servingStore, read).mockResolvedValue(
+        failure(AppError.timeout("store timed out", "STORE_TIMEOUT")),
+      );
+      const warehouse = answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
+
+      const result = await useCase.execute(groupId, WINDOW, "store");
+
+      assertSuccess(result);
+      expect(factsIn(result.value)).toEqual(expectedFacts(device.id, WAREHOUSE));
+      expect(result.value.pipelineUnavailable).toBe(false);
+      for (const warehouseRead of Object.values(warehouse)) {
+        expect(warehouseRead).toHaveBeenCalledOnce();
+      }
+      // Connectivity is no fact of either source, so the warehouse's answer reads it once.
+      expect(connectivity).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(facts)(
+    "empties only $name when the warehouse fails to read it",
+    async ({ read, field }) => {
+      const { groupId, device } = await seedGroupWithDevice();
+      vi.spyOn(awsAdapter, "searchThingsConnectivity").mockResolvedValue(success(new Map()));
+      answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
+      vi.spyOn(databricksAdapter, read).mockResolvedValue(
+        failure(AppError.internal("warehouse down")),
+      );
+
+      const result = await useCase.execute(groupId, WINDOW, "warehouse");
+
+      assertSuccess(result);
+      expect(factsIn(result.value)).toEqual({
+        ...expectedFacts(device.id, WAREHOUSE),
+        [field]: field === "lastDataAt" ? null : [],
+      });
+      expect(result.value.pipelineUnavailable).toBe(true);
+    },
+  );
+
+  it("caches a store load and a warehouse load of one group apart", async () => {
+    const { groupId, device } = await seedGroupWithDevice();
+    vi.spyOn(awsAdapter, "searchThingsConnectivity").mockResolvedValue(success(new Map()));
+    const store = answerFacts(servingStore, device.thingName, STORE);
+    const warehouse = answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
+    const sources: DeviceDataSource[] = ["store", "warehouse", "store", "warehouse"];
+
+    const counts: (number | undefined)[] = [];
+    for (const source of sources) {
+      const load = await useCase.execute(groupId, WINDOW, source);
+      assertSuccess(load);
+      counts.push(load.value.throughput[0]?.count);
+    }
+
+    expect(counts).toEqual([STORE.count, WAREHOUSE.count, STORE.count, WAREHOUSE.count]);
+    expect(store.throughput).toHaveBeenCalledOnce();
+    expect(warehouse.throughput).toHaveBeenCalledOnce();
+  });
+
+  it("reads the store again on the next request after a failed store load", async () => {
+    const { groupId, device } = await seedGroupWithDevice();
+    vi.spyOn(awsAdapter, "searchThingsConnectivity").mockResolvedValue(success(new Map()));
+    const store = answerFacts(servingStore, device.thingName, STORE);
+    store.throughput.mockResolvedValueOnce(
+      failure(AppError.timeout("store timed out", "STORE_TIMEOUT")),
+    );
+    answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
+
+    const failed = await useCase.execute(groupId, WINDOW, "store");
+    const next = await useCase.execute(groupId, WINDOW, "store");
+
+    assertSuccess(failed);
+    assertSuccess(next);
+    expect(failed.value.throughput[0]?.count).toBe(WAREHOUSE.count);
+    expect(next.value.throughput[0]?.count).toBe(STORE.count);
+    expect(store.throughput).toHaveBeenCalledTimes(2);
+  });
+
+  it("degrades instead of truncating when the store's answer overflows a heuristic ceiling", async () => {
+    const { groupId, device } = await seedGroupWithDevice();
+    vi.spyOn(awsAdapter, "searchThingsConnectivity").mockResolvedValue(success(new Map()));
+    answerFacts(servingStore, device.thingName, STORE);
+    const warehouse = answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
+    vi.spyOn(servingStore, "getDevicesDataByExperiment").mockImplementation(
+      (_t, _f, _to, _b, limit) =>
+        Promise.resolve(
+          success(
+            Array.from({ length: limit }, (_, index) => ({
+              bucketStart: STORE.at,
+              experimentId: `exp-${String(index)}`,
+              count: 1,
+            })),
+          ),
+        ),
+    );
+    vi.spyOn(servingStore, "getDevicesFirmware").mockImplementation((_t, _f, _to, limit) =>
+      Promise.resolve(
+        success(
+          Array.from({ length: limit }, (_, index) => ({
+            clientId: device.thingName,
+            version: `1.0.${String(index)}`,
+            lastSeen: STORE.at,
+          })),
+        ),
+      ),
+    );
+
+    const result = await useCase.execute(groupId, WINDOW, "store");
+
+    assertSuccess(result);
+    expect(factsIn(result.value)).toEqual({
+      ...expectedFacts(device.id, STORE),
+      dataByExperiment: [],
+      firmware: [],
+    });
+    expect(result.value.pipelineUnavailable).toBe(true);
+    expect(warehouse.dataByExperiment).not.toHaveBeenCalled();
+    expect(warehouse.firmware).not.toHaveBeenCalled();
   });
 
   it("propagates a repository failure", async () => {
@@ -277,7 +512,11 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
       failure(AppError.internal("boom")),
     );
 
-    const result = await useCase.execute("11111111-1111-4111-8111-111111111111", WINDOW);
+    const result = await useCase.execute(
+      "11111111-1111-4111-8111-111111111111",
+      WINDOW,
+      "warehouse",
+    );
 
     assertFailure(result);
   });
