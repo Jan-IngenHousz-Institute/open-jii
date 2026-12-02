@@ -186,33 +186,40 @@ it.each([
   });
 });
 
-it("uses the ordinary email callback when verification returns a redirect envelope", async () => {
-  const ordinarySession = vi.fn();
-  server.use(
-    http.post(`${authUrl}/email-otp/send-verification-otp`, () =>
-      HttpResponse.json({ success: true }),
-    ),
-    http.post(`${authUrl}/sign-in/email-otp`, () =>
-      HttpResponse.json({ redirect: true, url: "#unexpected" }),
-    ),
-    http.get(`${authUrl}/get-session`, () => {
-      ordinarySession();
-      return HttpResponse.json(createSession({ user: { email } }));
-    }),
-  );
+it.each([
+  { callbackUrl: "/platform", registered: true, destination: "/platform" },
+  { callbackUrl: undefined, registered: true, destination: "/platform" },
+  { callbackUrl: undefined, registered: false, destination: "/en-US/register" },
+])(
+  "returns to $destination after an ordinary email sign-in",
+  async ({ callbackUrl, registered, destination }) => {
+    const ordinarySession = vi.fn();
+    server.use(
+      http.post(`${authUrl}/email-otp/send-verification-otp`, () =>
+        HttpResponse.json({ success: true }),
+      ),
+      http.post(`${authUrl}/sign-in/email-otp`, () =>
+        HttpResponse.json({ redirect: true, url: "#unexpected" }),
+      ),
+      http.get(`${authUrl}/get-session`, () => {
+        ordinarySession();
+        return HttpResponse.json(createSession({ user: { email, registered } }));
+      }),
+    );
 
-  const user = userEvent.setup();
-  const { router } = render(<EmailLoginForm locale="en-US" callbackUrl="/platform" />);
-  await user.type(screen.getByRole("textbox", { name: "auth.email" }), email);
-  await user.click(screen.getByRole("button", { name: "auth.continueWithEmail" }));
-  await screen.findByRole("heading", { name: "auth.checkEmail" });
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: "123456" } });
+    const user = userEvent.setup();
+    const { router } = render(<EmailLoginForm locale="en-US" callbackUrl={callbackUrl} />);
+    await user.type(screen.getByRole("textbox", { name: "auth.email" }), email);
+    await user.click(screen.getByRole("button", { name: "auth.continueWithEmail" }));
+    await screen.findByRole("heading", { name: "auth.checkEmail" });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "123456" } });
 
-  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/platform"));
-  expect(router.push).toHaveBeenCalledOnce();
-  expect(ordinarySession).toHaveBeenCalled();
-  expect(window.location.hash).toBe("");
-});
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(destination));
+    expect(router.push).toHaveBeenCalledOnce();
+    expect(ordinarySession).toHaveBeenCalled();
+    expect(window.location.hash).toBe("");
+  },
+);
 
 it("keeps the ordinary callback when passkey authentication returns a redirect envelope", async () => {
   mockWebAuthn(false);
@@ -246,6 +253,24 @@ it.each(["github", "orcid"])(
   },
 );
 
+it("re-enables the social sign-in button after a network failure", async () => {
+  openLogin();
+  server.use(http.post(`${authUrl}/sign-in/social`, () => HttpResponse.error()));
+  const { router } = render(
+    <OAuthLoginForm
+      locale="en-US"
+      provider={{ id: "github", name: "GitHub" }}
+      callbackUrl="/platform"
+    />,
+  );
+  const button = screen.getByRole("button", { name: "auth.loginWith-github" });
+  await userEvent.setup().click(button);
+
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(router.push).not.toHaveBeenCalled();
+  expect(window.location.hash).toBe("");
+});
+
 it("sends a code and shows the request error when verification refuses the continuation", async () => {
   openLogin();
   server.use(
@@ -265,15 +290,26 @@ it("sends a code and shows the request error when verification refuses the conti
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/en-US/oauth/consent?invalid=1"));
 });
 
-it("shows the request error when passkey verification refuses the continuation", async () => {
-  openLogin();
-  mockWebAuthn(false);
-  server.use(
-    http.post(`${authUrl}/passkey/verify-authentication`, () =>
-      HttpResponse.json({ error: "invalid_signature" }, { status: 400 }),
-    ),
-  );
-  const { router } = render(<PasskeyLoginButton locale="en-US" callbackUrl="/platform" />);
-  await userEvent.setup().click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
-  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/en-US/oauth/consent?invalid=1"));
-});
+it.each([false, true])(
+  "shows the request error when passkey verification refuses the continuation (conditional=%s)",
+  async (conditional) => {
+    openLogin();
+    mockWebAuthn(conditional);
+    server.use(
+      http.post(`${authUrl}/passkey/verify-authentication`, () =>
+        HttpResponse.json({ error: "invalid_signature" }, { status: 400 }),
+      ),
+    );
+    const { router } = render(
+      conditional ? (
+        <EmailLoginForm locale="en-US" callbackUrl="/platform" />
+      ) : (
+        <PasskeyLoginButton locale="en-US" callbackUrl="/platform" />
+      ),
+    );
+    if (!conditional) {
+      await userEvent.setup().click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
+    }
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/en-US/oauth/consent?invalid=1"));
+  },
+);
