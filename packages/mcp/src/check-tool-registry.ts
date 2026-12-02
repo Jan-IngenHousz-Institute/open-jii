@@ -20,11 +20,17 @@ export function checkToolRegistry(
   tools: readonly ServedToolMetadata[],
 ) {
   const entriesByName = new Map(entries.map((entry) => [entry.name, entry]));
-  const servedNames = new Set(tools.map((tool) => tool.name));
+  const servedNames = new Set<string>();
+  const duplicateServedNames = new Set<string>();
   const missingEntries: string[] = [];
   const differences: ToolMetadataDifference[] = [];
 
   for (const tool of tools) {
+    if (servedNames.has(tool.name)) {
+      duplicateServedNames.add(tool.name);
+    }
+    servedNames.add(tool.name);
+
     const entry = entriesByName.get(tool.name);
     if (!entry) {
       missingEntries.push(tool.name);
@@ -47,5 +53,10 @@ export function checkToolRegistry(
     .filter((entry) => !servedNames.has(entry.name))
     .map((entry) => entry.name);
 
-  return { missingEntries, missingTools, differences };
+  return {
+    missingEntries,
+    missingTools,
+    differences,
+    duplicateServedNames: [...duplicateServedNames],
+  };
 }
