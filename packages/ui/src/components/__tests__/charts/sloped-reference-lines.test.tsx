@@ -286,6 +286,21 @@ describe("sloped reference lines in Plotly", () => {
     expect(container.querySelector(".shapelayer path")).not.toBeInTheDocument();
     expect(container).not.toHaveTextContent("Target");
   });
+
+  it("draws a saved slope when Plotly resolves numeric text as a linear axis", async () => {
+    const data: CartesianSeries[] = [{ traceType: "scatter", x: ["1", "2", "3"], y: [3, 5, 6] }];
+    const publishAxisTypes = vi.fn();
+    const { container } = render(
+      <CartesianChart
+        data={data}
+        config={{ ...config, referenceLines: [slopedLine] }}
+        onPrimaryAxisTypes={publishAxisTypes}
+      />,
+    );
+
+    await waitFor(() => expect(container.querySelector(".shapelayer path")).toBeInTheDocument());
+    expect(publishAxisTypes).toHaveBeenLastCalledWith({ x: "linear", y: "linear" });
+  });
   it("keeps equation markers on the line in a larger SVG downloaded from the modebar", async () => {
     const data: CartesianSeries[] = [
       { traceType: "scatter", x: [1, 2, 3], y: [1, 2, 6], marker: { size: 26 } },

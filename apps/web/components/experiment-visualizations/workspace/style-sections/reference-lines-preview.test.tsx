@@ -1,20 +1,38 @@
 import { createExperimentTable, createVisualization } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { renderWithForm, screen, userEvent, waitFor } from "@/test/test-utils";
-import { describe, expect, it } from "vitest";
+import { act, renderWithForm, screen, userEvent, waitFor } from "@/test/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { CartesianChartProps } from "@repo/ui/components/charts/cartesian-chart";
 
 import { ScatterRenderer } from "../../charts/basic/scatter/renderer";
 import type { ChartFormValues } from "../../charts/chart-config";
 import { ChartAxisPreviewProvider } from "../context/chart-axis-preview-context";
 import { ReferenceLinesSection } from "./reference-lines-section";
 
+const { cartesianChart } = vi.hoisted(() => ({
+  cartesianChart: vi.fn((_props: CartesianChartProps) => null),
+}));
+vi.mock("@/components/charts/cartesian-chart", () => ({ CartesianChart: cartesianChart }));
+
+const axisCases = [
+  { x: ["1", "2", "3"], traceX: [1, 2, 3], displayedType: "linear", disabled: false },
+  {
+    x: ["one", "two", "three"],
+    traceX: ["one", "two", "three"],
+    displayedType: "category",
+    disabled: true,
+  },
+] as const;
+
 describe("reference line availability in a chart preview", () => {
-  it.each([
-    { x: ["1", "2", "3"], disabled: false },
-    { x: ["one", "two", "three"], disabled: true },
-  ])("uses the displayed type for a string column containing $x", async ({ x, disabled }) => {
+  beforeEach(() => {
+    cartesianChart.mockClear();
+  });
+
+  it.each(axisCases)("uses the displayed $displayedType axis type", async (fixture) => {
+    const { x, traceX, displayedType, disabled } = fixture;
     const user = userEvent.setup();
     const columns = [
       { name: "sample", type_name: "STRING", type_text: "STRING" },
@@ -44,7 +62,7 @@ describe("reference line availability in a chart preview", () => {
       config: { ...config },
     });
     const rows = x.map((sample, index) => ({ sample, reading: index + 1 }));
-    const { container } = renderWithForm<ChartFormValues>(
+    renderWithForm<ChartFormValues>(
       (form) => (
         <ChartAxisPreviewProvider>
           <ScatterRenderer visualization={visualization} experimentId="exp-1" data={rows} />
@@ -64,9 +82,14 @@ describe("reference line availability in a chart preview", () => {
       },
     );
 
-    await waitFor(() =>
-      expect(container.querySelector(".scatterlayer .point")).toBeInTheDocument(),
-    );
+    const publishAxisTypes = await waitFor(() => {
+      const props = cartesianChart.mock.calls.at(-1)?.[0];
+      expect(props?.data[0]?.x).toEqual(traceX);
+      if (!props?.onPrimaryAxisTypes)
+        throw new Error("The preview has not subscribed to axis types.");
+      return props.onPrimaryAxisTypes;
+    });
+    act(() => publishAxisTypes({ x: displayedType, y: "linear" }));
 
     await user.click(screen.getByRole("combobox", { name: "workspace.style.referenceLineAxis" }));
     const option = screen.getByRole("option", { name: "workspace.style.referenceLineSloped" });
