@@ -1,14 +1,14 @@
 import { z } from "zod/mini";
 
-import { STATUS_COMPONENTS } from "./status-components.js";
-import type { StatusReadings } from "./status-components.js";
+import { STATUS_COMPONENTS } from "./status-components.ts";
+import type { StatusReadings } from "./status-components.ts";
 import {
   STATUS_DOCUMENT_VERSION,
   STATUS_HISTORY_DAYS,
   dayRecordSchema,
   endedAt,
   statusComponentIdSchema,
-} from "./status-document.js";
+} from "./status-document.ts";
 import type {
   ComponentState,
   DayRecord,
@@ -17,14 +17,14 @@ import type {
   StatusComponent,
   StatusComponentId,
   StatusDocument,
-} from "./status-document.js";
+} from "./status-document.ts";
 import {
   minuteOf,
   recordMinute,
   recordUnknown,
   totalDegradedMinutes,
   uptimePercent,
-} from "./status-history.js";
+} from "./status-history.ts";
 
 /** A page that takes longer than this to answer feels broken to a visitor, even though it loads. */
 export const WEBSITE_SLOW_PROBE_MS = 3000;

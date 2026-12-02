@@ -18,7 +18,7 @@ import {
   isMembershipManagerRole,
   isOwnerRole,
   organizationSlugRejection,
-} from "./rules";
+} from "./rules.ts";
 
 /** The two directory states an organization can be in. */
 export const ORGANIZATION_VISIBILITIES = ["private", "public"] as const;

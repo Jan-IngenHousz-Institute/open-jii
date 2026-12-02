@@ -10,7 +10,7 @@ import {
   zNotificationPreferences,
   zUnreadNotificationCount,
   zUpdateNotificationPreferenceBody,
-} from "./notification.schema";
+} from "./notification.schema.ts";
 
 export const notificationContract = {
   listNotifications: oc

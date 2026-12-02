@@ -1,11 +1,11 @@
 /** PAR reference on a MicroPython board: the automated rig's anchor, replacing the typed handheld reading. */
-import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base";
-import type { ITransportAdapter } from "../../transport/interface";
-import type { Logger } from "../../utils/logger/logger";
-import { defaultLogger } from "../../utils/logger/logger";
-import type { BenchInstrument, InstrumentReading, InstrumentSetpoint } from "../interface";
-import { findReading } from "../interface";
-import { MICROPYTHON_COMMANDS, MICROPYTHON_IDENTITY_TOKEN } from "./commands";
+import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.ts";
+import type { ITransportAdapter } from "../../transport/interface.ts";
+import type { Logger } from "../../utils/logger/logger.ts";
+import { defaultLogger } from "../../utils/logger/logger.ts";
+import type { BenchInstrument, InstrumentReading, InstrumentSetpoint } from "../interface.ts";
+import { findReading } from "../interface.ts";
+import { MICROPYTHON_COMMANDS, MICROPYTHON_IDENTITY_TOKEN } from "./commands.ts";
 
 export interface MicroPythonParConfig {
   identifyTimeoutMs?: number;

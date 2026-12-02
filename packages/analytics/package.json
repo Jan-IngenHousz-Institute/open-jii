@@ -12,6 +12,7 @@
     }
   },
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "tsc --build tsconfig.build.json --verbose",
     "clean": "git clean -xdf .cache .turbo dist node_modules",

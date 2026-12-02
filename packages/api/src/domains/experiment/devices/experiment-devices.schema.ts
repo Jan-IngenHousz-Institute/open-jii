@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-import { zPageInfo } from "../../../shared/listing";
+import { zPageInfo } from "../../../shared/listing.ts";
 import {
   zDeviceConnectivity,
   zIotDevice,
   zIotDeviceFilterQuery,
   zIotDeviceStatusCounts,
-} from "../../iot/iot.schema";
-import { zExperimentIdPathParam } from "../experiment.schema";
+} from "../../iot/iot.schema.ts";
+import { zExperimentIdPathParam } from "../experiment.schema.ts";
 
 // The registry identity of a device on the tab. Certificate and governance
 // fields are deliberately omitted: experiment members see the devices serving

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { DEVICE_TRANSPORT_SUPPORT, getDeviceTransportSupport, isTransportSupported } from "./types";
+import {
+  DEVICE_TRANSPORT_SUPPORT,
+  getDeviceTransportSupport,
+  isTransportSupported,
+} from "./types.ts";
 
 describe("DEVICE_TRANSPORT_SUPPORT", () => {
   it("should declare multispeq as serial-only with Bluetooth Classic but no BLE", () => {

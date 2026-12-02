@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import type { Fixture } from "./fixture.js";
+import type { Fixture } from "./fixture.ts";
 
 /** Answers one API path with a fixed body, such as a state the database cannot hold yet. */
 export class FixtureRoute implements Fixture {

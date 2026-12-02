@@ -6,9 +6,9 @@ import {
   zExperimentVisualizationList,
 } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
-import { assertSafeFixtureDatabase, findSeedExperiment } from "../helpers.js";
-import type { FixtureTable } from "../ticket-screens/fixture-tables.js";
-import { FixtureWarehouse } from "../ticket-screens/fixture-warehouse.js";
+import { assertSafeFixtureDatabase, findSeedExperiment } from "../helpers.ts";
+import type { FixtureTable } from "../ticket-screens/fixture-tables.ts";
+import { FixtureWarehouse } from "../ticket-screens/fixture-warehouse.ts";
 
 export const SENSOR_RUNS: FixtureTable = {
   identifier: "synthetic_sensor_runs",
