@@ -105,7 +105,7 @@ Contentful stayed unreadable, which logs that line first because it had written 
   what else it waited on.
 - **A deploy shipped a stale bundle.** A `Cannot find module` error means `function.zip` was built
   before `@repo/monitoring` changed. Rebuild it with `pnpm turbo run build --filter=@repo/monitoring`
-  and then `npm run build` in `infrastructure/modules/monitoring/status-publisher/lambda`.
+  and then `pnpm run bundle` in `infrastructure/modules/monitoring/status-publisher/lambda`.
 
 ## When Contentful cannot be read
 
