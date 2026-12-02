@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { revalidateAuth } from "~/app/actions/revalidate";
+import { isOAuthRedirect } from "~/lib/oauth-redirect";
 
 import { authClient } from "@repo/auth/client";
 
@@ -23,7 +24,8 @@ export function useSignInPasskey() {
       if (response.error) throw new Error(response.error.message);
       return response.data;
     },
-    onSuccess: async () => {
+    onSuccess: async (data) => {
+      if (isOAuthRedirect(data)) return;
       await queryClient.invalidateQueries({ queryKey: ["auth"] });
       await revalidateAuth();
     },

@@ -1032,7 +1032,21 @@
     "checkEmail": null,
     "loginWith-passkey": "Mit Passkey anmelden",
     "lastUsed": "Zuletzt verwendet",
-    "passkeyError": "Passkey-Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut."
+    "passkeyError": "Passkey-Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "consent": {
+      "title": "{{app}} verbinden",
+      "account": "openJII-Konto: {{email}}",
+      "read": "Darf lesen, was Sie in openJII öffnen können",
+      "write": "Darf Änderungen vornehmen, die Sie genehmigen",
+      "approve": "Genehmigen",
+      "decline": "Ablehnen",
+      "pending": "Die Anfrage wird beantwortet …",
+      "errorTitle": "Die App konnte nicht verbunden werden",
+      "invalidRequest": "Diese Anfrage fehlt, ist ungültig oder ist abgelaufen. Starten Sie die Verbindung erneut in der App.",
+      "expiredRequest": "Diese Anfrage ist abgelaufen. Starten Sie die Verbindung erneut in der App.",
+      "appUnavailable": "openJII konnte die Informationen zu dieser App nicht laden. Starten Sie die Verbindung erneut in der App.",
+      "submitFailed": "openJII konnte Ihre Antwort nicht speichern. Starten Sie die Verbindung erneut in der App."
+    }
   },
   "registration": {
     "title": "Registrierung",

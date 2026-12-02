@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { getAuthCallback } from "~/lib/auth-callback";
+import { getAuthCallback, getExpiredOAuthReturn } from "~/lib/auth-callback";
+import { isOAuthRedirect } from "~/lib/oauth-redirect";
 
 import { cancelPasskeyCeremony } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
@@ -80,7 +81,11 @@ export function EmailLoginForm({
         if (!supported || cancelled) return;
         signInPasskeyMutation
           .mutateAsync({ autoFill: true })
-          .then(() => router.push(getAuthCallback(callbackUrl)))
+          .then((data) => {
+            if (!isOAuthRedirect(data)) {
+              router.push(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl));
+            }
+          })
           .catch(() => undefined);
       })
       .catch(() => undefined);
@@ -151,16 +156,20 @@ export function EmailLoginForm({
         return;
       }
 
+      if (isOAuthRedirect(result.data)) return;
+
       const user = result.data.user as { registered?: boolean } | undefined;
       const isRegistered = user?.registered;
+      const destination =
+        getExpiredOAuthReturn(locale) ?? (callbackUrl ? getAuthCallback(callbackUrl) : undefined);
 
       if (!isRegistered) {
-        const registerUrl = callbackUrl
-          ? `/${locale}/register?callbackUrl=${encodeURIComponent(getAuthCallback(callbackUrl))}`
+        const registerUrl = destination
+          ? `/${locale}/register?callbackUrl=${encodeURIComponent(destination)}`
           : `/${locale}/register`;
         router.push(registerUrl);
       } else {
-        router.push(getAuthCallback(callbackUrl));
+        router.push(destination ?? getAuthCallback(undefined));
       }
     } catch {
       otpForm.setError("code", { message: errorMessage });

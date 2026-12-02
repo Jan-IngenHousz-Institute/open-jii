@@ -1,0 +1,212 @@
+import { createSession } from "@/test/factories";
+import { server } from "@/test/msw/server";
+import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { http, HttpResponse } from "msw";
+import { redirect } from "next/navigation";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import Page from "~/app/[locale]/(auth)/oauth/consent/page";
+import { auth } from "~/app/actions/auth";
+import { env } from "~/env";
+import type { SearchParamType } from "~/util/searchParams";
+
+import { createInstance } from "@repo/i18n/client";
+import common from "@repo/i18n/locales/en-US/common.json";
+
+vi.unmock("@repo/i18n");
+vi.unmock("@repo/i18n/client");
+vi.mock("~/components/navigation/public-navbar", () => ({ PublicNavbar: () => null }));
+
+const i18n = createInstance();
+const provider = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/oauth2`;
+const appName = "Research Notebook";
+const email = "seed@openjii.local";
+
+beforeAll(async () => {
+  await i18n.init({
+    lng: "en-US",
+    resources: { "en-US": { common } },
+    defaultNS: "common",
+    interpolation: { escapeValue: false },
+  });
+});
+
+beforeEach(() => {
+  vi.mocked(auth).mockResolvedValue(createSession({ user: { email } }));
+});
+
+afterEach(() => {
+  vi.mocked(auth).mockReset();
+  vi.mocked(redirect).mockReset();
+});
+
+function request(overrides: Record<string, SearchParamType> = {}) {
+  const signedParams = {
+    client_id: "research-app",
+    scope: "openid profile offline_access openjii:read",
+    redirect_uri: "https://research-app.example/callback",
+    response_type: "code",
+    exp: String(Math.floor(Date.now() / 1000) + 60),
+  };
+  return {
+    ...signedParams,
+    ba_param: [...Object.keys(signedParams), "ba_param"],
+    sig: "signed",
+    ...overrides,
+  };
+}
+
+function mountApp(status = 200) {
+  const lookup = vi.fn();
+  server.use(
+    http.get(`${provider}/public-client`, ({ request }) => {
+      lookup(new URL(request.url).searchParams.get("client_id"));
+      return HttpResponse.json({ client_name: appName }, { status });
+    }),
+  );
+  return lookup;
+}
+
+async function showConsent(searchParams: Record<string, SearchParamType> = request()) {
+  const page = await Page({
+    params: Promise.resolve({ locale: "en-US" }),
+    searchParams: Promise.resolve(searchParams),
+  });
+  return render(<I18nextProvider i18n={i18n}>{page}</I18nextProvider>);
+}
+
+describe("App consent", () => {
+  it("names the app and account and shows the read permission", async () => {
+    const lookup = mountApp();
+    await showConsent();
+
+    expect(lookup).toHaveBeenCalledWith("research-app");
+    expect(screen.getByRole("heading", { name: `Connect ${appName}` })).toBeVisible();
+    expect(screen.getByText(`openJII account: ${email}`)).toBeVisible();
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent("Can read what you can open in openJII");
+
+    const user = userEvent.setup();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Approve" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Decline" })).toHaveFocus();
+  });
+
+  it("shows both requested permissions", async () => {
+    mountApp();
+    await showConsent(request({ scope: "openjii:read openjii:write offline_access" }));
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Can read what you can open in openJII",
+      "Can make changes you approve",
+    ]);
+  });
+
+  it.each([404, 500])("shows a readable error when the app lookup returns %s", async (status) => {
+    mountApp(status);
+    await showConsent();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "could not load information about this app",
+    );
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it.each([
+    ["missing", () => ({})],
+    ["repeated app", () => request({ client_id: ["other-app", "research-app"] })],
+    ["repeated permissions", () => request({ scope: ["openjii:read", "openjii:write"] })],
+  ])("has no approval controls for a %s request", async (_label, params) => {
+    const lookup = mountApp();
+    await showConsent(params());
+
+    expect(lookup).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("missing, invalid, or expired");
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
+  });
+
+  it.each([request({ exp: "1" }), { expired: "1" }])(
+    "shows an expired request after sign-in without contacting the app",
+    async (searchParams) => {
+      const lookup = mountApp();
+      await showConsent(searchParams);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "This request has expired. Start a new connection from the app.",
+      );
+      expect(lookup).not.toHaveBeenCalled();
+      expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    },
+  );
+
+  it.each([
+    { button: "Approve", accept: true, callback: "?code=issued" },
+    { button: "Decline", accept: false, callback: "?error=access_denied" },
+  ])(
+    "submits and follows the provider response on $button",
+    async ({ button, accept, callback }) => {
+      mountApp();
+      const submit = vi.fn<(submission: unknown) => void>();
+      window.history.replaceState(null, "", `/callback${callback}`);
+      const redirectUrl = `${window.location.href}#returned`;
+      server.use(
+        http.post(`${provider}/consent`, async ({ request }) => {
+          submit(await request.json());
+          return HttpResponse.json({ redirect: true, url: redirectUrl });
+        }),
+      );
+      const params = request({ callbackUrl: "https://unrelated.example" });
+      await showConsent(params);
+      await userEvent.setup().click(screen.getByRole("button", { name: button }));
+
+      await waitFor(() => expect(window.location.hash).toBe("#returned"));
+      expect(submit).toHaveBeenCalledOnce();
+      const [submission] = submit.mock.calls[0];
+      if (!submission || typeof submission !== "object" || !("accept" in submission)) {
+        throw new Error("Missing consent submission");
+      }
+      expect(submission.accept).toBe(accept);
+      if (!("oauth_query" in submission) || typeof submission.oauth_query !== "string") {
+        throw new Error("Missing signed query");
+      }
+      const sentQuery = new URLSearchParams(submission.oauth_query);
+      expect(sentQuery.get("client_id")).toBe("research-app");
+      expect(sentQuery.get("scope")).toBe("openid profile offline_access openjii:read");
+      expect(sentQuery.getAll("ba_param")).toEqual(params.ba_param);
+      expect(sentQuery.get("sig")).toBe("signed");
+      expect(sentQuery.has("callbackUrl")).toBe(false);
+    },
+  );
+
+  it.each([
+    [400, "missing, invalid, or expired"],
+    [503, "could not save your response"],
+  ])("ends the request without navigation when submission returns %s", async (status, message) => {
+    mountApp();
+    const previousUrl = window.location.href;
+    server.use(http.post(`${provider}/consent`, () => new HttpResponse(null, { status })));
+    await showConsent();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(window.location.href).toBe(previousUrl);
+  });
+
+  it("preserves the provider request while a new user completes registration", async () => {
+    mountApp();
+    vi.mocked(auth).mockResolvedValue(createSession({ user: { email, registered: false } }));
+    const navigation = new Error("Redirect");
+    vi.mocked(redirect).mockImplementation(() => {
+      throw navigation;
+    });
+
+    await expect(showConsent()).rejects.toThrow(navigation);
+    const registration = new URL(vi.mocked(redirect).mock.calls[0][0], "http://localhost");
+    const next = new URL(registration.searchParams.get("callbackUrl") ?? "", registration);
+    expect(registration.pathname).toBe("/en-US/register");
+    expect(next.pathname).toBe("/en-US/oauth/consent");
+    expect(next.searchParams.get("client_id")).toBe("research-app");
+    expect(next.searchParams.get("sig")).toBe("signed");
+  });
+});
