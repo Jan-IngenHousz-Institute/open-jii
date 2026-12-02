@@ -70,11 +70,11 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
 
   // A month covers a daily reporter for both warehouse-backed cards.
   const lookback = useMemo(() => resolveMonitoringPreset("last30d"), []);
-  const { data: firmwareHistory, isLoading: isLoadingFirmware } = useDeviceFirmwareHistory(
-    device.id,
-    lookback,
-    { enabled: isManagedFirmware },
-  );
+  const {
+    data: firmwareHistory,
+    isLoading: isLoadingFirmware,
+    isError: isFirmwareError,
+  } = useDeviceFirmwareHistory(device.id, lookback, { enabled: isManagedFirmware });
 
   // The verdict needs the release line; a version alone is just a string.
   // The guard call narrows inline where the derived boolean cannot.
@@ -294,6 +294,9 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
   function renderFirmwareBody() {
     if (isLoadingFirmware) {
       return <Skeleton className="h-5 w-40" />;
+    }
+    if (isFirmwareError) {
+      return <CardDescription>{t("iot.devices.firmware.versionUnavailable")}</CardDescription>;
     }
     const reported = latestReportedVersion(firmwareHistory?.versions ?? []);
     if (reported === null) {
