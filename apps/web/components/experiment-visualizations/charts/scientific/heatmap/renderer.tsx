@@ -1,7 +1,7 @@
 "use client";
 
 import { Heatmap } from "@/components/charts/heatmap";
-import { useMemo } from "react";
+import { useContext, useLayoutEffect, useMemo } from "react";
 
 import { useTranslation } from "@repo/i18n";
 
@@ -9,6 +9,7 @@ import { narrowChartConfig } from "../../chart-config";
 import { ChartConfigError, ChartFrame } from "../../chart-frame";
 import { useChartData } from "../../hooks/use-chart-data";
 import type { ChartRendererProps } from "../../types";
+import { HeatmapPreviewValueRange } from "./preview-value-range";
 import type { HeatmapDegenerateReason, HeatmapTransformResult } from "./transform";
 import { transformHeatmapData } from "./transform";
 
@@ -17,7 +18,9 @@ export function HeatmapRenderer({
   experimentId,
   data: providedData,
 }: ChartRendererProps) {
-  const { t } = useTranslation("experimentVisualizations");
+  const { t, i18n } = useTranslation("experimentVisualizations");
+  const previewValueRange = useContext(HeatmapPreviewValueRange);
+  const locale = i18n.resolvedLanguage ?? i18n.language;
 
   const { rows, isLoading, isRefreshing, error, truncation } = useChartData(
     visualization,
@@ -28,16 +31,24 @@ export function HeatmapRenderer({
   const dataSources = visualization.dataConfig.dataSources;
 
   // KEEP IN SYNC with the field reads in `transformHeatmapData`.
-  const { series, degenerateReason } = useMemo((): HeatmapTransformResult => {
+  const { series, degenerateReason, valueRange } = useMemo((): HeatmapTransformResult => {
     if (visualization.chartType !== "heatmap") {
       return { series: [], degenerateReason: null };
     }
-    return transformHeatmapData(rows, dataSources, chartConfig);
+    return transformHeatmapData(rows, dataSources, chartConfig, {
+      dataPresent: t("workspace.style.heatmapDataPresent"),
+      value: t("workspace.style.heatmapValue"),
+      formatCutPoint: (cut) => cut.toLocaleString(locale, { maximumSignificantDigits: 21 }),
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
   }, [
     rows,
     dataSources,
     visualization.chartType,
+    t,
+    locale,
+    chartConfig.heatmapColorMode,
+    chartConfig.heatmapThresholds,
     chartConfig.heatmapColorscale,
     chartConfig.heatmapReverseScale,
     chartConfig.heatmapShowColorbar,
@@ -46,6 +57,14 @@ export function HeatmapRenderer({
     chartConfig.heatmapShowText,
     chartConfig.heatmapTextDecimals,
   ]);
+
+  useLayoutEffect(() => {
+    if (!previewValueRange) return;
+    previewValueRange.current = valueRange;
+    return () => {
+      previewValueRange.current = undefined;
+    };
+  }, [previewValueRange, valueRange]);
 
   if (visualization.chartType !== "heatmap") {
     return <ChartConfigError message={t("errors.invalidConfiguration")} />;
@@ -58,6 +77,8 @@ export function HeatmapRenderer({
       singleAxisValue: "errors.heatmapSingleAxisValue",
       flatZ: "errors.heatmapFlatZ",
       sparseGrid: "errors.heatmapSparseGrid",
+      presenceCellLimit: "errors.heatmapPresenceCellLimit",
+      discreteAxisLimit: "errors.heatmapDiscreteAxisLimit",
     };
     return <ChartConfigError message={t(messageKeyByReason[degenerateReason])} />;
   }

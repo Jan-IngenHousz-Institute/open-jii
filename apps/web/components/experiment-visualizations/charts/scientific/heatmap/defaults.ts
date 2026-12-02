@@ -9,6 +9,7 @@ export function heatmapDefaultConfig(): ChartFormConfig {
     showLegend: false,
     showGrid: false,
     useWebGL: false,
+    heatmapColorMode: "continuous",
     heatmapColorscale: "Viridis",
     heatmapShowColorbar: true,
     heatmapColorbarTitle: "",

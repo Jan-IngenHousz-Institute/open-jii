@@ -66,6 +66,8 @@ export function CartesianRenderer({
   const rowCountOf = useTableRowCounts(experimentId);
 
   const chartConfig = narrowChartConfig(visualization);
+  const markerShapePerGroup =
+    visualization.chartType === "scatter" && chartConfig.markerShapePerGroup === true;
   const supportsSloped = supportsSlopedReferenceLines(visualization.chartType);
   const publishAxisTypes = useChartAxisPreviewPublisher();
 
@@ -135,6 +137,7 @@ export function CartesianRenderer({
       supportsContinuousColor,
       supportsSize,
       colorColumnType,
+      markerShapePerGroup,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
   }, [
@@ -144,6 +147,7 @@ export function CartesianRenderer({
     supportsContinuousColor,
     supportsSize,
     colorColumnType,
+    markerShapePerGroup,
     chartConfig.bubbleMaxSize,
     chartConfig.bubbleMinSize,
     chartConfig.color,
