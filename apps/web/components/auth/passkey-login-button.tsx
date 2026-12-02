@@ -4,8 +4,9 @@ import { Fingerprint, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSignInPasskey } from "~/hooks/auth/useSignInPasskey/useSignInPasskey";
 import { getAuthCallback, getExpiredOAuthReturn } from "~/lib/auth-callback";
-import { getOAuthErrorReturn, isOAuthRedirect } from "~/lib/oauth-redirect";
+import { getOAuthErrorReturn } from "~/lib/oauth-redirect";
 
+import { didFollowAppRedirect } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -26,7 +27,7 @@ export function PasskeyLoginButton({ callbackUrl, locale, isLastUsed }: PasskeyL
   const handleClick = async () => {
     try {
       const data = await signInPasskey.mutateAsync(undefined);
-      if (!isOAuthRedirect(data)) {
+      if (!didFollowAppRedirect(data)) {
         router.push(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl));
       }
     } catch (error) {

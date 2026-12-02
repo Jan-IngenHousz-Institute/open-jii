@@ -7,9 +7,9 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { getAuthCallback, getExpiredOAuthReturn } from "~/lib/auth-callback";
-import { getOAuthErrorReturn, isOAuthRedirect } from "~/lib/oauth-redirect";
+import { getOAuthErrorReturn } from "~/lib/oauth-redirect";
 
-import { cancelPasskeyCeremony } from "@repo/auth/client";
+import { cancelPasskeyCeremony, didFollowAppRedirect } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -82,7 +82,7 @@ export function EmailLoginForm({
         signInPasskeyMutation
           .mutateAsync({ autoFill: true })
           .then((data) => {
-            if (!isOAuthRedirect(data)) {
+            if (!didFollowAppRedirect(data)) {
               router.push(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl));
             }
           })
@@ -164,10 +164,9 @@ export function EmailLoginForm({
         return;
       }
 
-      if (isOAuthRedirect(result.data)) return;
+      if (didFollowAppRedirect(result.data)) return;
 
-      const user = result.data.user as { registered?: boolean } | undefined;
-      const isRegistered = user?.registered;
+      const isRegistered = result.data?.user?.registered;
       const destination =
         getExpiredOAuthReturn(locale) ?? (callbackUrl ? getAuthCallback(callbackUrl) : undefined);
 

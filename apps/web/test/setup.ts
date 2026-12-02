@@ -314,6 +314,7 @@ vi.mock("@repo/auth/client", () => ({
   cancelPasskeyCeremony: vi.fn(),
   hasExpiredOAuthRequest: () => false,
   hasOAuthRequest: () => false,
+  didFollowAppRedirect: () => false,
   authClient: {
     signOut: vi.fn().mockResolvedValue({ data: null, error: null }),
     emailOtp: {

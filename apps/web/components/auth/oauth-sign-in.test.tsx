@@ -1,3 +1,4 @@
+import { createSession } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { http, HttpResponse } from "msw";
@@ -81,9 +82,7 @@ it.each([false, true])("returns from email sign-in with expired=%s", async (expi
     }),
     http.post(`${authUrl}/sign-in/email-otp`, async ({ request }) => {
       verified(await request.json());
-      return HttpResponse.json(
-        expired ? { user: { registered: true } } : { redirect: true, url: "#provider-return" },
-      );
+      return HttpResponse.json({ redirect: true, url: "#provider-return" });
     }),
   );
   const user = userEvent.setup();
@@ -92,7 +91,14 @@ it.each([false, true])("returns from email sign-in with expired=%s", async (expi
   await user.click(screen.getByRole("button", { name: "auth.continueWithEmail" }));
   await screen.findByRole("heading", { name: "auth.checkEmail" });
   expect(sent).toHaveBeenCalledWith({ email, type: "sign-in" });
-  if (expired) openLogin(true);
+  if (expired) {
+    openLogin(true);
+    server.use(
+      http.get(`${authUrl}/get-session`, () =>
+        HttpResponse.json(createSession({ user: { email } })),
+      ),
+    );
+  }
 
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "123456" } });
   if (expired) {
@@ -119,9 +125,7 @@ it.each([
     server.use(
       http.post(`${authUrl}/passkey/verify-authentication`, async ({ request }) => {
         verified(await request.json());
-        return HttpResponse.json(
-          expired ? { user: { registered: true } } : { redirect: true, url: "#provider-return" },
-        );
+        return HttpResponse.json({ redirect: true, url: "#provider-return" });
       }),
     );
 
@@ -137,6 +141,7 @@ it.each([
     }
     if (expired) {
       await waitFor(() => expect(router.push).toHaveBeenCalledWith(expiryPage));
+      expect(window.location.hash).toBe("");
     } else {
       await waitFor(() => expect(window.location.hash).toBe("#provider-return"));
       expect(router.push).not.toHaveBeenCalled();
@@ -175,6 +180,34 @@ it.each([
     errorCallbackURL: `${base}/login-error`,
     ...(expired ? {} : { oauth_query: signedQuery }),
   });
+});
+
+it("uses the ordinary email callback when verification returns a redirect envelope", async () => {
+  const ordinarySession = vi.fn();
+  server.use(
+    http.post(`${authUrl}/email-otp/send-verification-otp`, () =>
+      HttpResponse.json({ success: true }),
+    ),
+    http.post(`${authUrl}/sign-in/email-otp`, () =>
+      HttpResponse.json({ redirect: true, url: "#unexpected" }),
+    ),
+    http.get(`${authUrl}/get-session`, () => {
+      ordinarySession();
+      return HttpResponse.json(createSession({ user: { email } }));
+    }),
+  );
+
+  const user = userEvent.setup();
+  const { router } = render(<EmailLoginForm locale="en-US" callbackUrl="/platform" />);
+  await user.type(screen.getByRole("textbox", { name: "auth.email" }), email);
+  await user.click(screen.getByRole("button", { name: "auth.continueWithEmail" }));
+  await screen.findByRole("heading", { name: "auth.checkEmail" });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "123456" } });
+
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/platform"));
+  expect(router.push).toHaveBeenCalledOnce();
+  expect(ordinarySession).toHaveBeenCalled();
+  expect(window.location.hash).toBe("");
 });
 
 it("keeps the ordinary callback when passkey authentication returns a redirect envelope", async () => {
