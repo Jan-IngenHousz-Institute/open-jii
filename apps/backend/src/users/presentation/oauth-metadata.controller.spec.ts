@@ -1,3 +1,7 @@
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import request from "supertest";
+import type { App } from "supertest/types";
 import { z } from "zod";
 
 import { mcpIssuer } from "@repo/auth/mcp";
@@ -38,3 +42,37 @@ describe("OAuth metadata", () => {
     },
   );
 });
+
+describe.each(["http://localhost:3020", "http://localhost:3020/"])(
+  "OAuth metadata for the API origin %s",
+  (apiUrl) => {
+    let app: INestApplication<App>;
+
+    beforeAll(async () => {
+      vi.resetModules();
+      vi.stubEnv("NEXT_PUBLIC_API_URL", apiUrl);
+      const { OAuthMetadataController } = await import("./oauth-metadata.controller");
+      const moduleRef = await Test.createTestingModule({
+        controllers: [OAuthMetadataController],
+      }).compile();
+      app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+      await app.init();
+    });
+
+    afterAll(async () => {
+      await app.close();
+      vi.unstubAllEnvs();
+    });
+
+    it.each(["oauth-authorization-server", "openid-configuration"])(
+      "publishes %s at the root address with a single-slash issuer",
+      async (document) => {
+        const response = await request(app.getHttpServer())
+          .get(`/.well-known/${document}/api/v1/auth`)
+          .expect(200);
+        const metadata = z.object({ issuer: z.string() }).passthrough().parse(response.body);
+        expect(metadata.issuer).toBe("http://localhost:3020/api/v1/auth");
+      },
+    );
+  },
+);

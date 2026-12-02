@@ -1,13 +1,16 @@
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020";
+import { sharedAuthOptions } from "./options.ts";
+
+// Trimmed the way Better Auth trims its baseURL, so these strings match the issuer it signs with.
+const apiOrigin = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020").replace(/\/+$/, "");
 
 export const MCP_SCOPES = {
   read: "openjii:read",
   write: "openjii:write",
 } as const;
 
-export const mcpResource = `${apiUrl}/mcp`;
+export const mcpResource = `${apiOrigin}/mcp`;
 
-export const mcpIssuer = `${apiUrl}/api/v1/auth`;
+export const mcpIssuer = `${apiOrigin}${sharedAuthOptions.basePath}`;
 
 export const mcpScopesSupported = [MCP_SCOPES.read, MCP_SCOPES.write];
 
