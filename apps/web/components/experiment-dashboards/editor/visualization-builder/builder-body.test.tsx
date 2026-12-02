@@ -119,7 +119,7 @@ describe("BuilderBody", () => {
     server.mount(contract.experiments.getExperimentTables, {
       body: [createExperimentTable({ identifier: "raw_data", displayName: "Raw" })],
     });
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable()],
     });
     const { form } = renderInProvider(
@@ -150,7 +150,7 @@ describe("BuilderBody", () => {
     server.mount(contract.experiments.getExperimentTables, {
       body: [createExperimentTable({ identifier: "raw_data", displayName: "Raw" })],
     });
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable()],
     });
     const { form } = renderInProvider(
@@ -183,7 +183,7 @@ describe("BuilderBody", () => {
         createExperimentTable({ identifier: "other_table", displayName: "Other" }),
       ],
     });
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable()],
     });
     const { form } = renderInProvider(

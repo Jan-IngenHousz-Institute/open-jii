@@ -116,7 +116,11 @@ export const zScopedActivity = z.object({
 /**
  * `scoped` and `baseline` are null before the pipeline's first refresh and
  * while the warehouse is unavailable; both endpoints degrade to empty slots
- * rather than an error.
+ * rather than an error. `live` is true when the figures are the experiment's
+ * own count of the rows held now, which asking again can move; `computedAt` is
+ * then the store's time as that count read, to the microsecond in one
+ * fixed-width UTC form, so of two such replies the later in text order is newer.
+ * Without `live`, the reply does not say whether its figures are live.
  */
 export const zScopedMetricsResponse = z.object({
   scope: zMetricsScope,
@@ -128,6 +132,7 @@ export const zScopedMetricsResponse = z.object({
     })
     .nullable(),
   computedAt: z.string().nullable(),
+  live: z.boolean().optional(),
 });
 
 export const zResourceKind = z.enum(["experiment", "protocol", "macro", "workbook"]);

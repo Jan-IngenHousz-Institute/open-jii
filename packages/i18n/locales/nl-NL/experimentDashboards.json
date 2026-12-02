@@ -49,7 +49,8 @@
     "addWidget": "Widget toevoegen",
     "modebar": {
       "cursor": "Selecteren",
-      "dropHint": "Klik om te plaatsen"
+      "dropHint": "Klik om te plaatsen",
+      "filterLimit": "Een dashboard neemt hoogstens {{max}} filters"
     },
     "widgetTypes": {
       "visualization": "Visualisatie",
@@ -163,7 +164,11 @@
     "expandedPreviewDescription": "Full-size preview of the widget content.",
     "tableLoadFailed": "Tabel kon niet worden geladen",
     "tableLoadFailedDescription": "De tabel waarnaar dit widget verwijst, is mogelijk verwijderd of niet beschikbaar.",
-    "tablePageOf": "Pagina {{page}} van {{totalPages}}"
+    "tablePageOf": "Pagina {{page}} van {{totalPages}}",
+    "filterTooManyValues": "Kies hoogstens {{maxValues}} waarden. Een langere lijst wordt niet toegepast.",
+    "filterTooManyFilters": "Dit dashboard heeft meer dan {{maxFilters}} filters op deze tabel, dus dit filter wordt niet toegepast.",
+    "filterSkippedTooManyValues": "{{name}} (meer dan {{max}} waarden)",
+    "filterSkippedTooManyFilters": "{{name}} (meer filters dan één leesactie neemt)"
   },
   "overview": {
     "title": "Dashboards",

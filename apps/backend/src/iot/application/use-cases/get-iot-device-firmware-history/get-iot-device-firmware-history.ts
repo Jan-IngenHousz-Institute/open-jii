@@ -5,6 +5,7 @@ import type { DeviceFirmwareVersion, MonitoringBucket } from "@repo/api/domains/
 import { AppError, Result, failure } from "../../../../common/utils/fp-utils";
 import type { DeviceDataSource } from "../../../core/models/device-data.model";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+import { DeviceDataSourceService } from "../../services/device-data-source.service";
 import { ReadableDeviceExperimentsService } from "../../services/readable-device-experiments.service";
 import { GetDeviceFirmwareHistoryUseCase } from "../get-device-firmware-history/get-device-firmware-history";
 
@@ -18,6 +19,7 @@ export class GetIotDeviceFirmwareHistoryUseCase {
   private readonly logger = new Logger(GetIotDeviceFirmwareHistoryUseCase.name);
 
   constructor(
+    private readonly dataSource: DeviceDataSourceService,
     private readonly deviceRepository: IotDeviceRepository,
     private readonly readableExperiments: ReadableDeviceExperimentsService,
     private readonly getDeviceFirmwareHistory: GetDeviceFirmwareHistoryUseCase,
@@ -49,6 +51,19 @@ export class GetIotDeviceFirmwareHistoryUseCase {
     }
     const thingName = deviceResult.value.thingName;
 
+    return this.dataSource.readFrom(source, (readSource) =>
+      this.firmwareHistory(thingName, from, to, bucket, userId, readSource),
+    );
+  }
+
+  private async firmwareHistory(
+    thingName: string,
+    from: string,
+    to: string,
+    bucket: MonitoringBucket,
+    userId: string,
+    source: DeviceDataSource,
+  ): Promise<Result<DeviceFirmwareVersion[]>> {
     const experimentsResult = await this.readableExperiments.list(thingName, userId, source, {
       from,
       to,

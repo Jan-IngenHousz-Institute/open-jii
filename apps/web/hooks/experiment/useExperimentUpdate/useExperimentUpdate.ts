@@ -72,7 +72,9 @@ export const useExperimentUpdate = () => {
             }),
           });
           await queryClient.invalidateQueries({
-            queryKey: orpc.experiments.getExperimentData.key({ input: { id: variables.id } }),
+            queryKey: orpc.experiments.queryExperimentData.key({
+              input: { params: { id: variables.id } },
+            }),
           });
         }
       },
