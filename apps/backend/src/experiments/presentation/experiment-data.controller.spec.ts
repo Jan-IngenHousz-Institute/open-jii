@@ -345,6 +345,46 @@ describe("ExperimentDataController", () => {
     });
   });
 
+  describe("queryExperimentData", () => {
+    it("reads the body's read from the experiment in the path, from the source the flag picks", async () => {
+      vi.spyOn(testApp.module.get(ExperimentDataSourceService), "sourceFor").mockResolvedValue(
+        "store",
+      );
+      vi.spyOn(getExperimentDataUseCase, "execute").mockResolvedValue(success([]));
+      const read = {
+        tableName: "raw_data",
+        page: 2,
+        pageSize: 10,
+        filters: [{ column: "plot", operator: "equals", value: "A1" }],
+      };
+
+      await testApp
+        .post(`/api/v1/experiments/${readableExperimentId}/data/query`)
+        .withAuth(testUserId)
+        .send(read)
+        .expect(200);
+
+      expect(getExperimentDataUseCase.execute).toHaveBeenCalledWith(
+        readableExperimentId,
+        testUserId,
+        read,
+        "store",
+      );
+    });
+
+    it("maps a use-case failure to its HTTP status", async () => {
+      vi.spyOn(getExperimentDataUseCase, "execute").mockResolvedValue(
+        failure(AppError.badRequest("Invalid experiment data request")),
+      );
+
+      await testApp
+        .post(`/api/v1/experiments/${readableExperimentId}/data/query`)
+        .withAuth(testUserId)
+        .send({ tableName: "raw_data" })
+        .expect(400);
+    });
+  });
+
   describe("getDistinctColumnValues", () => {
     it("returns distinct values on success", async () => {
       const experimentId = readableExperimentId;
@@ -478,6 +518,14 @@ describe("ExperimentDataController", () => {
           testApp
             .get(`/api/v1/experiments/${experimentId}/data?tableName=raw_data`)
             .withAuth(userId),
+      },
+      {
+        name: "query experiment data",
+        request: (experimentId: string, userId: string) =>
+          testApp
+            .post(`/api/v1/experiments/${experimentId}/data/query`)
+            .withAuth(userId)
+            .send({ tableName: "raw_data" }),
       },
       {
         name: "get distinct column values",

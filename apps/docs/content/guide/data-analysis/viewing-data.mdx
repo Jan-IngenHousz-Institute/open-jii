@@ -107,6 +107,13 @@ The **Device** filter uses these same labels. Its options load in name order
 without case sensitivity, including devices beyond the first page. The picker
 shows a loading hint while more options arrive.
 
+One filter takes at most 1,000 values. A chart or table takes at most 50
+filters of its own, and a dashboard at most 49 filter widgets, so a chart read
+together with its dashboard's filters and a zoomed range always fits in one
+read. The editors say so when you reach a limit and do not save past it. A
+chart, table, dashboard or Data page link saved with more reads without the
+filters past the limit and names them under the chart, table or filter bar.
+
 Exports and Python table loads keep the registry `device` struct unchanged.
 There, `device IS NULL` still finds unregistered sensors and `serial_number`
 contains only the registry serial. The platform computes display labels when

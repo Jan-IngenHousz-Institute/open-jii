@@ -1500,7 +1500,9 @@
     "presetThisMonth": "Deze maand",
     "presetLastMonth": "Vorige maand",
     "presetThisYear": "Dit jaar",
-    "presetYearToDate": "Sinds begin dit jaar"
+    "presetYearToDate": "Sinds begin dit jaar",
+    "filterLimit": "Een grafiek of tabel neemt hoogstens {{max}} filters.",
+    "tooManyValues": "Een filter neemt hoogstens {{max}} waarden. Verwijder er een paar om het toe te passen."
   },
   "ui": {
     "actions": {

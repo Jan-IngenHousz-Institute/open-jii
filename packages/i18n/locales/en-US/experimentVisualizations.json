@@ -97,6 +97,7 @@
     "showLegend": "Show Legend",
     "truncated": "Showing {{shown}} of {{total}} rows. Add a filter to see all matching rows.",
     "reduced": "Drawn at screen resolution from {{total}} rows.",
+    "partialResolution": "Drawn at screen resolution from part of the matching rows. Add a filter to see them all.",
     "showingAllPoints": "Showing every point.",
     "showAllPoints": "Show every point",
     "drawAtResolution": "Draw at screen resolution",
@@ -249,6 +250,21 @@
       "saving": "Saving...",
       "allChangesSaved": "All changes saved",
       "saveFailed": "Couldn't save your changes"
+    },
+    "exportFigure": {
+      "title": "Export figure",
+      "format": "File format",
+      "resolution": "Resolution",
+      "dpi": "{{dpi}} dpi",
+      "caption": "Include the chart name and link",
+      "webglNotice": "SVG embeds WebGL-drawn points as a bitmap at up to 4× screen resolution, about 384 dpi.",
+      "webglPngNotice": "WebGL-drawn points are capped at 4× screen resolution, about 384 dpi.",
+      "useLowerDpi": "This figure is too large for PNG at the selected resolution. Choose {{dpi}} dpi or SVG.",
+      "useSvg": "This figure is too large for PNG at any available resolution. Choose SVG.",
+      "pngAllocationError": "Your browser could not create a PNG at this size. Try a lower resolution or choose SVG.",
+      "download": "Download",
+      "downloading": "Preparing download…",
+      "error": "Could not export the figure. Try downloading it again."
     },
     "detailsSidebar": {
       "title": "Details",
@@ -963,7 +979,8 @@
       "invalidChart": "Check the chart settings before saving.",
       "invalidFilters": "Check the filter values before saving.",
       "nameRequired": "Enter a visualization name.",
-      "seriesRequired": "Add a data series."
+      "seriesRequired": "Add a data series.",
+      "filtersPastReadLimits": "A chart takes at most {{maxFilters}} filters, each with at most {{maxValues}} values."
     }
   }
 }

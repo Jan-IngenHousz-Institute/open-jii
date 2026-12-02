@@ -5,8 +5,11 @@ import { relativeFilterStaleTime } from "@/util/relative-filter-query-options";
 import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import { zExperimentDataAggregation } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type {
+  ExperimentDataAggregation,
+  ExperimentDataFilter,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { useExperimentVisualizationData } from "./useExperimentVisualizationData";
 
@@ -19,7 +22,7 @@ describe("useExperimentVisualizationData", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-02T12:00:59.000Z"));
       let serverAt = "2026-11-02T12:00:00.000Z";
-      const spy = server.mount(contract.experiments.getExperimentData, {
+      const spy = server.mount(contract.experiments.queryExperimentData, {
         body: () => [createExperimentDataTable(relative ? { filterEvaluatedAt: serverAt } : {})],
       });
       const client = createTestQueryClient();
@@ -54,7 +57,7 @@ describe("useExperimentVisualizationData", () => {
       if (relative) await waitFor(() => expect(spy.callCount).toBe(2));
       else expect(spy.callCount).toBe(1);
       expect(client.getQueryCache().getAll()).toHaveLength(1);
-      expect(JSON.parse(spy.calls.at(-1)?.query.filters ?? "[]")).toEqual(filters);
+      expect(zExperimentDataReadBody.parse(spy.calls.at(-1)?.body).filters).toEqual(filters);
       second.unmount();
       client.clear();
     },
@@ -81,7 +84,7 @@ describe("useExperimentVisualizationData", () => {
   );
 
   it("should return successful data and table info", async () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           name: "measurements",
@@ -166,11 +169,14 @@ describe("useExperimentVisualizationData", () => {
       );
 
     it("keeps drawing the previous rows, marked as refreshing, when only the filter changed", async () => {
-      server.mount(contract.experiments.getExperimentData, { body: [tableWith("all")] });
+      server.mount(contract.experiments.queryExperimentData, { body: [tableWith("all")] });
       const { result, rerender } = renderRead();
       await waitFor(() => expect(result.current.data?.rows).toEqual([{ plot: "all" }]));
 
-      server.mount(contract.experiments.getExperimentData, { body: [tableWith("A1")], delay: 100 });
+      server.mount(contract.experiments.queryExperimentData, {
+        body: [tableWith("A1")],
+        delay: 100,
+      });
       rerender({
         columns: ["plot"],
         filters: [{ column: "plot", operator: "equals", value: "A1" }],
@@ -185,11 +191,14 @@ describe("useExperimentVisualizationData", () => {
     });
 
     it("drops to loading when the new read asks for other columns", async () => {
-      server.mount(contract.experiments.getExperimentData, { body: [tableWith("all")] });
+      server.mount(contract.experiments.queryExperimentData, { body: [tableWith("all")] });
       const { result, rerender } = renderRead();
       await waitFor(() => expect(result.current.data?.rows).toEqual([{ plot: "all" }]));
 
-      server.mount(contract.experiments.getExperimentData, { body: [tableWith("A1")], delay: 100 });
+      server.mount(contract.experiments.queryExperimentData, {
+        body: [tableWith("A1")],
+        delay: 100,
+      });
       rerender({ columns: ["plot", "SPAD"] });
 
       expect(result.current.isLoading).toBe(true);
@@ -197,11 +206,73 @@ describe("useExperimentVisualizationData", () => {
     });
   });
 
+  it("sends its read by POST, the aggregation in the body and only the experiment id in the URL", async () => {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: [createExperimentDataTable()],
+    });
+    const aggregation: ExperimentDataAggregation = {
+      groupBy: [{ column: "timestamp", timeBucket: "hour" }],
+      functions: [{ column: "value", function: "avg" }],
+    };
+    const filters: ExperimentDataFilter[] = [{ column: "device", operator: "equals", value: "d1" }];
+
+    renderHook(() =>
+      useExperimentVisualizationData("exp-1", { tableName: "raw_data", aggregation, filters }),
+    );
+
+    await waitFor(() => expect(spy.called).toBe(true));
+    const url = new URL(spy.url);
+    expect(url.pathname).toBe("/api/v1/experiments/exp-1/data/query");
+    expect(url.search).toBe("");
+    expect(spy.body).toEqual({ tableName: "raw_data", aggregation, filters });
+  });
+
+  it("shares one request between two charts asking for the same read", async () => {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: [createExperimentDataTable()],
+    });
+    const config = { tableName: "raw_data", columns: ["time", "value"] };
+
+    const { result } = renderHook(() => ({
+      first: useExperimentVisualizationData("exp-1", config),
+      second: useExperimentVisualizationData("exp-1", { ...config }),
+    }));
+
+    await waitFor(() => expect(result.current.second.data).toBeDefined());
+    expect(spy.callCount).toBe(1);
+  });
+
+  it.each([
+    { status: 500, requests: 4 },
+    { status: 400, requests: 1 },
+  ])("asks $requests times for a read the server answers $status", async ({ status, requests }) => {
+    const spy = server.mount(contract.experiments.queryExperimentData, { status });
+
+    const { result } = renderHook(() =>
+      useExperimentVisualizationData("exp-1", { tableName: "raw_data", columns: ["time"] }),
+    );
+
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+    expect(spy.callCount).toBe(requests);
+  });
+
+  it("cancels its read when the chart unmounts", async () => {
+    const spy = server.mount(contract.experiments.queryExperimentData, { delay: "infinite" });
+
+    const { unmount } = renderHook(() =>
+      useExperimentVisualizationData("exp-1", { tableName: "raw_data", columns: ["time"] }),
+    );
+    await waitFor(() => expect(spy.called).toBe(true));
+    unmount();
+
+    await waitFor(() => expect(spy.calls[0]?.signal.aborted).toBe(true));
+  });
+
   it("drops orderBy when it doesn't match the aggregation projection", async () => {
     // Regression: groupBy on `pump`, orderBy on `timestamp` would generate
     // `ORDER BY \`timestamp\`` against an aggregated set that doesn't expose
     // `timestamp`; Databricks then errors with UNRESOLVED_COLUMN.
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           name: "macro_xyz",
@@ -227,14 +298,14 @@ describe("useExperimentVisualizationData", () => {
     );
 
     await waitFor(() => expect(spy.called).toBe(true));
-    const query = spy.calls.at(-1)?.query;
-    expect(query?.orderBy).toBeUndefined();
-    expect(query?.orderDirection).toBeUndefined();
+    const read = zExperimentDataReadBody.parse(spy.calls.at(-1)?.body);
+    expect(read.orderBy).toBeUndefined();
+    expect(read.orderDirection).toBeUndefined();
   });
 
   it("passes orderBy through unchanged for window-only aggregation (cumsum-only)", async () => {
     // A window-only read keeps raw rows, so a raw orderBy still resolves; dropping it 400'd cumsum.
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable({ name: "device" })],
     });
 
@@ -253,12 +324,12 @@ describe("useExperimentVisualizationData", () => {
     );
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.calls.at(-1)?.query.orderBy).toBe("device_id");
-    expect(spy.calls.at(-1)?.query.orderDirection).toBe("ASC");
+    expect(zExperimentDataReadBody.parse(spy.calls.at(-1)?.body).orderBy).toBe("device_id");
+    expect(zExperimentDataReadBody.parse(spy.calls.at(-1)?.body).orderDirection).toBe("ASC");
   });
 
   it("names the plotted columns on a row-window read so a wide table is not returned whole", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable({ name: "telemetry" })],
     });
 
@@ -281,11 +352,13 @@ describe("useExperimentVisualizationData", () => {
     );
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.calls.at(-1)?.query.columns).toBe("timestamp,device_id,uptime");
+    expect(zExperimentDataReadBody.parse(spy.calls.at(-1)?.body).columns).toBe(
+      "timestamp,device_id,uptime",
+    );
   });
 
   it("leaves the columns off a grouped read, which returns only its aggregates", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable({ name: "telemetry" })],
     });
 
@@ -301,14 +374,14 @@ describe("useExperimentVisualizationData", () => {
     );
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.calls.at(-1)?.query.columns).toBeUndefined();
+    expect(zExperimentDataReadBody.parse(spy.calls.at(-1)?.body).columns).toBeUndefined();
   });
 
   it("still drops orderBy when window functions coexist with row aggregates", async () => {
     // Mixed aggregation: cumsum + avg → not window-only, the outer
     // SELECT projects only groupBy/function aliases so a raw orderBy
     // can't resolve. Drop it to avoid UNRESOLVED_COLUMN.
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable({ name: "device" })],
     });
 
@@ -329,11 +402,11 @@ describe("useExperimentVisualizationData", () => {
     );
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.calls.at(-1)?.query.orderBy).toBeUndefined();
+    expect(zExperimentDataReadBody.parse(spy.calls.at(-1)?.body).orderBy).toBeUndefined();
   });
 
   it("resolves orderBy to the bucket alias when grouping by a time-bucketed column", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable({ name: "measurements" })],
     });
 
@@ -351,7 +424,7 @@ describe("useExperimentVisualizationData", () => {
     );
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.calls.at(-1)?.query.orderBy).toBe("timestamp_hour");
+    expect(zExperimentDataReadBody.parse(spy.calls.at(-1)?.body).orderBy).toBe("timestamp_hour");
   });
 
   it("remaps groupBy aliases back to source columns; function aliases pass through", async () => {
@@ -361,7 +434,7 @@ describe("useExperimentVisualizationData", () => {
     // groupBy aliases (`timestamp_hour` → `timestamp`) because those are
     // unambiguous; function aliases stay verbatim and the renderer
     // resolves them via `aggregateAliasForSource` / `rowKeyForFunction`.
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           name: "measurements",
@@ -409,7 +482,7 @@ describe("useExperimentVisualizationData", () => {
   });
 
   it("should handle loading state", async () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable({ name: "measurements" })],
       delay: 100,
     });
@@ -431,7 +504,7 @@ describe("useExperimentVisualizationData", () => {
   });
 
   it("should handle error state", async () => {
-    server.mount(contract.experiments.getExperimentData, { status: 500 });
+    server.mount(contract.experiments.queryExperimentData, { status: 500 });
 
     const { result } = renderHook(() =>
       useExperimentVisualizationData("exp-123", {
@@ -450,7 +523,7 @@ describe("useExperimentVisualizationData", () => {
   });
 
   it("should return undefined table info when body is empty", async () => {
-    server.mount(contract.experiments.getExperimentData, { body: [] });
+    server.mount(contract.experiments.queryExperimentData, { body: [] });
 
     const { result } = renderHook(() =>
       useExperimentVisualizationData("exp-123", {
@@ -468,7 +541,7 @@ describe("useExperimentVisualizationData", () => {
   });
 
   it("should not fetch when tableName is empty", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable()],
     });
 
@@ -486,7 +559,7 @@ describe("useExperimentVisualizationData", () => {
   });
 
   it("should not fetch when no columns and no aggregation are configured", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable()],
     });
 
@@ -501,7 +574,7 @@ describe("useExperimentVisualizationData", () => {
   });
 
   it("should not fetch when enabled is false", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable()],
     });
 
@@ -522,7 +595,7 @@ describe("useExperimentVisualizationData", () => {
   // The chart wrappers skip a Plotly redraw only while the rows keep their
   // reference; a refetch that changes nothing must not break that.
   it("keeps the same row set when a refetch returns identical data", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           name: "measurements",
@@ -557,7 +630,7 @@ describe("useExperimentVisualizationData", () => {
   });
 
   it("remaps groupBy aliases and flattens display structs in the same pass", async () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           name: "measurements",
@@ -612,7 +685,7 @@ describe("useExperimentVisualizationData", () => {
     // Server returns the full struct (already pseudonymised when
     // educational mode is on); the hook unwraps `name` so the chart
     // category axis sees a plain string. Generic STRUCTs pass through.
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           name: "measurements",
@@ -663,7 +736,7 @@ describe("useExperimentVisualizationData", () => {
     // attribution, so `contributor` may be NULL for every row. Plotly
     // would skip null-x bars; substitute "Unknown" so the bucket still
     // renders as a labeled bar.
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           name: "macro_table",
@@ -706,7 +779,7 @@ describe("ordered calculations with colour and facet", () => {
   it.each(["previous", "change_from_previous", "row_number"] as const)(
     "preserves raw ordering and split columns for %s",
     async (fn) => {
-      const spy = server.mount(contract.experiments.getExperimentData, {
+      const spy = server.mount(contract.experiments.queryExperimentData, {
         body: [createExperimentDataTable()],
       });
       const { result } = renderHook(() =>
@@ -729,16 +802,14 @@ describe("ordered calculations with colour and facet", () => {
         }),
       );
       await waitFor(() => expect(result.current.data).toBeDefined());
-      const query = spy.calls.at(-1)?.query;
-      expect(query?.orderBy).toBe("time");
-      expect(
-        zExperimentDataAggregation.parse(JSON.parse(query?.aggregation ?? "{}")).groupBy,
-      ).toBeUndefined();
+      const read = zExperimentDataReadBody.parse(spy.calls.at(-1)?.body);
+      expect(read.orderBy).toBe("time");
+      expect(read.aggregation?.groupBy).toBeUndefined();
     },
   );
 
   it("groups latest values by colour and facet", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable()],
     });
     const { result } = renderHook(() =>
@@ -749,15 +820,15 @@ describe("ordered calculations with colour and facet", () => {
       }),
     );
     await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(
-      zExperimentDataAggregation.parse(JSON.parse(spy.calls.at(-1)?.query.aggregation ?? "{}"))
-        .groupBy,
-    ).toEqual([{ column: "sensor" }, { column: "panel" }]);
+    expect(zExperimentDataReadBody.parse(spy.calls.at(-1)?.body).aggregation?.groupBy).toEqual([
+      { column: "sensor" },
+      { column: "panel" },
+    ]);
   });
 });
 
 it("preserves saved cumsum grouping by colour and facet", async () => {
-  const spy = server.mount(contract.experiments.getExperimentData, {
+  const spy = server.mount(contract.experiments.queryExperimentData, {
     body: [createExperimentDataTable()],
   });
   const { result } = renderHook(() =>
@@ -770,10 +841,7 @@ it("preserves saved cumsum grouping by colour and facet", async () => {
     }),
   );
   await waitFor(() => expect(result.current.data).toBeDefined());
-  const query = spy.calls.at(-1)?.query;
-  expect(zExperimentDataAggregation.parse(JSON.parse(query?.aggregation ?? "{}")).groupBy).toEqual([
-    { column: "sensor" },
-    { column: "panel" },
-  ]);
-  expect(query?.orderBy).toBeUndefined();
+  const read = zExperimentDataReadBody.parse(spy.calls.at(-1)?.body);
+  expect(read.aggregation?.groupBy).toEqual([{ column: "sensor" }, { column: "panel" }]);
+  expect(read.orderBy).toBeUndefined();
 });
