@@ -1,6 +1,6 @@
 import { expect as baseExpect, test as base } from "@playwright/test";
 
-import { watchForUnexpectedBrowserErrors } from "./expected-noise.js";
+import { watchForUnexpectedBrowserErrors } from "./expected-noise.ts";
 
 export const test = base.extend<{ browserErrorGuard: void }>({
   browserErrorGuard: [

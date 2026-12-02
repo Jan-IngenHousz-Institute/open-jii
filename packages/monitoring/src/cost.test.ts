@@ -8,8 +8,8 @@ import {
   costWindows,
   parseCostServices,
   percentOfSpendLimit,
-} from "./cost.js";
-import type { CostResultByTime, CostServices, ForwarderDatum } from "./types.js";
+} from "./cost.ts";
+import type { CostResultByTime, CostServices, ForwarderDatum } from "./types.ts";
 
 const SERVICES: CostServices = {
   categories: [
@@ -366,7 +366,7 @@ describe("percentOfSpendLimit", () => {
 describe("the category file", () => {
   const services = parseCostServices(
     readFileSync(
-      join(resolve(__dirname, "../../.."), "docs/monitoring/cost-services.json"),
+      join(resolve(import.meta.dirname, "../../.."), "docs/monitoring/cost-services.json"),
       "utf8",
     ),
   );

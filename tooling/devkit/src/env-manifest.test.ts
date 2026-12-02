@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { envByKey, envManifest } from "./env-manifest.js";
-import { renderEnvExample } from "./generate-env.js";
+import { envByKey, envManifest } from "./env-manifest.ts";
+import { renderEnvExample } from "./generate-env.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const sourceRoots = [

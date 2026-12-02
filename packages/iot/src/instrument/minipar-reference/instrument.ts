@@ -1,12 +1,12 @@
 /** Reference sensor on a bench: this repo's minipar console, driven as rig equipment. */
-import { MINIPAR_COMMANDS } from "../../driver/minipar/commands";
-import { MINIPAR_FRAMING } from "../../driver/minipar/config";
-import { MiniParDriver } from "../../driver/minipar/driver";
-import type { ITransportAdapter } from "../../transport/interface";
-import type { Logger } from "../../utils/logger/logger";
-import { defaultLogger } from "../../utils/logger/logger";
-import type { BenchInstrument, InstrumentReading, InstrumentSetpoint } from "../interface";
-import { findReading } from "../interface";
+import { MINIPAR_COMMANDS } from "../../driver/minipar/commands.ts";
+import { MINIPAR_FRAMING } from "../../driver/minipar/config.ts";
+import { MiniParDriver } from "../../driver/minipar/driver.ts";
+import type { ITransportAdapter } from "../../transport/interface.ts";
+import type { Logger } from "../../utils/logger/logger.ts";
+import { defaultLogger } from "../../utils/logger/logger.ts";
+import type { BenchInstrument, InstrumentReading, InstrumentSetpoint } from "../interface.ts";
+import { findReading } from "../interface.ts";
 
 export interface MiniParReferenceConfig {
   identifyTimeoutMs?: number;

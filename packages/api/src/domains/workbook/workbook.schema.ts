@@ -6,11 +6,11 @@ import {
   zPaginated,
   zPaginationQuery,
   zResourceScope,
-} from "../../shared/listing";
-import { zResourceCapabilities } from "../authorization/capabilities.schema";
-import { zResourceSeries } from "../metrics/metrics.schema";
-import { zVisibility } from "../visibility/visibility.schema";
-import { zWorkbookCellArray, zWorkbookCellArrayInput } from "./workbook-cells.schema";
+} from "../../shared/listing.ts";
+import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
+import { zResourceSeries } from "../metrics/metrics.schema.ts";
+import { zVisibility } from "../visibility/visibility.schema.ts";
+import { zWorkbookCellArray, zWorkbookCellArrayInput } from "./workbook-cells.schema.ts";
 
 export const zWorkbook = z.object({
   id: z.string().guid(),

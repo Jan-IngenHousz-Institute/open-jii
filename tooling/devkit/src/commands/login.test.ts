@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { loginLocal } from "./login.js";
+import { loginLocal } from "./login.ts";
 
 const env = { DATABASE_URL: "postgres://localhost/openjii", AUTH_SECRET: "local-secret" };
 

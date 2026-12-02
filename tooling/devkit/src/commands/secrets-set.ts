@@ -13,7 +13,7 @@ import {
 import { spawn } from "node:child_process";
 import { text } from "node:stream/consumers";
 
-import { optionAfter } from "../lib/args.js";
+import { optionAfter } from "../lib/args.ts";
 
 type Environment = "dev" | "prod";
 

@@ -1,8 +1,8 @@
 import { and } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database";
-import { protocols } from "../../src/postgres/schema";
-import type { SeedUser } from "./types";
+import { db } from "../../src/postgres/database.ts";
+import { protocols } from "../../src/postgres/schema.ts";
+import type { SeedUser } from "./types.ts";
 
 /** Measurement protocols, and the macros each one runs. */
 export async function seedProtocols(user: SeedUser, personalOrganizationId: string) {

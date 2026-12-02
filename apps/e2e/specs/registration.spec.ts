@@ -2,7 +2,7 @@ import postgres from "postgres";
 
 import { readLatestSignInOtp } from "@repo/devkit/otp";
 
-import { expect, test } from "../fixtures.js";
+import { expect, test } from "../fixtures.ts";
 import {
   assertSafeFixtureDatabase,
   authSecret,
@@ -10,7 +10,7 @@ import {
   dismissCookieBanner,
   locale,
   waitForFreshOtp,
-} from "../helpers.js";
+} from "../helpers.ts";
 
 const email = "e2e-registration@openjii.local";
 

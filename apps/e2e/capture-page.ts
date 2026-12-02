@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { dismissCookieBanner } from "./helpers.js";
+import { dismissCookieBanner } from "./helpers.ts";
 
 /**
  * Development-only overlays that are not part of the product. Suppressing them

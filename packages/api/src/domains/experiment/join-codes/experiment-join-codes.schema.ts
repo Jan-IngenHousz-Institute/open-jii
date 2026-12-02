@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zExperimentMembershipStatus, zExperimentStatus } from "../experiment.schema";
+import { zExperimentMembershipStatus, zExperimentStatus } from "../experiment.schema.ts";
 
 /**
  * 31 glyphs. `0`, `O`, `1`, `I` and `L` are left out: the code is read off a

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { PostHogClient } from "../lib/posthog.js";
-import { parseArgs, runQuery } from "./posthog-query.js";
+import type { PostHogClient } from "../lib/posthog.ts";
+import { parseArgs, runQuery } from "./posthog-query.ts";
 
 describe("parseArgs", () => {
   it("takes exactly one of an inline query or a .sql file", () => {

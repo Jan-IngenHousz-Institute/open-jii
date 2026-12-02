@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { mockLakehouse } from "./experiment-data-fixtures.js";
+import { mockLakehouse } from "./experiment-data-fixtures.ts";
 
 export const numericSortExperimentName = "[E2E] Numeric question sorting";
 export const numericSortFilter = JSON.stringify([
