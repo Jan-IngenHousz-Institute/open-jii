@@ -2,9 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { revalidateAuth } from "~/app/actions/revalidate";
-import { isOAuthRedirect } from "~/lib/oauth-redirect";
 
-import { authClient } from "@repo/auth/client";
+import { authClient, didFollowAppRedirect } from "@repo/auth/client";
 
 /**
  * Hook to verify email OTP and sign in
@@ -18,10 +17,16 @@ export function useVerifyEmail() {
         email,
         otp: code,
       });
-      return response;
+      if (response.error || didFollowAppRedirect(response.data) || response.data?.user) {
+        return response;
+      }
+
+      const session = await authClient.getSession();
+      if (!session.data?.user) throw new Error("Email sign-in returned no session");
+      return { data: session.data, error: null };
     },
     onSuccess: async (response) => {
-      if (response.data && !isOAuthRedirect(response.data)) {
+      if (response.data && !didFollowAppRedirect(response.data)) {
         // Update session cache
         queryClient.setQueryData(["auth", "session"], response.data);
 

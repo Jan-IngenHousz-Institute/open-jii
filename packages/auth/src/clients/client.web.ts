@@ -52,20 +52,31 @@ function sentOAuthRequest(body: unknown) {
   );
 }
 
+const followedAppRedirects = new WeakSet<object>();
+
+export function didFollowAppRedirect(data: unknown) {
+  return typeof data === "object" && data !== null && followedAppRedirects.has(data);
+}
+
 const providerClient = oauthProviderClient();
 
 export const authClient = createAuthClient({
   baseURL,
   disableDefaultFetchPlugins: true,
   fetchOptions: {
-    onSuccess({ data, request }) {
+    onSuccess({ data: payload, request }) {
       if (typeof window === "undefined") return;
+      const data: unknown = payload;
       const url = getAuthRedirectUrl(data);
       if (!url) return;
       try {
         const path = new URL(request.url).pathname.slice(basePath.length);
-        if (credentialPaths.has(path) && !sentOAuthRequest(request.body)) return;
+        const isCredentialResponse = credentialPaths.has(path);
+        if (isCredentialResponse && !sentOAuthRequest(request.body)) return;
         window.location.href = url;
+        if (isCredentialResponse && typeof data === "object" && data !== null) {
+          followedAppRedirects.add(data);
+        }
       } catch {
         return;
       }

@@ -2,9 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { revalidateAuth } from "~/app/actions/revalidate";
-import { isOAuthRedirect } from "~/lib/oauth-redirect";
 
-import { authClient } from "@repo/auth/client";
+import { authClient, didFollowAppRedirect } from "@repo/auth/client";
 
 /**
  * Hook to sign in with a passkey (triggers the WebAuthn ceremony).
@@ -25,7 +24,7 @@ export function useSignInPasskey() {
       return response.data;
     },
     onSuccess: async (data) => {
-      if (isOAuthRedirect(data)) return;
+      if (didFollowAppRedirect(data)) return;
       await queryClient.invalidateQueries({ queryKey: ["auth"] });
       await revalidateAuth();
     },
