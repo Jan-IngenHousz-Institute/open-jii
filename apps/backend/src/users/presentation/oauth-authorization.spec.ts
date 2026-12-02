@@ -295,7 +295,7 @@ describe("OAuth authorization server", () => {
     expect((await authorize(clientId, alice.cookie)).location.pathname).toBe("/oauth/consent");
   });
 
-  it("never lets one app's token operations affect another app's access", async () => {
+  it("never lets a revocation request for one app's refresh token end another app's access", async () => {
     const { cookie } = await signIn();
     const appA = await seedClient();
     const appB = await seedClient();

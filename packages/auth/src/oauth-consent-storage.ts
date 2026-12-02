@@ -42,7 +42,7 @@ export function withOAuthConsentStorage(adapter: DBAdapter, database: DatabaseIn
       }
 
       const id = filter.value;
-      // Remove this consent and token wrapper with Better Auth 1.8 (better-auth/better-auth#10386).
+      // Consent and token removal: drop it when Better Auth 1.8 lands (better-auth/better-auth#10386).
       await database.transaction(async (tx) => {
         const removed = await tx
           .delete(oauthConsents)
@@ -52,7 +52,7 @@ export function withOAuthConsentStorage(adapter: DBAdapter, database: DatabaseIn
         const [{ userId, clientId }] = removed;
         if (!userId) return;
 
-        // Remove outstanding authorization codes with consent (better-auth/better-auth#11318).
+        // Code removal: keep until upstream drops codes with consent (better-auth/better-auth#11318).
         const candidates = await tx
           .select({ id: verifications.id, value: verifications.value })
           .from(verifications)
