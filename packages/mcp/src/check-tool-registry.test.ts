@@ -10,6 +10,7 @@ describe("checkToolRegistry", () => {
       missingEntries: [],
       missingTools: [],
       differences: [],
+      duplicateServedNames: [],
     });
   });
 
@@ -21,6 +22,7 @@ describe("checkToolRegistry", () => {
       missingEntries: ["unexpected_tool", "another_unexpected_tool"],
       missingTools: ["test_tool", "another_test_tool"],
       differences: [],
+      duplicateServedNames: [],
     });
   });
 
@@ -39,6 +41,18 @@ describe("checkToolRegistry", () => {
           actual: "Different description.",
         },
       ],
+      duplicateServedNames: [],
+    });
+  });
+
+  it.each([2, 3])("reports a served name once when it appears %i times", (count) => {
+    const tools = Array.from({ length: count }, () => ({ ...entry }));
+
+    expect(checkToolRegistry([entry], tools)).toEqual({
+      missingEntries: [],
+      missingTools: [],
+      differences: [],
+      duplicateServedNames: [entry.name],
     });
   });
 });
