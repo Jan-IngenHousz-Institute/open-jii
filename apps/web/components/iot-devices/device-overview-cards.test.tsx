@@ -5,7 +5,9 @@ import {
   createIotDeviceDetail,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen } from "@/test/test-utils";
+import { act, createTestQueryClient, render, screen } from "@/test/test-utils";
+import { useIsFetching } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -31,6 +33,28 @@ function renderWithCalibration(device: ReturnType<typeof makeDevice>) {
 
 function makeDevice(overrides: Parameters<typeof createIotDeviceDetail>[0] = {}) {
   return createIotDeviceDetail({ id: DEVICE_ID, status: "active", ...overrides });
+}
+
+/** The keys of the queries whose last request failed. */
+function failedQueries(queryClient: QueryClient) {
+  return queryClient
+    .getQueryCache()
+    .findAll({ predicate: (query) => query.state.status === "error" })
+    .map((query) => JSON.stringify(query.queryKey))
+    .join();
+}
+
+function FetchingProbe() {
+  return <output>{`fetching:${useIsFetching()}`}</output>;
+}
+
+/** Asks every read again and waits until the cards have rendered the answers. */
+async function refreshAll(queryClient: QueryClient) {
+  act(() => {
+    void queryClient.refetchQueries();
+  });
+  await screen.findByText(/^fetching:[1-9]/);
+  await screen.findByText("fetching:0");
 }
 
 function firmwareRelease(overrides: Record<string, unknown> = {}) {
@@ -231,6 +255,55 @@ describe("DeviceOverviewCards", () => {
 
     expect(await screen.findByText("iot.devices.firmware.versionUnavailable")).toBeInTheDocument();
     expect(screen.queryByText("iot.devices.detail.cards.firmwareUnknown")).not.toBeInTheDocument();
+  });
+
+  it("keeps the firmware version it read when a later refresh fails", async () => {
+    server.mount(contract.iot.listDeviceExperiments, { body: [] });
+    server.mount(contract.iot.getDeviceFirmwareHistory, {
+      body: {
+        versions: [
+          { version: "1.3.0", firstSeen: "a", lastSeen: "2026-08-23T00:00:00.000Z", count: 9 },
+        ],
+      },
+    });
+    const queryClient = createTestQueryClient();
+    render(
+      <>
+        <DeviceOverviewCards device={makeDevice()} />
+        <FetchingProbe />
+      </>,
+      { queryClient },
+    );
+    expect(await screen.findByText("1.3.0")).toBeInTheDocument();
+
+    server.mount(contract.iot.getDeviceFirmwareHistory, { status: 500, delay: 50 });
+    await refreshAll(queryClient);
+
+    expect(failedQueries(queryClient)).toContain("getDeviceFirmwareHistory");
+    expect(screen.getByText("1.3.0")).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.versionUnavailable")).not.toBeInTheDocument();
+  });
+
+  it("keeps saying no data has arrived when a later activity refresh fails", async () => {
+    server.mount(contract.iot.listDeviceExperiments, { body: [] });
+    const queryClient = createTestQueryClient();
+    render(
+      <>
+        <DeviceOverviewCards device={makeDevice()} />
+        <FetchingProbe />
+      </>,
+      { queryClient },
+    );
+    expect(await screen.findByText("iot.devices.detail.cards.activityNoData")).toBeInTheDocument();
+
+    server.mount(contract.iot.getIotDeviceActivity, { status: 500, delay: 50 });
+    await refreshAll(queryClient);
+
+    expect(failedQueries(queryClient)).toContain("getIotDeviceActivity");
+    expect(screen.getByText("iot.devices.detail.cards.activityNoData")).toBeInTheDocument();
+    expect(
+      screen.queryByText("iot.devices.monitoring.lastDataUnavailable"),
+    ).not.toBeInTheDocument();
   });
 
   it("admits an unknown firmware version instead of guessing one", async () => {

@@ -258,11 +258,10 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
   }
 
   function activityLine(): string {
-    if (isActivityError) {
-      return t("iot.devices.monitoring.lastDataUnavailable");
-    }
     if (activity === undefined) {
-      return t("iot.devices.detail.cards.activityLoading");
+      return isActivityError
+        ? t("iot.devices.monitoring.lastDataUnavailable")
+        : t("iot.devices.detail.cards.activityLoading");
     }
     if (activity.pipelineUnavailable) {
       return t("iot.devices.monitoring.lastDataUnavailable");
@@ -295,7 +294,8 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
     if (isLoadingFirmware) {
       return <Skeleton className="h-5 w-40" />;
     }
-    if (isFirmwareError) {
+    // A failed refresh keeps the version already shown.
+    if (isFirmwareError && firmwareHistory === undefined) {
       return <CardDescription>{t("iot.devices.firmware.versionUnavailable")}</CardDescription>;
     }
     const reported = latestReportedVersion(firmwareHistory?.versions ?? []);
