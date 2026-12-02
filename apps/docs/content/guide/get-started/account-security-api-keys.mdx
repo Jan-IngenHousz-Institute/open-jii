@@ -67,10 +67,16 @@ another account already holds it, no code arrives and no code works.
 Once you enter the right code, sign-in codes and openJII emails go to the new
 address. The old address gets an email saying the address on the account
 changed, and that email cannot be switched off. Your bell gets a notification
-naming both addresses. A newsletter subscription moves to the new address.
-Invitations that were waiting for the old address stay with your account. An
-organization invitation shows under **Invitations**, and an experiment
-invitation is accepted for you.
+naming both addresses. If the old address was subscribed to the newsletter, the
+subscription moves to the new address. A new address that had unsubscribed
+stays unsubscribed.
+
+Invitations that were waiting for the old address move to the new one. An
+organization invitation shows under **Invitations**, and the organization's
+owners and admins still see the address they invited. An experiment invitation
+is accepted for you. If accepting it fails, openJII tries again the next time
+you sign in. Where an organization or experiment had also invited the new
+address, the invitation to the old one is withdrawn and the other one stays.
 
 Sign in with the new address from then on. The old one no longer belongs to your
 account, and signing in with it would start a new, empty account. If you

@@ -7,7 +7,6 @@ import { NEWSLETTER_PORT } from "../../../../newsletter/core/ports/newsletter.po
 import type { NewsletterPort } from "../../../../newsletter/core/ports/newsletter.port";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
 import { UserRepository } from "../../../core/repositories/user.repository";
-import { AcceptPendingInvitationsUseCase } from "../accept-pending-invitations/accept-pending-invitations";
 
 export interface EmailChange {
   userId: string;
@@ -18,8 +17,8 @@ export interface EmailChange {
 /**
  * Carries what waits for an account's old address over to its new one and tells the old
  * address. Changing the address does not make a new account, so each step runs whatever
- * became of the one before it. The notice goes before the newsletter, which waits on a
- * provider that can be slow.
+ * became of the one before it. The newsletter waits on a provider that can be slow, so the
+ * request does not wait for it.
  */
 @Injectable()
 export class CarryEmailChangeUseCase {
@@ -27,17 +26,13 @@ export class CarryEmailChangeUseCase {
 
   constructor(
     private readonly userRepository: UserRepository,
-    private readonly acceptPendingInvitations: AcceptPendingInvitationsUseCase,
     @Inject(NEWSLETTER_PORT) private readonly newsletter: NewsletterPort,
     private readonly notifications: NotificationDispatchService,
   ) {}
 
   async execute({ userId, previousEmail, newEmail }: EmailChange): Promise<void> {
-    await this.step("move-organization-invitations", userId, () =>
-      this.userRepository.moveOrganizationInvitations(previousEmail, newEmail),
-    );
-    await this.step("accept-experiment-invitations", userId, () =>
-      this.acceptPendingInvitations.execute(userId, previousEmail),
+    await this.step("move-invitations", userId, () =>
+      this.userRepository.moveInvitations(previousEmail, newEmail),
     );
     await this.step("notify-previous-address", userId, () =>
       this.notifications.dispatch({
@@ -47,7 +42,7 @@ export class CarryEmailChangeUseCase {
         params: { previousEmail, newEmail },
       }),
     );
-    await this.step("move-newsletter-subscription", userId, () =>
+    void this.step("move-newsletter-subscription", userId, () =>
       this.newsletter.moveSubscription(previousEmail, newEmail),
     );
   }

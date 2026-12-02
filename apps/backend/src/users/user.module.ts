@@ -31,7 +31,6 @@ import { EMAIL_PORT } from "./core/ports/email.port";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
 import { UserRepository } from "./core/repositories/user.repository";
 import { AccountSecurityAuthHook } from "./presentation/hooks/account-security-auth.hook";
-import { EmailChangeAuthHook } from "./presentation/hooks/email-change-auth.hook";
 import { SignInMethodsAuthHook } from "./presentation/hooks/sign-in-methods-auth.hook";
 import { UserAuthHook } from "./presentation/hooks/user-auth.hook";
 import { InvitationController } from "./presentation/user-invitation.controller";
@@ -91,7 +90,6 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     UserAuthHook,
     AccountSecurityAuthHook,
     SignInMethodsAuthHook,
-    EmailChangeAuthHook,
   ],
   exports: [
     UserRepository,

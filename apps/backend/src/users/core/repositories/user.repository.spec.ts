@@ -9,6 +9,7 @@ import {
   passkeys,
   sessions,
   experimentMembers,
+  invitations,
   organizationInvitations,
   organizationJoinRequests,
   organizations,
@@ -20,6 +21,7 @@ import {
   createSecondaryDatabase,
   eq,
   inArray,
+  notificationDeliveries,
   notifications,
   resourceGrants,
   resourceVisits,
@@ -521,7 +523,7 @@ describe("UserRepository", () => {
     });
   });
 
-  describe("moveOrganizationInvitations", () => {
+  describe("moveInvitations", () => {
     const OLD_EMAIL = "amara@knust.edu.gh";
     const NEW_EMAIL = "amara@wur.nl";
     let inviterId: string;
@@ -532,29 +534,94 @@ describe("UserRepository", () => {
       organizationId = await testApp.createOrganization("Photosynthesis Lab");
     });
 
-    const emailOf = async (id: string) => {
+    const organizationInvitation = async (id: string) => {
       const [row] = await testApp.database
-        .select({ email: organizationInvitations.email })
+        .select({
+          email: organizationInvitations.email,
+          invitedEmail: organizationInvitations.invitedEmail,
+          status: organizationInvitations.status,
+        })
         .from(organizationInvitations)
         .where(eq(organizationInvitations.id, id));
-      return row.email;
+      return row;
     };
 
-    it("moves a pending invitation for the old address, compared case-insensitively", async () => {
+    const experimentInvitation = async (id: string) => {
+      const [row] = await testApp.database
+        .select({ email: invitations.email, status: invitations.status })
+        .from(invitations)
+        .where(eq(invitations.id, id));
+      return row;
+    };
+
+    const inviteToExperiment = async (email: string, status?: "accepted" | "revoked") => {
+      const { experiment } = await testApp.createExperiment({
+        name: `Leaf Spectra ${crypto.randomUUID()}`,
+        userId: inviterId,
+      });
+      return inviteToResource(experiment.id, email, status);
+    };
+
+    const inviteToResource = async (
+      resourceId: string,
+      email: string,
+      status?: "accepted" | "revoked",
+    ) => {
+      const [row] = await testApp.database
+        .insert(invitations)
+        .values({
+          resourceType: "experiment",
+          resourceId,
+          email,
+          invitedBy: inviterId,
+          ...(status ? { status } : {}),
+        })
+        .returning();
+      return row;
+    };
+
+    it("moves a pending invitation for the old address and records where it was sent", async () => {
       const pending = await testApp.addOrganizationInvitation({
         organizationId,
         email: OLD_EMAIL,
         inviterId,
       });
 
-      const result = await repository.moveOrganizationInvitations("Amara@KNUST.edu.gh", NEW_EMAIL);
+      const result = await repository.moveInvitations("Amara@KNUST.edu.gh", NEW_EMAIL);
 
       assertSuccess(result);
-      expect(result.value).toBe(1);
-      expect(await emailOf(pending.id)).toBe(NEW_EMAIL);
+      expect(result.value).toEqual({ moved: 1, retired: 0 });
+      expect(await organizationInvitation(pending.id)).toEqual({
+        email: NEW_EMAIL,
+        invitedEmail: OLD_EMAIL,
+        status: "pending",
+      });
     });
 
-    it("leaves a lapsed, an accepted and another address's invitation where they are", async () => {
+    it("keeps the address it was first sent to through a second move and a move back", async () => {
+      const pending = await testApp.addOrganizationInvitation({
+        organizationId,
+        email: OLD_EMAIL,
+        inviterId,
+      });
+
+      assertSuccess(await repository.moveInvitations(OLD_EMAIL, NEW_EMAIL));
+      assertSuccess(await repository.moveInvitations(NEW_EMAIL, "amara@uu.nl"));
+      expect(await organizationInvitation(pending.id)).toEqual({
+        email: "amara@uu.nl",
+        invitedEmail: OLD_EMAIL,
+        status: "pending",
+      });
+
+      assertSuccess(await repository.moveInvitations("amara@uu.nl", OLD_EMAIL));
+      expect(await organizationInvitation(pending.id)).toEqual({
+        email: OLD_EMAIL,
+        invitedEmail: OLD_EMAIL,
+        status: "pending",
+      });
+    });
+
+    it("leaves a lapsed, an answered and another address's invitation where they are", async () => {
       const lapsed = await testApp.addOrganizationInvitation({
         organizationId,
         email: OLD_EMAIL,
@@ -567,46 +634,118 @@ describe("UserRepository", () => {
         inviterId,
         status: "accepted",
       });
+      const rejected = await testApp.addOrganizationInvitation({
+        organizationId: await testApp.createOrganization("Stomata Lab"),
+        email: OLD_EMAIL,
+        inviterId,
+        status: "rejected",
+      });
       const someoneElses = await testApp.addOrganizationInvitation({
         organizationId: await testApp.createOrganization("Root Lab"),
         email: "lukas@wur.nl",
         inviterId,
       });
+      const acceptedExperiment = await inviteToExperiment(OLD_EMAIL, "accepted");
+      const revokedExperiment = await inviteToExperiment(OLD_EMAIL, "revoked");
 
-      const result = await repository.moveOrganizationInvitations(OLD_EMAIL, NEW_EMAIL);
+      const result = await repository.moveInvitations(OLD_EMAIL, NEW_EMAIL);
 
       assertSuccess(result);
-      expect(result.value).toBe(0);
-      expect(await emailOf(lapsed.id)).toBe(OLD_EMAIL);
-      expect(await emailOf(accepted.id)).toBe(OLD_EMAIL);
-      expect(await emailOf(someoneElses.id)).toBe("lukas@wur.nl");
+      expect(result.value).toEqual({ moved: 0, retired: 0 });
+      for (const [id, status] of [
+        [lapsed.id, "pending"],
+        [accepted.id, "accepted"],
+        [rejected.id, "rejected"],
+      ]) {
+        expect(await organizationInvitation(id)).toEqual({
+          email: OLD_EMAIL,
+          invitedEmail: null,
+          status,
+        });
+      }
+      expect((await organizationInvitation(someoneElses.id)).email).toBe("lukas@wur.nl");
+      expect(await experimentInvitation(acceptedExperiment.id)).toEqual({
+        email: OLD_EMAIL,
+        status: "accepted",
+      });
+      expect(await experimentInvitation(revokedExperiment.id)).toEqual({
+        email: OLD_EMAIL,
+        status: "revoked",
+      });
     });
 
-    it("leaves the invitation of an organization that already invited the new address", async () => {
+    it("cancels the old address's invitation where the organization already invited the new one", async () => {
       const alreadyInvited = await testApp.addOrganizationInvitation({
         organizationId,
         email: NEW_EMAIL,
         inviterId,
       });
-      const stays = await testApp.addOrganizationInvitation({
+      const duplicate = await testApp.addOrganizationInvitation({
         organizationId,
         email: OLD_EMAIL,
         inviterId,
       });
-      const otherOrganizationId = await testApp.createOrganization("Canopy Lab");
       const moves = await testApp.addOrganizationInvitation({
-        organizationId: otherOrganizationId,
+        organizationId: await testApp.createOrganization("Canopy Lab"),
         email: OLD_EMAIL,
         inviterId,
       });
 
-      const result = await repository.moveOrganizationInvitations(OLD_EMAIL, NEW_EMAIL);
+      const result = await repository.moveInvitations(OLD_EMAIL, NEW_EMAIL);
 
       assertSuccess(result);
-      expect(result.value).toBe(1);
-      expect(await emailOf(stays.id)).toBe(OLD_EMAIL);
-      expect(await emailOf(moves.id)).toBe(NEW_EMAIL);
-      expect(await emailOf(alreadyInvited.id)).toBe(NEW_EMAIL);
+      expect(result.value).toEqual({ moved: 1, retired: 1 });
+      expect(await organizationInvitation(duplicate.id)).toEqual({
+        email: OLD_EMAIL,
+        invitedEmail: null,
+        status: "canceled",
+      });
+      expect(await organizationInvitation(moves.id)).toMatchObject({
+        email: NEW_EMAIL,
+        status: "pending",
+      });
+      expect(await organizationInvitation(alreadyInvited.id)).toEqual({
+        email: NEW_EMAIL,
+        invitedEmail: null,
+        status: "pending",
+      });
+    });
+
+    it("moves an experiment invitation to the new address", async () => {
+      const pending = await inviteToExperiment(OLD_EMAIL);
+
+      const result = await repository.moveInvitations("Amara@KNUST.edu.gh", NEW_EMAIL);
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ moved: 1, retired: 0 });
+      expect(await experimentInvitation(pending.id)).toEqual({
+        email: NEW_EMAIL,
+        status: "pending",
+      });
+    });
+
+    it("revokes the old address's experiment invitation where the new one is invited to the same", async () => {
+      const { experiment } = await testApp.createExperiment({
+        name: "Leaf Spectra",
+        userId: inviterId,
+      });
+      const alreadyInvited = await inviteToResource(experiment.id, NEW_EMAIL);
+      const duplicate = await inviteToResource(experiment.id, OLD_EMAIL);
+      const moves = await inviteToExperiment(OLD_EMAIL);
+
+      const result = await repository.moveInvitations(OLD_EMAIL, NEW_EMAIL);
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ moved: 1, retired: 1 });
+      expect(await experimentInvitation(duplicate.id)).toEqual({
+        email: OLD_EMAIL,
+        status: "revoked",
+      });
+      expect(await experimentInvitation(moves.id)).toEqual({ email: NEW_EMAIL, status: "pending" });
+      expect(await experimentInvitation(alreadyInvited.id)).toEqual({
+        email: NEW_EMAIL,
+        status: "pending",
+      });
     });
   });
 
@@ -1319,6 +1458,34 @@ describe("UserRepository", () => {
       expect(result.isSuccess()).toBe(true);
       const remaining = await testApp.database.select().from(resourceVisits);
       expect(remaining.map((row) => row.userId)).toEqual([otherUserId]);
+    });
+
+    it("removes the user's notifications and their deliveries, and leaves other people's", async () => {
+      const userToDeleteId = await testApp.createTestUser({});
+      const otherUserId = await testApp.createTestUser({});
+      const [notice] = await testApp.database
+        .insert(notifications)
+        .values({
+          recipientId: userToDeleteId,
+          type: "email_address_changed",
+          params: { previousEmail: "amara@knust.edu.gh", newEmail: "amara@wur.nl" },
+        })
+        .returning();
+      await testApp.database
+        .insert(notificationDeliveries)
+        .values({ notificationId: notice.id, channel: "email" });
+      const [kept] = await testApp.database
+        .insert(notifications)
+        .values({ recipientId: otherUserId, actorId: userToDeleteId, type: "access_granted" })
+        .returning();
+
+      const result = await closeAccount(repository, userToDeleteId);
+
+      expect(result.isSuccess()).toBe(true);
+      const remaining = await testApp.database.select().from(notifications);
+      expect(remaining.map((row) => row.id)).toEqual([kept.id]);
+      expect(await testApp.database.select().from(notificationDeliveries)).toEqual([]);
+      expect(JSON.stringify(remaining)).not.toContain("amara@");
     });
 
     it("should soft-delete a user and scrub PII", async () => {

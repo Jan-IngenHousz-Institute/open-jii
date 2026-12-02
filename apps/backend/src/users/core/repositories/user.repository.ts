@@ -26,6 +26,8 @@ import {
   // authenticators table removed - Better Auth uses accounts table
   experiments,
   experimentMembers,
+  exists,
+  invitations,
   notExists,
   notifications,
   organizationInvitations,
@@ -270,42 +272,97 @@ export class UserRepository {
   }
 
   /**
-   * Gives the pending, unexpired organization invitations for an address, compared
-   * lowercased, to another address, except where the organization already has one
-   * pending for that address. Returns how many moved.
+   * Gives the pending invitations for an address, organization and experiment alike, to
+   * another address, compared lowercased. Where the same organization or resource already
+   * has one pending for the new address, the old one is retired instead, so nothing stays
+   * pending for an address the account has let go.
    */
-  async moveOrganizationInvitations(fromEmail: string, toEmail: string): Promise<Result<number>> {
-    const held = alias(organizationInvitations, "held");
+  async moveInvitations(
+    fromEmail: string,
+    toEmail: string,
+  ): Promise<Result<{ moved: number; retired: number }>> {
     const now = new Date();
+    const from = fromEmail.toLowerCase();
+    const to = toEmail.toLowerCase();
 
-    return tryCatch(async () => {
-      const moved = await this.database
-        .update(organizationInvitations)
-        .set({ email: toEmail })
-        .where(
-          and(
-            sql`lower(${organizationInvitations.email}) = lower(${fromEmail})`,
-            eq(organizationInvitations.status, "pending"),
-            gt(organizationInvitations.expiresAt, now),
-            notExists(
-              this.database
-                .select({ one: sql`1` })
-                .from(held)
-                .where(
-                  and(
-                    sql`${held.organizationId} = ${sql.identifier("organization_invitations")}.${sql.identifier("organization_id")}`,
-                    sql`lower(${held.email}) = lower(${toEmail})`,
-                    eq(held.status, "pending"),
-                    gt(held.expiresAt, now),
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        const heldInvitation = alias(organizationInvitations, "held");
+        const pendingInvitation = and(
+          sql`lower(${organizationInvitations.email}) = ${from}`,
+          eq(organizationInvitations.status, "pending"),
+          gt(organizationInvitations.expiresAt, now),
+        );
+        const canceled = await tx
+          .update(organizationInvitations)
+          .set({ status: "canceled" })
+          .where(
+            and(
+              pendingInvitation,
+              exists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(heldInvitation)
+                  .where(
+                    and(
+                      sql`${heldInvitation.organizationId} = ${sql.identifier("organization_invitations")}.${sql.identifier("organization_id")}`,
+                      sql`lower(${heldInvitation.email}) = ${to}`,
+                      eq(heldInvitation.status, "pending"),
+                      gt(heldInvitation.expiresAt, now),
+                    ),
                   ),
-                ),
+              ),
             ),
-          ),
-        )
-        .returning({ id: organizationInvitations.id });
+          )
+          .returning({ id: organizationInvitations.id });
+        const movedToOrganizations = await tx
+          .update(organizationInvitations)
+          .set({
+            email: to,
+            invitedEmail: sql`coalesce(${organizationInvitations.invitedEmail}, ${organizationInvitations.email})`,
+          })
+          .where(pendingInvitation)
+          .returning({ id: organizationInvitations.id });
 
-      return moved.length;
-    });
+        const heldResourceInvitation = alias(invitations, "held");
+        const pendingResourceInvitation = and(
+          eq(invitations.email, from),
+          eq(invitations.status, "pending"),
+        );
+        const revoked = await tx
+          .update(invitations)
+          .set({ status: "revoked" })
+          .where(
+            and(
+              pendingResourceInvitation,
+              exists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(heldResourceInvitation)
+                  .where(
+                    and(
+                      sql`${heldResourceInvitation.resourceType} = ${sql.identifier("invitations")}.${sql.identifier("resource_type")}`,
+                      sql`${heldResourceInvitation.resourceId} is not distinct from ${sql.identifier("invitations")}.${sql.identifier("resource_id")}`,
+                      eq(heldResourceInvitation.email, to),
+                      eq(heldResourceInvitation.status, "pending"),
+                    ),
+                  ),
+              ),
+            ),
+          )
+          .returning({ id: invitations.id });
+        const movedToResources = await tx
+          .update(invitations)
+          .set({ email: to })
+          .where(pendingResourceInvitation)
+          .returning({ id: invitations.id });
+
+        return {
+          moved: movedToOrganizations.length + movedToResources.length,
+          retired: canceled.length + revoked.length,
+        };
+      }),
+    );
   }
 
   async findUsersByIds(userIds: string[]): Promise<Result<UserProfileMetadata[]>> {
@@ -571,6 +628,8 @@ export class UserRepository {
     await deleteGranteeGrants(tx, id, "user");
     // The user row survives the soft-delete, so its visits do not cascade away.
     await tx.delete(resourceVisits).where(eq(resourceVisits.userId, id));
+    // Their params can name the account's addresses; the deliveries cascade with them.
+    await tx.delete(notifications).where(eq(notifications.recipientId, id));
 
     await this.sweepOrganizationAssociations(tx, id);
 

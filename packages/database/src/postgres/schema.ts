@@ -289,6 +289,9 @@ export const organizationInvitations = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
+    // The address the invitation was sent to, once the invitee's account has moved it to
+    // their new one. What the organization's managers are shown.
+    invitedEmail: text("invited_email"),
     role: text("role"),
     status: text("status").default("pending").notNull(),
     inviterId: uuid("inviter_id")

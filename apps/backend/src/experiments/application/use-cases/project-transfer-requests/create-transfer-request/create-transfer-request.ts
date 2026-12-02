@@ -4,6 +4,7 @@ import { ErrorCodes } from "../../../../../common/utils/error-codes";
 import type { Result } from "../../../../../common/utils/fp-utils";
 import { success, failure, AppError } from "../../../../../common/utils/fp-utils";
 import { NotificationDispatchService } from "../../../../../notifications/application/services/notification-dispatch.service";
+import { UserRepository } from "../../../../../users/core/repositories/user.repository";
 import type { BaseTransferRequest } from "../../../../core/models/project-transfer-request.model";
 import { ProjectTransferRequestsRepository } from "../../../../core/repositories/project-transfer-requests.repository";
 
@@ -19,11 +20,11 @@ export class CreateTransferRequestUseCase {
   constructor(
     private readonly transferRequestsRepository: ProjectTransferRequestsRepository,
     private readonly notifications: NotificationDispatchService,
+    private readonly userRepository: UserRepository,
   ) {}
 
   async execute(
     userId: string,
-    userEmail: string | null | undefined,
     input: CreateTransferRequestInput,
   ): Promise<Result<BaseTransferRequest>> {
     this.logger.log({
@@ -33,7 +34,14 @@ export class CreateTransferRequestUseCase {
       projectIdOld: input.projectIdOld,
     });
 
-    // The transfer request row carries the requester's address to Databricks.
+    // The transfer request row carries the requester's address to Databricks, which approves
+    // the transfer only if it is the PhotosynQ project creator's. Read from the account,
+    // because another device's session can hold an address it has since changed.
+    const user = await this.userRepository.findOne(userId);
+    if (user.isFailure()) {
+      return failure(user.error);
+    }
+    const userEmail = user.value?.email;
     if (!userEmail) {
       this.logger.warn({
         msg: "User does not have an email address",

@@ -1,8 +1,12 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { AfterHook, Hook } from "@thallesp/nestjs-better-auth";
 import type { AuthHookContext } from "@thallesp/nestjs-better-auth";
+import { APIError } from "better-auth/api";
+import { z } from "zod";
 
+import { failureKind } from "../../../common/utils/failure-kind";
 import { AcceptPendingInvitationsUseCase } from "../../application/use-cases/accept-pending-invitations/accept-pending-invitations";
+import { CarryEmailChangeUseCase } from "../../application/use-cases/carry-email-change/carry-email-change";
 import { NotifyPendingOrganizationInvitationsUseCase } from "../../application/use-cases/notify-pending-organization-invitations/notify-pending-organization-invitations";
 import { ReactivateProfileUseCase } from "../../application/use-cases/reactivate-profile/reactivate-profile";
 
@@ -15,6 +19,7 @@ export class UserAuthHook {
     private readonly acceptInvitationUseCase: AcceptPendingInvitationsUseCase,
     private readonly notifyPendingInvitationsUseCase: NotifyPendingOrganizationInvitationsUseCase,
     private readonly reactivateProfileUseCase: ReactivateProfileUseCase,
+    private readonly carryEmailChangeUseCase: CarryEmailChangeUseCase,
   ) {}
 
   @AfterHook("/sign-in/email")
@@ -54,10 +59,12 @@ export class UserAuthHook {
   /**
    * An account changes its address here, and registration gives an ORCID sign-up whose email
    * is private its first one here, rather than through a sign-in. The route re-issues the
-   * session with the new address, so the invitations waiting for it are found the same way.
+   * session with the new address, so the invitations waiting for it are found the same way,
+   * after the carry has moved those that waited for the old one.
    */
   @AfterHook("/email-otp/change-email")
   async handleEmailChange(ctx: AuthHookContext) {
+    await this.carryEmailChange(ctx);
     await this.acceptInvitationsForNewUser(ctx);
     await this.notifyPendingOrganizationInvitations(ctx);
   }
@@ -71,6 +78,35 @@ export class UserAuthHook {
   async handleOtpVerify(ctx: AuthHookContext) {
     await this.acceptInvitationsForNewUser(ctx);
     await this.notifyPendingOrganizationInvitations(ctx);
+  }
+
+  /**
+   * The old address exists nowhere after the change except in the session the route's own
+   * middleware loaded before it. Guarded throughout: the address has already changed.
+   */
+  private async carryEmailChange(ctx: AuthHookContext) {
+    try {
+      if (ctx.context.returned instanceof APIError) return;
+
+      const previousEmail = ctx.context.session?.user.email;
+      const user = ctx.context.newSession?.user;
+      if (!previousEmail || !user) return;
+      if (previousEmail.toLowerCase() === user.email.toLowerCase()) return;
+      // Registration gives an ORCID sign-up its first address; there is nothing to carry.
+      if (!z.string().email().safeParse(previousEmail).success) return;
+
+      await this.carryEmailChangeUseCase.execute({
+        userId: user.id,
+        previousEmail,
+        newEmail: user.email,
+      });
+    } catch (error) {
+      this.logger.warn({
+        msg: "Failed to carry an email change over, the change stands",
+        operation: "carry-email-change",
+        failure: failureKind(error),
+      });
+    }
   }
 
   /** A failure must not fail a sign-in that has already succeeded. */
@@ -110,7 +146,6 @@ export class UserAuthHook {
           msg: `Auto-accepted ${result.value} pending invitation(s)`,
           operation: "invitation-auth-hook",
           userId: user.id,
-          email: user.email,
           acceptedCount: result.value,
         });
       }

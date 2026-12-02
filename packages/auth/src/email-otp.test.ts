@@ -754,6 +754,144 @@ describe("openJiiEmailOTP", () => {
         ]);
       });
 
+      it("refuses a code issued to another account whose address pair joins the same, as a wrong code", async () => {
+        const auth = createAuth(unconfigured);
+        const issuedTo = await addressAccount(auth, "a@evil.com");
+        const other = await addressAccount(auth, "a@evil.com-foo.org");
+        const bystander = await addressAccount(auth, "petra@uu.nl");
+        const sharedKey = "change-email-otp-a@evil.com-foo.org-b@outlook.com";
+
+        await auth.request("/email-otp/request-email-change", {
+          cookie: issuedTo.cookie,
+          body: { newEmail: "foo.org-b@outlook.com" },
+        });
+        const { otp, email } = sentCode(auth.sendEmail);
+        expect(email).toBe("foo.org-b@outlook.com");
+        expect(
+          (auth.tables.verification as Record<string, unknown>[]).filter(
+            (row) => row.identifier === sharedKey,
+          ),
+        ).toHaveLength(1);
+
+        await auth.request("/email-otp/request-email-change", {
+          cookie: bystander.cookie,
+          body: { newEmail: NEW_EMAIL },
+        });
+        const wrong = await auth.request("/email-otp/change-email", {
+          cookie: bystander.cookie,
+          body: { newEmail: NEW_EMAIL, otp: wrongCodeFor(sentCode(auth.sendEmail).otp) },
+        });
+
+        const borrowed = await auth.request("/email-otp/change-email", {
+          cookie: other.cookie,
+          body: { newEmail: "b@outlook.com", otp },
+        });
+
+        expect(borrowed.status).toBe(wrong.status);
+        expect(await borrowed.json()).toEqual(await wrong.json());
+        expect(other.user.email).toBe("a@evil.com-foo.org");
+        const counted = (auth.tables.verification as Record<string, unknown>[]).find(
+          (row) => row.identifier === sharedKey,
+        );
+        expect(counted?.value).toMatch(/:1$/);
+
+        const changed = await auth.request("/email-otp/change-email", {
+          cookie: issuedTo.cookie,
+          body: { newEmail: "foo.org-b@outlook.com", otp },
+        });
+        expect(changed.status).toBe(200);
+        expect(issuedTo.user.email).toBe("foo.org-b@outlook.com");
+      });
+
+      it("answers a code confirmed after its lifetime as expired, alike for a free and a taken address", async () => {
+        // One instance each: any code lookup deletes every expired code, so a confirm on one
+        // account would sweep the other's code away before it is judged.
+        async function confirmLate(newEmail: string, holder: string | null) {
+          const auth = createAuth(unconfigured);
+          if (holder) await addressAccount(auth, holder);
+          const { cookie, user } = await addressAccount(auth, CURRENT_EMAIL);
+          await auth.request("/email-otp/request-email-change", { cookie, body: { newEmail } });
+          const otp = holder ? "123456" : sentCode(auth.sendEmail).otp;
+          for (const row of auth.tables.verification as Record<string, unknown>[]) {
+            row.expiresAt = new Date(Date.now() - 1_000);
+          }
+
+          const late = await auth.request("/email-otp/change-email", {
+            cookie,
+            body: { newEmail, otp },
+          });
+
+          expect(user.email).toBe(CURRENT_EMAIL);
+          return [late.status, (await late.json()) as unknown];
+        }
+
+        const free = await confirmLate(NEW_EMAIL, null);
+        const taken = await confirmLate("lukas@wur.nl", "lukas@wur.nl");
+
+        expect(free).toEqual([400, { code: "OTP_EXPIRED", message: "OTP expired" }]);
+        expect(taken).toEqual(free);
+      });
+
+      it("takes only the latest code once another is requested", async () => {
+        const auth = createAuth(unconfigured);
+        const { cookie, user } = await addressAccount(auth, CURRENT_EMAIL);
+
+        await auth.request("/email-otp/request-email-change", {
+          cookie,
+          body: { newEmail: NEW_EMAIL },
+        });
+        const first = sentCode(auth.sendEmail).otp;
+        let latest = first;
+        while (latest === first) {
+          // The library takes the newest row by its creation time, which a resend a few
+          // seconds later always has; here it needs a millisecond of its own.
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          await auth.request("/email-otp/request-email-change", {
+            cookie,
+            body: { newEmail: NEW_EMAIL },
+          });
+          latest = sentCode(auth.sendEmail).otp;
+        }
+
+        const earlier = await auth.request("/email-otp/change-email", {
+          cookie,
+          body: { newEmail: NEW_EMAIL, otp: first },
+        });
+        expect(earlier.status).toBe(400);
+        expect(await earlier.json()).toMatchObject({ code: "INVALID_OTP" });
+        expect(user.email).toBe(CURRENT_EMAIL);
+
+        const changed = await auth.request("/email-otp/change-email", {
+          cookie,
+          body: { newEmail: NEW_EMAIL, otp: latest },
+        });
+        expect(changed.status).toBe(200);
+        expect(user.email).toBe(NEW_EMAIL);
+      });
+
+      it("records who each code was issued to, encrypted, for the code's lifetime", async () => {
+        const auth = createAuth(unconfigured);
+        const { cookie, user } = await addressAccount(auth, CURRENT_EMAIL);
+        const codesBefore = auth.tables.verification.length;
+
+        await auth.request("/email-otp/request-email-change", {
+          cookie,
+          body: { newEmail: "Carol@Uni.EDU" },
+        });
+
+        const rows = auth.tables.verification.slice(codesBefore) as Record<string, unknown>[];
+        const issued = rows.filter(
+          (row) => row.identifier === `openjii-change-email-code-${String(user.id)}-${NEW_EMAIL}`,
+        );
+        expect(issued).toHaveLength(1);
+        expect(issued[0].value).not.toContain(sentCode(auth.sendEmail).otp);
+        for (const row of rows) {
+          const lifetime = (row.expiresAt as Date).getTime() - Date.now();
+          expect(lifetime).toBeGreaterThan(290_000);
+          expect(lifetime).toBeLessThanOrEqual(300_000);
+        }
+      });
+
       it("answers before a slow code email is sent", async () => {
         const auth = createAuth(unconfigured);
         const { cookie } = await addressAccount(auth, CURRENT_EMAIL);

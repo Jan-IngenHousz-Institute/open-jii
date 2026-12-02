@@ -9,19 +9,22 @@ import {
   and,
   db,
   eq,
+  invitations,
   notifications,
   organizationInvitations,
   profiles,
+  resourceGrants,
   users,
 } from "@repo/database";
 
 import { EmailAdapter } from "../common/modules/email/services/email.adapter";
 import { MailchimpAdapter } from "../common/modules/mailchimp/mailchimp.adapter";
-import { success } from "../common/utils/fp-utils";
+import { AppError, failure, success } from "../common/utils/fp-utils";
 import { NotificationOutboxWorker } from "../notifications/application/services/notification-outbox.worker";
 import { TestHarness } from "../test/test-harness";
 import { CarryEmailChangeUseCase } from "./application/use-cases/carry-email-change/carry-email-change";
-import { EmailChangeAuthHook } from "./presentation/hooks/email-change-auth.hook";
+import { InvitationRepository } from "./core/repositories/user-invitation.repository";
+import { UserAuthHook } from "./presentation/hooks/user-auth.hook";
 
 const CHANGE_PATH = "/email-otp/change-email";
 const OLD_EMAIL = "amara@knust.edu.gh";
@@ -39,7 +42,7 @@ const seen: { session?: string; newSession?: string }[] = [];
  * A real instance on the test database, as `registration-email-change.spec.ts` builds one,
  * with the hook attached to `hooks.after` the way the Nest adapter attaches it.
  */
-function buildAuth(hook: EmailChangeAuthHook) {
+function buildAuth(hook: UserAuthHook) {
   return betterAuth({
     ...sharedAuthOptions,
     secret: "email-change-spec-secret-0123456789abcdef",
@@ -53,7 +56,7 @@ function buildAuth(hook: EmailChangeAuthHook) {
           session: ctx.context.session?.user.email,
           newSession: ctx.context.newSession?.user.email,
         });
-        await hook.carryEmailChange(ctx);
+        await hook.handleEmailChange(ctx);
       }),
     },
   });
@@ -114,7 +117,7 @@ describe("changing the address of an account that has one", () => {
 
   beforeAll(async () => {
     await testApp.setup();
-    auth = buildAuth(testApp.module.get(EmailChangeAuthHook));
+    auth = buildAuth(testApp.module.get(UserAuthHook));
   });
 
   beforeEach(async () => {
@@ -176,7 +179,7 @@ describe("changing the address of an account that has one", () => {
       .select()
       .from(organizationInvitations)
       .where(eq(organizationInvitations.id, invitation.id));
-    expect(moved).toMatchObject({ email: NEW_EMAIL, status: "pending" });
+    expect(moved).toMatchObject({ email: NEW_EMAIL, invitedEmail: OLD_EMAIL, status: "pending" });
     expect(moveSubscription).toHaveBeenCalledExactlyOnceWith(OLD_EMAIL, NEW_EMAIL);
 
     expect(await noticesFor(userId)).toEqual([
@@ -187,6 +190,75 @@ describe("changing the address of an account that has one", () => {
     ]);
     await testApp.module.get(NotificationOutboxWorker).drain();
     expect(sendNotice).toHaveBeenCalledExactlyOnceWith({ email: OLD_EMAIL });
+  });
+
+  async function inviteToExperiment() {
+    const inviterId = await testApp.createTestUser({ name: "Ivy Inviter" });
+    const { experiment } = await testApp.createExperiment({
+      name: "Leaf Spectra",
+      userId: inviterId,
+    });
+    const [invitation] = await db
+      .insert(invitations)
+      .values({
+        resourceType: "experiment",
+        resourceId: experiment.id,
+        email: OLD_EMAIL,
+        invitedBy: inviterId,
+      })
+      .returning();
+    return { experimentId: experiment.id, invitationId: invitation.id };
+  }
+
+  const experimentInvitation = async (id: string) => {
+    const [row] = await db
+      .select({ email: invitations.email, status: invitations.status })
+      .from(invitations)
+      .where(eq(invitations.id, id));
+    return row;
+  };
+
+  const grantsTo = (userId: string, experimentId: string) =>
+    db
+      .select({ role: resourceGrants.role })
+      .from(resourceGrants)
+      .where(
+        and(
+          eq(resourceGrants.granteeType, "user"),
+          eq(resourceGrants.granteeId, userId),
+          eq(resourceGrants.resourceId, experimentId),
+        ),
+      );
+
+  it("moves an experiment invitation to the new address and accepts it in the same request", async () => {
+    const { userId, headers } = await signIn(OLD_EMAIL);
+    const { experimentId, invitationId } = await inviteToExperiment();
+
+    const changed = await changeTo(NEW_EMAIL, headers);
+
+    expect(changed.status).toBe(200);
+    expect(await experimentInvitation(invitationId)).toEqual({
+      email: NEW_EMAIL,
+      status: "accepted",
+    });
+    expect(await grantsTo(userId, experimentId)).toEqual([{ role: "viewer" }]);
+  });
+
+  it("leaves an experiment invitation it could not accept pending at the new address", async () => {
+    const { userId, headers } = await signIn(OLD_EMAIL);
+    const { experimentId, invitationId } = await inviteToExperiment();
+    vi.spyOn(testApp.module.get(InvitationRepository), "acceptInvitation").mockResolvedValue(
+      failure(AppError.internal("database gone")),
+    );
+
+    const changed = await changeTo(NEW_EMAIL, headers);
+
+    expect(changed.status).toBe(200);
+    expect(await experimentInvitation(invitationId)).toEqual({
+      email: NEW_EMAIL,
+      status: "pending",
+    });
+    expect(await grantsTo(userId, experimentId)).toEqual([]);
   });
 
   it("carries nothing for a registration, whose email was an ORCID iD", async () => {

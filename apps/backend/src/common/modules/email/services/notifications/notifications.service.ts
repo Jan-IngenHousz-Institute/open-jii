@@ -30,6 +30,7 @@ import { renderResourceDeletedNotification } from "@repo/transactional/render/re
 import { renderTransferRequestConfirmation } from "@repo/transactional/render/transfer-request-confirmation";
 
 import { ErrorCodes } from "../../../../utils/error-codes";
+import { failureKind } from "../../../../utils/failure-kind";
 import { apiErrorMapper, AppError, Result, tryCatch } from "../../../../utils/fp-utils";
 import { EmailConfigService } from "../config/config.service";
 
@@ -72,6 +73,29 @@ export const MAIL_TRANSPORT_TIMEOUTS_MS = {
   greetingTimeout: 30_000,
   socketTimeout: 60_000,
 } as const;
+
+/**
+ * The fields of an error the mail library raised that hold no recipient, or null for an
+ * error from our own code. Nodemailer sets a string `code` on nearly every error, and
+ * `command`, `responseCode` and `response` on a server's reply; the few it raises with
+ * none of them, such as a closed connection, are told apart by where they were thrown.
+ */
+function mailLibraryFields(error: unknown): { command?: string; responseCode?: number } | null {
+  if (typeof error !== "object" || error === null) return null;
+  const isMailLibraryError =
+    ("code" in error && typeof error.code === "string") ||
+    "command" in error ||
+    "responseCode" in error ||
+    "response" in error ||
+    (error instanceof Error && /[\\/]nodemailer[\\/]/.test(error.stack ?? ""));
+  if (!isMailLibraryError) return null;
+
+  return {
+    ...("command" in error && typeof error.command === "string" && { command: error.command }),
+    ...("responseCode" in error &&
+      typeof error.responseCode === "number" && { responseCode: error.responseCode }),
+  };
+}
 
 /**
  * The nodemailer error codes that mean the relay could not be reached at all — no
@@ -329,7 +353,7 @@ export class NotificationsService {
     const failed: (string | Mail.Address)[] = rejected.concat(pending).filter(Boolean);
 
     if (failed.length > 0) {
-      throw new Error("Email could not be sent");
+      throw Object.assign(new Error("Email could not be sent"), { code: "EREJECTED" });
     }
   }
 
@@ -338,20 +362,32 @@ export class NotificationsService {
    * could not be reached at all gets its own code, so a caller can wait out the outage
    * instead of spending an attempt on it, and it is a warning: every send during an
    * outage fails the same way, and none of them is the email's fault. Anything else
-   * keeps the mapping and the error level every send has always had. The message is
-   * the same either way.
+   * keeps the mapping and the error level every send has always had. The outbox stores
+   * the returned message, so an error from the mail library is described by its fields
+   * alone: its message and its `response` quote the server's reply, which can name the
+   * recipient.
    */
   private sendFailure(error: unknown, log: Record<string, unknown>): AppError {
-    const message = `Failed to send email: ${error instanceof Error ? error.message : "Unknown error"}`;
-    const code =
-      typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    const failure = failureKind(error);
+    const mail = mailLibraryFields(error);
+    let entry: Record<string, unknown>;
+    let message: string;
+    if (mail) {
+      const detail = [mail.command, mail.responseCode].filter((part) => part !== undefined);
+      entry = { ...log, failure, ...mail };
+      message = `Failed to send email: ${failure}${detail.length > 0 ? ` (${detail.join(", ")})` : ""}`;
+    } else {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      entry = { ...log, failure, errorMessage };
+      message = `Failed to send email: ${errorMessage}`;
+    }
 
-    if (typeof code === "string" && RELAY_UNREACHABLE_CODES.has(code)) {
-      this.logger.warn(log);
+    if (RELAY_UNREACHABLE_CODES.has(failure)) {
+      this.logger.warn(entry);
       return AppError.internal(message, ErrorCodes.EMAIL_RELAY_UNREACHABLE);
     }
 
-    this.logger.error({ ...log, errorCode: ErrorCodes.EMAIL_SEND_FAILED });
+    this.logger.error({ ...entry, errorCode: ErrorCodes.EMAIL_SEND_FAILED });
     return apiErrorMapper(message);
   }
 
@@ -415,7 +451,6 @@ export class NotificationsService {
           msg: "Failed to send organization invitation notification",
           operation: "sendOrganizationInvitationNotification",
           organizationId,
-          error,
         }),
     );
   }
@@ -461,7 +496,6 @@ export class NotificationsService {
           msg: "Failed to send organization join request submitted notification",
           operation: "sendOrganizationJoinRequestSubmittedNotification",
           organizationId,
-          error,
         }),
     );
   }
@@ -503,7 +537,6 @@ export class NotificationsService {
           msg: "Failed to send organization join request approved notification",
           operation: "sendOrganizationJoinRequestApprovedNotification",
           organizationId,
-          error,
         }),
     );
   }
@@ -544,7 +577,6 @@ export class NotificationsService {
           msg: "Failed to send organization join request rejected notification",
           operation: "sendOrganizationJoinRequestRejectedNotification",
           organizationId,
-          error,
         }),
     );
   }
@@ -592,7 +624,6 @@ export class NotificationsService {
           msg: "Failed to send organization role changed notification",
           operation: "sendOrganizationRoleChangedNotification",
           organizationId,
-          error,
         }),
     );
   }
@@ -635,7 +666,6 @@ export class NotificationsService {
         this.sendFailure(error, {
           msg: "Failed to send organization membership removed notification",
           operation: "sendOrganizationMembershipRemovedNotification",
-          error,
         }),
     );
   }
@@ -706,7 +736,6 @@ export class NotificationsService {
           operation: "sendAccessGrantedNotification",
           resourceType,
           resourceId,
-          error,
         }),
     );
   }
@@ -761,7 +790,6 @@ export class NotificationsService {
           msg: "Failed to send resource deleted notification email",
           operation: "sendResourceDeletedNotification",
           resourceType,
-          error,
         }),
     );
   }
@@ -812,7 +840,6 @@ export class NotificationsService {
           msg: "Failed to send experiment made public notification email",
           operation: "sendExperimentMadePublicNotification",
           experimentId,
-          error,
         }),
     );
   }
@@ -850,7 +877,6 @@ export class NotificationsService {
         this.sendFailure(error, {
           msg: "Failed to send API key created notification",
           operation: "sendApiKeyCreatedNotification",
-          error,
         }),
     );
   }
@@ -888,7 +914,6 @@ export class NotificationsService {
         this.sendFailure(error, {
           msg: "Failed to send passkey added notification",
           operation: "sendPasskeyAddedNotification",
-          error,
         }),
     );
   }
@@ -923,7 +948,6 @@ export class NotificationsService {
         this.sendFailure(error, {
           msg: "Failed to send email address changed notification",
           operation: "sendEmailAddressChangedNotification",
-          error,
         }),
     );
   }
@@ -983,7 +1007,6 @@ export class NotificationsService {
           msg: "Failed to send calibration run awaiting approval notification email",
           operation: "sendCalibrationRunAwaitingApprovalNotification",
           deviceId,
-          error,
         }),
     );
   }
@@ -1043,7 +1066,6 @@ export class NotificationsService {
           msg: "Failed to send calibration run approved notification email",
           operation: "sendCalibrationRunApprovedNotification",
           deviceId,
-          error,
         }),
     );
   }
@@ -1103,7 +1125,6 @@ export class NotificationsService {
           msg: "Failed to send calibration run rejected notification email",
           operation: "sendCalibrationRunRejectedNotification",
           deviceId,
-          error,
         }),
     );
   }
@@ -1156,7 +1177,6 @@ export class NotificationsService {
           msg: "Failed to send data upload completed notification email",
           operation: "sendDataUploadCompletedNotification",
           experimentId,
-          error,
         }),
     );
   }
@@ -1213,7 +1233,6 @@ export class NotificationsService {
           msg: "Failed to send data upload partly completed notification email",
           operation: "sendDataUploadPartlyCompletedNotification",
           experimentId,
-          error,
         }),
     );
   }
@@ -1268,7 +1287,6 @@ export class NotificationsService {
           msg: "Failed to send data upload failed notification email",
           operation: "sendDataUploadFailedNotification",
           experimentId,
-          error,
         }),
     );
   }
@@ -1324,7 +1342,6 @@ export class NotificationsService {
           msg: "Failed to send data export ready notification email",
           operation: "sendDataExportReadyNotification",
           experimentId,
-          error,
         }),
     );
   }
@@ -1377,7 +1394,6 @@ export class NotificationsService {
           msg: "Failed to send data export failed notification email",
           operation: "sendDataExportFailedNotification",
           experimentId,
-          error,
         }),
     );
   }
@@ -1428,7 +1444,6 @@ export class NotificationsService {
           msg: "Failed to send transfer request confirmation email",
           operation: "sendTransferRequestConfirmation",
           projectId: projectIdOld,
-          error,
         }),
     );
   }
@@ -1479,7 +1494,6 @@ export class NotificationsService {
           msg: "Failed to send project transfer complete email",
           operation: "sendProjectTransferComplete",
           experimentId,
-          error,
         }),
     );
   }
@@ -1534,7 +1548,6 @@ export class NotificationsService {
           msg: "Failed to send join request submitted notification",
           operation: "sendJoinRequestSubmittedNotification",
           experimentId,
-          error,
         }),
     );
   }
@@ -1583,7 +1596,6 @@ export class NotificationsService {
           msg: "Failed to send join request rejected notification",
           operation: "sendJoinRequestRejectedNotification",
           experimentId,
-          error,
         }),
     );
   }

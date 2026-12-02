@@ -24,11 +24,7 @@ export class ProjectTransferRequestsController {
   createTransferRequest(@Session() session: UserSession) {
     return implement(experimentTransferRequestsContract.createTransferRequest).handler(
       async ({ input }) => {
-        const result = await this.createTransferRequestUseCase.execute(
-          session.user.id,
-          session.user.email,
-          input,
-        );
+        const result = await this.createTransferRequestUseCase.execute(session.user.id, input);
 
         if (result.isSuccess()) {
           return formatDates({

@@ -1,7 +1,7 @@
 import { BASE_ERROR_CODES } from "better-auth";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
-import { generateRandomString, symmetricEncrypt } from "better-auth/crypto";
+import { generateRandomString, symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import { emailOTP } from "better-auth/plugins";
 import { z } from "zod";
 
@@ -10,9 +10,12 @@ import { PlayReviewAccount } from "./play-review-account";
 const OTP_LENGTH = 6;
 const SIGN_IN_PATH = "/sign-in/email-otp";
 const REQUEST_EMAIL_CHANGE_PATH = "/email-otp/request-email-change";
-const EMAIL_CHANGE_PATHS = [REQUEST_EMAIL_CHANGE_PATH, "/email-otp/change-email"];
-// emailOTP's default `expiresIn`, which openJII does not set.
+const CONFIRM_EMAIL_CHANGE_PATH = "/email-otp/change-email";
+const EMAIL_CHANGE_PATHS = [REQUEST_EMAIL_CHANGE_PATH, CONFIRM_EMAIL_CHANGE_PATH];
+// The library's codes, the stand-in and the record of who a code was issued to.
 const CODE_LIFETIME_SECONDS = 300;
+// Generated codes are digits only, so this is never one.
+const NO_CODE = "-";
 
 // Each of these leaves the review account a way in that a new code does not close: a passkey, an
 // API key, a linked GitHub or ORCID account, or the account moved to an address someone else reads.
@@ -39,6 +42,14 @@ export const SIGN_IN_EMAIL_FAILED_LOG_LINE = "Sign-in code email failed";
 
 const zSignInBody = z.object({ email: z.string(), otp: z.string() });
 const zEmailChangeRequestBody = z.object({ newEmail: z.string() });
+const zEmailChangeConfirmBody = z.object({ newEmail: z.string(), otp: z.string() });
+
+/**
+ * The library keys a change-email code by both addresses joined with a hyphen, which two
+ * accounts can share. This record keys it by the account it was issued to instead.
+ */
+const issuedCodeIdentifier = (userId: string, newEmail: string) =>
+  `openjii-change-email-code-${userId}-${newEmail.toLowerCase()}`;
 
 // Nodemailer names the failure in `code`, such as EAUTH or ECONNECTION; its message can quote the
 // recipient, so only the code is logged.
@@ -82,6 +93,7 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
 
   const plugin = emailOTP({
     otpLength: OTP_LENGTH,
+    expiresIn: CODE_LIFETIME_SECONDS,
     changeEmail: { enabled: true },
     // Not hashed: a six-digit code is recovered from its hash by trying all of them.
     storeOTP: "encrypted",
@@ -104,9 +116,20 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
         }
       };
 
+      const sessionUser = ctx?.context.session?.user;
+      if (request.type === "change-email" && ctx && sessionUser) {
+        const identifier = issuedCodeIdentifier(sessionUser.id, request.email);
+        await ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier);
+        await ctx.context.internalAdapter.createVerificationValue({
+          identifier,
+          value: await symmetricEncrypt({ key: ctx.context.secretConfig, data: request.otp }),
+          expiresAt: new Date(Date.now() + CODE_LIFETIME_SECONDS * 1000),
+        });
+      }
+
       // An account with an address is not kept waiting, so a free address answers no later
       // than one another account holds. Registration's send is awaited.
-      const sessionEmail = ctx?.context.session?.user.email;
+      const sessionEmail = sessionUser?.email;
       if (request.type === "change-email" && sessionEmail && isAddress(sessionEmail)) {
         send().catch(() => undefined);
         return;
@@ -130,6 +153,8 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
     !!context.path && EMAIL_CHANGE_PATHS.includes(context.path);
   const isEmailChangeRequestPath = (context: { path?: string }) =>
     context.path === REQUEST_EMAIL_CHANGE_PATH;
+  const isEmailChangeConfirmPath = (context: { path?: string }) =>
+    context.path === CONFIRM_EMAIL_CHANGE_PATH;
 
   // A refusal thrown here skips the after hooks, so it logs itself. No line names the address.
   const capReviewSignIn = createAuthMiddleware((ctx) => {
@@ -198,6 +223,39 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
     }
   });
 
+  // A code that was not issued to this account for this address is swapped for one that never
+  // matches, so the library refuses it as a wrong code and counts the attempt.
+  const bindCodeToAccount = createAuthMiddleware(async (ctx) => {
+    const parsed = zEmailChangeConfirmBody.safeParse(ctx.body);
+    if (!parsed.success) {
+      return;
+    }
+
+    const session = await getSessionFromCtx(ctx);
+    if (!session) {
+      return;
+    }
+
+    // Read past `findVerificationValue`, which deletes every expired row as it reads, the
+    // library's own expired code among them, and so turns "expired" into "not right".
+    const issued = await ctx.context.adapter.findOne<{ value: string; expiresAt: Date }>({
+      model: "verification",
+      where: [
+        { field: "identifier", value: issuedCodeIdentifier(session.user.id, parsed.data.newEmail) },
+      ],
+    });
+    const isIssued =
+      !!issued &&
+      issued.expiresAt > new Date() &&
+      (await symmetricDecrypt({ key: ctx.context.secretConfig, data: issued.value })) ===
+        parsed.data.otp;
+    if (isIssued) {
+      return;
+    }
+
+    return { context: { body: { ...parsed.data, otp: NO_CODE } } };
+  });
+
   // For an address another account holds the library answers success, sends nothing and deletes
   // its code, so wrong codes would never run out. A code nobody is sent stands in, built as
   // requestEmailChangeEmailOTP in better-auth's plugins/email-otp/routes.mjs builds its own.
@@ -255,6 +313,7 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
         { matcher: isSignInPath, handler: capReviewSignIn },
         { matcher: isNewSignInMethodPath, handler: refuseNewSignInMethod },
         { matcher: isEmailChangePath, handler: gateEmailChange },
+        { matcher: isEmailChangeConfirmPath, handler: bindCodeToAccount },
       ],
       after: [
         ...(declaredHooks.after ?? []),

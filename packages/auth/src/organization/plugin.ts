@@ -25,6 +25,7 @@ import {
   tearDownTeamGrants,
 } from "./lifecycle";
 import { withoutOtherUsersEmails } from "./member-emails";
+import { MANAGER_INVITATION_PATHS, answerWithSentToAddresses } from "./sent-to-address";
 
 // Re-exported so the raced-delete refusal is reachable on its own.
 export { rethrowAsOrganizationInUse } from "./lifecycle";
@@ -281,6 +282,17 @@ export const openJiiOrganization = () => {
 
             const { invitations: _withheld, ...rest } = returned;
             ctx.context.returned = rest;
+          }),
+        },
+        {
+          // An invitee who changed their address takes the invitation with them; the
+          // organization keeps seeing the address it invited.
+          matcher: (ctx: { path?: string }) =>
+            !!ctx.path && MANAGER_INVITATION_PATHS.includes(ctx.path),
+          handler: createAuthMiddleware(async (ctx) => {
+            const { returned } = ctx.context;
+            if (returned instanceof APIError) return;
+            ctx.context.returned = await answerWithSentToAddresses(ctx.path, returned);
           }),
         },
         {
