@@ -40,6 +40,47 @@ function mountDistinct() {
 }
 
 describe("FiltersShelf", () => {
+  it.each([false, true])(
+    "offers scalar filters and excludes trace arrays with flat=%s",
+    async (flat) => {
+      mountDistinct();
+      const user = userEvent.setup();
+      renderWithForm<ChartFormValues>(
+        (form) => (
+          <FiltersShelf
+            form={form}
+            columns={[
+              ...columns,
+              { name: "signal", type_name: "ARRAY", type_text: "ARRAY<DOUBLE>" },
+            ]}
+            experimentId="exp-1"
+            tableName="readings"
+            flat={flat}
+          />
+        ),
+        {
+          useFormProps: {
+            defaultValues: defaults({
+              chartType: "trace",
+              chartFamily: "scientific",
+              dataConfig: {
+                tableName: "readings",
+                dataSources: [{ role: "values", tableName: "readings", columnName: "signal" }],
+              },
+            }),
+          },
+        },
+      );
+
+      if (!flat)
+        await user.click(screen.getByRole("button", { name: "workspace.shelves.filters" }));
+      await user.click(screen.getByRole("button", { name: "dataFilters.addFilter" }));
+
+      expect(screen.getByRole("option", { name: /site/ })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: /signal/ })).not.toBeInTheDocument();
+    },
+  );
+
   it.each([false, true])("shows and clears filter validation errors with flat=%s", async (flat) => {
     mountDistinct();
     const { form } = renderWithForm<ChartFormValues>(

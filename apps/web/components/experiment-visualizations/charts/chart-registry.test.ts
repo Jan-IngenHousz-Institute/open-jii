@@ -42,6 +42,7 @@ describe("chart-type registry", () => {
     ["ternary", "scientific"],
     ["alluvial", "scientific"],
     ["carpet", "scientific"],
+    ["trace", "scientific"],
   ] as const)("returns the %s definition under the %s family", (type, family) => {
     const def = getChartTypeDef(type);
     expect(def.type).toBe(type);
@@ -76,6 +77,7 @@ describe("chart-type registry", () => {
       "scatter",
       "spc-control-chart",
       "ternary",
+      "trace",
       "violin-plot",
       "wind-rose",
     ]);
@@ -113,6 +115,7 @@ describe("chart-type registry", () => {
       "polar",
       "radar",
       "ternary",
+      "trace",
       "wind-rose",
     ]);
     expect(grouped["3d"]).toEqual([]);
