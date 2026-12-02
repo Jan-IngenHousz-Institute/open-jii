@@ -37,7 +37,8 @@ CREATE TABLE "oauth_client_resources" (
 	"client_id" text NOT NULL,
 	"resource_id" text NOT NULL,
 	"metadata" jsonb,
-	"created_at" timestamp
+	"created_at" timestamp,
+	CONSTRAINT "oauth_client_resources_client_resource_key" UNIQUE("client_id","resource_id")
 );
 --> statement-breakpoint
 CREATE TABLE "oauth_clients" (
@@ -153,7 +154,6 @@ CREATE INDEX "oauth_access_tokens_session_idx" ON "oauth_access_tokens" USING bt
 CREATE INDEX "oauth_access_tokens_user_idx" ON "oauth_access_tokens" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "oauth_access_tokens_code_idx" ON "oauth_access_tokens" USING btree ("authorization_code_id");--> statement-breakpoint
 CREATE INDEX "oauth_access_tokens_refresh_idx" ON "oauth_access_tokens" USING btree ("refresh_id");--> statement-breakpoint
-CREATE INDEX "oauth_client_resources_client_idx" ON "oauth_client_resources" USING btree ("client_id");--> statement-breakpoint
 CREATE INDEX "oauth_client_resources_resource_idx" ON "oauth_client_resources" USING btree ("resource_id");--> statement-breakpoint
 CREATE INDEX "oauth_clients_user_idx" ON "oauth_clients" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "oauth_consents_user_idx" ON "oauth_consents" USING btree ("user_id");--> statement-breakpoint

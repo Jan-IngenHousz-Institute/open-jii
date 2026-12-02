@@ -1,5 +1,5 @@
 {
-  "id": "2625b1f3-f505-4ae1-be7b-d8fca44e98e5",
+  "id": "ebdc0ff5-2aaf-41f4-84b5-98d009ec7c3e",
   "prevId": "8d1565ef-8ae0-439a-8be1-8ba4a9c312b6",
   "version": "7",
   "dialect": "postgresql",
@@ -7267,21 +7267,6 @@
         }
       },
       "indexes": {
-        "oauth_client_resources_client_idx": {
-          "name": "oauth_client_resources_client_idx",
-          "columns": [
-            {
-              "expression": "client_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "oauth_client_resources_resource_idx": {
           "name": "oauth_client_resources_resource_idx",
           "columns": [
@@ -7327,7 +7312,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "oauth_client_resources_client_resource_key": {
+          "name": "oauth_client_resources_client_resource_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "resource_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
