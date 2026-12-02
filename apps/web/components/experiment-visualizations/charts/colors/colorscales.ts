@@ -13,6 +13,8 @@ interface RawColorscale {
   value: string;
   translationKey: string;
   colors: readonly string[];
+  // Stop positions from Plotly's built-in colorscale registry.
+  builtinStopPositions?: readonly number[];
   plotlyStops?: [number, string][];
 }
 
@@ -20,6 +22,7 @@ const RAW_COLORSCALES: readonly RawColorscale[] = [
   {
     value: "Viridis",
     translationKey: "viridis",
+    builtinStopPositions: Array.from({ length: 17 }, (_, index) => Math.min((index * 16) / 255, 1)),
     colors: [
       "#440154",
       "#48186a",
@@ -43,6 +46,7 @@ const RAW_COLORSCALES: readonly RawColorscale[] = [
   {
     value: "Cividis",
     translationKey: "cividis",
+    builtinStopPositions: Array.from({ length: 18 }, (_, index) => Number((index / 17).toFixed(6))),
     colors: [
       "rgb(0,32,76)",
       "rgb(0,42,102)",
@@ -67,6 +71,7 @@ const RAW_COLORSCALES: readonly RawColorscale[] = [
   {
     value: "Blues",
     translationKey: "blues",
+    builtinStopPositions: [0, 0.35, 0.5, 0.6, 0.7, 1],
     colors: [
       "rgb(5,10,172)",
       "rgb(40,60,190)",
@@ -79,6 +84,7 @@ const RAW_COLORSCALES: readonly RawColorscale[] = [
   {
     value: "Reds",
     translationKey: "reds",
+    builtinStopPositions: [0, 0.2, 0.4, 1],
     colors: ["rgb(220,220,220)", "rgb(245,195,157)", "rgb(245,160,105)", "rgb(178,10,28)"],
   },
   {
@@ -134,6 +140,7 @@ const RAW_COLORSCALES: readonly RawColorscale[] = [
   {
     value: "RdBu",
     translationKey: "rdbu",
+    builtinStopPositions: [0, 0.35, 0.5, 0.6, 0.7, 1],
     colors: [
       "rgb(5,10,172)",
       "rgb(106,137,247)",
@@ -189,6 +196,7 @@ const RAW_COLORSCALES: readonly RawColorscale[] = [
   {
     value: "Jet",
     translationKey: "jet",
+    builtinStopPositions: [0, 0.125, 0.375, 0.625, 0.875, 1],
     colors: [
       "rgb(0,0,131)",
       "rgb(0,60,170)",
@@ -201,11 +209,13 @@ const RAW_COLORSCALES: readonly RawColorscale[] = [
   {
     value: "Hot",
     translationKey: "hot",
+    builtinStopPositions: [0, 0.3, 0.6, 1],
     colors: ["rgb(0,0,0)", "rgb(230,0,0)", "rgb(255,210,0)", "rgb(255,255,255)"],
   },
   {
     value: "Blackbody",
     translationKey: "blackbody",
+    builtinStopPositions: [0, 0.2, 0.4, 0.7, 1],
     colors: [
       "rgb(0,0,0)",
       "rgb(230,0,0)",
@@ -217,6 +227,7 @@ const RAW_COLORSCALES: readonly RawColorscale[] = [
   {
     value: "Earth",
     translationKey: "earth",
+    builtinStopPositions: [0, 0.1, 0.2, 0.4, 0.6, 1],
     colors: [
       "rgb(0,0,130)",
       "rgb(0,180,180)",
@@ -229,6 +240,7 @@ const RAW_COLORSCALES: readonly RawColorscale[] = [
   {
     value: "Electric",
     translationKey: "electric",
+    builtinStopPositions: [0, 0.15, 0.4, 0.6, 0.8, 1],
     colors: [
       "rgb(0,0,0)",
       "rgb(30,0,100)",
@@ -327,4 +339,46 @@ export function resolveColorscale(name: string): string | [number, string][] {
 export function colorscaleStops(name: string): readonly string[] {
   const entry = COLORSCALES.find((c) => c.value === name);
   return entry?.colors ?? COLORSCALES[0].colors;
+}
+
+/** Give each color an equal-width band with a sharp boundary at the next band. */
+export function steppedColorscale(colors: readonly string[]): [number, string][] {
+  return colors.flatMap((color, index): [number, string][] => [
+    [index / colors.length, color],
+    [(index + 1) / colors.length, color],
+  ]);
+}
+
+/** Sample the gradient, including both ends, even when it has fewer stops than bands. */
+export function sampleColorscale(name: string, count: number, reverse: boolean): string[] {
+  const entry = RAW_COLORSCALES.find((scale) => scale.value === name) ?? RAW_COLORSCALES[0];
+  const stops =
+    entry.plotlyStops ??
+    entry.colors.map((color, index): [number, string] => [
+      entry.builtinStopPositions?.[index] ?? index / (entry.colors.length - 1),
+      color,
+    ]);
+
+  return Array.from({ length: count }, (_, index) => {
+    const position = count === 1 ? 0.5 : index / (count - 1);
+    const sample = reverse ? 1 - position : position;
+    const upperIndex = stops.findIndex(([stop]) => stop >= sample);
+    const [upperStop, upperColor] = stops[upperIndex];
+    if (upperIndex === 0 || upperStop === sample) return upperColor;
+
+    const [lowerStop, lowerColor] = stops[upperIndex - 1];
+    const ratio = (sample - lowerStop) / (upperStop - lowerStop);
+    const upper = colorChannels(upperColor);
+    const channels = colorChannels(lowerColor).map((low, channel) =>
+      Math.round(low + ratio * (upper[channel] - low)),
+    );
+    return `rgb(${channels.join(",")})`;
+  });
+}
+
+function colorChannels(color: string): number[] {
+  if (color.startsWith("#")) {
+    return [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16));
+  }
+  return color.slice(4, -1).split(",").map(Number);
 }

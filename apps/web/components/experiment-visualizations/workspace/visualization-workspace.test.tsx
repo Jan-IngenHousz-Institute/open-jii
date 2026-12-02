@@ -9,12 +9,14 @@ import { useForm, FormProvider, useFormContext } from "react-hook-form";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { zUpdateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import { AutosaveStatusProvider } from "../../shared/autosave/autosave-status-context";
 import { lineChartType } from "../charts/basic/line";
 import { scatterChartType } from "../charts/basic/scatter";
 import type { ChartFormValues } from "../charts/chart-config";
+import { heatmapDefaultConfig } from "../charts/scientific/heatmap/defaults";
 import { DataSourcesFieldArrayProvider } from "./context/data-sources-field-array-context";
 import { useVisualizationAutosave } from "./hooks/use-visualization-autosave";
 import { VisualizationWorkspace } from "./visualization-workspace";
@@ -83,6 +85,68 @@ function mountTablesAndData(tableNames: string[] = ["readings"]) {
 }
 
 describe("VisualizationWorkspace", () => {
+  it.each([
+    { min: 1, max: 8, cut: 5 },
+    { min: 0.1, max: 0.3, cut: 0.2 },
+    { min: 0.5, max: 0.5000000000000001, cut: 0.5000000000000001 },
+  ])("seeds cut $cut for range $min to $max", async ({ min, max, cut }) => {
+    mountTablesAndData();
+    const previewRead = server.mount(contract.experiments.queryExperimentData, {
+      body: [
+        createExperimentDataTable({
+          data: {
+            columns: [
+              { name: "hour", type_name: "DOUBLE", type_text: "DOUBLE" },
+              { name: "sensor", type_name: "STRING", type_text: "STRING" },
+              { name: "count", type_name: "DOUBLE", type_text: "DOUBLE" },
+            ],
+            rows: [
+              { hour: 1, sensor: "A", count: min },
+              { hour: 2, sensor: "A", count: max },
+              { hour: 1, sensor: "B", count: max },
+            ],
+            totalRows: 4,
+            truncated: true,
+          },
+        }),
+      ],
+    });
+    const user = userEvent.setup();
+    render(
+      <Harness
+        formDefaults={defaults({
+          chartFamily: "scientific",
+          chartType: "heatmap",
+          config: heatmapDefaultConfig(),
+          dataConfig: {
+            tableName: "readings",
+            dataSources: [
+              { tableName: "readings", columnName: "hour", role: "x" },
+              { tableName: "readings", columnName: "sensor", role: "y" },
+              { tableName: "readings", columnName: "count", role: "z" },
+            ],
+          },
+        })}
+      />,
+    );
+
+    expect(await screen.findByText("charts.truncated")).toBeInTheDocument();
+    const read = zExperimentDataReadBody.parse(previewRead.calls[0]?.body);
+    expect(read).toMatchObject({ tableName: "readings", orderBy: "hour" });
+    expect(read.columns?.split(",").sort()).toEqual(["count", "hour", "sensor"]);
+
+    await user.click(screen.getByRole("tab", { name: "workspace.inspector.tabs.style" }));
+    await user.click(screen.getByRole("button", { name: "workspace.style.heatmapOptions" }));
+    await user.click(screen.getByRole("combobox", { name: "workspace.style.heatmapColorMode" }));
+    await user.click(
+      screen.getByRole("option", { name: "workspace.style.heatmapColorModes.threshold" }),
+    );
+
+    expect(screen.getByRole("spinbutton", { name: "workspace.style.heatmapCutPoint" })).toHaveValue(
+      cut,
+    );
+  });
+
   it("follows the store's table changes when the store answers its listing", async () => {
     mountTablesAndData();
     server.mount(contract.experiments.getExperimentTables, {

@@ -131,6 +131,30 @@ placed on experiment dashboards.
 If a saved chart can no longer be read, it is left out of the visualization
 list, and any dashboard widget using it shows that the chart is missing.
 
+### Choose how a heatmap uses color
+
+Open the heatmap's **Style** tab, expand **Heatmap options**, and select a
+**Color mode**.
+
+- **Continuous** uses a gradient to show the size of each value. Existing
+  heatmaps use this mode by default.
+- **Threshold bands** groups values into ranges. Enter one or more cut points.
+  Press Enter or leave the cut-point row to apply each one. With a cut point of 5,
+  values below 5 use the first color and values of 5 or more use the second.
+  The selected color scale supplies the colors, and the color bar labels
+  each range. At least 10% of grid cells must have a numeric value.
+- **Presence** fills every cell that has a value, including zero, with the
+  same color and leaves empty cells blank. Use it to see which sensors
+  reported in each time bucket, even if only a few cells are filled.
+  Presence supports up to 1 million cells, including empty cells.
+
+Threshold bands and Presence both draw grids with one row, one column, or
+one repeated value. Both support up to 8,192 distinct values per axis. If
+the grid is too large, filter the data or group axis values into larger
+buckets.
+
+Hover over a filled cell to see its original value in any mode.
+
 ### Plot the curve for each measurement
 
 Choose **Trace** under **Scientific**, then select a dataset and an array
@@ -403,7 +427,8 @@ you pick the **Column**, **Mode** is set from its type: a text or yes/no column,
 or one naming a contributor or device, becomes **Categorical (per value)**, and a
 numeric or date column **Continuous (gradient)**. You can change the mode
 afterwards, except that a categorical column cannot use a gradient; the option
-says _Continuous gradient needs a numeric or temporal column._
+says _Continuous gradient needs a numeric or temporal column._ Charts without a
+recognised saved mode also use the column type.
 
 - **Categorical (per value)** gives every value its own colour and its own
   legend entry, with an empty value listed as "(none)". **Category colors** sets
@@ -412,6 +437,13 @@ says _Continuous gradient needs a numeric or temporal column._
 - **Continuous (gradient)** colours each point along a gradient, with a colour
   bar you can hide with **Show colorbar**. Scatter and bubble charts use one
   gradient across their series and panels.
+
+For a scatter chart that needs to read in black and white, choose a **Group by**
+column in **Categorical (per value)** mode. Under **Style** → **Scatter options**,
+turn on **Marker shape per group**. The chart and legend use the same shape for
+each group, including line and area series that show markers. Shapes repeat
+after nine groups. Turn the switch off to use the shape selected under
+**Marker shape** for every group.
 
 ### Read legends and circular charts
 

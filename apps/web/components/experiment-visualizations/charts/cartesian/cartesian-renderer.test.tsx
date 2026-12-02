@@ -17,10 +17,12 @@ import {
   zExperimentDataReadBody,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { zExperimentChartDataConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
 import { BarRenderer } from "../basic/bar/renderer";
 import { lineDefaultConfig } from "../basic/line/defaults";
+import { ScatterRenderer } from "../basic/scatter/renderer";
 import { sanitizeDataConfigForSave } from "../data/aggregation";
 import { CartesianRenderer } from "./cartesian-renderer";
 
@@ -29,7 +31,7 @@ const readOf = (call: SpyCall | undefined) => zExperimentDataReadBody.parse(call
 
 interface CartesianChartProps {
   config: PlotlyChartConfig;
-  data: { x: unknown[]; y?: unknown[]; mode?: string; name?: string }[];
+  data: CartesianSeries[];
   onRelayout?: (event: Record<string, unknown>) => void;
 }
 
@@ -71,6 +73,45 @@ function buildViz(overrides: Parameters<typeof createVisualization>[0] = {}) {
 describe("CartesianRenderer", () => {
   beforeEach(() => {
     cartesianChart.mockClear();
+  });
+
+  it.each([2, 5002])("updates group markers on a scatter with %i points", (pointCount) => {
+    const viz = buildViz({
+      chartType: "scatter",
+      config: { colorMode: "categorical", marker: { symbol: "star" } },
+    });
+    viz.dataConfig.dataSources.push({ tableName: "readings", columnName: "site", role: "color" });
+    const rows = Array.from({ length: pointCount }, (_, time) => ({
+      time,
+      load: time % 97,
+      site: time % 2 === 0 ? "A" : "B",
+    }));
+    const legend = () =>
+      renderedProps()
+        .data.filter((series) => series.showlegend !== false)
+        .map((series) => [series.name, series.marker?.symbol]);
+    const { rerender } = render(
+      <ScatterRenderer visualization={viz} experimentId="exp-1" data={rows} />,
+    );
+
+    expect(legend()).toEqual([
+      ["A", "star"],
+      ["B", "star"],
+    ]);
+    expect(renderedConfig().useWebGL).toBe(pointCount > 5000);
+
+    const grouped = { ...viz, config: { ...viz.config, markerShapePerGroup: true } };
+    rerender(<ScatterRenderer visualization={grouped} experimentId="exp-1" data={rows} />);
+    expect(legend()).toEqual([
+      ["A", "circle"],
+      ["B", "square"],
+    ]);
+
+    rerender(<ScatterRenderer visualization={viz} experimentId="exp-1" data={rows} />);
+    expect(legend()).toEqual([
+      ["A", "star"],
+      ["B", "star"],
+    ]);
   });
 
   it("reads a saved hourly distinct sensor count and renders its aggregate alias as numeric bars", async () => {

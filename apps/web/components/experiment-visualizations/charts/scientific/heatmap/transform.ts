@@ -2,10 +2,13 @@ import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/vi
 import type { HeatmapSeriesData } from "@repo/ui/components/charts/heatmap";
 
 import type { ChartFormConfig } from "../../chart-config";
-import { resolveColorscale } from "../../colors/colorscales";
+import { resolveColorscale, sampleColorscale, steppedColorscale } from "../../colors/colorscales";
+import { CATEGORY_PALETTE } from "../../colors/palettes";
 import { rowKeyForSource } from "../../data/aggregation";
 import { dataSourcesByRole } from "../../data/data-sources";
-import { pivotToMatrix } from "../../data/pivot-to-matrix";
+import { prepareMatrixPivot } from "../../data/pivot-to-matrix";
+import type { HeatmapColorMode, HeatmapValueRange } from "./options";
+import { getHeatmapColorMode, orderedHeatmapThresholds } from "./options";
 
 /**
  * Reasons the heatmap renders empty with a specific user-facing message
@@ -13,24 +16,43 @@ import { pivotToMatrix } from "../../data/pivot-to-matrix";
  * to a translated explanation telling the user what's wrong with their
  * column picks.
  */
-export type HeatmapDegenerateReason = "sameColumnAxes" | "singleAxisValue" | "flatZ" | "sparseGrid";
+export type HeatmapDegenerateReason =
+  | "sameColumnAxes"
+  | "singleAxisValue"
+  | "flatZ"
+  | "sparseGrid"
+  | "presenceCellLimit"
+  | "discreteAxisLimit";
 
 export interface HeatmapTransformResult {
   series: HeatmapSeriesData[];
   degenerateReason: HeatmapDegenerateReason | null;
+  valueRange?: HeatmapValueRange;
 }
 
-/**
- * Pure data transform for the heatmap chart type. Pivots `(x, y, z)` rows
- * into the matrix shape Plotly's heatmap trace expects, then runs four
- * degenerate-input checks (`sameColumnAxes`, `singleAxisValue`, `flatZ`,
- * `sparseGrid`) so the renderer can show targeted error copy instead of
- * a confusing empty plot.
- */
+interface HeatmapColorbarLabels {
+  dataPresent: string;
+  value: string;
+  formatCutPoint: (cut: number) => string;
+}
+
+const DEFAULT_COLORBAR_LABELS: HeatmapColorbarLabels = {
+  dataPresent: "Data present",
+  value: "Value",
+  formatCutPoint: String,
+};
+
+// Presence keeps a dense matrix for the colors and another for the original values.
+const MAX_PRESENCE_CELLS = 1_000_000;
+// Plotly's zero-gap fast path can use one canvas pixel per axis value.
+const MAX_DISCRETE_AXIS_VALUES = 8_192;
+
+/** Reshape rows into a Plotly heatmap or return the reason the grid cannot be drawn. */
 export function transformHeatmapData(
   rows: Record<string, unknown>[],
   dataSources: ExperimentDataSourceConfig[],
   chartConfig: ChartFormConfig,
+  colorbarLabels = DEFAULT_COLORBAR_LABELS,
 ): HeatmapTransformResult {
   const xColumn = dataSourcesByRole(dataSources, "x")[0]?.source.columnName;
   const yColumn = dataSourcesByRole(dataSources, "y")[0]?.source.columnName;
@@ -53,20 +75,37 @@ export function transformHeatmapData(
   // to the column name.
   const zRowKey = rowKeyForSource(zEntry.source, zEntry.index);
 
-  const { xCategories, yCategories, z } = pivotToMatrix(rows, xColumn, yColumn, zRowKey);
+  const mode = getHeatmapColorMode(chartConfig.heatmapColorMode);
+  const { xCategories, yCategories, buildMatrix } = prepareMatrixPivot(
+    rows,
+    xColumn,
+    yColumn,
+    zRowKey,
+    mode === "presence",
+  );
 
   if (xCategories.length === 0 || yCategories.length === 0) {
     return { series: [], degenerateReason: null };
   }
 
-  if (xCategories.length < 2 || yCategories.length < 2) {
+  if (mode === "continuous" && (xCategories.length < 2 || yCategories.length < 2)) {
     return { series: [], degenerateReason: "singleAxisValue" };
   }
 
-  // Single pass: count finite cells, detect distinct values for the
-  // flat-Z check.
-  let firstFinite: number | null = null;
-  let zHasDistinct = false;
+  if (
+    mode !== "continuous" &&
+    Math.max(xCategories.length, yCategories.length) > MAX_DISCRETE_AXIS_VALUES
+  ) {
+    return { series: [], degenerateReason: "discreteAxisLimit" };
+  }
+  const totalCells = xCategories.length * yCategories.length;
+  if (mode === "presence" && totalCells > MAX_PRESENCE_CELLS) {
+    return { series: [], degenerateReason: "presenceCellLimit" };
+  }
+
+  const z = buildMatrix();
+  let minimum = Infinity;
+  let maximum = -Infinity;
   let filledCells = 0;
   for (const row of z) {
     for (const v of row) {
@@ -74,24 +113,18 @@ export function transformHeatmapData(
         continue;
       }
       filledCells += 1;
-      if (firstFinite === null) {
-        firstFinite = v;
-      } else if (v !== firstFinite) zHasDistinct = true;
+      minimum = Math.min(minimum, v);
+      maximum = Math.max(maximum, v);
     }
   }
-  if (!zHasDistinct) {
+  if (mode === "continuous" && minimum >= maximum) {
     return { series: [], degenerateReason: "flatZ" };
   }
-
-  // Sparse-grid threshold. 10% density was picked as the "below this and
-  // the chart visually disappears against continuous axes" line: a
-  // typical raw-rows pivot with continuous X and Y produces N rows in an
-  // N x N grid (~1/N density), which is below 10% past N=10. Categorical
-  // data (devices x hours) sits well above this.
-  const totalCells = xCategories.length * yCategories.length;
-  if (filledCells / totalCells < 0.1) {
+  if (mode !== "presence" && filledCells / totalCells < 0.1) {
     return { series: [], degenerateReason: "sparseGrid" };
   }
+  const valueRange: HeatmapValueRange | undefined =
+    filledCells > 0 ? [minimum, maximum] : undefined;
 
   // Plotly accepts `"false"` as a string disable on the form (matches its
   // own union including `false`); collapse "false" → false here.
@@ -104,25 +137,95 @@ export function transformHeatmapData(
   const text = showText
     ? z.map((rowVals) => rowVals.map((v) => (Number.isFinite(v) ? v.toFixed(decimals) : "")))
     : undefined;
+  const colorbarTitle = chartConfig.heatmapColorbarTitle;
+  const colorscaleName = chartConfig.heatmapColorscale ?? "Viridis";
+  const colorEncoding =
+    mode === "continuous"
+      ? {
+          z,
+          colorscale: resolveColorscale(colorscaleName),
+          reversescale: Boolean(chartConfig.heatmapReverseScale),
+          zsmooth,
+          colorbar: colorbarTitle?.length
+            ? { title: { text: colorbarTitle, side: "right" as const } }
+            : undefined,
+        }
+      : discreteColorEncoding(mode, z, chartConfig, colorbarLabels);
 
   return {
     series: [
       {
         x: xCategories,
         y: yCategories,
-        z,
-        colorscale: resolveColorscale(chartConfig.heatmapColorscale ?? "Viridis"),
-        reversescale: Boolean(chartConfig.heatmapReverseScale),
+        ...colorEncoding,
         showscale: chartConfig.heatmapShowColorbar !== false,
-        zsmooth,
         text,
         texttemplate: showText ? "%{text}" : undefined,
-        colorbar:
-          chartConfig.heatmapColorbarTitle && chartConfig.heatmapColorbarTitle.length > 0
-            ? { title: { text: chartConfig.heatmapColorbarTitle, side: "right" } }
-            : undefined,
       },
     ],
     degenerateReason: null,
+    valueRange,
   };
+}
+
+function discreteColorEncoding(
+  mode: Exclude<HeatmapColorMode, "continuous">,
+  values: number[][],
+  config: ChartFormConfig,
+  labels: HeatmapColorbarLabels,
+): HeatmapSeriesData {
+  const orderedCuts = orderedHeatmapThresholds(config.heatmapThresholds);
+  const cuts = mode === "presence" ? [] : orderedCuts.length ? orderedCuts : [0];
+  const tickvals = Array.from({ length: cuts.length + 1 }, (_, index) => index);
+  const colors =
+    mode === "presence"
+      ? [CATEGORY_PALETTE[2]]
+      : sampleColorscale(
+          config.heatmapColorscale ?? "Viridis",
+          tickvals.length,
+          Boolean(config.heatmapReverseScale),
+        );
+  const ticktext =
+    mode === "presence"
+      ? [labels.dataPresent]
+      : tickvals.map((index) => bandLabel(index, cuts, labels.formatCutPoint));
+  const title = config.heatmapColorbarTitle?.length
+    ? config.heatmapColorbarTitle
+    : mode === "threshold"
+      ? labels.value
+      : undefined;
+
+  return {
+    z: values.map((row) =>
+      row.map((value) => {
+        if (!Number.isFinite(value)) return NaN;
+        const band = cuts.findIndex((cut) => value < cut);
+        return band === -1 ? cuts.length : band;
+      }),
+    ),
+    colorscale: steppedColorscale(colors),
+    zmin: -0.5,
+    zmax: tickvals.length - 0.5,
+    zauto: false,
+    zsmooth: false,
+    connectgaps: false,
+    hoverongaps: false,
+    // A one-pixel gap can erase every cell on a wide grid.
+    xgap: 0,
+    ygap: 0,
+    customdata: values,
+    hovertemplate: "x: %{x}<br>y: %{y}<br>z: %{customdata}<extra></extra>",
+    colorbar: {
+      title: title ? { text: title, side: "right" } : undefined,
+      tickmode: "array",
+      tickvals,
+      ticktext,
+    },
+  };
+}
+
+function bandLabel(index: number, cuts: number[], format: (cut: number) => string): string {
+  if (index === 0) return `< ${format(cuts[0])}`;
+  if (index === cuts.length) return `≥ ${format(cuts[index - 1])}`;
+  return `≥ ${format(cuts[index - 1])}, < ${format(cuts[index])}`;
 }
