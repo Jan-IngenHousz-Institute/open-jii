@@ -4,7 +4,15 @@ export const MCP_SCOPES = {
 } as const;
 
 export type ToolScope = (typeof MCP_SCOPES)[keyof typeof MCP_SCOPES];
-export type ToolArea = "account" | "finding-work" | "reading-work" | "reading-data";
+export type ToolArea =
+  | "account"
+  | "search"
+  | "experiments"
+  | "protocols"
+  | "macros"
+  | "workbooks"
+  | "data";
+export type CatalogueSection = "account" | "finding-work" | "reading-work" | "reading-data";
 
 export interface ToolEntry<Name extends string = string> {
   name: Name;
@@ -18,6 +26,7 @@ export interface ToolEntry<Name extends string = string> {
     openWorldHint: boolean;
   };
   area: ToolArea;
+  catalogueSection: CatalogueSection;
   ticket: `OJD-${number}`;
 }
 
@@ -41,6 +50,7 @@ export const TOOL_REGISTRY = {
       openWorldHint: false,
     },
     area: "account",
+    catalogueSection: "account",
     ticket: "OJD-2814",
   },
 } satisfies { [Name in ToolName]: ToolEntry<Name> };
