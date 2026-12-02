@@ -3,11 +3,11 @@
 import type { PlotData } from "plotly.js";
 import React, { useMemo } from "react";
 
-import { cn } from "../../lib/utils";
-import { PlotlyChart } from "./plotly-chart";
-import type { BaseChartProps, BaseSeries } from "./types";
-import { useChartThemeRefresh } from "./use-chart-theme-refresh";
-import { useChartSizing } from "./use-is-compact";
+import { cn } from "../../lib/utils.ts";
+import { PlotlyChart } from "./plotly-chart.tsx";
+import type { BaseChartProps, BaseSeries } from "./types.ts";
+import { useChartThemeRefresh } from "./use-chart-theme-refresh.ts";
+import { useChartSizing } from "./use-is-compact.ts";
 import {
   createBaseLayout,
   createPlotlyConfig,
@@ -15,7 +15,7 @@ import {
   getRenderer,
   getPlotType,
   truncateCategoryTicks,
-} from "./utils";
+} from "./utils.ts";
 
 export interface HeatmapSeriesData extends BaseSeries {
   x?: (string | number | Date)[];
@@ -184,4 +184,4 @@ export function Heatmap({
   );
 }
 
-export { CorrelationMatrix, type CorrelationMatrixProps } from "./correlation-matrix";
+export { CorrelationMatrix, type CorrelationMatrixProps } from "./correlation-matrix.tsx";
