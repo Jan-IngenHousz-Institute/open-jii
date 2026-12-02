@@ -1,6 +1,7 @@
 import { act, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { revalidateAuth } from "~/app/actions/revalidate";
 
 import { authClient } from "@repo/auth/client";
 import * as translations from "@repo/i18n";
@@ -226,6 +227,75 @@ describe("ChangeEmailDialog", () => {
     expect(trigger).toHaveFocus();
   });
 
+  /** On the code step with the resend wait over, and the next resend held until settled. */
+  async function resendHeld(user: ReturnType<typeof userEvent.setup>) {
+    let settle: (answer: unknown) => void = () => undefined;
+    await openAndRequest(user, NEW);
+    await dialog().findByRole("heading", { name: "Enter the code" });
+    for (let second = 0; second < 30; second++) {
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+    }
+    vi.mocked(authClient.emailOtp.requestEmailChange).mockReturnValueOnce(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    await user.click(dialog().getByRole("button", { name: /^Resend code/ }));
+    return (answer: unknown) =>
+      act(async () => {
+        settle(answer);
+        await Promise.resolve();
+      });
+  }
+
+  it("sends no code while a resend is pending, and takes the next one once it is in", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const settle = await resendHeld(user);
+
+    await typeCode(user, "482913");
+
+    expect(authClient.emailOtp.changeEmail).not.toHaveBeenCalled();
+    expect(dialog().getByRole("button", { name: "Confirm" })).toBeDisabled();
+
+    await settle({ data: { success: true }, error: null });
+    await waitFor(() =>
+      expect(dialog().getByRole("textbox", { name: "Six-digit code" })).toHaveValue(""),
+    );
+    await typeCode(user, "715204");
+
+    expect(
+      await dialog().findByRole("heading", { name: "Email address changed" }),
+    ).toBeInTheDocument();
+    expect(authClient.emailOtp.changeEmail).toHaveBeenCalledExactlyOnceWith({
+      newEmail: NEW,
+      otp: "715204",
+    });
+  });
+
+  it("lets Confirm send the code typed meanwhile once a refused resend has settled", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const settle = await resendHeld(user);
+    await typeCode(user, "482913");
+    await user.click(dialog().getByRole("button", { name: "Confirm" }));
+    expect(authClient.emailOtp.changeEmail).not.toHaveBeenCalled();
+
+    await settle(refusal(undefined, 429));
+    await waitFor(() => expect(dialog().getByRole("button", { name: "Confirm" })).toBeEnabled());
+    await user.click(dialog().getByRole("button", { name: "Confirm" }));
+
+    expect(
+      await dialog().findByRole("heading", { name: "Email address changed" }),
+    ).toBeInTheDocument();
+    expect(authClient.emailOtp.changeEmail).toHaveBeenCalledExactlyOnceWith({
+      newEmail: NEW,
+      otp: "482913",
+    });
+  });
+
   it("resends the code, clears the field and waits thirty seconds again", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -371,6 +441,20 @@ describe("ChangeEmailDialog", () => {
       expect(dialog().getByRole("heading", { name: "Enter the code" })).toBeInTheDocument();
     },
   );
+
+  it("finishes on the done step though the refresh after a confirmed change fails", async () => {
+    vi.mocked(revalidateAuth).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    await openAndRequest(user, NEW);
+    await dialog().findByRole("heading", { name: "Enter the code" });
+
+    await typeCode(user, "482913");
+
+    expect(
+      await dialog().findByRole("heading", { name: "Email address changed" }),
+    ).toBeInTheDocument();
+    expect(dialog().queryByRole("alert")).not.toBeInTheDocument();
+  });
 
   it("lets a confirmation that never reached the server be sent again with Confirm", async () => {
     vi.mocked(authClient.emailOtp.changeEmail).mockRejectedValueOnce(

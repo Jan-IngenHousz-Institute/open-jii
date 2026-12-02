@@ -216,6 +216,29 @@ export class NotificationRepository {
   }
 
   /**
+   * The recipients whose accounts are not deleted, their account rows locked against a
+   * deletion until the caller's transaction ends: a deletion that came first is seen here,
+   * and one that comes after waits and then sweeps what the caller writes. Locked in id
+   * order, so two callers cannot deadlock.
+   */
+  async lockLivingRecipients(recipientIds: string[], handle: DbOrTx): Promise<Result<string[]>> {
+    return tryCatch(async () => {
+      await handle
+        .select({ id: users.id })
+        .from(users)
+        .where(inArray(users.id, recipientIds))
+        .orderBy(users.id)
+        .for("key share");
+      const deleted = await handle
+        .select({ userId: profiles.userId })
+        .from(profiles)
+        .where(and(inArray(profiles.userId, recipientIds), isNotNull(profiles.deletedAt)));
+      const deletedIds = new Set(deleted.map(({ userId }) => userId));
+      return recipientIds.filter((id) => !deletedIds.has(id));
+    });
+  }
+
+  /**
    * Holds back every other transaction dispatching this type about this resource until
    * this one ends. Two keys, so it never shares a key with a single-key lock such as the
    * retention one.

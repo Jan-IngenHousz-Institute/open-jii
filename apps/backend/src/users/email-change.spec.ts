@@ -18,13 +18,16 @@ import {
   profiles,
   resourceGrants,
   sessions,
+  sql,
   users,
 } from "@repo/database";
 
 import { EmailAdapter } from "../common/modules/email/services/email.adapter";
 import { MailchimpAdapter } from "../common/modules/mailchimp/mailchimp.adapter";
 import { AppError, failure, success } from "../common/utils/fp-utils";
+import { NotificationDispatchService } from "../notifications/application/services/notification-dispatch.service";
 import { NotificationOutboxWorker } from "../notifications/application/services/notification-outbox.worker";
+import { NotificationRepository } from "../notifications/core/repositories/notification.repository";
 import { TestHarness } from "../test/test-harness";
 import { CarryEmailChangeUseCase } from "./application/use-cases/carry-email-change/carry-email-change";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
@@ -311,6 +314,139 @@ describe("changing the address of an account that has one", () => {
 
     expect(await noticesFor(userId)).toEqual([]);
     expect(moveSubscription).not.toHaveBeenCalled();
+  });
+
+  describe("a deletion racing the notice", () => {
+    const deleteOn = (database: typeof db, userId: string) =>
+      database.transaction((tx) => testApp.module.get(UserRepository).delete(tx, userId));
+
+    it("leaves no notice when the deletion commits between the move and the notice", async () => {
+      const { userId } = await signIn(NEW_EMAIL);
+      const deleter = createSecondaryDatabase();
+      try {
+        const repository = testApp.module.get(UserRepository);
+        const move = repository.moveInvitations.bind(
+          repository,
+        ) as UserRepository["moveInvitations"];
+        vi.spyOn(repository, "moveInvitations").mockImplementation(async (...args) => {
+          const moved = await move(...args);
+          await deleteOn(deleter.database, userId);
+          return moved;
+        });
+
+        await testApp.module.get(CarryEmailChangeUseCase).execute({
+          userId,
+          previousEmail: OLD_EMAIL,
+          newEmail: NEW_EMAIL,
+        });
+
+        expect(await noticesFor(userId)).toEqual([]);
+      } finally {
+        await deleter.close();
+      }
+    });
+
+    it("leaves no notice when the deletion arrives while the notice is being written", async () => {
+      const { userId } = await signIn(NEW_EMAIL);
+      const deleter = createSecondaryDatabase();
+      const observer = createSecondaryDatabase();
+      try {
+        let written!: () => void;
+        let release!: () => void;
+        const insertDone = new Promise<void>((resolve) => {
+          written = resolve;
+        });
+        const released = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const repository = testApp.module.get(NotificationRepository);
+        const insert = repository.insertMany.bind(
+          repository,
+        ) as NotificationRepository["insertMany"];
+        vi.spyOn(repository, "insertMany").mockImplementation(async (...args) => {
+          const inserted = await insert(...args);
+          written();
+          await released;
+          return inserted;
+        });
+
+        const carried = testApp.module.get(CarryEmailChangeUseCase).execute({
+          userId,
+          previousEmail: OLD_EMAIL,
+          newEmail: NEW_EMAIL,
+        });
+        await insertDone;
+        const [{ pid }] = await deleter.database.execute<{ pid: number }>(
+          sql`SELECT pg_backend_pid() AS pid`,
+        );
+        const deleted = deleteOn(deleter.database, userId);
+        await vi.waitFor(
+          async () => {
+            const [{ waiting }] = await observer.database.execute<{ waiting: number }>(
+              sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+                  WHERE pid = ${pid} AND wait_event_type = 'Lock'`,
+            );
+            expect(Number(waiting)).toBeGreaterThan(0);
+          },
+          { timeout: 3000, interval: 50 },
+        );
+        release();
+        await Promise.all([carried, deleted]);
+
+        expect(await noticesFor(userId)).toEqual([]);
+      } finally {
+        await deleter.close();
+        await observer.close();
+      }
+    });
+    it("writes no notice that comes while a deletion holds the account", async () => {
+      const { userId } = await signIn(NEW_EMAIL);
+      const deleter = createSecondaryDatabase();
+      const observer = createSecondaryDatabase();
+      try {
+        const [{ pid }] = await db.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+        let locked!: () => void;
+        let proceed!: () => void;
+        const accountLocked = new Promise<void>((resolve) => {
+          locked = resolve;
+        });
+        const mayProceed = new Promise<void>((resolve) => {
+          proceed = resolve;
+        });
+        const deleted = deleter.database.transaction(async (tx) => {
+          await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+          locked();
+          await mayProceed;
+          await testApp.module.get(UserRepository).delete(tx, userId);
+        });
+        await accountLocked;
+
+        // The notice itself, as the carry sends it once its move has gone through.
+        const dispatched = testApp.module.get(NotificationDispatchService).dispatch({
+          type: "email_address_changed",
+          recipientIds: [userId],
+          actorId: null,
+          params: { previousEmail: OLD_EMAIL, newEmail: NEW_EMAIL },
+        });
+        await vi.waitFor(
+          async () => {
+            const [{ waiting }] = await observer.database.execute<{ waiting: number }>(
+              sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+                  WHERE pid = ${pid} AND wait_event_type = 'Lock'`,
+            );
+            expect(Number(waiting)).toBeGreaterThan(0);
+          },
+          { timeout: 3000, interval: 50 },
+        );
+        proceed();
+        await Promise.all([deleted, dispatched]);
+
+        expect(await noticesFor(userId)).toEqual([]);
+      } finally {
+        await deleter.close();
+        await observer.close();
+      }
+    });
   });
 
   it("ends with the invitation at the address the account kept, and one notice, after two confirms at once", async () => {

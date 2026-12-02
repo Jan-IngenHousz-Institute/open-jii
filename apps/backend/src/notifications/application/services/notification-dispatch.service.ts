@@ -103,7 +103,15 @@ export class NotificationDispatchService {
 
     const written = await tryCatch(() =>
       this.database.transaction(async (tx) => {
-        let insertIds = recipientIds;
+        // A deleted account gets nothing, even from a dispatch racing its deletion.
+        const living = await this.notificationRepository.lockLivingRecipients(recipientIds, tx);
+        if (living.isFailure()) {
+          throw living.error;
+        }
+        let insertIds = living.value;
+        if (insertIds.length === 0) {
+          return { created: 0, queued: 0 };
+        }
 
         // Refreshed in the same transaction as the insert, behind a lock on the event,
         // so a second dispatch about it waits and then finds the first one's row unread.
@@ -120,7 +128,7 @@ export class NotificationDispatchService {
           const refreshed = await this.notificationRepository.refreshUnread(
             input.type,
             refreshedResource,
-            recipientIds,
+            insertIds,
             { params, actorId },
             tx,
           );
@@ -128,7 +136,7 @@ export class NotificationDispatchService {
             throw refreshed.error;
           }
 
-          insertIds = recipientIds.filter((id) => !refreshed.value.has(id));
+          insertIds = insertIds.filter((id) => !refreshed.value.has(id));
           if (insertIds.length === 0) {
             return { created: 0, queued: 0 };
           }

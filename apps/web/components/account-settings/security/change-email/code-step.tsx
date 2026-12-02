@@ -71,7 +71,8 @@ export function ChangeEmailCodeStep({
   };
 
   const confirm = (code: string) => {
-    if (code.length !== OTP_LENGTH || confirmChange.isPending) return;
+    // A resend replaces the code, so the one being typed may no longer be the one that works.
+    if (code.length !== OTP_LENGTH || confirmChange.isPending || requestChange.isPending) return;
     setErrorKey(null);
     onConfirmingChange(true);
     confirmChange.mutate(
@@ -151,7 +152,12 @@ export function ChangeEmailCodeStep({
           >
             {t("changeEmail.back")}
           </Button>
-          <Button type="submit" disabled={otp.length !== OTP_LENGTH || confirmChange.isPending}>
+          <Button
+            type="submit"
+            disabled={
+              otp.length !== OTP_LENGTH || confirmChange.isPending || requestChange.isPending
+            }
+          >
             {confirmChange.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {t("changeEmail.confirm")}
           </Button>

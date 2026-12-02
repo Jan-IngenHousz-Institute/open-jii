@@ -3,7 +3,7 @@ import { inspect } from "node:util";
 import type { MockInstance } from "vitest";
 
 import type { NotificationParams } from "@repo/api/domains/notification/notification.schema";
-import { createSecondaryDatabase, eq, notifications, sql } from "@repo/database";
+import { createSecondaryDatabase, eq, notifications, profiles, sql } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
 import { EmailAdapter } from "../../../common/modules/email/services/email.adapter";
@@ -106,6 +106,49 @@ describe("NotificationDispatchService", () => {
     });
     expect(row.params).toEqual({ experimentName: "Photosynthesis" });
     expect(await rowsFor(otherId)).toHaveLength(1);
+  });
+
+  const deleteAccount = (userId: string) =>
+    testApp.database
+      .update(profiles)
+      .set({ deletedAt: new Date() })
+      .where(eq(profiles.userId, userId));
+
+  it("writes nothing and queues nothing for a deleted account", async () => {
+    await deleteAccount(recipientId);
+
+    const result = await dispatch.dispatch({
+      type: "experiment_join_request_received",
+      recipientIds: [recipientId],
+      actorId,
+      resource: experiment,
+      params: { experimentName: "Photosynthesis" },
+    });
+
+    assertSuccess(result);
+    expect(result.value).toEqual({ created: 0, queued: 0 });
+    expect(await rowsFor(recipientId)).toEqual([]);
+    expect(await deliveriesFor(recipientId)).toEqual([]);
+  });
+
+  it("writes and queues for the living recipients of a list that holds a deleted one", async () => {
+    const deletedId = await testApp.createTestUser({ email: "gone@example.com" });
+    await deleteAccount(deletedId);
+
+    const result = await dispatch.dispatch({
+      type: "experiment_join_request_received",
+      recipientIds: [deletedId, recipientId],
+      actorId,
+      resource: experiment,
+      params: { experimentName: "Photosynthesis" },
+    });
+
+    assertSuccess(result);
+    expect(result.value).toEqual({ created: 1, queued: 1 });
+    expect(await rowsFor(recipientId)).toHaveLength(1);
+    expect(await deliveriesFor(recipientId)).toHaveLength(1);
+    expect(await rowsFor(deletedId)).toEqual([]);
+    expect(await deliveriesFor(deletedId)).toEqual([]);
   });
 
   it("drops the actor and duplicate recipient ids", async () => {

@@ -29,11 +29,15 @@ export function useConfirmEmailChange() {
       if (response.data) {
         // The client refreshes the session after a code sign-in, but not after this route.
         authClient.$store.notify("$sessionSignal");
-        // The organization invitations sit under `auth` too; both lists are read by address.
-        await queryClient.invalidateQueries({ queryKey: ["auth"] });
-        await queryClient.invalidateQueries({ queryKey: orpc.newsletter.getStatus.key() });
-        await queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
-        await revalidateAuth();
+        // The address has changed by now, so a refresh that fails must not report the change
+        // as failed. The organization invitations sit under `auth` too; both lists are read by
+        // address.
+        await Promise.allSettled([
+          queryClient.invalidateQueries({ queryKey: ["auth"] }),
+          queryClient.invalidateQueries({ queryKey: orpc.newsletter.getStatus.key() }),
+          queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+          revalidateAuth(),
+        ]);
       }
     },
   });

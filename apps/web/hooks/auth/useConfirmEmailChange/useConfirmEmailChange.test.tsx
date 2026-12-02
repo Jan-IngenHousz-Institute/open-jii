@@ -28,6 +28,17 @@ describe("useConfirmEmailChange", () => {
     expect(revalidateAuth).toHaveBeenCalled();
   });
 
+  it("reports a confirmed change as confirmed though the refresh after it fails", async () => {
+    vi.mocked(revalidateAuth).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    const { result } = renderHook(() => useConfirmEmailChange());
+    const answer = await result.current.mutateAsync({ newEmail: "carol@uni.edu", otp: "123456" });
+
+    expect(answer).toEqual({ data: { success: true }, error: null });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(revalidateAuth).toHaveBeenCalled();
+  });
+
   it.each([
     ["refetches", { data: { status: true }, error: null }, true],
     [
