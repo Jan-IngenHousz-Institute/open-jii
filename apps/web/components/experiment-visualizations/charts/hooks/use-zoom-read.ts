@@ -169,7 +169,8 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   const windowRows = fitsOneRead ? windowRead.data?.rows : undefined;
   const isBucketed = windowRows === undefined && drawnBuckets !== undefined;
   return {
-    rows: windowRows ?? drawnBuckets,
+    // A disabled bucket read still hands back the previous drawing as its placeholder.
+    rows: hasNoRange ? undefined : (windowRows ?? drawnBuckets),
     hasNoRange,
     total,
     isBucketed,

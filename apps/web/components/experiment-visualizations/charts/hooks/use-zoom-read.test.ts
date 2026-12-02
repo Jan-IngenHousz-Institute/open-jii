@@ -268,6 +268,26 @@ describe("useZoomRead", () => {
     },
   );
 
+  it("drops the previous filters' drawing once new filters leave the extent without a range", async () => {
+    const matchesNothing = { column: "device_id", operator: "equals" as const, value: "none" };
+    server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) =>
+        readOf(call).filters?.some((filter) => filter.value === "none")
+          ? table([{ x_from: null, x_to: null }])
+          : answer([150_000, 100_000])(call),
+    });
+    const { result, rerender } = renderHook(
+      (filters: ZoomReadInput["filters"]) => useZoomRead({ ...INPUT, filters }),
+      { initialProps: INPUT.filters },
+    );
+    await waitFor(() => expect(result.current.isBucketed).toBe(true));
+
+    rerender([matchesNothing]);
+
+    await waitFor(() => expect(result.current.hasNoRange).toBe(true));
+    expect(result.current.rows).toBeUndefined();
+  });
+
   it("reads the rows of a series whose every row shares one x value", async () => {
     const row = { timestamp: DAY_START, fluo: "0.4", device_id: "d1" };
     const spy = server.mount(contract.experiments.queryExperimentData, {

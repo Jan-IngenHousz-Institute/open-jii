@@ -572,6 +572,58 @@ describe("CartesianRenderer", () => {
       expect(await screen.findByText("errors.noData")).toBeInTheDocument();
     });
 
+    it("shows the empty state, not an earlier drawing, once new filters match no row", async () => {
+      mountTable(80_000);
+      const matchesNothing: ExperimentDataFilter = {
+        column: "load",
+        operator: "equals",
+        value: "none",
+      };
+      server.mount(contract.experiments.queryExperimentData, {
+        body: (call: SpyCall) =>
+          readOf(call).filters?.some((filter) => filter.value === "none")
+            ? [
+                createExperimentDataTable({
+                  data: {
+                    columns: [],
+                    rows: [{ x_from: null, x_to: null }],
+                    totalRows: 1,
+                    truncated: false,
+                  },
+                }),
+              ]
+            : answer(call),
+      });
+      const { rerender } = render(
+        <CartesianRenderer
+          visualization={buildViz()}
+          experimentId="exp-1"
+          defaultTraceType="line"
+        />,
+      );
+      await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(4));
+      await userEvent.click(screen.getByRole("button", { name: "charts.showAllPoints" }));
+      await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(1));
+      await userEvent.click(screen.getByRole("button", { name: "charts.drawAtResolution" }));
+      await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(4));
+
+      const filtered = buildViz({
+        dataConfig: {
+          tableName: "readings",
+          dataSources: [
+            { tableName: "readings", columnName: "time", role: "x" },
+            { tableName: "readings", columnName: "load", role: "y" },
+          ],
+          filters: [matchesNothing],
+        },
+      });
+      rerender(
+        <CartesianRenderer visualization={filtered} experimentId="exp-1" defaultTraceType="line" />,
+      );
+
+      expect(await screen.findByText("errors.noData")).toBeInTheDocument();
+    });
+
     it("says part of a screen-resolution drawing is missing, without counting rows", async () => {
       mountTable(80_000);
       const isBucketRead = (call: SpyCall) =>

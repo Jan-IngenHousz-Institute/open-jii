@@ -36,6 +36,8 @@ interface CartesianRendererProps extends ChartRendererProps {
 // Above this many markers or error bars SVG starts to jank and WebGL earns its context.
 const WEBGL_POINT_MARK_THRESHOLD = 5000;
 
+const NO_ROWS: Record<string, unknown>[] = [];
+
 const NO_ZOOM_READ: ZoomReadPlan = {
   xColumn: "",
   scale: "number",
@@ -125,7 +127,10 @@ export function CartesianRenderer({
     window: ranges.x,
     enabled: isZoomReadable,
   });
-  const drawnRows = isZoomReadable && zoomRead.rows ? zoomRead.rows : rows;
+  // The bucket path never runs the chart's own read, whose disabled query can still hand back an
+  // earlier filter's rows as its placeholder.
+  const ownRows = isBucketPath ? NO_ROWS : rows;
+  const drawnRows = isZoomReadable && zoomRead.rows ? zoomRead.rows : ownRows;
 
   const isLoading =
     isAwaitingDecision ||
