@@ -2,15 +2,27 @@ import { headers } from "next/headers";
 import { env } from "~/env";
 import { providerUrl } from "~/lib/oauth-consent";
 
+import { authClient } from "@repo/auth/client";
 import { getAuthRedirectUrl } from "@repo/auth/redirects";
+import type { Session } from "@repo/auth/types";
 
-import { auth } from "./auth";
+export async function getOAuthCookieSession(cookie: string): Promise<Session | null> {
+  if (!cookie) return null;
+  try {
+    const { data } = await authClient.getSession({
+      fetchOptions: { headers: { cookie }, cache: "no-store" },
+    });
+    return data;
+  } catch {
+    return null;
+  }
+}
 
 export async function submitOAuthConsent(userId: string, query: string, accept: boolean) {
-  const session = await auth();
+  const cookie = (await headers()).get("cookie") ?? "";
+  const session = await getOAuthCookieSession(cookie);
   if (session?.user.id !== userId) return { error: "accountChanged" } as const;
 
-  const cookie = (await headers()).get("cookie") ?? "";
   try {
     const response = await fetch(`${providerUrl}/consent`, {
       method: "POST",
