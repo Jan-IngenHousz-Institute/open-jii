@@ -24,8 +24,11 @@ export class FixtureWarehouse implements Fixture {
       async (route) => {
         const request = route.request();
         const url = new URL(request.url());
-        const body: unknown = request.method() === "POST" ? request.postDataJSON() : undefined;
-        const answer = this.query.answer(url.pathname.slice(prefix.length), url.searchParams, body);
+        const path = url.pathname.slice(prefix.length);
+        // Uploads post multipart form data, which is not JSON.
+        const isDataQuery = request.method() === "POST" && path === "/data/query";
+        const body: unknown = isDataQuery ? request.postDataJSON() : undefined;
+        const answer = this.query.answer(path, url.searchParams, body);
         if (answer === null) {
           await route.fallback();
           return;

@@ -35,13 +35,21 @@ async function renderedRows(page: Page) {
   // The selection column has no data field. All remaining names are read from the real headers.
   const answerIndex = headers.findIndex((header) => header.trim() === "answer");
   const idIndex = headers.findIndex((header) => header.trim() === "id");
-  const rows = page.getByRole("table").locator("tbody tr");
-  return Promise.all(
-    (await rows.all()).map(async (row) => ({
-      id: (await row.locator("td").nth(idIndex).textContent())?.trim(),
-      answer: await row.locator("td").nth(answerIndex).textContent(),
-    })),
-  );
+  // One snapshot, so a page that re-renders mid-read cannot mix old and new rows.
+  return page
+    .getByRole("table")
+    .locator("tbody tr")
+    .evaluateAll(
+      (rows, [id, answer]) =>
+        rows.map((row) => {
+          const cells = Array.from(row.querySelectorAll("td"));
+          return {
+            id: cells.at(id)?.textContent.trim(),
+            answer: cells.at(answer)?.textContent ?? null,
+          };
+        }),
+      [idIndex, answerIndex],
+    );
 }
 
 function visibleAnswer(answer: string | null) {

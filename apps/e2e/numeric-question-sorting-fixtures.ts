@@ -101,6 +101,10 @@ export async function mockNumericQuestionSorting(
   const prefix = `/api/v1/experiments/${experimentId}`;
   const requests: unknown[] = [];
   const unexpected: unknown[] = [];
+  const unexpectedRequest = {
+    status: 400,
+    json: { message: "Unexpected numeric-sort fixture request", sentinel: "UNEXPECTED_REQUEST" },
+  };
   await page.route(
     (url) => url.pathname === `${prefix}/tables`,
     (route) =>
@@ -122,6 +126,14 @@ export async function mockNumericQuestionSorting(
     (url) => url.pathname === `${prefix}/data/columns`,
     (route) => route.fulfill({ json: { columns: numericSortColumns } }),
   );
+  // The table reads rows by POST, so a row read by GET is a stray request.
+  await page.route(
+    (url) => url.pathname === `${prefix}/data`,
+    (route) => {
+      unexpected.push(Object.fromEntries(new URL(route.request().url()).searchParams));
+      return route.fulfill(unexpectedRequest);
+    },
+  );
   await page.route(
     (url) => url.pathname === `${prefix}/data/query`,
     async (route) => {
@@ -134,13 +146,7 @@ export async function mockNumericQuestionSorting(
         !isDeepStrictEqual(actual, expected.request)
       ) {
         unexpected.push(actual);
-        return route.fulfill({
-          status: 400,
-          json: {
-            message: "Unexpected numeric-sort fixture request",
-            sentinel: "UNEXPECTED_REQUEST",
-          },
-        });
+        return route.fulfill(unexpectedRequest);
       }
       await expected.waitForRelease;
       return route.fulfill({
