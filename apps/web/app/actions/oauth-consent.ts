@@ -8,7 +8,7 @@ import { auth } from "./auth";
 
 export async function submitOAuthConsent(userId: string, query: string, accept: boolean) {
   const session = await auth();
-  if (session?.user?.id !== userId) return { error: "accountChanged" } as const;
+  if (session?.user.id !== userId) return { error: "accountChanged" } as const;
 
   const cookie = (await headers()).get("cookie") ?? "";
   try {
