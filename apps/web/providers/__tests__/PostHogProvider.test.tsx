@@ -94,18 +94,21 @@ describe("PostHog on authentication routes", () => {
     expect(posthog.startSessionRecording).not.toHaveBeenCalled();
   });
 
-  it.each(["/de-DE/oauth/consent", "/de-DE/login", "/de-DE/register", "/de-DE/about"])(
-    "starts PostHog and exposes feature flags on %s without an app request",
-    async (href) => {
-      navigate(href);
-      render(<AuthPage />);
-      expect(await screen.findByRole("button", { name: "Switch language" })).toBeVisible();
-      expect(posthog.init).toHaveBeenCalledExactlyOnceWith(
-        "phc_test_public",
-        expect.objectContaining({ cookieless_mode: "on_reject", api_host: "/ingest" }),
-      );
-    },
-  );
+  it.each([
+    "/de-DE/oauth/consent",
+    "/de-DE/login",
+    "/de-DE/login?callbackUrl=%23saved",
+    "/de-DE/register",
+    "/de-DE/about",
+  ])("starts PostHog and exposes feature flags on %s without an app request", async (href) => {
+    navigate(href);
+    render(<AuthPage />);
+    expect(await screen.findByRole("button", { name: "Switch language" })).toBeVisible();
+    expect(posthog.init).toHaveBeenCalledExactlyOnceWith(
+      "phc_test_public",
+      expect.objectContaining({ cookieless_mode: "on_reject", api_host: "/ingest" }),
+    );
+  });
 
   it("initializes and loads flags after navigating off an app request in the same document", async () => {
     navigate(requestPages[1]);
