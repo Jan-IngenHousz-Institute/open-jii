@@ -7,15 +7,19 @@ vi.mock("better-auth/adapters/drizzle", async () => {
   return { drizzleAdapter: () => memoryAdapter({}) };
 });
 
-describe.each(["https://api.openjii.org", "https://api.openjii.org/"])(
-  "OAuth addresses for the API origin %s",
-  (apiUrl) => {
+describe.each([
+  { apiUrl: "https://api.openjii.org", webUrl: "https://openjii.org" },
+  { apiUrl: "https://api.openjii.org/", webUrl: "https://openjii.org/" },
+])(
+  "OAuth addresses for the API origin $apiUrl and the web origin $webUrl",
+  ({ apiUrl, webUrl }) => {
     let mcp: typeof Mcp;
     let authBaseURL: string;
 
     beforeAll(async () => {
       vi.resetModules();
       vi.stubEnv("NEXT_PUBLIC_API_URL", apiUrl);
+      vi.stubEnv("NEXT_PUBLIC_BASE_URL", webUrl);
       vi.stubEnv("AUTH_SECRET", "test-only-oauth-address-0123456789abcdef");
       mcp = await import("./mcp.ts");
       const { auth } = await import("./server.ts");
@@ -28,6 +32,11 @@ describe.each(["https://api.openjii.org", "https://api.openjii.org/"])(
       expect(mcp.mcpIssuer).toBe("https://api.openjii.org/api/v1/auth");
       expect(mcp.mcpIssuer).toBe(authBaseURL);
       expect(mcp.mcpResource).toBe("https://api.openjii.org/mcp");
+    });
+
+    it("sends sign-in and consent to the web app's pages", () => {
+      expect(mcp.oauthLoginPage).toBe("https://openjii.org/login");
+      expect(mcp.oauthConsentPage).toBe("https://openjii.org/oauth/consent");
     });
   },
 );
