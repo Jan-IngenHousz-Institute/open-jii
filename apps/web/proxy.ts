@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { isAuthFlowPath } from "~/lib/auth-locale";
+import { isAuthFlowPath } from "~/lib/oauth-request-url";
 
 import { locales, defaultLocale } from "@repo/i18n/config";
 

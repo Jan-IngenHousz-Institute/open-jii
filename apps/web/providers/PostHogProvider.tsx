@@ -1,13 +1,13 @@
 "use client";
 
+import { usePathname, useSearchParams } from "next/navigation";
 import type { PostHog } from "posthog-js";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
-
-import { redactRequestUrl, signedRequestQueryKeys } from "@repo/analytics";
+import { Suspense, useEffect, useState } from "react";
 
 import { env } from "../env";
 import { getConsentStatus } from "../lib/cookie-consent";
+import { hasOAuthRequestInUrl } from "../lib/oauth-request-url";
 import { loadPostHog } from "../lib/posthog-client";
 import { POSTHOG_CLIENT_CONFIG } from "../lib/posthog-config";
 import { PostHogContext } from "./posthog-context";
@@ -27,6 +27,22 @@ import { PostHogContext } from "./posthog-context";
 export function PostHogProvider({ children }: { children: ReactNode }) {
   const [client, setClient] = useState<PostHog | null>(null);
 
+  return (
+    <PostHogContext.Provider value={client}>
+      {!client && (
+        <Suspense fallback={null}>
+          <PostHogInitializer onLoad={setClient} />
+        </Suspense>
+      )}
+      {children}
+    </PostHogContext.Provider>
+  );
+}
+
+function PostHogInitializer({ onLoad }: { onLoad: (client: PostHog) => void }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   useEffect(() => {
     const posthogKey = env.NEXT_PUBLIC_POSTHOG_KEY;
 
@@ -34,12 +50,15 @@ export function PostHogProvider({ children }: { children: ReactNode }) {
     if (
       !posthogKey ||
       posthogKey.startsWith("phc_0000") ||
-      redactRequestUrl(document.referrer) !== document.referrer
+      hasOAuthRequestInUrl(new URL(window.location.href))
     ) {
       return;
     }
 
+    let cancelled = false;
     void loadPostHog().then((posthog) => {
+      if (cancelled || hasOAuthRequestInUrl(new URL(window.location.href))) return;
+
       if (!posthog.__loaded) {
         // Get consent status from cookie
         const consentStatus = getConsentStatus();
@@ -48,20 +67,17 @@ export function PostHogProvider({ children }: { children: ReactNode }) {
         // This ensures no cookies are set until user consents
         posthog.init(posthogKey, {
           ...POSTHOG_CLIENT_CONFIG,
-          custom_personal_data_properties: [
-            ...new Set([
-              ...(POSTHOG_CLIENT_CONFIG.custom_personal_data_properties ?? []),
-              ...signedRequestQueryKeys(window.location.href),
-            ]),
-          ],
           cookieless_mode: "on_reject", // Don't set cookies until opt-in
           persistence: consentStatus === "accepted" ? "localStorage+cookie" : "memory", // Use memory-only persistence until consent
           opt_out_capturing_by_default: consentStatus !== "accepted", // Don't capture events until consent
         });
       }
-      setClient(posthog);
+      onLoad(posthog);
     });
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, searchParams, onLoad]);
 
-  return <PostHogContext.Provider value={client}>{children}</PostHogContext.Provider>;
+  return null;
 }
