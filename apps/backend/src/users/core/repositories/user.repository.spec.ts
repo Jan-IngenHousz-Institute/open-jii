@@ -1044,7 +1044,7 @@ describe("UserRepository", () => {
     it("blocks on a 'member,owner' membership, which the matrix reads as ownership", async () => {
       const org = await testApp.createOrganization();
       const multiOwner = await testApp.createTestUser({ email: "multi-owner@example.com" });
-      // The ownership check matches the owner token in this legacy role value.
+      // The last-owner check must agree with the authorization matrix on legacy rows.
       await testApp.addOrganizationMember(org, multiOwner, "member,owner" as "owner");
       await testApp.createMacro({
         name: `Multi ${faker.string.uuid()}`,

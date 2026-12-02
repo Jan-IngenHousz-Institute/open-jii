@@ -34,7 +34,7 @@ export function organizationSlugRejection(slug: string): string | null {
   return null;
 }
 
-/** Each organization membership write accepts one of these roles after normalization. */
+/** New memberships store one role so authorization, ownership checks and the roster agree. */
 export const ORG_ROLES = ["owner", "admin", "member"] as const;
 
 export type OrgRoleName = (typeof ORG_ROLES)[number];

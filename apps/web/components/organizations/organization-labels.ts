@@ -23,7 +23,7 @@ export function organizationRoleLabelKey(role: OrganizationRole): string {
   return `organizations.roles.${role}`;
 }
 
-/** Treats an unrecognized role in a legacy row as Member. */
+/** Treats an unrecognized role in a legacy row as Member, so an unknown value is never displayed as privileged. */
 export function asOrganizationRole(role: string): OrganizationRole {
   const parsed = zOrganizationRole.safeParse(role);
   return parsed.success ? parsed.data : "member";
