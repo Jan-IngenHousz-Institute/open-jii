@@ -184,8 +184,9 @@ export const auth = betterAuth({
       rpName: "openJII",
       origin: clientUrl,
     }),
-    // Signs the access tokens the MCP endpoint verifies against /jwks.
-    jwt(),
+    // Signs the access tokens the MCP endpoint verifies against /jwks. Without the option it
+    // would also sign a token into the headers of every session check.
+    jwt({ disableSettingJwtHeader: true }),
     // OAuth 2.1 authorization server for MCP clients; tokens are bound to the MCP endpoint.
     mcp({
       resource: mcpResource,
