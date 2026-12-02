@@ -183,22 +183,29 @@ const zExperimentChartConfigForWrite = zExperimentChartConfig.superRefine((confi
   });
 });
 
+export const UNSUPPORTED_SLOPED_REFERENCE_LINE_MESSAGE =
+  "This chart type does not support sloped reference lines.";
+
+export function unsupportedSlopedReferenceLineIndexes(
+  chartType: ExperimentChartType,
+  config: ExperimentChartConfig,
+): number[] {
+  const lines = config?.referenceLines;
+  if (supportsSlopedReferenceLines(chartType) || !Array.isArray(lines)) return [];
+  return lines.flatMap((line: unknown, index) => (isSlopedReferenceLine(line) ? [index] : []));
+}
+
 function validateReferenceLineChartType(
-  body: { chartType?: ExperimentChartType; config?: ExperimentChartConfig },
+  body: { chartType: ExperimentChartType; config?: ExperimentChartConfig },
   ctx: z.RefinementCtx,
 ): void {
-  if (body.chartType === undefined || supportsSlopedReferenceLines(body.chartType)) return;
-  const lines = body.config?.referenceLines;
-  if (!Array.isArray(lines)) return;
-
-  lines.forEach((line: unknown, index) => {
-    if (!isSlopedReferenceLine(line)) return;
+  for (const index of unsupportedSlopedReferenceLineIndexes(body.chartType, body.config)) {
     ctx.addIssue({
       code: "custom",
       path: ["config", "referenceLines", index, "axis"],
-      message: "This chart type does not support sloped reference lines.",
+      message: UNSUPPORTED_SLOPED_REFERENCE_LINE_MESSAGE,
     });
-  });
+  }
 }
 
 // Data configuration schema for visualization data sources. tableName allows
