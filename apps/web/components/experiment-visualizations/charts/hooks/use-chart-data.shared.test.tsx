@@ -134,6 +134,50 @@ describe("useChartData on a dashboard", () => {
     expect(spy.calls.map((call) => readOf(call).join).filter(Boolean)).toEqual([join]);
   });
 
+  it("reads Trace arrays separately while two scatter charts share a scalar read", async () => {
+    const trace = {
+      ...viz("trace", [
+        ["values", "signal"],
+        ["times", "sample_times"],
+      ]),
+      chartType: "trace" as const,
+    };
+    const byTime = {
+      ...viz("time", [
+        ["x", "timestamp"],
+        ["y", "f0"],
+      ]),
+      chartType: "scatter" as const,
+    };
+    const byChannel = {
+      ...viz("channel", [
+        ["x", "channel"],
+        ["y", "f0"],
+      ]),
+      chartType: "scatter" as const,
+    };
+    const reads = mountRows();
+
+    const { result } = renderHook(
+      () => ({
+        trace: useChartData(trace, EXPERIMENT_ID, undefined),
+        byTime: useChartData(byTime, EXPERIMENT_ID, undefined),
+        byChannel: useChartData(byChannel, EXPERIMENT_ID, undefined),
+      }),
+      { wrapper: dashboardWrapper([trace, byTime, byChannel]) },
+    );
+
+    await waitFor(() => {
+      expect(result.current.trace.rows).toHaveLength(3);
+      expect(result.current.byTime.rows).toHaveLength(3);
+      expect(result.current.byChannel.rows).toHaveLength(3);
+    });
+    expect(reads.calls.map((call) => readOf(call).columns).sort()).toEqual([
+      "channel,f0,timestamp",
+      "signal,sample_times",
+    ]);
+  });
+
   it("holds its read while its group waits to learn whether a line in it reads buckets", async () => {
     const line = viz("a", [
       ["x", "timestamp"],

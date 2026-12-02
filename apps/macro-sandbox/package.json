@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "npm run build:python && npm run build:js && npm run build:r",
+    "build": "pnpm run build:python && pnpm run build:js && pnpm run build:r",
     "build:python": "docker build -f functions/python/Dockerfile -t macro-sandbox-python .",
     "build:js": "docker build -f functions/javascript/Dockerfile -t macro-sandbox-js .",
     "build:r": "docker build -f functions/r/Dockerfile -t macro-sandbox-r .",
@@ -35,6 +35,7 @@
     "dotenv-cli": "^8.0.0",
     "eslint": "catalog:",
     "prettier": "catalog:",
+    "tsx": "^4.21.0",
     "typescript": "catalog:",
     "vitest": "catalog:testing"
   }

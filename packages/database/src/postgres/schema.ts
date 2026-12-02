@@ -1022,6 +1022,7 @@ export const chartTypeEnum = pgEnum("chart_type", [
   "polar",
   "correlation-matrix",
   "alluvial",
+  "trace",
 ]);
 
 // Experiment Visualizations Table - stores chart configurations for experiments

@@ -7,6 +7,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 
 import { cn } from "@repo/ui/lib/utils";
 
+import { ChartAxisPreviewProvider } from "../experiment-visualizations/workspace/context/chart-axis-preview-context";
 import type { DashboardFormValues } from "./dashboard-form-shell";
 import { GridBackdrop } from "./editor/canvas/grid-backdrop";
 import { WidgetPlacementGhost } from "./editor/canvas/widget-placement-ghost";
@@ -51,23 +52,25 @@ export function DashboardGradientBody({
     // and the toolbar (publisher via useLiveVizPreview in VisualizationStripsHost).
     // Mounting it deeper disconnects the live channel.
     <LiveVizProvider>
-      <div
-        ref={gradientRef}
-        className={cn(
-          "border-border bg-canvas relative flex-1 overflow-x-clip border-t",
-          workspaceBleed,
-        )}
-      >
-        {isEditing && bounds && <GridBackdrop bounds={bounds} layout={layout} />}
-        <div className="relative w-full pt-6">
-          <div ref={canvasRef} className="relative min-w-0">
-            {children}
+      <ChartAxisPreviewProvider>
+        <div
+          ref={gradientRef}
+          className={cn(
+            "border-border bg-canvas relative flex-1 overflow-x-clip border-t",
+            workspaceBleed,
+          )}
+        >
+          {isEditing && bounds && <GridBackdrop bounds={bounds} layout={layout} />}
+          <div className="relative w-full pt-6">
+            <div ref={canvasRef} className="relative min-w-0">
+              {children}
+            </div>
+            {modebarVisible && <DashboardModebar visible={true} />}
+            {toolbarVisible && <DashboardToolbar visible={true} experimentId={experimentId} />}
+            <WidgetPlacementGhost />
           </div>
-          {modebarVisible && <DashboardModebar visible={true} />}
-          {toolbarVisible && <DashboardToolbar visible={true} experimentId={experimentId} />}
-          <WidgetPlacementGhost />
         </div>
-      </div>
+      </ChartAxisPreviewProvider>
     </LiveVizProvider>
   );
 }

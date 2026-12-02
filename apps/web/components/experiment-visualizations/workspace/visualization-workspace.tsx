@@ -2,12 +2,12 @@
 
 import { PlotlyPreload } from "@/components/charts/plotly-preload";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
 import { WellKnownColumnTypes } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { isChartColumnCandidate } from "@repo/api/domains/experiment/visualizations/experiment-visualization-role-rules";
 import type { ExperimentChartType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
-import { isPlottableColumn } from "@repo/api/transforms/column-type-utils";
 import { useTranslation } from "@repo/i18n";
 import {
   AlertDialog,
@@ -26,8 +26,12 @@ import { useColumnMetadata } from "../../../hooks/experiment/useColumnMetadata/u
 import { useExperimentTables } from "../../../hooks/experiment/useExperimentTables/useExperimentTables";
 import { DataFreshness } from "../../experiment-data/data-freshness";
 import type { ChartFormValues } from "../charts/chart-config";
+import { configWithSupportedReferenceLines } from "../charts/chart-options";
 import { getChartTypeDef } from "../charts/chart-registry";
+import type { HeatmapValueRange } from "../charts/scientific/heatmap/options";
+import { HeatmapPreviewValueRange } from "../charts/scientific/heatmap/preview-value-range";
 import { ChartTypePicker } from "./chart-type-picker";
+import { ChartAxisPreviewProvider } from "./context/chart-axis-preview-context";
 import { WorkspaceCanvas } from "./workspace-canvas";
 import { WorkspaceInspector } from "./workspace-inspector";
 
@@ -36,7 +40,15 @@ interface VisualizationWorkspaceProps {
   visualizationId: string;
 }
 
-export function VisualizationWorkspace({
+export function VisualizationWorkspace(props: VisualizationWorkspaceProps) {
+  return (
+    <ChartAxisPreviewProvider>
+      <VisualizationWorkspaceContent {...props} />
+    </ChartAxisPreviewProvider>
+  );
+}
+
+function VisualizationWorkspaceContent({
   experimentId,
   visualizationId,
 }: VisualizationWorkspaceProps) {
@@ -45,6 +57,7 @@ export function VisualizationWorkspace({
 
   const [pendingChartType, setPendingChartType] = useState<ExperimentChartType | null>(null);
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
+  const heatmapValueRange = useRef<HeatmapValueRange>(undefined);
 
   const {
     tables,
@@ -63,25 +76,15 @@ export function VisualizationWorkspace({
     error: columnsError,
   } = useColumnMetadata(experimentId, tableName, join);
 
-  // One plottable column list (complex types stripped). Each chart's
-  // data-panel applies per-role kind filtering on top via
-  // `filterColumnsForRole` from the visualization contracts.
-  //
-  // CONTRIBUTOR (STRUCT) and QUESTIONS (ARRAY<STRUCT>) would normally be
-  // stripped here as kind="complex", but the bar chart accepts them on its
-  // X axis to support per-contributor and per-question-answer histograms.
-  // Keeping them in the list is safe for other chart types because
-  // `filterColumnsForRole` re-drops complex kinds for any role whose
-  // contract doesn't explicitly accept them.
   const columns = useMemo(
     () =>
       tableColumns.filter(
         (col) =>
-          isPlottableColumn(col.type_text) ||
+          isChartColumnCandidate(col.type_text, watchedChartType) ||
           col.type_text === WellKnownColumnTypes.CONTRIBUTOR ||
           col.type_text === WellKnownColumnTypes.DEVICE,
       ),
-    [tableColumns],
+    [tableColumns, watchedChartType],
   );
 
   const handleTableChange = (newTable: string) => {
@@ -107,8 +110,16 @@ export function VisualizationWorkspace({
   const applyChartType = (type: ExperimentChartType) => {
     const def = getChartTypeDef(type);
     const tableName = form.getValues("dataConfig.tableName");
+    const referenceLines = form.getValues("config.referenceLines");
     form.setValue("chartFamily", def.family, { shouldDirty: true });
-    form.setValue("config", def.defaultConfig(), { shouldDirty: true });
+    form.setValue(
+      "config",
+      configWithSupportedReferenceLines(type, {
+        ...def.defaultConfig(),
+        ...(referenceLines && { referenceLines }),
+      }),
+      { shouldDirty: true },
+    );
     form.setValue("dataConfig", def.defaultDataConfig(tableName), { shouldDirty: true });
     form.setValue("chartType", type, { shouldDirty: true });
   };
@@ -172,33 +183,35 @@ export function VisualizationWorkspace({
           </div>
         </div>
 
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-          <div className="flex min-w-0 flex-1 flex-col gap-4">
-            <PlotlyPreload traceTypes={getChartTypeDef(watchedChartType).plotlyTraceTypes} />
-            <WorkspaceCanvas
-              control={form.control}
-              experimentId={experimentId}
-              visualizationId={visualizationId}
-            />
-          </div>
-
-          {isInspectorOpen && (
-            <div className="w-full lg:w-[320px] lg:shrink-0 xl:w-[380px] 2xl:w-[440px]">
-              <WorkspaceInspector
-                form={form}
+        <HeatmapPreviewValueRange.Provider value={heatmapValueRange}>
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+              <PlotlyPreload traceTypes={getChartTypeDef(watchedChartType).plotlyTraceTypes} />
+              <WorkspaceCanvas
+                control={form.control}
                 experimentId={experimentId}
-                tables={tables ?? []}
-                isTablesLoading={isLoadingTables}
-                tablesError={tablesError}
-                selectedTableName={tableName}
-                onTableChange={handleTableChange}
-                columns={columns}
-                isColumnsLoading={isColumnsLoading || isLoadingShell}
-                columnsError={columnsError}
+                visualizationId={visualizationId}
               />
             </div>
-          )}
-        </div>
+
+            {isInspectorOpen && (
+              <div className="w-full lg:w-[320px] lg:shrink-0 xl:w-[380px] 2xl:w-[440px]">
+                <WorkspaceInspector
+                  form={form}
+                  experimentId={experimentId}
+                  tables={tables ?? []}
+                  isTablesLoading={isLoadingTables}
+                  tablesError={tablesError}
+                  selectedTableName={tableName}
+                  onTableChange={handleTableChange}
+                  columns={columns}
+                  isColumnsLoading={isColumnsLoading || isLoadingShell}
+                  columnsError={columnsError}
+                />
+              </div>
+            )}
+          </div>
+        </HeatmapPreviewValueRange.Provider>
 
         <AlertDialog
           open={pendingChartType !== null}
