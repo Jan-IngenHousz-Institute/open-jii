@@ -19,7 +19,13 @@ import { getApiKeyForSessionCheck } from "./api-key-session.ts";
 import { openJiiEmailOTP } from "./email-otp.ts";
 import { sendConfirmEmailOtpEmail } from "./email/confirmEmailOtpEmail.ts";
 import { sendOtpEmail } from "./email/otpEmail.ts";
-import { defaultOAuthScopes, mcpResource, oauthScopes } from "./mcp.ts";
+import {
+  defaultOAuthScopes,
+  mcpResource,
+  oauthConsentPage,
+  oauthLoginPage,
+  oauthScopes,
+} from "./mcp.ts";
 import { oauthAuthorizationScopes } from "./oauth-authorization-scopes.ts";
 import { withOAuthConsentStorage } from "./oauth-consent-storage.ts";
 import { authSchema, sharedAuthOptions } from "./options.ts";
@@ -192,8 +198,8 @@ export const auth = betterAuth({
     oauthAuthorizationScopes(),
     mcp({
       resource: mcpResource,
-      loginPage: `${clientUrl}/login`,
-      consentPage: `${clientUrl}/oauth/consent`,
+      loginPage: oauthLoginPage,
+      consentPage: oauthConsentPage,
       scopes: oauthScopes,
       grantTypes: ["authorization_code", "refresh_token"],
       accessTokenExpiresIn: 15 * 60,
