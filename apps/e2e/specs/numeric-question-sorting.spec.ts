@@ -1,5 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
+import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+
 import { cleanupDataExperiment, seedDataExperiment } from "../experiment-data-fixtures.js";
 import { expect, test } from "../fixtures.js";
 import { dismissCookieBanner, locale } from "../helpers.js";
@@ -8,7 +10,7 @@ import {
   fixtureRows,
   mockNumericQuestionSorting,
   numericSortExperimentName,
-  numericSortFilter,
+  numericSortFilters,
   numericSortRowCount,
 } from "../numeric-question-sorting-fixtures.js";
 import type { DataRequest, RequestStep } from "../numeric-question-sorting-fixtures.js";
@@ -22,8 +24,8 @@ test.afterAll(async () => {
   await cleanupDataExperiment(numericSortExperimentName);
 });
 
-async function openData(page: Page, filters?: string) {
-  const search = filters ? `?${new URLSearchParams({ f_raw_data: filters })}` : "";
+async function openData(page: Page, filters?: ExperimentDataFilter[]) {
+  const search = filters ? `?${new URLSearchParams({ f_raw_data: JSON.stringify(filters) })}` : "";
   await page.goto(`/${locale}/platform/experiments/${experimentId}/data${search}`);
   await dismissCookieBanner(page);
 }
@@ -53,19 +55,16 @@ async function expectPage(page: Page, request: DataRequest) {
   }));
   await expect.poll(() => renderedRows(page)).toEqual(expected);
   await expect(
-    page.getByText(
-      `Page ${request.page} of ${Math.ceil(numericSortRowCount / Number(request.pageSize))}`,
-      {
-        exact: true,
-      },
-    ),
+    page.getByText(`Page ${request.page} of ${Math.ceil(numericSortRowCount / request.pageSize)}`, {
+      exact: true,
+    }),
   ).toBeVisible();
 }
 
 async function clickStep(
   page: Page,
   target: Locator,
-  requests: Record<string, string>[],
+  requests: unknown[],
   expected: DataRequest[],
 ) {
   await target.click();
@@ -137,20 +136,20 @@ test("column and direction changes reset page atomically, with a delayed first p
 
 test("DESC to ASC reset preserves URL filters and a changed page size", async ({ page }) => {
   const plan = [
-    dataRequest(1, "id", "DESC", 10, numericSortFilter),
-    dataRequest(1, "id", "DESC", 20, numericSortFilter),
-    dataRequest(2, "id", "DESC", 20, numericSortFilter),
-    dataRequest(1, "id", "ASC", 20, numericSortFilter),
-    dataRequest(1, "label", "ASC", 20, numericSortFilter),
-    dataRequest(2, "label", "ASC", 20, numericSortFilter),
-    dataRequest(1, "value", "ASC", 20, numericSortFilter),
+    dataRequest(1, "id", "DESC", 10, numericSortFilters),
+    dataRequest(1, "id", "DESC", 20, numericSortFilters),
+    dataRequest(2, "id", "DESC", 20, numericSortFilters),
+    dataRequest(1, "id", "ASC", 20, numericSortFilters),
+    dataRequest(1, "label", "ASC", 20, numericSortFilters),
+    dataRequest(2, "label", "ASC", 20, numericSortFilters),
+    dataRequest(1, "value", "ASC", 20, numericSortFilters),
   ];
   const { requests, unexpected } = await mockNumericQuestionSorting(
     page,
     experimentId,
     plan.map((request) => ({ request })),
   );
-  await openData(page, numericSortFilter);
+  await openData(page, numericSortFilters);
   await expectPage(page, plan[0]);
   expect(requests).toEqual(plan.slice(0, 1));
   await page.getByRole("combobox").filter({ hasText: "10" }).click();

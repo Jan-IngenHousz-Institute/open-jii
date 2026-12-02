@@ -1,11 +1,14 @@
 import type { Page } from "@playwright/test";
+import { isDeepStrictEqual } from "node:util";
+
+import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { mockLakehouse } from "./experiment-data-fixtures.js";
 
 export const numericSortExperimentName = "[E2E] Numeric question sorting";
-export const numericSortFilter = JSON.stringify([
+export const numericSortFilters: ExperimentDataFilter[] = [
   { column: "id", operator: "greater_than", value: 0 },
-]);
+];
 export const numericSortColumns = [
   { name: "id", type_name: "BIGINT", type_text: "BIGINT" },
   { name: "value", type_name: "BIGINT", type_text: "BIGINT" },
@@ -43,13 +46,14 @@ export const numericSortRowCount = rows.length;
 const numericAscending = Array.from({ length: numericSortRowCount }, (_, i) => i + 1);
 const numericDescending = [19, ...Array.from({ length: 18 }, (_, i) => 18 - i), 21, 20, 23, 22, 24];
 
+/** The JSON body the data table posts to `/data/query`. */
 export interface DataRequest {
   tableName: string;
-  page: string;
-  pageSize: string;
+  page: number;
+  pageSize: number;
   orderBy: string;
   orderDirection: string;
-  filters?: string;
+  filters?: ExperimentDataFilter[];
 }
 
 export function dataRequest(
@@ -57,12 +61,12 @@ export function dataRequest(
   orderBy: string,
   orderDirection: "ASC" | "DESC",
   pageSize = 10,
-  filters?: string,
+  filters?: ExperimentDataFilter[],
 ): DataRequest {
   return {
     tableName: "raw_data",
-    page: String(page),
-    pageSize: String(pageSize),
+    page,
+    pageSize,
     orderBy,
     orderDirection,
     ...(filters ? { filters } : {}),
@@ -78,8 +82,8 @@ export function fixtureRows(request: DataRequest) {
     : request.orderDirection === "ASC"
       ? numericAscending
       : [...numericAscending].reverse();
-  const start = (Number(request.page) - 1) * Number(request.pageSize);
-  return ids.slice(start, start + Number(request.pageSize)).map((id) => rows[id - 1]);
+  const start = (request.page - 1) * request.pageSize;
+  return ids.slice(start, start + request.pageSize).map((id) => rows[id - 1]);
 }
 
 export interface RequestStep {
@@ -95,8 +99,8 @@ export async function mockNumericQuestionSorting(
 ) {
   await mockLakehouse(page, experimentId, { withTable: true });
   const prefix = `/api/v1/experiments/${experimentId}`;
-  const requests: Record<string, string>[] = [];
-  const unexpected: Record<string, string>[] = [];
+  const requests: unknown[] = [];
+  const unexpected: unknown[] = [];
   await page.route(
     (url) => url.pathname === `${prefix}/tables`,
     (route) =>
@@ -119,17 +123,15 @@ export async function mockNumericQuestionSorting(
     (route) => route.fulfill({ json: { columns: numericSortColumns } }),
   );
   await page.route(
-    (url) => url.pathname === `${prefix}/data`,
+    (url) => url.pathname === `${prefix}/data/query`,
     async (route) => {
-      const actual = Object.fromEntries(new URL(route.request().url()).searchParams);
+      const actual: unknown = route.request().postDataJSON();
       const expected = steps.at(requests.length);
       requests.push(actual);
-      const keys = Object.keys(actual).sort();
       if (
-        route.request().method() !== "GET" ||
+        route.request().method() !== "POST" ||
         !expected ||
-        JSON.stringify(keys.map((key) => [key, actual[key]])) !==
-          JSON.stringify(Object.entries(expected.request).sort(([a], [b]) => a.localeCompare(b)))
+        !isDeepStrictEqual(actual, expected.request)
       ) {
         unexpected.push(actual);
         return route.fulfill({
@@ -153,9 +155,9 @@ export async function mockNumericQuestionSorting(
               totalRows: rows.length,
               truncated: false,
             },
-            page: Number(actual.page),
-            pageSize: Number(actual.pageSize),
-            totalPages: Math.ceil(rows.length / Number(actual.pageSize)),
+            page: expected.request.page,
+            pageSize: expected.request.pageSize,
+            totalPages: Math.ceil(rows.length / expected.request.pageSize),
             totalRows: rows.length,
           },
         ],

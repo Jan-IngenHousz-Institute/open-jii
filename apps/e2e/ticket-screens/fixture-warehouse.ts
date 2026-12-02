@@ -22,8 +22,10 @@ export class FixtureWarehouse implements Fixture {
     await page.route(
       (url) => url.pathname.startsWith(`${prefix}/`),
       async (route) => {
-        const url = new URL(route.request().url());
-        const answer = this.query.answer(url.pathname.slice(prefix.length), url.searchParams);
+        const request = route.request();
+        const url = new URL(request.url());
+        const body: unknown = request.method() === "POST" ? request.postDataJSON() : undefined;
+        const answer = this.query.answer(url.pathname.slice(prefix.length), url.searchParams, body);
         if (answer === null) {
           await route.fallback();
           return;
