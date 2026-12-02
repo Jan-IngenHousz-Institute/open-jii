@@ -460,7 +460,7 @@ resource "aws_wafv2_web_acl" "main" {
       visibility_config {
         cloudwatch_metrics_enabled = true
         metric_name                = "McpRateLimitRuleMetric"
-        sampled_requests_enabled   = true
+        sampled_requests_enabled   = false
       }
     }
   }

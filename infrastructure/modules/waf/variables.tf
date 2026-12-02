@@ -9,7 +9,7 @@ variable "environment" {
 }
 
 variable "rate_limit_action" {
-  description = "What the rate rules do with requests over their limit: block them, or count them in the logs and metrics and let them through."
+  description = "How the general and read rate rules handle requests over their limits: block them, or count them in logs and metrics and let them through."
   type        = string
   default     = "block"
 
