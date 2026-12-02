@@ -4,7 +4,7 @@ const CSS_VARIABLE = /\bvar\(/i;
 const CUSTOM_PROPERTY = /^var\(\s*(--[\w-]+)\s*\)$/i;
 const FALLBACK = "sans-serif";
 
-export function resolveFigureFonts(layout: Layout): Layout {
+export function resolveFigureFonts<T extends Partial<Layout>>(layout: T): T {
   const resolvedFamilies = new Map<string, string>();
   const rootStyles = getComputedStyle(document.documentElement);
 
@@ -33,7 +33,7 @@ export function resolveFigureFonts(layout: Layout): Layout {
     return resolved;
   }
 
-  return mapFontFamilies(layout, resolveFamily) as Layout;
+  return mapFontFamilies(layout, resolveFamily) as T;
 }
 
 function mapFontFamilies(value: unknown, resolveFamily: (family: string) => string): unknown {

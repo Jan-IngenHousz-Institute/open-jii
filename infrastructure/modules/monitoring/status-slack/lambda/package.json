@@ -7,10 +7,10 @@
   "main": "index.js",
   "scripts": {
     "sync": "rm -rf ./lib && mkdir ./lib && cp ../../../../../packages/monitoring/dist/*.js ./lib/",
-    "build": "npm run sync && npm ci --omit=dev && rm -f function.zip && zip -Xr function.zip index.js package.json lib node_modules > /dev/null"
+    "bundle": "pnpm run sync && sh ../../../../scripts/bundle-lambda.sh index.js lib"
   },
   "dependencies": {
-    "@aws-sdk/client-secrets-manager": "^3.0.0",
-    "zod": "^4.0.0"
+    "@aws-sdk/client-secrets-manager": "catalog:aws-sdk",
+    "zod": "catalog:"
   }
 }

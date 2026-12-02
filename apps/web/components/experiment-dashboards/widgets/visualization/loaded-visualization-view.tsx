@@ -11,6 +11,7 @@ import { useTranslation } from "@repo/i18n";
 
 import { sanitizeDataConfigForSave } from "../../../experiment-visualizations/charts/data/aggregation";
 import ExperimentVisualizationRenderer from "../../../experiment-visualizations/experiment-visualization-renderer";
+import { ChartAxisPreviewScope } from "../../../experiment-visualizations/workspace/context/chart-axis-preview-context";
 import { useLiveViz } from "../../editor/context/live-viz-context";
 import { ExpandableWidget } from "../shell/expandable-widget";
 import { WidgetEmptyState } from "../shell/widget-empty-state";
@@ -90,12 +91,14 @@ export function LoadedVisualizationView({
           />
         )}
         <div className="flex min-h-0 flex-1 flex-col">
-          <ExperimentVisualizationRenderer
-            visualization={body}
-            experimentId={experimentId}
-            showTitle={false}
-            showDescription={false}
-          />
+          <ChartAxisPreviewScope id={widget.id}>
+            <ExperimentVisualizationRenderer
+              visualization={body}
+              experimentId={experimentId}
+              showTitle={false}
+              showDescription={false}
+            />
+          </ChartAxisPreviewScope>
         </div>
       </div>
     </ExpandableWidget>

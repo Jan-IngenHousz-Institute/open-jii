@@ -114,7 +114,7 @@ Run this whenever you change `index.js` or update `package.json`:
 
 ```bash
 cd metrics-publisher/lambda
-npm run build
+pnpm run bundle
 git add function.zip
 git commit -m "build: rebuild metrics-publisher function.zip"
 ```
