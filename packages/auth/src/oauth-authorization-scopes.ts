@@ -15,11 +15,14 @@ export function oauthAuthorizationScopes() {
             const isForm = ctx.method === "POST";
             const source: unknown = isForm ? ctx.body : ctx.query;
             const parameters = source && typeof source === "object" ? source : {};
+            const needsDefaults =
+              !("scope" in parameters) ||
+              (typeof parameters.scope === "string" && parameters.scope.trim() === "");
             const withDefaults = { ...parameters, scope };
             return Promise.resolve(
-              "scope" in parameters
-                ? undefined
-                : { context: isForm ? { body: withDefaults } : { query: withDefaults } },
+              needsDefaults
+                ? { context: isForm ? { body: withDefaults } : { query: withDefaults } }
+                : undefined,
             );
           }),
         },

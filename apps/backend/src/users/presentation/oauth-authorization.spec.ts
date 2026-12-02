@@ -395,6 +395,24 @@ describe("OAuth authorization server", () => {
     expect(await listConsents(cookie)).toEqual([consent]);
   });
 
+  it.each([
+    { kind: "empty", scope: "" },
+    { kind: "whitespace", scope: " \t " },
+  ])("uses the default scopes for an $kind scope", async ({ scope }) => {
+    const { clientId } = await seedClient({ scopes: [...scopes, MCP_SCOPES.write] });
+    const { query } = authorizationParameters(clientId, { scope });
+    for (const method of ["GET", "POST"] as const) {
+      const response = await requestAuthorization(query, method, {
+        origin: webOrigin,
+        accept: "text/html",
+        "sec-fetch-mode": "navigate",
+      });
+      expect(response.status, method).toBe(302);
+      const redirect = new URL(response.headers.get("location") ?? "");
+      expect(redirect.searchParams.get("scope"), method).toBe(scopes.join(" "));
+    }
+  });
+
   it("uses default scopes for a metadata client and grants write after explicit consent", async () => {
     const { cookie } = await signIn();
     const metadataOrigin = "https://8.8.8.8";
