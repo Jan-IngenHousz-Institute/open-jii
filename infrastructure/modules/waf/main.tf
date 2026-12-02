@@ -341,9 +341,7 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
-  # The reads RateLimitRule leaves out, under their own higher limit. Each rate rule acts only on the
-  # requests in its scope, so the two never overlap. The allow rule before it takes only the
-  # large-body routes, none of them these reads.
+  # Apply the higher limit to the configured read routes.
   dynamic "rule" {
     for_each = var.read_rate_limit == null ? [] : [var.read_rate_limit]
     content {
