@@ -4,6 +4,7 @@ import posthog from "posthog-js";
 import { I18nextProvider } from "react-i18next";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageSwitcher } from "~/components/language-switcher";
+import { hasOAuthRequestInUrl, isOAuthRequestDocument } from "~/lib/oauth-request-url";
 import { loadPostHog } from "~/lib/posthog-client";
 import { PostHogProvider } from "~/providers/PostHogProvider";
 
@@ -27,6 +28,10 @@ vi.mock("posthog-js", () => ({
       return () => undefined;
     },
   },
+}));
+vi.mock(import("~/lib/oauth-request-url"), async (original) => ({
+  ...(await original()),
+  isOAuthRequestDocument: vi.fn(),
 }));
 vi.mock("~/lib/posthog-client", () => ({ loadPostHog: vi.fn() }));
 vi.mock("~/env", () => ({
@@ -53,6 +58,9 @@ beforeEach(() => {
 
 function navigate(href: string) {
   window.history.replaceState(null, "", href);
+  vi.mocked(isOAuthRequestDocument).mockReturnValue(
+    hasOAuthRequestInUrl(new URL(window.location.href)),
+  );
   vi.mocked(usePathname).mockReturnValue(window.location.pathname);
   vi.mocked(useSearchParams).mockReturnValue(new ReadonlyURLSearchParams(window.location.search));
 }

@@ -3,6 +3,7 @@ import type { SearchParamType } from "~/util/searchParams";
 import { locales } from "@repo/i18n/config";
 
 const authPaths = new Set(["/login", "/register", "/oauth/consent"]);
+const documentRequests = new WeakMap<Document, boolean>();
 
 function withoutLocale(pathname: string) {
   const prefix = locales.find((locale) => pathname.startsWith(`/${locale}/`));
@@ -24,8 +25,13 @@ export function hasOAuthRequestInUrl(url: URL): boolean {
 }
 
 export function isOAuthRequestDocument() {
+  const cached = documentRequests.get(document);
+  if (cached !== undefined) return cached;
+
   const navigation = performance.getEntriesByType("navigation").at(0);
-  return hasOAuthRequestInUrl(new URL(navigation?.name ?? window.location.href));
+  const hasRequest = hasOAuthRequestInUrl(new URL(navigation?.name ?? window.location.href));
+  documentRequests.set(document, hasRequest);
+  return hasRequest;
 }
 
 export function hasOAuthRequestInParams(params: Record<string, SearchParamType>, baseUrl: string) {
