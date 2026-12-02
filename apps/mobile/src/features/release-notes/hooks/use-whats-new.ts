@@ -17,7 +17,7 @@ function countUnread(entries: ReleaseNoteFields[], lastSeenAt: string | null): n
   if (Number.isNaN(seenMs)) return entries.length;
   return entries.filter((entry) => {
     if (!entry.publishedAt) return false;
-    const publishedMs = new Date(entry.publishedAt as string).getTime();
+    const publishedMs = new Date(entry.publishedAt).getTime();
     return !Number.isNaN(publishedMs) && publishedMs > seenMs;
   }).length;
 }

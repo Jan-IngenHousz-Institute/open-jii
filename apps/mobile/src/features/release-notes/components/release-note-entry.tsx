@@ -46,7 +46,7 @@ export function ReleaseNoteEntry({ entry, linkBaseHref }: ReleaseNoteEntryProps)
   // RN renders image/gif heroes directly; video heroes need expo-av, so they're skipped on mobile.
   const showImage = !!media?.url && !media.contentType?.startsWith("video/");
   const relativeTime = entry.publishedAt
-    ? formatRelativeTime(entry.publishedAt as string, i18n.language)
+    ? formatRelativeTime(entry.publishedAt, i18n.language)
     : null;
   const ctaLabel = entry.cta?.label;
   const ctaHref = entry.cta?.url ? resolveExternalUrl(entry.cta.url, linkBaseHref) : undefined;
@@ -120,7 +120,7 @@ export function ReleaseNoteEntry({ entry, linkBaseHref }: ReleaseNoteEntryProps)
 
         {expanded && entry.body?.json ? (
           <View className="border-border border-t pt-3">
-            <CtfRichText json={entry.body.json as Document} textClass="text-on-surface" />
+            <CtfRichText json={entry.body.json} textClass="text-on-surface" />
           </View>
         ) : null}
       </View>

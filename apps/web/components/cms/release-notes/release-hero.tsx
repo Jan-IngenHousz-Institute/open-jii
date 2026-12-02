@@ -66,7 +66,7 @@ export const ReleaseHero: React.FC<ReleaseHeroProps> = ({
   const media = live.media;
   const hasMedia = Boolean(media?.url);
   const isImage = hasMedia && !isVideoAsset(media?.contentType);
-  const dateLabel = live.publishedAt ? formatDate(live.publishedAt as string, locale) : null;
+  const dateLabel = live.publishedAt ? formatDate(live.publishedAt, locale) : null;
 
   const href = linkBaseHref && live.slug ? `${linkBaseHref}/${live.slug}` : undefined;
   const linkRel = linkTarget === "_blank" ? "noopener noreferrer" : undefined;
