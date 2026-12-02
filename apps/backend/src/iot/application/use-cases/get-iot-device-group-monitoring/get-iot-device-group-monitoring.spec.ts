@@ -465,6 +465,28 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
     expect(store.throughput).toHaveBeenCalledTimes(2);
   });
 
+  it("answers a store request from the cached warehouse answer while the store keeps failing", async () => {
+    const { groupId, device } = await seedGroupWithDevice();
+    vi.spyOn(awsAdapter, "searchThingsConnectivity").mockResolvedValue(success(new Map()));
+    const store = answerFacts(servingStore, device.thingName, STORE);
+    store.throughput.mockResolvedValue(
+      failure(AppError.timeout("store timed out", "STORE_TIMEOUT")),
+    );
+    const warehouse = answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
+
+    const first = await useCase.execute(groupId, WINDOW, "store");
+    const second = await useCase.execute(groupId, WINDOW, "store", { page: 2 });
+
+    assertSuccess(first);
+    assertSuccess(second);
+    expect(factsIn(first.value)).toEqual(expectedFacts(device.id, WAREHOUSE));
+    expect(second.value.throughput).toEqual(first.value.throughput);
+    expect(store.throughput).toHaveBeenCalledTimes(2);
+    for (const read of Object.values(warehouse)) {
+      expect(read).toHaveBeenCalledOnce();
+    }
+  });
+
   it("degrades instead of truncating when the store's answer overflows a heuristic ceiling", async () => {
     const { groupId, device } = await seedGroupWithDevice();
     vi.spyOn(awsAdapter, "searchThingsConnectivity").mockResolvedValue(success(new Map()));

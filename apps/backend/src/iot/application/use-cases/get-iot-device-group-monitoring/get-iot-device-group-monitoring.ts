@@ -20,7 +20,7 @@ import type {
 import { GROUP_MONITORING_CACHE } from "../../../core/ports/group-monitoring-cache.port";
 import type {
   GroupMonitoringCache,
-  GroupMonitoringLoad,
+  GroupMonitoringFacts,
 } from "../../../core/ports/group-monitoring-cache.port";
 import { IotDeviceGroupRepository } from "../../../core/repositories/iot-device-group.repository";
 import { DeviceDataSourceService } from "../../services/device-data-source.service";
@@ -32,22 +32,21 @@ export interface MonitoringWindow {
   bucket: "hour" | "day";
 }
 
-interface GroupFacts {
-  activity: Map<string, string | null> | null;
-  throughput: GroupThroughputRow[] | null;
-  dataByExperiment: GroupExperimentRow[] | null;
-  firmware: GroupFirmwareRow[] | null;
-  events: GroupLifecycleEventRow[] | null;
-  /** The source that answered, which is the warehouse once the store's read failed. */
-  source: DeviceDataSource;
-}
-
-const NO_FACTS = {
+const NO_FACTS: GroupMonitoringFacts = {
   activity: null,
   throughput: null,
   dataByExperiment: null,
   firmware: null,
   events: null,
+};
+
+const EMPTY_MONITORING: IotDeviceGroupMonitoring = {
+  members: [],
+  throughput: [],
+  dataByExperiment: [],
+  firmware: [],
+  events: [],
+  pipelineUnavailable: false,
 };
 
 /** Latest-first event cap: enough for a busy window without unbounded payloads. */
@@ -101,56 +100,44 @@ export class GetIotDeviceGroupMonitoringUseCase {
     }
 
     const members = membersResult.value;
-    // The roster signature keeps membership and device labels current even within the TTL.
-    const roster = createHash("sha256").update(JSON.stringify(members)).digest("hex");
-    // The store counts a capture sent twice once, so a store load never answers a warehouse reader.
-    const key = JSON.stringify([source, groupId, window.from, window.to, window.bucket, roster]);
-    const monitoring = await this.cache.getOrLoad(key, () =>
-      this.loadMonitoring(members, window, source),
-    );
-    return success(groupMonitoringPage(monitoring, query, Date.now()));
-  }
-
-  private async loadMonitoring(
-    members: IotDeviceGroupMemberThingDto[],
-    window: MonitoringWindow,
-    source: DeviceDataSource,
-  ): Promise<GroupMonitoringLoad> {
     if (members.length === 0) {
-      return {
-        complete: true,
-        monitoring: {
-          members: [],
-          throughput: [],
-          dataByExperiment: [],
-          firmware: [],
-          events: [],
-          pipelineUnavailable: false,
-        },
-      };
+      return success(groupMonitoringPage(EMPTY_MONITORING, query, Date.now()));
     }
 
+    // The roster signature keeps membership and device labels current even within the TTL.
+    const roster = createHash("sha256").update(JSON.stringify(members)).digest("hex");
+    const scope = [groupId, window.from, window.to, window.bucket, roster];
     const thingNames = members.map((member) => member.thingName);
-    const deviceIdByThing = new Map(members.map((member) => [member.thingName, member.deviceId]));
 
+    // The fleet index is no source's, so it is read beside the source's facts, outside the
+    // store's deadline. Only the store counts a capture sent twice once, so each source keeps its
+    // own facts, and a store request the warehouse answers reuses the warehouse's.
     const [connectivity, factsResult] = await Promise.all([
-      this.lookupConnectivity(thingNames),
+      this.cache.getOrLoadConnectivity(JSON.stringify(scope), () =>
+        this.lookupConnectivity(thingNames),
+      ),
       this.dataSource.readFrom(source, (readSource) =>
-        this.lookupFacts(thingNames, window, readSource),
+        this.cache.getOrLoadFacts(JSON.stringify([readSource, ...scope]), () =>
+          this.lookupFacts(thingNames, window, readSource),
+        ),
       ),
     ]);
     if (factsResult.isFailure()) {
       this.warn("Monitoring facts lookup failed", factsResult);
     }
-    const {
-      activity,
-      throughput,
-      dataByExperiment,
-      firmware,
-      events,
-      source: answeredBy,
-    } = factsResult.isSuccess() ? factsResult.value : { ...NO_FACTS, source };
+    const facts = factsResult.isSuccess() ? factsResult.value : NO_FACTS;
 
+    return success(
+      groupMonitoringPage(this.monitoring(members, connectivity, facts), query, Date.now()),
+    );
+  }
+
+  private monitoring(
+    members: IotDeviceGroupMemberThingDto[],
+    connectivity: Map<string, ThingConnectivity> | null,
+    { activity, throughput, dataByExperiment, firmware, events }: GroupMonitoringFacts,
+  ): IotDeviceGroupMonitoring {
+    const deviceIdByThing = new Map(members.map((member) => [member.thingName, member.deviceId]));
     const toDeviceId = (clientId: string | null) =>
       clientId === null ? null : (deviceIdByThing.get(clientId) ?? null);
 
@@ -161,43 +148,36 @@ export class GetIotDeviceGroupMonitoringUseCase {
       firmware === null ||
       events === null;
 
-    // A store load the warehouse answered is not kept, so the next request tries the store again.
-    const isAnsweredByItsSource = answeredBy === source;
     return {
-      complete: connectivity !== null && !pipelineUnavailable && isAnsweredByItsSource,
-      monitoring: {
-        members: members.map((member) => {
-          const thing = connectivity?.get(member.thingName);
-          return {
-            deviceId: member.deviceId,
-            name: member.name,
-            serialNumber: member.serialNumber,
-            deviceType: member.deviceType,
-            connectivity: thing
-              ? { connected: thing.connected, lastSeenAt: thing.lastSeenAt }
-              : null,
-            lastDataAt: activity?.get(member.thingName) ?? null,
-          };
-        }),
-        throughput: (throughput ?? []).map((row) => ({
-          bucketStart: row.bucketStart,
-          deviceId: toDeviceId(row.clientId),
-          count: row.count,
-        })),
-        dataByExperiment: dataByExperiment ?? [],
-        firmware: this.latestFirmwarePerMember(firmware ?? []).map((row) => ({
-          deviceId: toDeviceId(row.clientId),
-          version: row.version,
-          lastSeen: row.lastSeen,
-        })),
-        events: (events ?? []).map((row) => ({
-          deviceId: toDeviceId(row.clientId),
-          eventType: row.eventType,
-          eventTimestamp: row.eventTimestamp,
-          disconnectReason: row.disconnectReason,
-        })),
-        pipelineUnavailable,
-      },
+      members: members.map((member) => {
+        const thing = connectivity?.get(member.thingName);
+        return {
+          deviceId: member.deviceId,
+          name: member.name,
+          serialNumber: member.serialNumber,
+          deviceType: member.deviceType,
+          connectivity: thing ? { connected: thing.connected, lastSeenAt: thing.lastSeenAt } : null,
+          lastDataAt: activity?.get(member.thingName) ?? null,
+        };
+      }),
+      throughput: (throughput ?? []).map((row) => ({
+        bucketStart: row.bucketStart,
+        deviceId: toDeviceId(row.clientId),
+        count: row.count,
+      })),
+      dataByExperiment: dataByExperiment ?? [],
+      firmware: this.latestFirmwarePerMember(firmware ?? []).map((row) => ({
+        deviceId: toDeviceId(row.clientId),
+        version: row.version,
+        lastSeen: row.lastSeen,
+      })),
+      events: (events ?? []).map((row) => ({
+        deviceId: toDeviceId(row.clientId),
+        eventType: row.eventType,
+        eventTimestamp: row.eventTimestamp,
+        disconnectReason: row.disconnectReason,
+      })),
+      pipelineUnavailable,
     };
   }
 
@@ -223,7 +203,7 @@ export class GetIotDeviceGroupMonitoringUseCase {
     thingNames: string[],
     window: MonitoringWindow,
     source: DeviceDataSource,
-  ): Promise<Result<GroupFacts>> {
+  ): Promise<Result<GroupMonitoringFacts>> {
     const buckets = bucketsInWindow(window);
     const [activity, throughput, dataByExperiment, firmware, events] = await Promise.all([
       this.lookupActivity(thingNames, source),
@@ -258,7 +238,6 @@ export class GetIotDeviceGroupMonitoringUseCase {
       dataByExperiment: dataByExperiment.value,
       firmware: firmware.value,
       events: events.value,
-      source,
     });
   }
 

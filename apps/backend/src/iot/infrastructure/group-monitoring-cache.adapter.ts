@@ -1,16 +1,31 @@
+import type { Result } from "../../common/utils/fp-utils";
+import type { ThingConnectivity } from "../core/ports/aws.port";
 import type {
   GroupMonitoringCache,
-  GroupMonitoringLoad,
+  GroupMonitoringFacts,
 } from "../core/ports/group-monitoring-cache.port";
 import { DeviceSnapshotCache } from "./device-snapshot-cache";
 
 export class GroupMonitoringCacheAdapter implements GroupMonitoringCache {
-  private readonly cache = new DeviceSnapshotCache<GroupMonitoringLoad>(
-    (result) => result.complete,
+  private readonly facts = new DeviceSnapshotCache<Result<GroupMonitoringFacts>>(
+    (result) =>
+      result.isSuccess() &&
+      result.value.activity !== null &&
+      result.value.throughput !== null &&
+      result.value.dataByExperiment !== null &&
+      result.value.firmware !== null &&
+      result.value.events !== null,
   );
 
-  async getOrLoad(key: string, load: () => Promise<GroupMonitoringLoad>) {
-    const { monitoring } = await this.cache.getOrLoad(key, load);
-    return monitoring;
+  private readonly connectivity = new DeviceSnapshotCache<Map<string, ThingConnectivity> | null>(
+    (connectivity) => connectivity !== null,
+  );
+
+  getOrLoadFacts(key: string, load: () => Promise<Result<GroupMonitoringFacts>>) {
+    return this.facts.getOrLoad(key, load);
+  }
+
+  getOrLoadConnectivity(key: string, load: () => Promise<Map<string, ThingConnectivity> | null>) {
+    return this.connectivity.getOrLoad(key, load);
   }
 }
