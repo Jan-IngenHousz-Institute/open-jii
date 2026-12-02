@@ -17,6 +17,8 @@ export interface StoreColumn {
   isPairText?: boolean;
   /** That device's client id and label, which its own table computes from its own names. */
   matchedDevice?: MatchedDevice;
+  /** Held by the store as an array, a map or JSON rather than text, so it compares with no value. */
+  isStructured?: boolean;
 }
 
 export interface DeviceParts {
@@ -86,6 +88,13 @@ const DEVICE: StoreColumn = {
   idOf: "device",
 };
 
+const PHONE_ANNOTATIONS: StoreColumn = {
+  name: "annotations",
+  type: WellKnownColumnTypes.ANNOTATIONS,
+  expression: "annotations",
+  isStructured: true,
+};
+
 // A page shows custom metadata as its fields, which the builder reads from the sheets a read joins;
 // whole, it reads as none.
 const CUSTOM_METADATA: StoreColumn = {
@@ -106,8 +115,8 @@ export const MEASUREMENTS_TABLE: StoreTable = {
     { name: "device_id", type: "STRING", expression: "device_id" },
     { name: "device_name", type: "STRING", expression: "device_name" },
     ...MEASUREMENT_TIMES,
-    { name: "macros", type: MACROS, expression: "macros" },
-    { name: "questions_data", type: "VARIANT", expression: "questions_data" },
+    { name: "macros", type: MACROS, expression: "macros", isStructured: true },
+    { name: "questions_data", type: "VARIANT", expression: "questions_data", isStructured: true },
     CONTRIBUTOR,
     DEVICE,
     { name: "protocol_id", type: "STRING", expression: "protocol_id" },
@@ -118,7 +127,7 @@ export const MEASUREMENTS_TABLE: StoreTable = {
     { name: "data", type: "VARIANT", expression: "data" },
     { name: "processed_timestamp", type: "TIMESTAMP", expression: "processed_timestamp" },
     ...LOCAL_TIMES,
-    { name: "annotations", type: WellKnownColumnTypes.ANNOTATIONS, expression: "annotations" },
+    PHONE_ANNOTATIONS,
     CUSTOM_METADATA,
   ],
 };
@@ -152,12 +161,12 @@ export const MACRO_RESULTS_TABLE: StoreTable = {
     { name: "macro_filename", type: "STRING", expression: "macro_filename" },
     { name: "workbook_run_id", type: "STRING", expression: "workbook_run_id" },
     { name: "workbook_version_id", type: "STRING", expression: "workbook_version_id" },
-    { name: "macro_output", type: "VARIANT", expression: "macro_output" },
+    { name: "macro_output", type: "VARIANT", expression: "macro_output", isStructured: true },
     { name: "macro_error", type: "STRING", expression: "macro_error" },
     { name: "processed_timestamp", type: "TIMESTAMP", expression: "processed_timestamp" },
-    { name: "questions_data", type: "VARIANT", expression: "questions_data" },
+    { name: "questions_data", type: "VARIANT", expression: "questions_data", isStructured: true },
     ...LOCAL_TIMES,
-    { name: "annotations", type: WellKnownColumnTypes.ANNOTATIONS, expression: "annotations" },
+    PHONE_ANNOTATIONS,
     CUSTOM_METADATA,
   ],
   payloadTexts: { macro_output: "macro_output_text" },
@@ -175,9 +184,9 @@ export const UPLOADS_TABLE: StoreTable = {
     { name: "upload_table_name", type: "STRING", expression: "upload_table_name" },
     { name: "upload_id", type: "STRING", expression: "upload_id" },
     { name: "uploaded_at", type: "TIMESTAMP", expression: "uploaded_at" },
-    { name: "uploaded_data", type: "VARIANT", expression: "uploaded_data" },
+    { name: "uploaded_data", type: "VARIANT", expression: "uploaded_data", isStructured: true },
     { ...CONTRIBUTOR, expression: "created_by" },
-    { name: "annotations", type: WellKnownColumnTypes.ANNOTATIONS, expression: "[]" },
+    { ...PHONE_ANNOTATIONS, expression: "[]" },
     CUSTOM_METADATA,
   ],
   payloadTexts: { uploaded_data: "uploaded_data_text" },

@@ -1727,6 +1727,58 @@ describe("StoreAggregation against a store", () => {
     expect(ofNoRows.rows).toEqual([[null, null]]);
   });
 
+  async function seedPayloads(experiment: string) {
+    await admin.insert({
+      table: "measurements",
+      values: ['{"a":1}', '{"a":2}', '{"a":3}'].map((data, index) => ({
+        experiment_id: experiment,
+        id: index + 1,
+        timestamp: `2026-09-0${index + 1} 00:00:00`,
+        device_name: index < 2 ? "d1" : "d2",
+        data,
+        questions_data: {},
+        annotations: [],
+        _commit_version: 1,
+        _commit_timestamp: "2026-09-07 00:00:01",
+      })),
+      format: "JSONEachRow",
+    });
+  }
+
+  it("filters by a payload the store holds as text and by custom metadata read whole", async () => {
+    const experiment = "text-payloads";
+    await seedPayloads(experiment);
+    const page = (filters: StoreQueryParams["filters"]) =>
+      rowsOf({
+        tableName: "raw_data",
+        tableType: "static",
+        experimentId: experiment,
+        columns: ["id"],
+        filters,
+        ordering: { column: "id", direction: "ASC" },
+        limit: 10,
+      });
+    const chart = { ...storeRead("rawAnswerStats", experiment), filters: undefined };
+
+    const equal = await page([{ column: "data", operator: "equals", value: '{"a":1}' }]);
+    const listed = await page([{ column: "data", operator: "in", value: ['{"a":1}', '{"a":2}'] }]);
+    const other = await page([{ column: "data", operator: "not_equals", value: '{"a":1}' }]);
+    const metadata = await page([{ column: "custom_metadata", operator: "equals", value: "x" }]);
+    const charted = await rowsOf({
+      ...chart,
+      columns: ["id"],
+      filters: [{ column: "data", operator: "equals", value: '{"a":3}' }],
+      aggregation: undefined,
+      ordering: { column: "id", direction: "ASC" },
+    });
+
+    expect(equal.rows).toEqual([["1"]]);
+    expect(listed.rows).toEqual([["1"], ["2"]]);
+    expect(other.rows).toEqual([["2"], ["3"]]);
+    expect(metadata.rows).toEqual([]);
+    expect(charted.rows).toEqual([["3"]]);
+  });
+
   it("groups by a list, lists its distinct values and runs a sum named apart from its columns", async () => {
     const experiment = "list-controls";
     const macro = (id: string, name: string) => ({ id, name, filename: name });

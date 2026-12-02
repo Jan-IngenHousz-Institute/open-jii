@@ -446,8 +446,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   /** A literal of the column's own type: the store compares no text with a number, and reads a
    *  time only in its own format. Text compared with a payload's number reads as Spark casts it,
    *  so text that holds no number matches no row, as on the warehouse; a number listed with that
-   *  text reads as a double, as the column then does. A list or a whole payload, which the store
-   *  holds as an array, a map or JSON, compares with no value. */
+   *  text reads as a double, as the column then does. A list or a whole payload the store holds as
+   *  an array, a map or JSON compares with no value. */
   filterLiteral(
     column: string,
     value: Exclude<FilterValue, (string | number)[]>,
@@ -455,8 +455,12 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   ): string {
     const type = this.typeOf(column);
     const isField = this.flattenedFields().has(column);
-    const isListOrPayload = !isField && (this.arrayColumns.has(column) || type === "VARIANT");
-    if (isListOrPayload) {
+    const isStructured =
+      !isField &&
+      this.columns.some(
+        (candidate) => candidate.name === column && candidate.isStructured === true,
+      );
+    if (isStructured) {
       throw new QueryBuilderInputError(
         `The store cannot compare '${column}', a list or a whole payload, with a value`,
       );

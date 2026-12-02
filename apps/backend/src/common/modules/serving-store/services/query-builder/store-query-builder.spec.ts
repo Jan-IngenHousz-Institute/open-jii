@@ -1282,8 +1282,7 @@ describe("StoreQueryBuilder", () => {
     const compared: FilterCondition[] = [
       { column: "macros", operator: "equals", value: "x" },
       { column: "annotations", operator: "not_equals", value: "x" },
-      { column: "questions_data", operator: "equals", value: "x" },
-      { column: "data", operator: "in", value: ["x", "y"] },
+      { column: "questions_data", operator: "in", value: ["x", "y"] },
     ];
     for (const filter of compared) {
       expect(() => measurements().filter(filter).build()).toThrow(
@@ -1297,6 +1296,11 @@ describe("StoreQueryBuilder", () => {
         .read(MACRO_RESULTS_TABLE, "e1", "m1")
         .filter({ column: "macro_output", operator: "equals", value: "x" }),
     ).toThrow(QueryBuilderInputError);
+    expect(() =>
+      new StoreQueryBuilder()
+        .read(UPLOADS_TABLE, "e1", "t1")
+        .filter({ column: "uploaded_data", operator: "equals", value: "x" }),
+    ).toThrow(QueryBuilderInputError);
 
     const sql = measurements()
       .parseVariant("questions_data", "OBJECT<plot: STRING>")
@@ -1306,5 +1310,22 @@ describe("StoreQueryBuilder", () => {
       .build();
     expect(sql).toContain("toString(macros) LIKE '%x%'");
     expect(sql).toContain("questions_data['plot'] = 'x'");
+  });
+
+  // The store holds the measurement's payload as its JSON text, and custom metadata read whole as
+  // none, so both compare with text.
+  it("compares a payload the store holds as text, and custom metadata read whole, with a value", () => {
+    const sql = measurements()
+      .select(["id"])
+      .filter({ column: "data", operator: "equals", value: '{"a":1}' })
+      .filter({ column: "data", operator: "in", value: ['{"a":1}', '{"a":2}'] })
+      .filter({ column: "data", operator: "not_equals", value: "x" })
+      .filter({ column: "custom_metadata", operator: "equals", value: "x" })
+      .build();
+
+    expect(sql).toContain(`data = '{"a":1}'`);
+    expect(sql).toContain(`data IN ('{"a":1}', '{"a":2}')`);
+    expect(sql).toContain("data <> 'x'");
+    expect(sql).toContain("CAST(NULL AS Nullable(String)) = 'x'");
   });
 });
