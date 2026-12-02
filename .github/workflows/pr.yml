@@ -217,38 +217,52 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
 
           for dir in $BUNDLE_DIRS; do
             name=$(basename "$(dirname "$dir")")
             for zip in "$RUNNER_TEMP/$name.committed.zip" "$dir/function.zip"; do
-              loaded=$(mktemp -d)
+              loaded="$work/loaded"
+              rm -rf "$loaded"
               unzip -q "$zip" -d "$loaded"
               ( cd "$loaded" && node --input-type=module -e 'const { handler } = await import("./index.js"); if (typeof handler !== "function") { throw new Error("no handler export"); }' )
-              rm -rf "$loaded"
             done
             echo "$dir loads, committed and rebuilt"
           done
 
       # Content, not zip bytes: zip output varies with the zip build and its deflate, so
-      # every extracted file is compared instead, the AWS SDK included.
+      # every extracted file is compared instead, the AWS SDK included, and so is each
+      # entry's mode, since Lambda needs files readable by others.
       - name: Compare each committed bundle against the rebuild
         shell: bash
         run: |
           set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
           status=0
+
+          modes() {
+            zipinfo "$1" | awk '/^[-dl]/ { print $1, $NF }' | LC_ALL=C sort
+          }
 
           for dir in $BUNDLE_DIRS; do
             name=$(basename "$(dirname "$dir")")
-            committed=$(mktemp -d)
-            rebuilt=$(mktemp -d)
+            committed="$work/committed"
+            rebuilt="$work/rebuilt"
+            rm -rf "$committed" "$rebuilt"
             unzip -q "$RUNNER_TEMP/$name.committed.zip" -d "$committed"
             unzip -q "$dir/function.zip" -d "$rebuilt"
             if ! differences=$(diff -rq "$committed" "$rebuilt"); then
               echo "::error file=$dir/function.zip::committed bundle differs from a fresh build"
-              echo "$differences" | sed "s#$committed/#committed:#g; s#$rebuilt/#rebuilt:#g" | head -20
+              sed -n '1,20p' <<< "${differences//$work\//}"
               status=1
             fi
-            rm -rf "$committed" "$rebuilt"
+            if ! mode_differences=$(diff <(modes "$RUNNER_TEMP/$name.committed.zip") <(modes "$dir/function.zip")); then
+              echo "::error file=$dir/function.zip::committed bundle has different file modes than a fresh build"
+              sed -n '1,20p' <<< "$mode_differences"
+              status=1
+            fi
           done
 
           if [ "$status" -ne 0 ]; then
