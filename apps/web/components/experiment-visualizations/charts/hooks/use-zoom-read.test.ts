@@ -251,6 +251,56 @@ describe("useZoomRead", () => {
     });
   });
 
+  it.each([
+    { found: "no rows", rows: [] },
+    { found: "no x value", rows: [{ x_from: null, x_to: null }] },
+  ])(
+    "says no rows will come, reading nothing more, once the extent finds $found",
+    async ({ rows }) => {
+      const spy = server.mount(contract.experiments.queryExperimentData, { body: table(rows) });
+
+      const { result } = renderHook(() => useZoomRead(INPUT));
+
+      await waitFor(() => expect(result.current.hasNoRange).toBe(true));
+      expect(result.current.rows).toBeUndefined();
+      expect(result.current.error).toBeNull();
+      expect(spy.callCount).toBe(1);
+    },
+  );
+
+  it("reads the rows of a series whose every row shares one x value", async () => {
+    const row = { timestamp: DAY_START, fluo: "0.4", device_id: "d1" };
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) => {
+        const aggregation = aggregationOf(call);
+        if (aggregation?.groupBy) {
+          return table([
+            {
+              timestamp_bucket: "0",
+              device_id: "d1",
+              x_from: DAY_START,
+              x_to: DAY_START,
+              y0_low: "0.4",
+              y0_high: "0.4",
+              rows: "3",
+            },
+          ]);
+        }
+        return aggregation
+          ? table([{ x_from: DAY_START, x_to: DAY_START }])
+          : table([row, row, row]);
+      },
+    });
+
+    const { result } = renderHook(() => useZoomRead(INPUT));
+
+    await waitFor(() => expect(result.current.rows).toEqual([row, row, row]));
+    expect(result.current.isBucketed).toBe(false);
+    for (const call of spy.calls) {
+      expect(zExperimentDataReadBody.safeParse(call.body).success).toBe(true);
+    }
+  });
+
   it("waits for a new window's counts before reading its rows whole", async () => {
     const narrow: [number, number] = [
       Date.parse("2026-09-25T01:00:00Z"),

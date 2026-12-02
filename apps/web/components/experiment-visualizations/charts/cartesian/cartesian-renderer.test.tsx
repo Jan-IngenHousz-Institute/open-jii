@@ -500,6 +500,32 @@ describe("CartesianRenderer", () => {
       expect(reads.calls.every((call) => readOf(call).aggregation !== undefined)).toBe(true);
     });
 
+    it("shows the empty state when no row of a large table matches", async () => {
+      mountTable(80_000);
+      server.mount(contract.experiments.queryExperimentData, {
+        body: [
+          createExperimentDataTable({
+            data: {
+              columns: [],
+              rows: [{ x_from: null, x_to: null }],
+              totalRows: 1,
+              truncated: false,
+            },
+          }),
+        ],
+      });
+
+      render(
+        <CartesianRenderer
+          visualization={buildViz()}
+          experimentId="exp-1"
+          defaultTraceType="line"
+        />,
+      );
+
+      expect(await screen.findByText("errors.noData")).toBeInTheDocument();
+    });
+
     it("says part of a screen-resolution drawing is missing, without counting rows", async () => {
       mountTable(80_000);
       const isBucketRead = (call: SpyCall) =>

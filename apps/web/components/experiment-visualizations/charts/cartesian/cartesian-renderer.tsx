@@ -126,7 +126,9 @@ export function CartesianRenderer({
 
   const isLoading =
     isAwaitingDecision ||
-    (isBucketPath ? zoomRead.rows === undefined && !zoomRead.error : chartData.isLoading);
+    (isBucketPath
+      ? zoomRead.rows === undefined && !zoomRead.error && !zoomRead.hasNoRange
+      : chartData.isLoading);
   const error = isBucketPath ? zoomRead.error : chartData.error;
 
   // KEEP IN SYNC with field reads in `transformCartesianData` and its helpers.
