@@ -1,13 +1,35 @@
 import { expect, it } from "vitest";
 
 import { renderToolCatalogue } from "./render-tool-catalogue.ts";
-import { TOOL_NAMES, TOOL_REGISTRY } from "./tool-registry.ts";
-import type { ToolEntry } from "./tool-registry.ts";
+import { TOOL_REGISTRY } from "./tool-registry.ts";
+import type { CatalogueSection, ToolEntry } from "./tool-registry.ts";
 
-it("renders the catalogue copy, registered tool, and empty sections", () => {
-  const [name] = TOOL_NAMES;
-  const entry = TOOL_REGISTRY[name];
-  const markdown = renderToolCatalogue(Object.values(TOOL_REGISTRY));
+it("renders the full catalogue for a fixed set of tools", () => {
+  const listExperiments = {
+    name: "list_experiments",
+    title: "List experiments",
+    description: "Lists experiments.",
+    scopes: ["openjii:read"],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "experiments",
+    catalogueSection: "finding-work",
+    ticket: "OJD-1001",
+  } satisfies ToolEntry;
+  const getExperiment = {
+    ...listExperiments,
+    name: "get_experiment",
+    title: "Get an experiment",
+    description: "Reads one experiment.",
+    catalogueSection: "reading-work",
+    ticket: "OJD-1002",
+  } satisfies ToolEntry;
+
+  const markdown = renderToolCatalogue([listExperiments, getExperiment]);
 
   expect(markdown).toBe(
     [
@@ -15,11 +37,11 @@ it("renders the catalogue copy, registered tool, and empty sections", () => {
         "This page is rendered from the tool registry in `packages/mcp`. A tool is added there by " +
         "the ticket that builds it, with the name and the description a model reads.",
       "## Account",
-      `- \`${entry.name}\`: ${entry.description} Built by ${entry.ticket}.`,
+      "No tool yet.",
       "## Finding work",
-      "No tool yet.",
+      "- `list_experiments`: Lists experiments. Built by OJD-1001.",
       "## Reading work",
-      "No tool yet.",
+      "- `get_experiment`: Reads one experiment. Built by OJD-1002.",
       "## Reading data",
       "No tool yet.",
       "## Not in the first release",
@@ -30,24 +52,31 @@ it("renders the catalogue copy, registered tool, and empty sections", () => {
   );
 });
 
-it("renders tools in the same domain under their respective catalogue headings", () => {
-  const experimentTools = [
-    {
-      ...TOOL_REGISTRY.who_am_i,
-      name: "list_experiments",
-      area: "experiments",
-      catalogueSection: "finding-work",
-    },
-    {
-      ...TOOL_REGISTRY.who_am_i,
-      name: "get_experiment",
-      area: "experiments",
-      catalogueSection: "reading-work",
-    },
-  ] satisfies ToolEntry[];
+it("lists every registered tool under its catalogue heading", () => {
+  const headings = {
+    account: "Account",
+    "finding-work": "Finding work",
+    "reading-work": "Reading work",
+    "reading-data": "Reading data",
+  } satisfies Record<CatalogueSection, string>;
+  const entries = Object.values(TOOL_REGISTRY);
+  const markdown = renderToolCatalogue(entries);
+  const sections = new Map(
+    markdown
+      .split("\n\n## ")
+      .slice(1)
+      .map((section) => {
+        const [heading, ...lines] = section.split("\n");
+        return [heading, lines];
+      }),
+  );
 
-  const markdown = renderToolCatalogue(experimentTools);
-
-  expect(markdown).toContain("## Finding work\n\n- `list_experiments`");
-  expect(markdown).toContain("## Reading work\n\n- `get_experiment`");
+  for (const heading of [...Object.values(headings), "Not in the first release"]) {
+    expect(sections.has(heading), heading).toBe(true);
+  }
+  for (const entry of entries) {
+    expect(sections.get(headings[entry.catalogueSection])).toContain(
+      `- \`${entry.name}\`: ${entry.description} Built by ${entry.ticket}.`,
+    );
+  }
 });
