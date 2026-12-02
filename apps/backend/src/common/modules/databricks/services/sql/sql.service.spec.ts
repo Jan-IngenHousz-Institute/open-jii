@@ -379,14 +379,17 @@ describe("DatabricksSqlService", () => {
           },
         });
 
-      // Execute SQL query
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
       const result = await sqlService.executeSqlQuery(schemaName, sqlStatement);
 
-      // Assert result is failure with 500 (unknown error code)
-      expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("SQL statement execution failed");
+      expect(result.error.message).toBe("The warehouse could not answer the query");
       expect(result.error.statusCode).toBe(500);
+      expect(result.error.code).toBe("INTERNAL_ERROR");
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ detail: "Table test_table does not exist" }),
+      );
     });
 
     it("should return 400 for BAD_REQUEST error from Databricks", async () => {
@@ -412,13 +415,19 @@ describe("DatabricksSqlService", () => {
           },
         });
 
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
       const result = await sqlService.executeSqlQuery(schemaName, sqlStatement);
 
-      expect(result.isSuccess()).toBe(false);
       assertFailure(result);
       expect(result.error.statusCode).toBe(400);
       expect(result.error.code).toBe("INVALID_SQL_QUERY");
-      expect(result.error.message).toContain("UNRESOLVED_COLUMN");
+      expect(result.error.message).toBe("The warehouse could not run the query");
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          detail: expect.stringContaining("UNRESOLVED_COLUMN") as string,
+        }),
+      );
     });
 
     it("should return 400 for BAD_REQUEST error with table not found from Databricks", async () => {
@@ -450,7 +459,7 @@ describe("DatabricksSqlService", () => {
       assertFailure(result);
       expect(result.error.statusCode).toBe(400);
       expect(result.error.code).toBe("INVALID_SQL_QUERY");
-      expect(result.error.message).toContain("TABLE_OR_VIEW_NOT_FOUND");
+      expect(result.error.message).toBe("The warehouse could not run the query");
     });
 
     it("should return 400 for INVALID_PARAMETER_VALUE error from Databricks", async () => {
@@ -510,7 +519,7 @@ describe("DatabricksSqlService", () => {
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
       expect(result.error.statusCode).toBe(500);
-      expect(result.error.message).toContain("SQL statement execution failed");
+      expect(result.error.message).toBe("The warehouse could not answer the query");
     });
 
     it("should handle API errors during SQL execution", async () => {
@@ -532,7 +541,64 @@ describe("DatabricksSqlService", () => {
       // Assert result is failure
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Databricks SQL query execution");
+      expect(result.error.message).toBe("The warehouse did not answer the request");
+      expect(result.error.code).toBe("INTERNAL_ERROR");
+    });
+
+    it("answers a statement error without the SQL it quotes, which reaches the log", async () => {
+      nock(databricksHost).post(DatabricksAuthService.TOKEN_ENDPOINT).reply(200, {
+        access_token: MOCK_ACCESS_TOKEN,
+        expires_in: MOCK_EXPIRES_IN,
+        token_type: "Bearer",
+      });
+      const warehouseMessage =
+        "[DATATYPE_MISMATCH.BINARY_OP_DIFF_TYPES] Cannot resolve \"(device_id = 'f3a9c2d1-7b4e-4a61-9d2c-5e8f1a0b3c4d')\" == SQLSTATE: 42K09; line 1 pos 38;\n'Filter (device_id = f3a9c2d1-7b4e-4a61-9d2c-5e8f1a0b3c4d)";
+      nock(databricksHost)
+        .post(DatabricksSqlService.SQL_STATEMENTS_ENDPOINT + "/")
+        .reply(200, {
+          statement_id: "mock-statement-id",
+          status: {
+            state: "FAILED",
+            error: { message: warehouseMessage, error_code: "BAD_REQUEST" },
+          },
+        });
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
+      const result = await sqlService.executeSqlQuery(schemaName, sqlStatement);
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(400);
+      expect(result.error.code).toBe("INVALID_SQL_QUERY");
+      expect(result.error.message).not.toMatch(/device_id|f3a9c2d1|Filter/);
+      expect(errorSpy).toHaveBeenCalledWith(expect.objectContaining({ detail: warehouseMessage }));
+    });
+
+    it("answers a network failure without the warehouse's host, which reaches the log", async () => {
+      nock(databricksHost).post(DatabricksAuthService.TOKEN_ENDPOINT).reply(200, {
+        access_token: MOCK_ACCESS_TOKEN,
+        expires_in: MOCK_EXPIRES_IN,
+        token_type: "Bearer",
+      });
+      nock(databricksHost)
+        .post(DatabricksSqlService.SQL_STATEMENTS_ENDPOINT + "/")
+        .replyWithError(
+          "connect ECONNREFUSED 10.20.30.40:443 (dbc-internal-1234.cloud.databricks.com)",
+        );
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
+      const result = await sqlService.executeSqlQuery(schemaName, sqlStatement);
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(500);
+      expect(result.error.code).toBe("INTERNAL_ERROR");
+      expect(result.error.message).toBe("The warehouse did not answer the request");
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          detail: expect.stringContaining(
+            "10.20.30.40:443 (dbc-internal-1234.cloud.databricks.com)",
+          ) as string,
+        }),
+      );
     });
 
     it("should report a statement the warehouse cancelled at the deadline as a 504", async () => {
@@ -574,11 +640,16 @@ describe("DatabricksSqlService", () => {
           },
         });
 
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
       const result = await sqlService.executeSqlQuery(schemaName, sqlStatement);
 
       assertFailure(result);
       expect(result.error.statusCode).toBe(500);
-      expect(result.error.message).toContain("The warehouse was stopped");
+      expect(result.error.message).toBe("The warehouse could not answer the query");
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ detail: "The warehouse was stopped" }),
+      );
     });
 
     it("should handle missing manifest in SUCCEEDED response", async () => {
@@ -616,7 +687,7 @@ describe("DatabricksSqlService", () => {
       // Assert result is failure
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Invalid client credentials");
+      expect(result.error.message).toBe("Could not sign in to the warehouse");
     });
 
     it("should successfully execute a SQL query with DDL statement and return results", async () => {
