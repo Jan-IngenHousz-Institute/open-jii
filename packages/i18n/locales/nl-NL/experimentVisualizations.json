@@ -506,6 +506,8 @@
       "lineDash": "Line style",
       "markerSize": "Marker size",
       "markerShape": "Marker shape",
+      "markerShapePerGroup": "Markervorm per groep",
+      "markerShapePerGroupNeedsCategorical": "Kies een kolom om op te groeperen en stel de modus in op categorisch.",
       "markerOpacity": "Marker opacity",
       "markerColor": "Marker color",
       "referenceLineAdd": "Add reference line",
