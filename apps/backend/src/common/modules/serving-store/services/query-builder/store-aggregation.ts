@@ -85,16 +85,21 @@ export class StoreAggregation {
 
     const cells = outputs.flatMap((output) =>
       output.kind === "rows"
-        ? this.shownRows(inner, dialect, named)
+        ? this.shownRows(inner, dialect, named).map((cell) => ({ ...cell, source: cell.sql }))
         : this.outputColumns(output, inner).map((column) => ({
             column,
             sql: dialect.quoteName(column.name),
+            source: JSON.stringify(output),
           })),
     );
-    const shownNames = cells.map(({ column }) => column.name);
-    const repeated = shownNames.find((name, index) => shownNames.indexOf(name) !== index);
+    // The store answers one output named twice, but refuses two different outputs under one name.
+    const repeated = cells.find((cell, index) =>
+      cells
+        .slice(0, index)
+        .some((earlier) => earlier.column.name === cell.column.name && earlier.source !== cell.source),
+    );
     if (repeated !== undefined) {
-      throw new QueryBuilderInputError(`The read names two of its columns '${repeated}'`);
+      throw new QueryBuilderInputError(`The read names two of its columns '${repeated.column.name}'`);
     }
     // The outer statement keeps the aggregate's order; under prefer_column_name_to_alias each text
     // conversion reads the inner column, not its own alias.

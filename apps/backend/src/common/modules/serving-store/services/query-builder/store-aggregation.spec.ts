@@ -1839,6 +1839,41 @@ describe("StoreAggregation against a store", () => {
     ]);
   });
 
+  it("shows an output the read names twice for one thing, once under each name", async () => {
+    const experiment = "named-twice";
+    await seedPayloads(experiment);
+    const chart = { ...storeRead("rawAnswerStats", experiment), filters: undefined };
+
+    const groupedTwice = await rowsOf({
+      ...chart,
+      aggregation: {
+        groupBy: [{ column: "device_name" }, { column: "device_name" }],
+        functions: [{ column: "*", function: "count" }],
+      },
+      ordering: { column: "device_name", direction: "ASC" },
+    });
+    const meanTwice = await rowsOf({
+      ...chart,
+      aggregation: {
+        groupBy: [{ column: "device_name" }],
+        functions: [
+          { column: "id", function: "avg", alias: "m" },
+          { column: "id", function: "avg", alias: "m" },
+        ],
+      },
+      ordering: { column: "device_name", direction: "ASC" },
+    });
+
+    expect(groupedTwice.rows).toEqual([
+      ["d1", "d1", "2"],
+      ["d2", "d2", "1"],
+    ]);
+    expect(meanTwice.rows).toEqual([
+      ["d1", "1.5", "1.5"],
+      ["d2", "3.0", "3.0"],
+    ]);
+  });
+
   it("filters a chart by contributor as a page filters", async () => {
     const row = {
       ...emptyMacroRow("contributors"),
