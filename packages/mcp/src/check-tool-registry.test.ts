@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+
+import { checkToolRegistry } from "./check-tool-registry.ts";
+
+const entry = { name: "test_tool", title: "Test tool", description: "Runs a test." };
+
+describe("checkToolRegistry", () => {
+  it("accepts a tool with matching metadata", () => {
+    expect(checkToolRegistry([entry], [{ ...entry }])).toEqual({
+      missingEntries: [],
+      missingTools: [],
+      differences: [],
+    });
+  });
+
+  it("reports all unregistered tools and unserved entries", () => {
+    const entries = [entry, { ...entry, name: "another_test_tool" }];
+    const tools = [{ name: "unexpected_tool" }, { name: "another_unexpected_tool" }];
+
+    expect(checkToolRegistry(entries, tools)).toEqual({
+      missingEntries: ["unexpected_tool", "another_unexpected_tool"],
+      missingTools: ["test_tool", "another_test_tool"],
+      differences: [],
+    });
+  });
+
+  it("reports changed and omitted metadata", () => {
+    expect(
+      checkToolRegistry([entry], [{ name: entry.name, description: "Different description." }]),
+    ).toEqual({
+      missingEntries: [],
+      missingTools: [],
+      differences: [
+        { name: entry.name, field: "title", expected: entry.title, actual: undefined },
+        {
+          name: entry.name,
+          field: "description",
+          expected: entry.description,
+          actual: "Different description.",
+        },
+      ],
+    });
+  });
+});
