@@ -5,16 +5,16 @@ import * as React from "react";
 import type { PlotParams } from "react-plotly.js";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 
-import { ChartFigureRegistration } from "../../charts/figure-export-context.ts";
-import type { ChartFigureSource } from "../../charts/figure-export.ts";
-import { PlotlyChart, WebGLContextManager } from "../../charts/plotly-chart.tsx";
-import { TracePlot } from "../../charts/trace.tsx";
+import type { ChartFigureSource } from "../../charts/figure-export";
+import { ChartFigureRegistration } from "../../charts/figure-export-context";
+import { PlotlyChart, WebGLContextManager } from "../../charts/plotly-chart";
+import { TracePlot } from "../../charts/trace";
 
 // Mock the Plotly runtime with configurable behavior
 let mockPlotComponent: any;
 const { toImage } = vi.hoisted(() => ({ toImage: vi.fn() }));
 
-vi.mock("../../charts/plotly-runtime.ts", () => ({
+vi.mock("../../charts/plotly-runtime", () => ({
   Plot: (props: any) => mockPlotComponent(props),
   Plotly: { Plots: { resize: vi.fn() }, toImage },
   registerTraceTypes: vi.fn(() => Promise.resolve()),
@@ -24,7 +24,7 @@ vi.mock("../../charts/plotly-runtime.ts", () => ({
 // records what it was asked to wait for, so these tests stay synchronous.
 const gateTypes = vi.hoisted(() => vi.fn<(types: readonly string[]) => void>());
 
-vi.mock("../../charts/plotly-trace-gate.tsx", () => ({
+vi.mock("../../charts/plotly-trace-gate", () => ({
   PlotlyTraceGate: ({
     types,
     children,
@@ -73,7 +73,7 @@ const mockUtils = vi.hoisted(() => ({
   invalidateThemeTokenCache: vi.fn(),
 }));
 
-vi.mock("../../charts/utils.ts", () => mockUtils);
+vi.mock("../../charts/utils", () => mockUtils);
 
 /**
  * `webglcontextlost` fires on the canvas and does not bubble, so a window event
@@ -656,7 +656,7 @@ describe("PlotlyChart", () => {
 
     it("adds the branded download only in the wrapper and keeps it stable across rerenders", async () => {
       const { createPlotlyConfig } =
-        await vi.importActual<typeof import("../../charts/utils.ts")>("../../charts/utils.ts");
+        await vi.importActual<typeof import("../../charts/utils")>("../../charts/utils");
       const config = createPlotlyConfig({ downloadFilename: "field-trial" });
       expect(config.modeBarButtonsToAdd ?? []).toEqual([]);
       expect(config.modeBarButtonsToRemove).not.toContain("toImage");
@@ -1561,7 +1561,7 @@ describe("PlotlyChart container resizing", () => {
     });
 
     notify?.();
-    const { Plotly } = await import("../../charts/plotly-runtime.ts");
+    const { Plotly } = await import("../../charts/plotly-runtime");
     await waitFor(() => expect(Plotly.Plots.resize).toHaveBeenCalledWith(graphDiv));
 
     frame.mockRestore();
@@ -1655,7 +1655,7 @@ describe("PlotlyChart container resizing", () => {
       return 1;
     });
 
-    const { Plotly } = await import("../../charts/plotly-runtime.ts");
+    const { Plotly } = await import("../../charts/plotly-runtime");
     vi.mocked(Plotly.Plots.resize).mockClear();
 
     render(<PlotlyChart data={[]} layout={{}} />);

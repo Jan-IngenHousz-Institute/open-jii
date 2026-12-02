@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { readTraceTypes } from "./plotly-loader.ts";
+import { readTraceTypes } from "./plotly-loader";
 
 interface PlotlyTraceGateProps {
   types: readonly string[];

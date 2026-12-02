@@ -2,12 +2,12 @@
 
 import { useMemo } from "react";
 
-import { PlotlyChart } from "./plotly-chart.tsx";
-import type { PlotlyChartProps } from "./plotly-chart.tsx";
-import type { PlotlyChartConfig } from "./types.ts";
-import { useChartThemeRefresh } from "./use-chart-theme-refresh.ts";
-import { useChartSizing } from "./use-is-compact.ts";
-import { createBaseLayout, createPlotlyConfig } from "./utils.ts";
+import { PlotlyChart } from "./plotly-chart";
+import type { PlotlyChartProps } from "./plotly-chart";
+import type { PlotlyChartConfig } from "./types";
+import { useChartThemeRefresh } from "./use-chart-theme-refresh";
+import { useChartSizing } from "./use-is-compact";
+import { createBaseLayout, createPlotlyConfig } from "./utils";
 
 export interface TraceCurve {
   x: (number | string | null)[];
