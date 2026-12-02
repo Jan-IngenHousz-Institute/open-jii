@@ -263,8 +263,16 @@ describe("App consent", () => {
       const redirectUri = new URL("/callback#returned", window.location.href).href;
       server.use(
         http.post(`${provider}/consent`, async ({ request }) => {
-          const submission = await request.json();
-          expect(submission).toMatchObject({ oauth_query: expect.stringContaining("state=") });
+          const submission: unknown = await request.json();
+          if (
+            !submission ||
+            typeof submission !== "object" ||
+            !("oauth_query" in submission) ||
+            typeof submission.oauth_query !== "string"
+          ) {
+            throw new Error("Missing signed query");
+          }
+          expect(new URLSearchParams(submission.oauth_query).get("state")).toBe("");
           return HttpResponse.json({ redirect: true, url: `${window.location.href}#returned` });
         }),
       );
