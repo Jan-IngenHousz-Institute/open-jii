@@ -40,7 +40,7 @@ jobs:
         if: inputs.deploy_all == true
         run: |
           echo "Force releasing all applications..."
-          ALL_APPS='["backend","web","mobile","docs","status","@repo/database","@repo/api","@repo/auth"]'
+          ALL_APPS='["backend","web","mobile","docs","status","@repo/database","@repo/api","@repo/auth","@repo/mcp"]'
           echo "affected_apps=$ALL_APPS" >> $GITHUB_OUTPUT
           echo "has_affected_apps=true" >> $GITHUB_OUTPUT
 
