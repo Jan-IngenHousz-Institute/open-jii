@@ -1,4 +1,4 @@
-import type { LinearClient } from "./linear.js";
+import type { LinearClient } from "./linear.ts";
 
 export interface ProjectRef {
   id: string;

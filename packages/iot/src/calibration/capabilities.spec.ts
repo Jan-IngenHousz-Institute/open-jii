@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { benchInstrumentSummaries, familyCalibrationCapabilities } from "./capabilities";
+import { benchInstrumentSummaries, familyCalibrationCapabilities } from "./capabilities.ts";
 
 describe("benchInstrumentSummaries", () => {
   // An author names bench equipment by the token it answers, and a wrong one is only

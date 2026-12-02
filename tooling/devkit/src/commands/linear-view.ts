@@ -1,8 +1,8 @@
-import { repositoryRoot, requireLinearApiKey } from "../lib/config.js";
-import { createFileAudit, createLinearClient } from "../lib/linear.js";
-import type { LinearClient } from "../lib/linear.js";
-import { findProject, projectLabel } from "../lib/projects.js";
-import { publishDocument } from "./linear-document.js";
+import { repositoryRoot, requireLinearApiKey } from "../lib/config.ts";
+import { createFileAudit, createLinearClient } from "../lib/linear.ts";
+import type { LinearClient } from "../lib/linear.ts";
+import { findProject, projectLabel } from "../lib/projects.ts";
+import { publishDocument } from "./linear-document.ts";
 
 export interface ViewArgs {
   project: string;

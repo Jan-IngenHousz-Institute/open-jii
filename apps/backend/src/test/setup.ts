@@ -4,7 +4,7 @@ import { resolve } from "path";
 import type * as AnalyticsServer from "@repo/analytics/server";
 
 // Setup environment variables for tests FIRST before any other imports
-config({ path: resolve(__dirname, "../../.env.test") });
+config({ path: resolve(import.meta.dirname, "../../.env.test") });
 
 const mockGetSession = vi.fn().mockResolvedValue(null);
 

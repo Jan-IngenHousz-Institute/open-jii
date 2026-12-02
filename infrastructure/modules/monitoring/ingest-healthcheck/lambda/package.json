@@ -2,6 +2,7 @@
   "name": "ingest-healthcheck",
   "private": true,
   "version": "1.0.0",
+  "type": "module",
   "description": "Publishes a synthetic message through the ingest IoT rule once a minute",
   "main": "index.js",
   "scripts": {

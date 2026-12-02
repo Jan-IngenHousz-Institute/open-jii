@@ -9,8 +9,8 @@ import {
   requireValid,
   resolveFileSchema,
   updateFileSchema,
-} from "./status-incident-rules.js";
-import type { Change, RawIncident, RawUpdate } from "./status-incident-rules.js";
+} from "./status-incident-rules.ts";
+import type { Change, RawIncident, RawUpdate } from "./status-incident-rules.ts";
 
 const NOW = new Date("2026-11-04T10:00:00.000Z");
 

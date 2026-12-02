@@ -1,4 +1,4 @@
-import { OPENJII_FRAME_FOOTER } from "../../utils/framing/openjii-envelope";
+import { OPENJII_FRAME_FOOTER } from "../../utils/framing/openjii-envelope.ts";
 
 /** MiniPAR serial defaults (ESP32 USB-CDC console). */
 export const MINIPAR_SERIAL_DEFAULTS = {
