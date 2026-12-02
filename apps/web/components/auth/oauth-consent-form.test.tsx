@@ -253,6 +253,30 @@ describe("App consent", () => {
   );
 
   it.each([
+    { button: "Approve", callback: "code=issued" },
+    { button: "Decline", callback: "error=access_denied" },
+  ])(
+    "returns to the app on $button when the signed state is empty",
+    async ({ button, callback }) => {
+      mountApp();
+      window.history.replaceState(null, "", `/callback?${callback}`);
+      const redirectUri = new URL("/callback#returned", window.location.href).href;
+      server.use(
+        http.post(`${provider}/consent`, async ({ request }) => {
+          const submission = await request.json();
+          expect(submission).toMatchObject({ oauth_query: expect.stringContaining("state=") });
+          return HttpResponse.json({ redirect: true, url: `${window.location.href}#returned` });
+        }),
+      );
+      await showConsent(request({ redirect_uri: redirectUri, state: "" }));
+      await userEvent.setup().click(screen.getByRole("button", { name: button }));
+
+      await waitFor(() => expect(window.location.hash).toBe("#returned"));
+      expect(new URL(window.location.href).searchParams.has("state")).toBe(false);
+    },
+  );
+
+  it.each([
     [400, "missing, invalid, or expired"],
     [503, "could not confirm your response"],
   ])("ends the request without navigation when submission returns %s", async (status, message) => {
@@ -305,9 +329,9 @@ describe("App consent", () => {
     },
     {
       button: "Approve",
-      redirectUri: "http://127.0.0.1:49153/callback?tenant=field&tenant=lab&tenant=field",
+      redirectUri: "http://127.0.0.1:49153/callback?tenant=field&tenant=lab&tenant=field&hint=",
       returned:
-        "http://127.0.0.1:49153/callback?tenant=lab&tenant=field&code=issued&state=research-state&tenant=field&iss=https%3A%2F%2Fopenjii.example",
+        "http://127.0.0.1:49153/callback?tenant=lab&tenant=field&code=issued&state=research-state&tenant=field&hint=&iss=https%3A%2F%2Fopenjii.example",
       title: "App approved",
     },
   ])(

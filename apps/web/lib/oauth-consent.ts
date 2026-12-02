@@ -29,7 +29,7 @@ export function matchesOAuthAppRedirect(
   accept: boolean,
 ) {
   const returned = destination.searchParams;
-  if (returned.get("state") !== state) return false;
+  if (returned.get("state") !== (state || null)) return false;
 
   const fixed = new URLSearchParams(returned);
   for (const name of accept ? approvalParameters : declineParameters) {
