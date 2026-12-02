@@ -7,7 +7,7 @@ Creates a WAFv2 Web ACL for CloudFront distributions with common security rules.
 - AWS Managed Rules: Common Rule Set + Known Bad Inputs
 - Optional Bot Control rule set (opt-in, adds ~$10/month)
 - Rate limiting per source address (configurable requests per 5-minute window), blocking or counting
-- Optional blocking rate limit for `POST /mcp` per source address in a 60-second window
+- Optional per-token and per-IP rate limits for `POST /mcp` in 60-second windows
 - Substitution of selected header values in web ACL outputs
 - Optional geo-blocking by country code
 - Large body bypass for specific routes (e.g., file upload endpoints)
@@ -46,11 +46,12 @@ module "backend_waf" {
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | -------- |
 | `service_name`                 | Base name for the service                                                                                                  | `string`       | none     | yes      |
 | `environment`                  | Environment name                                                                                                           | `string`       | none     | yes      |
-| `rate_limit_action`            | The general and read rate rules either `block` requests over their limits or `count` them and let them through.            | `string`       | `block`  | no       |
+| `rate_limit_action`            | Action for requests over the general, read, or MCP source IP limit. Options are `block` and `count`.                       | `string`       | `block`  | no       |
 | `rate_limit`                   | Requests per 5-min window per IP                                                                                           | `number`       | `500`    | no       |
 | `read_rate_limit`              | A higher `limit` for GET and POST requests on `path_regex`, which must match no write route; `rate_limit` leaves them out  | `object`       | `null`   | no       |
-| `enable_mcp_rate_limit`        | Enable the blocking rule for `POST /mcp`                                                                                   | `bool`         | `false`  | no       |
-| `mcp_rate_limit`               | `POST /mcp` requests per 60-second window per source IP                                                                    | `number`       | `60`     | no       |
+| `enable_mcp_rate_limit`        | Enable the Authorization and source IP rate rules for `POST /mcp`                                                          | `bool`         | `false`  | no       |
+| `mcp_rate_limit`               | Blocking limit for `POST /mcp` per Authorization header value in a 60-second window                                        | `number`       | `60`     | no       |
+| `mcp_ip_rate_limit`            | Limit for `POST /mcp` per source IP in a 60-second window                                                                  | `number`       | `600`    | no       |
 | `protected_request_headers`    | Lowercase header names whose values WAF replaces in the web ACL's outputs                                                  | `list(string)` | `[]`     | no       |
 | `blocked_countries`            | ISO 3166-1 alpha-2 country codes to block                                                                                  | `list(string)` | `[]`     | no       |
 | `log_retention_days`           | Days to retain WAF logs                                                                                                    | `number`       | `365`    | no       |
@@ -114,6 +115,8 @@ To block, set `rate_limit_action = "block"`, the default, on the environment's W
 
 ## MCP request limit
 
-The backend ACLs in dev and prod enable `McpRateLimitRule`. It blocks a viewer IP whose `POST /mcp` requests exceed the configured limit, whatever `rate_limit_action` is set to. AWS WAF estimates the rate over the previous 60 seconds, so blocking starts and ends with a short lag. See [AWS WAF rate-based rule settings](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html).
+On the dev and prod backend ACLs, `McpRateLimitRule` blocks `POST /mcp` above 60 requests per value of the `Authorization` header in a 60-second window. One caller is one approved app acting for one researcher until its access token rotates. The access token lasts 15 minutes, and each new token starts a fresh count. Confirm that callers with different tokens have separate budgets on dev after the first apply.
 
-The MCP rule publishes CloudWatch metrics and enables request sampling. Enabling it requires `authorization` in `protected_request_headers`. AWS WAF replaces the Authorization value with `REDACTED` in web ACL outputs, including logs and sampled requests. [AWS WAF data protection](https://docs.aws.amazon.com/waf/latest/developerguide/waf-data-protection-and-logging.html)
+`McpIpRateLimitRule` evaluates all `POST /mcp` requests by source IP against a separate limit of 600 in a 60-second window and uses `rate_limit_action`. A request without an `Authorization` header enters only the IP rule. If every request carries a different made-up value, each gets a one-request bucket in the token rule, and only the IP rule counts the stream as a whole. AWS WAF estimates both rates over sliding windows. [AWS WAF rate-based rule settings](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html)
+
+Both rules publish CloudWatch metrics and enable request sampling. Enabling them requires `authorization` in `protected_request_headers`. AWS WAF replaces the Authorization value with `REDACTED` in web ACL outputs, including logs, rate key details, and sampled requests. [AWS WAF data protection](https://docs.aws.amazon.com/waf/latest/developerguide/waf-data-protection-and-logging.html)

@@ -3328,6 +3328,7 @@ module "backend_waf" {
   }
   enable_mcp_rate_limit     = true
   mcp_rate_limit            = 60
+  mcp_ip_rate_limit         = 600
   protected_request_headers = ["authorization"]
   enable_bot_control        = true
 
