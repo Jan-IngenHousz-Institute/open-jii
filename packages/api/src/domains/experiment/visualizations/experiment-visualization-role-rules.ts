@@ -62,9 +62,11 @@ export function isPairedTraceType(type: string): boolean {
 }
 
 function isTraceValueArray(type: string): boolean {
+  const element = arrayElementType(type)?.toUpperCase();
   return (
     type.trim().toUpperCase() === "ARRAY" ||
-    isNumericType(arrayElementType(type)?.toUpperCase()) ||
+    element === "VARIANT" ||
+    isNumericType(element) ||
     isPairedTraceType(type)
   );
 }

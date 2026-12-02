@@ -880,8 +880,11 @@
       },
       "traceMeasurement": "Measurement {{index}}",
       "traceTime": "Time",
-      "traceRowsSkipped_one": "{{count}} row skipped because its samples have a different shape.",
-      "traceRowsSkipped_other": "{{count}} rows skipped because their samples have a different shape.",
+      "traceRowsSkipped_one": "{{count}} row skipped because it has no usable samples or uses a different sample format.",
+      "traceRowsSkipped_other": "{{count}} rows skipped because they have no usable samples or use a different sample format.",
+      "traceMixedTimes": "Elapsed times and timestamps can sit far apart on this axis. Hover over a timestamp to see its exact UTC time.",
+      "traceDrawingLimit_one": "1 curve exceeds this chart's drawing limit. Apply filters to see other curves.",
+      "traceDrawingLimit_other": "{{count}} curves exceed this chart's drawing limit. Apply filters to see other curves.",
       "descriptions": {
         "trace": "Draw one curve per measurement from a column of arrays",
         "line": "Data points connected by line segments",

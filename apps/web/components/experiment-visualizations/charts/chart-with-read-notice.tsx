@@ -16,17 +16,16 @@ import type { ChartResolution } from "./chart-resolution-notice";
 import type { ChartTruncation } from "./hooks/use-chart-data";
 
 interface ChartWithReadNoticeProps {
+  notice?: string;
   truncation?: ChartTruncation;
   resolution?: ChartResolution;
   skippedFilters?: SkippedFilter[];
   children: ReactNode;
 }
 
-/**
- * The chart alone when it draws every row it read with every dashboard filter applied; otherwise the
- * chart with a line under it for each thing it leaves out.
- */
+/** The chart with any read status or chart-specific notice below it. */
 export function ChartWithReadNotice({
+  notice,
   truncation,
   resolution,
   skippedFilters = [],
@@ -64,7 +63,7 @@ export function ChartWithReadNotice({
       {children}
     </ChartFigureRegistration.Provider>
   );
-  if (!shownResolution && !truncation && skippedFilters.length === 0) {
+  if (!notice && !shownResolution && !truncation && skippedFilters.length === 0) {
     return chart;
   }
 
@@ -79,6 +78,7 @@ export function ChartWithReadNotice({
           <p className="text-muted-foreground shrink-0 px-3 py-2 text-xs">{truncationNotice}</p>
         )
       )}
+      {notice && <p className="text-muted-foreground shrink-0 px-3 py-2 text-xs">{notice}</p>}
     </div>
   );
 }

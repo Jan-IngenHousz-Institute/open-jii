@@ -139,16 +139,24 @@ values as the horizontal axis, leave **Times** set to **Sample**. Sample
 positions start at zero.
 
 To plot against a separate array of times, select it under **Times**. The chart
-pairs values and times by position up to the end of the shorter array. If the
-values column contains time and value pairs, the chart uses its embedded times.
-The chart shows epoch milliseconds as dates and device-relative times on a
-numeric axis labeled **t**. Missing or invalid samples leave gaps.
-If the column mixes numeric arrays with time and value pairs, Trace uses the
-shape with more plottable rows and reports how many it skips. A tie uses the
-time and value pairs.
+pairs values and times by position up to the end of the shorter array. When
+**Values** contains objects with numeric `t` and `v` fields, the chart uses
+those embedded times. Timestamp arrays and epoch milliseconds show as dates.
+Elapsed times stay numeric, with the axis labeled **t** for embedded times.
+If the plotted samples mix elapsed times with timestamps, Trace uses a numeric
+axis and converts the timestamps to milliseconds since the Unix epoch. These
+values can sit far apart on the axis. Hover over a timestamp point to see its
+exact UTC time.
 
-Filters on the dashboard narrow the rows drawn. If more rows match than the
-chart can read, it shows how many rows it received out of the matching total.
+Missing or invalid samples leave gaps. An isolated sample shows as a point.
+If the column mixes numeric arrays with time and value pairs, Trace uses the
+shape with more plottable rows. A tie uses the time and value pairs. The chart
+reports rows it skips because they use the other shape or have no usable samples.
+
+Each Trace chart draws up to 4,000 curves and 100,000 samples in total. It
+keeps whole curves that fit as it reads them and reports how many it leaves
+out. Use filters to narrow the selection. If more rows match than the chart
+can read, a separate notice shows how many rows it received.
 
 ### Duplicate a visualization
 
