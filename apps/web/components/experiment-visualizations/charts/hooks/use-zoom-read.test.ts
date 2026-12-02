@@ -193,6 +193,7 @@ describe("useZoomRead", () => {
     });
     expect(readOf(bucketCall).filters).toEqual([
       { column: "device_id", operator: "equals", value: "d1" },
+      { column: "timestamp", operator: "greater_than_or_equal", value: DAY_START },
     ]);
   });
 
@@ -321,11 +322,13 @@ describe("useZoomRead", () => {
   });
 
   it("keeps a shared x value finer than a millisecond, which the extent reports to the millisecond", async () => {
-    // The rows sit at .123456; the extent's bounds and a window filter only reach .123.
+    // The rows sit at .123456; the extent reports .123, so an upper bound there cuts them.
     const at = "2026-09-25T00:00:00.123Z";
     const row = { timestamp: at, fluo: "0.4", device_id: "d1" };
     const isCutToTheMillisecond = (call: SpyCall) =>
-      readOf(call).filters?.some((filter) => filter.column === "timestamp") === true;
+      readOf(call).filters?.some(
+        (filter) => filter.column === "timestamp" && filter.operator === "between",
+      ) === true;
     server.mount(contract.experiments.queryExperimentData, {
       body: (call: SpyCall) => {
         const aggregation = aggregationOf(call);
@@ -344,6 +347,35 @@ describe("useZoomRead", () => {
     const { result } = renderHook(() => useZoomRead(INPUT));
 
     await waitFor(() => expect(result.current.rows).toEqual([row]));
+  });
+
+  it("neither counts nor draws the rows with no x value", async () => {
+    // Both sources bucket a null x as a null bucket, which only a condition on x keeps out.
+    const nullBucket = {
+      timestamp_bucket: null,
+      device_id: "d1",
+      x_from: null,
+      x_to: null,
+      y0_low: "7",
+      y0_high: "9",
+      rows: "5000",
+    };
+    const hasXCondition = (call: SpyCall) =>
+      readOf(call).filters?.some((filter) => filter.column === "timestamp") === true;
+    server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) => {
+        const answered = answer([150_000, 100_000])(call);
+        const isBucketRead = aggregationOf(call)?.groupBy !== undefined;
+        const rows = answered[0]?.data?.rows ?? [];
+        return isBucketRead && !hasXCondition(call) ? table([...rows, nullBucket]) : answered;
+      },
+    });
+
+    const { result } = renderHook(() => useZoomRead(INPUT));
+
+    await waitFor(() => expect(result.current.total).toBeDefined());
+    expect(result.current.total).toBe(250_000);
+    expect(result.current.rows?.map((row) => row.timestamp)).not.toContain(null);
   });
 
   it("waits for a new window's counts before reading its rows whole", async () => {

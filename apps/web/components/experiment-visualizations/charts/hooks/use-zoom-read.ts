@@ -97,11 +97,12 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   const fullRange = extentRow ? rangeOf(extentRow.x_from, extentRow.x_to) : undefined;
   const window = input.window ?? fullRange;
   const hasNoRange = extent.isSuccess && window === undefined;
-  // Unzoomed, the window is the extent, whose millisecond bounds would cut finer timestamps at its
-  // edges; only a zoom narrows the read.
-  const windowFilters = input.window
-    ? [...(filters ?? []), windowFilter(xColumn, scale, input.window)]
-    : (filters ?? []);
+  // Unzoomed, the extent's lower bound alone keeps rows with no x out; its millisecond upper bound
+  // would cut finer timestamps at the top.
+  const xFilter = input.window
+    ? windowFilter(xColumn, scale, input.window)
+    : fullRange && extentFilter(xColumn, scale, fullRange[0]);
+  const windowFilters = xFilter ? [...(filters ?? []), xFilter] : [];
 
   const bucketInput = (chunk: SeriesChunk) => ({
     params: { id: experimentId },
@@ -204,6 +205,11 @@ function windowFilter(
   const value =
     scale === "time" ? [new Date(from).toISOString(), new Date(to).toISOString()] : [from, to];
   return { column: xColumn, operator: "between", value };
+}
+
+function extentFilter(xColumn: string, scale: AxisScale, from: number): ExperimentDataFilter {
+  const value = scale === "time" ? new Date(from).toISOString() : from;
+  return { column: xColumn, operator: "greater_than_or_equal", value };
 }
 
 function seriesChunks(yColumns: string[]): SeriesChunk[] {
