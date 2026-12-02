@@ -45,7 +45,7 @@ module "backend_waf" {
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | -------- |
 | `service_name`                 | Base name for the service                                                                                                  | `string`       | none     | yes      |
 | `environment`                  | Environment name                                                                                                           | `string`       | none     | yes      |
-| `rate_limit_action`            | The general and read rate rules either `block` requests over their limits or `count` them and let them through.            | `string`       | `block`  | no       |
+| `rate_limit_action`            | Action for requests over the general or read rate limit. Options are `block` and `count`.                                  | `string`       | `block`  | no       |
 | `rate_limit`                   | Requests per 5-min window per IP                                                                                           | `number`       | `500`    | no       |
 | `read_rate_limit`              | A higher `limit` for GET and POST requests on `path_regex`, which must match no write route; `rate_limit` leaves them out  | `object`       | `null`   | no       |
 | `enable_mcp_rate_limit`        | Enable the blocking rule for `POST /mcp`                                                                                   | `bool`         | `false`  | no       |
@@ -68,7 +68,7 @@ module "backend_waf" {
 
 ## Counting before blocking
 
-With `rate_limit_action = "count"`, the general and read rate rules let requests through and log each one over the limit under `nonTerminatingMatchingRules`; their metrics, `RateLimitRuleMetric` and `ReadRateLimitRuleMetric`, report it as `CountedRequests`. This CloudWatch Logs Insights query, run in us-east-1 on the `aws-waf-logs-<service_name>-<environment>` log groups, lists for each source address the requests WAF counted over a limit, and in how many 5-minute windows. It is not the address's traffic: WAF takes some seconds to detect a burst and never flags a short one. The windows are clock-aligned, while WAF's own window slides.
+Use `rate_limit_action = "count"` to measure requests above the general and read limits. Find matches in `nonTerminatingMatchingRules` in the logs and in `CountedRequests` for `RateLimitRuleMetric` and `ReadRateLimitRuleMetric`. Run this CloudWatch Logs Insights query in us-east-1 on the `aws-waf-logs-<service_name>-<environment>` log groups to see over-limit matches per source address and the number of 5-minute bins with matches. The query groups logged matches into clock-aligned bins. WAF measures the rate over a sliding window.
 
 ```
 fields httpRequest.clientIp as ip
@@ -112,6 +112,6 @@ To block, set `rate_limit_action = "block"`, the default, on the environment's W
 
 ## MCP request limit
 
-The backend ACLs in dev and prod enable `McpRateLimitRule`. It counts only `POST /mcp` by viewer IP and blocks over the configured limit independently of `rate_limit_action`. AWS WAF estimates the rate over the previous 60 seconds, so enforcement can lag. The general rate rule still counts these requests. See [AWS WAF rate-based rule settings](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html).
+The backend ACLs in dev and prod enable `McpRateLimitRule`. AWS WAF estimates each viewer IP's rate of `POST /mcp` requests over a 60-second window and blocks requests above the configured limit. [AWS WAF rate-based rule settings](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html)
 
-The MCP rule publishes CloudWatch metrics and disables request sampling because WAF log redaction does not cover samples that could contain bearer tokens. [AWS WAF visibility settings](https://docs.aws.amazon.com/waf/latest/APIReference/API_VisibilityConfig.html)
+The MCP rule publishes CloudWatch metrics with request sampling disabled.
