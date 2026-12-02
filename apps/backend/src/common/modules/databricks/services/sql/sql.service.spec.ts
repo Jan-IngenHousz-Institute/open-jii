@@ -425,7 +425,8 @@ describe("DatabricksSqlService", () => {
       expect(result.error.message).toBe("The warehouse could not run the query");
       expect(errorSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          detail: expect.stringContaining("UNRESOLVED_COLUMN") as string,
+          detail:
+            "[UNRESOLVED_COLUMN.WITH_SUGGESTION] A column `nonexistent_col` cannot be resolved. Did you mean one of: `id`, `name`?",
         }),
       );
     });
@@ -594,9 +595,7 @@ describe("DatabricksSqlService", () => {
       expect(result.error.message).toBe("The warehouse did not answer the request");
       expect(errorSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          detail: expect.stringContaining(
-            "10.20.30.40:443 (dbc-internal-1234.cloud.databricks.com)",
-          ) as string,
+          detail: "connect ECONNREFUSED 10.20.30.40:443 (dbc-internal-1234.cloud.databricks.com)",
         }),
       );
     });
