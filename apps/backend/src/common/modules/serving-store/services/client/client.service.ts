@@ -56,6 +56,12 @@ export class ServingStoreClientService implements OnModuleDestroy {
       AppError.internal("The read needs more memory than the store allows one query", code),
     [ErrorCodes.PAGE_TOO_LARGE]: (code: string) =>
       AppError.badRequest(PAGE_TOO_LARGE_MESSAGE, code),
+    // Only a read's throwIf, which fails a sum or a mean as Spark's ANSI mode does, ends in it.
+    INVALID_QUERY_INPUT: (code: string) =>
+      AppError.badRequest(
+        "The read adds up or averages text that holds no number, or a sum or mean that passes the range of its type",
+        code,
+      ),
     // ClickHouse's message repeats the statement, which holds the ids a page sorts and filters by;
     // it stays in the log, and the caller learns only that the read failed.
     [ErrorCodes.SERVING_STORE_QUERY_FAILED]: (code: string) =>
@@ -232,6 +238,12 @@ export class ServingStoreClientService implements OnModuleDestroy {
       error instanceof ClickHouseError && error.type === "MEMORY_LIMIT_EXCEEDED";
     if (isMemoryLimit) {
       return "STORE_MEMORY_LIMIT";
+    }
+
+    const isRefusedValue =
+      error instanceof ClickHouseError && error.type === "FUNCTION_THROW_IF_VALUE_IS_NON_ZERO";
+    if (isRefusedValue) {
+      return "INVALID_QUERY_INPUT";
     }
 
     return ErrorCodes.SERVING_STORE_QUERY_FAILED;

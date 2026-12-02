@@ -231,6 +231,20 @@ describe("ServingStoreClientService", () => {
     expect(result.error.message).not.toContain("a-value-in-the-read");
   });
 
+  it("answers a sum or mean the store refused as Spark would as a bad request, without its statement", async () => {
+    answer = {
+      status: 500,
+      body: `Code: 395. DB::Exception: Value passed to 'throwIf' function is non-zero: CAST_INVALID_INPUT: text that holds no number cannot be read as a double: while executing ${STATEMENT}. (FUNCTION_THROW_IF_VALUE_IS_NON_ZERO) (version 25.8.33.6)`,
+    };
+
+    const result = await client.query(STATEMENT);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("INVALID_QUERY_INPUT");
+    expect(result.error.statusCode).toBe(400);
+    expect(result.error.message).not.toContain("a-value-in-the-read");
+  });
+
   it("names a read the store stopped at its time limit", async () => {
     answer = {
       status: 500,
