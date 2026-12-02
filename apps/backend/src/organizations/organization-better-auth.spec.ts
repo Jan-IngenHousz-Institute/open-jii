@@ -1813,8 +1813,10 @@ describe("organization plugin configuration and protection hooks", () => {
         body: { email: sentTo, role: "member", organizationId: context.org.id },
         headers: context.owner.headers,
       });
-      const moved = await testApp.module.get(UserRepository).moveInvitations(sentTo, invitee.email);
-      expect(moved.isSuccess() && moved.value).toEqual({ moved: 1, retired: 0 });
+      const moved = await testApp.module
+        .get(UserRepository)
+        .moveInvitations(invitee.userId, sentTo, invitee.email);
+      expect(moved.isSuccess() && moved.value).toEqual({ held: true, moved: 1, retired: 0 });
       return { ...context, invitee, sentTo, invitation };
     }
 

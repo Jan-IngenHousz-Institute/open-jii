@@ -4,14 +4,17 @@ import { createAuthMiddleware } from "better-auth/api";
 
 import { openJiiEmailOTP } from "@repo/auth/email-otp";
 import { authSchema, sharedAuthOptions } from "@repo/auth/options";
+import { openJiiOrganization } from "@repo/auth/organization";
 import {
   accounts,
   and,
+  createSecondaryDatabase,
   db,
   eq,
   invitations,
   notifications,
   organizationInvitations,
+  organizationMembers,
   profiles,
   resourceGrants,
   users,
@@ -24,6 +27,7 @@ import { NotificationOutboxWorker } from "../notifications/application/services/
 import { TestHarness } from "../test/test-harness";
 import { CarryEmailChangeUseCase } from "./application/use-cases/carry-email-change/carry-email-change";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
+import { UserRepository } from "./core/repositories/user.repository";
 import { UserAuthHook } from "./presentation/hooks/user-auth.hook";
 
 const CHANGE_PATH = "/email-otp/change-email";
@@ -42,13 +46,23 @@ const seen: { session?: string; newSession?: string }[] = [];
  * A real instance on the test database, as `registration-email-change.spec.ts` builds one,
  * with the hook attached to `hooks.after` the way the Nest adapter attaches it.
  */
-function buildAuth(hook: UserAuthHook) {
+function buildAuth(
+  hook: UserAuthHook,
+  database: typeof db = db,
+  beforeUserUpdate?: () => Promise<void>,
+) {
   return betterAuth({
     ...sharedAuthOptions,
+    databaseHooks: beforeUserUpdate
+      ? { user: { update: { before: async () => void (await beforeUserUpdate()) } } }
+      : undefined,
     secret: "email-change-spec-secret-0123456789abcdef",
     baseURL: "http://localhost:3020",
-    database: drizzleAdapter(db, { provider: "pg", schema: authSchema }),
-    plugins: [openJiiEmailOTP({ playReview: { email: undefined, otp: undefined }, sendEmail })],
+    database: drizzleAdapter(database, { provider: "pg", schema: authSchema }),
+    plugins: [
+      openJiiEmailOTP({ playReview: { email: undefined, otp: undefined }, sendEmail }),
+      openJiiOrganization(),
+    ],
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== CHANGE_PATH) return;
@@ -70,6 +84,16 @@ describe("changing the address of an account that has one", () => {
   let sendNotice: ReturnType<typeof vi.spyOn>;
 
   async function signIn(email: string) {
+    const signedIn = await anotherBrowser(email);
+    // Registration leaves a profile; the outbox emails only an account with an active one.
+    await db
+      .insert(profiles)
+      .values({ userId: signedIn.userId, firstName: "Amara", lastName: "Mensah" });
+    return signedIn;
+  }
+
+  /** A sign-in with its own cookies, as a second browser holds them. */
+  async function anotherBrowser(email: string) {
     await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
     const { otp } = await auth.api.getVerificationOTP({ query: { email, type: "sign-in" } });
     if (!otp) throw new Error("No sign-in code was stored");
@@ -82,10 +106,6 @@ describe("changing the address of an account that has one", () => {
       .getSetCookie()
       .map((value) => value.split(";")[0])
       .join("; ");
-    // Registration leaves a profile; the outbox emails only an account with an active one.
-    await db
-      .insert(profiles)
-      .values({ userId: response.user.id, firstName: "Amara", lastName: "Mensah" });
     sendEmail.mockClear();
     return { userId: response.user.id, headers: new Headers({ cookie }) };
   }
@@ -276,5 +296,170 @@ describe("changing the address of an account that has one", () => {
     expect(carry).not.toHaveBeenCalled();
     expect(moveSubscription).not.toHaveBeenCalled();
     expect(await noticesFor(userId)).toEqual([]);
+  });
+
+  it("creates no notice and moves no subscription for an account deleted before its carry", async () => {
+    const { userId } = await signIn(NEW_EMAIL);
+    await db.transaction((tx) => testApp.module.get(UserRepository).delete(tx, userId));
+
+    await testApp.module.get(CarryEmailChangeUseCase).execute({
+      userId,
+      previousEmail: OLD_EMAIL,
+      newEmail: NEW_EMAIL,
+    });
+
+    expect(await noticesFor(userId)).toEqual([]);
+    expect(moveSubscription).not.toHaveBeenCalled();
+  });
+
+  it("ends with the invitation at the address the account kept, and one notice, after two confirms at once", async () => {
+    const secondary = createSecondaryDatabase();
+    // Both confirms have read the old address and checked their codes before either writes.
+    let arrived = 0;
+    let releaseBoth!: () => void;
+    const bothArrived = new Promise<void>((resolve) => {
+      releaseBoth = resolve;
+    });
+    const barrier = async () => {
+      arrived += 1;
+      if (arrived === 2) releaseBoth();
+      await bothArrived;
+    };
+    try {
+      const hook = testApp.module.get(UserAuthHook);
+      const first = buildAuth(hook, db, barrier);
+      const other = buildAuth(hook, secondary.database, barrier);
+      const { userId, headers } = await signIn(OLD_EMAIL);
+      const invitation = await testApp.addOrganizationInvitation({
+        organizationId: await testApp.createOrganization("Photosynthesis Lab"),
+        email: OLD_EMAIL,
+        inviterId: await testApp.createTestUser({ name: "Ivy Inviter" }),
+      });
+      const codeFor = async (newEmail: string) => {
+        await auth.api.requestEmailChangeEmailOTP({ body: { newEmail }, headers });
+        return sendEmail.mock.calls.at(-1)?.[0].otp ?? "";
+      };
+      const toB = await codeFor(NEW_EMAIL);
+      const toC = await codeFor("amara@uu.nl");
+
+      const answers = await Promise.all([
+        first.api.changeEmailEmailOTP({
+          body: { newEmail: NEW_EMAIL, otp: toB },
+          headers,
+          asResponse: true,
+        }),
+        other.api.changeEmailEmailOTP({
+          body: { newEmail: "amara@uu.nl", otp: toC },
+          headers,
+          asResponse: true,
+        }),
+      ]);
+
+      const [user] = await db
+        .select({ email: users.email })
+        .from(users)
+        .where(eq(users.id, userId));
+      const [moved] = await db
+        .select()
+        .from(organizationInvitations)
+        .where(eq(organizationInvitations.id, invitation.id));
+      expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+      expect(moved).toMatchObject({
+        email: user.email,
+        invitedEmail: OLD_EMAIL,
+        status: "pending",
+      });
+      expect(await noticesFor(userId)).toEqual([
+        expect.objectContaining({ params: { previousEmail: OLD_EMAIL, newEmail: user.email } }),
+      ]);
+    } finally {
+      await secondary.close();
+    }
+  });
+
+  describe("invitations seen from a second browser that still holds the old address", () => {
+    /** An organization whose owner invites `email`. */
+    async function invite(email: string) {
+      const manager = await signIn(`ivy-${crypto.randomUUID()}@uu.nl`);
+      const organization = await auth.api.createOrganization({
+        body: { name: "Photosynthesis Lab", slug: `lab-${crypto.randomUUID().slice(0, 8)}` },
+        headers: manager.headers,
+      });
+      const invitation = await auth.api.createInvitation({
+        body: { email, role: "member", organizationId: organization.id },
+        headers: manager.headers,
+      });
+      return { organizationId: organization.id, invitationId: invitation.id };
+    }
+
+    const membersOf = (organizationId: string, userId: string) =>
+      db
+        .select()
+        .from(organizationMembers)
+        .where(
+          and(
+            eq(organizationMembers.organizationId, organizationId),
+            eq(organizationMembers.userId, userId),
+          ),
+        );
+
+    const statusOf = async (invitationId: string) => {
+      const [row] = await db
+        .select({ status: organizationInvitations.status })
+        .from(organizationInvitations)
+        .where(eq(organizationInvitations.id, invitationId));
+      return row.status;
+    };
+
+    it("cannot list, read, accept or reject an invitation sent to the given-up address", async () => {
+      const first = await signIn(OLD_EMAIL);
+      const second = await anotherBrowser(OLD_EMAIL);
+      expect((await changeTo(NEW_EMAIL, first.headers)).status).toBe(200);
+      const holder = await signIn(OLD_EMAIL);
+      const { organizationId, invitationId } = await invite(OLD_EMAIL);
+
+      const listed = await auth.api.listUserInvitations({ headers: second.headers });
+      expect(listed.map(({ id }) => id)).not.toContain(invitationId);
+      await expect(
+        auth.api.getInvitation({ query: { id: invitationId }, headers: second.headers }),
+      ).rejects.toThrow(/not the recipient/i);
+      await expect(
+        auth.api.acceptInvitation({ body: { invitationId }, headers: second.headers }),
+      ).rejects.toThrow(/not the recipient/i);
+      await expect(
+        auth.api.rejectInvitation({ body: { invitationId }, headers: second.headers }),
+      ).rejects.toThrow(/not the recipient/i);
+
+      expect(await membersOf(organizationId, first.userId)).toEqual([]);
+      expect(await statusOf(invitationId)).toBe("pending");
+      const holderList = await auth.api.listUserInvitations({ headers: holder.headers });
+      expect(holderList.map(({ id }) => id)).toContain(invitationId);
+    });
+
+    it("lists and accepts an invitation that moved with the account", async () => {
+      const first = await signIn(OLD_EMAIL);
+      const second = await anotherBrowser(OLD_EMAIL);
+      const { organizationId, invitationId } = await invite(OLD_EMAIL);
+      expect((await changeTo(NEW_EMAIL, first.headers)).status).toBe(200);
+
+      const listed = await auth.api.listUserInvitations({ headers: second.headers });
+      const accepted = await auth.api.acceptInvitation({
+        body: { invitationId },
+        headers: second.headers,
+      });
+
+      expect(listed.map(({ id }) => id)).toContain(invitationId);
+      expect(accepted.invitation).toMatchObject({ status: "accepted", email: NEW_EMAIL });
+      expect(await membersOf(organizationId, first.userId)).toHaveLength(1);
+    });
+
+    it("still lists by address for a server-side call that names one", async () => {
+      await signIn(OLD_EMAIL);
+      const { invitationId } = await invite(OLD_EMAIL);
+
+      const listed = await auth.api.listUserInvitations({ query: { email: OLD_EMAIL } });
+
+      expect(listed.map(({ id }) => id)).toContain(invitationId);
+    });
   });
 });

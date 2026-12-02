@@ -104,6 +104,8 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
         return;
       }
 
+      // Not rethrown: every route that sends a code answers success whether or not it went,
+      // and the library would log the error itself, recipient and all.
       const send = async () => {
         try {
           await sendEmail(request);
@@ -112,7 +114,6 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
             type: request.type,
             code: sendFailureCode(error),
           });
-          throw error;
         }
       };
 
@@ -131,7 +132,7 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
       // than one another account holds. Registration's send is awaited.
       const sessionEmail = sessionUser?.email;
       if (request.type === "change-email" && sessionEmail && isAddress(sessionEmail)) {
-        send().catch(() => undefined);
+        void send();
         return;
       }
 

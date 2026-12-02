@@ -61,6 +61,7 @@ import {
   findBlockingResources,
   lockAndFindBlockingOrganizations,
   lockAndFindBlockingResources,
+  isLivingUser,
   lockUserAccount,
 } from "../../../sharing/core/resource-staffing";
 import type { BlockingResourceKey } from "../../../sharing/core/resource-staffing";
@@ -276,17 +277,35 @@ export class UserRepository {
    * another address, compared lowercased. Where the same organization or resource already
    * has one pending for the new address, the old one is retired instead, so nothing stays
    * pending for an address the account has let go.
+   *
+   * Only while the account, still open, holds the new address: two changes confirmed together
+   * each carry, and the one whose address lost must move nothing. The account's row is locked
+   * for the read and the move, so its address cannot change in between. `held` says which.
    */
   async moveInvitations(
+    userId: string,
     fromEmail: string,
     toEmail: string,
-  ): Promise<Result<{ moved: number; retired: number }>> {
+  ): Promise<Result<{ held: boolean; moved: number; retired: number }>> {
     const now = new Date();
     const from = fromEmail.toLowerCase();
     const to = toEmail.toLowerCase();
 
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
+        const account = await tx
+          .select({ email: users.email })
+          .from(users)
+          .where(eq(users.id, userId))
+          .for("share");
+        const held =
+          account.length > 0 &&
+          account[0].email.toLowerCase() === to &&
+          (await isLivingUser(tx, userId));
+        if (!held) {
+          return { held: false, moved: 0, retired: 0 };
+        }
+
         const heldInvitation = alias(organizationInvitations, "held");
         const pendingInvitation = and(
           sql`lower(${organizationInvitations.email}) = ${from}`,
@@ -353,11 +372,15 @@ export class UserRepository {
           .returning({ id: invitations.id });
         const movedToResources = await tx
           .update(invitations)
-          .set({ email: to })
+          .set({
+            email: to,
+            invitedEmail: sql`coalesce(${invitations.invitedEmail}, ${invitations.email})`,
+          })
           .where(pendingResourceInvitation)
           .returning({ id: invitations.id });
 
         return {
+          held: true,
           moved: movedToOrganizations.length + movedToResources.length,
           retired: canceled.length + revoked.length,
         };

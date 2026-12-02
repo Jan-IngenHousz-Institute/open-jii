@@ -1,5 +1,10 @@
 import type { BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import {
+  APIError,
+  createAuthMiddleware,
+  getAuthoritativeSessionFromCtx,
+  getSessionFromCtx,
+} from "better-auth/api";
 import { organization as organizationPlugin } from "better-auth/plugins";
 
 import { ORGANIZATION_MEMBERSHIP_LIMIT } from "@repo/database";
@@ -37,6 +42,13 @@ export { hasAccountForEmail } from "./guards";
 const LIST_INVITATIONS_PATH = "/organization/list-invitations";
 const GET_FULL_ORGANIZATION_PATH = "/organization/get-full-organization";
 const ORGANIZATION_PATH_PREFIX = "/organization/";
+/** The invitee's routes, which match an invitation to the address in the caller's session. */
+const INVITEE_INVITATION_PATHS = [
+  "/organization/list-user-invitations",
+  "/organization/get-invitation",
+  "/organization/accept-invitation",
+  "/organization/reject-invitation",
+];
 
 /**
  * Wrap one plugin endpoint, keeping the `path` and `options` properties Better Auth's
@@ -201,6 +213,16 @@ export const openJiiOrganization = () => {
       ...declaredHooks,
       before: [
         ...(declaredHooks?.before ?? []),
+        {
+          // A session cached in another browser's cookie can hold an address the account has
+          // since given up. Read from the database here, the routes find the same session
+          // and match invitations to the address the account holds now.
+          matcher: (ctx: { path?: string }) =>
+            !!ctx.path && INVITEE_INVITATION_PATHS.includes(ctx.path),
+          handler: createAuthMiddleware(async (ctx) => {
+            await getAuthoritativeSessionFromCtx(ctx);
+          }),
+        },
         {
           // `path` is optional on the shared hook context (a virtual endpoint has
           // none), so the comparison is against the literal rather than the reverse.

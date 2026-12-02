@@ -6,6 +6,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { createAuthMiddleware } from "better-auth/api";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { inspect } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 
 import { PLAY_REVIEW_LOG_LINES, SIGN_IN_EMAIL_FAILED_LOG_LINE, openJiiEmailOTP } from "./email-otp";
@@ -26,6 +27,9 @@ const configured: PlayReviewSettings = { email: REVIEW_EMAIL, otp: REVIEW_OTP };
 const unconfigured: PlayReviewSettings = { email: undefined, otp: undefined };
 const NON_SIGN_IN_TYPES: RequestableOTPType[] = ["email-verification", "forget-password"];
 const AUTH_URL = "http://localhost:3020/api/v1/auth";
+
+/** Everything the library's logger was handed, error messages included; JSON would drop them. */
+const everythingLogged = (log: ReturnType<typeof vi.fn>) => inspect(log.mock.calls, { depth: 10 });
 
 const repoRoot = resolve(__dirname, "../../..");
 const playReviewModulePath = "infrastructure/modules/play-review-sign-in/main.tf";
@@ -363,6 +367,7 @@ describe("openJiiEmailOTP", () => {
     expect(
       log.mock.calls.filter(([, message]) => message === SIGN_IN_EMAIL_FAILED_LOG_LINE),
     ).toHaveLength(1);
+    expect(everythingLogged(log)).not.toContain(OTHER_EMAIL);
   });
 
   it("logs the error's name when the email server gives no code", async () => {
@@ -375,6 +380,7 @@ describe("openJiiEmailOTP", () => {
       type: "sign-in",
       code: "TypeError",
     });
+    expect(everythingLogged(log)).not.toContain("fetch failed");
   });
 
   it("matches the failed code email in each environment's metric filter", () => {
@@ -525,6 +531,7 @@ describe("openJiiEmailOTP", () => {
         type: "change-email",
         code: "EAUTH",
       });
+      expect(everythingLogged(auth.log)).not.toContain(NEW_EMAIL);
       expect(user.email).toBe(ORCID_ID);
     });
 
@@ -964,7 +971,7 @@ describe("openJiiEmailOTP", () => {
 
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ success: true });
-        expect(JSON.stringify(auth.log.mock.calls)).not.toContain(NEW_EMAIL);
+        expect(everythingLogged(auth.log)).not.toContain(NEW_EMAIL);
       });
     });
 

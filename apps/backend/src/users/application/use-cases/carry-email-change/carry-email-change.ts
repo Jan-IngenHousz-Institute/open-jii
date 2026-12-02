@@ -16,13 +16,20 @@ export interface EmailChange {
 
 /**
  * Carries what waits for an account's old address over to its new one and tells the old
- * address. Changing the address does not make a new account, so each step runs whatever
- * became of the one before it. The newsletter waits on a provider that can be slow, so the
- * request does not wait for it.
+ * address, only while the account holds the new one: of two changes confirmed together, the
+ * one whose address lost carries nothing. Changing the address does not make a new account,
+ * so each step runs whatever became of the one before it. The newsletter waits on a provider
+ * that can be slow, so the request does not wait for it.
  */
 @Injectable()
 export class CarryEmailChangeUseCase {
   private readonly logger = new Logger(CarryEmailChangeUseCase.name);
+
+  /**
+   * Waits between tries of the move, at most about a second in all. Invitations left at the
+   * released address would go to whoever signs in with it next, so a failure is retried.
+   */
+  moveRetryDelaysMs: readonly number[] = [100, 300, 600];
 
   constructor(
     private readonly userRepository: UserRepository,
@@ -31,9 +38,16 @@ export class CarryEmailChangeUseCase {
   ) {}
 
   async execute({ userId, previousEmail, newEmail }: EmailChange): Promise<void> {
-    await this.step("move-invitations", userId, () =>
-      this.userRepository.moveInvitations(previousEmail, newEmail),
-    );
+    const held = await this.moveInvitations(userId, previousEmail, newEmail);
+    if (held === false) {
+      this.logger.warn({
+        msg: "The account no longer holds the address it changed to, nothing was carried",
+        operation: "carry-email-change",
+        userId,
+      });
+      return;
+    }
+
     await this.step("notify-previous-address", userId, () =>
       this.notifications.dispatch({
         type: "email_address_changed",
@@ -45,6 +59,30 @@ export class CarryEmailChangeUseCase {
     void this.step("move-newsletter-subscription", userId, () =>
       this.newsletter.moveSubscription(previousEmail, newEmail),
     );
+  }
+
+  /** Whether the account held the new address, or null when the move kept failing. */
+  private async moveInvitations(
+    userId: string,
+    previousEmail: string,
+    newEmail: string,
+  ): Promise<boolean | null> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= this.moveRetryDelaysMs.length; attempt++) {
+      if (attempt > 0) {
+        await new Promise((resolve) => setTimeout(resolve, this.moveRetryDelaysMs[attempt - 1]));
+      }
+      try {
+        const moved = await this.userRepository.moveInvitations(userId, previousEmail, newEmail);
+        if (moved.isSuccess()) return moved.value.held;
+        lastError = moved.error;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    this.fail("move-invitations", userId, lastError);
+    return null;
   }
 
   private async step(name: string, userId: string, run: () => Promise<Result<unknown>>) {

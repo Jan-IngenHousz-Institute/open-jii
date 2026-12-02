@@ -528,11 +528,19 @@ describe("UserRepository", () => {
     const NEW_EMAIL = "amara@wur.nl";
     let inviterId: string;
     let organizationId: string;
+    let accountId: string;
 
     beforeEach(async () => {
       inviterId = await testApp.createTestUser({ name: "Ivy Inviter" });
       organizationId = await testApp.createOrganization("Photosynthesis Lab");
+      accountId = await testApp.createTestUser({ email: OLD_EMAIL });
     });
+
+    /** The account has changed to `to`, and its invitations are carried after it. */
+    const move = async (from: string, to: string) => {
+      await testApp.database.update(users).set({ email: to }).where(eq(users.id, accountId));
+      return repository.moveInvitations(accountId, from, to);
+    };
 
     const organizationInvitation = async (id: string) => {
       const [row] = await testApp.database
@@ -587,10 +595,10 @@ describe("UserRepository", () => {
         inviterId,
       });
 
-      const result = await repository.moveInvitations("Amara@KNUST.edu.gh", NEW_EMAIL);
+      const result = await move("Amara@KNUST.edu.gh", NEW_EMAIL);
 
       assertSuccess(result);
-      expect(result.value).toEqual({ moved: 1, retired: 0 });
+      expect(result.value).toEqual({ held: true, moved: 1, retired: 0 });
       expect(await organizationInvitation(pending.id)).toEqual({
         email: NEW_EMAIL,
         invitedEmail: OLD_EMAIL,
@@ -605,15 +613,15 @@ describe("UserRepository", () => {
         inviterId,
       });
 
-      assertSuccess(await repository.moveInvitations(OLD_EMAIL, NEW_EMAIL));
-      assertSuccess(await repository.moveInvitations(NEW_EMAIL, "amara@uu.nl"));
+      assertSuccess(await move(OLD_EMAIL, NEW_EMAIL));
+      assertSuccess(await move(NEW_EMAIL, "amara@uu.nl"));
       expect(await organizationInvitation(pending.id)).toEqual({
         email: "amara@uu.nl",
         invitedEmail: OLD_EMAIL,
         status: "pending",
       });
 
-      assertSuccess(await repository.moveInvitations("amara@uu.nl", OLD_EMAIL));
+      assertSuccess(await move("amara@uu.nl", OLD_EMAIL));
       expect(await organizationInvitation(pending.id)).toEqual({
         email: OLD_EMAIL,
         invitedEmail: OLD_EMAIL,
@@ -648,10 +656,10 @@ describe("UserRepository", () => {
       const acceptedExperiment = await inviteToExperiment(OLD_EMAIL, "accepted");
       const revokedExperiment = await inviteToExperiment(OLD_EMAIL, "revoked");
 
-      const result = await repository.moveInvitations(OLD_EMAIL, NEW_EMAIL);
+      const result = await move(OLD_EMAIL, NEW_EMAIL);
 
       assertSuccess(result);
-      expect(result.value).toEqual({ moved: 0, retired: 0 });
+      expect(result.value).toEqual({ held: true, moved: 0, retired: 0 });
       for (const [id, status] of [
         [lapsed.id, "pending"],
         [accepted.id, "accepted"],
@@ -691,10 +699,10 @@ describe("UserRepository", () => {
         inviterId,
       });
 
-      const result = await repository.moveInvitations(OLD_EMAIL, NEW_EMAIL);
+      const result = await move(OLD_EMAIL, NEW_EMAIL);
 
       assertSuccess(result);
-      expect(result.value).toEqual({ moved: 1, retired: 1 });
+      expect(result.value).toEqual({ held: true, moved: 1, retired: 1 });
       expect(await organizationInvitation(duplicate.id)).toEqual({
         email: OLD_EMAIL,
         invitedEmail: null,
@@ -714,10 +722,10 @@ describe("UserRepository", () => {
     it("moves an experiment invitation to the new address", async () => {
       const pending = await inviteToExperiment(OLD_EMAIL);
 
-      const result = await repository.moveInvitations("Amara@KNUST.edu.gh", NEW_EMAIL);
+      const result = await move("Amara@KNUST.edu.gh", NEW_EMAIL);
 
       assertSuccess(result);
-      expect(result.value).toEqual({ moved: 1, retired: 0 });
+      expect(result.value).toEqual({ held: true, moved: 1, retired: 0 });
       expect(await experimentInvitation(pending.id)).toEqual({
         email: NEW_EMAIL,
         status: "pending",
@@ -733,10 +741,10 @@ describe("UserRepository", () => {
       const duplicate = await inviteToResource(experiment.id, OLD_EMAIL);
       const moves = await inviteToExperiment(OLD_EMAIL);
 
-      const result = await repository.moveInvitations(OLD_EMAIL, NEW_EMAIL);
+      const result = await move(OLD_EMAIL, NEW_EMAIL);
 
       assertSuccess(result);
-      expect(result.value).toEqual({ moved: 1, retired: 1 });
+      expect(result.value).toEqual({ held: true, moved: 1, retired: 1 });
       expect(await experimentInvitation(duplicate.id)).toEqual({
         email: OLD_EMAIL,
         status: "revoked",
@@ -746,6 +754,68 @@ describe("UserRepository", () => {
         email: NEW_EMAIL,
         status: "pending",
       });
+    });
+    it("moves nothing while the account holds another address", async () => {
+      const organizationRow = await testApp.addOrganizationInvitation({
+        organizationId,
+        email: OLD_EMAIL,
+        inviterId,
+      });
+      const experimentRow = await inviteToExperiment(OLD_EMAIL);
+      await testApp.database
+        .update(users)
+        .set({ email: "amara@uu.nl" })
+        .where(eq(users.id, accountId));
+
+      const result = await repository.moveInvitations(accountId, OLD_EMAIL, NEW_EMAIL);
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ held: false, moved: 0, retired: 0 });
+      expect(await organizationInvitation(organizationRow.id)).toEqual({
+        email: OLD_EMAIL,
+        invitedEmail: null,
+        status: "pending",
+      });
+      expect(await experimentInvitation(experimentRow.id)).toEqual({
+        email: OLD_EMAIL,
+        status: "pending",
+      });
+    });
+
+    it("moves nothing for an account that has been deleted", async () => {
+      const organizationRow = await testApp.addOrganizationInvitation({
+        organizationId,
+        email: OLD_EMAIL,
+        inviterId,
+      });
+      await testApp.database.update(users).set({ email: NEW_EMAIL }).where(eq(users.id, accountId));
+      await testApp.database
+        .update(profiles)
+        .set({ deletedAt: new Date() })
+        .where(eq(profiles.userId, accountId));
+
+      const result = await repository.moveInvitations(accountId, OLD_EMAIL, NEW_EMAIL);
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ held: false, moved: 0, retired: 0 });
+      expect((await organizationInvitation(organizationRow.id)).email).toBe(OLD_EMAIL);
+    });
+
+    it("records the address an experiment invitation was sent to, through a second move", async () => {
+      const pending = await inviteToExperiment(OLD_EMAIL);
+      const sentTo = async () => {
+        const [row] = await testApp.database
+          .select({ email: invitations.email, invitedEmail: invitations.invitedEmail })
+          .from(invitations)
+          .where(eq(invitations.id, pending.id));
+        return row;
+      };
+
+      assertSuccess(await move(OLD_EMAIL, NEW_EMAIL));
+      expect(await sentTo()).toEqual({ email: NEW_EMAIL, invitedEmail: OLD_EMAIL });
+
+      assertSuccess(await move(NEW_EMAIL, "amara@uu.nl"));
+      expect(await sentTo()).toEqual({ email: "amara@uu.nl", invitedEmail: OLD_EMAIL });
     });
   });
 

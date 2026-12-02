@@ -438,6 +438,9 @@ export const invitations = pgTable(
     resourceType: invitationResourceTypeEnum("resource_type").notNull(),
     resourceId: uuid("resource_id"),
     email: text("email").notNull(),
+    // The address the invitation was sent to, once the invitee's account has moved it to
+    // their new one. What the resource's managers are shown.
+    invitedEmail: text("invited_email"),
     // The access tier granted on acceptance, as a `resourceGrants` role: 'admin' or
     // the read-and-contribute tier 'viewer'. Written only from `InvitationTier`.
     role: text("role").default("viewer").notNull(),

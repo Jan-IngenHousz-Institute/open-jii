@@ -1,5 +1,5 @@
 {
-  "id": "48fdb365-8358-4538-8fa8-94fa392dadd3",
+  "id": "bfaa6e4c-d37a-4b31-9ede-11b1f73fde7d",
   "prevId": "ade1d879-804a-4e7e-abec-ec7687361239",
   "version": "7",
   "dialect": "postgresql",
@@ -3114,6 +3114,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "invited_email": {
+          "name": "invited_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "role": {
           "name": "role",
