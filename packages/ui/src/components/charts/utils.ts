@@ -1,11 +1,7 @@
 import type { Config, Layout, LayoutAxis } from "plotly.js";
 
-import {
-  PLATFORM_SERIES_FALLBACK,
-  PLATFORM_SERIES_TOKENS,
-  PLOTLY_SERIES_TAIL,
-} from "./colorway.ts";
-import type { PlotlyChartConfig, ReferenceLineSpec, WebGLRenderer } from "./types.ts";
+import { PLATFORM_SERIES_FALLBACK, PLATFORM_SERIES_TOKENS, PLOTLY_SERIES_TAIL } from "./colorway";
+import type { PlotlyChartConfig, ReferenceLineSpec, WebGLRenderer } from "./types";
 
 /**
  * Detects WebGL support in the browser

@@ -2,15 +2,15 @@ import { act, render, waitFor } from "@testing-library/react";
 import type { Layout, PlotlyHTMLElement } from "plotly.js";
 import { describe, expect, it, vi } from "vitest";
 
-import { CartesianChart, type CartesianSeries } from "../../charts/cartesian-chart.tsx";
-import { ChartFigureRegistration } from "../../charts/figure-export-context.ts";
-import type { ChartFigureSource } from "../../charts/figure-export.ts";
+import { CartesianChart, type CartesianSeries } from "../../charts/cartesian-chart";
+import type { ChartFigureSource } from "../../charts/figure-export";
+import { ChartFigureRegistration } from "../../charts/figure-export-context";
 import {
   resolvedNumericAxes,
   withSlopedReferenceLines,
   type SlopedReferenceLine,
-} from "../../charts/sloped-reference-lines.ts";
-import type { PlotlyChartConfig } from "../../charts/types.ts";
+} from "../../charts/sloped-reference-lines";
+import type { PlotlyChartConfig } from "../../charts/types";
 
 const line: SlopedReferenceLine = {
   axis: "sloped",
@@ -214,7 +214,7 @@ describe("sloped reference lines in Plotly", () => {
     expect(resolvedNumericAxes(graph)).toEqual(dataAxes);
     expect(graph.layout.annotations[0]?.text).toBe("Target");
 
-    const { Plotly } = await import("../../charts/plotly-runtime.ts");
+    const { Plotly } = await import("../../charts/plotly-runtime");
     const zoom: Partial<Layout> & { "xaxis.range": [number, number] } = { "xaxis.range": [1, 2] };
     const reset: Partial<Layout> & { "xaxis.autorange": true } = { "xaxis.autorange": true };
     await act(async () => {
@@ -260,7 +260,7 @@ describe("sloped reference lines in Plotly", () => {
     expect(sloped).not.toBeVisible();
     expect(slopedLabel).not.toBeVisible();
 
-    const { Plotly } = await import("../../charts/plotly-runtime.ts");
+    const { Plotly } = await import("../../charts/plotly-runtime");
     await act(async () => {
       await Plotly.relayout(graph, updates);
     });
@@ -377,7 +377,7 @@ describe("sloped reference lines in Plotly", () => {
     });
     const initialShapes = graph.layout.shapes;
     const initialAnnotations = graph.layout.annotations;
-    const { Plotly } = await import("../../charts/plotly-runtime.ts");
+    const { Plotly } = await import("../../charts/plotly-runtime");
     const zoom: Partial<Layout> & {
       "xaxis.range": [number, number];
       "yaxis.range": [number, number];

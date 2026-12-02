@@ -1,7 +1,7 @@
 import type { Annotations, Layout, LayoutAxis, PlotlyHTMLElement, Shape } from "plotly.js";
 
-import type { CartesianAxisTypes, ReferenceLineSpec } from "./types.ts";
-import { referenceLineColor } from "./utils.ts";
+import type { CartesianAxisTypes, ReferenceLineSpec } from "./types";
+import { referenceLineColor } from "./utils";
 
 export type SlopedReferenceLine = Extract<ReferenceLineSpec, { axis: "sloped" }>;
 

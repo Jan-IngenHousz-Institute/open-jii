@@ -24,8 +24,6 @@
     /** Transpile using Bundler (not tsc) */
     "module": "Preserve",
     "moduleResolution": "Bundler",
-    "allowImportingTsExtensions": true,
-    "rewriteRelativeImportExtensions": true,
 
     "declaration": true,
     "declarationMap": true,

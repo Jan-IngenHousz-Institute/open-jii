@@ -1,8 +1,8 @@
 import type { Layout } from "plotly.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import type { PlotlyChartConfig } from "../../charts/types.ts";
-import type { ReferenceLineSpec } from "../../charts/types.ts";
+import type { PlotlyChartConfig } from "../../charts/types";
+import type { ReferenceLineSpec } from "../../charts/types";
 import {
   applyReferenceLines,
   create3DLayout,
@@ -18,7 +18,7 @@ import {
   invalidateThemeTokenCache,
   refineAxisType,
   validateDimensions,
-} from "../../charts/utils.ts";
+} from "../../charts/utils";
 
 /** Tokens this suite stubs, and the sRGB the repo's converter produces for them. */
 const FOREGROUND_TOKEN = "oklch(0.245 0.03 195)";
