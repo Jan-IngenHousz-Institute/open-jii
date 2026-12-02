@@ -4,6 +4,7 @@ import { renderWithForm, screen, userEvent } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { DISTINCT_VALUES_MAX_LIMIT } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { DashboardFiltersProvider } from "../../dashboard-filters-context";
 import type { DashboardFormValues } from "../../dashboard-form-shell";
@@ -151,5 +152,25 @@ describe("FilterWidgetEditor", () => {
     const from = await screen.findByPlaceholderText("dataFilters.rangeFrom");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(from).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("says a default list is longer than a read takes", async () => {
+    mountColumns();
+    const values = Array.from({ length: DISTINCT_VALUES_MAX_LIMIT + 1 }, (_, index) => index);
+    renderEditor(
+      createFilterWidget({
+        config: {
+          showTitle: true,
+          showDescription: true,
+          tableName: "raw_data",
+          column: "value",
+          operator: "in",
+          defaultValue: values,
+        },
+      }),
+    );
+
+    await screen.findByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    expect(screen.getByRole("alert")).toHaveTextContent("widget.filterTooManyValues");
   });
 });

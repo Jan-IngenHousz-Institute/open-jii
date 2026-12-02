@@ -24,6 +24,7 @@ import {
   operatorValueShape,
   operatorsForColumn,
 } from "../filter-operators";
+import { TooManyValuesMessage } from "../too-many-values-message";
 import { FilterValueInput } from "../value-input";
 
 interface FilterRowProps {
@@ -129,6 +130,7 @@ export function FilterRow({
         experimentId={experimentId}
         tableName={tableName}
       />
+      <TooManyValuesMessage filter={filter} />
     </InsetPanel>
   );
 }

@@ -2,13 +2,25 @@ import { createExperimentDataTable } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import { useForm } from "react-hook-form";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  MAX_CHART_FILTERS,
+  MAX_READ_FILTERS,
+  zExperimentDataReadBody,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { lineChartType } from "../charts/basic/line";
 import type { ChartFormValues } from "../charts/chart-config";
 import { WorkspaceCanvas } from "./workspace-canvas";
+
+// Plotly itself is beside the point here; a drawn chart is the marker.
+vi.mock("@/components/charts/cartesian-chart", () => ({
+  CartesianChart: () => <div data-testid="chart" />,
+}));
 
 function defaults(overrides: Partial<ChartFormValues> = {}): ChartFormValues {
   return {
@@ -60,7 +72,7 @@ describe("WorkspaceCanvas", () => {
   });
 
   it("shows the loading state while data is in flight (table + columns set)", () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: { columns: [], rows: [], totalRows: 0, truncated: false },
@@ -87,7 +99,7 @@ describe("WorkspaceCanvas", () => {
   });
 
   it("renders the chart-area container once data resolves", async () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: {
@@ -129,7 +141,7 @@ describe("WorkspaceCanvas", () => {
   });
 
   it("says the preview holds part of the data when its read was stopped short", async () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: {
@@ -166,11 +178,135 @@ describe("WorkspaceCanvas", () => {
   });
 });
 
+describe("WorkspaceCanvas filters past a read's limits", () => {
+  const equalsFilters = (count: number): ExperimentDataFilter[] =>
+    Array.from({ length: count }, (_, index) => ({
+      column: `column_${index}`,
+      operator: "equals",
+      value: index,
+    }));
+  const longList: ExperimentDataFilter = {
+    column: "device_id",
+    operator: "in",
+    value: Array.from({ length: DISTINCT_VALUES_MAX_LIMIT + 1 }, (_, index) => `SN-${index}`),
+  };
+
+  it.each([
+    { saved: "51 filters", filters: equalsFilters(MAX_CHART_FILTERS + 1), sent: MAX_CHART_FILTERS },
+    { saved: "101 filters", filters: equalsFilters(MAX_READ_FILTERS + 1), sent: MAX_CHART_FILTERS },
+    { saved: "a 1,001-value list", filters: [longList, ...equalsFilters(1)], sent: 1 },
+  ])(
+    "previews $saved with the read a viewer sends, names what it leaves out, and keeps the draft",
+    async ({ filters, sent }) => {
+      const spy = server.mount(contract.experiments.queryExperimentData, {
+        body: [
+          createExperimentDataTable({
+            data: { columns: [], rows: [{ time: 1, temp: 21 }], totalRows: 1, truncated: false },
+          }),
+        ],
+      });
+      let watched: ExperimentDataFilter[] | undefined;
+      function FilterHarness() {
+        const form = useForm<ChartFormValues>({
+          defaultValues: defaults({
+            dataConfig: {
+              tableName: "readings",
+              dataSources: [
+                { tableName: "readings", columnName: "time", role: "x" },
+                { tableName: "readings", columnName: "temp", role: "y" },
+              ],
+              filters,
+            },
+          }),
+        });
+        watched = form.watch("dataConfig.filters");
+        return (
+          <WorkspaceCanvas control={form.control} experimentId="exp-1" visualizationId="viz-1" />
+        );
+      }
+
+      render(<FilterHarness />);
+
+      expect(await screen.findByText("widget.filtersSkipped")).toBeInTheDocument();
+      expect(spy.calls.length).toBeGreaterThan(0);
+      for (const call of spy.calls) {
+        const read = zExperimentDataReadBody.safeParse(call.body);
+        expect(read.success).toBe(true);
+        expect(read.data?.filters).toHaveLength(sent);
+      }
+      expect(watched).toEqual(filters);
+    },
+  );
+
+  function renderWithLongList() {
+    render(
+      <Harness
+        formDefaults={defaults({
+          dataConfig: {
+            tableName: "readings",
+            dataSources: [
+              { tableName: "readings", columnName: "time", role: "x" },
+              { tableName: "readings", columnName: "temp", role: "y" },
+            ],
+            filters: [longList],
+          },
+        })}
+      />,
+    );
+  }
+
+  const answerRows = (rows: Record<string, unknown>[]) => [
+    createExperimentDataTable({
+      data: { columns: [], rows, totalRows: rows.length, truncated: false },
+    }),
+  ];
+  const notice = () => screen.getByText("widget.filtersSkipped");
+
+  it("names the filter it leaves out while loading", async () => {
+    const held = server.mount(contract.experiments.queryExperimentData, { delay: "infinite" });
+
+    renderWithLongList();
+
+    await waitFor(() => expect(held.called).toBe(true));
+    expect(screen.getByText("workspace.canvas.loading")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names the filter it leaves out once its read failed", async () => {
+    server.mount(contract.experiments.queryExperimentData, { status: 400 });
+
+    renderWithLongList();
+
+    expect(await screen.findByText("errors.failedToLoadData")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names the filter it leaves out once its read came back empty", async () => {
+    server.mount(contract.experiments.queryExperimentData, { body: answerRows([]) });
+
+    renderWithLongList();
+
+    expect(await screen.findByText("errors.noData")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("names the filter it leaves out once it draws", async () => {
+    server.mount(contract.experiments.queryExperimentData, {
+      body: answerRows([{ time: 1, temp: 21 }]),
+    });
+
+    renderWithLongList();
+
+    expect(await screen.findByTestId("chart")).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+});
+
 describe("ordered calculation preview validation", () => {
   it.each([false, true])(
     "holds an incomplete or grouped row window without issuing a request, grouped=%s",
     (grouped) => {
-      const spy = server.mount(contract.experiments.getExperimentData, {
+      const spy = server.mount(contract.experiments.queryExperimentData, {
         body: [createExperimentDataTable()],
       });
       render(

@@ -1503,7 +1503,9 @@
     "presetThisMonth": "This month",
     "presetLastMonth": "Last month",
     "presetThisYear": "This year",
-    "presetYearToDate": "Year to date"
+    "presetYearToDate": "Year to date",
+    "filterLimit": "A chart or table takes at most {{max}} filters.",
+    "tooManyValues": "A filter takes at most {{max}} values. Remove some to apply it."
   },
   "ui": {
     "actions": {

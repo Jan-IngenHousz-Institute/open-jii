@@ -2,16 +2,20 @@ import "@testing-library/jest-dom";
 import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import type { Config, Data, Layout } from "plotly.js";
 import * as React from "react";
+import type { PlotParams } from "react-plotly.js";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 
+import type { ChartFigureSource } from "../../charts/figure-export";
+import { ChartFigureRegistration } from "../../charts/figure-export-context";
 import { PlotlyChart, WebGLContextManager } from "../../charts/plotly-chart";
 
 // Mock the Plotly runtime with configurable behavior
 let mockPlotComponent: any;
+const { toImage } = vi.hoisted(() => ({ toImage: vi.fn() }));
 
 vi.mock("../../charts/plotly-runtime", () => ({
   Plot: (props: any) => mockPlotComponent(props),
-  Plotly: { Plots: { resize: vi.fn() } },
+  Plotly: { Plots: { resize: vi.fn() }, toImage },
   registerTraceTypes: vi.fn(() => Promise.resolve()),
 }));
 
@@ -139,6 +143,49 @@ describe("PlotlyChart", () => {
   });
 
   describe("Basic Rendering", () => {
+    it("exports the live graph through its registration until Plotly purges it", async () => {
+      const unregister = vi.fn();
+      const register = vi.fn<(source: ChartFigureSource) => () => void>(() => unregister);
+      const graph = Object.assign(document.createElement("div"), {
+        on: vi.fn(),
+        data: [{ type: "scatter", y: [1, 2] }],
+        layout: {},
+        _fullLayout: { width: 400, height: 300 },
+      });
+      toImage.mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg"/>');
+      mockPlotComponent.mockImplementation(({ onInitialized, onPurge }: PlotParams) => {
+        React.useEffect(() => {
+          const figure = { data: [], layout: {}, frames: [] };
+          onInitialized?.(figure, graph);
+          return () => onPurge?.(figure, graph);
+        }, [onInitialized, onPurge]);
+        return null;
+      });
+
+      const { unmount } = render(
+        <ChartFigureRegistration.Provider value={register}>
+          <PlotlyChart data={[{ type: "scatter", y: [1, 2] }]} layout={{}} />
+        </ChartFigureRegistration.Provider>,
+      );
+
+      expect(register).toHaveBeenCalledWith({ render: expect.any(Function) });
+      expect(unregister).not.toHaveBeenCalled();
+      const source = register.mock.lastCall?.[0];
+      await expect(source?.render({ format: "svg" })).resolves.toMatchObject({
+        type: "image/svg+xml",
+      });
+      expect(toImage).toHaveBeenCalledWith(
+        {
+          data: graph.data,
+          layout: { width: 400, height: 300 },
+          config: { plotGlPixelRatio: 4 },
+        },
+        expect.objectContaining({ format: "svg" }),
+      );
+      unmount();
+      expect(unregister).toHaveBeenCalledOnce();
+    });
+
     it("renders with basic data and layout", () => {
       const testData: Data[] = [
         {

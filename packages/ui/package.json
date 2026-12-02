@@ -8,6 +8,8 @@
     "./components/charts/*": "./src/components/charts/*.tsx",
     "./components/charts/types": "./src/components/charts/types.ts",
     "./components/charts/utils": "./src/components/charts/utils.ts",
+    "./components/charts/figure-export": "./src/components/charts/figure-export.ts",
+    "./components/charts/figure-export-context": "./src/components/charts/figure-export-context.ts",
     "./components/charts/plotly-trace-types": "./src/components/charts/plotly-trace-types.ts",
     "./components/charts/use-chart-theme-refresh": "./src/components/charts/use-chart-theme-refresh.ts",
     "./components/charts/use-is-compact": "./src/components/charts/use-is-compact.ts",

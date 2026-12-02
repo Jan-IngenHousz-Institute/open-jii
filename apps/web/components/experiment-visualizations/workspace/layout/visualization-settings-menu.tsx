@@ -3,14 +3,15 @@
 import { useExperimentVisualizationDelete } from "@/hooks/experiment/useExperimentVisualizationDelete/useExperimentVisualizationDelete";
 import { useLocale } from "@/hooks/useLocale";
 import { parseApiError } from "@/util/apiError";
-import { ChevronDown, Eraser, Trash2 } from "lucide-react";
+import { ChevronDown, Download, Eraser, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
+import type { ChartFigureSource } from "@repo/ui/components/charts/figure-export";
 import {
   Dialog,
   DialogContent,
@@ -30,15 +31,22 @@ import { toast } from "@repo/ui/hooks/use-toast";
 
 import type { ChartFormValues } from "../../charts/chart-config";
 import { getChartTypeDef } from "../../charts/chart-registry";
+import { ExportFigureDialog } from "./export-figure-dialog";
 
 export interface VisualizationSettingsMenuProps {
   experimentId: string;
   visualization: ExperimentVisualization;
+  isCreator: boolean;
+  figureSource: ChartFigureSource | null;
+  chartName: string;
 }
 
 export function VisualizationSettingsMenu({
   experimentId,
   visualization,
+  isCreator,
+  figureSource,
+  chartName,
 }: VisualizationSettingsMenuProps) {
   const { t } = useTranslation("experimentVisualizations");
   const { t: tCommon } = useTranslation("common");
@@ -47,6 +55,8 @@ export function VisualizationSettingsMenu({
   const form = useFormContext<ChartFormValues>();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isClearOpen, setIsClearOpen] = useState(false);
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const actionsTrigger = useRef<HTMLButtonElement>(null);
 
   const { mutate: deleteVisualization, isPending: isDeleting } = useExperimentVisualizationDelete({
     experimentId,
@@ -84,25 +94,54 @@ export function VisualizationSettingsMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" aria-label={t("ui.actions.title")}>
+          <Button
+            ref={actionsTrigger}
+            variant="outline"
+            size="sm"
+            aria-label={t("ui.actions.title")}
+          >
             {t("ui.actions.title")}
             <ChevronDown className="ml-2 h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuItem onClick={() => setIsClearOpen(true)}>
-            <Eraser className="mr-2 h-4 w-4" />
-            {t("workspace.detailsSidebar.clearVisualization")}
+        <DropdownMenuContent
+          align="end"
+          className="w-56"
+          onCloseAutoFocus={(event) => {
+            if (isExportOpen) event.preventDefault();
+          }}
+        >
+          <DropdownMenuItem disabled={!figureSource} onSelect={() => setIsExportOpen(true)}>
+            <Download className="mr-2 h-4 w-4" />
+            {t("workspace.exportFigure.title")}
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={() => setIsDeleteOpen(true)}>
-            <Trash2 className="mr-2 h-4 w-4" />
-            {t("workspace.detailsSidebar.deleteVisualization")}
-          </DropdownMenuItem>
+          {isCreator && (
+            <>
+              <DropdownMenuItem onClick={() => setIsClearOpen(true)}>
+                <Eraser className="mr-2 h-4 w-4" />
+                {t("workspace.detailsSidebar.clearVisualization")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => setIsDeleteOpen(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                {t("workspace.detailsSidebar.deleteVisualization")}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog open={isClearOpen} onOpenChange={setIsClearOpen}>
+      {isExportOpen && (
+        <ExportFigureDialog
+          source={figureSource}
+          name={chartName}
+          chartPath={`/${locale}/platform/experiments/${experimentId}/analysis/visualizations/${visualization.id}`}
+          onClose={() => setIsExportOpen(false)}
+          restoreFocus={() => actionsTrigger.current?.focus()}
+        />
+      )}
+
+      <Dialog open={isCreator && isClearOpen} onOpenChange={setIsClearOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("workspace.detailsSidebar.clearVisualization")}</DialogTitle>
@@ -117,7 +156,7 @@ export function VisualizationSettingsMenu({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+      <Dialog open={isCreator && isDeleteOpen} onOpenChange={setIsDeleteOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-destructive">

@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
+import { ErrorCodes } from "../../../../common/utils/error-codes";
 import {
   AppError,
   assertFailure,
@@ -8,7 +9,9 @@ import {
   failure,
   success,
 } from "../../../../common/utils/fp-utils";
+import { ExperimentRepository } from "../../../../experiments/core/repositories/experiment.repository";
 import { TestHarness } from "../../../../test/test-harness";
+import type { DeviceReads } from "../../../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
 import { GetIotDeviceActivityUseCase } from "./get-iot-device-activity";
@@ -30,6 +33,7 @@ describe("GetIotDeviceActivityUseCase", () => {
     useCase = testApp.module.get(GetIotDeviceActivityUseCase);
     databricksAdapter = testApp.module.get(DatabricksAdapter);
     servingStore = testApp.module.get(IOT_SERVING_STORE_PORT);
+    vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
     vi.spyOn(databricksAdapter, "getDeviceExperimentIds").mockResolvedValue(success([]));
     vi.spyOn(servingStore, "getDeviceExperimentIds").mockResolvedValue(success([]));
   });
@@ -128,29 +132,82 @@ describe("GetIotDeviceActivityUseCase", () => {
     expect(result.error.statusCode).toBe(404);
   });
 
-  it.each([
-    { name: "a last arrival", answer: success({ lastDataAt: "2026-08-13T09:00:00.000Z" }) },
-    { name: "a failed read", answer: failure(AppError.internal("down")) },
-  ])(
-    "reads $name from the store, not the warehouse, when the source is the store",
-    async ({ answer }) => {
+  it("reads the last arrival from the store, not the warehouse, when the source is the store", async () => {
+    const device = await testApp.createIotDevice({ createdBy: userId });
+    const warehouse = vi.spyOn(databricksAdapter, "getDeviceLastActivity");
+    const store = vi
+      .spyOn(servingStore, "getDeviceLastActivity")
+      .mockResolvedValue(success({ lastDataAt: "2026-08-13T09:00:00.000Z" }));
+
+    const result = await useCase.execute(device.id, userId, "store");
+
+    assertSuccess(result);
+    expect(result.value).toEqual({
+      lastDataAt: "2026-08-13T09:00:00.000Z",
+      pipelineUnavailable: false,
+    });
+    expect(store).toHaveBeenCalledExactlyOnceWith(device.thingName, []);
+    expect(warehouse).not.toHaveBeenCalled();
+  });
+
+  const storeReads: { name: string; read: keyof DeviceReads }[] = [
+    { name: "the last arrival", read: "getDeviceLastActivity" },
+    { name: "the device's experiments", read: "getDeviceExperimentIds" },
+  ];
+
+  it.each(storeReads)(
+    "answers from the warehouse when the store fails to read $name",
+    async ({ read }) => {
       const device = await testApp.createIotDevice({ createdBy: userId });
+      vi.spyOn(servingStore, "getDeviceLastActivity").mockResolvedValue(
+        success({ lastDataAt: "2026-08-12T09:00:00.000Z" }),
+      );
+      vi.spyOn(servingStore, read).mockResolvedValue(
+        failure(AppError.timeout("store timed out", "STORE_TIMEOUT")),
+      );
       const warehouse = vi
         .spyOn(databricksAdapter, "getDeviceLastActivity")
-        .mockResolvedValue(answer);
-      const store = vi.spyOn(servingStore, "getDeviceLastActivity").mockResolvedValue(answer);
+        .mockResolvedValue(success({ lastDataAt: "2026-08-13T09:00:00.000Z" }));
 
-      const fromWarehouse = await useCase.execute(device.id, userId, "warehouse");
-      const fromStore = await useCase.execute(device.id, userId, "store");
+      const result = await useCase.execute(device.id, userId, "store");
 
-      assertSuccess(fromWarehouse);
-      assertSuccess(fromStore);
-      expect(fromStore.value).toEqual(fromWarehouse.value);
-      expect(warehouse).toHaveBeenCalledOnce();
-      expect(store).toHaveBeenCalledOnce();
-      expect(store).toHaveBeenCalledWith(device.thingName, []);
+      assertSuccess(result);
+      expect(result.value).toEqual({
+        lastDataAt: "2026-08-13T09:00:00.000Z",
+        pipelineUnavailable: false,
+      });
+      expect(warehouse).toHaveBeenCalledExactlyOnceWith(device.thingName, []);
     },
   );
+
+  it("leaves the warehouse unread when the failure on the store's path is Postgres's", async () => {
+    const device = await testApp.createIotDevice({ createdBy: userId });
+    vi.spyOn(testApp.module.get(ExperimentRepository), "findReadableIds").mockResolvedValue(
+      failure(AppError.internal("Database operation failed", "REPOSITORY_ERROR")),
+    );
+    const warehouse = vi.spyOn(databricksAdapter, "getDeviceExperimentIds");
+
+    const result = await useCase.execute(device.id, userId, "store");
+
+    assertSuccess(result);
+    expect(result.value).toEqual({ lastDataAt: null, pipelineUnavailable: true });
+    expect(warehouse).not.toHaveBeenCalled();
+  });
+
+  it("marks the lookup unavailable when the store and the warehouse both fail", async () => {
+    const device = await testApp.createIotDevice({ createdBy: userId });
+    vi.spyOn(servingStore, "getDeviceLastActivity").mockResolvedValue(
+      failure(AppError.internal("store down", ErrorCodes.SERVING_STORE_QUERY_FAILED)),
+    );
+    vi.spyOn(databricksAdapter, "getDeviceLastActivity").mockResolvedValue(
+      failure(AppError.internal("warehouse down")),
+    );
+
+    const result = await useCase.execute(device.id, userId, "store");
+
+    assertSuccess(result);
+    expect(result.value).toEqual({ lastDataAt: null, pipelineUnavailable: true });
+  });
 
   it("reads nothing from the store for a device that does not exist", async () => {
     const store = vi.spyOn(servingStore, "getDeviceLastActivity");

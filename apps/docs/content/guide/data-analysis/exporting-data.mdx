@@ -10,16 +10,31 @@ of every table. Choose the table that contains the measurements you need.
 
 ## Download a chart image
 
-On a chart with PNG export enabled, use the toolbar's **Download plot as a PNG**
-button. The downloaded image includes the openJII logo at the bottom right in a
-white footer below the chart. The footer adds height to the image so it does not
-cover data, labels, or legends. The chart itself keeps its configured export
-resolution and colors. Retrying a chart with fallback rendering keeps the
-configured PNG export and logo footer.
+1. In the experiment's **Analysis** tab, open a saved chart and wait for it to draw.
+2. Open **Actions** and choose **Export figure**. On a chart in an archived experiment, choose **Export figure** next to the chart title.
+3. Choose **PNG** or **SVG**. For PNG, choose **150 dpi**, **300 dpi** or **600 dpi**.
+4. To print the chart name and its platform URL below the plot, select **Include the chart name and link**.
+5. Select **Download**.
 
-This saves an image of the chart. To work with the underlying measurements in
-R or Python, create a dataset export as described below. SVG, JPEG, and WebP
-exports keep their existing behavior.
+The figure uses the axis titles and colors from the chart on screen. If you can
+scroll the legend, the figure grows to show every entry at the same plot size.
+PNG counts every 96 screen pixels as one inch and uses the selected resolution
+to determine the exported pixel count. For example, a chart that is 960 pixels
+wide on screen exports at 3,000 pixels wide at 300 dpi. The openJII logo and
+any caption sit below the chart and add height to the image. If your browser
+can't create a PNG at the selected resolution, try a lower resolution or
+choose SVG. WebGL-drawn points are capped at 4× screen
+resolution, about 384 dpi. SVG has no resolution setting and embeds those
+points as a bitmap at up to that resolution.
+
+If the chart only shows part of a data read, the exported figure includes the
+number of rows shown and the total, even with the optional caption turned off.
+The caption includes the saved chart's URL. In narrow figures, it wraps the URL
+between path segments. Readers with access can follow that link after the
+experiment is archived.
+
+The chart toolbar also offers a quick PNG download where enabled. To work
+with the underlying measurements in R or Python, create a dataset export.
 
 ## Create an export
 

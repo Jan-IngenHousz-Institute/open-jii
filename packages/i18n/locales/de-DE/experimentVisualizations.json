@@ -95,6 +95,7 @@
     "showLegend": "Legende anzeigen",
     "truncated": "{{shown}} von {{total}} Zeilen werden angezeigt. Fügen Sie einen Filter hinzu, um alle passenden Zeilen zu sehen.",
     "reduced": "In Bildschirmauflösung aus {{total}} Zeilen gezeichnet.",
+    "partialResolution": "In Bildschirmauflösung aus einem Teil der passenden Zeilen gezeichnet. Fügen Sie einen Filter hinzu, um alle zu sehen.",
     "showingAllPoints": "Jeder Punkt wird angezeigt.",
     "showAllPoints": "Jeden Punkt anzeigen",
     "drawAtResolution": "In Bildschirmauflösung zeichnen",
@@ -243,6 +244,21 @@
       "saving": "Saving...",
       "allChangesSaved": "All changes saved",
       "saveFailed": "Couldn't save your changes"
+    },
+    "exportFigure": {
+      "title": "Abbildung exportieren",
+      "format": "Dateiformat",
+      "resolution": "Auflösung",
+      "dpi": "{{dpi}} dpi",
+      "caption": "Diagrammname und Link hinzufügen",
+      "webglNotice": "SVG bettet mit WebGL gezeichnete Punkte als Rasterbild mit bis zu vierfacher Bildschirmauflösung ein, etwa 384 dpi.",
+      "webglPngNotice": "Mit WebGL gezeichnete Punkte haben höchstens die vierfache Bildschirmauflösung, etwa 384 dpi.",
+      "useLowerDpi": "Diese Abbildung ist bei der gewählten Auflösung zu groß für PNG. Wähle {{dpi}} dpi oder SVG.",
+      "useSvg": "Diese Abbildung ist bei allen verfügbaren Auflösungen zu groß für PNG. Wähle SVG.",
+      "pngAllocationError": "Dein Browser konnte kein PNG in dieser Größe erstellen. Versuche eine niedrigere Auflösung oder wähle SVG.",
+      "download": "Herunterladen",
+      "downloading": "Download wird vorbereitet…",
+      "error": "Die Abbildung konnte nicht exportiert werden. Versuche erneut, sie herunterzuladen."
     },
     "detailsSidebar": {
       "title": "Details",
@@ -928,7 +944,8 @@
       "invalidChart": "Prüfe vor dem Speichern die Diagrammeinstellungen.",
       "invalidFilters": "Prüfe vor dem Speichern die Filterwerte.",
       "nameRequired": "Gib einen Namen für die Visualisierung ein.",
-      "seriesRequired": "Füge eine Datenreihe hinzu."
+      "seriesRequired": "Füge eine Datenreihe hinzu.",
+      "filtersPastReadLimits": "Ein Diagramm nimmt höchstens {{maxFilters}} Filter mit jeweils höchstens {{maxValues}} Werten."
     }
   }
 }
