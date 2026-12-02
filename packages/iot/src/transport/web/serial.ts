@@ -2,9 +2,9 @@
  * Web Serial Adapter
  * Uses the Web Serial API (Chrome, Edge, Opera - desktop only)
  */
-import type { Logger } from "../../utils/logger/logger";
-import { defaultLogger } from "../../utils/logger/logger";
-import type { ITransportAdapter } from "../interface";
+import type { Logger } from "../../utils/logger/logger.ts";
+import { defaultLogger } from "../../utils/logger/logger.ts";
+import type { ITransportAdapter } from "../interface.ts";
 
 // Web Serial API type declarations
 declare global {

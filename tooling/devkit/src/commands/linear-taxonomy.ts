@@ -1,8 +1,8 @@
-import { repositoryRoot, requireLinearApiKey } from "../lib/config.js";
-import { createFileAudit, createLinearClient } from "../lib/linear.js";
-import type { LinearClient } from "../lib/linear.js";
-import { labelPhases, taxonomy } from "../linear/taxonomy.js";
-import type { LabelPhase, TaxonomySpec } from "../linear/taxonomy.js";
+import { repositoryRoot, requireLinearApiKey } from "../lib/config.ts";
+import { createFileAudit, createLinearClient } from "../lib/linear.ts";
+import type { LinearClient } from "../lib/linear.ts";
+import { labelPhases, taxonomy } from "../linear/taxonomy.ts";
+import type { LabelPhase, TaxonomySpec } from "../linear/taxonomy.ts";
 
 export interface LiveLabel {
   id: string;

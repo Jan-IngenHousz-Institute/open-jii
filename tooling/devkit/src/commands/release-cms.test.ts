@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { releaseCms } from "./release-cms.js";
-import type { Note } from "./release-cms.js";
+import { releaseCms } from "./release-cms.ts";
+import type { Note } from "./release-cms.ts";
 
 const config = { space: "space", environment: "staging", token: "secret-token" };
 const note: Note = {

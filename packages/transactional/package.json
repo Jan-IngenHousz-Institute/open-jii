@@ -2,6 +2,7 @@
   "name": "@repo/transactional",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "exports": {
     "./components/email-layout": {
       "types": "./dist/components/email-layout.d.ts",

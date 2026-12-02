@@ -1,5 +1,5 @@
-import { expect, test } from "../fixtures.js";
-import { dismissCookieBanner, expectSearchSurvivesReopen, locale } from "../helpers.js";
+import { expect, test } from "../fixtures.ts";
+import { dismissCookieBanner, expectSearchSurvivesReopen, locale } from "../helpers.ts";
 
 const workbookListUrl = /\/api\/v1\/workbooks(?:\?|$)/;
 

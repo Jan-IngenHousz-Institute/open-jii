@@ -5,7 +5,7 @@
  * The text console is the only host-facing contract; the binary UART protocol
  * (cmd 33 GET_INFO, arrun traces) is Ambyte-gateway-facing and out of scope.
  */
-import { parseBaselineReply } from "./response-parsers";
+import { parseBaselineReply } from "./response-parsers.ts";
 
 // prettier-ignore
 export const AMBIT_COMMANDS = {

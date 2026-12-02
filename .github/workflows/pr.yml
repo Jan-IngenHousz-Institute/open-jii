@@ -463,6 +463,11 @@ jobs:
         with:
           affected_apps: ${{ toJSON(matrix.filters) }}
 
+      - name: Load Backend App Module
+        if: matrix.task == 'build' && contains(matrix.filters, 'backend')
+        shell: bash
+        run: node --input-type=module -e "await import('./apps/backend/dist/app.module.js')"
+
       - name: Type Check Packages
         if: matrix.task == 'types'
         shell: bash

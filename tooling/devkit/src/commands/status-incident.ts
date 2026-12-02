@@ -13,23 +13,23 @@ import type { Incident } from "@repo/monitoring/status-document";
 import type { AnnouncedIncident } from "@repo/monitoring/status-events";
 import type { StatusFeedState } from "@repo/monitoring/status-feed";
 
-import { pathFromRoot, repositoryRoot } from "../lib/config.js";
-import { publicationState } from "../lib/content-model.js";
+import { pathFromRoot, repositoryRoot } from "../lib/config.ts";
+import { publicationState } from "../lib/content-model.ts";
 import {
   ContentfulManagement,
   createContentfulAudit,
   loadContentfulConfig,
-} from "../lib/contentful-management.js";
+} from "../lib/contentful-management.ts";
 import type {
   ContentfulAudit,
   ContentfulConfig,
   Entry,
   Preflight as ClientPreflight,
-} from "../lib/contentful-management.js";
-import { announcedFrom, publisherView, renderPreview } from "../lib/status-incident-preview.js";
-import type { PublishedIncident, PublisherView, Target } from "../lib/status-incident-preview.js";
-import { Review } from "../lib/status-incident-review.js";
-import type { ReviewSummary } from "../lib/status-incident-review.js";
+} from "../lib/contentful-management.ts";
+import { announcedFrom, publisherView, renderPreview } from "../lib/status-incident-preview.ts";
+import type { PublishedIncident, PublisherView, Target } from "../lib/status-incident-preview.ts";
+import { Review } from "../lib/status-incident-review.ts";
+import type { ReviewSummary } from "../lib/status-incident-review.ts";
 import {
   NEW_UPDATE_ID,
   checkIncident,
@@ -39,9 +39,9 @@ import {
   requireValid,
   resolveFileSchema,
   updateFileSchema,
-} from "../lib/status-incident-rules.js";
-import type { RawIncident, RawUpdate, UpdateInput } from "../lib/status-incident-rules.js";
-import { readPublisherFeed } from "../lib/status-publisher-feed.js";
+} from "../lib/status-incident-rules.ts";
+import type { RawIncident, RawUpdate, UpdateInput } from "../lib/status-incident-rules.ts";
+import { readPublisherFeed } from "../lib/status-publisher-feed.ts";
 
 export interface Deps {
   request: typeof fetch;

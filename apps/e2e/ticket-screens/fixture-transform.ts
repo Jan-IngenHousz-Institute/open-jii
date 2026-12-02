@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
-import type { Fixture } from "./fixture.js";
-import { HideTestPrefixes } from "./hide-test-prefixes.js";
+import type { Fixture } from "./fixture.ts";
+import { HideTestPrefixes } from "./hide-test-prefixes.ts";
 
 /** Fetches the real response and rewrites it, to shape local data into the state a shot needs. */
 export class FixtureTransform implements Fixture {

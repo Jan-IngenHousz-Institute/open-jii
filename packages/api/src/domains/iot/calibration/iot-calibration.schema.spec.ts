@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_PROCEDURE_STEPS } from "./iot-calibration-procedure.schema";
+import { MAX_PROCEDURE_STEPS } from "./iot-calibration-procedure.schema.ts";
 import {
   MAX_PAYLOAD_SERIES,
   MAX_SERIES_CELL_TEXT,
@@ -12,7 +12,7 @@ import {
   zReportedFirmwareVersion,
   zReportDeviceCalibrationWriteBody,
   serialsMatch,
-} from "./iot-calibration.schema";
+} from "./iot-calibration.schema.ts";
 
 describe("zCalibrationRunPayload", () => {
   it("accepts the Ambit bench payload shape", () => {

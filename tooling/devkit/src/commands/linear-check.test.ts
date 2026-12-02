@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDraft } from "../lib/ticket-draft.js";
-import { checkDraft, formatReports, parseArgs } from "./linear-check.js";
+import { parseDraft } from "../lib/ticket-draft.ts";
+import { checkDraft, formatReports, parseArgs } from "./linear-check.ts";
 
 const good = `# Researcher can sort any resource list
 

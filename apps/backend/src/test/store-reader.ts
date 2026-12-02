@@ -2,7 +2,10 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 import { z } from "zod";
 
-const READER_FILE = resolve(__dirname, "../../../../packages/database/test-store/reader.json");
+const READER_FILE = resolve(
+  import.meta.dirname,
+  "../../../../packages/database/test-store/reader.json",
+);
 
 const reader = z
   .object({

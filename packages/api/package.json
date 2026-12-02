@@ -25,14 +25,15 @@
     }
   },
   "private": true,
+  "type": "module",
   "scripts": {
-    "build": "tsc --build --verbose && node scripts/write-contract-routes.cjs",
+    "build": "tsc --build --verbose && node scripts/write-contract-routes.js",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
-    "dev": "node scripts/dev.cjs",
+    "dev": "node scripts/dev.js",
     "format": "prettier --check . --ignore-path ../../.gitignore",
     "lint": "eslint",
     "check-types": "tsc --noEmit",
-    "generate:openapi": "ts-node src/openapi.ts",
+    "generate:openapi": "tsx src/openapi.ts",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:watch": "vitest --watch",
@@ -52,7 +53,7 @@
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:testing",
     "eslint": "catalog:",
-    "ts-node": "^10.9.2",
+    "tsx": "^4.21.0",
     "typescript": "catalog:",
     "vitest": "catalog:testing"
   }
