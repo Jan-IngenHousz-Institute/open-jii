@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { contract } from "./contract";
+import { contract } from "./contract.ts";
 
 // Walk every procedure in the aggregate oRPC contract and assert the HTTP
 // surface is well-formed: no missing routes, bad method/status, or (method, path)

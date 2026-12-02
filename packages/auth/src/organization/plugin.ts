@@ -9,7 +9,7 @@ import { organization as organizationPlugin } from "better-auth/plugins";
 
 import { ORGANIZATION_MEMBERSHIP_LIMIT } from "@repo/database";
 
-import { ac, roles } from "../access";
+import { ac, roles } from "../access.ts";
 import {
   assertCanListInvitations,
   assertCanReadOrganization,
@@ -20,23 +20,23 @@ import {
   canListInvitations,
   findOrganizationSlug,
   resolveCreateVisibility,
-} from "./guards";
-import { sendInvitationEmailUnlessAccountExists } from "./invitation-email";
+} from "./guards.ts";
+import { sendInvitationEmailUnlessAccountExists } from "./invitation-email.ts";
 import {
   assertOrganizationIsDeletable,
   assertOrganizationOwnsNoResources,
   rethrowAsOrganizationInUse,
   tearDownOrganizationGrants,
   tearDownTeamGrants,
-} from "./lifecycle";
-import { withoutOtherUsersEmails } from "./member-emails";
-import { MANAGER_INVITATION_PATHS, answerWithSentToAddresses } from "./sent-to-address";
+} from "./lifecycle.ts";
+import { withoutOtherUsersEmails } from "./member-emails.ts";
+import { MANAGER_INVITATION_PATHS, answerWithSentToAddresses } from "./sent-to-address.ts";
 
 // Re-exported so the raced-delete refusal is reachable on its own.
-export { rethrowAsOrganizationInUse } from "./lifecycle";
+export { rethrowAsOrganizationInUse } from "./lifecycle.ts";
 // Re-exported so the backend can check its own invitee lookup against the predicate
 // this plugin splits the invitation email on; the two must always answer alike.
-export { hasAccountForEmail } from "./guards";
+export { hasAccountForEmail } from "./guards.ts";
 
 /** The read paths this plugin re-authorizes. Matched by exact equality. */
 const LIST_INVITATIONS_PATH = "/organization/list-invitations";

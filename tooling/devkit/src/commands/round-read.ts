@@ -1,19 +1,19 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { pathFromRoot, repositoryRoot } from "../lib/config.js";
+import { pathFromRoot, repositoryRoot } from "../lib/config.ts";
 import {
   parseGrafanaEnvironment,
   requireGrafanaClient,
   rulesOf,
   rulesPath,
-} from "../lib/grafana.js";
+} from "../lib/grafana.ts";
 import type {
   GrafanaClient,
   GrafanaEnvironment,
   GrafanaQueryRequest,
   GrafanaRule,
-} from "../lib/grafana.js";
+} from "../lib/grafana.ts";
 
 const hour = 3_600_000;
 const day = 24 * hour;

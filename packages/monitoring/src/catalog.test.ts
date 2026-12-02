@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseCatalog, parsePasses } from "./catalog.js";
+import { parseCatalog, parsePasses } from "./catalog.ts";
 
 describe("parseCatalog", () => {
   it("returns the metrics list", () => {

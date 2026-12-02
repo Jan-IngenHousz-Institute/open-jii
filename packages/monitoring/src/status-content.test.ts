@@ -13,9 +13,9 @@ import {
   statusContentResponseSchema,
   statusContentVariables,
   toStatusContent,
-} from "./status-content.js";
-import type { StatusContentResponse } from "./status-content.js";
-import { STATUS_COMPONENT_IDS, incidentSchema, incidentStageSchema } from "./status-document.js";
+} from "./status-content.ts";
+import type { StatusContentResponse } from "./status-content.ts";
+import { STATUS_COMPONENT_IDS, incidentSchema, incidentStageSchema } from "./status-document.ts";
 
 type RawIncident = NonNullable<StatusContentResponse["open"]["items"][number]>;
 type RawUpdate = NonNullable<NonNullable<RawIncident["updatesCollection"]>["items"][number]>;
@@ -682,7 +682,7 @@ describe("toStatusContent dropped entries", () => {
 });
 
 describe("the content models and the publisher", () => {
-  const repoRoot = resolve(__dirname, "../../..");
+  const repoRoot = resolve(import.meta.dirname, "../../..");
   const validationsSchema = z.optional(
     z.array(
       z.object({

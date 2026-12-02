@@ -1,10 +1,10 @@
 // Watches the package with tsc and rewrites the routes-only contract after each clean compile.
 // tsc runs as this process's child, so stopping dev stops both.
-const { spawn, spawnSync } = require("node:child_process");
-const path = require("node:path");
-const readline = require("node:readline");
+import { spawn, spawnSync } from "node:child_process";
+import path from "node:path";
+import readline from "node:readline";
 
-const writeRoutes = path.join(__dirname, "write-contract-routes.cjs");
+const writeRoutes = path.join(import.meta.dirname, "write-contract-routes.js");
 
 const tsc = spawn("tsc", ["--watch", "--preserveWatchOutput"], {
   stdio: ["ignore", "pipe", "inherit"],

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { LinearClient } from "../lib/linear.js";
-import { parseMilestones } from "../lib/milestones.js";
-import { parseArgs, writeMilestones } from "./linear-milestones.js";
-import type { MilestonesDependencies } from "./linear-milestones.js";
+import type { LinearClient } from "../lib/linear.ts";
+import { parseMilestones } from "../lib/milestones.ts";
+import { parseArgs, writeMilestones } from "./linear-milestones.ts";
+import type { MilestonesDependencies } from "./linear-milestones.ts";
 
 const file = parseMilestones(`# 1. First
 Nothing else works without it.

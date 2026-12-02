@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 
-import { pathFromRoot, repositoryRoot, requireLinearApiKey } from "../lib/config.js";
-import { createFileAudit, createLinearClient } from "../lib/linear.js";
-import type { LinearClient } from "../lib/linear.js";
-import { checkMermaid, extractMermaidBlocks } from "../lib/mermaid.js";
-import { findProject, listProjectDocuments, sameName } from "../lib/projects.js";
-import { proseFindings } from "../lib/ticket-standard.js";
-import type { Finding } from "../lib/ticket-standard.js";
+import { pathFromRoot, repositoryRoot, requireLinearApiKey } from "../lib/config.ts";
+import { createFileAudit, createLinearClient } from "../lib/linear.ts";
+import type { LinearClient } from "../lib/linear.ts";
+import { checkMermaid, extractMermaidBlocks } from "../lib/mermaid.ts";
+import { findProject, listProjectDocuments, sameName } from "../lib/projects.ts";
+import { proseFindings } from "../lib/ticket-standard.ts";
+import type { Finding } from "../lib/ticket-standard.ts";
 
 export interface DocumentArgs {
   file: string;

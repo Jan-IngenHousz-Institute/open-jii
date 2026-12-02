@@ -1,4 +1,4 @@
-import type { SensorFamily } from "../protocol/protocol.schema";
+import type { SensorFamily } from "../protocol/protocol.schema.ts";
 
 /**
  * Domain-pure product/role presentation contract for the platform's device

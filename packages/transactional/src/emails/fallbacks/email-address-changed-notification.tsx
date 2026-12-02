@@ -1,6 +1,6 @@
 import { Link, Section, Text } from "@react-email/components";
 
-import { EmailLayout } from "../../components/email-layout";
+import { EmailLayout } from "../../components/email-layout.tsx";
 
 export interface EmailAddressChangedNotificationProps {
   senderName?: string;

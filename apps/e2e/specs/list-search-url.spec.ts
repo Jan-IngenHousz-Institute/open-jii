@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "../fixtures.js";
-import { dismissCookieBanner, locale } from "../helpers.js";
+import { expect, test } from "../fixtures.ts";
+import { dismissCookieBanner, locale } from "../helpers.ts";
 
 test.setTimeout(60_000);
 

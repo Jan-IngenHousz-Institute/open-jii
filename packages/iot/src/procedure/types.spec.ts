@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { requiredRoles, requiredSeriesNames } from "./types";
-import type { CaptureProcedure } from "./types";
+import { requiredRoles, requiredSeriesNames } from "./types.ts";
+import type { CaptureProcedure } from "./types.ts";
 
 /**
  * These fixtures are the same procedures the contract's own schema spec parses.

@@ -1,4 +1,4 @@
-import type { StatusComponentId } from "./status-document.js";
+import type { StatusComponentId } from "./status-document.ts";
 
 export type StatusRegion = "eu-central-1" | "us-east-1";
 

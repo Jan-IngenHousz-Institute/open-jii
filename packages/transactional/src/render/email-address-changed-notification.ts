@@ -1,8 +1,8 @@
 import { render } from "@react-email/components";
 
-import { Email } from "../emails/email";
-import { EmailAddressChangedNotification } from "../emails/fallbacks/email-address-changed-notification";
-import { getCmsEmail } from "../lib/contentful";
+import { Email } from "../emails/email.tsx";
+import { EmailAddressChangedNotification } from "../emails/fallbacks/email-address-changed-notification.tsx";
+import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderEmailAddressChangedNotificationParams {
   host: string;

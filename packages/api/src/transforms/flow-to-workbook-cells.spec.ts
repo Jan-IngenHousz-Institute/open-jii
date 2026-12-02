@@ -4,8 +4,8 @@ import type { z } from "zod";
 import type {
   zExperimentFlowEdge,
   zExperimentFlowNode,
-} from "../domains/experiment/experiment.schema";
-import { orderFlowNodes, flowNodesToWorkbookCells } from "./flow-to-workbook-cells";
+} from "../domains/experiment/experiment.schema.ts";
+import { orderFlowNodes, flowNodesToWorkbookCells } from "./flow-to-workbook-cells.ts";
 
 type FlowNode = z.infer<typeof zExperimentFlowNode>;
 type FlowEdge = z.infer<typeof zExperimentFlowEdge>;

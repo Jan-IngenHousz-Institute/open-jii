@@ -11,12 +11,12 @@
 // Each "# " heading is a milestone, in order of work. A "was:" line renames the milestone that
 // carries the old name instead of creating a second one. The rest is the one-sentence reason it
 // comes before the next.
-import { plannedPositions } from "./ordering.js";
-import type { ProjectMilestone } from "./projects.js";
-import { sameName } from "./projects.js";
-import { splitFrontMatter, unquoted } from "./ticket-draft.js";
-import { endsAsSentence, proseFindings } from "./ticket-standard.js";
-import type { Finding } from "./ticket-standard.js";
+import { plannedPositions } from "./ordering.ts";
+import type { ProjectMilestone } from "./projects.ts";
+import { sameName } from "./projects.ts";
+import { splitFrontMatter, unquoted } from "./ticket-draft.ts";
+import { endsAsSentence, proseFindings } from "./ticket-standard.ts";
+import type { Finding } from "./ticket-standard.ts";
 
 export interface DesiredMilestone {
   name: string;

@@ -9,7 +9,11 @@ import { join, resolve } from "node:path";
 import { inspect } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 
-import { PLAY_REVIEW_LOG_LINES, SIGN_IN_EMAIL_FAILED_LOG_LINE, openJiiEmailOTP } from "./email-otp";
+import {
+  PLAY_REVIEW_LOG_LINES,
+  SIGN_IN_EMAIL_FAILED_LOG_LINE,
+  openJiiEmailOTP,
+} from "./email-otp.ts";
 
 const REVIEW_EMAIL = "reviewer@example.com";
 const REVIEW_OTP = "482913";
@@ -31,7 +35,7 @@ const AUTH_URL = "http://localhost:3020/api/v1/auth";
 /** Everything the library's logger was handed, error messages included; JSON would drop them. */
 const everythingLogged = (log: ReturnType<typeof vi.fn>) => inspect(log.mock.calls, { depth: 10 });
 
-const repoRoot = resolve(__dirname, "../../..");
+const repoRoot = resolve(import.meta.dirname, "../../..");
 const playReviewModulePath = "infrastructure/modules/play-review-sign-in/main.tf";
 const backendEnvPaths = ["infrastructure/env/dev/main.tf", "infrastructure/env/prod/main.tf"];
 

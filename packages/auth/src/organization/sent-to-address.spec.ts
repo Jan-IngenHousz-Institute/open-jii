@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Database from "@repo/database";
 
-import { openJiiOrganization } from "./plugin";
-import { withSentToAddresses } from "./sent-to-address";
+import { openJiiOrganization } from "./plugin.ts";
+import { withSentToAddresses } from "./sent-to-address.ts";
 
-vi.mock("./invitation-email", () => ({
+vi.mock("./invitation-email.ts", () => ({
   sendInvitationEmailUnlessAccountExists: vi.fn().mockResolvedValue(undefined),
 }));
 

@@ -6,7 +6,6 @@ import prettierPlugin from "eslint-plugin-prettier";
 import turboPlugin from "eslint-plugin-turbo";
 import path from "path";
 import * as tseslint from "typescript-eslint";
-import { fileURLToPath } from "url";
 
 /**
  * All packages that leverage t3-env should use this rule
@@ -36,15 +35,8 @@ export const restrictEnvAccess = tseslint.config(
   },
 );
 
-// Compat for Node versions where import.meta.dirname may be undefined
-const __filename =
-  typeof import.meta !== "undefined" && import.meta.url
-    ? fileURLToPath(import.meta.url)
-    : __filename;
-const __dirname = path.dirname(__filename);
-
 export default tseslint.config(
-  includeIgnoreFile(path.join(__dirname, "../../.gitignore")),
+  includeIgnoreFile(path.join(import.meta.dirname, "../../.gitignore")),
 
   { ignores: ["**/*.config.*"] },
 

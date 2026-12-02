@@ -1,9 +1,9 @@
 import { GraphQLClient } from "graphql-request";
 
-import { getContentfulEndpoint } from "../codegen.js";
-import { getSdk } from "../lib/__generated/sdk.js";
-import type { ContentfulConfig } from "./types.js";
-import { defaultConfig } from "./types.js";
+import { getContentfulEndpoint } from "../codegen.ts";
+import { getSdk } from "../lib/__generated/sdk.ts";
+import type { ContentfulConfig } from "./types.ts";
+import { defaultConfig } from "./types.ts";
 
 type ContentfulSdk = ReturnType<typeof getSdk>;
 
