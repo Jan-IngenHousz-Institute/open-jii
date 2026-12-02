@@ -3,7 +3,7 @@ ARG NODE_VERSION=26
 
 # Alpine image
 FROM node:${NODE_VERSION}-alpine AS alpine
-# CI passes the ISO week, so a cached upgrade layer is at most a week old.
+# CI passes the UTC date, so a cached upgrade layer is at most a day old.
 ARG APK_REFRESH
 RUN apk update && apk upgrade --no-cache
 RUN apk add --no-cache libc6-compat tini
