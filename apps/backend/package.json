@@ -54,7 +54,7 @@
     "@thallesp/nestjs-better-auth": "^2.8.0",
     "@types/busboy": "^1.5.4",
     "axios": "catalog:",
-    "better-auth": "1.7.14",
+    "better-auth": "1.7.29",
     "busboy": "^1.6.0",
     "cache-manager": "^7.2.8",
     "compression": "^1.8.2",
