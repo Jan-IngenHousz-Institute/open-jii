@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseNumericExclusionToken } from "./numeric-filter-token";
+import { parseNumericExclusionToken } from "./numeric-filter-token.ts";
 
 describe("parseNumericExclusionToken", () => {
   it.each([

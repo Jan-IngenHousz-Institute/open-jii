@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseNumericExclusionToken } from "../../../transforms/numeric-filter-token";
+import { parseNumericExclusionToken } from "../../../transforms/numeric-filter-token.ts";
 import {
   DISTINCT_VALUES_MAX_LIMIT,
   MAX_CHART_FILTERS,
