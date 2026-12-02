@@ -53,8 +53,6 @@ export function assertSuccess<T, E>(result: Result<T, E>): asserts result is Suc
 enum CauseCode {
   // Postgres error code 23505 = unique_violation
   UNIQUE_VIOLATION = "23505",
-  // Postgres error code 23503 = foreign_key_violation
-  FOREIGN_KEY_VIOLATION = "23503",
 }
 
 enum CauseMessageCheck {
@@ -75,40 +73,40 @@ function codeOf(error: unknown): string | undefined {
     : undefined;
 }
 
-function getCauseCode(error: unknown): string | undefined {
-  return codeOf(error instanceof Error ? error.cause : undefined);
-}
-
-export function isForeignKeyViolation(error: unknown): boolean {
-  return getCauseCode(error) === CauseCode.FOREIGN_KEY_VIOLATION;
-}
-
-function getCauseMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-
-  const cause = error instanceof Error ? error.cause : undefined;
-  const causeMessage =
-    cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "";
-  return causeMessage ? `${message} ${causeMessage}` : message;
+function databaseCodeOf(error: unknown): string | undefined {
+  return codeOf(error instanceof Error ? error.cause : undefined) ?? codeOf(error);
 }
 
 /** Drizzle wraps the driver's error as the cause of one whose message is the statement. */
-function databaseErrorOf(error: unknown): unknown {
-  return error instanceof Error && error.cause !== undefined ? error.cause : error;
+function databaseMessageOf(error: unknown): string {
+  const databaseError =
+    error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  return databaseError instanceof Error ? databaseError.message : String(databaseError);
+}
+
+/** Drizzle keeps the statement apart from its parameters, which carry what people wrote. */
+function statementOf(error: unknown): string | undefined {
+  return typeof error === "object" &&
+    error !== null &&
+    "query" in error &&
+    typeof error.query === "string"
+    ? error.query
+    : undefined;
 }
 
 function repositoryFailureCode(error: unknown): keyof typeof REPOSITORY_FAILURES {
-  const databaseError = databaseErrorOf(error);
-  const code = codeOf(databaseError);
-  const message = (
-    databaseError instanceof Error ? databaseError.message : String(databaseError)
-  ).toLowerCase();
+  const code = databaseCodeOf(error);
+  const message = databaseMessageOf(error).toLowerCase();
 
-  if (
+  // Postgres says a table, column or function "does not exist", which is the server's fault; nothing
+  // Postgres raises means a missing record. The driver's own codes, such as CONNECT_TIMEOUT, are no
+  // SQLSTATE.
+  const isPostgresError = code !== undefined && /^[0-9A-Z]{5}$/.test(code);
+  const saysNotFound =
     message.includes(CauseMessageCheck.NOT_FOUND) ||
     message.includes(CauseMessageCheck.NO_ROWS) ||
-    message.includes(CauseMessageCheck.DOES_NOT_EXIST)
-  ) {
+    message.includes(CauseMessageCheck.DOES_NOT_EXIST);
+  if (saysNotFound && !isPostgresError) {
     return "REPOSITORY_NOT_FOUND";
   }
 
@@ -323,7 +321,8 @@ const repositoryLogger = new Logger("Repository");
 
 /**
  * Every class a repository failure falls into, with the message the caller gets. Drizzle's message
- * holds the statement and its parameters and the driver's can name a host, so both stay in the log.
+ * holds the statement and its parameters and the driver's can name a host, so the caller gets
+ * neither; the log gets the statement and the driver's message.
  */
 const REPOSITORY_FAILURES = {
   REPOSITORY_NOT_FOUND: (code: string) => AppError.notFound("The record was not found", code),
@@ -348,13 +347,16 @@ export function defaultRepositoryErrorMapper(error: unknown): AppError {
   const logObject = {
     msg: "Repository operation failed",
     errorCode: code,
-    detail: getCauseMessage(error),
-    error,
+    databaseCode: databaseCodeOf(error),
+    databaseMessage: databaseMessageOf(error),
+    statement: statementOf(error),
   };
+  // A missing record, a duplicate or a broken link is often its caller's to handle, so it is only
+  // traced; one that reaches a response is logged there.
   if (mapped.statusCode >= 500) {
     repositoryLogger.error(logObject);
   } else {
-    repositoryLogger.warn(logObject);
+    repositoryLogger.debug(logObject);
   }
 
   return mapped;

@@ -337,40 +337,56 @@ describe("Functional Programming Utilities", () => {
 
     /** Drizzle wraps the driver's error in one whose message holds the statement and its parameters. */
     function failedQuery(statement: string, params: string[], cause: Error): Error {
-      return new Error(`Failed query: ${statement}\nparams: ${params.join(",")}`, { cause });
+      return Object.assign(
+        new Error(`Failed query: ${statement}\nparams: ${params.join(",")}`, { cause }),
+        { query: statement, params },
+      );
     }
 
-    it("answers a failed query without its statement, parameters or the driver's text, and logs them", () => {
-      const warnSpy = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
-      const error = failedQuery(
-        'select "id", "thing_name" from "iot_devices" where "iot_devices"."id" = $1 limit $2',
-        ["5f0c6c1e-0d4b-4c43-9a51-0a1b2c3d4e5f", "1"],
-        Object.assign(new Error('column "thing_name" does not exist'), { code: "42703" }),
-      );
+    function driverError(message: string, code: string): Error {
+      return Object.assign(new Error(message), { code });
+    }
 
-      const mappedError = defaultRepositoryErrorMapper(error);
+    it.each([
+      ["table", 'relation "iot_devices" does not exist', "42P01"],
+      ["column", 'column "thing_name" does not exist', "42703"],
+      ["function", "function uuidv7() does not exist", "42883"],
+    ])(
+      "answers a missing %s as a server fault, logging the statement without its parameters",
+      (_, databaseMessage, databaseCode) => {
+        const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+        const statement =
+          'select "id", "thing_name" from "iot_devices" where "iot_devices"."id" = $1 limit $2';
+        const error = failedQuery(
+          statement,
+          ["5f0c6c1e-0d4b-4c43-9a51-0a1b2c3d4e5f", "1"],
+          driverError(databaseMessage, databaseCode),
+        );
 
-      expect(mappedError.statusCode).toBe(StatusCodes.NOT_FOUND);
-      expect(mappedError.code).toBe("REPOSITORY_NOT_FOUND");
-      expect(mappedError.message).toBe("The record was not found");
-      expect(warnSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          errorCode: "REPOSITORY_NOT_FOUND",
-          detail: expect.stringMatching(
-            /select "id", "thing_name".*\nparams: 5f0c6c1e-0d4b-4c43-9a51-0a1b2c3d4e5f,1 column "thing_name" does not exist/s,
-          ) as string,
-        }),
-      );
-    });
+        const mappedError = defaultRepositoryErrorMapper(error);
+
+        expect(mappedError.statusCode).toBe(StatusCodes.INTERNAL_SERVER_ERROR);
+        expect(mappedError.code).toBe("REPOSITORY_ERROR");
+        expect(mappedError.message).toBe("The database could not complete the request");
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(errorSpy).toHaveBeenCalledWith({
+          msg: "Repository operation failed",
+          errorCode: "REPOSITORY_ERROR",
+          databaseCode,
+          databaseMessage,
+          statement,
+        });
+      },
+    );
 
     it("classifies a failed query by the driver's error, not by words in its statement", () => {
       const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+      const statement =
+        'insert into "organization_join_requests" ("message") values ($1) on conflict do nothing';
       const error = failedQuery(
-        'insert into "organization_join_requests" ("message") values ($1) on conflict do nothing',
+        statement,
         ["the old organization was not found"],
-        Object.assign(new Error("write CONNECTION_CLOSED db.internal.example:5432"), {
-          code: "CONNECTION_CLOSED",
-        }),
+        driverError("write CONNECTION_CLOSED db.internal.example:5432", "CONNECTION_CLOSED"),
       );
 
       const mappedError = defaultRepositoryErrorMapper(error);
@@ -378,22 +394,22 @@ describe("Functional Programming Utilities", () => {
       expect(mappedError.statusCode).toBe(StatusCodes.INTERNAL_SERVER_ERROR);
       expect(mappedError.code).toBe("REPOSITORY_ERROR");
       expect(mappedError.message).toBe("The database could not complete the request");
-      expect(errorSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          errorCode: "REPOSITORY_ERROR",
-          detail: expect.stringContaining("db.internal.example:5432") as string,
-        }),
-      );
+      expect(errorSpy).toHaveBeenCalledWith({
+        msg: "Repository operation failed",
+        errorCode: "REPOSITORY_ERROR",
+        databaseCode: "CONNECTION_CLOSED",
+        databaseMessage: "write CONNECTION_CLOSED db.internal.example:5432",
+        statement,
+      });
     });
 
-    it("classifies a unique violation by its code, without the constraint in the message", () => {
-      vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    it("classifies a unique violation by its code, and does not warn of a failure its caller may handle", () => {
+      const warnSpy = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
       const error = failedQuery(
         'insert into "users" ("email") values ($1)',
         ["someone@example.org"],
-        Object.assign(new Error('violates unique constraint "users_email_unique"'), {
-          code: "23505",
-        }),
+        driverError("violates constraint", "23505"),
       );
 
       const mappedError = defaultRepositoryErrorMapper(error);
@@ -401,18 +417,17 @@ describe("Functional Programming Utilities", () => {
       expect(mappedError.statusCode).toBe(StatusCodes.CONFLICT);
       expect(mappedError.code).toBe("REPOSITORY_DUPLICATE");
       expect(mappedError.message).toBe("The record already exists");
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
     });
 
     it("classifies a foreign key violation by the driver's error", () => {
-      vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
       const error = failedQuery(
         'delete from "calibration_definitions" where "id" = $1',
         ["2b1e8f0a-6f0e-4c39-8d0e-1f2a3b4c5d6e"],
-        Object.assign(
-          new Error(
-            'update or delete on table "calibration_definitions" violates foreign key constraint "calibration_runs_definition_id_fk" on table "calibration_runs"',
-          ),
-          { code: "23503" },
+        driverError(
+          'update or delete on table "calibration_definitions" violates foreign key constraint "calibration_runs_definition_id_fk" on table "calibration_runs"',
+          "23503",
         ),
       );
 
@@ -423,6 +438,14 @@ describe("Functional Programming Utilities", () => {
       expect(mappedError.message).toBe(
         "The record is linked to one that is missing or still in use",
       );
+    });
+
+    it("classifies by the error's own message when its cause is not an error", () => {
+      const notFound = new Error("Experiment not found", { cause: { id: "experiment-1" } });
+      const duplicate = new Error("insert failed", { cause: { code: "23505" } });
+
+      expect(defaultRepositoryErrorMapper(notFound).code).toBe("REPOSITORY_NOT_FOUND");
+      expect(defaultRepositoryErrorMapper(duplicate).code).toBe("REPOSITORY_DUPLICATE");
     });
   });
 

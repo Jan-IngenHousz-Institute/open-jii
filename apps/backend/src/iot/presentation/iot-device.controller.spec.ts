@@ -629,9 +629,9 @@ describe("IotDeviceController", () => {
         .expect(StatusCodes.FORBIDDEN);
     });
 
-    it("answers a failed device lookup without its statement or parameters, which reach the log", async () => {
+    it("answers a drifted schema as a server fault, logging the statement without its parameters", async () => {
       const device = await testApp.createIotDevice({ createdBy: userId });
-      const warnSpy = vi.spyOn(Logger.prototype, "warn");
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
 
       // The access check does not read this column; the device lookup does.
       await testApp.database.execute(
@@ -646,23 +646,25 @@ describe("IotDeviceController", () => {
           )
           .withAuth(userId)
           .query(RANGE)
-          .expect(StatusCodes.NOT_FOUND);
+          .expect(StatusCodes.INTERNAL_SERVER_ERROR);
 
         expect(response.body).toMatchObject({
-          message: "The record was not found",
-          data: { code: "REPOSITORY_NOT_FOUND" },
+          message: "The database could not complete the request",
+          data: { code: "REPOSITORY_ERROR" },
         });
         expect(JSON.stringify(response.body)).not.toMatch(
           new RegExp(`select|iot_devices|thing_name|${device.id}`, "i"),
         );
-        expect(warnSpy).toHaveBeenCalledWith(
+        expect(errorSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            errorCode: "REPOSITORY_NOT_FOUND",
-            detail: expect.stringMatching(
-              new RegExp(`select .*"thing_name".*params: ${device.id}.*does not exist`, "s"),
-            ) as string,
+            errorCode: "REPOSITORY_ERROR",
+            databaseCode: "42703",
+            databaseMessage: 'column "thing_name" does not exist',
           }),
         );
+        const logged = JSON.stringify(errorSpy.mock.calls);
+        expect(logged).toContain('select \\"id\\", \\"thing_name\\"');
+        expect(logged).not.toContain(device.id);
       } finally {
         await testApp.database.execute(
           sql`ALTER TABLE iot_devices RENAME COLUMN thing_name_drifted TO thing_name`,
