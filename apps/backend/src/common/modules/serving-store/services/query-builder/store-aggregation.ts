@@ -108,10 +108,14 @@ export class StoreAggregation {
     const repeated = cells.find((cell, index) =>
       cells
         .slice(0, index)
-        .some((earlier) => earlier.column.name === cell.column.name && earlier.source !== cell.source),
+        .some(
+          (earlier) => earlier.column.name === cell.column.name && earlier.source !== cell.source,
+        ),
     );
     if (repeated !== undefined) {
-      throw new QueryBuilderInputError(`The read names two of its columns '${repeated.column.name}'`);
+      throw new QueryBuilderInputError(
+        `The read names two of its columns '${repeated.column.name}'`,
+      );
     }
     // The outer statement keeps the aggregate's order; under prefer_column_name_to_alias each text
     // conversion reads the inner column, not its own alias.
