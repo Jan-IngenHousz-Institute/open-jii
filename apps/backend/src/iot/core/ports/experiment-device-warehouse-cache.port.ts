@@ -1,4 +1,4 @@
-import type { ExperimentDeviceStatsRow, ExperimentPublisherRow } from "./databricks.port";
+import type { ExperimentDeviceStatsRow, ExperimentPublisherRow } from "./device-reads.port";
 
 export const EXPERIMENT_DEVICE_WAREHOUSE_CACHE = Symbol("EXPERIMENT_DEVICE_WAREHOUSE_CACHE");
 

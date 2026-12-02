@@ -11,13 +11,13 @@ import type { IotDeviceGroupMemberThingDto } from "../../../core/models/iot-devi
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort, ThingConnectivity } from "../../../core/ports/aws.port";
 import { IOT_DATABRICKS_PORT } from "../../../core/ports/databricks.port";
+import type { DatabricksPort } from "../../../core/ports/databricks.port";
 import type {
-  DatabricksPort,
   GroupExperimentRow,
   GroupFirmwareRow,
   GroupLifecycleEventRow,
   GroupThroughputRow,
-} from "../../../core/ports/databricks.port";
+} from "../../../core/ports/device-reads.port";
 import { GROUP_MONITORING_CACHE } from "../../../core/ports/group-monitoring-cache.port";
 import type {
   GroupMonitoringCache,

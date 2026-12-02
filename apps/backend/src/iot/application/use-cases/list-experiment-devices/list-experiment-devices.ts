@@ -16,11 +16,11 @@ import type { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort, ThingConnectivity } from "../../../core/ports/aws.port";
 import { IOT_DATABRICKS_PORT } from "../../../core/ports/databricks.port";
+import type { DatabricksPort } from "../../../core/ports/databricks.port";
 import type {
-  DatabricksPort,
   ExperimentDeviceStatsRow,
   ExperimentPublisherRow,
-} from "../../../core/ports/databricks.port";
+} from "../../../core/ports/device-reads.port";
 import { EXPERIMENT_DEVICE_WAREHOUSE_CACHE } from "../../../core/ports/experiment-device-warehouse-cache.port";
 import type {
   ExperimentDeviceWarehouseCache,
