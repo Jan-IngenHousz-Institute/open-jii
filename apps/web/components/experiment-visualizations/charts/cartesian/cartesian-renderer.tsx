@@ -227,11 +227,14 @@ export function CartesianRenderer({
     [chartConfig, useIndexForX, isLargeChart, supportsSloped],
   );
 
-  // Until the table's columns are in, every configured column would read as missing.
+  // Until the table's columns are in, every configured column would read as missing. The column
+  // list is cached apart from the read and can lag it, so it only explains a read that failed.
   const hasColumns = columns.length > 0;
-  const missingColumn = hasColumns
-    ? readColumnsOf(dataSources).find((name) => !columns.some((column) => column.name === name))
-    : undefined;
+  const isReadFailed = Boolean(error);
+  const missingColumn =
+    hasColumns && isReadFailed
+      ? readColumnsOf(dataSources).find((name) => !columns.some((column) => column.name === name))
+      : undefined;
   if (missingColumn !== undefined) {
     return <ChartConfigError message={t("errors.missingColumn", { column: missingColumn })} />;
   }

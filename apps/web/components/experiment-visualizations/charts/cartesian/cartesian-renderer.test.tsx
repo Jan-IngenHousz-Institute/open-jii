@@ -346,6 +346,34 @@ describe("CartesianRenderer", () => {
     expect(screen.queryByText("errors.failedToLoadData")).not.toBeInTheDocument();
   });
 
+  it("draws a chart whose read succeeds, though the column list lacks one of its columns", async () => {
+    server.mount(contract.experiments.getExperimentTables, {
+      body: [createExperimentTable({ identifier: "readings", totalRows: 6 })],
+    });
+    server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [{ name: "time", type_name: "TIMESTAMP", type_text: "TIMESTAMP" }] },
+    });
+    server.mount(contract.experiments.queryExperimentData, {
+      body: [
+        createExperimentDataTable({
+          data: {
+            columns: [],
+            rows: [{ time: "2026-09-25T00:00:00.000Z", load: "5" }],
+            totalRows: 1,
+            truncated: false,
+          },
+        }),
+      ],
+    });
+
+    render(
+      <CartesianRenderer visualization={buildViz()} experimentId="exp-1" defaultTraceType="line" />,
+    );
+
+    await waitFor(() => expect(renderedProps().data[0]?.y).toEqual([5]));
+    expect(screen.queryByText("errors.missingColumn:load")).not.toBeInTheDocument();
+  });
+
   it("renders the chart frame with rows + both axes configured", () => {
     const rows = [
       { time: 1, load: 10 },
