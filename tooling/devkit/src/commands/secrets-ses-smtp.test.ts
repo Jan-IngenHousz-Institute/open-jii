@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { parseArgs, setSesSmtp, smtpPassword } from "./secrets-ses-smtp.js";
+import { parseArgs, setSesSmtp, smtpPassword } from "./secrets-ses-smtp.ts";
 
 const accessKey = JSON.stringify({
   AccessKey: {

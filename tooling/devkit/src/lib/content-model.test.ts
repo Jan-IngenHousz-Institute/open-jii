@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { repositoryRoot } from "./config.js";
-import { ContentModel, publicationState } from "./content-model.js";
-import type { PublishedState } from "./content-model.js";
+import { repositoryRoot } from "./config.ts";
+import { ContentModel, publicationState } from "./content-model.ts";
+import type { PublishedState } from "./content-model.ts";
 
 const record = z.record(z.string(), z.unknown());
 const serialized = z.object({ fields: z.array(record) });

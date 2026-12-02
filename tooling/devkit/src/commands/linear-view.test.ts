@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { LinearClient } from "../lib/linear.js";
-import { filtersProject, parseArgs, scaffoldView, viewUrl } from "./linear-view.js";
+import type { LinearClient } from "../lib/linear.ts";
+import { filtersProject, parseArgs, scaffoldView, viewUrl } from "./linear-view.ts";
 
 interface RecordedCall {
   document: string;

@@ -1,5 +1,5 @@
-import type { ArchiveObject, ArchiveReader } from "./aws.js";
-import type { Source } from "./ingest-replay-messages.js";
+import type { ArchiveObject, ArchiveReader } from "./aws.ts";
+import type { Source } from "./ingest-replay-messages.ts";
 
 // Firehose writes an object about 15 minutes after the first message it buffered, under that
 // message's day, so the archive is listed this much wider than the window on both sides.

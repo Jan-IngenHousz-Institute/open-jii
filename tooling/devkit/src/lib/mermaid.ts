@@ -1,4 +1,4 @@
-import type { Finding } from "./ticket-standard.js";
+import type { Finding } from "./ticket-standard.ts";
 
 export interface MermaidBlock {
   index: number;

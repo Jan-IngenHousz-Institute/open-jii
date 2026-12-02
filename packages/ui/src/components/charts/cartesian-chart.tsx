@@ -10,7 +10,7 @@ import type {
 } from "plotly.js";
 import React, { useMemo } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/utils.ts";
 import {
   applyCartesianAxes,
   prepareStackedAxesForExport,
@@ -22,23 +22,23 @@ import {
   yRangesAfterRelayout,
   type CartesianAxis,
   type CartesianYRanges,
-} from "./cartesian-axes";
+} from "./cartesian-axes.ts";
 import {
   chartTextWidth,
   HORIZONTAL_LEGEND_HEIGHT,
   LEGEND_PADDING,
   withBoundedHorizontalLegend,
   withBoundedRightLegend,
-} from "./outer-labels";
-import { PlotlyChart } from "./plotly-chart";
-import type { PrepareImageLayout, PreparePngLayout } from "./png-export";
+} from "./outer-labels.ts";
+import { PlotlyChart } from "./plotly-chart.tsx";
+import type { PrepareImageLayout, PreparePngLayout } from "./png-export.ts";
 import {
   resolvedNumericAxes,
   resolvedPrimaryAxisTypes,
   prepareSlopedReferenceLinesForExport,
   withSlopedReferenceLines,
   type SlopedReferenceLine,
-} from "./sloped-reference-lines";
+} from "./sloped-reference-lines.ts";
 import type {
   BaseChartProps,
   BaseSeries,
@@ -47,9 +47,9 @@ import type {
   LineConfig,
   MarkerConfig,
   PlotlyChartConfig,
-} from "./types";
-import { useChartThemeRefresh } from "./use-chart-theme-refresh";
-import { chartSizingTiers, facetTierStyles, useChartSizing } from "./use-is-compact";
+} from "./types.ts";
+import { useChartThemeRefresh } from "./use-chart-theme-refresh.ts";
+import { chartSizingTiers, facetTierStyles, useChartSizing } from "./use-is-compact.ts";
 import {
   applyAxisType,
   applyReferenceLines,
@@ -65,7 +65,7 @@ import {
   tierAxisFontSizes,
   truncateCategoryTicks,
   cellPosition,
-} from "./utils";
+} from "./utils.ts";
 
 /**
  * One data series on a shared cartesian canvas. Visual encoding lives on

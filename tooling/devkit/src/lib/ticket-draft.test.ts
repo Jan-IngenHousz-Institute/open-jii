@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDraft, substituteReferences } from "./ticket-draft.js";
+import { parseDraft, substituteReferences } from "./ticket-draft.ts";
 
 const draft = `---
 project: Platform home and research discovery

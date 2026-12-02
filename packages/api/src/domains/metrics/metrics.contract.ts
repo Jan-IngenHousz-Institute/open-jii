@@ -6,7 +6,7 @@ import {
   zResourceMetricsResponse,
   zScopedMetricsQuery,
   zScopedMetricsResponse,
-} from "./metrics.schema";
+} from "./metrics.schema.ts";
 
 export const metricsContract = {
   getPublicMetrics: oc

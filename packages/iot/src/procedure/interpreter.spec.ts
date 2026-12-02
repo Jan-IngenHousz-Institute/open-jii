@@ -1,25 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { MockTransport } from "../driver/testing/mock-transport";
-import { createMockTransport } from "../driver/testing/mock-transport";
-import { KIPRIM_COMMANDS } from "../instrument/kiprim/commands";
-import { KiprimDcSource } from "../instrument/kiprim/instrument";
-import { MicroPythonParReference } from "../instrument/micropython-par/instrument";
+import type { MockTransport } from "../driver/testing/mock-transport.ts";
+import { createMockTransport } from "../driver/testing/mock-transport.ts";
+import { KIPRIM_COMMANDS } from "../instrument/kiprim/commands.ts";
+import { KiprimDcSource } from "../instrument/kiprim/instrument.ts";
+import { MicroPythonParReference } from "../instrument/micropython-par/instrument.ts";
 import {
   bindBenchInstrument,
   runCaptureProcedure,
   runVerificationProcedure,
   shutdownRig,
-} from "./interpreter";
-import type { ProcedureContext, RigBinding } from "./interpreter";
+} from "./interpreter.ts";
+import type { ProcedureContext, RigBinding } from "./interpreter.ts";
 import {
   ProcedureAborted,
   ProcedureDeclined,
   ProcedureRigError,
   ProcedureStopped,
-} from "./operator";
-import type { OperatorPort, ProcedureProgress } from "./operator";
-import type { CaptureProcedure, ProcedureRead } from "./types";
+} from "./operator.ts";
+import type { OperatorPort, ProcedureProgress } from "./operator.ts";
+import type { CaptureProcedure, ProcedureRead } from "./types.ts";
 
 /** The Ambit factory rig, as the platform-provided definition declares it. */
 const AMBIT_PROCEDURE: CaptureProcedure = {

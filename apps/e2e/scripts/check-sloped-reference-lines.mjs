@@ -20,7 +20,7 @@ const bundle = await build({
         if (id !== fixture) return;
         return `
         import { createRoot } from "react-dom/client";
-        import { CartesianChart } from "./cartesian-chart";
+        import { CartesianChart } from "./cartesian-chart.tsx";
         createRoot(document.getElementById("chart")).render(
           <CartesianChart
             data={[{ traceType: "scatter", x: [1, 2, 3], y: [1, 2, 3] }]}

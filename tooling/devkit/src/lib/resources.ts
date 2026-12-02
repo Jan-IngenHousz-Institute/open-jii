@@ -8,8 +8,8 @@
 //   - [Email sending quotas](https://docs.aws.amazon.com/ses/latest/dg/quotas.html)
 //
 // A link is matched by its URL, so relabelling one updates it instead of adding a second.
-import { plannedPositions } from "./ordering.js";
-import { splitFrontMatter } from "./ticket-draft.js";
+import { plannedPositions } from "./ordering.ts";
+import { splitFrontMatter } from "./ticket-draft.ts";
 
 export interface DesiredResource {
   label: string;

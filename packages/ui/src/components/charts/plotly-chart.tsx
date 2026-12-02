@@ -13,15 +13,19 @@ import type {
 import React, { useEffect, useRef, useState, useSyncExternalStore, Suspense, lazy } from "react";
 import type { PlotParams } from "react-plotly.js";
 
-import { cn } from "../../lib/utils";
-import { useDrawTurn } from "./draw-queue";
-import { ChartFigureRegistration } from "./figure-export-context";
-import { renderChartFigure } from "./figure-renderer";
-import { PlotlyErrorBoundary } from "./plotly-error-boundary";
-import { loadPlotlyRuntime, loadedPlotlyRuntime, pendingTraceTypes } from "./plotly-loader";
-import { PlotlyTraceGate } from "./plotly-trace-gate";
-import { withBrandedPngExport, type PrepareImageLayout, type PreparePngLayout } from "./png-export";
-import { setSlopedReferenceLinesVisible } from "./sloped-reference-lines";
+import { cn } from "../../lib/utils.ts";
+import { useDrawTurn } from "./draw-queue.ts";
+import { ChartFigureRegistration } from "./figure-export-context.ts";
+import { renderChartFigure } from "./figure-renderer.ts";
+import { PlotlyErrorBoundary } from "./plotly-error-boundary.tsx";
+import { loadPlotlyRuntime, loadedPlotlyRuntime, pendingTraceTypes } from "./plotly-loader.ts";
+import { PlotlyTraceGate } from "./plotly-trace-gate.tsx";
+import {
+  withBrandedPngExport,
+  type PrepareImageLayout,
+  type PreparePngLayout,
+} from "./png-export.ts";
+import { setSlopedReferenceLinesVisible } from "./sloped-reference-lines.ts";
 
 // Type definitions for better type safety
 interface SafeDimensions {

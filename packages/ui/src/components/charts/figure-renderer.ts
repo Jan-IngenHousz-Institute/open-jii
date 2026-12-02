@@ -7,14 +7,18 @@ import {
   CAPTION_PADDING,
   getCaptionHeight,
   getCaptionLines,
-} from "./figure-caption";
-import type { FigureNotes } from "./figure-caption";
-import { FIGURE_SCREEN_DPI, PngFigureAllocationError } from "./figure-export";
-import type { FigureExportOptions, FigureSize } from "./figure-export";
-import { resolveFigureFonts } from "./figure-fonts";
-import { expandFigureLegend, getOverflowingLegend, measureExpandedFigure } from "./figure-legend";
-import { EMPTY_CANVAS_DATA_URL, loadPngLogo, prepareBrandedFigurePng } from "./png-export";
-import type { PrepareImageLayout } from "./png-export";
+} from "./figure-caption.ts";
+import type { FigureNotes } from "./figure-caption.ts";
+import { FIGURE_SCREEN_DPI, PngFigureAllocationError } from "./figure-export.ts";
+import type { FigureExportOptions, FigureSize } from "./figure-export.ts";
+import { resolveFigureFonts } from "./figure-fonts.ts";
+import {
+  expandFigureLegend,
+  getOverflowingLegend,
+  measureExpandedFigure,
+} from "./figure-legend.ts";
+import { EMPTY_CANVAS_DATA_URL, loadPngLogo, prepareBrandedFigurePng } from "./png-export.ts";
+import type { PrepareImageLayout } from "./png-export.ts";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MAX_GL_PIXEL_RATIO = 4;
@@ -51,7 +55,7 @@ export async function renderChartFigure(
     prepareImageLayout,
   );
 
-  const { Plotly } = await import("./plotly-runtime");
+  const { Plotly } = await import("./plotly-runtime.ts");
   const snapshotOptions = {
     format: "svg",
     width: null,

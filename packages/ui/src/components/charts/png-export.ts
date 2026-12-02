@@ -7,8 +7,8 @@ import type {
   RootOrData,
 } from "plotly.js";
 
-import { toast } from "../../hooks/use-toast";
-import { downloadChartImage } from "./download-chart-image";
+import { toast } from "../../hooks/use-toast.ts";
+import { downloadChartImage } from "./download-chart-image.ts";
 import {
   CAPTION_FONT_FAMILY,
   CAPTION_FONT_SIZE,
@@ -16,16 +16,16 @@ import {
   CAPTION_PADDING,
   getCaptionHeight,
   getCaptionLines,
-} from "./figure-caption";
-import type { FigureNotes } from "./figure-caption";
+} from "./figure-caption.ts";
+import type { FigureNotes } from "./figure-caption.ts";
 import {
   FIGURE_RESOLUTIONS,
   FIGURE_SCREEN_DPI,
   PngFigureAllocationError,
   PngFigureTooLargeError,
-} from "./figure-export";
-import type { FigureResolution, FigureSize } from "./figure-export";
-import { setPngResolution } from "./png-resolution";
+} from "./figure-export.ts";
+import type { FigureResolution, FigureSize } from "./figure-export.ts";
+import { setPngResolution } from "./png-resolution.ts";
 
 const EXPORT_BUTTON = "downloadBrandedPng";
 const PREPARED_EXPORT_BUTTON = "downloadPreparedImage";
@@ -119,7 +119,7 @@ export async function renderBrandedPng(
   figure: RootOrData,
   options: PngExportOptions,
 ): Promise<Blob> {
-  const { Plotly } = await import("./plotly-runtime");
+  const { Plotly } = await import("./plotly-runtime.ts");
   const chartImage = Plotly.toImage(figure, {
     format: "png",
     width: options.width ?? null,
@@ -374,7 +374,7 @@ export function withBrandedPngExport(
         if (format === "png") {
           await downloadBrandedPng(graph, options, getPrepareLayout?.(), getPrepareImageLayout?.());
         } else {
-          const { Plotly } = await import("./plotly-runtime");
+          const { Plotly } = await import("./plotly-runtime.ts");
           const { figure, width, height } = imageFigure(
             graph,
             options,

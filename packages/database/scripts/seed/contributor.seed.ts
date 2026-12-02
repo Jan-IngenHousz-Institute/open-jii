@@ -1,11 +1,11 @@
 import { and } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database";
-import { ensurePersonalOrganization } from "../../src/postgres/organizations";
-import { upsertGrant } from "../../src/postgres/resource-grants";
-import { users, profiles, experiments } from "../../src/postgres/schema";
-import { CONTRIBUTOR_SEEDS } from "./constants";
-import type { SeedExperiment } from "./types";
+import { db } from "../../src/postgres/database.ts";
+import { ensurePersonalOrganization } from "../../src/postgres/organizations.ts";
+import { upsertGrant } from "../../src/postgres/resource-grants.ts";
+import { users, profiles, experiments } from "../../src/postgres/schema.ts";
+import { CONTRIBUTOR_SEEDS } from "./constants.ts";
+import type { SeedExperiment } from "./types.ts";
 
 /** The people the silver pipeline already names on those rows, so a lookup by id resolves. */
 export async function seedContributors(createdExperiments: SeedExperiment[]) {

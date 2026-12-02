@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { Entry } from "./contentful-management.js";
-import { Review } from "./status-incident-review.js";
+import type { Entry } from "./contentful-management.ts";
+import { Review } from "./status-incident-review.ts";
 
 function entry(id: string, sys: { version: number; publishedVersion?: number }): Entry {
   return { sys: { id, contentType: { sys: { id: "statusUpdate" } }, ...sys }, fields: {} };

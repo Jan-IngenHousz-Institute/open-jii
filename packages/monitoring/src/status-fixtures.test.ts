@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { statusDocumentSchema } from "./status-document.js";
-import type { StatusComponent, StatusDocument } from "./status-document.js";
+import { statusDocumentSchema } from "./status-document.ts";
+import type { StatusComponent, StatusDocument } from "./status-document.ts";
 import {
   incidentStatusDocument,
   maintenanceStatusDocument,
   operationalStatusDocument,
   plannedStatusDocument,
   staleStatusDocument,
-} from "./status-fixtures.js";
+} from "./status-fixtures.ts";
 import {
   DAY_DEGRADED_MINUTES,
   dayState,
   totalDegradedMinutes,
   uptimePercent,
-} from "./status-history.js";
+} from "./status-history.ts";
 
 const fixtures: [string, StatusDocument][] = [
   ["operational", operationalStatusDocument],

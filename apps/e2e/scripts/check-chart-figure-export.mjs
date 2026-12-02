@@ -34,13 +34,14 @@ try {
     }
 
     // Load the app's export modules as browser JS. The adapter exposes the same installed Plotly.
-    const name = path.slice("/charts/".length);
+    const modulePath = path.replace(/\.tsx?$/, "");
+    const name = modulePath.slice("/charts/".length);
     const source = modules.includes(name)
       ? await readFile(new URL(`${name}.ts`, chartModules), "utf8")
       : {
           "/charts/plotly-runtime": "export const Plotly = window.Plotly;",
           "/hooks/use-toast": 'export function toast() { throw new Error("Unexpected toast"); }',
-        }[path];
+        }[modulePath];
     if (!source) return route.abort();
     const { outputText } = ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext },
@@ -58,7 +59,7 @@ try {
 
   for (const position of ["top", "bottom", "right", "inside"]) {
     const result = await page.evaluate(async (position) => {
-      const { renderChartFigure } = await import("/charts/figure-renderer");
+      const { renderChartFigure } = await import("/charts/figure-renderer.ts");
       const chart = document.getElementById("chart");
       const Plotly = window.Plotly;
       document.documentElement.style.setProperty("--chart-font", "Arial");
@@ -195,9 +196,9 @@ try {
   );
 
   const regression = await page.evaluate(async () => {
-    const { renderChartFigure } = await import("/charts/figure-renderer");
+    const { renderChartFigure } = await import("/charts/figure-renderer.ts");
     const { PngFigureAllocationError, PngFigureTooLargeError } = await import(
-      "/charts/figure-export"
+      "/charts/figure-export.ts"
     );
     const chart = document.getElementById("chart");
     const Plotly = window.Plotly;
