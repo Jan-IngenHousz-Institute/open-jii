@@ -369,6 +369,30 @@ categories. When a series has multiple bars at the same X value, those bars
 stack in its slot. A panel with stacked bars can still set the spacing for
 other panels that share its X scale.
 
+### Draw a reference line
+
+Open **Style**, expand **Reference lines**, and select **Add reference line**.
+Choose **X** for a vertical line or **Y** for a horizontal line, then enter its
+value. You can set the colour, dash pattern, and an optional label.
+
+Scatter, line, bubble, and area charts also offer **Sloped**. Enter a slope and
+intercept in the chart's units. The line follows `y = slope × x + intercept`.
+If either field is empty or invalid, chart changes wait to save until both
+fields contain a finite number.
+Use slope **1** and intercept **0** for a 1:1 line when comparing two sensors.
+The line appears in every panel it crosses, and its label appears in the first
+of those panels. The axes keep their data ranges. The line and label are hidden
+while you pan or zoom.
+
+On a logarithmic axis the line may curve, and positions at or below zero on that
+axis are omitted. Sloped lines need numeric X and Y axes. If your chart has a
+sloped line and you switch an axis to dates or categories, the line disappears
+and **Reference lines** shows a note. The line reappears when both axes are
+numeric again.
+
+When you switch chart types, horizontal and vertical lines stay in the chart
+settings. Switching to a chart type without **Sloped** removes sloped lines.
+
 ### Colour a scatter chart by a column
 
 On a scatter chart, the **Group by** shelf colours the points by a column. When

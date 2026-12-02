@@ -184,10 +184,6 @@ function BubbleAreaSeries({ form, flat }: ChartPanelProps) {
   );
 }
 
-function BubbleReferenceLines({ form, flat }: ChartPanelProps) {
-  return <ReferenceLinesSection form={form} flat={flat} />;
-}
-
 function BubbleFacetStyle({ form, flat }: ChartPanelProps) {
   return <FacetStyleSection form={form} flat={flat} />;
 }
@@ -230,7 +226,7 @@ export const bubbleStyleShelves: ShelfDef[] = [
     key: "referenceLines",
     labelKey: "workspace.style.referenceLines",
     icon: Minus,
-    Component: BubbleReferenceLines,
+    Component: ReferenceLinesSection,
   },
   {
     key: "facet",

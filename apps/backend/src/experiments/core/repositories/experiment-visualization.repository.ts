@@ -1,6 +1,10 @@
 import { Injectable, Inject, Logger } from "@nestjs/common";
 
 import {
+  UNSUPPORTED_SLOPED_REFERENCE_LINE_MESSAGE,
+  unsupportedSlopedReferenceLineIndexes,
+} from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import {
   and,
   eq,
   experimentVisualizations,
@@ -266,6 +270,14 @@ export class ExperimentVisualizationRepository {
         if (!candidate.success) {
           const fields = new Set(candidate.error.issues.map(({ path }) => path.join(".")));
           throw AppError.validationError(`Invalid saved chart fields: ${[...fields].join(", ")}`);
+        }
+
+        if (
+          (dto.chartType !== undefined || dto.config !== undefined) &&
+          unsupportedSlopedReferenceLineIndexes(candidate.data.chartType, candidate.data.config)
+            .length > 0
+        ) {
+          throw AppError.validationError(UNSUPPORTED_SLOPED_REFERENCE_LINE_MESSAGE);
         }
 
         const updated = await tx

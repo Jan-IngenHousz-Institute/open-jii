@@ -23,6 +23,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 
 import type { ChartFormValues } from "../../../experiment-visualizations/charts/chart-config";
+import { configWithSupportedReferenceLines } from "../../../experiment-visualizations/charts/chart-options";
 import { getChartTypeDef } from "../../../experiment-visualizations/charts/chart-registry";
 import { ChartTypePicker } from "../../../experiment-visualizations/workspace/chart-type-picker";
 import {
@@ -91,8 +92,16 @@ export function BuilderBody({ experimentId, renderWidgetTab }: BuilderBodyProps)
   const applyChartType = (type: ExperimentChartType) => {
     const def = getChartTypeDef(type);
     const currentTable = form.getValues("dataConfig.tableName");
+    const referenceLines = form.getValues("config.referenceLines");
     form.setValue("chartFamily", def.family, { shouldDirty: true });
-    form.setValue("config", def.defaultConfig(), { shouldDirty: true });
+    form.setValue(
+      "config",
+      configWithSupportedReferenceLines(type, {
+        ...def.defaultConfig(),
+        ...(referenceLines && { referenceLines }),
+      }),
+      { shouldDirty: true },
+    );
     form.setValue("dataConfig", def.defaultDataConfig(currentTable), { shouldDirty: true });
     form.setValue("chartType", type, { shouldDirty: true });
   };

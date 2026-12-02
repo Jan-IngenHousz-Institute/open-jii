@@ -26,10 +26,12 @@ import { useColumnMetadata } from "../../../hooks/experiment/useColumnMetadata/u
 import { useExperimentTables } from "../../../hooks/experiment/useExperimentTables/useExperimentTables";
 import { DataFreshness } from "../../experiment-data/data-freshness";
 import type { ChartFormValues } from "../charts/chart-config";
+import { configWithSupportedReferenceLines } from "../charts/chart-options";
 import { getChartTypeDef } from "../charts/chart-registry";
 import type { HeatmapValueRange } from "../charts/scientific/heatmap/options";
 import { HeatmapPreviewValueRange } from "../charts/scientific/heatmap/preview-value-range";
 import { ChartTypePicker } from "./chart-type-picker";
+import { ChartAxisPreviewProvider } from "./context/chart-axis-preview-context";
 import { WorkspaceCanvas } from "./workspace-canvas";
 import { WorkspaceInspector } from "./workspace-inspector";
 
@@ -38,7 +40,15 @@ interface VisualizationWorkspaceProps {
   visualizationId: string;
 }
 
-export function VisualizationWorkspace({
+export function VisualizationWorkspace(props: VisualizationWorkspaceProps) {
+  return (
+    <ChartAxisPreviewProvider>
+      <VisualizationWorkspaceContent {...props} />
+    </ChartAxisPreviewProvider>
+  );
+}
+
+function VisualizationWorkspaceContent({
   experimentId,
   visualizationId,
 }: VisualizationWorkspaceProps) {
@@ -110,8 +120,16 @@ export function VisualizationWorkspace({
   const applyChartType = (type: ExperimentChartType) => {
     const def = getChartTypeDef(type);
     const tableName = form.getValues("dataConfig.tableName");
+    const referenceLines = form.getValues("config.referenceLines");
     form.setValue("chartFamily", def.family, { shouldDirty: true });
-    form.setValue("config", def.defaultConfig(), { shouldDirty: true });
+    form.setValue(
+      "config",
+      configWithSupportedReferenceLines(type, {
+        ...def.defaultConfig(),
+        ...(referenceLines && { referenceLines }),
+      }),
+      { shouldDirty: true },
+    );
     form.setValue("dataConfig", def.defaultDataConfig(tableName), { shouldDirty: true });
     form.setValue("chartType", type, { shouldDirty: true });
   };

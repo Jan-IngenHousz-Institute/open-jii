@@ -1,11 +1,16 @@
-import { createExperimentDataTable, createExperimentTable } from "@/test/factories";
+import {
+  createExperimentDataTable,
+  createExperimentTable,
+  createVisualization,
+} from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
-import { useForm, FormProvider } from "react-hook-form";
+import { useForm, FormProvider, useFormContext } from "react-hook-form";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { zUpdateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import { AutosaveStatusProvider } from "../../shared/autosave/autosave-status-context";
 import { lineChartType } from "../charts/basic/line";
@@ -13,6 +18,7 @@ import { scatterChartType } from "../charts/basic/scatter";
 import type { ChartFormValues } from "../charts/chart-config";
 import { heatmapDefaultConfig } from "../charts/scientific/heatmap/defaults";
 import { DataSourcesFieldArrayProvider } from "./context/data-sources-field-array-context";
+import { useVisualizationAutosave } from "./hooks/use-visualization-autosave";
 import { VisualizationWorkspace } from "./visualization-workspace";
 
 function defaults(overrides: Partial<ChartFormValues> = {}): ChartFormValues {
@@ -27,17 +33,30 @@ function defaults(overrides: Partial<ChartFormValues> = {}): ChartFormValues {
   };
 }
 
-function Harness({ formDefaults = defaults() }: { formDefaults?: ChartFormValues } = {}) {
+function Harness({
+  formDefaults = defaults(),
+  autosave = false,
+}: { formDefaults?: ChartFormValues; autosave?: boolean } = {}) {
   const form = useForm<ChartFormValues>({ defaultValues: formDefaults });
   return (
     <FormProvider {...form}>
       <DataSourcesFieldArrayProvider form={form}>
         <AutosaveStatusProvider>
-          <VisualizationWorkspace experimentId="exp-1" visualizationId="viz-1" />
+          {autosave ? (
+            <AutosavingWorkspace />
+          ) : (
+            <VisualizationWorkspace experimentId="exp-1" visualizationId="viz-1" />
+          )}
         </AutosaveStatusProvider>
       </DataSourcesFieldArrayProvider>
     </FormProvider>
   );
+}
+
+function AutosavingWorkspace() {
+  const form = useFormContext<ChartFormValues>();
+  useVisualizationAutosave({ form, experimentId: "exp-1", visualizationId: "viz-1" });
+  return <VisualizationWorkspace experimentId="exp-1" visualizationId="viz-1" />;
 }
 
 function mountTablesAndData(tableNames: string[] = ["readings"]) {
@@ -273,6 +292,55 @@ describe("VisualizationWorkspace", () => {
 
     expect(formRef.getValues("chartType")).toBe("scatter");
     expect(formRef.getValues("chartFamily")).toBe(scatterChartType.family);
+  });
+
+  it("autosaves the axis-aligned lines when switching to a chart that cannot draw sloped lines", async () => {
+    mountTablesAndData();
+    const user = userEvent.setup();
+    const update = server.mount(contract.experiments.updateExperimentVisualization, {
+      body: createVisualization({
+        id: "viz-1",
+        chartFamily: "scientific",
+        chartType: "correlation-matrix",
+      }),
+    });
+    const axisAlignedLines = [
+      { axis: "x", value: 2, label: "Threshold" },
+      { axis: "y", value: 5, dash: "dot" },
+    ] as const;
+    render(
+      <Harness
+        autosave
+        formDefaults={defaults({
+          dataConfig: {
+            tableName: "readings",
+            dataSources: [{ tableName: "readings", columnName: "time", role: "x" }],
+          },
+          config: {
+            ...lineChartType.defaultConfig(),
+            referenceLines: [...axisAlignedLines, { axis: "sloped", slope: 1, intercept: 0 }],
+          },
+        })}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /workspace\.charts\.pickerLabel/ }));
+    await user.click(screen.getByRole("tab", { name: "workspace.families.scientific" }));
+    await user.click(
+      screen.getByRole("button", { name: "workspace.charts.types.correlationMatrix" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "workspace.charts.switchConfirm" }));
+
+    await waitFor(
+      () => {
+        expect(zUpdateExperimentVisualizationBody.parse(update.body)).toMatchObject({
+          chartType: "correlation-matrix",
+          chartFamily: "scientific",
+          config: { referenceLines: axisAlignedLines },
+        });
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("dismisses the confirm dialog without changing the chart type when cancelled", async () => {
