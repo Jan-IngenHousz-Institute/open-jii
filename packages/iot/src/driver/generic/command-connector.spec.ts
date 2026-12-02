@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { DEFAULT_MAX_BUFFER_SIZE } from "../driver-base";
-import type { MockTransport } from "../testing/mock-transport";
-import { createMockTransport } from "../testing/mock-transport";
-import { GenericCommandConnector } from "./command-connector";
+import { DEFAULT_MAX_BUFFER_SIZE } from "../driver-base.ts";
+import type { MockTransport } from "../testing/mock-transport.ts";
+import { createMockTransport } from "../testing/mock-transport.ts";
+import { GenericCommandConnector } from "./command-connector.ts";
 
 describe("GenericCommandConnector", () => {
   let connector: GenericCommandConnector;

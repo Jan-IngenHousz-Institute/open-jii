@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { authenticate, parseArgs } from "./grafana-auth.js";
-import type { GrafanaAuthArgs, GrafanaAuthDependencies } from "./grafana-auth.js";
+import { authenticate, parseArgs } from "./grafana-auth.ts";
+import type { GrafanaAuthArgs, GrafanaAuthDependencies } from "./grafana-auth.ts";
 
 const args: GrafanaAuthArgs = {
   environment: "prod",

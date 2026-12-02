@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { LinearClient } from "../lib/linear.js";
-import { applyChanges, groupChanges, parseArgs, parseChangeFile } from "./linear-apply.js";
+import type { LinearClient } from "../lib/linear.ts";
+import { applyChanges, groupChanges, parseArgs, parseChangeFile } from "./linear-apply.ts";
 
 const issueA = "11111111-1111-4111-8111-111111111111";
 const issueB = "22222222-2222-4222-8222-222222222222";

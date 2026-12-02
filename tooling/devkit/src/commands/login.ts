@@ -1,8 +1,8 @@
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { repositoryRoot, resolveAuthSecret, resolveDatabaseUrl } from "../lib/config.js";
-import { readLatestSignInOtp } from "../lib/otp.js";
+import { repositoryRoot, resolveAuthSecret, resolveDatabaseUrl } from "../lib/config.ts";
+import { readLatestSignInOtp } from "../lib/otp.ts";
 
 interface LoginDependencies {
   root: string;

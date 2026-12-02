@@ -1,5 +1,5 @@
-import type { StreamRecord, StreamWriter } from "./aws.js";
-import type { Entry, Message } from "./ingest-replay-messages.js";
+import type { StreamRecord, StreamWriter } from "./aws.ts";
+import type { Entry, Message } from "./ingest-replay-messages.ts";
 
 // A quarter of a shard's write limit (1,000 records, 1 MiB a second), leaving live ingest the rest.
 const BATCH_RECORDS = 250;

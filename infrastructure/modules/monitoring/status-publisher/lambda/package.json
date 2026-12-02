@@ -2,10 +2,11 @@
   "name": "status-publisher",
   "private": true,
   "version": "1.0.0",
+  "type": "module",
   "description": "Checks the platform every minute and publishes the public status page's data",
   "main": "index.js",
   "scripts": {
-    "sync": "rm -rf ./lib && cp -R ../../../../../packages/monitoring/dist ./lib",
+    "sync": "rm -rf ./lib && mkdir ./lib && cp ../../../../../packages/monitoring/dist/*.js ./lib/",
     "build": "npm run sync && npm ci --omit=dev && rm -f function.zip && zip -Xr function.zip index.js package.json lib node_modules > /dev/null"
   },
   "dependencies": {

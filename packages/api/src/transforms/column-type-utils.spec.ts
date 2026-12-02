@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import {
   ExperimentColumnPrimitiveType,
   WellKnownColumnTypes,
-} from "../domains/experiment/data/experiment-data.schema";
+} from "../domains/experiment/data/experiment-data.schema.ts";
 import {
   isNumericType,
   isArrayType,
@@ -23,7 +23,7 @@ import {
   getColumnKind,
   isPlottableColumn,
   isCategoricalColumnType,
-} from "./column-type-utils";
+} from "./column-type-utils.ts";
 
 describe("column-type-utils", () => {
   describe("isNumericType", () => {

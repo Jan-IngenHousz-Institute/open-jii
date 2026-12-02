@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 
-import { pathFromRoot, repositoryRoot, requireLinearApiKey } from "../lib/config.js";
-import { createFileAudit, createLinearClient } from "../lib/linear.js";
-import type { LinearClient } from "../lib/linear.js";
+import { pathFromRoot, repositoryRoot, requireLinearApiKey } from "../lib/config.ts";
+import { createFileAudit, createLinearClient } from "../lib/linear.ts";
+import type { LinearClient } from "../lib/linear.ts";
 
 export interface IssueUpdate {
   addedLabelIds?: string[];

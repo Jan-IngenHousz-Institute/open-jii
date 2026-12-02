@@ -5,8 +5,8 @@ import {
   incidentSchema,
   incidentUpdateSchema,
   noticeSchema,
-} from "./status-document.js";
-import type { Incident, IncidentUpdate, Notice } from "./status-document.js";
+} from "./status-document.ts";
+import type { Incident, IncidentUpdate, Notice } from "./status-document.ts";
 
 // What an editor writes in Contentful for the status page: incidents with their updates, and the
 // notices that reuse the site's alert entries. The publisher POSTs STATUS_CONTENT_QUERY and maps

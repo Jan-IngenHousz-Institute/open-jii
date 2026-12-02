@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { LinearClient } from "../lib/linear.js";
-import { parseDraft } from "../lib/ticket-draft.js";
-import { createTickets, emptyState, parseArgs, resolveNames, statePath } from "./linear-create.js";
-import type { CreateDependencies, CreateState } from "./linear-create.js";
+import type { LinearClient } from "../lib/linear.ts";
+import { parseDraft } from "../lib/ticket-draft.ts";
+import { createTickets, emptyState, parseArgs, resolveNames, statePath } from "./linear-create.ts";
+import type { CreateDependencies, CreateState } from "./linear-create.ts";
 
 const shape = `## User story
 

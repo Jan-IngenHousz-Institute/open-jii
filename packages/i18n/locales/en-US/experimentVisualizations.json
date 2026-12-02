@@ -249,6 +249,21 @@
       "allChangesSaved": "All changes saved",
       "saveFailed": "Couldn't save your changes"
     },
+    "exportFigure": {
+      "title": "Export figure",
+      "format": "File format",
+      "resolution": "Resolution",
+      "dpi": "{{dpi}} dpi",
+      "caption": "Include the chart name and link",
+      "webglNotice": "SVG embeds WebGL-drawn points as a bitmap at up to 4× screen resolution, about 384 dpi.",
+      "webglPngNotice": "WebGL-drawn points are capped at 4× screen resolution, about 384 dpi.",
+      "useLowerDpi": "This figure is too large for PNG at the selected resolution. Choose {{dpi}} dpi or SVG.",
+      "useSvg": "This figure is too large for PNG at any available resolution. Choose SVG.",
+      "pngAllocationError": "Your browser could not create a PNG at this size. Try a lower resolution or choose SVG.",
+      "download": "Download",
+      "downloading": "Preparing download…",
+      "error": "Could not export the figure. Try downloading it again."
+    },
     "detailsSidebar": {
       "title": "Details",
       "collapsedSummary": "Updated {{updatedAt}}",

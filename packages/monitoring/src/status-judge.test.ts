@@ -8,9 +8,9 @@ import {
   RULE_WINDOW_MINUTES,
   STATUS_SIGNAL_IDS,
   statusSignals,
-} from "./status-components.js";
-import type { StatusConfig, StatusReadings } from "./status-components.js";
-import { STATUS_COMPONENT_IDS, statusDocumentSchema } from "./status-document.js";
+} from "./status-components.ts";
+import type { StatusConfig, StatusReadings } from "./status-components.ts";
+import { STATUS_COMPONENT_IDS, statusDocumentSchema } from "./status-document.ts";
 import type {
   ComponentState,
   DayRecord,
@@ -18,8 +18,8 @@ import type {
   Notice,
   StatusComponent,
   StatusComponentId,
-} from "./status-document.js";
-import { DAY_DEGRADED_MINUTES, dayState } from "./status-history.js";
+} from "./status-document.ts";
+import { DAY_DEGRADED_MINUTES, dayState } from "./status-history.ts";
 import {
   DELIVERY_DEGRADED_LATENCY_MINUTES,
   DELIVERY_OUTAGE_LATENCY_MINUTES,
@@ -44,15 +44,15 @@ import {
   judgeStatus,
   publisherStateSchema,
   worstState,
-} from "./status-judge.js";
+} from "./status-judge.ts";
 import type {
   ComponentEvidence,
   JudgeResult,
   PublisherState,
   StatusProbeResult,
   StatusProbes,
-} from "./status-judge.js";
-import { collapseReadings } from "./status-readings.js";
+} from "./status-judge.ts";
+import { collapseReadings } from "./status-readings.ts";
 
 const LIVE_IDS: StatusComponentId[] = [
   "platform",

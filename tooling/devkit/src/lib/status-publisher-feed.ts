@@ -3,7 +3,7 @@ import { GetObjectCommand, NoSuchKey, S3Client } from "@aws-sdk/client-s3";
 import { statusFeedStateSchema } from "@repo/monitoring/status-feed";
 import type { StatusFeedState } from "@repo/monitoring/status-feed";
 
-import type { Target } from "./status-incident-preview.js";
+import type { Target } from "./status-incident-preview.ts";
 
 // Written by the status publisher beside its history; the bucket and the profile follow the target.
 const FEED_KEY = "status-feed.json";

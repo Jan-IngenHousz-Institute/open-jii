@@ -3,7 +3,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "b
 import { emailOTP } from "better-auth/plugins";
 import { z } from "zod";
 
-import { PlayReviewAccount } from "./play-review-account";
+import { PlayReviewAccount } from "./play-review-account.ts";
 
 const OTP_LENGTH = 6;
 const SIGN_IN_PATH = "/sign-in/email-otp";

@@ -1,17 +1,17 @@
 /** Spectral tool board: drives one LED and reads the twelve channels an LED calibration measures against. */
-import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base";
-import type { ITransportAdapter } from "../../transport/interface";
-import type { Logger } from "../../utils/logger/logger";
-import { defaultLogger } from "../../utils/logger/logger";
-import type { BenchInstrument, InstrumentReading, InstrumentSetpoint } from "../interface";
-import { handshakeMatches } from "../interface";
+import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.ts";
+import type { ITransportAdapter } from "../../transport/interface.ts";
+import type { Logger } from "../../utils/logger/logger.ts";
+import { defaultLogger } from "../../utils/logger/logger.ts";
+import type { BenchInstrument, InstrumentReading, InstrumentSetpoint } from "../interface.ts";
+import { handshakeMatches } from "../interface.ts";
 import {
   CALITOOL_ACK,
   CALITOOL_COMMANDS,
   CALITOOL_IDENTITY_LINES,
   CALITOOL_IDENTITY_TOKEN,
   CALITOOL_LIMITS,
-} from "./commands";
+} from "./commands.ts";
 
 export interface CalitoolConfig {
   identifyTimeoutMs?: number;

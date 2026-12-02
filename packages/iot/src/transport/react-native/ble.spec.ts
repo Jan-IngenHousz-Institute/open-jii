@@ -1,8 +1,8 @@
 import type { BleManager, Device } from "react-native-ble-plx";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { RNBLEAdapter } from "./ble";
-import type { RNBLEConfig } from "./ble";
+import { RNBLEAdapter } from "./ble.ts";
+import type { RNBLEConfig } from "./ble.ts";
 
 vi.mock("react-native-ble-plx", () => ({
   BleManager: vi.fn(),
