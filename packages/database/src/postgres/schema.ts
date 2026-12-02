@@ -269,7 +269,7 @@ export const oauthClientResources = pgTable(
       columns: [t.resourceId],
       foreignColumns: [oauthResources.identifier],
     }).onDelete("cascade"),
-    index("oauth_client_resources_client_idx").on(t.clientId),
+    unique("oauth_client_resources_client_resource_key").on(t.clientId, t.resourceId),
     index("oauth_client_resources_resource_idx").on(t.resourceId),
   ],
 );
