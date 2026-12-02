@@ -45,7 +45,7 @@ module "backend_waf" {
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | -------- |
 | `service_name`                 | Base name for the service                                                                                                  | `string`       | none     | yes      |
 | `environment`                  | Environment name                                                                                                           | `string`       | none     | yes      |
-| `rate_limit_action`            | What the rate rules do with requests over their limit: `block`, or `count` to log them and let them through                | `string`       | `block`  | no       |
+| `rate_limit_action`            | The general and read rate rules either `block` requests over their limits or `count` them and let them through.            | `string`       | `block`  | no       |
 | `rate_limit`                   | Requests per 5-min window per IP                                                                                           | `number`       | `500`    | no       |
 | `read_rate_limit`              | A higher `limit` for GET and POST requests on `path_regex`, which must match no write route; `rate_limit` leaves them out  | `object`       | `null`   | no       |
 | `enable_mcp_rate_limit`        | Enable the blocking rule for `POST /mcp`                                                                                   | `bool`         | `false`  | no       |
@@ -113,3 +113,5 @@ To block, set `rate_limit_action = "block"`, the default, on the environment's W
 ## MCP request limit
 
 The backend ACLs in dev and prod enable `McpRateLimitRule`. It counts only `POST /mcp` by viewer IP and blocks over the configured limit independently of `rate_limit_action`. AWS WAF estimates the rate over the previous 60 seconds, so enforcement can lag. The general rate rule still counts these requests. See [AWS WAF rate-based rule settings](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html).
+
+The MCP rule publishes CloudWatch metrics and disables request sampling because WAF log redaction does not cover samples that could contain bearer tokens. [AWS WAF visibility settings](https://docs.aws.amazon.com/waf/latest/APIReference/API_VisibilityConfig.html)
