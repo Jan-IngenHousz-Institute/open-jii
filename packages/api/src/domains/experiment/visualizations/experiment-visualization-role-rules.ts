@@ -1,5 +1,9 @@
 import type { ColumnKind } from "../../../transforms/column-type-utils.ts";
-import { getColumnKind } from "../../../transforms/column-type-utils.ts";
+import {
+  getColumnKind,
+  isNumericType,
+  isPlottableColumn,
+} from "../../../transforms/column-type-utils.ts";
 import type {
   ExperimentAggregationFunction,
   ExperimentDataColumn,
@@ -28,6 +32,7 @@ export interface RoleContractEntry {
    * any plottable kind (numeric/temporal/categorical).
    */
   acceptedKinds?: readonly ColumnKind[];
+  acceptsType?: (type: string) => boolean;
 }
 
 export type RoleContract = Partial<Record<ExperimentRole, RoleContractEntry>>;
@@ -36,7 +41,55 @@ export type RoleContract = Partial<Record<ExperimentRole, RoleContractEntry>>;
 // categorical / temporal axes natively.
 const ANY_PLOTTABLE: readonly ColumnKind[] = ["numeric", "temporal", "categorical"];
 
+function arrayElementType(type: string): string | undefined {
+  return /^ARRAY\s*<\s*(.*?)\s*>$/i.exec(type.trim())?.[1];
+}
+
+export function isPairedTraceType(type: string): boolean {
+  const element = arrayElementType(type);
+  const fields = /^(?:STRUCT|OBJECT)\s*<\s*(.*?)\s*>$/i.exec(element ?? "")?.[1];
+  if (!fields) return false;
+  const pair =
+    /^\s*`?([tv])`?\s*:\s*([a-z]+)(?:\s*\([^)]*\))?\s*,\s*`?([tv])`?\s*:\s*([a-z]+)(?:\s*\([^)]*\))?\s*$/i.exec(
+      fields,
+    );
+  return Boolean(
+    pair &&
+      pair[1].toLowerCase() !== pair[3].toLowerCase() &&
+      isNumericType(pair[2].toUpperCase()) &&
+      isNumericType(pair[4].toUpperCase()),
+  );
+}
+
+function isTraceValueArray(type: string): boolean {
+  const element = arrayElementType(type)?.toUpperCase();
+  return (
+    type.trim().toUpperCase() === "ARRAY" ||
+    element === "VARIANT" ||
+    isNumericType(element) ||
+    isPairedTraceType(type)
+  );
+}
+
+function isTraceTimeArray(type: string): boolean {
+  const elementKind = getColumnKind(arrayElementType(type)?.toUpperCase());
+  return (
+    type.trim().toUpperCase() === "ARRAY" || elementKind === "numeric" || elementKind === "temporal"
+  );
+}
+
+export function isChartColumnCandidate(type: string, chartType: ExperimentChartType): boolean {
+  return (
+    isPlottableColumn(type) ||
+    (chartType === "trace" && (isTraceValueArray(type) || isTraceTimeArray(type)))
+  );
+}
+
 export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, RoleContract>> = {
+  trace: {
+    values: { required: true, cardinality: "single", acceptsType: isTraceValueArray },
+    times: { required: false, cardinality: "single", acceptsType: isTraceTimeArray },
+  },
   line: {
     // X is optional: when omitted, the renderer synthesises a row-index
     // X axis (`0..n-1`). Useful for quick "plot Y over observation
@@ -252,10 +305,7 @@ export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, Role
 };
 
 /**
- * Return the columns a given role can accept on a given chart type. Drops
- * complex types globally and applies the role's `acceptedKinds` if any.
- * Each chart's data-panel calls this once per shelf; the workspace passes
- * a single plottable column list that the chart slices per-role.
+ * Select columns for one shelf. Complex types require an explicit type rule.
  */
 export function filterColumnsForRole(
   columns: ExperimentDataColumn[],
@@ -274,6 +324,7 @@ export function filterColumnsForRole(
         ? ANY_PLOTTABLE
         : (entry?.acceptedKinds ?? ANY_PLOTTABLE);
   return columns.filter((col) => {
+    if (entry?.acceptsType) return entry.acceptsType(col.type_text);
     const kind = getColumnKind(col.type_text);
     if (!kind || kind === "complex") return false;
     return accepted.includes(kind);
