@@ -3270,7 +3270,9 @@ module "backend_waf" {
     limit      = 2500
     path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
-  enable_bot_control = true
+  enable_mcp_rate_limit = true
+  mcp_rate_limit        = 60
+  enable_bot_control    = true
 
   large_body_bypass_routes = [
     {
@@ -3308,6 +3310,7 @@ module "backend_cloudfront" {
   price_class = "PriceClass_200" # Adds edges in Africa, the Middle East and Asia, where many of our users are
   default_ttl = 0                # API shouldn't cache by default
   max_ttl     = 0                # API shouldn't cache by default
+  enable_mcp  = true
 
   # Security settings
   certificate_arn = module.route53.cloudfront_certificate_arns["api"] # Use the us-east-1 certificate for 'api'

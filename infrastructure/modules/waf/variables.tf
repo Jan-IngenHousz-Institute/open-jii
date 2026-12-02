@@ -39,6 +39,23 @@ variable "read_rate_limit" {
   }
 }
 
+variable "enable_mcp_rate_limit" {
+  description = "Enable the blocking rate limit for POST /mcp."
+  type        = bool
+  default     = false
+}
+
+variable "mcp_rate_limit" {
+  description = "Rate limit for POST /mcp requests per 60-second window from a single IP."
+  type        = number
+  default     = 60
+
+  validation {
+    condition     = var.mcp_rate_limit >= 10 && var.mcp_rate_limit <= 2000000000 && floor(var.mcp_rate_limit) == var.mcp_rate_limit
+    error_message = "mcp_rate_limit must be an integer between 10 and 2000000000."
+  }
+}
+
 variable "blocked_countries" {
   description = "List of country codes to block (ISO 3166-1 alpha-2)"
   type        = list(string)

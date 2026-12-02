@@ -342,8 +342,8 @@ resource "aws_wafv2_web_acl" "main" {
   }
 
   # The reads RateLimitRule leaves out, under their own higher limit. Each rate rule acts only on the
-  # requests in its scope, so the two never overlap. Its priority is last only because the others are
-  # taken; the allow rule before it takes only the large-body routes, none of them these reads.
+  # requests in its scope, so the two never overlap. The allow rule before it takes only the
+  # large-body routes, none of them these reads.
   dynamic "rule" {
     for_each = var.read_rate_limit == null ? [] : [var.read_rate_limit]
     content {
@@ -402,6 +402,64 @@ resource "aws_wafv2_web_acl" "main" {
       visibility_config {
         cloudwatch_metrics_enabled = true
         metric_name                = "ReadRateLimitRuleMetric"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = var.enable_mcp_rate_limit ? [1] : []
+    content {
+      name     = "McpRateLimitRule"
+      priority = 9
+
+      action {
+        block {}
+      }
+
+      statement {
+        rate_based_statement {
+          limit                 = var.mcp_rate_limit
+          evaluation_window_sec = 60
+          aggregate_key_type    = "IP"
+
+          scope_down_statement {
+            and_statement {
+              statement {
+                byte_match_statement {
+                  search_string         = "POST"
+                  positional_constraint = "EXACTLY"
+                  field_to_match {
+                    method {}
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
+                  }
+                }
+              }
+
+              statement {
+                byte_match_statement {
+                  search_string         = "/mcp"
+                  positional_constraint = "EXACTLY"
+                  field_to_match {
+                    uri_path {}
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "McpRateLimitRuleMetric"
         sampled_requests_enabled   = true
       }
     }
