@@ -219,17 +219,28 @@ jobs:
           set -euo pipefail
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
+          status=0
 
           for dir in $BUNDLE_DIRS; do
             name=$(basename "$(dirname "$dir")")
-            for zip in "$RUNNER_TEMP/$name.committed.zip" "$dir/function.zip"; do
+            for variant in committed rebuilt; do
+              zip="$dir/function.zip"
+              [ "$variant" = committed ] && zip="$RUNNER_TEMP/$name.committed.zip"
               loaded="$work/loaded"
               rm -rf "$loaded"
               unzip -q "$zip" -d "$loaded"
-              ( cd "$loaded" && node --input-type=module -e 'const { handler } = await import("./index.js"); if (typeof handler !== "function") { throw new Error("no handler export"); }' )
+              if ! ( cd "$loaded" && node --input-type=module -e 'const { handler } = await import("./index.js"); if (typeof handler !== "function") { throw new Error("no handler export"); }' ); then
+                echo "::error file=$dir/function.zip::the $variant $name handler does not load"
+                status=1
+              fi
             done
-            echo "$dir loads, committed and rebuilt"
           done
+
+          if [ "$status" -ne 0 ]; then
+            echo "Rebuild with: pnpm turbo run build --filter=@repo/monitoring, then pnpm run bundle in each lambda dir"
+            exit 1
+          fi
+          echo "Every committed and rebuilt handler loads"
 
       # Content, not zip bytes: zip output varies with the zip build and its deflate, so
       # every extracted file is compared instead, the AWS SDK included, and so is each
