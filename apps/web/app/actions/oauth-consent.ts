@@ -29,6 +29,7 @@ export async function submitOAuthConsent(userId: string, query: string, accept: 
       headers: {
         cookie,
         origin: new URL(env.NEXT_PUBLIC_BASE_URL).origin,
+        accept: "application/json",
         "content-type": "application/json",
       },
       body: JSON.stringify({ accept, oauth_query: query }),
@@ -46,6 +47,13 @@ export async function submitOAuthConsent(userId: string, query: string, accept: 
       const code = destination.searchParams.get("code");
       const error = destination.searchParams.get("error");
       if (accept ? code && !error : !code && error === "access_denied") {
+        const redirectUri = new URLSearchParams(query).get("redirect_uri");
+        if (!redirectUri) return { error: "invalidRequest" } as const;
+
+        const expected = new URL(redirectUri);
+        expected.search = destination.search;
+        if (destination.href !== expected.href) return { error: "invalidRequest" } as const;
+
         return { url: destination.href };
       }
     }
