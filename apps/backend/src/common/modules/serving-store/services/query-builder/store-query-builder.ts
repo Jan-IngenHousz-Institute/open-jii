@@ -587,7 +587,9 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
         const decimal = SparkDecimal.of(this.rowTypes.get(agg.column) ?? "");
         return {
           sql:
-            decimal === null ? `avg(${number()})` : this.decimalAverage(agg.column, column, decimal),
+            decimal === null
+              ? `avg(${number()})`
+              : this.decimalAverage(agg.column, column, decimal),
           alias,
         };
       }

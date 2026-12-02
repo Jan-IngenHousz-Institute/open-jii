@@ -899,7 +899,11 @@ describe("StoreAggregation", () => {
 
   it("refuses a group by a contributor's name, which the store does not hold", () => {
     const read = (aggregation: StoreQueryParams["aggregation"]) =>
-      adapter.buildExperimentQuery({ ...storeRead("groupedStats"), aggregation, ordering: undefined });
+      adapter.buildExperimentQuery({
+        ...storeRead("groupedStats"),
+        aggregation,
+        ordering: undefined,
+      });
     const byName = read({
       groupBy: [{ column: "contributor.name" }],
       functions: [{ column: "*", function: "count" }],
