@@ -1,9 +1,11 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { env } from "~/env";
 import { getAuthCallback, getExpiredOAuthReturn } from "~/lib/auth-callback";
+import { getOAuthErrorReturn } from "~/lib/oauth-redirect";
 
 import { authClient } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
@@ -28,6 +30,7 @@ export function OAuthLoginForm({
   isLastUsed,
 }: OAuthLoginFormProps) {
   const { t } = useTranslation();
+  const router = useRouter();
   const [isPending, setIsPending] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -45,11 +48,20 @@ export function OAuthLoginForm({
 
     const errorURL = `${env.NEXT_PUBLIC_BASE_URL}/login-error`;
 
-    await authClient.signIn.social({
-      provider: provider.id,
-      callbackURL: redirectUrl,
-      errorCallbackURL: errorURL,
-    });
+    try {
+      const result = await authClient.signIn.social({
+        provider: provider.id,
+        callbackURL: redirectUrl,
+        errorCallbackURL: errorURL,
+      });
+      const next = getOAuthErrorReturn(locale, result.error);
+      if (next) router.push(next);
+    } catch (error) {
+      const next = getOAuthErrorReturn(locale, error);
+      if (next) router.push(next);
+    } finally {
+      setIsPending(false);
+    }
   }
 
   const providerName = provider.id.charAt(0).toUpperCase() + provider.id.slice(1);

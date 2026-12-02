@@ -38,3 +38,12 @@ export function resolveAuthCallback(
     return fallback;
   }
 }
+const unsafeRedirectSchemes = new Set(["javascript:", "data:", "vbscript:"]);
+
+export function getAuthRedirectUrl(data: unknown): string | undefined {
+  if (!data || typeof data !== "object" || !("redirect" in data) || !data.redirect) return;
+  if (!("url" in data) || typeof data.url !== "string" || !data.url.trim()) return;
+
+  if (URL.canParse(data.url) && unsafeRedirectSchemes.has(new URL(data.url).protocol)) return;
+  return data.url;
+}

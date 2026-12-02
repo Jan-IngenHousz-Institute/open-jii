@@ -1,16 +1,17 @@
 import { env } from "~/env";
 import type { SearchParamType } from "~/util/searchParams";
 
-import { MCP_SCOPES, oauthScopes } from "@repo/auth/mcp";
+import { MCP_SCOPES } from "@repo/auth/mcp";
 
-import { isOAuthRedirect } from "./oauth-redirect";
+export const providerUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/oauth2`;
 
-const providerUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/oauth2`;
-
-const permissions = {
-  [MCP_SCOPES.read]: "auth.consent.read",
-  [MCP_SCOPES.write]: "auth.consent.write",
-} as const;
+const permissions = new Map([
+  [MCP_SCOPES.read, "auth.consent.read"],
+  [MCP_SCOPES.write, "auth.consent.write"],
+  ["openid", null],
+  ["profile", null],
+  ["offline_access", null],
+]);
 
 export function getOAuthConsentRequest(searchParams: Record<string, SearchParamType>) {
   const signedNames = new Set([searchParams.ba_param].flat());
@@ -26,6 +27,7 @@ export function getOAuthConsentRequest(searchParams: Record<string, SearchParamT
 
   const required = ["client_id", "scope", "redirect_uri", "response_type", "exp", "sig"];
   if (required.some((name) => query.getAll(name).length !== 1)) return null;
+  if (query.has("claims")) return null;
 
   const clientId = query.get("client_id");
   const expiry = Number(query.get("exp"));
@@ -35,15 +37,15 @@ export function getOAuthConsentRequest(searchParams: Record<string, SearchParamT
   }
 
   const scopes = new Set(query.get("scope")?.split(" ").filter(Boolean));
-  if ([...scopes].some((scope) => !oauthScopes.includes(scope))) return null;
+  if ([...scopes].some((scope) => !permissions.has(scope))) return null;
 
   return {
     clientId,
     expiresAt: expiry * 1_000,
     query: query.toString(),
-    permissionKeys: Object.entries(permissions)
-      .filter(([scope]) => scopes.has(scope))
-      .map(([, key]) => key),
+    permissionKeys: [...permissions].flatMap(([scope, key]) =>
+      key !== null && scopes.has(scope) ? [key] : [],
+    ),
   };
 }
 
@@ -64,24 +66,4 @@ export async function getOAuthAppName(clientId: string, cookie: string) {
   } catch {
     return null;
   }
-}
-
-export async function submitOAuthConsent(query: string, accept: boolean) {
-  const response = await fetch(`${providerUrl}/consent`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ accept, oauth_query: query }),
-    redirect: "error",
-  });
-  if (!response.ok) return response.status === 400 ? "invalidRequest" : "submitFailed";
-
-  const data: unknown = await response.json();
-  if (!isOAuthRedirect(data)) return "submitFailed";
-  const destination = new URL(data.url);
-  const code = destination.searchParams.get("code");
-  const error = destination.searchParams.get("error");
-  if (accept ? !code || error : code || error !== "access_denied") return "submitFailed";
-
-  window.location.assign(destination.href);
 }

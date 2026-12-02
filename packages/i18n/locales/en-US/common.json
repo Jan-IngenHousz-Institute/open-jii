@@ -1045,7 +1045,11 @@
       "invalidRequest": "This request is missing, invalid, or expired. Start a new connection from the app.",
       "expiredRequest": "This request has expired. Start a new connection from the app.",
       "appUnavailable": "openJII could not load information about this app. Start a new connection from the app.",
-      "submitFailed": "openJII could not save your response. Start a new connection from the app."
+      "accountChanged": "You are now signed in as someone else or signed out. Start a new connection from the app.",
+      "submitFailed": "openJII could not confirm your response. Return to the app to check the connection.",
+      "approved": "App approved",
+      "declined": "App declined",
+      "returnToApp": "You can return to the app."
     }
   },
   "registration": {
