@@ -1,4 +1,8 @@
+import { MCP_SCOPES } from "@repo/mcp/tool-registry";
+
 import { sharedAuthOptions } from "./options.ts";
+
+export { MCP_SCOPES } from "@repo/mcp/tool-registry";
 
 // Trimmed the way Better Auth trims its baseURL, so the issuer matches the one it signs with.
 function withoutTrailingSlashes(url: string) {
@@ -19,11 +23,6 @@ export function oauthAddresses(apiUrl = "http://localhost:3020", webUrl = "http:
 }
 
 const addresses = oauthAddresses(process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_BASE_URL);
-
-export const MCP_SCOPES = {
-  read: "openjii:read",
-  write: "openjii:write",
-} as const;
 
 export const mcpResource = addresses.resource;
 

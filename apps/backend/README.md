@@ -54,6 +54,27 @@ pnpm --filter backend docker:logs
 pnpm --filter backend docker:down
 ```
 
+### Check the MCP endpoint
+
+Start two local backend processes on different ports with the same seeded Postgres
+database, auth secret, and canonical `NEXT_PUBLIC_API_URL`. Start the web app with
+that API address. For the enabled check, point `POSTHOG_HOST` at a local stub and
+use a test `POSTHOG_KEY` other than the example's `phc_0000`. Have the stub return
+an enabled `flags["external-agent-access"]` for the backend's `ENVIRONMENT_PREFIX`.
+The example sets it to `dev`. The backend uses `local` when the variable is unset.
+
+Export `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_BASE_URL`, and `MCP_SECOND_ORIGIN` for
+the three running processes. Set `DATABASE_URL` and `AUTH_SECRET` to match the
+local backend. Use a throwaway database. The check adds a temporary OAuth client
+and uses one-time email codes for the seed accounts.
+
+```bash
+pnpm --filter backend mcp:check
+```
+
+For the disabled case, restart the primary backend with the example
+`POSTHOG_KEY` and run `pnpm --filter backend mcp:check --flag-off`.
+
 ## Documentation
 
 - [API reference](https://docs.openjii.org/api) — generated REST and MQTT documentation

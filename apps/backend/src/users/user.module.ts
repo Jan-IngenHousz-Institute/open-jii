@@ -93,6 +93,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
   ],
   exports: [
     UserRepository,
+    GetUserUseCase,
     InvitationRepository,
     CreateInvitationUseCase,
     GetInvitationsUseCase,

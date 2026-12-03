@@ -22,6 +22,8 @@ vi.mock("@repo/auth/server", () => ({
   auth: {
     api: {
       getSession: mockGetSession,
+      getJwks: async () =>
+        (await vi.importActual<typeof AuthServer>("@repo/auth/server")).auth.api.getJwks(),
     },
     options: {
       trustedOrigins: ["http://localhost:3000"],
