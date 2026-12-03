@@ -1,19 +1,18 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { AfterHook, BeforeHook, Hook } from "@thallesp/nestjs-better-auth";
 import type { AuthHookContext } from "@thallesp/nestjs-better-auth";
-import { APIError, getSessionFromCtx } from "better-auth/api";
+import { getSessionFromCtx } from "better-auth/api";
 import { z } from "zod";
 
 import { MCP_SCOPES } from "@repo/auth/mcp";
-import { getAuthRedirectUrl } from "@repo/auth/redirects";
 import type { DatabaseInstance } from "@repo/database";
 import { and, eq, oauthClients, oauthConsents } from "@repo/database";
 
 import { NotifyAppConnectionUseCase } from "../../application/use-cases/notify-app-connection/notify-app-connection";
 
 const approval = z.object({ accept: z.literal(true), oauth_query: z.string() });
-const removal = z.object({ id: z.uuid() });
-const appPermissions = Object.values(MCP_SCOPES);
+const removal = z.object({ id: z.string() });
+const appPermissions = [MCP_SCOPES.read, MCP_SCOPES.write];
 
 function displayAppName(name: string | null): string | undefined {
   const trimmed = name?.trim();
@@ -92,39 +91,30 @@ export class AppConnectionAuthHook {
   async notifyAppConnected(ctx: AuthHookContext) {
     try {
       const change = this.changes.get(ctx.context);
-      const returned: unknown = ctx.context.returned;
-      if (change?.type !== "app_connected" || returned instanceof APIError) return;
-
-      const redirect = getAuthRedirectUrl(returned);
-      if (!redirect) return;
-      const { searchParams } = new URL(redirect);
-      if (searchParams.has("error") || !searchParams.get("code")) return;
+      if (change?.type !== "app_connected") return;
       if ((await getSessionFromCtx(ctx))?.user.id !== change.userId) return;
 
       const saved = await this.findApproval(change.userId, change.clientId);
       if (!saved) return;
+      const permissions = appPermissions.filter((scope) => saved.scopes.includes(scope));
       const previousScopes = change.previousScopes;
-      if (
-        previousScopes &&
-        !appPermissions.some(
-          (scope) => saved.scopes.includes(scope) && !previousScopes.includes(scope),
-        )
-      ) {
+      if (previousScopes && !permissions.some((scope) => !previousScopes.includes(scope))) {
         return;
       }
 
+      const connectedAt = saved.updatedAt.toISOString();
       await this.notifyAppConnection.execute(
         change.userId,
         {
           type: change.type,
           params: {
             appName: displayAppName(saved.appName),
-            readAccess: saved.scopes.includes(MCP_SCOPES.read) ? "true" : undefined,
-            writeAccess: saved.scopes.includes(MCP_SCOPES.write) ? "true" : undefined,
-            connectedAt: saved.updatedAt.toISOString(),
+            readAccess: permissions.includes(MCP_SCOPES.read) ? "true" : undefined,
+            writeAccess: permissions.includes(MCP_SCOPES.write) ? "true" : undefined,
+            connectedAt,
           },
         },
-        previousScopes ? undefined : `app-connected:${saved.id}`,
+        `app-connected:${saved.id}:${permissions.join(",")}:${connectedAt}`,
       );
     } catch (error) {
       this.logFailure("app_connected", error);
@@ -135,9 +125,16 @@ export class AppConnectionAuthHook {
   async notifyAppDisconnected(ctx: AuthHookContext) {
     try {
       const change = this.changes.get(ctx.context);
-      const returned: unknown = ctx.context.returned;
-      if (change?.type !== "app_disconnected" || returned !== undefined) return;
+      if (change?.type !== "app_disconnected") return;
       if ((await getSessionFromCtx(ctx))?.user.id !== change.userId) return;
+
+      const remaining = await this.database
+        .select({ id: oauthConsents.id })
+        .from(oauthConsents)
+        .where(
+          and(eq(oauthConsents.id, change.consentId), eq(oauthConsents.userId, change.userId)),
+        );
+      if (remaining.length > 0) return;
 
       await this.notifyAppConnection.execute(
         change.userId,

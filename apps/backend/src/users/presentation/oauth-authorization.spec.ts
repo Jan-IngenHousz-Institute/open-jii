@@ -1,6 +1,7 @@
 import { Test } from "@nestjs/testing";
 import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
 import type { BetterAuthOptions } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { toNodeHandler } from "better-auth/node";
 import nock from "nock";
 import {
@@ -145,11 +146,12 @@ async function seedClient(overrides: Partial<typeof oauthClients.$inferInsert> =
 interface AuthorizationOptions {
   resource?: string;
   scope?: string | null;
+  prompt?: "consent";
 }
 
 function authorizationParameters(
   clientId: string,
-  { resource, scope = scopes.join(" ") }: AuthorizationOptions = {},
+  { resource, scope = scopes.join(" "), prompt }: AuthorizationOptions = {},
 ) {
   const verifier = randomBytes(32).toString("base64url");
   const query = new URLSearchParams({
@@ -161,6 +163,7 @@ function authorizationParameters(
     code_challenge_method: "S256",
     state: randomUUID(),
     ...(resource ? { resource } : {}),
+    ...(prompt ? { prompt } : {}),
   });
   return { query, verifier };
 }
@@ -1336,7 +1339,7 @@ describe("app connection notices", () => {
     expect(email).toHaveBeenCalledTimes(1);
   });
 
-  it("notifies once when the researcher adds permission to make changes", async () => {
+  it("notifies once when two approvals grant the same permission to make changes", async () => {
     const owner = await signInResearcher();
     const approvedScopes = [...scopes, MCP_SCOPES.write];
     const app = await seedClient({ name: appName, scopes: approvedScopes });
@@ -1346,10 +1349,36 @@ describe("app connection notices", () => {
     email.mockClear();
     const priorNotices = await appNotices();
 
-    const { location } = await authorize(app.clientId, owner.cookie, {
-      scope: approvedScopes.join(" "),
+    const requestUpgrade = () =>
+      authorize(app.clientId, owner.cookie, { scope: approvedScopes.join(" ") });
+    const [first, second] = await Promise.all([requestUpgrade(), requestUpgrade()]);
+    const before = hooks.before;
+    let release!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      release = resolve;
     });
-    await approve(location, owner.cookie);
+    let captured = 0;
+    hooks.before = createAuthMiddleware(async (ctx) => {
+      await before?.(ctx);
+      if (ctx.path === "/oauth2/consent") {
+        captured += 1;
+        await ready;
+      }
+    });
+    vi.setSystemTime(Date.now());
+    const updates = Promise.allSettled([
+      approve(first.location, owner.cookie),
+      approve(second.location, owner.cookie),
+    ]);
+    try {
+      await expect.poll(() => captured).toBe(2);
+    } finally {
+      release();
+      await updates;
+      hooks.before = before;
+      vi.useRealTimers();
+    }
+    expect((await updates).map(({ status }) => status)).toEqual(["fulfilled", "fulfilled"]);
 
     const notices = await appNotices();
     expect(notices).toHaveLength(2);
@@ -1370,6 +1399,104 @@ describe("app connection notices", () => {
       writeAccess: "true",
       connectedAt,
     });
+  });
+
+  it("notifies on a stored approval when the app is unavailable at the end of authorization", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient({ name: appName });
+    const email = watchEmail();
+    const { location } = await authorize(app.clientId, owner.cookie);
+    await db
+      .update(oauthClients)
+      .set({ disabled: true })
+      .where(eq(oauthClients.clientId, app.clientId));
+    const answer = await post(
+      "/oauth2/consent",
+      { accept: true, oauth_query: location.search.slice(1) },
+      owner.cookie,
+    );
+    const redirect = z.object({ url: z.string() }).parse(await answer.json());
+    const returned = new URL(redirect.url, webOrigin);
+    expect(returned.searchParams.has("code")).toBe(false);
+    expect(returned.searchParams.has("error")).toBe(true);
+
+    expect((await listConsents(owner.cookie)).map(({ clientId }) => clientId)).toEqual([
+      app.clientId,
+    ]);
+    const notices = await appNotices();
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({
+      recipientId: owner.userId,
+      type: "app_connected",
+      params: { appName, readAccess: "true" },
+    });
+    await drain();
+    expect(email).toHaveBeenCalledExactlyOnceWith({
+      type: "app_connected",
+      email: owner.email,
+      ...notices[0].params,
+    });
+  });
+
+  it("notifies again when a previously removed permission is granted", async () => {
+    const owner = await signInResearcher();
+    const approvedScopes = [...scopes, MCP_SCOPES.write];
+    const app = await seedClient({ scopes: approvedScopes });
+    const email = watchEmail();
+    const approveWith = async (requestedScopes: string[]) => {
+      const { location } = await authorize(app.clientId, owner.cookie, {
+        scope: requestedScopes.join(" "),
+        prompt: "consent",
+      });
+      await approve(location, owner.cookie);
+    };
+
+    const firstApprovalTime = Date.now();
+    vi.setSystemTime(firstApprovalTime);
+    try {
+      await approveWith(approvedScopes);
+      vi.setSystemTime(firstApprovalTime + 1_000);
+      await approveWith(scopes);
+      const [{ id }] = await listConsents(owner.cookie);
+      const [saved] = await db
+        .select({ scopes: oauthConsents.scopes })
+        .from(oauthConsents)
+        .where(eq(oauthConsents.id, id));
+      expect(saved.scopes).toEqual(scopes);
+      expect(await appNotices()).toHaveLength(1);
+
+      vi.setSystemTime(firstApprovalTime + 2_000);
+      await approveWith(approvedScopes);
+    } finally {
+      vi.useRealTimers();
+    }
+    const notices = await appNotices();
+    expect(notices).toHaveLength(2);
+    expect(notices.map(({ params }) => params.writeAccess)).toEqual(["true", "true"]);
+    await drain();
+    expect(email).toHaveBeenCalledTimes(2);
+  });
+
+  it("notifies again when the researcher reconnects the app", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    const email = watchEmail();
+    const connectApp = async () => {
+      await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+      const [{ id }] = await listConsents(owner.cookie);
+      return id;
+    };
+
+    const first = await connectApp();
+    expect((await remove(first, owner.cookie)).status).toBe(200);
+    expect(await connectApp()).not.toBe(first);
+    expect((await appNotices()).filter(({ type }) => type === "app_connected")).toHaveLength(2);
+    await drain();
+    expect(email.mock.calls.map(([details]) => details.type).sort()).toEqual([
+      "app_connected",
+      "app_connected",
+      "app_disconnected",
+    ]);
   });
 
   it("stays quiet when a researcher declines or a request is refused", async () => {
@@ -1430,6 +1557,47 @@ describe("app connection notices", () => {
       email: owner.email,
       ...(name ? { appName: name } : {}),
     });
+  });
+
+  it.each([
+    ["uppercase", (id: string) => id.toUpperCase()],
+    ["without hyphens", (id: string) => id.replaceAll("-", "")],
+  ])("notifies once after removing an approval using its ID %s", async (_format, spell) => {
+    const owner = await signInResearcher();
+    const app = await seedClient({ name: appName });
+    const email = watchEmail();
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const [{ id }] = await listConsents(owner.cookie);
+    await drain();
+    email.mockClear();
+
+    expect((await remove(spell(id), owner.cookie)).status).toBe(200);
+    expect(await listConsents(owner.cookie)).toEqual([]);
+    expect((await appNotices()).filter(({ type }) => type === "app_disconnected")).toHaveLength(1);
+    await drain();
+    expect(email).toHaveBeenCalledExactlyOnceWith({
+      type: "app_disconnected",
+      email: owner.email,
+      appName,
+    });
+  });
+
+  it("leaves the approval and notices in place when the removal ID cannot be read", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    const email = watchEmail();
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const approvals = await listConsents(owner.cookie);
+    const notices = await appNotices();
+    await drain();
+    email.mockClear();
+
+    const response = await remove("invalid-id", owner.cookie);
+    expect(response.ok).toBe(false);
+    expect(await listConsents(owner.cookie)).toEqual(approvals);
+    expect(await appNotices()).toEqual(notices);
+    await drain();
+    expect(email).not.toHaveBeenCalled();
   });
 
   it("keeps the approval and the removal even when notification storage fails", async () => {
