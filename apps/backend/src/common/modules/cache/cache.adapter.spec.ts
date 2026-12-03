@@ -5,7 +5,10 @@ import type { Cache } from "cache-manager";
 import type { CachePort as MacroCachePort } from "../../../macros/core/ports/cache.port";
 import { CACHE_PORT as MACRO_CACHE_PORT } from "../../../macros/core/ports/cache.port";
 import type { CachePort as MetricsCachePort } from "../../../metrics/core/ports/cache.port";
-import { CACHE_PORT as METRICS_CACHE_PORT } from "../../../metrics/core/ports/cache.port";
+import {
+  CACHE_PORT as METRICS_CACHE_PORT,
+  CACHE_STORE as METRICS_CACHE_STORE,
+} from "../../../metrics/core/ports/cache.port";
 import { TestHarness } from "../../../test/test-harness";
 import { CacheAdapter } from "./cache.adapter";
 
@@ -257,9 +260,11 @@ describe("CacheAdapter", () => {
 
   describe("metrics namespace", () => {
     let metricsCache: MetricsCachePort;
+    let metricsStore: Cache;
 
     beforeEach(() => {
       metricsCache = testApp.module.get<MetricsCachePort>(METRICS_CACHE_PORT);
+      metricsStore = testApp.module.get<Cache>(METRICS_CACHE_STORE);
     });
 
     it("stores results under the metrics prefix, with the moment they stop being fresh", async () => {
@@ -268,16 +273,16 @@ describe("CacheAdapter", () => {
       const result = await metricsCache.tryCache("miss-key", fetchFn);
 
       expect(result).toEqual({ registeredUsers: 5 });
-      const stored = await cacheManager.get<{ value: unknown; freshUntil: unknown }>(
+      const stored = await metricsStore.get<{ value: unknown; freshUntil: unknown }>(
         "metrics:miss-key",
       );
       expect(stored?.value).toEqual({ registeredUsers: 5 });
       expect(typeof stored?.freshUntil).toBe("number");
-      expect(await cacheManager.get("macro:miss-key")).toBeUndefined();
+      expect(await metricsStore.get("macro:miss-key")).toBeUndefined();
     });
 
     it("returns a fresh value without calling fetchFn", async () => {
-      await cacheManager.set("metrics:hit-key", {
+      await metricsStore.set("metrics:hit-key", {
         value: { registeredUsers: 7 },
         freshUntil: Date.now() + 60_000,
       });
@@ -297,7 +302,7 @@ describe("CacheAdapter", () => {
     });
 
     it("invalidates so the next read fetches again", async () => {
-      await cacheManager.set("metrics:inv-key", {
+      await metricsStore.set("metrics:inv-key", {
         value: { registeredUsers: 7 },
         freshUntil: Date.now() + 60_000,
       });

@@ -1,4 +1,3 @@
-import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { Module } from "@nestjs/common";
 import { createCache } from "cache-manager";
 import type { Cache } from "cache-manager";
@@ -8,7 +7,6 @@ import QuickLRU from "quick-lru";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
 import { CacheAdapter } from "../common/modules/cache/cache.adapter";
-import { CacheModule } from "../common/modules/cache/cache.module";
 import { DatabricksAdapter } from "../common/modules/databricks/databricks.adapter";
 import { DatabricksModule } from "../common/modules/databricks/databricks.module";
 import { ServingStoreAdapter } from "../common/modules/serving-store/serving-store.adapter";
@@ -20,7 +18,7 @@ import { GetPublicMetricsUseCase } from "./application/use-cases/get-public-metr
 import { GetResourceMetricsUseCase } from "./application/use-cases/get-resource-metrics/get-resource-metrics";
 import { GetScopedMetricsUseCase } from "./application/use-cases/get-scoped-metrics/get-scoped-metrics";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
-import { CACHE_PORT, EXPERIMENT_ACTIVITY_CACHE_PORT } from "./core/ports/cache.port";
+import { CACHE_PORT, CACHE_STORE, EXPERIMENT_ACTIVITY_CACHE_PORT } from "./core/ports/cache.port";
 import { METRICS_DATABRICKS_PORT } from "./core/ports/databricks.port";
 import { METRICS_SERVING_STORE_PORT } from "./core/ports/serving-store.port";
 import { MetricsRepository } from "./core/repositories/metrics.repository";
@@ -29,7 +27,7 @@ import { ResourceMetricsController } from "./presentation/resource-metrics.contr
 import { ScopedMetricsController } from "./presentation/scoped-metrics.controller";
 
 @Module({
-  imports: [DatabricksModule, ServingStoreModule, AnalyticsModule, CacheModule],
+  imports: [DatabricksModule, ServingStoreModule, AnalyticsModule],
   controllers: [MetricsController, ScopedMetricsController, ResourceMetricsController],
   providers: [
     MetricsRepository,
@@ -52,6 +50,22 @@ import { ScopedMetricsController } from "./presentation/scoped-metrics.controlle
       useExisting: AnalyticsAdapter,
     },
     {
+      provide: CACHE_STORE,
+      // Apart from the shared cache, where other keys written or read would push a platform figure
+      // out. It holds one key per source and figure, far below its bound, and keeps the snapshots
+      // as given, since parsing the largest on every hit blocks the event loop.
+      useFactory: () =>
+        createCache({
+          stores: [
+            new Keyv({
+              store: new QuickLRU({ maxSize: 50 }),
+              serialize: undefined,
+              deserialize: undefined,
+            }),
+          ],
+        }),
+    },
+    {
       provide: CACHE_PORT,
       // Public figures may be an hour old: every load asks the source, which can
       // mean waking the warehouse, and nobody reading them needs them fresher.
@@ -69,14 +83,14 @@ import { ScopedMetricsController } from "./presentation/scoped-metrics.controlle
           incompleteTtlMs: 5 * 60 * 1000,
           waitMs: 4000,
         }),
-      inject: [CACHE_MANAGER],
+      inject: [CACHE_STORE],
     },
     {
       provide: EXPERIMENT_ACTIVITY_CACHE_PORT,
       // The store counts a large experiment in seconds, so a first open waits for the count rather
-      // than answering empty after the platform figures' wait. Kept apart from the shared cache, so
-      // a key per experiment opened never competes with the platform figures for its room; this
-      // store keeps at most a thousand, dropping the least recently asked.
+      // than answering empty after the platform figures' wait. Kept apart from the platform
+      // figures, whose store is sized for one key per source and figure; this store keeps at most
+      // a thousand, dropping the least recently asked.
       useFactory: () =>
         new CacheAdapter(
           createCache({ stores: [new Keyv({ store: new QuickLRU({ maxSize: 500 }) })] }),
