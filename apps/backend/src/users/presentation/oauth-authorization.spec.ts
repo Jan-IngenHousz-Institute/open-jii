@@ -22,6 +22,7 @@ import { mcpIssuer, mcpResource, MCP_SCOPES, oauthLoginPage } from "@repo/auth/m
 import type * as AuthServer from "@repo/auth/server";
 import {
   and,
+  createSecondaryDatabase,
   db,
   eq,
   inArray,
@@ -1243,6 +1244,7 @@ describe("app connection notices", () => {
   const appName = "Research Notebook";
   const hooks: NonNullable<BetterAuthOptions["hooks"]> = auth.options.hooks;
   const originalHooks = { ...hooks };
+  const hookDatabase = createSecondaryDatabase();
   let hookApp: Awaited<ReturnType<typeof registerAppHook>> | undefined;
 
   async function registerAppHook() {
@@ -1250,7 +1252,7 @@ describe("app connection notices", () => {
       imports: [BetterAuthModule.forRoot({ auth, disableGlobalAuthGuard: true })],
       providers: [
         AppConnectionAuthHook,
-        { provide: "DATABASE", useValue: testApp.database },
+        { provide: "DATABASE", useValue: hookDatabase.database },
         {
           provide: NotifyAppConnectionUseCase,
           useValue: testApp.module.get<NotifyAppConnectionUseCase>(NotifyAppConnectionUseCase),
@@ -1267,7 +1269,11 @@ describe("app connection notices", () => {
   afterAll(async () => {
     hooks.before = originalHooks.before;
     hooks.after = originalHooks.after;
-    await hookApp?.close();
+    try {
+      await hookApp?.close();
+    } finally {
+      await hookDatabase.close();
+    }
   });
 
   const appNotices = () =>
@@ -1619,6 +1625,39 @@ describe("app connection notices", () => {
     expect(await appNotices()).toEqual(notices);
     await drain();
     expect(email).not.toHaveBeenCalled();
+  });
+
+  it("keeps the approval when the notification hook cannot read prior consent", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    const { location } = await authorize(app.clientId, owner.cookie);
+    vi.spyOn(hookDatabase.database, "select").mockImplementationOnce(() => {
+      throw new Error("Approval lookup unavailable");
+    });
+
+    await approve(location, owner.cookie);
+
+    expect((await listConsents(owner.cookie)).map(({ clientId }) => clientId)).toEqual([
+      app.clientId,
+    ]);
+    expect(await appNotices()).toEqual([]);
+  });
+
+  it("keeps the approval and removal when dispatch throws", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    vi.spyOn(testApp.module.get(NotifyAppConnectionUseCase), "execute").mockRejectedValue(
+      new Error("Notification dispatch unavailable"),
+    );
+
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const [{ id, clientId }] = await listConsents(owner.cookie);
+    expect(clientId).toBe(app.clientId);
+    expect(await appNotices()).toEqual([]);
+
+    expect((await remove(id, owner.cookie)).status).toBe(200);
+    expect(await listConsents(owner.cookie)).toEqual([]);
+    expect(await appNotices()).toEqual([]);
   });
 
   it("keeps the approval and the removal even when notification storage fails", async () => {
