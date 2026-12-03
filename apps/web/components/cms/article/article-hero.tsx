@@ -5,7 +5,7 @@ import {
   useContentfulLiveUpdates,
 } from "@contentful/live-preview/react";
 
-import type { PageBlogPostFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import type { ReferencePageBlogPostFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 import { useTranslation } from "@repo/i18n";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -15,7 +15,7 @@ import { ArticleAuthor } from "./article-author";
 import { ArticleLabel } from "./article-label";
 
 interface ArticleHeroProps {
-  article: PageBlogPostFieldsFragment;
+  article: ReferencePageBlogPostFieldsFragment;
   isFeatured?: boolean;
   isReversedLayout?: boolean;
   locale?: string;
@@ -31,7 +31,7 @@ export const ArticleHero: React.FC<ArticleHeroProps> = ({
     entryId: article.sys.id,
   });
   const { title, shortDescription, publishedDate } =
-    useContentfulLiveUpdates<PageBlogPostFieldsFragment>(article) as {
+    useContentfulLiveUpdates<ReferencePageBlogPostFieldsFragment>(article) as {
       title: string;
       shortDescription?: string;
       publishedDate?: string;

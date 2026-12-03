@@ -48,6 +48,7 @@ export const zExperimentChartType = z.enum([
   "polar",
   "correlation-matrix",
   "alluvial",
+  "trace",
 ]);
 
 export function supportsSlopedReferenceLines(chartType: ExperimentChartType): boolean {
@@ -73,6 +74,8 @@ export const zExperimentRole = z.enum([
   // Categorical (pie, donut)
   "labels",
   "values",
+  // Sample times for a trace
+  "times",
   // Network / sankey
   "source",
   "target",

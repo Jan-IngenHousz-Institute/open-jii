@@ -205,6 +205,31 @@ describe("FixtureQuery, reads", () => {
 
     expect(answer?.status).toBe(400);
   });
+
+  it("answers a POST /data/query body as GET /data answers the same read", () => {
+    const read = {
+      tableName: "plots",
+      page: 1,
+      pageSize: 2,
+      orderBy: "water",
+      orderDirection: "DESC",
+      filters: [{ column: "water", operator: "greater_than", value: 0 }],
+    };
+
+    const posted = query.answer("/data/query", new URLSearchParams(), read);
+
+    expect(posted?.status).toBe(200);
+    expect(posted).toEqual(ask("/data", read));
+  });
+
+  it("rejects a POST /data/query body the contract rejects", () => {
+    const answer = query.answer("/data/query", new URLSearchParams(), {
+      tableName: "plots",
+      page: "1",
+    });
+
+    expect(answer?.status).toBe(400);
+  });
 });
 
 describe("FixtureQuery, aggregation", () => {

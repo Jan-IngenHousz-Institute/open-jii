@@ -10,6 +10,6 @@ export function isUpdateRequired(
   now: Date,
 ): boolean {
   if (gate?.active !== true) return false;
-  if (gate.effectiveAt && new Date(gate.effectiveAt as string) > now) return false;
+  if (gate.effectiveAt && new Date(gate.effectiveAt) > now) return false;
   return gate.minVersion ? isVersionBelow(runningVersion, gate.minVersion) : false;
 }

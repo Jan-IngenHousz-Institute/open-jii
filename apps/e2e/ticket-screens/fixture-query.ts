@@ -3,6 +3,7 @@ import {
   DATA_QUERY_MAX_LIMIT,
   DISTINCT_VALUES_DEFAULT_LIMIT,
   zExperimentDataQuery,
+  zExperimentDataReadBody,
   zExperimentDistinctValuesQuery,
   zExperimentTableColumnsQuery,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
@@ -67,8 +68,11 @@ const PLAIN_PAGE_SIZE = 5;
 export class FixtureQuery {
   constructor(private readonly tables: readonly FixtureTable[]) {}
 
-  /** Answers a path below `/api/v1/experiments/{id}`, or null when it is not a data route. */
-  answer(path: string, params: URLSearchParams): DataRouteAnswer | null {
+  /**
+   * Answers a path below `/api/v1/experiments/{id}`, or null when it is not a data route. `body`
+   * is the JSON body of a `POST /data/query`, which carries the same read as `GET /data`.
+   */
+  answer(path: string, params: URLSearchParams, body?: unknown): DataRouteAnswer | null {
     const input = Object.fromEntries(params);
 
     if (path === "/tables") {
@@ -103,34 +107,44 @@ export class FixtureQuery {
     if (path === "/data") {
       const query = zExperimentDataQuery.safeParse(input);
       if (!query.success) return this.badRequest(query.error.message);
-      const table = this.find(query.data.tableName);
-      if (table === undefined) return this.notFound(query.data.tableName);
-      try {
-        const evaluatedAt = hasRelativeTimeFilters(query.data.filters)
-          ? relativeTimeMinute(Date.now())
-          : undefined;
-        const read = this.read(
-          query.data.join ? this.join(table, query.data.join) : table,
-          query.data,
-          evaluatedAt ?? 0,
-        );
-        return {
-          status: 200,
-          body: [
-            {
-              ...read,
-              ...(evaluatedAt === undefined
-                ? {}
-                : { filterEvaluatedAt: new Date(evaluatedAt).toISOString() }),
-            },
-          ],
-        };
-      } catch (error) {
-        return this.badRequest(error instanceof Error ? error.message : String(error));
-      }
+      return this.dataRead(query.data);
+    }
+
+    if (path === "/data/query") {
+      const query = zExperimentDataReadBody.safeParse(body);
+      if (!query.success) return this.badRequest(query.error.message);
+      return this.dataRead(query.data);
     }
 
     return null;
+  }
+
+  private dataRead(query: ExperimentDataQuery): DataRouteAnswer {
+    const table = this.find(query.tableName);
+    if (table === undefined) return this.notFound(query.tableName);
+    try {
+      const evaluatedAt = hasRelativeTimeFilters(query.filters)
+        ? relativeTimeMinute(Date.now())
+        : undefined;
+      const read = this.read(
+        query.join ? this.join(table, query.join) : table,
+        query,
+        evaluatedAt ?? 0,
+      );
+      return {
+        status: 200,
+        body: [
+          {
+            ...read,
+            ...(evaluatedAt === undefined
+              ? {}
+              : { filterEvaluatedAt: new Date(evaluatedAt).toISOString() }),
+          },
+        ],
+      };
+    } catch (error) {
+      return this.badRequest(error instanceof Error ? error.message : String(error));
+    }
   }
 
   // Synthetic warehouse boundary for capture only. SQL correctness is checked separately.

@@ -101,6 +101,7 @@ import type { WorkbookVersionSummary } from "@repo/api/domains/workbook/workbook
 import type { Workbook, WorkbookDetail } from "@repo/api/domains/workbook/workbook.schema";
 import type { useSession } from "@repo/auth/client";
 import type { Session } from "@repo/auth/types";
+import type { ComponentReleaseNoteFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 
 // ── Experiment ──────────────────────────────────────────────────
 
@@ -1565,6 +1566,30 @@ export function createSearchResult(overrides: Partial<SearchResult> = {}): Searc
     subtitle: null,
     meta: null,
     parent: null,
+    ...overrides,
+  };
+}
+
+let releaseNoteSeq = 0;
+
+export function createReleaseNote(
+  overrides: Partial<ComponentReleaseNoteFieldsFragment> = {},
+): ComponentReleaseNoteFieldsFragment {
+  releaseNoteSeq++;
+  return {
+    __typename: "ComponentReleaseNote",
+    sys: { id: `release-note-${releaseNoteSeq}` },
+    slug: `release-${releaseNoteSeq}`,
+    title: `Release ${releaseNoteSeq}`,
+    summary: null,
+    category: null,
+    surfaces: null,
+    publishedAt: "2026-10-01T00:00:00.000Z",
+    active: true,
+    body: null,
+    media: null,
+    cta: null,
+    seoFields: null,
     ...overrides,
   };
 }
