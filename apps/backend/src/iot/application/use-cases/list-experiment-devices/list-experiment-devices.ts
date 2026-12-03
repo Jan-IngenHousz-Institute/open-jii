@@ -428,15 +428,25 @@ function toIdentity(device: IotDeviceDto): ExperimentDeviceDto["device"] {
 }
 
 /**
- * Newest processing time first, then the higher firmware, a null lowest on each. Spark processes
- * a batch at one time, so a device's firmware groups can tie, and both sources return those fields
- * alike, so the tie breaks the same way on either.
+ * Newest processing time first, then the higher firmware, version, device name and battery, a null
+ * lowest on each. Spark processes a batch at one time, so a device's groups can tie on time, and
+ * the order is total over what the tab shows, so the source's row order never picks the row.
  */
 function byNewestFirmware(a: ExperimentDeviceStatsRow, b: ExperimentDeviceStatsRow): number {
   return (
-    (b.lastReportedAt ?? "").localeCompare(a.lastReportedAt ?? "") ||
-    FirmwareVersion.compare(b.firmware, a.firmware)
+    compareNullsLowest(b.lastReportedAt, a.lastReportedAt) ||
+    FirmwareVersion.compare(b.firmware, a.firmware) ||
+    FirmwareVersion.compare(b.version, a.version) ||
+    compareNullsLowest(b.deviceName, a.deviceName) ||
+    compareNullsLowest(b.battery, a.battery)
   );
+}
+
+function compareNullsLowest<T extends string | number>(a: T | null, b: T | null): number {
+  if (a === null || b === null) {
+    return Number(a !== null) - Number(b !== null);
+  }
+  return Number(a > b) - Number(a < b);
 }
 
 /** Most recent arrival in this experiment first; never-seen rows last. */
