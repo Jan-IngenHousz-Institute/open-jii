@@ -10,8 +10,10 @@ export interface ExperimentDeviceFacts {
 }
 
 export interface ExperimentDeviceCache {
+  /** `isShared` lets concurrent callers join the load; never for a load under a store deadline. */
   getOrLoad(
     key: string,
     load: () => Promise<Result<ExperimentDeviceFacts>>,
+    isShared: boolean,
   ): Promise<Result<ExperimentDeviceFacts>>;
 }

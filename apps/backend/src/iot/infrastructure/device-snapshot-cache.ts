@@ -6,16 +6,18 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
-/**
- * Keeps finished loads only, never one in flight: a load runs under the store deadline of the
- * request that started it, which a request joining it later must not inherit.
- */
 export class DeviceSnapshotCache<T> {
   private readonly entries = new Map<string, CacheEntry<T>>();
+  private readonly inFlight = new Map<string, Promise<T>>();
 
   constructor(private readonly isComplete: (snapshot: T) => boolean) {}
 
-  async getOrLoad(key: string, load: () => Promise<T>): Promise<T> {
+  /**
+   * `isShared` lets concurrent callers of one key join a load in flight. A load under a store
+   * deadline must not be shared, since a caller joining it would inherit the deadline of the
+   * request that started it.
+   */
+  async getOrLoad(key: string, load: () => Promise<T>, isShared: boolean): Promise<T> {
     const cached = this.entries.get(key);
     if (cached) {
       this.entries.delete(key);
@@ -25,6 +27,17 @@ export class DeviceSnapshotCache<T> {
       }
     }
 
+    if (!isShared) return this.loadAndStore(key, load);
+
+    const pending = this.inFlight.get(key);
+    if (pending) return pending;
+
+    const request = this.loadAndStore(key, load).finally(() => this.inFlight.delete(key));
+    this.inFlight.set(key, request);
+    return request;
+  }
+
+  private async loadAndStore(key: string, load: () => Promise<T>): Promise<T> {
     const snapshot = await load();
     if (this.isComplete(snapshot)) this.store(key, snapshot);
     return snapshot;
@@ -36,6 +49,8 @@ export class DeviceSnapshotCache<T> {
       if (entry.expiresAt <= now) this.entries.delete(cachedKey);
     }
 
+    // Replacing a key's entry takes no room from another key.
+    this.entries.delete(key);
     if (this.entries.size >= DEVICE_SNAPSHOT_CACHE_MAX_ENTRIES) {
       const oldest = this.entries.keys().next();
       if (!oldest.done) this.entries.delete(oldest.value);

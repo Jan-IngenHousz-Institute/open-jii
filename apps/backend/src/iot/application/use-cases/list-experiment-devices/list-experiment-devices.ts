@@ -122,12 +122,14 @@ export class ListExperimentDevicesUseCase {
 
     // Unpaged callers can start bound-device activity while publisher discovery runs.
     // Paged callers fetch activity once they know which rows to return. Only the store counts
-    // a capture sent twice once, so each source caches its own facts.
+    // a capture sent twice once, so each source caches its own facts. Only a warehouse load
+    // runs without a store deadline, so only it may be shared.
     const loadFacts = () => this.lookupFacts(experimentId, now, source);
+    const isWarehouseLoad = source === "warehouse";
     const [factsResult, boundActivityResult] = await Promise.all([
       query.page === undefined
         ? loadFacts()
-        : this.factsCache.getOrLoad(`${source}:${experimentId}`, loadFacts),
+        : this.factsCache.getOrLoad(`${source}:${experimentId}`, loadFacts, isWarehouseLoad),
       query.page === undefined
         ? this.lookupActivity([...boundThings], source)
         : success(new Map<string, string | null>()),

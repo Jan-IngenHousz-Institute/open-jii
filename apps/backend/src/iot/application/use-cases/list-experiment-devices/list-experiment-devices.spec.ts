@@ -16,6 +16,8 @@ import { TestHarness } from "../../../../test/test-harness";
 import type { DeviceDataSource } from "../../../core/models/device-data.model";
 import type { ExperimentDeviceReportedDto } from "../../../core/models/experiment-device.model";
 import type { DeviceReads } from "../../../core/ports/device-reads.port";
+import { EXPERIMENT_DEVICE_CACHE } from "../../../core/ports/experiment-device-cache.port";
+import type { ExperimentDeviceCache } from "../../../core/ports/experiment-device-cache.port";
 import { IOT_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
@@ -536,6 +538,38 @@ describe("ListExperimentDevicesUseCase", () => {
     expect(counts).toEqual([STORE.count, WAREHOUSE.count, STORE.count, WAREHOUSE.count]);
     expect(store.publishers).toHaveBeenCalledOnce();
     expect(warehouse.publishers).toHaveBeenCalledOnce();
+  });
+
+  it("runs one warehouse load for concurrent cold paged requests of one experiment", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "E", userId });
+    const warehouse = answerFacts(databricksAdapter, "publisher", WAREHOUSE);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    warehouse.publishers.mockImplementation(async () => {
+      await held;
+      return success([{ clientId: "publisher", ...WAREHOUSE }]);
+    });
+    const cache = vi.spyOn(
+      testApp.module.get<ExperimentDeviceCache>(EXPERIMENT_DEVICE_CACHE),
+      "getOrLoad",
+    );
+    const requests = 6;
+
+    const loads = Array.from({ length: requests }, () =>
+      useCase.execute(experiment.id, userId, "warehouse", NOW, { page: 1 }),
+    );
+    await vi.waitFor(() => expect(cache).toHaveBeenCalledTimes(requests));
+    release();
+    const results = await Promise.all(loads);
+
+    for (const result of results) {
+      assertSuccess(result);
+      expect(result.value.devices[0].recentData?.measurementCount).toBe(WAREHOUSE.count);
+    }
+    expect(warehouse.publishers).toHaveBeenCalledOnce();
+    expect(warehouse.stats).toHaveBeenCalledOnce();
   });
 
   it("reads the store again on the next page after a failed store load", async () => {

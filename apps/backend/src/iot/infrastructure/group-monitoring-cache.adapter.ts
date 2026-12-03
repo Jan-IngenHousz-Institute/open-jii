@@ -9,8 +9,9 @@ export class GroupMonitoringCacheAdapter implements GroupMonitoringCache {
     (result) => result.complete,
   );
 
+  // The group dashboard reads only the warehouse, which no store deadline bounds.
   async getOrLoad(key: string, load: () => Promise<GroupMonitoringLoad>) {
-    const { monitoring } = await this.cache.getOrLoad(key, load);
+    const { monitoring } = await this.cache.getOrLoad(key, load, true);
     return monitoring;
   }
 }
