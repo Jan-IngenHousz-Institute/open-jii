@@ -6,6 +6,11 @@ import {
   ListThingPrincipalsCommand,
   ResourceNotFoundException,
 } from "@aws-sdk/client-iot";
+import type {
+  CreateThingCommandInput,
+  DeleteThingCommandInput,
+  ListThingPrincipalsCommandInput,
+} from "@aws-sdk/client-iot";
 import { mockClient } from "aws-sdk-client-mock";
 
 import { createSecondaryDatabase, sql } from "@repo/database";
@@ -57,19 +62,22 @@ describe("AWS Thing lifecycle", () => {
     provisioning = testApp.module.get(DeviceThingService);
     things.clear();
     iot.reset();
-    iot.on(CreateThingCommand).callsFake(({ thingName: name }) => {
+    iot.on(CreateThingCommand).callsFake(({ thingName: name }: CreateThingCommandInput) => {
+      if (!name) throw new Error("Missing Thing name");
       things.set(name, thingArn);
       return { thingName: name, thingArn };
     });
     iot.on(AddThingToThingGroupCommand).resolves({});
-    iot.on(ListThingPrincipalsCommand).callsFake(({ thingName: name }) => {
-      if (!things.has(name)) {
-        throw new ResourceNotFoundException({ $metadata: {}, message: "Thing missing" });
-      }
-      return { principals: [] };
-    });
-    iot.on(DeleteThingCommand).callsFake(({ thingName: name }) => {
-      if (!things.delete(name)) {
+    iot
+      .on(ListThingPrincipalsCommand)
+      .callsFake(({ thingName: name }: ListThingPrincipalsCommandInput) => {
+        if (!name || !things.has(name)) {
+          throw new ResourceNotFoundException({ $metadata: {}, message: "Thing missing" });
+        }
+        return { principals: [] };
+      });
+    iot.on(DeleteThingCommand).callsFake(({ thingName: name }: DeleteThingCommandInput) => {
+      if (!name || !things.delete(name)) {
         throw new ResourceNotFoundException({ $metadata: {}, message: "Thing missing" });
       }
       return {};
@@ -127,8 +135,10 @@ describe("AWS Thing lifecycle", () => {
       });
       try {
         await vi.waitFor(() => expect(queryFinished).toBe(true));
+      } catch (error) {
+        finish.resolve();
+        throw error;
       } finally {
-        if (!queryFinished) finish.resolve();
         await unrelatedQuery;
       }
 
@@ -240,9 +250,6 @@ describe("AWS Thing lifecycle", () => {
   it("deletes an attempted device when AWS never created its Thing", async () => {
     const device = await registeredDevice();
     iot.on(CreateThingCommand).rejectsOnce(new Error("CreateThing rejected"));
-    iot
-      .on(DeleteThingCommand)
-      .rejectsOnce(new ResourceNotFoundException({ $metadata: {}, message: "Thing missing" }));
 
     assertFailure(await provisioning.ensureThing(device));
     assertSuccess(await deletion.execute(device.id, userId));
@@ -266,11 +273,11 @@ describe("AWS Thing lifecycle", () => {
 
   it("leaves the connected winner's Thing alone when web registration loses the insert", async () => {
     const registerWeb = testApp.module.get(RegisterIotDeviceUseCase);
-    const lookup = repo.findBySerialNumber.bind(repo);
+    const lookup = new IotDeviceRepository(testApp.database);
     const checked = deferred();
     const resume = deferred();
     vi.spyOn(repo, "findBySerialNumber").mockImplementationOnce(async (serial) => {
-      const result = await lookup(serial);
+      const result = await lookup.findBySerialNumber(serial);
       checked.resolve();
       await resume.promise;
       return result;
