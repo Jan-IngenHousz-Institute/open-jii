@@ -31,36 +31,34 @@ export class DeleteIotDeviceUseCase {
       userId,
     });
 
-    const deviceResult = await this.deviceRepository.findById(deviceId);
-    if (deviceResult.isFailure()) {
-      return failure(deviceResult.error);
-    }
-    const device = deviceResult.value;
-    if (!device) {
-      return failure(AppError.notFound(`IotDevice with ID ${deviceId} not found`));
-    }
-
-    // A live cert must not survive a deleted device.
-    if (device.certificateId) {
-      const revokeResult = await this.awsPort.setCertificateStatus(device.certificateId, "REVOKED");
-      if (revokeResult.isFailure()) {
-        return failure(revokeResult.error);
-      }
-    }
-
-    // A device registered by connection never had a thing (decision 2): nothing in AWS
-    // to clean up, so deleting it works with no cloud reachable.
-    if (device.thingArn) {
-      const cleanup = await this.deleteThing(device.thingName);
-      if (cleanup.isFailure()) {
-        return cleanup;
-      }
-    }
-
     const members = await this.sharingRepository.listMemberIds("device", deviceId);
     const name = await this.sharingRepository.findResourceName("device", deviceId);
 
     const deleteResult = await this.deviceRepository.transaction(async (tx) => {
+      const device = await this.deviceRepository.findByIdForUpdate(tx, deviceId);
+      if (!device) {
+        throw AppError.notFound(`IotDevice with ID ${deviceId} not found`);
+      }
+
+      // A live cert must not survive a deleted device.
+      if (device.certificateId) {
+        const revokeResult = await this.awsPort.setCertificateStatus(
+          device.certificateId,
+          "REVOKED",
+        );
+        if (revokeResult.isFailure()) {
+          throw revokeResult.error;
+        }
+      }
+
+      // Devices registered by connection can be deleted offline until first provisioning.
+      if (device.thingArn) {
+        const cleanup = await this.deleteThing(device.thingName);
+        if (cleanup.isFailure()) {
+          throw cleanup.error;
+        }
+      }
+
       const deleted = await this.deviceRepository.delete(tx, deviceId);
       if (deleted.length > 0) {
         await this.outboxRepository.owe(tx, [
