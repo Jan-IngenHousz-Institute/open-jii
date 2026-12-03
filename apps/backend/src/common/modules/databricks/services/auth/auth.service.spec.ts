@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import nock from "nock";
 
 import { TestHarness } from "../../../../../test/test-harness";
@@ -59,14 +60,16 @@ describe("DatabricksAuthService", () => {
         .post(DatabricksAuthService.TOKEN_ENDPOINT)
         .reply(401, { error_description: "Invalid client credentials" });
 
-      // Execute get access token
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
       const result = await authService.getAccessToken();
 
-      // Assert result is failure
-      expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe(
-        "Databricks token request: HTTP 401: Invalid client credentials",
+      expect(result.error.statusCode).toBe(500);
+      expect(result.error.code).toBe("INTERNAL_ERROR");
+      expect(result.error.message).toBe("Could not sign in to the warehouse");
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ detail: "HTTP 401: Invalid client credentials" }),
       );
     });
 
@@ -108,28 +111,36 @@ describe("DatabricksAuthService", () => {
         token_type: "Bearer",
       });
 
-      // Execute get access token
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
       const result = await authService.getAccessToken();
 
-      // Assert result is failure
-      expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Invalid token response");
+      expect(result.error.message).toBe("Could not sign in to the warehouse");
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          detail: "Invalid token response: missing access_token",
+        }),
+      );
     });
 
-    it("should handle network errors during token request", async () => {
-      // Mock token request with network error
+    it("answers a network failure without the warehouse's host, which reaches the log", async () => {
       nock(databricksHost)
         .post(DatabricksAuthService.TOKEN_ENDPOINT)
-        .replyWithError("Network error");
+        .replyWithError("getaddrinfo ENOTFOUND dbc-internal-1234.cloud.databricks.com");
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
 
-      // Execute get access token
       const result = await authService.getAccessToken();
 
-      // Assert result is failure
-      expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe("Databricks token request: Network error");
+      expect(result.error.statusCode).toBe(500);
+      expect(result.error.code).toBe("INTERNAL_ERROR");
+      expect(result.error.message).toBe("Could not sign in to the warehouse");
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          detail: "getaddrinfo ENOTFOUND dbc-internal-1234.cloud.databricks.com",
+        }),
+      );
     });
   });
 });

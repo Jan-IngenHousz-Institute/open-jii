@@ -103,13 +103,15 @@ export class DatabricksAuthService {
         return { access_token, token_type, expires_in };
       },
       (error) => {
+        // The token endpoint's answer, or a network error naming the host, stays in the log.
         this.logger.error({
           msg: "Failed to obtain access token",
           errorCode: ErrorCodes.DATABRICKS_AUTH_FAILED,
           operation: "getAccessToken",
+          detail: getAxiosErrorMessage(error),
           error,
         });
-        return apiErrorMapper(`Databricks token request: ${getAxiosErrorMessage(error)}`);
+        return AppError.internal("Could not sign in to the warehouse");
       },
     );
   }

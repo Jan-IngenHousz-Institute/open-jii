@@ -66,15 +66,15 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
   } = useDeviceExperiments(device.id);
   const bound = boundData ?? [];
 
-  const { data: activity } = useIotDeviceActivity(device.id);
+  const { data: activity, isError: isActivityError } = useIotDeviceActivity(device.id);
 
   // A month covers a daily reporter for both warehouse-backed cards.
   const lookback = useMemo(() => resolveMonitoringPreset("last30d"), []);
-  const { data: firmwareHistory, isLoading: isLoadingFirmware } = useDeviceFirmwareHistory(
-    device.id,
-    lookback,
-    { enabled: isManagedFirmware },
-  );
+  const {
+    data: firmwareHistory,
+    isLoading: isLoadingFirmware,
+    isError: isFirmwareError,
+  } = useDeviceFirmwareHistory(device.id, lookback, { enabled: isManagedFirmware });
 
   // The verdict needs the release line; a version alone is just a string.
   // The guard call narrows inline where the derived boolean cannot.
@@ -259,7 +259,9 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
 
   function activityLine(): string {
     if (activity === undefined) {
-      return t("iot.devices.detail.cards.activityLoading");
+      return isActivityError
+        ? t("iot.devices.monitoring.lastDataUnavailable")
+        : t("iot.devices.detail.cards.activityLoading");
     }
     if (activity.pipelineUnavailable) {
       return t("iot.devices.monitoring.lastDataUnavailable");
@@ -291,6 +293,10 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
   function renderFirmwareBody() {
     if (isLoadingFirmware) {
       return <Skeleton className="h-5 w-40" />;
+    }
+    // A failed refresh keeps the version already shown.
+    if (isFirmwareError && firmwareHistory === undefined) {
+      return <CardDescription>{t("iot.devices.firmware.versionUnavailable")}</CardDescription>;
     }
     const reported = latestReportedVersion(firmwareHistory?.versions ?? []);
     if (reported === null) {
