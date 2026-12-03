@@ -475,7 +475,7 @@ resource "aws_wafv2_web_acl" "main" {
                 name = custom_key.value
                 text_transformation {
                   priority = 0
-                  type     = "NONE"
+                  type     = "LOWERCASE"
                 }
               }
             }

@@ -115,7 +115,7 @@ To block, set `rate_limit_action = "block"`, the default, on the environment's W
 
 ## MCP request limit
 
-On the dev and prod backend ACLs, `McpRateLimitRule` blocks `POST /mcp` above 60 requests per value of the `Authorization` header in a 60-second window. One caller is one approved app acting for one researcher until its access token rotates. The access token lasts 15 minutes, and each new token starts a fresh count. Confirm that callers with different tokens have separate budgets on dev after the first apply.
+On the dev and prod backend ACLs, `McpRateLimitRule` blocks `POST /mcp` above 60 requests per value of the `Authorization` header in a 60-second window. The rule compares the full header value in lowercase. One caller is one approved app acting for one researcher until its access token rotates. The access token lasts 15 minutes, and each new token starts a fresh count. Confirm that callers with different tokens have separate budgets on dev after the first apply.
 
 `McpIpRateLimitRule` evaluates all `POST /mcp` requests by source IP against a separate limit of 600 in a 60-second window and uses `rate_limit_action`. A request without an `Authorization` header enters only the IP rule. If every request carries a different made-up value, each gets a one-request bucket in the token rule, and only the IP rule counts the stream as a whole. AWS WAF estimates both rates over sliding windows. [AWS WAF rate-based rule settings](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html)
 
