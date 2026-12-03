@@ -238,15 +238,23 @@ describe("NotificationRow", () => {
   });
 
   it.each([
-    ["feed", "W".repeat(160), `${"W".repeat(31)}…`],
-    ["rail", "Research Notebook ".repeat(9), "Research Notebook Research Note…"],
-  ] as const)("shortens the app name in the %s", async (layout, appName, shortened) => {
+    ["feed", "W".repeat(160)],
+    ["rail", "Research Notebook ".repeat(9).trim()],
+  ] as const)("shows the full app name in the %s", async (layout, appName) => {
     await renderRow({ ...passkeyAdded({ appName }), type: "app_disconnected" }, layout);
 
     expect(screen.getByRole("link")).toHaveTextContent(
-      `${shortened} was disconnected from your openJII account`,
+      `${appName} was disconnected from your openJII account`,
     );
-    expect(screen.getByRole("link")).not.toHaveTextContent(appName.trim());
+  });
+
+  it.each(["Field", "Lab"])("distinguishes an app by its %s suffix", async (suffix) => {
+    const appName = `Research Notebook for crop trials ${suffix}`;
+    await renderRow({ ...passkeyAdded({ appName }), type: "app_connected" });
+
+    expect(screen.getByRole("link")).toHaveTextContent(
+      `${appName} was connected to your openJII account`,
+    );
   });
 
   it("only shows permissions with the granted marker", async () => {

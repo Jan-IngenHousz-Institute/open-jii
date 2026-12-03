@@ -11,11 +11,6 @@ interface AppConnectionNotificationProps {
   connection?: { time: string; permissions: string[] };
 }
 
-function truncateAppName(name: string): string {
-  const characters = Array.from(name);
-  return characters.length > 32 ? `${characters.slice(0, 31).join("").trimEnd()}…` : name;
-}
-
 export function AppConnectionNotification({
   host,
   baseUrl,
@@ -25,9 +20,7 @@ export function AppConnectionNotification({
   connection,
 }: AppConnectionNotificationProps) {
   const app = appName ? (
-    <strong style={{ overflowWrap: "anywhere", wordBreak: "break-word" }}>
-      {truncateAppName(appName)}
-    </strong>
+    <strong style={{ overflowWrap: "anywhere", wordBreak: "break-word" }}>{appName}</strong>
   ) : (
     "An app"
   );
