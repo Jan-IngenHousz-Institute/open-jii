@@ -70,6 +70,7 @@
     "measurements": "Measurements",
     "contributors": "Contributors",
     "quiet": "No measurements recorded here in the last 30 days",
+    "unavailable": "The activity figures could not be read",
     "trend": "Daily measurements",
     "devices": "Devices",
     "devicesCount_one": "{{count}} device reporting",
