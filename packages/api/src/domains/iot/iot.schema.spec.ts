@@ -153,11 +153,14 @@ describe("Iot Schema", () => {
       ).toBe(true);
     });
 
-    it("rejects duplicate serials within the batch", () => {
+    it.each([
+      ["S-1", "S-1"],
+      ["58:CF:79:12:34:56", "58cf79123456"],
+    ])("rejects duplicate serials %s and %s within the batch", (first, second) => {
       expect(
         zBulkRegisterIotDevicesBody.safeParse({
           ...base,
-          devices: [{ serialNumber: "S-1" }, { serialNumber: "S-1" }],
+          devices: [{ serialNumber: first }, { serialNumber: second }],
         }).success,
       ).toBe(false);
     });
@@ -565,7 +568,7 @@ describe("Iot Schema", () => {
             serialNumber: "58cf79123456",
             firmwareVersion: "1.07",
           }),
-        ).toEqual({ family, serialNumber: "58:CF:79:12:34:56", firmwareVersion: "1.07" });
+        ).toEqual({ family, serialNumber: "58cf79123456", firmwareVersion: "1.07" });
       }
     });
 

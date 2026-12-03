@@ -13,8 +13,9 @@ import type {
   IotDeviceDetail,
   IotDeviceList,
   IotDevicePaginatedList,
+  RegisterIotDeviceResponse,
 } from "@repo/api/domains/iot/iot.schema";
-import { experimentDevices, sql } from "@repo/database";
+import { eq, experimentDevices, iotDevices, sql } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
@@ -49,6 +50,15 @@ describe("IotDeviceController", () => {
     await testApp.beforeEach();
     userId = await testApp.createTestUser({ name: "Owner" });
     awsAdapter = testApp.module.get(AwsAdapter);
+    vi.spyOn(awsAdapter, "describeThing").mockImplementation((name) =>
+      Promise.resolve(
+        success({
+          thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${name}`,
+          attributes: {},
+          version: 1,
+        }),
+      ),
+    );
     databricksAdapter = testApp.module.get(DatabricksAdapter);
     vi.spyOn(awsAdapter, "createThing").mockImplementation(({ thingName }) =>
       Promise.resolve(
@@ -78,13 +88,14 @@ describe("IotDeviceController", () => {
 
   describe("registerIotDevice", () => {
     it("registers a device (201)", async () => {
-      const response: SuperTestResponse<IotDevice> = await testApp
+      const response: SuperTestResponse<RegisterIotDeviceResponse> = await testApp
         .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
         .withAuth(userId)
         .send(registerBody)
         .expect(StatusCodes.CREATED);
 
-      expect(response.body.thingName).toBe("ambyte_AA:BB:CC:DD:EE:FF");
+      expect(response.body.thingName).toBe("ambyte_aabbccddeeff");
+      expect(response.body.provisioningStatus).toBe("provisioned");
       expect(response.body.status).toBe("registered");
     });
 
@@ -297,6 +308,32 @@ describe("IotDeviceController", () => {
         .expect(StatusCodes.BAD_REQUEST);
     });
 
+    it("distinguishes an active provisioning claim from an ownership conflict (409)", async () => {
+      const row = await testApp.createIotDevice({
+        createdBy: userId,
+        serialNumber: ensureBody.installId,
+        deviceType: "mobile",
+        thingArn: null,
+      });
+      await testApp.database
+        .update(iotDevices)
+        .set({
+          thingLifecycle: "provisioning",
+          thingClaimToken: crypto.randomUUID(),
+          thingClaimExpiresAt: new Date(Date.now() + 120_000),
+        })
+        .where(eq(iotDevices.id, row.id));
+
+      const response = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.ensureMobileDevice))
+        .withAuth(userId)
+        .send(ensureBody)
+        .expect(StatusCodes.CONFLICT);
+      expect(response.body).toMatchObject({
+        data: { code: "IOT_DEVICE_OPERATION_IN_PROGRESS" },
+      });
+    });
+
     it("returns 409 when another user holds the install id", async () => {
       await testApp
         .post(testApp.resolveOrpcPath(contract.iot.ensureMobileDevice))
@@ -324,7 +361,7 @@ describe("IotDeviceController", () => {
         .expect(StatusCodes.OK);
 
       expect(first.body.outcome).toBe("created");
-      expect(first.body.device?.serialNumber).toBe("58:CF:79:12:34:56");
+      expect(first.body.device?.serialNumber).toBe("58cf79123456");
       expect(first.body.device?.deviceType).toBe("minipar");
       expect(first.body.device?.thingArn).toBeNull();
 
@@ -400,6 +437,8 @@ describe("IotDeviceController", () => {
     it("lists the user's devices (200)", async () => {
       const {
         searchVector: _searchVector,
+        thingClaimToken: _thingClaimToken,
+        thingClaimExpiresAt: _thingClaimExpiresAt,
         thingLifecycle: _thingLifecycle,
         ...device
       } = await testApp.createIotDevice({

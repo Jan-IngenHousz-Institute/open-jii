@@ -1,10 +1,10 @@
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import type { RegisterIotDeviceResponse } from "@repo/api/domains/iot/iot.schema";
 
 interface RegisterIotDeviceProps {
-  onSuccess?: (device: IotDevice) => void;
+  onSuccess?: (device: RegisterIotDeviceResponse) => void;
 }
 
 export const useRegisterIotDevice = (props: RegisterIotDeviceProps = {}) => {

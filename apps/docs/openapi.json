@@ -18021,6 +18021,14 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "provisioningStatus": {
+                      "enum": [
+                        "provisioned",
+                        "pending"
+                      ],
+                      "type": "string",
+                      "description": "Whether the registered device has an AWS Thing. Pending devices can issue credentials to retry provisioning."
                     }
                   },
                   "required": [
@@ -18037,7 +18045,8 @@
                     "organizationId",
                     "visibility",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "provisioningStatus"
                   ]
                 }
               }
@@ -18444,6 +18453,14 @@
                                   "updatedAt": {
                                     "type": "string",
                                     "format": "date-time"
+                                  },
+                                  "provisioningStatus": {
+                                    "enum": [
+                                      "provisioned",
+                                      "pending"
+                                    ],
+                                    "type": "string",
+                                    "description": "Whether the registered device has an AWS Thing. Pending devices can issue credentials to retry provisioning."
                                   }
                                 },
                                 "required": [
@@ -18460,7 +18477,8 @@
                                   "organizationId",
                                   "visibility",
                                   "createdAt",
-                                  "updatedAt"
+                                  "updatedAt",
+                                  "provisioningStatus"
                                 ]
                               },
                               {

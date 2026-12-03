@@ -56,7 +56,7 @@ describe("connectedRegistration", () => {
   it.each(["ambit", "minipar", "co2dot"] as const)("keys a %s on its MAC", (family) => {
     expect(connectedRegistration(identity({ family }), usb)).toEqual({
       family,
-      serialNumber: "58:CF:79:12:34:56",
+      serialNumber: "58cf79123456",
       firmwareVersion: "1.07",
       name: "Greenhouse PAR 7",
     });
@@ -65,12 +65,12 @@ describe("connectedRegistration", () => {
   it("keys a MultispeQ over Bluetooth on its full address, with the bytes it reports", () => {
     expect(connectedRegistration(multispeq(), bluetooth)).toEqual({
       family: "multispeq",
-      serialNumber: ADDRESS,
+      serialNumber: "98d331032505",
       reportedId: "31:03:25:05",
       firmwareVersion: "2.345",
     });
     expect(connectedRegistration(multispeq({ deviceId: "98:d3:31:03" }), bluetooth)).toMatchObject({
-      serialNumber: ADDRESS,
+      serialNumber: "98d331032505",
       reportedId: "98:D3:31:03",
     });
   });
@@ -111,7 +111,7 @@ describe("ensureConnectedRegistered", () => {
 
     expect(mockEnsureConnectedDevice).toHaveBeenCalledWith({
       family: "co2dot",
-      serialNumber: "58:CF:79:12:34:56",
+      serialNumber: "58cf79123456",
       firmwareVersion: "1.07",
       name: "Greenhouse PAR 7",
     });

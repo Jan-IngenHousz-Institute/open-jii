@@ -29,15 +29,19 @@ function bytesOf(raw: string, count: number): string[] | null {
   return upper;
 }
 
-/**
- * A six-byte MAC or Bluetooth address as `AA:BB:CC:DD:EE:FF`, from colon, dash or bare hex
- * in any letter case. Returns null for anything else, including all-zero and all-FF
- * placeholders. Byte order is kept as given.
- */
+const MAC_SERIAL = /^(?:[0-9a-f]{12}|[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5})$/i;
+
+/** Canonical registry key for a MAC. Preserve the spelling of other serial numbers. */
+export function canonicalDeviceSerial(raw: string): string {
+  const serial = raw.trim();
+  return MAC_SERIAL.test(serial) ? serial.replace(/[:-]/g, "").toLowerCase() : raw;
+}
+
+/** A six-byte MAC or Bluetooth address, excluding all-zero and all-FF placeholders. */
 export function normalizeMacSerial(raw: string | undefined): string | null {
-  if (raw === undefined) return null;
-  const bytes = bytesOf(raw, 6);
-  return bytes ? bytes.join(":") : null;
+  if (raw === undefined || !MAC_SERIAL.test(raw.trim())) return null;
+  const serial = canonicalDeviceSerial(raw);
+  return serial === "000000000000" || serial === "ffffffffffff" ? null : serial;
 }
 
 /**
@@ -59,6 +63,6 @@ export function multispeqAddressMatches(reportedId: string, address: string): bo
   const reported = normalizeMultispeqReportedId(reportedId);
   const full = normalizeMacSerial(address);
   if (reported === null || full === null) return false;
-  const bytes = full.split(":");
-  return bytes.slice(0, 4).join(":") === reported || bytes.slice(2).join(":") === reported;
+  const compact = reported.replace(/:/g, "").toLowerCase();
+  return full.startsWith(compact) || full.endsWith(compact);
 }

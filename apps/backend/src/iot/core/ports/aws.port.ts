@@ -2,6 +2,7 @@ import type { IotCredentials } from "../../../common/modules/aws/services/cognit
 import type {
   CreateThingInput,
   CreatedThing,
+  DescribedThing,
   CertificateResult,
   CertificateStatus,
   ThingConnectivity,
@@ -15,6 +16,7 @@ export type {
   IotUploadUrl,
   CreateThingInput,
   CreatedThing,
+  DescribedThing,
   CertificateResult,
   CertificateStatus,
   ThingConnectivity,
@@ -31,8 +33,12 @@ export const AWS_PORT = Symbol("AWS_PORT");
 export interface AwsPort {
   getIotCredentials(userId: string): Promise<Result<IotCredentials>>;
   getIotUploadUrl(experimentId: string): Promise<Result<IotUploadUrl>>;
-  createThing(input: CreateThingInput): Promise<Result<CreatedThing>>;
-  deleteThing(thingName: string): Promise<Result<void>>;
+  createThing(
+    input: CreateThingInput,
+    beforeGrouping?: () => Promise<void>,
+  ): Promise<Result<CreatedThing>>;
+  describeThing(thingName: string): Promise<Result<DescribedThing | null>>;
+  deleteThing(thingName: string, expectedVersion?: number): Promise<Result<void>>;
   createDeviceCertificate(): Promise<Result<CertificateResult>>;
   attachThingPrincipal(thingName: string, principal: string): Promise<Result<void>>;
   detachThingPrincipal(thingName: string, principal: string): Promise<Result<void>>;

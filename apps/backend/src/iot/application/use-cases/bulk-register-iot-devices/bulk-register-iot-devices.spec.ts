@@ -56,7 +56,7 @@ describe("BulkRegisterIotDevicesUseCase", () => {
 
     const result = await useCase.execute(
       {
-        devices: [{ serialNumber: duplicate }, { serialNumber: fresh }],
+        devices: [{ serialNumber: "aa0000000001" }, { serialNumber: fresh }],
         deviceType: "ambyte",
       },
       userId,
@@ -65,7 +65,7 @@ describe("BulkRegisterIotDevicesUseCase", () => {
     assertSuccess(result);
     expect(result.value.devices[0].device).toBeNull();
     expect(result.value.devices[0].error).toContain("already registered");
-    expect(result.value.devices[1].device?.serialNumber).toBe(fresh);
+    expect(result.value.devices[1].device?.serialNumber).toBe("aa0000000002");
     expect(result.value.devices[1].error).toBeNull();
   });
 

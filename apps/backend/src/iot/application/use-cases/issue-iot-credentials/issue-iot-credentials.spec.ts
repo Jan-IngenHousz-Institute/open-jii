@@ -125,10 +125,17 @@ describe("IssueIotCredentialsUseCase", () => {
     const result = await useCase.execute(device.id, userId);
 
     assertSuccess(result);
-    expect(createThing).toHaveBeenCalledWith({
-      thingName: "minipar_58:CF:79:12:34:56",
-      attributes: { deviceType: "minipar", serialNumber: "58:CF:79:12:34:56" },
-    });
+    expect(createThing).toHaveBeenCalledWith(
+      {
+        thingName: "minipar_58:CF:79:12:34:56",
+        attributes: {
+          deviceType: "minipar",
+          serialNumber: "58cf79123456",
+          openJiiDeviceId: device.id,
+        },
+      },
+      expect.any(Function),
+    );
     const stored = await repo.findById(device.id);
     assertSuccess(stored);
     expect(stored.value?.thingArn).toBe(

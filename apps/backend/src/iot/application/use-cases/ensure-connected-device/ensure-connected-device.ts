@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { canonicalDeviceSerial } from "@repo/api/domains/iot/device-identity";
 import type {
   EnsureConnectedDeviceBody,
   EnsureConnectedDeviceResult,
@@ -44,7 +45,8 @@ export class EnsureConnectedDeviceUseCase {
       firmwareVersion: body.firmwareVersion,
     });
 
-    const existing = await this.deviceRepository.findBySerialNumberNormalized(body.serialNumber);
+    const serialNumber = canonicalDeviceSerial(body.serialNumber);
+    const existing = await this.deviceRepository.findBySerialNumber(serialNumber);
     if (existing.isFailure()) {
       return failure(existing.error);
     }
@@ -56,9 +58,9 @@ export class EnsureConnectedDeviceUseCase {
       const device = await this.deviceRepository.create(
         tx,
         {
-          thingName: buildThingName(body.family, body.serialNumber),
+          thingName: buildThingName(body.family, serialNumber),
           thingArn: null,
-          serialNumber: body.serialNumber,
+          serialNumber,
           name: body.name ?? null,
           deviceType: body.family,
         },
@@ -73,7 +75,7 @@ export class EnsureConnectedDeviceUseCase {
 
     if (createResult.isFailure()) {
       // A concurrent connection may have won the serial's unique constraint.
-      const raced = await this.deviceRepository.findBySerialNumberNormalized(body.serialNumber);
+      const raced = await this.deviceRepository.findBySerialNumber(serialNumber);
       if (raced.isSuccess() && raced.value) {
         return this.resolveExisting(raced.value, body, userId);
       }

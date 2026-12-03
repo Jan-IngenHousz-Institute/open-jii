@@ -59,11 +59,11 @@ describe("EnsureConnectedDeviceUseCase", () => {
       expect(result.value.outcome).toBe("created");
       const device = result.value.device;
       expect(device).toMatchObject({
-        serialNumber: MAC,
+        serialNumber: "58cf79123456",
         deviceType: family,
         status: "registered",
         name: "Bench unit",
-        thingName: `${family}_${MAC}`,
+        thingName: `${family}_58cf79123456`,
         thingArn: null,
         createdBy: userId,
       });
@@ -84,9 +84,9 @@ describe("EnsureConnectedDeviceUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.device).toMatchObject({
-      serialNumber: ADDRESS,
+      serialNumber: "98d331032505",
       deviceType: "multispeq",
-      thingName: `multispeq_${ADDRESS}`,
+      thingName: "multispeq_98d331032505",
     });
   });
 
@@ -152,7 +152,7 @@ describe("EnsureConnectedDeviceUseCase", () => {
     await testApp.database
       .update(iotDevices)
       .set({ status: "retired" })
-      .where(eq(iotDevices.serialNumber, MAC));
+      .where(eq(iotDevices.serialNumber, "58cf79123456"));
 
     const result = await useCase.execute({ family: "ambit", serialNumber: MAC }, userId);
 
@@ -207,7 +207,7 @@ describe("EnsureConnectedDeviceUseCase", () => {
     const otherUserId = await testApp.createTestUser({ name: "Colleague" });
     await useCase.execute({ family: "ambit", serialNumber: MAC }, otherUserId);
     // The first lookup misses the colleague's row, as it would mid-race.
-    vi.spyOn(repo, "findBySerialNumberNormalized").mockResolvedValueOnce(success(null));
+    vi.spyOn(repo, "findBySerialNumber").mockResolvedValueOnce(success(null));
 
     const result = await useCase.execute({ family: "ambit", serialNumber: MAC }, userId);
 

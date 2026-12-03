@@ -1,5 +1,5 @@
 {
-  "id": "971dfc2f-0309-46fe-b795-663494ec1e04",
+  "id": "7e6a7a3c-39f7-4fda-87c6-c518082eb848",
   "prevId": "42e16889-d8e7-41a0-b091-0bf9e77466a9",
   "version": "7",
   "dialect": "postgresql",
@@ -3200,6 +3200,56 @@
       },
       "isRLSEnabled": false
     },
+    "public.iot_certificate_revocations": {
+      "name": "iot_certificate_revocations",
+      "schema": "",
+      "columns": {
+        "certificate_id": {
+          "name": "certificate_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "certificate_arn": {
+          "name": "certificate_arn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thing_name": {
+          "name": "thing_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thing_arn": {
+          "name": "thing_arn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retry_at": {
+          "name": "retry_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.iot_devices": {
       "name": "iot_devices",
       "schema": "",
@@ -3226,6 +3276,18 @@
         "thing_lifecycle": {
           "name": "thing_lifecycle",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "thing_claim_token": {
+          "name": "thing_claim_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "thing_claim_expires_at": {
+          "name": "thing_claim_expires_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -3391,7 +3453,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "iot_devices_canonical_serial": {
+          "name": "iot_devices_canonical_serial",
+          "value": "btrim(\"iot_devices\".\"serial_number\") !~* '^(?:[0-9a-f]{12}|[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5})$'\n        or \"iot_devices\".\"serial_number\" = lower(translate(btrim(\"iot_devices\".\"serial_number\"), ':-', ''))"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.macros": {
