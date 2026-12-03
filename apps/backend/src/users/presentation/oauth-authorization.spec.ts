@@ -40,9 +40,7 @@ import {
   verifications,
 } from "@repo/database";
 
-import { EmailAdapter } from "../../common/modules/email/services/email.adapter";
-import { success } from "../../common/utils/fp-utils";
-import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
+import { queuedDeliveriesFor } from "../../test/notification-deliveries";
 import { TestHarness } from "../../test/test-harness";
 import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
 import { NotifyAppConnectionUseCase } from "../application/use-cases/notify-app-connection/notify-app-connection";
@@ -123,7 +121,7 @@ async function signIn() {
     .getSetCookie()
     .map((entry) => entry.split(";", 1)[0])
     .join("; ");
-  return { cookie, userId: response.user.id, email };
+  return { cookie, userId: response.user.id };
 }
 
 async function seedClient(overrides: Partial<typeof oauthClients.$inferInsert> = {}) {
@@ -1299,21 +1297,18 @@ describe("app connection notices", () => {
     return researcher;
   }
 
-  function watchEmail() {
-    return vi
-      .spyOn(testApp.module.get(EmailAdapter), "sendAppConnectionNotification")
-      .mockResolvedValue(success(undefined));
-  }
-
-  function drain() {
-    return testApp.module.get(NotificationOutboxWorker).drain();
+  async function expectQueuedEmails(recipientId: string, ...types: string[]) {
+    const deliveries = await queuedDeliveriesFor(db, recipientId);
+    expect(deliveries.toSorted((a, b) => a.type.localeCompare(b.type))).toMatchObject(
+      types.toSorted().map((type) => ({ type, channel: "email", status: "pending" })),
+    );
+    return deliveries;
   }
 
   it("notifies only the researcher who connects an app and stays quiet when they sign in again", async () => {
     const owner = await signInResearcher();
-    await signIn();
+    const other = await signInResearcher();
     const app = await seedClient({ name: appName });
-    const email = watchEmail();
     await db.insert(notificationPreferences).values({
       userId: owner.userId,
       category: "account_security",
@@ -1331,28 +1326,25 @@ describe("app connection notices", () => {
       type: "app_connected",
       params: { appName, readAccess: "true", connectedAt },
     });
-    await drain();
-    expect(email).toHaveBeenCalledExactlyOnceWith({
-      type: "app_connected",
-      email: owner.email,
-      ...notice.params,
-    });
+    const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
+    await expectQueuedEmails(other.userId);
 
     const { location } = await authorize(app.clientId, owner.cookie);
     expect(location.searchParams.get("code")).toBeTruthy();
+    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(deliveries);
+
+    const repeat = await authorize(app.clientId, owner.cookie, { prompt: "consent" });
+    await approve(repeat.location, owner.cookie);
     expect(await appNotices()).toEqual([notice]);
-    await drain();
-    expect(email).toHaveBeenCalledTimes(1);
+    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(deliveries);
+    await expectQueuedEmails(other.userId);
   });
 
   it("notifies once when two requests observe the same stored approval", async () => {
     const owner = await signInResearcher();
     const approvedScopes = [...scopes, MCP_SCOPES.write];
     const app = await seedClient({ name: appName, scopes: approvedScopes });
-    const email = watchEmail();
     await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
-    await drain();
-    email.mockClear();
     const priorNotices = await appNotices();
 
     const requestUpgrade = () =>
@@ -1396,15 +1388,7 @@ describe("app connection notices", () => {
       type: "app_connected",
       params: { appName, readAccess: "true", writeAccess: "true", connectedAt },
     });
-    await drain();
-    expect(email).toHaveBeenCalledExactlyOnceWith({
-      type: "app_connected",
-      email: owner.email,
-      appName,
-      readAccess: "true",
-      writeAccess: "true",
-      connectedAt,
-    });
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
   });
 
   it.each([
@@ -1414,7 +1398,6 @@ describe("app connection notices", () => {
     const owner = await signInResearcher();
     const first200 = `${"a".repeat(199)}${finalGrapheme}`;
     const app = await seedClient({ name: `${first200}x` });
-    const email = watchEmail();
 
     await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
     const [{ id }] = await listConsents(owner.cookie);
@@ -1424,14 +1407,12 @@ describe("app connection notices", () => {
     const notices = await appNotices();
     expect(notices.map(({ type }) => type).sort()).toEqual(["app_connected", "app_disconnected"]);
     expect(notices.map(({ params }) => params.appName)).toEqual([expected, expected]);
-    await drain();
-    expect(email.mock.calls.map(([details]) => details.appName)).toEqual([expected, expected]);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_disconnected");
   });
 
   it("notifies on a stored approval even when the app receives no code", async () => {
     const owner = await signInResearcher();
     const app = await seedClient({ name: appName });
-    const email = watchEmail();
     const { location } = await authorize(app.clientId, owner.cookie);
     await db
       .update(oauthClients)
@@ -1457,19 +1438,13 @@ describe("app connection notices", () => {
       type: "app_connected",
       params: { appName, readAccess: "true" },
     });
-    await drain();
-    expect(email).toHaveBeenCalledExactlyOnceWith({
-      type: "app_connected",
-      email: owner.email,
-      ...notices[0].params,
-    });
+    await expectQueuedEmails(owner.userId, "app_connected");
   });
 
   it("notifies again when a previously removed permission is granted", async () => {
     const owner = await signInResearcher();
     const approvedScopes = [...scopes, MCP_SCOPES.write];
     const app = await seedClient({ scopes: approvedScopes });
-    const email = watchEmail();
     const approveWith = async (requestedScopes: string[]) => {
       const { location } = await authorize(app.clientId, owner.cookie, {
         scope: requestedScopes.join(" "),
@@ -1500,14 +1475,12 @@ describe("app connection notices", () => {
     const notices = await appNotices();
     expect(notices).toHaveLength(2);
     expect(notices.map(({ params }) => params.writeAccess)).toEqual(["true", "true"]);
-    await drain();
-    expect(email).toHaveBeenCalledTimes(2);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
   });
 
   it("notifies again when the researcher reconnects the app", async () => {
     const owner = await signInResearcher();
     const app = await seedClient();
-    const email = watchEmail();
     const connectApp = async () => {
       await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
       const [{ id }] = await listConsents(owner.cookie);
@@ -1518,18 +1491,12 @@ describe("app connection notices", () => {
     expect((await remove(first, owner.cookie)).status).toBe(200);
     expect(await connectApp()).not.toBe(first);
     expect((await appNotices()).filter(({ type }) => type === "app_connected")).toHaveLength(2);
-    await drain();
-    expect(email.mock.calls.map(([details]) => details.type).sort()).toEqual([
-      "app_connected",
-      "app_connected",
-      "app_disconnected",
-    ]);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected", "app_disconnected");
   });
 
   it("stays quiet when a researcher declines or a request is refused", async () => {
     const owner = await signInResearcher();
     const app = await seedClient();
-    const email = watchEmail();
     const { location } = await authorize(app.clientId, owner.cookie);
     const oauth_query = location.search.slice(1);
 
@@ -1547,25 +1514,21 @@ describe("app connection notices", () => {
 
     expect(await listConsents(owner.cookie)).toEqual([]);
     expect(await appNotices()).toEqual([]);
-    await drain();
-    expect(email).not.toHaveBeenCalled();
+    await expectQueuedEmails(owner.userId);
   });
 
   it.each([appName, null])("notifies only the owner once when disconnecting %s", async (name) => {
     const owner = await signInResearcher();
-    const other = await signIn();
+    const other = await signInResearcher();
     const app = await seedClient({ name });
-    const email = watchEmail();
     await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
     const [{ id }] = await listConsents(owner.cookie);
-    await drain();
-    email.mockClear();
 
     expect((await remove(id, other.cookie)).status).toBe(401);
     expect(await listConsents(owner.cookie)).toEqual([{ id, clientId: app.clientId }]);
     expect(await appNotices()).toHaveLength(1);
-    await drain();
-    expect(email).not.toHaveBeenCalled();
+    await expectQueuedEmails(owner.userId, "app_connected");
+    await expectQueuedEmails(other.userId);
 
     expect((await remove(id, owner.cookie)).status).toBe(200);
     expect((await remove(id, owner.cookie)).status).toBe(404);
@@ -1578,12 +1541,8 @@ describe("app connection notices", () => {
         params: name ? { appName: name } : {},
       },
     ]);
-    await drain();
-    expect(email).toHaveBeenCalledExactlyOnceWith({
-      type: "app_disconnected",
-      email: owner.email,
-      ...(name ? { appName: name } : {}),
-    });
+    await expectQueuedEmails(owner.userId, "app_connected", "app_disconnected");
+    await expectQueuedEmails(other.userId);
   });
 
   it.each([
@@ -1592,39 +1551,27 @@ describe("app connection notices", () => {
   ])("notifies once after removing an approval using its ID %s", async (_format, spell) => {
     const owner = await signInResearcher();
     const app = await seedClient({ name: appName });
-    const email = watchEmail();
     await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
     const [{ id }] = await listConsents(owner.cookie);
-    await drain();
-    email.mockClear();
 
     expect((await remove(spell(id), owner.cookie)).status).toBe(200);
     expect(await listConsents(owner.cookie)).toEqual([]);
     expect((await appNotices()).filter(({ type }) => type === "app_disconnected")).toHaveLength(1);
-    await drain();
-    expect(email).toHaveBeenCalledExactlyOnceWith({
-      type: "app_disconnected",
-      email: owner.email,
-      appName,
-    });
+    await expectQueuedEmails(owner.userId, "app_connected", "app_disconnected");
   });
 
   it("leaves the approval and notices in place when the removal ID cannot be read", async () => {
     const owner = await signInResearcher();
     const app = await seedClient();
-    const email = watchEmail();
     await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
     const approvals = await listConsents(owner.cookie);
     const notices = await appNotices();
-    await drain();
-    email.mockClear();
 
     const response = await remove("invalid-id", owner.cookie);
     expect(response.ok).toBe(false);
     expect(await listConsents(owner.cookie)).toEqual(approvals);
     expect(await appNotices()).toEqual(notices);
-    await drain();
-    expect(email).not.toHaveBeenCalled();
+    await expectQueuedEmails(owner.userId, "app_connected");
   });
 
   it("keeps the approval when the notification hook cannot read prior consent", async () => {
@@ -1663,7 +1610,6 @@ describe("app connection notices", () => {
   it("keeps the approval and the removal even when notification storage fails", async () => {
     const owner = await signInResearcher();
     const app = await seedClient();
-    const email = watchEmail();
     await db.execute(sql`
       alter table notifications add constraint test_app_notice_failure
       check (type not in ('app_connected', 'app_disconnected'))
@@ -1677,8 +1623,7 @@ describe("app connection notices", () => {
       expect((await remove(id, owner.cookie)).status).toBe(200);
       expect(await listConsents(owner.cookie)).toEqual([]);
       expect(await appNotices()).toEqual([]);
-      await drain();
-      expect(email).not.toHaveBeenCalled();
+      await expectQueuedEmails(owner.userId);
     } finally {
       await db.execute(sql`alter table notifications drop constraint test_app_notice_failure`);
     }
