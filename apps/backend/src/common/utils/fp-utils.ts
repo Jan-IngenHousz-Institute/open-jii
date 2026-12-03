@@ -50,10 +50,15 @@ export function assertSuccess<T, E>(result: Result<T, E>): asserts result is Suc
   }
 }
 
-enum CauseCode {
-  // Postgres error code 23505 = unique_violation
-  UNIQUE_VIOLATION = "23505",
-}
+/** The Postgres SQLSTATEs a caller may handle; any other is a server fault. */
+const FAILURE_BY_SQLSTATE = new Map<string, keyof typeof REPOSITORY_FAILURES>([
+  // unique_violation
+  ["23505", "REPOSITORY_DUPLICATE"],
+  // foreign_key_violation
+  ["23503", "REPOSITORY_REFERENCE"],
+  // restrict_violation
+  ["23001", "REPOSITORY_REFERENCE"],
+]);
 
 enum CauseMessageCheck {
   NOT_FOUND = "not found",
@@ -96,17 +101,20 @@ function statementOf(error: unknown): string | undefined {
 
 function repositoryFailureCode(error: unknown): keyof typeof REPOSITORY_FAILURES {
   const code = databaseCodeOf(error);
-  const message = databaseMessageOf(error).toLowerCase();
 
-  // Postgres says a table, column or function "does not exist", which is the server's fault; nothing
-  // Postgres raises means a missing record. The driver's own codes, such as CONNECT_TIMEOUT, are no
-  // SQLSTATE.
+  // A Postgres message names tables and quotes statements, so words in it say nothing; its SQLSTATE
+  // does. The driver's own codes, such as CONNECT_TIMEOUT, are no SQLSTATE.
   const isPostgresError = code !== undefined && /^[0-9A-Z]{5}$/.test(code);
-  const saysNotFound =
+  if (isPostgresError) {
+    return FAILURE_BY_SQLSTATE.get(code) ?? "REPOSITORY_ERROR";
+  }
+
+  const message = databaseMessageOf(error).toLowerCase();
+  if (
     message.includes(CauseMessageCheck.NOT_FOUND) ||
     message.includes(CauseMessageCheck.NO_ROWS) ||
-    message.includes(CauseMessageCheck.DOES_NOT_EXIST);
-  if (saysNotFound && !isPostgresError) {
+    message.includes(CauseMessageCheck.DOES_NOT_EXIST)
+  ) {
     return "REPOSITORY_NOT_FOUND";
   }
 
@@ -114,8 +122,7 @@ function repositoryFailureCode(error: unknown): keyof typeof REPOSITORY_FAILURES
     message.includes(CauseMessageCheck.DUPLICATE) ||
     message.includes(CauseMessageCheck.UNIQUE_CONSTRAINT) ||
     message.includes(CauseMessageCheck.ALREADY_EXISTS) ||
-    message.includes(CauseMessageCheck.CONFLICT) ||
-    code === CauseCode.UNIQUE_VIOLATION
+    message.includes(CauseMessageCheck.CONFLICT)
   ) {
     return "REPOSITORY_DUPLICATE";
   }

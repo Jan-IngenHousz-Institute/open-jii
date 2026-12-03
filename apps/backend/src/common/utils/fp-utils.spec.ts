@@ -440,6 +440,51 @@ describe("Functional Programming Utilities", () => {
       );
     });
 
+    it.each([
+      [
+        "42P10",
+        "there is no unique or exclusion constraint matching the ON CONFLICT specification",
+      ],
+      ["21000", "ON CONFLICT DO UPDATE command cannot affect row a second time"],
+      ["42702", 'column reference "user_id" is ambiguous'],
+      ["42P01", 'relation "notification_preferences" does not exist'],
+      ["42501", "permission denied for table notification_preferences"],
+    ])("answers %s as a server fault, whatever words its message holds", (code, message) => {
+      vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+      const error = failedQuery(
+        'insert into "notification_preferences" ("user_id", "category", "channel", "enabled") values ($1, $2, $3, $4) on conflict ("user_id", "category", "channel") do update set "enabled" = $5',
+        ["2b1e8f0a-6f0e-4c39-8d0e-1f2a3b4c5d6e", "experiment_activity", "email", "false", "false"],
+        driverError(message, code),
+      );
+
+      const mappedError = defaultRepositoryErrorMapper(error);
+
+      expect(mappedError.statusCode).toBe(StatusCodes.INTERNAL_SERVER_ERROR);
+      expect(mappedError.code).toBe("REPOSITORY_ERROR");
+    });
+
+    it.each([
+      [
+        "23503",
+        "Einfügen oder Aktualisieren in Tabelle »experiment_members« verletzt Fremdschlüssel-Constraint »experiment_members_user_id_users_id_fk«",
+      ],
+      [
+        "23001",
+        "Aktualisieren oder Löschen in Tabelle »calibration_definitions« verletzt RESTRICT-Einstellung von Fremdschlüssel-Constraint »calibration_runs_definition_id_fk«",
+      ],
+    ])("answers %s as a broken link by its code alone", (code, message) => {
+      const error = failedQuery(
+        'insert into "experiment_members" ("experiment_id", "user_id") values ($1, $2)',
+        ["5f0c6c1e-0d4b-4c43-9a51-0a1b2c3d4e5f", "2b1e8f0a-6f0e-4c39-8d0e-1f2a3b4c5d6e"],
+        driverError(message, code),
+      );
+
+      const mappedError = defaultRepositoryErrorMapper(error);
+
+      expect(mappedError.statusCode).toBe(StatusCodes.BAD_REQUEST);
+      expect(mappedError.code).toBe("REPOSITORY_REFERENCE");
+    });
+
     it("classifies by the error's own message when its cause is not an error", () => {
       const notFound = new Error("Experiment not found", { cause: { id: "experiment-1" } });
       const duplicate = new Error("insert failed", { cause: { code: "23505" } });
