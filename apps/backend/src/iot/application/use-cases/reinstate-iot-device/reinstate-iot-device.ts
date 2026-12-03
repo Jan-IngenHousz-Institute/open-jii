@@ -10,8 +10,8 @@ import { IotDeviceRepository } from "../../../core/repositories/iot-device.repos
 /**
  * Returns a retired device to the registry. Retiring cut its broker access, so
  * an instrument comes back as registered and needs a new certificate; a phone,
- * which never held one, is active again and re-binds its identity on its next
- * app open.
+ * which never held one, is active again if it has a Thing and re-binds its
+ * identity on its next app open.
  */
 @Injectable()
 export class ReinstateIotDeviceUseCase {
@@ -54,8 +54,7 @@ export class ReinstateIotDeviceUseCase {
       );
     }
 
-    // Phones never hold a certificate, so nothing is missing once reinstated.
-    const status = device.deviceType === "mobile" ? "active" : "registered";
+    const status = device.deviceType === "mobile" && device.thingArn ? "active" : "registered";
     const updateResult = await this.deviceRepository.transaction(async (tx) => {
       const updated = await this.deviceRepository.update(tx, deviceId, { status });
       if (updated) {

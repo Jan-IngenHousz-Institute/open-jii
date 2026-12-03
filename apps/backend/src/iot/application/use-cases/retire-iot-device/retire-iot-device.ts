@@ -41,6 +41,7 @@ export class RetireIotDeviceUseCase {
     const updateResult = await this.deviceRepository.transaction(async (tx) => {
       const updated = await this.deviceRepository.finishThingOperation(tx, claim, {
         status: "retired",
+        thingArn: cleaned.value ? claim.device.thingArn : null,
         certificateId: null,
         certificateArn: null,
         thingLifecycle: lifecycle,

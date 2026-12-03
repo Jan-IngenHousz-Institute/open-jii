@@ -8,6 +8,12 @@ CREATE TABLE "iot_certificate_revocations" (
 	"retry_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "iot_thing_cleanup_claims" (
+	"thing_name" text PRIMARY KEY NOT NULL,
+	"token" uuid NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
 ALTER TABLE "iot_devices" ALTER COLUMN "thing_arn" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "iot_devices" ADD COLUMN "thing_lifecycle" text;--> statement-breakpoint
 ALTER TABLE "iot_devices" ADD COLUMN "thing_claim_token" uuid;--> statement-breakpoint
@@ -30,9 +36,16 @@ BEGIN
       USING HINT = 'Resolve the duplicate registrations before retrying migration 0071.';
   END IF;
 END $$;--> statement-breakpoint
-UPDATE "iot_devices"
-   SET "serial_number" = lower(translate(btrim("serial_number"), ':-', ''))
- WHERE btrim("serial_number") ~* '^(?:[0-9a-f]{12}|[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5})$'
-   AND "serial_number" <> lower(translate(btrim("serial_number"), ':-', ''));--> statement-breakpoint
+WITH normalized_devices AS (
+  UPDATE "iot_devices"
+     SET "serial_number" = lower(translate(btrim("serial_number"), ':-', ''))
+   WHERE btrim("serial_number") ~* '^(?:[0-9a-f]{12}|[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5})$'
+     AND "serial_number" <> lower(translate(btrim("serial_number"), ':-', ''))
+  RETURNING "id"
+)
+INSERT INTO "experiment_data_outbox" ("record_type", "record_id", "destination")
+SELECT 'device', "id", 'lakehouse' FROM normalized_devices
+ON CONFLICT ("record_type", "record_id", "destination") WHERE "claimed_at" IS NULL
+DO UPDATE SET "next_attempt_at" = NOW() AT TIME ZONE 'UTC';--> statement-breakpoint
 ALTER TABLE "iot_devices" ADD CONSTRAINT "iot_devices_canonical_serial" CHECK (btrim("iot_devices"."serial_number") !~* '^(?:[0-9a-f]{12}|[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5})$'
         or "iot_devices"."serial_number" = lower(translate(btrim("iot_devices"."serial_number"), ':-', '')));

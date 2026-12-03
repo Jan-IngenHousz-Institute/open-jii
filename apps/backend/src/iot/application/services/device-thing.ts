@@ -132,7 +132,7 @@ export class DeviceThingService {
     return released.value;
   }
 
-  async cleanUp(claim: ThingClaim, remove: boolean): Promise<Result<void>> {
+  async cleanUp(claim: ThingClaim, remove: boolean): Promise<Result<boolean>> {
     const { device } = claim;
     return tryCatch(async () => {
       if (device.certificateId) {
@@ -145,15 +145,15 @@ export class DeviceThingService {
         device.thingName.length > MAX_THING_NAME_LENGTH ||
         (!device.thingArn && !device.thingLifecycle)
       ) {
-        return;
+        return false;
       }
 
       const thing = await this.describeOwnedThing(device);
-      if (!thing) return;
+      if (!thing) return false;
 
       const listed = await this.awsPort.listThingPrincipals(device.thingName);
       if (listed.isFailure()) {
-        if (listed.error.statusCode === 404) return;
+        if (listed.error.statusCode === 404) return false;
         throw listed.error;
       }
       for (const principal of listed.value) {
@@ -166,6 +166,7 @@ export class DeviceThingService {
         await this.deviceRepository.requireThingClaim(claim);
         await this.deleteDescribedThing(device.thingName, thing);
       }
+      return true;
     });
   }
 
@@ -192,19 +193,22 @@ export class DeviceThingService {
 
   private async compensateLateCreate(device: IotDeviceDto): Promise<void> {
     const result = await tryCatch(async () => {
-      const current = await this.deviceRepository.findById(device.id);
-      if (current.isFailure()) throw current.error;
-      // A replacement claim on the same row can adopt the idempotently created Thing.
-      if (
-        current.value &&
-        current.value.thingLifecycle !== "deleting" &&
-        current.value.thingLifecycle !== "delete_pending" &&
-        (current.value.status !== "retired" || current.value.thingArn)
-      )
-        return;
+      const { thingName } = device;
+      const claimed = await this.deviceRepository.claimLateThingCleanup(device);
+      if (claimed.isFailure()) throw claimed.error;
+      const token = claimed.value;
+      if (!token) return;
 
-      const thing = await this.describeOwnedThing(device, false);
-      if (thing) await this.deleteDescribedThing(device.thingName, thing);
+      // AWS versions start over when a name is reused. Keep the reservation through DeleteThing.
+      try {
+        const thing = await this.describeOwnedThing(device, false);
+        if (thing) {
+          await this.deviceRepository.requireLateThingCleanup(thingName, token);
+          await this.deleteDescribedThing(thingName, thing);
+        }
+      } finally {
+        await this.deviceRepository.releaseLateThingCleanup(thingName, token);
+      }
     });
     if (result.isFailure()) {
       this.logger.error({

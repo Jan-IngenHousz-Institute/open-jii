@@ -1,5 +1,5 @@
 {
-  "id": "7e6a7a3c-39f7-4fda-87c6-c518082eb848",
+  "id": "51503c3a-c358-4a36-9fc1-979ca7f01b30",
   "prevId": "8d1565ef-8ae0-439a-8be1-8ba4a9c312b6",
   "version": "7",
   "dialect": "postgresql",
@@ -6290,6 +6290,37 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.iot_thing_cleanup_claims": {
+      "name": "iot_thing_cleanup_claims",
+      "schema": "",
+      "columns": {
+        "thing_name": {
+          "name": "thing_name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {},

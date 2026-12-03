@@ -2,6 +2,7 @@ import {
   IoTClient,
   CreateThingCommand,
   DeleteThingCommand,
+  DescribeThingCommand,
   AddThingToThingGroupCommand,
   CreateKeysAndCertificateCommand,
   AttachThingPrincipalCommand,
@@ -46,6 +47,17 @@ describe("AwsIotService", () => {
 
   afterAll(async () => {
     await testApp.teardown();
+  });
+
+  it("refuses to describe a Thing without the version needed for conditional deletion", async () => {
+    iotMock.on(DescribeThingCommand).resolves({
+      thingArn: "arn:aws:iot:eu-central-1:123456789012:thing/example",
+    });
+
+    const result = await service.describeThing("example");
+
+    assertFailure(result);
+    expect(result.error.message).toBe("AWS IoT DescribeThing returned an incomplete response");
   });
 
   describe("createThing", () => {

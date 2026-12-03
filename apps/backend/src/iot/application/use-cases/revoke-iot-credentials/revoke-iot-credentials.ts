@@ -72,11 +72,7 @@ export class RevokeIotCredentialsUseCase {
     }
 
     const updateResult = await this.deviceRepository.transaction(async (tx) => {
-      const updated = await this.deviceRepository.update(tx, deviceId, {
-        status: "revoked",
-        certificateId: null,
-        certificateArn: null,
-      });
+      const updated = await this.deviceRepository.revokeCertificate(tx, device);
       if (updated) {
         await this.outboxRepository.owe(tx, [
           { recordType: "device", recordId: deviceId, experimentId: null },
