@@ -1,9 +1,9 @@
 import { render } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../components/email-layout";
-import { Email } from "../emails/email";
-import { DataUploadFailedNotification } from "../emails/fallbacks/data-upload-failed-notification";
-import { getCmsEmail } from "../lib/contentful";
+import type { EmailUnsubscribe } from "../components/email-layout.tsx";
+import { Email } from "../emails/email.tsx";
+import { DataUploadFailedNotification } from "../emails/fallbacks/data-upload-failed-notification.tsx";
+import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderDataUploadFailedNotificationParams {
   host: string;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { authenticate } from "./posthog-auth.js";
-import type { PostHogAuthDependencies } from "./posthog-auth.js";
+import { authenticate } from "./posthog-auth.ts";
+import type { PostHogAuthDependencies } from "./posthog-auth.ts";
 
 function deps(overrides: Partial<PostHogAuthDependencies> = {}) {
   const lines: string[] = [];

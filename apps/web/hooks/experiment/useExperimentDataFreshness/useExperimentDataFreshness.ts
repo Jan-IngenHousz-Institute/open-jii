@@ -1,9 +1,10 @@
 import { useExperimentTableChanges } from "@/hooks/experiment/useExperimentTableChanges/useExperimentTableChanges";
 import { useIsIdle } from "@/hooks/useIsIdle";
+import { useIsVisible } from "@/hooks/useIsVisible";
 import { orpc } from "@/lib/orpc";
-import { focusManager, useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type {
   ExperimentTableMetadata,
@@ -45,13 +46,13 @@ function refreshTable(
   before: ExperimentTableMetadata | undefined,
 ): void {
   void queryClient.invalidateQueries({
-    queryKey: orpc.experiments.getExperimentData.key({
-      input: { id: experimentId, tableName: table.identifier },
+    queryKey: orpc.experiments.queryExperimentData.key({
+      input: { params: { id: experimentId }, body: { tableName: table.identifier } },
     }),
   });
 
   void queryClient.invalidateQueries({
-    queryKey: orpc.experiments.getExperimentData.key({ input: { id: experimentId } }),
+    queryKey: orpc.experiments.queryExperimentData.key({ input: { params: { id: experimentId } } }),
     predicate: (query) => query.meta?.secondaryTableName === table.identifier,
   });
 
@@ -72,10 +73,12 @@ function refreshTable(
 /** Whether a read of a table's rows, its own or joined to another table's, is under way. */
 function isReadingRows(queryClient: QueryClient, experimentId: string, tableName: string): boolean {
   const ownReads = queryClient.isFetching({
-    queryKey: orpc.experiments.getExperimentData.key({ input: { id: experimentId, tableName } }),
+    queryKey: orpc.experiments.queryExperimentData.key({
+      input: { params: { id: experimentId }, body: { tableName } },
+    }),
   });
   const joinedReads = queryClient.isFetching({
-    queryKey: orpc.experiments.getExperimentData.key({ input: { id: experimentId } }),
+    queryKey: orpc.experiments.queryExperimentData.key({ input: { params: { id: experimentId } } }),
     predicate: (query) => query.meta?.secondaryTableName === tableName,
   });
   return ownReads + joinedReads > 0;
@@ -83,18 +86,10 @@ function isReadingRows(queryClient: QueryClient, experimentId: string, tableName
 
 function retryFailedRows(queryClient: QueryClient, experimentId: string): void {
   void queryClient.refetchQueries({
-    queryKey: orpc.experiments.getExperimentData.key({ input: { id: experimentId } }),
+    queryKey: orpc.experiments.queryExperimentData.key({ input: { params: { id: experimentId } } }),
     type: "active",
     predicate: (query) => query.state.status === "error" && query.state.fetchStatus === "idle",
   });
-}
-
-function subscribeToFocus(onChange: () => void): () => void {
-  return focusManager.subscribe(onChange);
-}
-
-function isFocused(): boolean {
-  return focusManager.isFocused();
 }
 
 /**
@@ -138,7 +133,7 @@ export const useExperimentDataFreshness = (experimentId: string, tableNames?: st
   );
   const tables = listing?.body;
 
-  const isVisible = useSyncExternalStore(subscribeToFocus, isFocused, () => true);
+  const isVisible = useIsVisible();
   const isStoreListing = listing?.headers["x-data-source"] === "store";
   const isListening = isPolling && isVisible && isStoreListing;
   const stream = useExperimentTableChanges(experimentId, isListening, setIsStreamOpen);
@@ -146,7 +141,7 @@ export const useExperimentDataFreshness = (experimentId: string, tableNames?: st
   // Other screens share the listing and may refetch it while this one is
   // paused, so a pause holds the rows still and resume applies what moved.
   const rowReadsUnderWay = useIsFetching({
-    queryKey: orpc.experiments.getExperimentData.key({ input: { id: experimentId } }),
+    queryKey: orpc.experiments.queryExperimentData.key({ input: { params: { id: experimentId } } }),
   });
   const isLoadingRows = rowReadsUnderWay > 0;
 

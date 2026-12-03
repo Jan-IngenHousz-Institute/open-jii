@@ -1,5 +1,5 @@
-import type { SensorFamily } from "../domains/protocol/protocol.schema";
-import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema";
+import type { SensorFamily } from "../domains/protocol/protocol.schema.ts";
+import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema.ts";
 
 export type WorkbookIssueLevel = "error" | "warning";
 

@@ -4,7 +4,6 @@ import {
   useContentfulInspectorMode,
   useContentfulLiveUpdates,
 } from "@contentful/live-preview/react";
-import type { Document } from "@contentful/rich-text-types";
 import React from "react";
 
 import type { PagePoliciesFieldsFragment } from "@repo/cms/lib/__generated/sdk";
@@ -49,7 +48,7 @@ export const PoliciesContent: React.FC<PoliciesContentProps> = ({ policies, loca
       {currentPolicies.content?.json ? (
         <div className="mt-16" {...inspectorProps({ fieldId: "content" })}>
           <CtfRichText
-            json={currentPolicies.content.json as Document}
+            json={currentPolicies.content.json}
             links={
               currentPolicies.content.links as {
                 entries: {

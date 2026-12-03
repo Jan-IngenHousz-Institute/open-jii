@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { STATUS_COMPONENT_IDS } from "./status-document.js";
-import type { IncidentUpdate } from "./status-document.js";
-import { statusEventSchema } from "./status-events.js";
-import type { IncidentSummary, StatusEvent } from "./status-events.js";
-import { STATUS_COMPONENT_NAMES, slackMessage } from "./status-slack.js";
-import type { SlackMessage } from "./status-slack.js";
+import { STATUS_COMPONENT_IDS } from "./status-document.ts";
+import type { IncidentUpdate } from "./status-document.ts";
+import { statusEventSchema } from "./status-events.ts";
+import type { IncidentSummary, StatusEvent } from "./status-events.ts";
+import { STATUS_COMPONENT_NAMES, slackMessage } from "./status-slack.ts";
+import type { SlackMessage } from "./status-slack.ts";
 
 const SECTION_LIMIT = 3000;
 const BLOCK_LIMIT = 50;

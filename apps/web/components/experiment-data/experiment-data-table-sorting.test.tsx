@@ -5,19 +5,23 @@ import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { ExperimentDataTable } from "./experiment-data-table";
+
+/** The read a request carried in its body. */
+const readOf = (call: SpyCall | undefined) => zExperimentDataReadBody.parse(call?.body);
 
 const columns: ExperimentDataColumn[] = [
   { name: "id", type_name: "BIGINT", type_text: "BIGINT" },
   { name: "answer", type_name: "STRING", type_text: "STRING" },
   { name: "label", type_name: "STRING", type_text: "STRING" },
 ];
-const query = (page: number, orderBy: string, orderDirection: string) => ({
+const read = (page: number, orderBy: string, orderDirection: string) => ({
   tableName: "raw_data",
-  page: String(page),
-  pageSize: "10",
+  page,
+  pageSize: 10,
   orderBy,
   orderDirection,
 });
@@ -40,13 +44,14 @@ function pageBody(page: number, prefix: string) {
   ];
 }
 
-function orderedHandler(expected: ReturnType<typeof query>[]) {
+function orderedHandler(expected: ReturnType<typeof read>[]) {
   server.mount(contract.experiments.getExperiment, {
     body: createExperiment({ id: "numeric-sort" }),
   });
-  const seen: Record<string, string>[] = [];
-  const spy = server.mount(contract.experiments.getExperimentData, {
-    body: ({ query: request }: SpyCall) => {
+  const seen: Record<string, unknown>[] = [];
+  const spy = server.mount(contract.experiments.queryExperimentData, {
+    body: (call: SpyCall) => {
+      const request: Record<string, unknown> = { ...readOf(call) };
       seen.push(request);
       const step = expected.at(seen.length - 1);
       const matches =
@@ -77,14 +82,14 @@ const props = {
 describe("ExperimentDataTable sorting requests", () => {
   it("resets column changes and both direction toggles in the same request", async () => {
     const expected = [
-      query(1, "id", "DESC"),
-      query(2, "id", "DESC"),
-      query(1, "answer", "ASC"),
-      query(2, "answer", "ASC"),
-      query(1, "answer", "DESC"),
-      query(2, "answer", "DESC"),
-      query(1, "answer", "ASC"),
-      query(1, "label", "ASC"),
+      read(1, "id", "DESC"),
+      read(2, "id", "DESC"),
+      read(1, "answer", "ASC"),
+      read(2, "answer", "ASC"),
+      read(1, "answer", "DESC"),
+      read(2, "answer", "DESC"),
+      read(1, "answer", "ASC"),
+      read(1, "label", "ASC"),
     ];
     const { seen } = orderedHandler(expected);
     const user = userEvent.setup();
@@ -111,7 +116,7 @@ describe("ExperimentDataTable sorting requests", () => {
   });
 
   it("hides stale page-two rows while a changed ordering loads", async () => {
-    const expected = [query(1, "id", "DESC"), query(2, "id", "DESC"), query(1, "answer", "ASC")];
+    const expected = [read(1, "id", "DESC"), read(2, "id", "DESC"), read(1, "answer", "ASC")];
     const { seen } = orderedHandler(expected.slice(0, 2));
     const user = userEvent.setup();
     render(<ExperimentDataTable {...props} />);
@@ -122,15 +127,15 @@ describe("ExperimentDataTable sorting requests", () => {
     const pending = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const sort = server.mount(contract.experiments.getExperimentData, {
+    const sort = server.mount(contract.experiments.queryExperimentData, {
       unblock: pending,
-      body: ({ query: request }: SpyCall) => {
-        expect(request, "sort must reset page before fetching").toEqual(expected[2]);
+      body: (call: SpyCall) => {
+        expect(readOf(call), "sort must reset page before fetching").toEqual(expected[2]);
         return pageBody(1, "new-first-page");
       },
     });
     await user.click(screen.getByRole("columnheader", { name: "answer" }));
-    await waitFor(() => expect(sort.calls.map((call) => call.query)).toEqual([expected[2]]));
+    await waitFor(() => expect(sort.calls.map(readOf)).toEqual([expected[2]]));
     expect(seen).toEqual(expected.slice(0, 2));
     expect(screen.getByText("dataTable.page 1 dataTable.pageOf 2")).toBeInTheDocument();
     expect(
@@ -139,10 +144,10 @@ describe("ExperimentDataTable sorting requests", () => {
     release?.();
     await screen.findByText("new-first-page", { exact: true });
     expect(screen.getByText("dataTable.page 1 dataTable.pageOf 2")).toBeInTheDocument();
-    expect([...seen, ...sort.calls.map((call) => call.query)]).toEqual(expected);
+    expect([...seen, ...sort.calls.map(readOf)]).toEqual(expected);
   });
   it("clears off-screen row selection when sorting resets the page", async () => {
-    const expected = [query(1, "id", "DESC"), query(2, "id", "DESC"), query(1, "answer", "ASC")];
+    const expected = [read(1, "id", "DESC"), read(2, "id", "DESC"), read(1, "answer", "ASC")];
     const { seen } = orderedHandler(expected);
     const user = userEvent.setup();
     render(<ExperimentDataTable {...props} />);

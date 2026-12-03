@@ -6,21 +6,17 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 
-import { zCreateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { UpdateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { isDataJoinValid } from "@repo/api/transforms/joined-columns";
 
 import { useReportAutosaveStatus } from "../../../shared/autosave/autosave-status-context";
+import { validateChartForm } from "../../charts/chart-config";
 import type { ChartFormValues } from "../../charts/chart-config";
+import { configWithSupportedReferenceLines } from "../../charts/chart-options";
 import { sanitizeDataConfigForSave } from "../../charts/data/aggregation";
 
 // Module-scoped: inline arrows churn useAutosave's memo every render.
 const stringifyChart = (v: ChartFormValues) => JSON.stringify(v);
-const validateChart = (v: ChartFormValues) =>
-  zCreateExperimentVisualizationBody.safeParse({
-    ...v,
-    dataConfig: sanitizeDataConfigForSave(v.dataConfig),
-  });
 
 interface UseVisualizationAutosaveOptions {
   form: UseFormReturn<ChartFormValues>;
@@ -38,7 +34,7 @@ export function useVisualizationAutosave({
 }: UseVisualizationAutosaveOptions) {
   const values = useWatch({ control: form.control }) as ChartFormValues;
   const validation = useMemo(
-    () => (enabled ? validateChart(values) : undefined),
+    () => (enabled ? validateChartForm(values) : undefined),
     [enabled, values],
   );
   const valid = validation?.success === true && isDataJoinValid(values.dataConfig.join);
@@ -46,7 +42,10 @@ export function useVisualizationAutosave({
   const hasErrors = Object.keys(form.formState.errors).length > 0;
   const isValid = useCallback(() => valid, [valid]);
   useEffect(() => {
-    if (enabled && ((!valid && dirty) || hasErrors)) void form.trigger();
+    const invalidReferenceLine = validation?.error?.issues.some(
+      ({ path }) => path[0] === "config" && path[1] === "referenceLines",
+    );
+    if (enabled && ((!valid && dirty) || hasErrors || invalidReferenceLine)) void form.trigger();
   }, [enabled, form, validation, valid, dirty, hasErrors]);
   const { mutateAsync } = useExperimentVisualizationUpdate({ experimentId });
 
@@ -55,7 +54,7 @@ export function useVisualizationAutosave({
       const body: UpdateExperimentVisualizationBody = {
         ...snapshot,
         dataConfig: sanitizeDataConfigForSave(snapshot.dataConfig),
-        config: { ...snapshot.config },
+        config: { ...configWithSupportedReferenceLines(snapshot.chartType, snapshot.config) },
       };
       await mutateAsync({ id: experimentId, visualizationId, ...body });
     },

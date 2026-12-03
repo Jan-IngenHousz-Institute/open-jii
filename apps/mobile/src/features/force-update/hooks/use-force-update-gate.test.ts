@@ -70,7 +70,7 @@ function makeGate(
 ): PageForceUpdateFieldsFragment {
   return {
     __typename: "PageForceUpdate",
-    sys: { __typename: "Sys", id: "force-update-1" },
+    sys: { id: "force-update-1" },
     internalName: "force-update",
     title: "Please update",
     body: null,

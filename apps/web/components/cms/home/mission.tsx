@@ -4,7 +4,6 @@ import {
   useContentfulInspectorMode,
   useContentfulLiveUpdates,
 } from "@contentful/live-preview/react";
-import type { Document } from "@contentful/rich-text-types";
 import React from "react";
 
 import type { PageHomeMissionFieldsFragment } from "@repo/cms/lib/__generated/sdk";
@@ -58,7 +57,7 @@ export const HomeAboutMission: React.FC<HomeAboutMissionProps> = ({
               {...inspectorProps({ fieldId: "mission" })}
             >
               <CtfRichText
-                json={currentMission.mission.json as Document}
+                json={currentMission.mission.json}
                 links={
                   currentMission.mission.links as {
                     entries: { block: EmbeddedEntryType[] };
@@ -89,7 +88,7 @@ export const HomeAboutMission: React.FC<HomeAboutMissionProps> = ({
                 {...inspectorProps({ fieldId: "about" })}
               >
                 <CtfRichText
-                  json={currentMission.about.json as Document}
+                  json={currentMission.about.json}
                   imageClassName="-mb-2"
                   links={
                     currentMission.about.links as {

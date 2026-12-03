@@ -3,6 +3,7 @@ import {
   createExperimentTable,
   createVisualization,
 } from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, renderWithForm, screen, userEvent, waitFor } from "@/test/test-utils";
 import type { UseFormReturn } from "react-hook-form";
@@ -10,6 +11,7 @@ import { I18nextProvider, useTranslation } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { zUpdateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import * as translations from "@repo/i18n";
@@ -25,6 +27,9 @@ import { FacetShelf } from "./shelves/facet-shelf";
 import { XAxisShelf } from "./shelves/x-axis-shelf";
 import { YAxisShelf } from "./shelves/y-axis-shelf";
 import { WorkspaceCanvas } from "./workspace-canvas";
+
+/** The read a request carried in its body. */
+const readOf = (call: SpyCall | undefined) => zExperimentDataReadBody.parse(call?.body);
 
 const columns: ExperimentDataColumn[] = [
   { name: "timestamp", type_name: "TIMESTAMP", type_text: "TIMESTAMP" },
@@ -55,7 +60,7 @@ function setup(
   server.mount(contract.experiments.getExperimentTables, {
     body: [createExperimentTable({ identifier: "readings" })],
   });
-  const reads = server.mount(contract.experiments.getExperimentData, {
+  const reads = server.mount(contract.experiments.queryExperimentData, {
     body: [
       createExperimentDataTable({
         data: { columns: [], rows: [], totalRows: 0, truncated: false },
@@ -140,10 +145,8 @@ describe("ordered calculation editor transitions", () => {
     await waitFor(
       () =>
         expect(
-          reads.calls.some(
-            (call) =>
-              Object.hasOwn(call.query, "aggregation") &&
-              call.query.aggregation.includes('"function":"earliest"'),
+          reads.calls.some((call) =>
+            JSON.stringify(readOf(call).aggregation ?? {}).includes('"function":"earliest"'),
           ),
         ).toBe(true),
       { timeout: 3000 },
@@ -211,7 +214,7 @@ it("omits empty window fields from preview reads when Per becomes Whole table", 
   await user.click(screen.getByRole("combobox", { name: "workspace.shelves.windowPer" }));
   await user.click(screen.getByRole("option", { name: "workspace.shelves.windowWholeTable" }));
   await waitFor(() => expect(reads.calls.length).toBeGreaterThan(initialReads));
-  const queries = reads.calls.map((call) => call.query.aggregation).join("\n");
+  const queries = reads.calls.map((call) => JSON.stringify(call.body)).join("\n");
   expect(queries).not.toContain('"partitionColumn":""');
   expect(queries).not.toContain('"orderColumn":""');
 });

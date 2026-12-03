@@ -4,6 +4,7 @@ import {
   createVisualization,
   createVisualizationWidget,
 } from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { AllProviders, createTestQueryClient } from "@/test/test-utils";
 import { renderHook, waitFor } from "@testing-library/react";
@@ -11,6 +12,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type {
   ExperimentChartDataConfig,
   ExperimentRole,
@@ -20,6 +22,9 @@ import type {
 import { DashboardFiltersProvider } from "../../../experiment-dashboards/dashboard-filters-context";
 import { DashboardSharedReadsProvider } from "../../../experiment-dashboards/dashboard-shared-reads-context";
 import { useChartData } from "./use-chart-data";
+
+/** The read a request carried in its body. */
+const readOf = (call: SpyCall | undefined) => zExperimentDataReadBody.parse(call?.body);
 
 const EXPERIMENT_ID = "exp-1";
 
@@ -76,7 +81,7 @@ const rows = [
 ];
 
 function mountRows() {
-  return server.mount(contract.experiments.getExperimentData, {
+  return server.mount(contract.experiments.queryExperimentData, {
     body: [
       createExperimentDataTable({
         data: {
@@ -126,7 +131,51 @@ describe("useChartData on a dashboard", () => {
     await waitFor(() => expect(result.current.joined.rows).toHaveLength(3));
     await waitFor(() => expect(result.current.plain.rows).toHaveLength(3));
     expect(spy.calls).toHaveLength(2);
-    expect(spy.calls.filter((call) => call.query.join === JSON.stringify(join))).toHaveLength(1);
+    expect(spy.calls.map((call) => readOf(call).join).filter(Boolean)).toEqual([join]);
+  });
+
+  it("reads Trace arrays separately while two scatter charts share a scalar read", async () => {
+    const trace = {
+      ...viz("trace", [
+        ["values", "signal"],
+        ["times", "sample_times"],
+      ]),
+      chartType: "trace" as const,
+    };
+    const byTime = {
+      ...viz("time", [
+        ["x", "timestamp"],
+        ["y", "f0"],
+      ]),
+      chartType: "scatter" as const,
+    };
+    const byChannel = {
+      ...viz("channel", [
+        ["x", "channel"],
+        ["y", "f0"],
+      ]),
+      chartType: "scatter" as const,
+    };
+    const reads = mountRows();
+
+    const { result } = renderHook(
+      () => ({
+        trace: useChartData(trace, EXPERIMENT_ID, undefined),
+        byTime: useChartData(byTime, EXPERIMENT_ID, undefined),
+        byChannel: useChartData(byChannel, EXPERIMENT_ID, undefined),
+      }),
+      { wrapper: dashboardWrapper([trace, byTime, byChannel]) },
+    );
+
+    await waitFor(() => {
+      expect(result.current.trace.rows).toHaveLength(3);
+      expect(result.current.byTime.rows).toHaveLength(3);
+      expect(result.current.byChannel.rows).toHaveLength(3);
+    });
+    expect(reads.calls.map((call) => readOf(call).columns).sort()).toEqual([
+      "channel,f0,timestamp",
+      "signal,sample_times",
+    ]);
   });
 
   it("holds its read while its group waits to learn whether a line in it reads buckets", async () => {
@@ -175,7 +224,7 @@ describe("useChartData on a dashboard", () => {
     await waitFor(() => expect(result.current.byChannel.rows).toHaveLength(3));
 
     expect(spy.callCount).toBe(1);
-    expect(spy.calls[0]?.query).toMatchObject({
+    expect(readOf(spy.calls[0])).toMatchObject({
       columns: "channel,f0,timestamp",
       orderBy: "timestamp",
       orderDirection: "ASC",
@@ -210,7 +259,7 @@ describe("useChartData on a dashboard", () => {
       ["y", "channel"],
     ]);
     // A 4xx is not retried, so each read fails exactly once.
-    const spy = server.mount(contract.experiments.getExperimentData, { status: 404 });
+    const spy = server.mount(contract.experiments.queryExperimentData, { status: 404 });
 
     const { result } = renderHook(
       () => useChartData(a, EXPERIMENT_ID, undefined, { orderBy: "timestamp" }),
@@ -218,8 +267,8 @@ describe("useChartData on a dashboard", () => {
     );
 
     await waitFor(() => expect(spy.callCount).toBe(2));
-    expect(spy.calls[0]?.query.columns).toBe("channel,f0,timestamp");
-    expect(spy.calls[1]?.query.columns).toBe("timestamp,f0");
+    expect(readOf(spy.calls[0]).columns).toBe("channel,f0,timestamp");
+    expect(readOf(spy.calls[1]).columns).toBe("timestamp,f0");
     await waitFor(() => expect(result.current.error).toBeTruthy());
   });
 
@@ -232,10 +281,10 @@ describe("useChartData on a dashboard", () => {
       ["x", "timestamp"],
       ["y", "channel"],
     ]);
-    const spy = server.mount(contract.experiments.getExperimentData, { status: 404 });
+    const spy = server.mount(contract.experiments.queryExperimentData, { status: 404 });
     const wrapper = dashboardWrapper([a, b]);
     const isGroupRead = (call: (typeof spy.calls)[number]) =>
-      call.query.columns === "channel,f0,timestamp";
+      readOf(call).columns === "channel,f0,timestamp";
 
     renderHook(() => useChartData(a, EXPERIMENT_ID, undefined, { orderBy: "timestamp" }), {
       wrapper,
@@ -271,7 +320,7 @@ describe("useChartData on a dashboard", () => {
 
     await waitFor(() => expect(spy.called).toBe(true));
     expect(spy.callCount).toBe(1);
-    expect(spy.calls[0]?.query.aggregation).toContain("timestamp");
-    expect(spy.calls[0]?.query.columns).toBeUndefined();
+    expect(JSON.stringify(readOf(spy.calls[0]).aggregation)).toContain("timestamp");
+    expect(readOf(spy.calls[0]).columns).toBeUndefined();
   });
 });

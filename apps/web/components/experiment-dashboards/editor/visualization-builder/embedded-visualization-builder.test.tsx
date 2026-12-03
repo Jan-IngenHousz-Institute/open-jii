@@ -34,7 +34,7 @@ describe("EmbeddedVisualizationBuilder", () => {
       delay: 30,
     });
     server.mount(contract.experiments.getExperimentTables, { body: [] });
-    server.mount(contract.experiments.getExperimentData, { body: [] });
+    server.mount(contract.experiments.queryExperimentData, { body: [] });
     setupRender();
     expect(screen.getByText("workspace.inspector.loadingTables")).toBeInTheDocument();
     await waitFor(() =>
@@ -53,7 +53,7 @@ describe("EmbeddedVisualizationBuilder", () => {
       body: createVisualization({ id: "viz-1" }),
     });
     server.mount(contract.experiments.getExperimentTables, { body: [] });
-    server.mount(contract.experiments.getExperimentData, { body: [] });
+    server.mount(contract.experiments.queryExperimentData, { body: [] });
 
     setupRender({ renderWidgetTab: () => <div>my-custom-widget-tab</div> });
     await waitFor(() => expect(screen.getByText("my-custom-widget-tab")).toBeInTheDocument());

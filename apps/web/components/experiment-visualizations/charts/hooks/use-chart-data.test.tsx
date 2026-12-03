@@ -1,12 +1,30 @@
-import { createExperimentDataTable, createVisualization } from "@/test/factories";
+import {
+  createExperimentDataTable,
+  createFilterWidget,
+  createVisualization,
+} from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
-import { render, renderHook, screen, waitFor } from "@/test/test-utils";
+import { AllProviders, render, renderHook, screen, waitFor } from "@/test/test-utils";
+import { renderHook as renderBareHook } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  MAX_DASHBOARD_FILTERS,
+  MAX_READ_FILTERS,
+  zExperimentDataReadBody,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
+import { DashboardFiltersProvider } from "../../../experiment-dashboards/dashboard-filters-context";
 import { ProvidedChartRead } from "../provided-read-context";
 import { CUMSUM_NEEDS_X_COLUMN, useChartData } from "./use-chart-data";
+import { useZoomRead } from "./use-zoom-read";
+
+/** The read a request carried in its body. */
+const readOf = (call: SpyCall | undefined) => zExperimentDataReadBody.parse(call?.body);
 
 function buildViz(columns: string[] = ["time", "temp"]) {
   return createVisualization({
@@ -57,7 +75,7 @@ describe("useChartData", () => {
       { time: 1, temp: 21 },
       { time: 2, temp: 22 },
     ];
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({ data: { columns: [], rows, totalRows: 2, truncated: false } }),
       ],
@@ -76,7 +94,7 @@ describe("useChartData", () => {
       { time: 1, temp: 21 },
       { time: 2, temp: 22 },
     ];
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: { columns: [], rows, totalRows: 553_000, truncated: true },
@@ -91,7 +109,7 @@ describe("useChartData", () => {
   });
 
   it("falls back to an empty array when the API returns no data", async () => {
-    server.mount(contract.experiments.getExperimentData, { body: [] });
+    server.mount(contract.experiments.queryExperimentData, { body: [] });
 
     const { result } = renderHook(() => useChartData(buildViz(), "exp-1", undefined));
 
@@ -100,7 +118,7 @@ describe("useChartData", () => {
   });
 
   it("starts in a loading state until the request resolves", async () => {
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: { columns: [], rows: [], totalRows: 0, truncated: false },
@@ -116,7 +134,7 @@ describe("useChartData", () => {
   });
 
   it("surfaces an error when the API responds with a failure", async () => {
-    server.mount(contract.experiments.getExperimentData, { status: 500 });
+    server.mount(contract.experiments.queryExperimentData, { status: 500 });
 
     const { result } = renderHook(() => useChartData(buildViz(), "exp-1", undefined));
 
@@ -125,7 +143,7 @@ describe("useChartData", () => {
   });
 
   it("masks loading and error when providedData is supplied (caller already has rows)", () => {
-    server.mount(contract.experiments.getExperimentData, { status: 500, delay: 100 });
+    server.mount(contract.experiments.queryExperimentData, { status: 500, delay: 100 });
 
     const { result } = renderHook(() => useChartData(buildViz(), "exp-1", [{ x: 1 }]));
 
@@ -145,7 +163,7 @@ describe("useChartData", () => {
         ],
       },
     });
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: { columns: [], rows: [], totalRows: 0, truncated: false },
@@ -158,11 +176,11 @@ describe("useChartData", () => {
     await waitFor(() => expect(spy.called).toBe(true));
     // The empty draft column must not leak into the API call — passing `""`
     // would invalidate the URL and the API would reject.
-    expect(spy.calls[0].query.columns).toBe("time");
+    expect(readOf(spy.calls[0]).columns).toBe("time");
   });
 
   it("forwards orderBy and asks the API to sort ascending when provided", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: { columns: [], rows: [], totalRows: 0, truncated: false },
@@ -173,12 +191,12 @@ describe("useChartData", () => {
     renderHook(() => useChartData(buildViz(), "exp-1", undefined, { orderBy: "time" }));
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.calls[0].query.orderBy).toBe("time");
-    expect(spy.calls[0].query.orderDirection).toBe("ASC");
+    expect(readOf(spy.calls[0]).orderBy).toBe("time");
+    expect(readOf(spy.calls[0]).orderDirection).toBe("ASC");
   });
 
   it("omits orderDirection when orderBy is not set", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
           data: { columns: [], rows: [], totalRows: 0, truncated: false },
@@ -189,8 +207,8 @@ describe("useChartData", () => {
     renderHook(() => useChartData(buildViz(), "exp-1", undefined));
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.calls[0].query.orderBy).toBeUndefined();
-    expect(spy.calls[0].query.orderDirection).toBeUndefined();
+    expect(readOf(spy.calls[0]).orderBy).toBeUndefined();
+    expect(readOf(spy.calls[0]).orderDirection).toBeUndefined();
   });
 
   describe("aggregation pre-flight", () => {
@@ -213,7 +231,7 @@ describe("useChartData", () => {
     }
 
     it("short-circuits a cumsum config with no X column and no groupBy", async () => {
-      const spy = server.mount(contract.experiments.getExperimentData, {
+      const spy = server.mount(contract.experiments.queryExperimentData, {
         body: [createExperimentDataTable()],
       });
 
@@ -230,7 +248,7 @@ describe("useChartData", () => {
     });
 
     it("lets the cumsum request through when an explicit orderBy is provided", async () => {
-      const spy = server.mount(contract.experiments.getExperimentData, {
+      const spy = server.mount(contract.experiments.queryExperimentData, {
         body: [
           createExperimentDataTable({
             data: { columns: [], rows: [], totalRows: 0, truncated: false },
@@ -257,7 +275,7 @@ describe("useChartData", () => {
           },
         },
       });
-      const spy = server.mount(contract.experiments.getExperimentData, {
+      const spy = server.mount(contract.experiments.queryExperimentData, {
         body: [
           createExperimentDataTable({
             data: { columns: [], rows: [], totalRows: 0, truncated: false },
@@ -269,5 +287,70 @@ describe("useChartData", () => {
 
       await waitFor(() => expect(spy.called).toBe(true));
     });
+  });
+
+  it("assembles a zoomed read the API takes from a chart saved with more filters than its share", async () => {
+    const own = Array.from(
+      { length: MAX_READ_FILTERS },
+      (_, index): ExperimentDataFilter => ({
+        column: `column_${index}`,
+        operator: "equals",
+        value: index,
+      }),
+    );
+    const viz = createVisualization({
+      id: "viz-1",
+      dataConfig: { ...buildViz().dataConfig, filters: own },
+    });
+    const widgets = Array.from({ length: MAX_DASHBOARD_FILTERS }, (_, index) =>
+      createFilterWidget({
+        config: {
+          tableName: "readings",
+          column: "device_id",
+          operator: "equals",
+          defaultValue: `SN-${index}`,
+        },
+      }),
+    );
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: [
+        createExperimentDataTable({
+          data: { columns: [], rows: [], totalRows: 0, truncated: false },
+        }),
+      ],
+    });
+    const isBucketRead = (call: SpyCall) => JSON.stringify(call.body).includes("widthBucket");
+
+    renderBareHook(
+      () => {
+        const chart = useChartData(viz, "exp-1", undefined);
+        return useZoomRead({
+          experimentId: "exp-1",
+          tableName: "readings",
+          filters: chart.filters,
+          xColumn: "time",
+          scale: "number",
+          yColumns: ["temp"],
+          splitColumns: [],
+          readColumns: ["time", "temp"],
+          window: [0, 10],
+          enabled: true,
+        });
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <AllProviders>
+            <DashboardFiltersProvider widgets={widgets}>{children}</DashboardFiltersProvider>
+          </AllProviders>
+        ),
+      },
+    );
+
+    await waitFor(() => expect(spy.calls.some(isBucketRead)).toBe(true));
+    for (const call of spy.calls) {
+      expect(zExperimentDataReadBody.safeParse(call.body).success).toBe(true);
+    }
+    const bucketRead = spy.calls.find(isBucketRead);
+    expect(readOf(bucketRead).filters).toHaveLength(MAX_READ_FILTERS);
   });
 });

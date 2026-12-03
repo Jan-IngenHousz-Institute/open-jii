@@ -10,7 +10,7 @@ import { useTranslation } from "@repo/i18n";
 import { Trans } from "@repo/i18n/client";
 import { cn } from "@repo/ui/lib/utils";
 
-import { useDashboardSkippedFiltersForTable } from "../../experiment-dashboards/dashboard-filters-context";
+import { useReadFilters } from "../../experiment-dashboards/dashboard-filters-context";
 import type { ChartResolution } from "./chart-resolution-notice";
 import { ChartWithReadNotice } from "./chart-with-read-notice";
 import type { ChartTruncation } from "./hooks/use-chart-data";
@@ -22,6 +22,7 @@ interface ChartFrameProps {
   isRefreshing?: boolean;
   error: unknown;
   hasRows: boolean;
+  notice?: string;
   truncation?: ChartTruncation;
   resolution?: ChartResolution;
   children: ReactNode;
@@ -35,63 +36,74 @@ export function ChartFrame({
   isRefreshing = false,
   error,
   hasRows,
+  notice,
   truncation,
   resolution,
   children,
 }: ChartFrameProps) {
   const { t } = useTranslation("experimentVisualizations");
-  const skippedFilters = useDashboardSkippedFiltersForTable(visualization.dataConfig.tableName);
+  const { skipped: skippedFilters } = useReadFilters(
+    visualization.dataConfig.tableName,
+    visualization.dataConfig.filters,
+  );
 
+  // Every state names the filters its read left out, so an empty or failed chart says it too.
   if (isLoading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-muted-foreground">{t("errors.loadingData")}</div>
-      </div>
+      <ChartWithReadNotice skippedFilters={skippedFilters}>
+        <div className="flex h-full items-center justify-center">
+          <div className="text-muted-foreground">{t("errors.loadingData")}</div>
+        </div>
+      </ChartWithReadNotice>
     );
   }
 
   if (error) {
     return (
-      <InsetPanel
-        dashed
-        padding="lg"
-        className="text-muted-foreground flex h-full items-center justify-center"
-      >
-        <div className="text-center">
-          <div className="bg-muted mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full">
-            <AlertCircle className="h-6 w-6" />
+      <ChartWithReadNotice skippedFilters={skippedFilters}>
+        <InsetPanel
+          dashed
+          padding="lg"
+          className="text-muted-foreground flex h-full items-center justify-center"
+        >
+          <div className="text-center">
+            <div className="bg-muted mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full">
+              <AlertCircle className="h-6 w-6" />
+            </div>
+            <div className="mb-2 font-medium">{t("errors.failedToLoadData")}</div>
+            <div className="text-sm">
+              <Trans
+                i18nKey="errors.failedToLoadDataDescription"
+                ns="experimentVisualizations"
+                components={{
+                  configLink:
+                    visualization.id && visualization.id !== "preview" ? (
+                      <IntentLink
+                        href={`/platform/experiments/${experimentId}/analysis/visualizations/${visualization.id}`}
+                        className="text-foreground underline hover:opacity-80"
+                      />
+                    ) : (
+                      <span className="text-foreground" />
+                    ),
+                }}
+              />
+            </div>
           </div>
-          <div className="mb-2 font-medium">{t("errors.failedToLoadData")}</div>
-          <div className="text-sm">
-            <Trans
-              i18nKey="errors.failedToLoadDataDescription"
-              ns="experimentVisualizations"
-              components={{
-                configLink:
-                  visualization.id && visualization.id !== "preview" ? (
-                    <IntentLink
-                      href={`/platform/experiments/${experimentId}/analysis/visualizations/${visualization.id}`}
-                      className="text-foreground underline hover:opacity-80"
-                    />
-                  ) : (
-                    <span className="text-foreground" />
-                  ),
-              }}
-            />
-          </div>
-        </div>
-      </InsetPanel>
+        </InsetPanel>
+      </ChartWithReadNotice>
     );
   }
 
   if (!hasRows) {
     return (
-      <InsetPanel dashed padding="none" className="flex h-full items-center justify-center">
-        <div className="text-center">
-          <div className="text-muted-foreground mb-2 font-medium">{t("errors.noData")}</div>
-          <div className="text-muted-foreground text-sm">{t("errors.noDataFound")}</div>
-        </div>
-      </InsetPanel>
+      <ChartWithReadNotice skippedFilters={skippedFilters}>
+        <InsetPanel dashed padding="none" className="flex h-full items-center justify-center">
+          <div className="text-center">
+            <div className="text-muted-foreground mb-2 font-medium">{t("errors.noData")}</div>
+            <div className="text-muted-foreground text-sm">{t("errors.noDataFound")}</div>
+          </div>
+        </InsetPanel>
+      </ChartWithReadNotice>
     );
   }
 
@@ -105,6 +117,7 @@ export function ChartFrame({
       )}
     >
       <ChartWithReadNotice
+        notice={notice}
         truncation={truncation}
         resolution={resolution}
         skippedFilters={skippedFilters}

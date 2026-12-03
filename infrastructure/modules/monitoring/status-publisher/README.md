@@ -62,5 +62,5 @@ The publisher reads Contentful with its own secret, `openjii-status-contentful-<
 
 ```bash
 pnpm turbo run build --filter=@repo/monitoring   # refresh dist/ first
-cd infrastructure/modules/monitoring/status-publisher/lambda && npm run build
+cd infrastructure/modules/monitoring/status-publisher/lambda && pnpm run bundle
 ```

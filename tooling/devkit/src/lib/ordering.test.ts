@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { plannedPositions, sortOrderAt } from "./ordering.js";
+import { plannedPositions, sortOrderAt } from "./ordering.ts";
 
 describe("plannedPositions", () => {
   it("keeps Linear's numbers when everything exists and is already in order", () => {

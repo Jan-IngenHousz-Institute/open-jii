@@ -2,6 +2,14 @@ packages:
   - "apps/*"
   - "packages/*"
   - "tooling/*"
+  # Lambda bundles, so their dependencies come from the catalog. Each zip is built with
+  # `pnpm run bundle` in its directory and committed for tofu.
+  - "infrastructure/modules/grafana/cost-publisher/lambda"
+  - "infrastructure/modules/grafana/metrics-publisher/lambda"
+  - "infrastructure/modules/monitoring/ingest-healthcheck/lambda"
+  - "infrastructure/modules/monitoring/metrics-forwarder/lambda"
+  - "infrastructure/modules/monitoring/status-publisher/lambda"
+  - "infrastructure/modules/monitoring/status-slack/lambda"
 
 engineStrict: true
 
@@ -30,7 +38,7 @@ overrides:
   shell-quote: "^1.11.0"
   postcss: ">=8.5.18"
   "serialize-javascript@6": 7.0.5
-  "ws@8": 8.21.0
+  "ws@8": 8.23.1
   "qs@6": 6.16.1
   "multer@2": 2.5.0
   lightningcss: 1.30.1
@@ -94,15 +102,21 @@ catalogs:
     "@testing-library/jest-dom": 6.9.1
     "@testing-library/user-event": 14.6.1
     "@vitejs/plugin-react": 4.7.0
+  # The Lambda bundles in infrastructure/ ship these too: after a bump, run `pnpm run bundle`
+  # in each Lambda directory and commit the zips, which redeploys those functions.
   aws-sdk:
     "@aws-sdk/client-cognito-identity": 3.1048.0
     "@aws-sdk/client-cloudwatch": 3.1048.0
+    "@aws-sdk/client-cost-explorer": 3.1048.0
     "@aws-sdk/client-iot": 3.1048.0
+    "@aws-sdk/client-iot-data-plane": 3.1048.0
     "@aws-sdk/client-kinesis": 3.1048.0
     "@aws-sdk/client-location": 3.1048.0
     "@aws-sdk/client-lambda": 3.1048.0
     "@aws-sdk/client-rds": 3.1048.0
     "@aws-sdk/client-s3": 3.1048.0
     "@aws-sdk/client-secrets-manager": 3.1048.0
+    "@aws-sdk/client-sns": 3.1048.0
     "@aws-sdk/client-ssm": 3.1048.0
+    "@aws-sdk/rds-signer": 3.1048.0
     "@aws-sdk/s3-request-presigner": 3.1048.0

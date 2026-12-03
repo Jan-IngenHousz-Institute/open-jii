@@ -1,7 +1,7 @@
 import { Button, Link, Section, Text } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../../components/email-layout";
-import { EmailLayout } from "../../components/email-layout";
+import type { EmailUnsubscribe } from "../../components/email-layout.tsx";
+import { EmailLayout } from "../../components/email-layout.tsx";
 
 export interface DataExportFailedNotificationProps {
   experimentName: string;
