@@ -7,6 +7,7 @@ import { EmailModule } from "../common/modules/email/services/email.module";
 import { MailchimpAdapter } from "../common/modules/mailchimp/mailchimp.adapter";
 import { MailchimpModule } from "../common/modules/mailchimp/mailchimp.module";
 import { ExperimentModule } from "../experiments/experiment.module";
+import { McpCaller } from "../mcp/mcp-caller";
 import { NEWSLETTER_PORT } from "../newsletter/core/ports/newsletter.port";
 import { NotificationModule } from "../notifications/notification.module";
 import { AcceptPendingInvitationsUseCase } from "./application/use-cases/accept-pending-invitations/accept-pending-invitations";
@@ -84,6 +85,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     CreateInvitationUseCase,
     GetInvitationsUseCase,
     RevokeInvitationUseCase,
+    McpCaller,
 
     // Auth hooks
     UserAuthHook,
@@ -93,7 +95,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
   ],
   exports: [
     UserRepository,
-    GetUserUseCase,
+    McpCaller,
     InvitationRepository,
     CreateInvitationUseCase,
     GetInvitationsUseCase,

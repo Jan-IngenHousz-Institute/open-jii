@@ -35,7 +35,8 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
         path === MCP_PATH &&
         !isSingleBearerAuthorization(request.headersDistinct.authorization)
       ) {
-        delete request.headers.authorization;
+        // An impossible JWT sends every unusable credential through the same token refusal.
+        request.headers.authorization = "Bearer -";
       }
       next();
       return;

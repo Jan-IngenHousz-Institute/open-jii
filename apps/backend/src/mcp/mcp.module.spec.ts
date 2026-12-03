@@ -1,3 +1,5 @@
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { McpRegistry } from "@nestjs/mcp";
 import { connectMcpClient } from "@nestjs/mcp/testing";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -7,18 +9,20 @@ import { checkToolRegistry } from "@repo/mcp/check-tool-registry";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
+import { assertSuccess } from "../common/utils/fp-utils";
 import type { MockAnalyticsAdapter } from "../test/test-harness";
 import { TestHarness } from "../test/test-harness";
+import { DeleteUserUseCase } from "../users/application/use-cases/delete-user/delete-user";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-availability.middleware";
 
 const app = TestHarness.App;
 const resourceMetadataPath = `${MCP_RESOURCE_METADATA_PATH}${MCP_PATH}`;
 
-let signJWT: typeof AuthServer.auth.api.signJWT;
+let auth: typeof AuthServer.auth;
 let flags: MockAnalyticsAdapter;
 
 beforeAll(async () => {
-  ({ signJWT } = (await vi.importActual<typeof AuthServer>("@repo/auth/server")).auth.api);
+  ({ auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server"));
   await app.setup({ mock: { AnalyticsAdapter: true } });
   flags = app.module.get<MockAnalyticsAdapter>(AnalyticsAdapter);
 });
@@ -34,7 +38,7 @@ afterAll(async () => {
 });
 
 async function tokenFor(sub: string, extra: Record<string, unknown> = {}) {
-  const { token } = await signJWT({
+  const { token } = await auth.api.signJWT({
     body: {
       payload: {
         sub,
@@ -65,6 +69,7 @@ async function expectChallenge(request: ReturnType<typeof listTools>) {
   expect(challenge).toContain(`resource_metadata="${new URL(resourceMetadataPath, mcpResource)}"`);
   expect(challenge).toContain(`scope="${MCP_SCOPES.read}"`);
   expect(app.sessionLookup).not.toHaveBeenCalled();
+  return response;
 }
 
 describe("MCP HTTP endpoint", () => {
@@ -102,57 +107,48 @@ describe("MCP HTTP endpoint", () => {
     expect(app.sessionLookup).not.toHaveBeenCalled();
   });
 
-  it("challenges a request without a token", async () => {
-    await expectChallenge(listTools());
-  });
-
   it.each(["Bearer", "bearer", "BEARER"])("accepts a single %s credential", async (scheme) => {
     const token = await tokenFor(crypto.randomUUID());
     await listTools().set("Authorization", `${scheme} ${token}`).expect(200);
     expect(app.sessionLookup).not.toHaveBeenCalled();
   });
 
-  it("uses the same challenge for malformed and missing credentials", async () => {
-    const token = await tokenFor(crypto.randomUUID());
-    const missing = await listTools().expect(401);
-    for (const header of [`Bearer ${token} extra`, `Bearer  ${token}`, "Bearer "]) {
-      await listTools()
-        .set("Authorization", header)
-        .expect(401, missing.text)
-        .expect("WWW-Authenticate", missing.get("WWW-Authenticate") ?? "");
-    }
-
-    await listTools()
-      .set({ Authorization: [`Bearer ${token}`, `Bearer ${token}`] })
-      .expect(401, missing.text)
-      .expect("WWW-Authenticate", missing.get("WWW-Authenticate") ?? "");
-    expect(app.sessionLookup).not.toHaveBeenCalled();
-  });
-
-  it("challenges a request with only a web session cookie", async () => {
-    await expectChallenge(listTools().set("Cookie", "better-auth.session_token=web-session"));
-  });
-
-  it("challenges a request with only an API key", async () => {
-    await expectChallenge(listTools().set("x-api-key", "jii_test"));
-  });
-
-  it.each([
-    ["expired", { exp: 1 }],
-    ["another audience", { aud: "https://example.com/other" }],
-    ["another issuer", { iss: "https://example.com/other" }],
-    ["no researcher", { sub: "" }],
-    ["no client", { azp: "" }],
-  ])("challenges a signed token with %s", async (_case, claims) => {
-    const token = await tokenFor(crypto.randomUUID(), claims);
-    await expectChallenge(listTools().set("Authorization", `Bearer ${token}`));
-  });
-
-  it("challenges a token with a tampered signature", async () => {
+  it("returns the same response for every unusable credential", async () => {
     const token = await tokenFor(crypto.randomUUID());
     const [header, payload, signature] = token.split(".");
     const tampered = `${header}.${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
-    await expectChallenge(listTools().set("Authorization", `Bearer ${tampered}`));
+    const missing = await expectChallenge(listTools());
+    const requests = [
+      listTools().set("Authorization", `Bearer ${token} extra`),
+      listTools().set("Authorization", `Bearer  ${token}`),
+      listTools().set("Authorization", `Bearer\t${token}`),
+      listTools().set("Authorization", `Basic ${token}`),
+      listTools().set("Authorization", "Bearer "),
+      listTools().set("Authorization", `Bearer ${token}, Bearer ${token}`),
+      listTools().set({ Authorization: [`Bearer ${token}`, `Bearer ${token}`] }),
+      listTools().set("Cookie", "better-auth.session_token=web-session"),
+      listTools().set("x-api-key", "jii_test"),
+      listTools().set("Authorization", `Bearer ${tampered}`),
+    ];
+    for (const claims of [
+      { exp: 1 },
+      { aud: "https://example.com/other" },
+      { iss: "https://example.com/other" },
+      { sub: undefined },
+      { sub: "" },
+      { azp: "" },
+    ]) {
+      requests.push(
+        listTools().set("Authorization", `Bearer ${await tokenFor(crypto.randomUUID(), claims)}`),
+      );
+    }
+
+    for (const request of requests) {
+      await request
+        .expect(401, missing.text)
+        .expect("WWW-Authenticate", missing.get("WWW-Authenticate") ?? "");
+    }
+    expect(app.sessionLookup).not.toHaveBeenCalled();
   });
 
   it("challenges a verified token without read scope with a 403", async () => {
@@ -166,16 +162,82 @@ describe("MCP HTTP endpoint", () => {
 });
 
 describe("openJII tools", () => {
-  it("returns the account refusal to the caller when their account is gone", async () => {
-    const userId = crypto.randomUUID();
-    const client = await connectMcpClient(app.application, { token: await tokenFor(userId) });
+  const tool = { name: TOOL_REGISTRY.who_am_i.name, arguments: {} };
+
+  async function expectRefusedAccount(token: string) {
+    const client = await connectMcpClient(app.application, { token });
     try {
-      const result = await client.callTool({ name: TOOL_REGISTRY.who_am_i.name, arguments: {} });
+      const result = await client.callTool(tool);
       expect(result.isError).toBe(true);
-      expect(result.content).toContainEqual({
-        type: "text",
-        text: `User with ID ${userId} not found`,
-      });
+      expect(result.content).toEqual([
+        {
+          type: "text",
+          text: "This tool needs an active openJII account.",
+        },
+      ]);
+    } finally {
+      await client.close();
+    }
+  }
+
+  it("refuses a token for an account that never existed", async () => {
+    await expectRefusedAccount(await tokenFor(crypto.randomUUID()));
+  });
+
+  it("refuses a token issued before the account was closed", async () => {
+    const userId = await app.createTestUser();
+    await app.personalOrganizationId(userId);
+    const token = await tokenFor(userId);
+
+    assertSuccess(await app.module.get(DeleteUserUseCase).execute(userId));
+
+    await expectRefusedAccount(token);
+  });
+
+  it("returns an empty organization list for a caller without a profile or memberships", async () => {
+    const user = { name: "New Researcher", email: "new@example.com" };
+    const id = await app.createTestUser({ ...user, createProfile: false });
+    const client = await connectMcpClient(app.application, { token: await tokenFor(id) });
+    try {
+      const result = await client.callTool(tool);
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toEqual({ user: { id, ...user }, organizations: [] });
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("uses the token's account when the request also has another researcher's session cookie", async () => {
+    const email = "browser-session@example.com";
+    await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+    const { otp } = await auth.api.getVerificationOTP({ query: { email, type: "sign-in" } });
+    if (!otp) throw new Error("No sign-in code was stored");
+    const { headers } = await auth.api.signInEmailOTP({
+      body: { email, otp },
+      returnHeaders: true,
+    });
+    const cookie = headers
+      .getSetCookie()
+      .map((entry) => entry.split(";", 1)[0])
+      .join("; ");
+    expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).toMatchObject({
+      user: { email },
+    });
+
+    const researcher = { name: "Token Researcher", email: "token@example.com" };
+    const id = await app.createTestUser(researcher);
+    const token = await tokenFor(id);
+    const client = new Client({ name: "mcp-spec", version: "1.0" });
+    try {
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(MCP_PATH, await app.application.getUrl()), {
+          requestInit: { headers: { Authorization: `Bearer ${token}`, Cookie: cookie } },
+        }),
+      );
+      const result = await client.callTool(tool);
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toEqual({ user: { id, ...researcher }, organizations: [] });
+      expect(app.sessionLookup).not.toHaveBeenCalled();
     } finally {
       await client.close();
     }
@@ -184,8 +246,11 @@ describe("openJII tools", () => {
   it.each(["modern", "legacy"] as const)(
     "matches the registry and returns the signed-in researcher over the %s protocol",
     async (era) => {
-      const userId = await app.createTestUser({ email: "researcher@example.com" });
-      const personalWorkspaceId = await app.personalOrganizationId(userId);
+      const user = { name: "MCP Researcher", email: "researcher@example.com" };
+      const userId = await app.createTestUser(user);
+      const organization = { name: "Phenotyping Lab", role: "member" } as const;
+      const organizationId = await app.createOrganization(organization.name);
+      await app.addOrganizationMember(organizationId, userId, organization.role);
       await app.createTestUser({ email: "someone-else@example.com" });
       const client = await connectMcpClient(app.application, {
         token: await tokenFor(userId),
@@ -193,19 +258,24 @@ describe("openJII tools", () => {
       });
 
       try {
-        expect(
-          checkToolRegistry(Object.values(TOOL_REGISTRY), (await client.listTools()).tools),
-        ).toEqual({
+        const scopes = new Map(
+          app.module.get(McpRegistry).tools.map(({ name, options }) => [name, options.scopes]),
+        );
+        const tools = (await client.listTools()).tools.map((served) => ({
+          ...served,
+          scopes: scopes.get(served.name),
+        }));
+        expect(checkToolRegistry(Object.values(TOOL_REGISTRY), tools)).toEqual({
           missingEntries: [],
           missingTools: [],
           differences: [],
           duplicateServedNames: [],
         });
-        const result = await client.callTool({ name: TOOL_REGISTRY.who_am_i.name, arguments: {} });
+        const result = await client.callTool(tool);
         expect(result.isError).not.toBe(true);
-        expect(result.structuredContent).toMatchObject({
-          user: { id: userId, email: "researcher@example.com" },
-          organizations: [{ id: personalWorkspaceId, isPersonal: true, role: "owner" }],
+        expect(result.structuredContent).toEqual({
+          user: { id: userId, ...user },
+          organizations: [{ id: organizationId, ...organization }],
         });
         expect(app.sessionLookup).not.toHaveBeenCalled();
       } finally {
