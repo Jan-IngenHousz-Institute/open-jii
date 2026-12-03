@@ -11,6 +11,7 @@ import {
 import { TestHarness } from "../../../../test/test-harness";
 import { IotDeviceGroupRepository } from "../../../core/repositories/iot-device-group.repository";
 import { CreateIotDeviceGroupUseCase } from "../create-iot-device-group/create-iot-device-group";
+import { ReinstateIotDeviceUseCase } from "../reinstate-iot-device/reinstate-iot-device.ts";
 import { IssueIotDeviceGroupCredentialsUseCase } from "./issue-iot-device-group-credentials";
 
 const CERT = {
@@ -93,6 +94,45 @@ describe("IssueIotDeviceGroupCredentialsUseCase", () => {
     assertSuccess(result);
     expect(result.value.devices).toHaveLength(1);
     expect(result.value.devices[0].error).toBeNull();
+  });
+
+  it("reports credential issuance as inapplicable to a reinstated phone without a Thing", async () => {
+    const phone = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "mobile",
+      status: "retired",
+      thingArn: null,
+    });
+    const reinstate = testApp.module.get(ReinstateIotDeviceUseCase);
+    const reinstated = await reinstate.execute(phone.id, userId);
+    assertSuccess(reinstated);
+    expect(reinstated.value.status).toBe("registered");
+    const groupId = await seedGroup([phone.id]);
+    const createThing = vi.spyOn(awsAdapter, "createThing").mockResolvedValue(
+      success({
+        thingName: phone.thingName,
+        thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${phone.thingName}`,
+      }),
+    );
+    const createCertificate = vi
+      .spyOn(awsAdapter, "createDeviceCertificate")
+      .mockResolvedValue(success(CERT));
+    vi.spyOn(awsAdapter, "attachThingPrincipal").mockResolvedValue(success(undefined));
+    vi.spyOn(awsAdapter, "attachDevicePolicies").mockResolvedValue(success(undefined));
+
+    const result = await useCase.execute(groupId, undefined, userId);
+
+    assertSuccess(result);
+    expect(createCertificate).not.toHaveBeenCalled();
+    expect(createThing).not.toHaveBeenCalled();
+    expect(result.value.devices).toEqual([
+      {
+        deviceId: phone.id,
+        thingName: phone.thingName,
+        credentials: null,
+        error: "Certificate issuance does not apply to mobile devices",
+      },
+    ]);
   });
 
   it("reports a non-member selection as a row error", async () => {

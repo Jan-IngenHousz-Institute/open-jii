@@ -35,6 +35,21 @@ BEGIN
     RAISE EXCEPTION 'Cannot normalize IoT device serials: multiple registrations use MAC %', collision
       USING HINT = 'Resolve the duplicate registrations before retrying migration 0071.';
   END IF;
+
+  -- Drizzle runs pending migrations in one transaction. If 0069's enum addition
+  -- is still unsafe to use, create the type with all its values in one statement.
+  BEGIN
+    PERFORM 'device'::"public"."experiment_data_record_type";
+  EXCEPTION WHEN unsafe_new_enum_value_usage THEN
+    ALTER TABLE "experiment_data_outbox" DROP CONSTRAINT "experiment_data_outbox_experiment_check";
+    ALTER TYPE "public"."experiment_data_record_type" RENAME TO "experiment_data_record_type_old";
+    CREATE TYPE "public"."experiment_data_record_type" AS ENUM ('annotation', 'metadata_sheet', 'contributor', 'device');
+    ALTER TABLE "experiment_data_outbox" ALTER COLUMN "record_type" TYPE "public"."experiment_data_record_type"
+      USING "record_type"::text::"public"."experiment_data_record_type";
+    DROP TYPE "public"."experiment_data_record_type_old";
+    ALTER TABLE "experiment_data_outbox" ADD CONSTRAINT "experiment_data_outbox_experiment_check"
+      CHECK (("experiment_id" IS NOT NULL) = ("record_type" IN ('annotation', 'metadata_sheet')));
+  END;
 END $$;--> statement-breakpoint
 WITH normalized_devices AS (
   UPDATE "iot_devices"
