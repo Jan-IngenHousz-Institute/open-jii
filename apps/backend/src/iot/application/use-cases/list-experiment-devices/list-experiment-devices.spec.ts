@@ -1,5 +1,9 @@
+import { Logger } from "@nestjs/common";
+
+import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
+import { ServingStoreClientService } from "../../../../common/modules/serving-store/services/client/client.service";
 import {
   AppError,
   assertFailure,
@@ -7,12 +11,15 @@ import {
   failure,
   success,
 } from "../../../../common/utils/fp-utils";
+import { ExperimentRepository } from "../../../../experiments/core/repositories/experiment.repository";
 import { TestHarness } from "../../../../test/test-harness";
 import type { DeviceDataSource } from "../../../core/models/device-data.model";
+import type { ExperimentDeviceReportedDto } from "../../../core/models/experiment-device.model";
 import type { DeviceReads } from "../../../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
+import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { ListExperimentDevicesUseCase } from "./list-experiment-devices";
 
 const NOW = new Date("2026-09-03T12:00:00.000Z");
@@ -284,6 +291,8 @@ describe("ListExperimentDevicesUseCase", () => {
           battery: 3.6,
           totalMeasurements: 40,
           lastReportedAt: "2026-08-01T00:00:00.000Z",
+          lastCapturedAt: "2026-07-31T23:00:00.000Z",
+          lastCaptureId: "1",
         },
         {
           clientId: device.thingName,
@@ -293,6 +302,8 @@ describe("ListExperimentDevicesUseCase", () => {
           battery: 4.18,
           totalMeasurements: 2,
           lastReportedAt: "2026-09-02T00:00:00.000Z",
+          lastCapturedAt: "2026-09-01T23:00:00.000Z",
+          lastCaptureId: "2",
         },
       ]),
     );
@@ -309,6 +320,57 @@ describe("ListExperimentDevicesUseCase", () => {
       lastReportedAt: "2026-09-02T00:00:00.000Z",
     });
   });
+
+  // Spark processes a batch at one time, so two firmware groups can share it.
+  const eitherSource: DeviceDataSource[] = ["store", "warehouse"];
+  const tiedFirmware = eitherSource.flatMap((source) => [
+    {
+      source,
+      tie: "a processing time",
+      older: { lastCapturedAt: "2026-09-01T10:00:00.000Z", lastCaptureId: "90" },
+      newer: { lastCapturedAt: "2026-09-01T11:00:00.000Z", lastCaptureId: "10" },
+    },
+    {
+      source,
+      tie: "a processing and a capture time",
+      older: { lastCapturedAt: "2026-09-01T10:00:00.000Z", lastCaptureId: "9" },
+      newer: { lastCapturedAt: "2026-09-01T10:00:00.000Z", lastCaptureId: "10" },
+    },
+  ]);
+
+  it.each(tiedFirmware)(
+    "shows the firmware of the newest capture from the $source when two firmware groups share $tie",
+    async ({ source, older, newer }) => {
+      const { experiment, device } = await boundDevice();
+      const group = {
+        clientId: device.thingName,
+        deviceName: "logger",
+        version: "1.0",
+        totalMeasurements: 1,
+        lastReportedAt: "2026-09-02T00:00:00.000Z",
+      };
+      const olderGroup = { ...group, ...older, firmware: "fw-old", battery: 50 };
+      const newerGroup = { ...group, ...newer, firmware: "fw-new", battery: 100 };
+      const stats = vi.spyOn(
+        source === "store" ? servingStore : databricksAdapter,
+        "getExperimentDeviceStats",
+      );
+
+      const reported: (ExperimentDeviceReportedDto | null)[] = [];
+      for (const rows of [
+        [olderGroup, newerGroup],
+        [newerGroup, olderGroup],
+      ]) {
+        stats.mockResolvedValue(success(rows));
+        const result = await useCase.execute(experiment.id, userId, source, NOW);
+        assertSuccess(result);
+        reported.push(result.value.devices[0].reported);
+      }
+
+      const newest = { firmware: "fw-new", battery: 100, totalMeasurements: 2 };
+      expect(reported).toEqual([expect.objectContaining(newest), expect.objectContaining(newest)]);
+    },
+  );
 
   it("flags the pipeline unavailable when only the device stats fail", async () => {
     const { experiment } = await testApp.createExperiment({ name: "E", userId });
@@ -362,6 +424,8 @@ describe("ListExperimentDevicesUseCase", () => {
             battery: 80,
             totalMeasurements: facts.count,
             lastReportedAt: facts.lastDataAt,
+            lastCapturedAt: facts.lastDataAt,
+            lastCaptureId: "1",
           },
         ]),
       ),
@@ -517,6 +581,85 @@ describe("ListExperimentDevicesUseCase", () => {
     assertSuccess(result);
     expect(result.value.devices[0]).toMatchObject({ ...factsOf(WAREHOUSE), recentData: null });
     expect(result.value.pipelineUnavailable).toBe(true);
+  });
+
+  describe("against a store on a clock", () => {
+    const CANCELLED = AppError.timeout("cancelled", "STORE_CANCELLED");
+    let startedAt: number;
+
+    // Every store read answers 2.5 s after it is sent, or fails the moment its request gives up.
+    function storeAnswersAfter2500Ms() {
+      vi.spyOn(testApp.module.get(ServingStoreClientService), "query").mockImplementation(
+        (sql, _settings, signal) =>
+          new Promise((resolve) => {
+            const rows = sql.includes("AS last_data_at")
+              ? [["publisher", STORE.count, "2026-09-03 08:00:00.000"]]
+              : [];
+            const answer = setTimeout(() => resolve(success({ rows })), 2_500);
+            signal?.addEventListener("abort", () => {
+              clearTimeout(answer);
+              resolve(failure(CANCELLED));
+            });
+          }),
+      );
+    }
+
+    // Postgres answers at once, so only the store's clock decides when a request answers.
+    async function postgresAnswersAtOnce(experimentId: string) {
+      const experiments = testApp.module.get(ExperimentRepository);
+      const authorization = testApp.module.get(AuthorizationService);
+      const access = await experiments.checkAccess(experimentId, userId);
+      const decision = await authorization.can(userId, {
+        resourceType: "experiment",
+        resourceId: experimentId,
+        action: "read",
+      });
+      vi.spyOn(experiments, "checkAccess").mockResolvedValue(access);
+      vi.spyOn(authorization, "can").mockResolvedValue(decision);
+      vi.spyOn(repository, "listByExperiment").mockResolvedValue(success([]));
+      vi.spyOn(repository, "countByDevices").mockResolvedValue(success(new Map()));
+      vi.spyOn(testApp.module.get(IotDeviceRepository), "findByThingNames").mockResolvedValue(
+        success([]),
+      );
+    }
+
+    function answered(request: ReturnType<ListExperimentDevicesUseCase["execute"]>) {
+      return request.then((result) => ({ result, at: Date.now() - startedAt }));
+    }
+
+    beforeEach(() => {
+      vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("answers a request that joins another's store load from its own store read", async () => {
+      const { experiment } = await testApp.createExperiment({ name: "E", userId });
+      await postgresAnswersAtOnce(experiment.id);
+      answerFacts(databricksAdapter, "publisher", WAREHOUSE);
+      storeAnswersAfter2500Ms();
+      vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve(success(true)), 3_000)),
+      );
+      vi.useFakeTimers({ now: NOW, toFake: ["Date", "setTimeout", "clearTimeout"] });
+      startedAt = Date.now();
+
+      // The first request's store reads start at 3 s, and the second request arrives at 4 s.
+      const first = answered(useCase.execute(experiment.id, userId, "store", NOW, { page: 1 }));
+      await vi.advanceTimersByTimeAsync(4_000);
+      const second = answered(useCase.execute(experiment.id, userId, "store", NOW, { page: 1 }));
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      const [a, b] = await Promise.all([first, second]);
+      assertSuccess(a.result);
+      assertSuccess(b.result);
+      expect(a.at).toBe(5_000);
+      expect(a.result.value.devices[0].recentData?.measurementCount).toBe(WAREHOUSE.count);
+      expect(b.at).toBe(6_500);
+      expect(b.result.value.devices[0].recentData?.measurementCount).toBe(STORE.count);
+    });
   });
 
   it("renders connectivity as unknown when the fleet index fails", async () => {

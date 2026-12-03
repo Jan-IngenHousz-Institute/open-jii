@@ -1500,6 +1500,8 @@ describe("DatabricksAdapter", () => {
           "device_battery",
           "total_measurements",
           "processed_timestamp",
+          "timestamp",
+          "raw_id",
         ],
         [
           [
@@ -1510,8 +1512,10 @@ describe("DatabricksAdapter", () => {
             "4.18",
             "42",
             "2026-08-17T11:00:00.000Z",
+            "2026-08-17T10:59:00.000Z",
+            "-9007199254740993",
           ],
-          [null, null, null, null, null, "3", "2026-08-17T09:00:00.000Z"],
+          [null, null, null, null, null, "3", "2026-08-17T09:00:00.000Z", null, null],
         ],
         captured,
       );
@@ -1531,6 +1535,8 @@ describe("DatabricksAdapter", () => {
           battery: 4.18,
           totalMeasurements: 42,
           lastReportedAt: "2026-08-17T11:00:00.000Z",
+          lastCapturedAt: "2026-08-17T10:59:00.000Z",
+          lastCaptureId: "-9007199254740993",
         },
         {
           clientId: null,
@@ -1540,6 +1546,8 @@ describe("DatabricksAdapter", () => {
           battery: null,
           totalMeasurements: 3,
           lastReportedAt: "2026-08-17T09:00:00.000Z",
+          lastCapturedAt: null,
+          lastCaptureId: null,
         },
       ]);
       expect(captured.statement?.match(/\bFROM\s+(\S+)/i)?.[1]).toBe(

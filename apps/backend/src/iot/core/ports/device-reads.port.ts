@@ -90,7 +90,7 @@ export interface GroupLifecycleEventRow {
 /**
  * One (device, firmware) group as the gold device table aggregates it, scoped
  * to one experiment. A device that reported several firmware versions has one
- * row each, so callers fold by `clientId`.
+ * row each, so callers fold by `clientId`. The `last*` fields are the newest row's.
  */
 export interface ExperimentDeviceStatsRow {
   clientId: string | null;
@@ -100,6 +100,8 @@ export interface ExperimentDeviceStatsRow {
   battery: number | null;
   totalMeasurements: number;
   lastReportedAt: string | null;
+  lastCapturedAt: string | null;
+  lastCaptureId: string | null;
 }
 
 /** One time bucket of one device's measurement volume inside one experiment. */

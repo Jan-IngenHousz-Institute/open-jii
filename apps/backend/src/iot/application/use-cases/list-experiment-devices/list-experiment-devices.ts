@@ -280,42 +280,31 @@ export class ListExperimentDevicesUseCase {
   /**
    * One reported fact set per client id. The gold table carries a row per
    * firmware the device ran, so measurements sum across them while the
-   * descriptive fields come from the most recently processed row.
+   * descriptive fields come from the newest row.
    */
   private foldDeviceStats(
     rows: ExperimentDeviceStatsRow[],
   ): Map<string, ExperimentDeviceReportedDto> {
     const folded = new Map<string, ExperimentDeviceReportedDto>();
 
-    for (const row of rows) {
+    for (const row of [...rows].sort(byNewestCapture)) {
       if (row.clientId === null) {
         continue;
       }
 
       const existing = folded.get(row.clientId);
-      if (!existing) {
-        folded.set(row.clientId, {
-          deviceName: row.deviceName,
-          firmware: row.firmware,
-          version: row.version,
-          battery: row.battery,
-          totalMeasurements: row.totalMeasurements,
-          lastReportedAt: row.lastReportedAt,
-        });
+      if (existing) {
+        existing.totalMeasurements += row.totalMeasurements;
         continue;
       }
 
-      const isNewer =
-        row.lastReportedAt !== null &&
-        (existing.lastReportedAt === null || row.lastReportedAt > existing.lastReportedAt);
-
       folded.set(row.clientId, {
-        deviceName: isNewer ? row.deviceName : existing.deviceName,
-        firmware: isNewer ? row.firmware : existing.firmware,
-        version: isNewer ? row.version : existing.version,
-        battery: isNewer ? row.battery : existing.battery,
-        totalMeasurements: existing.totalMeasurements + row.totalMeasurements,
-        lastReportedAt: isNewer ? row.lastReportedAt : existing.lastReportedAt,
+        deviceName: row.deviceName,
+        firmware: row.firmware,
+        version: row.version,
+        battery: row.battery,
+        totalMeasurements: row.totalMeasurements,
+        lastReportedAt: row.lastReportedAt,
       });
     }
 
@@ -435,6 +424,29 @@ function toIdentity(device: IotDeviceDto): ExperimentDeviceDto["device"] {
     deviceType: device.deviceType,
     status: device.status,
   };
+}
+
+/**
+ * Newest first by processing time, then capture time, then capture id, a null lowest: the order
+ * both sources pick a firmware group's row by, so a tie between groups breaks the same way.
+ */
+function byNewestCapture(a: ExperimentDeviceStatsRow, b: ExperimentDeviceStatsRow): number {
+  return (
+    compareNullsLowest(b.lastReportedAt, a.lastReportedAt, (x, y) => x.localeCompare(y)) ||
+    compareNullsLowest(b.lastCapturedAt, a.lastCapturedAt, (x, y) => x.localeCompare(y)) ||
+    compareNullsLowest(b.lastCaptureId, a.lastCaptureId, (x, y) => Number(BigInt(x) - BigInt(y)))
+  );
+}
+
+function compareNullsLowest(
+  a: string | null,
+  b: string | null,
+  compare: (a: string, b: string) => number,
+): number {
+  if (a === null || b === null) {
+    return Number(a !== null) - Number(b !== null);
+  }
+  return compare(a, b);
 }
 
 /** Most recent arrival in this experiment first; never-seen rows last. */
