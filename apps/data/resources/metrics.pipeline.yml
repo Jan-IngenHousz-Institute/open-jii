@@ -5,6 +5,7 @@ resources:
       catalog: ${var.catalog}
       schema: metrics
       channel: CURRENT
+      edition: ADVANCED
       continuous: false
       serverless: true
 
