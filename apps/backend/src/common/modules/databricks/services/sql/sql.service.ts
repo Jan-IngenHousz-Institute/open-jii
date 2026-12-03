@@ -4,7 +4,7 @@ import { AxiosResponse, isAxiosError } from "axios";
 
 import { getAxiosErrorMessage } from "../../../../utils/axios-error";
 import { ErrorCodes } from "../../../../utils/error-codes";
-import { Result, AppError, tryCatch, apiErrorMapper } from "../../../../utils/fp-utils";
+import { Result, AppError, tryCatch } from "../../../../utils/fp-utils";
 import { DatabricksAuthService } from "../auth/auth.service";
 import { DatabricksConfigService } from "../config/config.service";
 import {
@@ -42,20 +42,42 @@ export class DatabricksSqlService {
   private static readonly READ_DEADLINE_MS = 55_000;
 
   /**
+   * Every way a statement fails other than by its deadline, with the message the caller gets. The
+   * warehouse's text can quote the statement and a network error's names the host, so both stay
+   * in the log.
+   */
+  private static readonly FAILURES = {
+    STATEMENT_REFUSED: () =>
+      AppError.badRequest("The warehouse could not run the query", "INVALID_SQL_QUERY"),
+    STATEMENT_FAILED: () => AppError.internal("The warehouse could not answer the query"),
+    REQUEST_FAILED: () => AppError.internal("The warehouse did not answer the request"),
+  };
+
+  /**
    * Determine the appropriate AppError for a Databricks SQL statement failure.
    * Databricks returns error_code "BAD_REQUEST" or "INVALID_PARAMETER_VALUE" for
    * client errors (invalid columns, missing tables, syntax errors, bad parameters)
    * so we map those to a 400 Bad Request. Everything else becomes a 500.
    */
-  private static mapSqlStatementError(error: { message?: string; error_code?: string }): AppError {
-    const message = error.message ?? "Unknown error";
+  private mapSqlStatementError(error: { message?: string; error_code?: string }): AppError {
     const clientErrorCodes = ["BAD_REQUEST", "INVALID_PARAMETER_VALUE"];
+    const isClientError =
+      error.error_code !== undefined && clientErrorCodes.includes(error.error_code);
 
-    if (error.error_code && clientErrorCodes.includes(error.error_code)) {
-      return AppError.badRequest(message, "INVALID_SQL_QUERY");
-    }
+    return this.failed(
+      isClientError ? "STATEMENT_REFUSED" : "STATEMENT_FAILED",
+      error.message ?? "Unknown error",
+    );
+  }
 
-    return AppError.internal(`SQL statement execution failed: ${message}`);
+  private failed(kind: keyof typeof DatabricksSqlService.FAILURES, detail: string): AppError {
+    this.logger.error({
+      msg: "Warehouse statement failed",
+      errorCode: ErrorCodes.DATABRICKS_SQL_FAILED,
+      operation: "executeSqlQuery",
+      detail,
+    });
+    return DatabricksSqlService.FAILURES[kind]();
   }
 
   constructor(
@@ -129,15 +151,13 @@ export class DatabricksSqlService {
             );
           }
           if (error) {
-            throw DatabricksSqlService.mapSqlStatementError(error);
+            throw this.mapSqlStatementError(error);
           }
           throw AppError.internal(`SQL statement execution ${state.toLowerCase()}`);
         } catch (error) {
           throw error instanceof AppError
             ? error
-            : AppError.internal(
-                `Databricks SQL query execution failed: ${getAxiosErrorMessage(error)}`,
-              );
+            : this.failed("REQUEST_FAILED", getAxiosErrorMessage(error));
         }
       },
       (error) => {
@@ -151,7 +171,7 @@ export class DatabricksSqlService {
         if (error instanceof AppError) {
           return error;
         }
-        return apiErrorMapper(`Databricks SQL query execution: ${getAxiosErrorMessage(error)}`);
+        return this.failed("REQUEST_FAILED", getAxiosErrorMessage(error));
       },
     );
   }

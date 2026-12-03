@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { isAxiosError } from "axios";
 import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
@@ -49,12 +50,15 @@ export function assertSuccess<T, E>(result: Result<T, E>): asserts result is Suc
   }
 }
 
-enum CauseCode {
-  // Postgres error code 23505 = unique_violation
-  UNIQUE_VIOLATION = "23505",
-  // Postgres error code 23503 = foreign_key_violation
-  FOREIGN_KEY_VIOLATION = "23503",
-}
+/** The Postgres SQLSTATEs a caller may handle; any other is a server fault. */
+const FAILURE_BY_SQLSTATE = new Map<string, keyof typeof REPOSITORY_FAILURES>([
+  // unique_violation
+  ["23505", "REPOSITORY_DUPLICATE"],
+  // foreign_key_violation
+  ["23503", "REPOSITORY_REFERENCE"],
+  // restrict_violation
+  ["23001", "REPOSITORY_REFERENCE"],
+]);
 
 enum CauseMessageCheck {
   NOT_FOUND = "not found",
@@ -68,39 +72,69 @@ enum CauseMessageCheck {
   REFERENCE = "reference",
 }
 
-function getCauseCode(error: unknown): CauseCode | undefined {
-  const cause = error instanceof Error ? error.cause : undefined;
-  const causeCode =
-    cause != null && typeof cause === "object" && "code" in cause
-      ? String((cause as Record<string, unknown>).code)
-      : undefined;
-  return causeCode as CauseCode | undefined;
+function codeOf(error: unknown): string | undefined {
+  return typeof error === "object" && error !== null && "code" in error
+    ? String(error.code)
+    : undefined;
 }
 
-export function isForeignKeyViolation(error: unknown): boolean {
-  return getCauseCode(error) === CauseCode.FOREIGN_KEY_VIOLATION;
+function databaseCodeOf(error: unknown): string | undefined {
+  return codeOf(error instanceof Error ? error.cause : undefined) ?? codeOf(error);
 }
 
-function getCauseMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-
-  const cause = error instanceof Error ? error.cause : undefined;
-  const causeMessage =
-    cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "";
-  return causeMessage ? `${message} ${causeMessage}` : message;
+/** Drizzle wraps the driver's error as the cause of one whose message is the statement. */
+function databaseMessageOf(error: unknown): string {
+  const databaseError =
+    error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  return databaseError instanceof Error ? databaseError.message : String(databaseError);
 }
 
-function mapErrorMessage(error: unknown): {
-  causeCode: CauseCode | undefined;
-  causeMessage: string;
-  causeMessageLower: string;
-} {
-  const causeMessage = getCauseMessage(error);
-  return {
-    causeCode: getCauseCode(error),
-    causeMessage,
-    causeMessageLower: causeMessage.toLowerCase(),
-  };
+/** Drizzle keeps the statement apart from its parameters, which carry what people wrote. */
+function statementOf(error: unknown): string | undefined {
+  return typeof error === "object" &&
+    error !== null &&
+    "query" in error &&
+    typeof error.query === "string"
+    ? error.query
+    : undefined;
+}
+
+function repositoryFailureCode(error: unknown): keyof typeof REPOSITORY_FAILURES {
+  const code = databaseCodeOf(error);
+
+  // A Postgres message names tables and quotes statements, so words in it say nothing; its SQLSTATE
+  // does. The driver's own codes, such as CONNECT_TIMEOUT, are no SQLSTATE.
+  const isPostgresError = code !== undefined && /^[0-9A-Z]{5}$/.test(code);
+  if (isPostgresError) {
+    return FAILURE_BY_SQLSTATE.get(code) ?? "REPOSITORY_ERROR";
+  }
+
+  const message = databaseMessageOf(error).toLowerCase();
+  if (
+    message.includes(CauseMessageCheck.NOT_FOUND) ||
+    message.includes(CauseMessageCheck.NO_ROWS) ||
+    message.includes(CauseMessageCheck.DOES_NOT_EXIST)
+  ) {
+    return "REPOSITORY_NOT_FOUND";
+  }
+
+  if (
+    message.includes(CauseMessageCheck.DUPLICATE) ||
+    message.includes(CauseMessageCheck.UNIQUE_CONSTRAINT) ||
+    message.includes(CauseMessageCheck.ALREADY_EXISTS) ||
+    message.includes(CauseMessageCheck.CONFLICT)
+  ) {
+    return "REPOSITORY_DUPLICATE";
+  }
+
+  if (
+    message.includes(CauseMessageCheck.FOREIGN_KEY) ||
+    message.includes(CauseMessageCheck.REFERENCE)
+  ) {
+    return "REPOSITORY_REFERENCE";
+  }
+
+  return "REPOSITORY_ERROR";
 }
 
 /**
@@ -290,6 +324,22 @@ export async function tryCatch<T>(
   }
 }
 
+const repositoryLogger = new Logger("Repository");
+
+/**
+ * Every class a repository failure falls into, with the message the caller gets. Drizzle's message
+ * holds the statement and its parameters and the driver's can name a host, so the caller gets
+ * neither; the log gets the statement and the driver's message.
+ */
+const REPOSITORY_FAILURES = {
+  REPOSITORY_NOT_FOUND: (code: string) => AppError.notFound("The record was not found", code),
+  REPOSITORY_DUPLICATE: (code: string) => AppError.conflict("The record already exists", code),
+  REPOSITORY_REFERENCE: (code: string) =>
+    AppError.badRequest("The record is linked to one that is missing or still in use", code),
+  REPOSITORY_ERROR: (code: string) =>
+    AppError.repositoryError("The database could not complete the request", code),
+};
+
 /**
  * Default error mapper for repository operations
  */
@@ -297,35 +347,26 @@ export function defaultRepositoryErrorMapper(error: unknown): AppError {
   if (error instanceof AppError) {
     return error;
   }
-  const { causeCode, causeMessage, causeMessageLower } = mapErrorMessage(error);
 
-  // Check for common database error patterns
-  if (
-    causeMessageLower.includes(CauseMessageCheck.NOT_FOUND) ||
-    causeMessageLower.includes(CauseMessageCheck.NO_ROWS) ||
-    causeMessageLower.includes(CauseMessageCheck.DOES_NOT_EXIST)
-  ) {
-    return AppError.notFound(causeMessage, "REPOSITORY_NOT_FOUND");
+  const code = repositoryFailureCode(error);
+  const mapped = REPOSITORY_FAILURES[code](code);
+
+  const logObject = {
+    msg: "Repository operation failed",
+    errorCode: code,
+    databaseCode: databaseCodeOf(error),
+    databaseMessage: databaseMessageOf(error),
+    statement: statementOf(error),
+  };
+  // A missing record, a duplicate or a broken link is often its caller's to handle, so it is only
+  // traced; one that reaches a response is logged there.
+  if (mapped.statusCode >= 500) {
+    repositoryLogger.error(logObject);
+  } else {
+    repositoryLogger.debug(logObject);
   }
 
-  if (
-    causeMessageLower.includes(CauseMessageCheck.DUPLICATE) ||
-    causeMessageLower.includes(CauseMessageCheck.UNIQUE_CONSTRAINT) ||
-    causeMessageLower.includes(CauseMessageCheck.ALREADY_EXISTS) ||
-    causeMessageLower.includes(CauseMessageCheck.CONFLICT) ||
-    causeCode === CauseCode.UNIQUE_VIOLATION
-  ) {
-    return AppError.conflict(causeMessage, "REPOSITORY_DUPLICATE");
-  }
-
-  if (
-    causeMessageLower.includes(CauseMessageCheck.FOREIGN_KEY) ||
-    causeMessageLower.includes(CauseMessageCheck.REFERENCE)
-  ) {
-    return AppError.badRequest(causeMessage, "REPOSITORY_REFERENCE");
-  }
-
-  return AppError.repositoryError(causeMessage);
+  return mapped;
 }
 
 /**
