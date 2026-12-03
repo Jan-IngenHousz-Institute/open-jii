@@ -182,8 +182,8 @@ describe("NotificationUnsubscribeController", () => {
     expect(await emailRowsFor(userId, "requests_and_invitations")).toEqual([]);
   });
 
-  it("answers a server error when the database fails for a reason other than a deleted account", async () => {
-    // Drizzle's message carries the failed query, whose "on conflict" a text match reads as a duplicate.
+  it("answers a server error without the database's text when it fails for a reason other than a deleted account", async () => {
+    // Drizzle's message carries the failed query, whose "on conflict" must not read as a duplicate.
     const outage = new Error(
       'Failed query: insert into "notification_preferences" on conflict do update',
       { cause: new Error("Connection terminated unexpectedly") },
@@ -198,17 +198,17 @@ describe("NotificationUnsubscribeController", () => {
       .set("X-Forwarded-For", nextClientIp())
       .expect(StatusCodes.INTERNAL_SERVER_ERROR);
 
-    // Details reach the body only outside production; they are what the error log carries.
     expect(response.body).toMatchObject({
-      data: { details: "Connection terminated unexpectedly" },
+      message: "The database could not complete the request",
+      data: { code: "REPOSITORY_ERROR" },
     });
-    expect(JSON.stringify(response.body)).not.toContain("Failed query");
+    expect(JSON.stringify(response.body)).not.toMatch(/Failed query|Connection terminated/);
   });
 
   it.each([
     ["an error with no cause", new Error("Connection reset"), "Connection reset"],
     ["a thrown value that is not an error", "socket hang up", "socket hang up"],
-  ])("keeps the reason from %s", async (_, thrown, reason) => {
+  ])("keeps the reason from %s out of the body", async (_, thrown, reason) => {
     vi.spyOn(testApp.database, "insert").mockImplementationOnce(() => {
       // eslint-disable-next-line @typescript-eslint/only-throw-error
       throw thrown;
@@ -220,7 +220,8 @@ describe("NotificationUnsubscribeController", () => {
       .set("X-Forwarded-For", nextClientIp())
       .expect(StatusCodes.INTERNAL_SERVER_ERROR);
 
-    expect(response.body).toMatchObject({ data: { details: reason } });
+    expect(response.body).toMatchObject({ data: { code: "REPOSITORY_ERROR" } });
+    expect(JSON.stringify(response.body)).not.toContain(reason);
   });
 
   it("answers a server error, not a refused link, when the preference cannot be saved", async () => {

@@ -1,4 +1,3 @@
-import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { createCache } from "cache-manager";
 import type { Cache } from "cache-manager";
 import { StatusCodes } from "http-status-codes";
@@ -28,7 +27,7 @@ import {
   GetScopedMetricsUseCase,
   scopedInputsCacheKey,
 } from "../application/use-cases/get-scoped-metrics/get-scoped-metrics";
-import { CACHE_PORT, EXPERIMENT_ACTIVITY_CACHE_PORT } from "../core/ports/cache.port";
+import { CACHE_PORT, CACHE_STORE, EXPERIMENT_ACTIVITY_CACHE_PORT } from "../core/ports/cache.port";
 import type { CachePort } from "../core/ports/cache.port";
 import { MetricsRepository } from "../core/repositories/metrics.repository";
 
@@ -100,7 +99,7 @@ describe("The platform metrics, read from the serving store", () => {
 
   /** How long the public snapshot stays fresh, once the load behind a request has stored it. */
   async function snapshotFreshFor(): Promise<number> {
-    const cache = testApp.module.get<Cache>(CACHE_MANAGER);
+    const cache = testApp.module.get<Cache>(CACHE_STORE);
     const key = `metrics:${publicMetricsCacheKey("store")}`;
     const held = await vi.waitFor(
       async () => {
