@@ -65,7 +65,9 @@ export class CognitoService {
           TokenDuration: 900, // 15 minutes
         });
 
-        const tokenResponse = await this.cognitoClient.send(tokenCommand);
+        const tokenResponse = await this.cognitoClient.send(tokenCommand, {
+          abortSignal: AbortSignal.timeout(10_000),
+        });
 
         if (!tokenResponse.IdentityId || !tokenResponse.Token) {
           throw AppError.internal(

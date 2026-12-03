@@ -1,5 +1,5 @@
 {
-  "id": "7e6a7a3c-39f7-4fda-87c6-c518082eb848",
+  "id": "51503c3a-c358-4a36-9fc1-979ca7f01b30",
   "prevId": "42e16889-d8e7-41a0-b091-0bf9e77466a9",
   "version": "7",
   "dialect": "postgresql",
@@ -3459,6 +3459,37 @@
           "value": "btrim(\"iot_devices\".\"serial_number\") !~* '^(?:[0-9a-f]{12}|[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5})$'\n        or \"iot_devices\".\"serial_number\" = lower(translate(btrim(\"iot_devices\".\"serial_number\"), ':-', ''))"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.iot_thing_cleanup_claims": {
+      "name": "iot_thing_cleanup_claims",
+      "schema": "",
+      "columns": {
+        "thing_name": {
+          "name": "thing_name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.macros": {

@@ -11,6 +11,7 @@ import {
   eq,
   inArray,
   iotDevices,
+  iotThingCleanupClaims,
   getTableColumns,
   isNull,
   gt,
@@ -309,6 +310,20 @@ export class IotDeviceRepository {
     device: IotDeviceDto,
     operation: ThingOperation,
   ): Promise<ThingClaim> {
+    await this.lockThingName(tx, device.thingName);
+    const cleanup = await tx
+      .select({ token: iotThingCleanupClaims.token })
+      .from(iotThingCleanupClaims)
+      .where(
+        and(
+          eq(iotThingCleanupClaims.thingName, device.thingName),
+          gt(iotThingCleanupClaims.expiresAt, sql`clock_timestamp()`),
+        ),
+      );
+    if (cleanup.length > 0) {
+      throw thingOperationInProgress();
+    }
+
     if (
       operation !== "deleting" &&
       (device.thingLifecycle === "deleting" || device.thingLifecycle === "delete_pending")
@@ -339,6 +354,78 @@ export class IotDeviceRepository {
       .returning({ id: iotDevices.id });
     if (claimed.length === 0) throw thingOperationInProgress();
     return { device, token };
+  }
+
+  private async lockThingName(tx: Transaction, thingName: string): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended('iot-thing:' || ${thingName}, 0))`,
+    );
+  }
+
+  async claimLateThingCleanup(device: IotDeviceDto): Promise<Result<string | null>> {
+    return this.transaction(async (tx) => {
+      await this.lockThingName(tx, device.thingName);
+      const devices = await tx
+        .select({
+          id: iotDevices.id,
+          status: iotDevices.status,
+          thingArn: iotDevices.thingArn,
+          thingLifecycle: iotDevices.thingLifecycle,
+          claimIsLive: sql<boolean>`${iotDevices.thingClaimExpiresAt} > clock_timestamp()`,
+        })
+        .from(iotDevices)
+        .where(eq(iotDevices.thingName, device.thingName));
+      const current = devices.at(0);
+      if (current?.id === device.id) {
+        // A new claim on the same row can adopt the idempotently created Thing.
+        if (
+          current.thingLifecycle !== "deleting" &&
+          current.thingLifecycle !== "delete_pending" &&
+          (current.status !== "retired" || current.thingArn)
+        )
+          return null;
+      } else if (current?.claimIsLive) {
+        return null;
+      }
+
+      const token = randomUUID();
+      const expiresAt = sql`clock_timestamp() + ${THING_LEASE_MS} * interval '1 millisecond'`;
+      const claimed = await tx
+        .insert(iotThingCleanupClaims)
+        .values({ thingName: device.thingName, token, expiresAt })
+        .onConflictDoUpdate({
+          target: iotThingCleanupClaims.thingName,
+          set: { token, expiresAt },
+          setWhere: lte(iotThingCleanupClaims.expiresAt, sql`clock_timestamp()`),
+        })
+        .returning({ token: iotThingCleanupClaims.token });
+      return claimed.at(0)?.token ?? null;
+    });
+  }
+
+  async requireLateThingCleanup(thingName: string, token: string): Promise<void> {
+    const claims = await this.database
+      .select({ token: iotThingCleanupClaims.token })
+      .from(iotThingCleanupClaims)
+      .where(
+        and(
+          eq(iotThingCleanupClaims.thingName, thingName),
+          eq(iotThingCleanupClaims.token, token),
+          gt(
+            iotThingCleanupClaims.expiresAt,
+            sql`clock_timestamp() + ${THING_AWS_BUDGET_MS} * interval '1 millisecond'`,
+          ),
+        ),
+      );
+    if (claims.length === 0) throw thingOperationInProgress();
+  }
+
+  async releaseLateThingCleanup(thingName: string, token: string): Promise<void> {
+    await this.database
+      .delete(iotThingCleanupClaims)
+      .where(
+        and(eq(iotThingCleanupClaims.thingName, thingName), eq(iotThingCleanupClaims.token, token)),
+      );
   }
 
   private liveClaim(claim: ThingClaim, budgetMs = 0) {
@@ -440,6 +527,33 @@ export class IotDeviceRepository {
     certificate: { certificateId: string; certificateArn: string },
     expected?: Pick<IotDeviceDto, "certificateId" | "status">,
   ): Promise<IotDeviceDto | null> {
+    const { certificateId, certificateArn } = certificate;
+    return this.updateCertificate(
+      tx,
+      deviceId,
+      { certificateId, certificateArn, status: "active" },
+      expected,
+    );
+  }
+
+  async revokeCertificate(
+    tx: Transaction,
+    device: Pick<IotDeviceDto, "id" | "certificateId" | "status">,
+  ): Promise<IotDeviceDto | null> {
+    return this.updateCertificate(
+      tx,
+      device.id,
+      { certificateId: null, certificateArn: null, status: "revoked" },
+      device,
+    );
+  }
+
+  private async updateCertificate(
+    tx: Transaction,
+    deviceId: string,
+    patch: Pick<UpdateIotDeviceDto, "certificateId" | "certificateArn" | "status">,
+    expected?: Pick<IotDeviceDto, "certificateId" | "status">,
+  ): Promise<IotDeviceDto | null> {
     const device = await this.findByIdForUpdate(tx, deviceId);
     if (!device) {
       return null;
@@ -453,8 +567,7 @@ export class IotDeviceRepository {
     ) {
       throw thingOperationInProgress();
     }
-    const { certificateId, certificateArn } = certificate;
-    return this.update(tx, deviceId, { certificateId, certificateArn, status: "active" });
+    return this.update(tx, deviceId, patch);
   }
 
   async update(

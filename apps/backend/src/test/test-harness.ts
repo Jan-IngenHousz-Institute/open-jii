@@ -25,6 +25,7 @@ import {
   deviceGroups,
   iotDevices,
   iotCertificateRevocations,
+  iotThingCleanupClaims,
   users,
   sessions,
   auditLogs,
@@ -289,6 +290,7 @@ export class TestHarness {
     await this.database.delete(calibrationRuns).execute();
     await this.database.delete(calibrationDefinitions).execute();
     await this.database.delete(iotCertificateRevocations).execute();
+    await this.database.delete(iotThingCleanupClaims).execute();
     await this.database.delete(iotDevices).execute();
     await this.database.delete(deviceGroups).execute();
     await this.database.delete(organizations).execute();

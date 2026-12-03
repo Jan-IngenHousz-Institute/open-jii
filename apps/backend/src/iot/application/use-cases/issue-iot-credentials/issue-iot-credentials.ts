@@ -55,7 +55,7 @@ export class IssueIotCredentialsUseCase {
       );
     }
 
-    if (found.status === "active") {
+    if (found.status === "active" || found.certificateId !== null) {
       return failure(
         AppError.badRequest(
           `Device already has a certificate (status: ${found.status}). Rotate or revoke it first.`,
@@ -93,7 +93,7 @@ export class IssueIotCredentialsUseCase {
     }
 
     const updateResult = await this.deviceRepository.transaction(async (tx) => {
-      const updated = await this.deviceRepository.saveCertificate(tx, deviceId, cert, device);
+      const updated = await this.deviceRepository.saveCertificate(tx, deviceId, cert, found);
       if (updated) {
         await this.outboxRepository.owe(tx, [
           { recordType: "device", recordId: deviceId, experimentId: null },

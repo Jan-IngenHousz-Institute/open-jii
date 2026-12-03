@@ -1,4 +1,8 @@
 import {
+  CognitoIdentityClient,
+  GetOpenIdTokenForDeveloperIdentityCommand,
+} from "@aws-sdk/client-cognito-identity";
+import {
   AddThingToThingGroupCommand,
   AttachThingPrincipalCommand,
   CreateThingCommand,
@@ -15,6 +19,7 @@ import {
 } from "@aws-sdk/client-iot";
 import type {
   CreateThingCommandInput,
+  AttachThingPrincipalCommandInput,
   DeleteThingCommandInput,
   DescribeThingCommandInput,
   ListThingPrincipalsCommandInput,
@@ -29,6 +34,7 @@ import {
   eq,
   iotCertificateRevocations,
   iotDevices,
+  iotThingCleanupClaims,
   sql,
 } from "@repo/database";
 
@@ -43,8 +49,11 @@ import { BulkRegisterIotDevicesUseCase } from "../use-cases/bulk-register-iot-de
 import { DeleteIotDeviceUseCase } from "../use-cases/delete-iot-device/delete-iot-device.ts";
 import { EnsureConnectedDeviceUseCase } from "../use-cases/ensure-connected-device/ensure-connected-device.ts";
 import { EnsureMobileDeviceUseCase } from "../use-cases/ensure-mobile-device/ensure-mobile-device.ts";
+import { IssueIotCredentialsUseCase } from "../use-cases/issue-iot-credentials/issue-iot-credentials.ts";
 import { RegisterIotDeviceUseCase } from "../use-cases/register-iot-device/register-iot-device.ts";
+import { ReinstateIotDeviceUseCase } from "../use-cases/reinstate-iot-device/reinstate-iot-device.ts";
 import { RetireIotDeviceUseCase } from "../use-cases/retire-iot-device/retire-iot-device.ts";
+import { RevokeIotCredentialsUseCase } from "../use-cases/revoke-iot-credentials/revoke-iot-credentials.ts";
 import { RotateIotCredentialsUseCase } from "../use-cases/rotate-iot-credentials/rotate-iot-credentials.ts";
 import { DeviceThingService } from "./device-thing.ts";
 import { IotCertificateRevocationWorker } from "./iot-certificate-revocation.worker.ts";
@@ -93,6 +102,14 @@ describe("AWS Thing lifecycle", () => {
     if (!current) throw missingThing();
     return { principals: [...current.principals] };
   };
+  const deleteThing = ({ thingName: name, expectedVersion }: DeleteThingCommandInput) => {
+    const current = name && things.get(name);
+    if (!name || !current) throw missingThing();
+    expect(expectedVersion).toBe(current.version);
+    expect(current.principals.size).toBe(0);
+    things.delete(name);
+    return {};
+  };
   let iot: ReturnType<typeof mockIotClient>;
   let userId: string;
   let repo: IotDeviceRepository;
@@ -120,16 +137,7 @@ describe("AWS Thing lifecycle", () => {
       return current;
     });
     iot.on(ListThingPrincipalsCommand).callsFake(listThingPrincipals);
-    iot
-      .on(DeleteThingCommand)
-      .callsFake(({ thingName: name, expectedVersion }: DeleteThingCommandInput) => {
-        const current = name && things.get(name);
-        if (!name || !current) throw missingThing();
-        expect(expectedVersion).toBe(current.version);
-        expect(current.principals.size).toBe(0);
-        things.delete(name);
-        return {};
-      });
+    iot.on(DeleteThingCommand).callsFake(deleteThing);
   });
 
   afterEach(() => {
@@ -155,6 +163,46 @@ describe("AWS Thing lifecycle", () => {
   const expectRemoved = async (id: string) => {
     expect(await repo.findById(id)).toMatchObject({ value: null });
     expect(things.size).toBe(0);
+  };
+
+  const useCertificateFake = () => {
+    const statuses = new Map<string, string>();
+    const create = () => {
+      const certificateId = `cert-${statuses.size + 1}`;
+      statuses.set(certificateId, "ACTIVE");
+      return {
+        certificateId,
+        certificateArn: `arn:${certificateId}`,
+        certificatePem: "pem",
+        keyPair: { PublicKey: "public", PrivateKey: "private" },
+      };
+    };
+    const updateStatus = ({ certificateId, newStatus }: UpdateCertificateCommandInput) => {
+      if (!certificateId || !newStatus || !statuses.has(certificateId)) {
+        throw new Error("Missing certificate or status");
+      }
+      statuses.set(certificateId, newStatus);
+      return {};
+    };
+    const getPrincipals = ({ thingName: name }: AttachThingPrincipalCommandInput) => {
+      const thing = name && things.get(name);
+      if (!thing) throw missingThing();
+      return thing.principals;
+    };
+    iot.on(CreateKeysAndCertificateCommand).callsFake(create);
+    iot.on(AttachThingPrincipalCommand).callsFake((input: AttachThingPrincipalCommandInput) => {
+      if (!input.principal) throw new Error("Missing principal");
+      getPrincipals(input).add(input.principal);
+      return {};
+    });
+    iot.on(DetachThingPrincipalCommand).callsFake((input: AttachThingPrincipalCommandInput) => {
+      if (!input.principal) throw new Error("Missing principal");
+      getPrincipals(input).delete(input.principal);
+      return {};
+    });
+    iot.on(UpdateCertificateCommand).callsFake(updateStatus);
+    iot.on(AttachPolicyCommand).resolves({});
+    return { statuses, create, updateStatus };
   };
 
   it("keeps the database available during provisioning and lets deletion retry after it", async () => {
@@ -277,6 +325,31 @@ describe("AWS Thing lifecycle", () => {
 
     expect(await repo.findById(device.id)).toMatchObject({ value: { thingArn } });
     expect([...things.keys()]).toEqual([thingName]);
+  });
+
+  it("retries provisioning after a failed lease release expires", async () => {
+    const device = await registeredDevice();
+    await testApp.database.execute(sql`
+      alter table iot_devices add constraint test_block_claim_release
+        check (thing_lifecycle is distinct from 'attempted')
+    `);
+    iot.on(AddThingToThingGroupCommand).rejectsOnce(new Error("Group add failed"));
+    try {
+      const failed = await provisioning.ensureThing(device);
+      assertFailure(failed);
+      expect(failed.error.message).toBe("Group add failed");
+      const retry = await provisioning.ensureThing(device);
+      assertFailure(retry);
+      expect(retry.error.code).toBe(ErrorCodes.IOT_DEVICE_OPERATION_IN_PROGRESS);
+    } finally {
+      await testApp.database.execute(sql`
+        alter table iot_devices drop constraint test_block_claim_release
+      `);
+    }
+
+    await expireClaim(device.id);
+    assertSuccess(await provisioning.ensureThing(device));
+    expect(things.get(thingName)?.attributes.openJiiDeviceId).toBe(device.id);
   });
 
   it("retries the row deletion after AWS cleanup has already succeeded", async () => {
@@ -481,6 +554,97 @@ describe("AWS Thing lifecycle", () => {
     }
   });
 
+  it("blocks name reuse between late cleanup's DescribeThing and DeleteThing", async () => {
+    const device = await registeredDevice();
+    const started = deferred();
+    const finish = deferred();
+    iot
+      .on(CreateThingCommand)
+      .callsFakeOnce(async (input: CreateThingCommandInput) => {
+        started.resolve();
+        await finish.promise;
+        return createThing(input);
+      })
+      .callsFake(createThing);
+
+    const late = provisioning.ensureThing(device);
+    try {
+      await Promise.race([started.promise, late]);
+      await expireClaim(device.id);
+      assertSuccess(await deletion.execute(device.id, userId));
+
+      const replacement = await registeredDevice();
+      const competing = deferred();
+      const resumeDelete = deferred();
+      iot.on(DeleteThingCommand).callsFakeOnce(async (input: DeleteThingCommandInput) => {
+        // A second cleanup of the old generation completes while this delete is in flight.
+        things.delete(thingName);
+        competing.resolve();
+        await resumeDelete.promise;
+        return deleteThing(input);
+      });
+
+      finish.resolve();
+      try {
+        await Promise.race([competing.promise, late]);
+        const attempted = await provisioning.ensureThing(replacement);
+        assertFailure(attempted);
+        expect(attempted.error.code).toBe(ErrorCodes.IOT_DEVICE_OPERATION_IN_PROGRESS);
+      } finally {
+        resumeDelete.resolve();
+        await late;
+      }
+
+      assertSuccess(await provisioning.ensureThing(replacement));
+      expect(things.get(thingName)?.attributes.openJiiDeviceId).toBe(replacement.id);
+    } finally {
+      finish.resolve();
+      await late;
+    }
+  });
+
+  it("does not delete a replacement when late cleanup loses its reservation during DescribeThing", async () => {
+    const device = await registeredDevice();
+    const started = deferred();
+    const finish = deferred();
+    iot
+      .on(CreateThingCommand)
+      .callsFakeOnce(async (input: CreateThingCommandInput) => {
+        started.resolve();
+        await finish.promise;
+        return createThing(input);
+      })
+      .callsFake(createThing);
+
+    const late = provisioning.ensureThing(device);
+    try {
+      await Promise.race([started.promise, late]);
+      await expireClaim(device.id);
+      assertSuccess(await deletion.execute(device.id, userId));
+
+      const replacement = await registeredDevice();
+      iot.on(DescribeThingCommand).callsFake(async () => {
+        const previous = things.get(thingName);
+        await testApp.database
+          .update(iotThingCleanupClaims)
+          .set({ expiresAt: new Date(0) })
+          .where(eq(iotThingCleanupClaims.thingName, thingName));
+        things.delete(thingName);
+        await provisioning.ensureThing(replacement);
+        return previous;
+      });
+
+      finish.resolve();
+      assertFailure(await late);
+      expect(iot.commandCalls(DeleteThingCommand)).toHaveLength(0);
+      expect(things.get(thingName)?.attributes.openJiiDeviceId).toBe(replacement.id);
+      expect(await repo.findById(replacement.id)).toMatchObject({ value: { thingArn } });
+    } finally {
+      finish.resolve();
+      await late;
+    }
+  });
+
   it("takes over a deletion whose owner lost its lease before the final write", async () => {
     const device = await registeredDevice();
     assertSuccess(await provisioning.ensureThing(device));
@@ -522,6 +686,30 @@ describe("AWS Thing lifecycle", () => {
     expect(iot.commandCalls(DescribeThingCommand)).toHaveLength(1);
     expect(iot.commandCalls(ListThingPrincipalsCommand)).toHaveLength(0);
     expect(await repo.findById(legacy.id)).toMatchObject({ value: { status: "retired" } });
+  });
+
+  it("recreates a missing legacy Thing after retirement and reinstatement", async () => {
+    const legacy = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: family,
+      thingArn,
+      thingName,
+    });
+    const retirement = testApp.module.get(RetireIotDeviceUseCase);
+    const reinstatement = testApp.module.get(ReinstateIotDeviceUseCase);
+    const issue = testApp.module.get(IssueIotCredentialsUseCase);
+    useCertificateFake();
+
+    const retired = await retirement.execute(legacy.id, userId);
+    assertSuccess(retired);
+    expect(retired.value.thingArn).toBeNull();
+    assertSuccess(await reinstatement.execute(legacy.id, userId));
+    const issued = await issue.execute(legacy.id, userId);
+    assertSuccess(issued);
+    expect(things.get(thingName)?.principals).toEqual(new Set([issued.value.certificateArn]));
+    expect(await repo.findById(legacy.id)).toMatchObject({
+      value: { status: "active", thingArn, certificateId: issued.value.certificateId },
+    });
   });
 
   it("never deletes or detaches principals from a foreign Thing with the same name", async () => {
@@ -688,6 +876,153 @@ describe("AWS Thing lifecycle", () => {
     assertSuccess(finished);
     expect(finished.value.status).toBe("active");
     expect(finished.value.thingArn).toContain(installId);
+  });
+
+  it("leaves a reinstated phone registered until it can provision its Thing", async () => {
+    const phone = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "mobile",
+      serialNumber: "retired-phone",
+      thingName: "mobile_retired-phone",
+      status: "retired",
+      thingArn: null,
+    });
+    const reinstatement = testApp.module.get(ReinstateIotDeviceUseCase);
+    const reinstated = await reinstatement.execute(phone.id, userId);
+    assertSuccess(reinstated);
+    expect(reinstated.value).toMatchObject({ status: "registered", thingArn: null });
+    expect(things.size).toBe(0);
+
+    const cognito = mockClient(CognitoIdentityClient);
+    try {
+      cognito.on(GetOpenIdTokenForDeveloperIdentityCommand).resolves({
+        IdentityId: "eu-central-1:identity-id",
+        Token: "token",
+      });
+      iot
+        .on(AttachThingPrincipalCommand)
+        .rejectsOnce(new Error("Attachment unavailable"))
+        .callsFake(({ principal }: AttachThingPrincipalCommandInput) => {
+          if (!principal) throw new Error("Missing principal");
+          things.get(phone.thingName)?.principals.add(principal);
+          return {};
+        });
+      const mobile = testApp.module.get(EnsureMobileDeviceUseCase);
+      const provisioned = await mobile.execute({ installId: phone.serialNumber }, userId);
+      assertSuccess(provisioned);
+      expect(provisioned.value).toMatchObject({ id: phone.id, status: "active" });
+      expect(provisioned.value.thingArn).toBe(things.get(phone.thingName)?.thingArn);
+      expect(things.get(phone.thingName)?.principals.size).toBe(0);
+      assertSuccess(await mobile.execute({ installId: phone.serialNumber }, userId));
+      expect(things.get(phone.thingName)?.principals).toEqual(
+        new Set(["eu-central-1:identity-id"]),
+      );
+    } finally {
+      cognito.restore();
+    }
+  });
+
+  it("keeps the certificate issued after the losing request checked eligibility", async () => {
+    const device = await registeredDevice();
+    assertSuccess(await provisioning.ensureThing(device));
+    const { statuses, create } = useCertificateFake();
+    const winningCertificate = create();
+    const independent = createSecondaryDatabase();
+    try {
+      const locked = await independent.database.transaction(async (tx) => {
+        await tx
+          .select({ id: iotDevices.id })
+          .from(iotDevices)
+          .where(eq(iotDevices.id, device.id))
+          .for("update");
+        const issue = testApp.module.get(IssueIotCredentialsUseCase);
+        const losing = issue.execute(device.id, userId);
+        await vi.waitFor(async () => {
+          await tx.execute(sql`select pg_stat_clear_snapshot()`);
+          const [claim] = await tx.execute(sql`
+            select wait_event_type from pg_stat_activity
+            where wait_event_type = 'Lock' and query like 'select % from "iot_devices"%for update%'
+          `);
+          expect(claim).toBeDefined();
+        });
+        await repo.saveCertificate(tx, device.id, winningCertificate, device);
+        things.get(thingName)?.principals.add(winningCertificate.certificateArn);
+        return { losing };
+      });
+      const losing = await locked.losing;
+      assertFailure(losing);
+      expect(losing.error.code).toBe(ErrorCodes.IOT_DEVICE_OPERATION_IN_PROGRESS);
+      expect(await repo.findById(device.id)).toMatchObject({
+        value: { status: "active", certificateId: winningCertificate.certificateId },
+      });
+      expect([...statuses.values()].filter((status) => status === "ACTIVE")).toEqual(["ACTIVE"]);
+      expect(things.get(thingName)?.principals).toEqual(
+        new Set([winningCertificate.certificateArn]),
+      );
+    } finally {
+      await independent.close();
+    }
+  });
+
+  it("keeps a rotated certificate when an earlier revoke resumes", async () => {
+    const device = await registeredDevice();
+    const { statuses, updateStatus } = useCertificateFake();
+    const issue = testApp.module.get(IssueIotCredentialsUseCase);
+    const revoke = testApp.module.get(RevokeIotCredentialsUseCase);
+    const rotate = testApp.module.get(RotateIotCredentialsUseCase);
+    const original = await issue.execute(device.id, userId);
+    assertSuccess(original);
+
+    const started = deferred();
+    const resume = deferred();
+    iot
+      .on(UpdateCertificateCommand)
+      .callsFakeOnce(async (input: UpdateCertificateCommandInput) => {
+        started.resolve();
+        await resume.promise;
+        return updateStatus(input);
+      })
+      .callsFake(updateStatus);
+
+    const pending = revoke.execute(device.id, userId);
+    try {
+      await Promise.race([started.promise, pending]);
+      const rotated = await rotate.execute(device.id, userId);
+      assertSuccess(rotated);
+      resume.resolve();
+      const stale = await pending;
+      assertFailure(stale);
+      expect(stale.error.code).toBe(ErrorCodes.IOT_DEVICE_OPERATION_IN_PROGRESS);
+      expect(await repo.findById(device.id)).toMatchObject({
+        value: { status: "active", certificateId: rotated.value.certificateId },
+      });
+      expect(statuses.get(original.value.certificateId)).toBe("REVOKED");
+      expect(statuses.get(rotated.value.certificateId)).toBe("ACTIVE");
+      expect(things.get(thingName)?.principals).toEqual(new Set([rotated.value.certificateArn]));
+    } finally {
+      resume.resolve();
+      await pending;
+    }
+  });
+
+  it("revokes an issued certificate if the device disappears before persistence", async () => {
+    const device = await registeredDevice();
+    const { statuses } = useCertificateFake();
+    const issue = testApp.module.get(IssueIotCredentialsUseCase);
+    iot
+      .on(AttachPolicyCommand)
+      .callsFakeOnce(async () => {
+        assertSuccess(await deletion.execute(device.id, userId));
+        return {};
+      })
+      .resolves({});
+
+    const result = await issue.execute(device.id, userId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe(ErrorCodes.IOT_CREDENTIALS_ISSUE_FAILED);
+    expect([...statuses.values()]).toEqual(["REVOKED"]);
+    await expectRemoved(device.id);
   });
 
   it("recovers an owed certificate revocation after rotation has committed", async () => {

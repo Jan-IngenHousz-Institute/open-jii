@@ -1254,6 +1254,12 @@ export const iotDevices = pgTable(
   ],
 );
 
+export const iotThingCleanupClaims = pgTable("iot_thing_cleanup_claims", {
+  thingName: text("thing_name").primaryKey(),
+  token: uuid("token").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
 export const iotCertificateRevocations = pgTable("iot_certificate_revocations", {
   certificateId: text("certificate_id").primaryKey(),
   certificateArn: text("certificate_arn").notNull(),

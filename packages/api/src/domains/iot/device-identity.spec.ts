@@ -37,8 +37,9 @@ describe("normalizeMacSerial", () => {
 describe("normalizeMultispeqReportedId", () => {
   it("normalizes the four reported bytes and refuses anything else", () => {
     expect(normalizeMultispeqReportedId("03:25:05:2a")).toBe("03:25:05:2A");
-    expect(normalizeMultispeqReportedId("00:00:00:00")).toBeNull();
-    expect(normalizeMultispeqReportedId("98:D3:31:03:25:05")).toBeNull();
+    for (const raw of [undefined, "00:00:00:00", "98:D3:31:03:25:05", "03:2505:2A", "G325052A"]) {
+      expect(normalizeMultispeqReportedId(raw)).toBeNull();
+    }
   });
 });
 
