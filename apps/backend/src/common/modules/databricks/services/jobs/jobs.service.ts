@@ -81,11 +81,30 @@ export class DatabricksJobsService {
   }
 
   private async listJobIdsNamed(token: string, name: string): Promise<number[]> {
+    const jobIds: number[] = [];
+    let pageToken: string | undefined;
+
+    do {
+      const page = await this.listJobsPage(token, name, pageToken);
+
+      jobIds.push(...(page.jobs ?? []).map((job) => job.job_id));
+      pageToken = page.next_page_token;
+    } while (pageToken);
+
+    return jobIds;
+  }
+
+  private async listJobsPage(
+    token: string,
+    name: string,
+    pageToken?: string,
+  ): Promise<DatabricksJobsListResponse> {
     const host = this.configService.getHost();
     const requestParams: DatabricksJobsListRequest = {
       name,
       limit: 25,
       expand_tasks: false,
+      page_token: pageToken,
     };
 
     const response = await this.httpService.axiosRef.get<DatabricksJobsListResponse>(
@@ -99,7 +118,7 @@ export class DatabricksJobsService {
       },
     );
 
-    return (response.data.jobs ?? []).map((job) => job.job_id);
+    return response.data;
   }
 
   private async runsAsClient(token: string, jobId: number): Promise<boolean> {

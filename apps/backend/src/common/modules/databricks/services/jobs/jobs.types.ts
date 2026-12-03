@@ -80,6 +80,7 @@ export interface DatabricksJobsListRequest {
   expand_tasks: boolean;
   /** Exact, case-insensitive job name. */
   name?: string;
+  page_token?: string;
 }
 
 export interface DatabricksJobSummary {
@@ -98,4 +99,6 @@ export interface DatabricksJobResponse {
 export interface DatabricksJobsListResponse {
   /** Absent when no job matches. */
   jobs?: DatabricksJobSummary[];
+  /** Absent on the last page. */
+  next_page_token?: string;
 }
