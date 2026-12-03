@@ -20,9 +20,11 @@ export interface GroupMonitoringFacts {
 
 /** Keeps a load only when it is whole: every fact read, and the fleet index reached. */
 export interface GroupMonitoringCache {
+  /** `isShared` lets concurrent callers join the load; never for a load under a store deadline. */
   getOrLoadFacts(
     key: string,
     load: () => Promise<Result<GroupMonitoringFacts>>,
+    isShared: boolean,
   ): Promise<Result<GroupMonitoringFacts>>;
   getOrLoadConnectivity(
     key: string,

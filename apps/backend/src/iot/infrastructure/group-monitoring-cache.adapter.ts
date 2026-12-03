@@ -21,11 +21,16 @@ export class GroupMonitoringCacheAdapter implements GroupMonitoringCache {
     (connectivity) => connectivity !== null,
   );
 
-  getOrLoadFacts(key: string, load: () => Promise<Result<GroupMonitoringFacts>>) {
-    return this.facts.getOrLoad(key, load, false);
+  getOrLoadFacts(
+    key: string,
+    load: () => Promise<Result<GroupMonitoringFacts>>,
+    isShared: boolean,
+  ) {
+    return this.facts.getOrLoad(key, load, isShared);
   }
 
+  // The fleet index is read outside any store deadline.
   getOrLoadConnectivity(key: string, load: () => Promise<Map<string, ThingConnectivity> | null>) {
-    return this.connectivity.getOrLoad(key, load, false);
+    return this.connectivity.getOrLoad(key, load, true);
   }
 }

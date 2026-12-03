@@ -15,6 +15,8 @@ import {
 import { TestHarness } from "../../../../test/test-harness";
 import type { DeviceDataSource } from "../../../core/models/device-data.model";
 import type { DeviceReads } from "../../../core/ports/device-reads.port";
+import { GROUP_MONITORING_CACHE } from "../../../core/ports/group-monitoring-cache.port";
+import type { GroupMonitoringCache } from "../../../core/ports/group-monitoring-cache.port";
 import { IOT_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
 import { IotDeviceGroupRepository } from "../../../core/repositories/iot-device-group.repository";
@@ -140,35 +142,41 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
   });
 
   const eitherSource: DeviceDataSource[] = ["store", "warehouse"];
+  const tiedVersions: { tie: string; shown: string | null; hidden: string | null }[] = [
+    { tie: "1.9 and 1.10", hidden: "1.9", shown: "1.10" },
+    { tie: "1.04 and 1.4", hidden: "1.04", shown: "1.4" },
+    { tie: "1.01 and 1.1", hidden: "1.01", shown: "1.1" },
+    { tie: "no version and an empty one", hidden: null, shown: "" },
+  ];
 
-  it.each(eitherSource)(
-    "shows one firmware from the %s when a member's two versions were last seen at one time",
-    async (source) => {
+  it.each(eitherSource.flatMap((source) => tiedVersions.map((tied) => ({ source, ...tied }))))(
+    "shows one firmware from the $source in either row order when a member's $tie were last seen at one time",
+    async ({ source, shown, hidden }) => {
       const { groupId, device } = await seedGroupWithDevice();
       vi.spyOn(awsAdapter, "searchThingsConnectivity").mockResolvedValue(success(new Map()));
       const lastSeen = "2026-08-17T10:30:00.000Z";
-      const older = { clientId: device.thingName, version: "1.9", lastSeen };
-      const newer = { clientId: device.thingName, version: "1.10", lastSeen };
+      const hiddenRow = { clientId: device.thingName, version: hidden, lastSeen };
+      const shownRow = { clientId: device.thingName, version: shown, lastSeen };
       const firmware = vi.spyOn(
         source === "store" ? servingStore : databricksAdapter,
         "getDevicesFirmware",
       );
 
-      const shown: IotDeviceGroupMonitoring["firmware"][] = [];
+      const answers: IotDeviceGroupMonitoring["firmware"][] = [];
       for (const rows of [
-        [older, newer],
-        [newer, older],
+        [hiddenRow, shownRow],
+        [shownRow, hiddenRow],
       ]) {
         firmware.mockResolvedValue(success(rows));
         // A new window each time, so neither answer comes from the cache.
-        const window = { ...WINDOW, to: `2026-08-18T00:00:0${String(shown.length)}.000Z` };
+        const window = { ...WINDOW, to: `2026-08-18T00:00:0${String(answers.length)}.000Z` };
         const result = await useCase.execute(groupId, window, source);
         assertSuccess(result);
-        shown.push(result.value.firmware);
+        answers.push(result.value.firmware);
       }
 
-      const current = [{ deviceId: device.id, version: "1.10", lastSeen }];
-      expect(shown).toEqual([current, current]);
+      const current = [{ deviceId: device.id, version: shown, lastSeen }];
+      expect(answers).toEqual([current, current]);
     },
   );
 
@@ -480,6 +488,50 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
     expect(counts).toEqual([STORE.count, WAREHOUSE.count, STORE.count, WAREHOUSE.count]);
     expect(store.throughput).toHaveBeenCalledOnce();
     expect(warehouse.throughput).toHaveBeenCalledOnce();
+  });
+
+  it("runs one warehouse load and one fleet-index read for concurrent cold requests of one group", async () => {
+    const { groupId, device } = await seedGroupWithDevice();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const connectivity = vi
+      .spyOn(awsAdapter, "searchThingsConnectivity")
+      .mockImplementation(async () => {
+        await held;
+        return success(new Map());
+      });
+    const warehouse = answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
+    warehouse.throughput.mockImplementation(async () => {
+      await held;
+      return success([
+        { bucketStart: WAREHOUSE.at, clientId: device.thingName, count: WAREHOUSE.count },
+      ]);
+    });
+    const cache = testApp.module.get<GroupMonitoringCache>(GROUP_MONITORING_CACHE);
+    const factsLoads = vi.spyOn(cache, "getOrLoadFacts");
+    const connectivityLoads = vi.spyOn(cache, "getOrLoadConnectivity");
+    const requests = 6;
+
+    const loads = Array.from({ length: requests }, () =>
+      useCase.execute(groupId, WINDOW, "warehouse"),
+    );
+    await vi.waitFor(() => {
+      expect(factsLoads).toHaveBeenCalledTimes(requests);
+      expect(connectivityLoads).toHaveBeenCalledTimes(requests);
+    });
+    release();
+    const results = await Promise.all(loads);
+
+    for (const result of results) {
+      assertSuccess(result);
+      expect(factsIn(result.value)).toEqual(expectedFacts(device.id, WAREHOUSE));
+    }
+    for (const read of Object.values(warehouse)) {
+      expect(read).toHaveBeenCalledOnce();
+    }
+    expect(connectivity).toHaveBeenCalledOnce();
   });
 
   it("reads the store again on the next request after a failed store load", async () => {

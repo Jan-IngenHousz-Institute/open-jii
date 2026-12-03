@@ -112,14 +112,17 @@ export class GetIotDeviceGroupMonitoringUseCase {
 
     // The fleet index is no source's, so it is read beside the source's facts, outside the
     // store's deadline. Only the store counts a capture sent twice once, so each source keeps its
-    // own facts, and a store request the warehouse answers reuses the warehouse's.
+    // own facts, and a store request the warehouse answers reuses the warehouse's. Only a warehouse
+    // load runs without a store deadline, so only it may be shared.
     const [connectivity, factsResult] = await Promise.all([
       this.cache.getOrLoadConnectivity(JSON.stringify(scope), () =>
         this.lookupConnectivity(thingNames),
       ),
       this.dataSource.readFrom(source, (readSource) =>
-        this.cache.getOrLoadFacts(JSON.stringify([readSource, ...scope]), () =>
-          this.lookupFacts(thingNames, window, readSource),
+        this.cache.getOrLoadFacts(
+          JSON.stringify([readSource, ...scope]),
+          () => this.lookupFacts(thingNames, window, readSource),
+          readSource === "warehouse",
         ),
       ),
     ]);
