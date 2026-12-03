@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { Emitter } from "./emitter";
+import { Emitter } from "./emitter.ts";
 
 interface TestEvents extends Record<string, unknown> {
   message: string;

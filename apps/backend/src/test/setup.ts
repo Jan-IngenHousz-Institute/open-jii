@@ -4,7 +4,7 @@ import { resolve } from "path";
 import type * as AnalyticsServer from "@repo/analytics/server";
 
 // Setup environment variables for tests FIRST before any other imports
-config({ path: resolve(__dirname, "../../.env.test") });
+config({ path: resolve(import.meta.dirname, "../../.env.test") });
 
 const mockGetSession = vi.fn().mockResolvedValue(null);
 
@@ -78,6 +78,14 @@ vi.mock("@repo/transactional/render/calibration-run-approved-notification", () =
 
 vi.mock("@repo/transactional/render/calibration-run-rejected-notification", () => ({
   renderCalibrationRunRejectedNotification: vi.fn(),
+}));
+
+vi.mock("@repo/transactional/render/data-export-ready-notification", () => ({
+  renderDataExportReadyNotification: vi.fn(),
+}));
+
+vi.mock("@repo/transactional/render/data-export-failed-notification", () => ({
+  renderDataExportFailedNotification: vi.fn(),
 }));
 
 vi.mock("@repo/transactional/render/data-upload-completed-notification", () => ({

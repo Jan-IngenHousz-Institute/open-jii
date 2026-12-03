@@ -33,6 +33,15 @@ export function getDataSourceAggregate(
   return sources[dsIndex]?.aggregate;
 }
 
+export function forcesLinearAxis(fn: ExperimentAggregationFunction | undefined): boolean {
+  return (
+    fn === "count" ||
+    fn === "count_distinct" ||
+    fn === "row_number" ||
+    fn === "change_from_previous"
+  );
+}
+
 /** Row aggregates combine rows; running totals and row windows keep them. */
 export function aggregateRequiresGroupBy(fn: ExperimentAggregationFunction): boolean {
   return requiresGroupBy(fn);

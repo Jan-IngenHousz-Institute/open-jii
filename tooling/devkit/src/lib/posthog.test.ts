@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { createPostHogClient, createPostHogFileAudit, issueUrl, rowsOf } from "./posthog.js";
-import type { PostHogAuditEntry } from "./posthog.js";
+import { createPostHogClient, createPostHogFileAudit, issueUrl, rowsOf } from "./posthog.ts";
+import type { PostHogAuditEntry } from "./posthog.ts";
 
 function respond(status: number, body: unknown): Response {
   return new Response(body === null ? "" : JSON.stringify(body), { status });

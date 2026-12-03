@@ -1,4 +1,4 @@
-import type { ObservedExperiment } from "../domains/iot/iot.schema";
+import type { ObservedExperiment } from "../domains/iot/iot.schema.ts";
 
 interface ThroughputLikeRow {
   bucketStart: string | null;

@@ -1,4 +1,4 @@
-import { createExperimentDashboard } from "@/test/factories";
+import { createExperimentDashboard, createFilterWidget, createTableWidget } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { act, fireEvent, render, screen, waitFor } from "@/test/test-utils";
 import type { ReactNode } from "react";
@@ -6,6 +6,10 @@ import { FormProvider, useForm } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  MAX_DASHBOARD_FILTERS,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { AutosaveIndicator } from "../../../shared/autosave/autosave-indicator";
 import { AutosaveStatusProvider } from "../../../shared/autosave/autosave-status-context";
@@ -46,15 +50,54 @@ function Inner({
   useDashboardAutosave({ form, experimentId: "exp-1", dashboardId: "dash-1", enabled });
 
   const rename = () => form.setValue("name", "Renamed");
+  const addWidgets = (widgets: DashboardFormValues["widgets"]) => () =>
+    form.setValue("widgets", widgets);
 
   return (
     <>
       <button type="button" onClick={rename}>
         rename
       </button>
+      <button type="button" onClick={addWidgets([deviceFilter(serials(LONG_LIST))])}>
+        long default list
+      </button>
+      <button
+        type="button"
+        onClick={addWidgets(
+          Array.from({ length: MAX_DASHBOARD_FILTERS + 1 }, () => deviceFilter(["SN-1"])),
+        )}
+      >
+        filters past the share
+      </button>
+      <button
+        type="button"
+        onClick={addWidgets([
+          createTableWidget({
+            config: {
+              tableName: "raw_data",
+              pageSize: 25,
+              showTitle: true,
+              showDescription: true,
+              filters: [{ column: "device_id", operator: "in", value: serials(LONG_LIST) }],
+            },
+          }),
+        ])}
+      >
+        long table filter
+      </button>
       {children}
     </>
   );
+}
+
+const LONG_LIST = DISTINCT_VALUES_MAX_LIMIT + 1;
+
+const serials = (count: number) => Array.from({ length: count }, (_, index) => `SN-${index}`);
+
+function deviceFilter(defaultValue: string[]) {
+  return createFilterWidget({
+    config: { tableName: "raw_data", column: "device_id", operator: "in", defaultValue },
+  });
 }
 
 describe("useDashboardAutosave", () => {
@@ -106,4 +149,25 @@ describe("useDashboardAutosave", () => {
     expect(spy.called).toBe(false);
     expect(screen.queryByText("autosave.saved")).not.toBeInTheDocument();
   });
+
+  it.each(["long default list", "filters past the share", "long table filter"])(
+    "refuses to save a dashboard with a %s",
+    async (edit) => {
+      const spy = server.mount(contract.experiments.updateExperimentDashboard, {
+        status: 200,
+        body: createExperimentDashboard({ id: "dash-1" }),
+      });
+
+      render(
+        <Wrapper>
+          <AutosaveIndicator />
+        </Wrapper>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: edit }));
+      await act(() => vi.advanceTimersByTimeAsync(1500));
+
+      expect(spy.called).toBe(false);
+      expect(screen.getByText("autosave.invalid")).toBeInTheDocument();
+    },
+  );
 });

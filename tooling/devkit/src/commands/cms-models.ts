@@ -3,21 +3,21 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { repositoryRoot } from "../lib/config.js";
-import { ContentModel } from "../lib/content-model.js";
+import { repositoryRoot } from "../lib/config.ts";
+import { ContentModel } from "../lib/content-model.ts";
 import type {
   LiveContentType,
   ModelDiff,
   PropertyChange,
   PublishedState,
-} from "../lib/content-model.js";
+} from "../lib/content-model.ts";
 import {
   ContentfulManagement,
   createContentfulAudit,
   loadContentfulConfig,
-} from "../lib/contentful-management.js";
-import type { Preflight } from "../lib/contentful-management.js";
-import { dateControl } from "../lib/editor-interface.js";
+} from "../lib/contentful-management.ts";
+import type { Preflight } from "../lib/contentful-management.ts";
+import { dateControl } from "../lib/editor-interface.ts";
 
 export interface ModelReport {
   id: string;

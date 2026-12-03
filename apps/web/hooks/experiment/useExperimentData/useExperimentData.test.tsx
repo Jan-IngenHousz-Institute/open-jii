@@ -1,9 +1,10 @@
 import { createExperimentDataTable } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type {
   ExperimentData,
   ExperimentDataColumn,
@@ -15,7 +16,7 @@ import { useExperimentData } from "./useExperimentData";
 
 describe("useExperimentData", () => {
   it("refetches a saved relative filter on a return visit using the same query key", async () => {
-    const spy = server.mount(contract.experiments.getExperimentData, {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable()],
     });
     const client = createTestQueryClient();
@@ -33,12 +34,41 @@ describe("useExperimentData", () => {
     first.unmount();
     const second = renderHook(useRead, { queryClient: client });
     await waitFor(() => expect(spy.callCount).toBe(2));
-    expect(JSON.parse(spy.calls[1]?.query.filters ?? "[]")).toEqual([
+    expect(zExperimentDataReadBody.parse(spy.calls[1]?.body).filters).toEqual([
       { column: "timestamp", operator: "between", value: { last: 24, unit: "hours" } },
     ]);
     expect(client.getQueryCache().getAll()).toHaveLength(1);
     second.unmount();
     client.clear();
+  });
+
+  it("sends its page by POST, with only the experiment id in the URL", async () => {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: [createExperimentDataTable()],
+    });
+
+    renderHook(() =>
+      useExperimentData({
+        experimentId: "exp-1",
+        tableName: "raw_data",
+        page: 2,
+        pageSize: 10,
+        orderBy: "timestamp",
+        orderDirection: "DESC",
+      }),
+    );
+
+    await waitFor(() => expect(spy.called).toBe(true));
+    const url = new URL(spy.url);
+    expect(url.pathname).toBe("/api/v1/experiments/exp-1/data/query");
+    expect(url.search).toBe("");
+    expect(spy.body).toEqual({
+      tableName: "raw_data",
+      page: 2,
+      pageSize: 10,
+      orderBy: "timestamp",
+      orderDirection: "DESC",
+    });
   });
   const mockExperimentData: ExperimentData = {
     columns: [
@@ -56,7 +86,7 @@ describe("useExperimentData", () => {
   };
 
   function mountData(body?: ExperimentDataResponse) {
-    return server.mount(contract.experiments.getExperimentData, {
+    return server.mount(contract.experiments.queryExperimentData, {
       body: body ?? [
         createExperimentDataTable({
           name: "test_table",
@@ -125,6 +155,39 @@ describe("useExperimentData", () => {
     expect(result.current.error).toBeNull();
   });
 
+  describe("telling reads apart", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("moves dataUpdatedAt on a refetch that returns the same rows", async () => {
+      const readAt = new Date("2026-11-19T09:00:00.000Z");
+      const nextReadAt = new Date("2026-11-19T09:00:30.000Z");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(readAt);
+      mountData();
+      const client = createTestQueryClient();
+      const { result } = renderHook(
+        () =>
+          useExperimentData({
+            experimentId: "experiment-123",
+            page: 1,
+            pageSize: 20,
+            tableName: "test_table",
+          }),
+        { queryClient: client },
+      );
+      await waitFor(() => expect(result.current.dataUpdatedAt).toBe(readAt.getTime()));
+      const rows = result.current.tableRows;
+
+      vi.setSystemTime(nextReadAt);
+      await client.invalidateQueries();
+
+      await waitFor(() => expect(result.current.dataUpdatedAt).toBe(nextReadAt.getTime()));
+      expect(result.current.tableRows).toBe(rows);
+    });
+  });
+
   it("keeps a renamed field's own name and source in the columns the table and pickers read", async () => {
     const renamedFrom: ExperimentDataColumn["renamedFrom"] = {
       name: "device",
@@ -179,7 +242,7 @@ describe("useExperimentData", () => {
     );
     await waitFor(() => expect(result.current.tableRows).toHaveLength(2));
 
-    server.mount(contract.experiments.getExperimentData, { body: [], delay: 999_999 });
+    server.mount(contract.experiments.queryExperimentData, { body: [], delay: 999_999 });
     rerender({ page: 2, keepPreviousPage: true });
 
     expect(result.current.tableRows).toHaveLength(2);
@@ -235,7 +298,7 @@ describe("useExperimentData", () => {
         const pending = new Promise<void>((resolve) => {
           release = resolve;
         });
-        const request = server.mount(contract.experiments.getExperimentData, {
+        const request = server.mount(contract.experiments.queryExperimentData, {
           body: [createExperimentDataTable({ data: mockExperimentData })],
           unblock: pending,
         });
@@ -251,7 +314,7 @@ describe("useExperimentData", () => {
         const pendingPage = new Promise<void>((resolve) => {
           releasePage = resolve;
         });
-        const pageRequest = server.mount(contract.experiments.getExperimentData, {
+        const pageRequest = server.mount(contract.experiments.queryExperimentData, {
           body: [createExperimentDataTable({ data: mockExperimentData })],
           unblock: pendingPage,
         });
@@ -289,7 +352,7 @@ describe("useExperimentData", () => {
   });
 
   it("should handle error state", async () => {
-    server.mount(contract.experiments.getExperimentData, { status: 500 });
+    server.mount(contract.experiments.queryExperimentData, { status: 500 });
 
     const { result } = renderHook(() =>
       useExperimentData({

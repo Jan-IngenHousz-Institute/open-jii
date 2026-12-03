@@ -6,7 +6,7 @@ import {
   zExperimentJoinRequestList,
   zExperimentJoinRequestPathParam,
   zExperimentJoinRequestStatus,
-} from "./experiment-join-requests.schema";
+} from "./experiment-join-requests.schema.ts";
 
 describe("zExperimentJoinRequestStatus", () => {
   it("accepts each valid status", () => {

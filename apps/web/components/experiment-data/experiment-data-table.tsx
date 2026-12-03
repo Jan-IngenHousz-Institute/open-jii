@@ -19,12 +19,17 @@ import { DeleteAnnotationsDialog } from "~/components/experiment-data/annotation
 import { useUrlDataFilters } from "~/hooks/useUrlDataFilters";
 
 import type { ExperimentAnnotationType } from "@repo/api/domains/experiment/data-annotations/experiment-data-annotations.schema";
-import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type {
+  ExperimentDataFilter,
+  ExperimentTableMetadata,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { useTranslation } from "@repo/i18n";
 import { Form } from "@repo/ui/components/form";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
 import { FilterChipBar } from "../data-filters/filter-chip-bar";
+import { useReadFilters } from "../experiment-dashboards/dashboard-filters-context";
+import { SkippedFiltersNotice } from "../experiment-dashboards/widgets/shell/skipped-filters-notice";
 import { DataExportModal } from "./data-export-modal/data-export-modal";
 
 function getSortColumnName(columnName: string, columnType?: string): string {
@@ -76,6 +81,7 @@ export function ExperimentDataTable({
   defaultSortColumn,
   errorColumn,
   tableRowCount,
+  tableType,
   latestRowAt,
   canContribute = false,
 }: {
@@ -86,6 +92,7 @@ export function ExperimentDataTable({
   defaultSortColumn?: string;
   errorColumn?: string;
   tableRowCount?: number;
+  tableType?: ExperimentTableMetadata["tableType"];
   latestRowAt?: string | null;
   /** Whether annotation controls are available. */
   canContribute?: boolean;
@@ -103,6 +110,11 @@ export function ExperimentDataTable({
   } = useUrlDataFilters(
     tableName,
     defaultWindowFilters({ defaultSortColumn, tableRowCount, latestRowAt }),
+  );
+  // A filter restored from an older URL may be past what a read takes; it stays as a chip to fix.
+  const { filters: readFilters, skipped: skippedFilters } = useReadFilters(
+    tableName,
+    activeFilters,
   );
 
   const [addAnnotationDialogOpen, setAddAnnotationDialogOpen] = useState(false);
@@ -154,7 +166,7 @@ export function ExperimentDataTable({
 
   // Filters drop totalPages to 1; snap pageIndex back so the UI doesn't show "page 5 of 1".
   // Selection is keyed by row id and would point at rows that no longer exist after a filter change.
-  const filtersKey = JSON.stringify(activeFilters);
+  const filtersKey = JSON.stringify(readFilters ?? []);
   const [filtersKeySeen, setFiltersKeySeen] = useState(filtersKey);
   if (filtersKeySeen !== filtersKey) {
     setFiltersKeySeen(filtersKey);
@@ -162,17 +174,18 @@ export function ExperimentDataTable({
     setRowSelection({});
   }
 
-  const { tableMetadata, tableRows, isLoading, isRefreshing, error } = useExperimentData({
-    experimentId,
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    tableName,
-    orderBy: sortColumn,
-    orderDirection: sortDirection,
-    filters: activeFilters,
-    errorColumn,
-    keepPreviousPage: true,
-  });
+  const { tableMetadata, tableRows, dataUpdatedAt, isLoading, isRefreshing, error } =
+    useExperimentData({
+      experimentId,
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      tableName,
+      orderBy: sortColumn,
+      orderDirection: sortDirection,
+      filters: readFilters,
+      errorColumn,
+      keepPreviousPage: true,
+    });
 
   const viewKey = [
     pagination.pageIndex,
@@ -181,8 +194,16 @@ export function ExperimentDataTable({
     sortDirection,
     filtersKey,
   ].join("|");
+  // An upload's newest-row time is when it was uploaded, and a `processed_timestamp` in its rows is
+  // a column of the file, so nothing in them can be compared with it.
+  const isUpload = tableType === "upload";
   // The previous page stands in while the next one loads, so it is no baseline for the new view.
-  const landedRowIds = useLandedRowIds(isRefreshing ? undefined : tableRows, viewKey);
+  const landedRowIds = useLandedRowIds(
+    isRefreshing ? undefined : tableRows,
+    viewKey,
+    isUpload ? null : latestRowAt,
+    dataUpdatedAt,
+  );
 
   const handlePaginationChange = useCallback<typeof setPagination>((updaterOrValue) => {
     setPagination(updaterOrValue);
@@ -198,9 +219,15 @@ export function ExperimentDataTable({
   const totalRows = persistedMetaData?.totalRows ?? 0;
   const selectedRowIds = Object.keys(rowSelection);
 
+  // Every state names the filters the read left out, so an empty or failed table says it too.
+  const skippedNotice = skippedFilters.length > 0 && (
+    <SkippedFiltersNotice skippedFilters={skippedFilters} />
+  );
+
   if (isLoading && !persistedMetaData) {
     return (
       <div className="space-y-4">
+        {skippedNotice}
         <Skeleton className="h-7 w-48" />
         <div className="space-y-2">
           <Skeleton className="h-12 w-full" />
@@ -217,11 +244,21 @@ export function ExperimentDataTable({
   }
 
   if (error) {
-    return <div>{t("experimentDataTable.error")}</div>;
+    return (
+      <div>
+        {skippedNotice}
+        <div>{t("experimentDataTable.error")}</div>
+      </div>
+    );
   }
 
   if (!tableRows && !isLoading) {
-    return <div>{t("experimentDataTable.noData")}</div>;
+    return (
+      <div>
+        {skippedNotice}
+        <div>{t("experimentDataTable.noData")}</div>
+      </div>
+    );
   }
 
   // A last page holds the remainder, except when the total divides evenly and
@@ -256,6 +293,7 @@ export function ExperimentDataTable({
                   />
                 </div>
               )}
+              {skippedNotice}
               <BulkActionsBar
                 rowIds={selectedRowIds}
                 tableRows={tableRows}

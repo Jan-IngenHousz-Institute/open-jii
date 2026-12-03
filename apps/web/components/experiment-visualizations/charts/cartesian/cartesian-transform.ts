@@ -1,8 +1,8 @@
 import type {
   ExperimentDataSourceConfig,
+  ExperimentSeriesAxis,
   ExperimentSeriesTraceType,
 } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
-import { isCategoricalColumnType } from "@repo/api/transforms/column-type-utils";
 import type {
   CartesianColorAxis,
   CartesianSeries,
@@ -12,11 +12,14 @@ import type { MarkerConfig } from "@repo/ui/components/charts/types";
 import { defaultFacetColumns } from "@repo/ui/components/charts/utils";
 
 import type { ChartFormConfig } from "../chart-config";
+import { resolveColorMode } from "../colors/color-mode";
 import { getCategoryColor, withAlpha } from "../colors/palettes";
 import { aggregateAliasForSource } from "../data/aggregation";
 import { coerceCell, toBucketKey } from "../data/cell-coercion";
 import type { IndexedDataSource } from "../data/data-sources";
 import { dataSourcesByRole } from "../data/data-sources";
+import { GROUP_MARKER_SYMBOLS } from "./marker-symbols";
+import { canUseHorizontalBars, effectiveSeriesAxis, effectiveSeriesTraceType } from "./series-axis";
 
 export interface CartesianTransformOptions {
   defaultTraceType: ExperimentSeriesTraceType;
@@ -24,8 +27,9 @@ export interface CartesianTransformOptions {
   supportsContinuousColor: boolean;
   /** Allow a `role: "size"` data source to drive bubble sizes. */
   supportsSize: boolean;
-  /** The colour column's type, which decides a missing `colorMode`. */
+  /** The colour column's type, used to infer `colorMode`. */
   colorColumnType?: string;
+  markerShapePerGroup?: boolean;
 }
 
 export interface CartesianTransformResult {
@@ -63,22 +67,20 @@ export function transformCartesianData(
   const facetColumn = dataSourcesByRole(dataSources, "facet")[0]?.source.columnName;
 
   const { effectiveYEntries, useIndexForX } = resolveSeries(yEntries, xColumn);
+  const horizontalBars =
+    chartConfig.orientation === "h" && canUseHorizontalBars(effectiveYEntries, defaultTraceType);
+  const axes = effectiveYEntries.map(({ source }, index) =>
+    effectiveSeriesAxis(source.axis, index, Boolean(facetColumn), horizontalBars),
+  );
 
   if (effectiveYEntries.length === 0) {
     return { chartSeries: [], subplots: undefined, useIndexForX };
   }
 
-  // Continuous colour is the opt-in; every other type renders its shelf
-  // `categoricalOnly` and never writes `colorMode`, so a colour column implies
-  // categorical. Requiring `colorMode === "categorical"` here left the category
-  // list empty while the dispatch still chose the categorical builder.
-  // A chart saved through the API may carry no `colorMode` at all, and a
-  // gradient cannot place text, so the column type decides as the shelf does.
   const isContinuousColor =
     supportsContinuousColor &&
     Boolean(colorColumn) &&
-    (chartConfig.colorMode === "continuous" ||
-      (chartConfig.colorMode === undefined && !isCategoricalColumnType(options.colorColumnType)));
+    resolveColorMode(chartConfig.colorMode, options.colorColumnType) === "continuous";
   const isCategoricalColor = Boolean(colorColumn) && !isContinuousColor;
   const colorAxis = isContinuousColor ? buildColorAxis(chartConfig.marker) : undefined;
 
@@ -167,9 +169,7 @@ export function transformCartesianData(
   // cell. The grid uses primary indices 1..N (y, y2, ..., yN); secondary
   // overlays live above that range (y[N+cell+1]) so they never collide.
   const totalCells = facetGroups.length;
-  const hasSecondaryAxis = effectiveYEntries.some(
-    ({ source }, seriesOrdinal) => seriesOrdinal !== 0 && source.axis === "secondary",
-  );
+  const hasSecondaryAxis = axes.includes("secondary");
   const secondaryYaxisIdFor = (cellIndex: number): string | undefined =>
     facetColumn && hasSecondaryAxis ? `y${totalCells + cellIndex + 1}` : undefined;
 
@@ -200,6 +200,8 @@ export function transformCartesianData(
         source,
         defaultTraceType,
         seriesOrdinal,
+        horizontalBars,
+        axis: axes[seriesOrdinal],
         fallbackColor: pickFallbackColor(seriesOrdinal),
         continuousColorValues: colorValues,
         sizeContext: sizeCtx,
@@ -229,6 +231,8 @@ export function transformCartesianData(
         source,
         defaultTraceType,
         seriesOrdinal,
+        horizontalBars,
+        axis: axes[seriesOrdinal],
         fallbackColor: pickFallbackColor(seriesOrdinal),
         sizeContext: sizeCtx,
         name: source.alias ?? source.columnName,
@@ -309,12 +313,17 @@ export function transformCartesianData(
           source,
           defaultTraceType,
           seriesOrdinal,
+          horizontalBars,
+          axis: axes[seriesOrdinal],
           fallbackColor: getCategoryColor(
             catIndex + seriesOrdinal * globalCategoryLabels.length,
             colorMap,
             key,
             baseName,
           ),
+          markerSymbol: options.markerShapePerGroup
+            ? GROUP_MARKER_SYMBOLS[catIndex % GROUP_MARKER_SYMBOLS.length].value
+            : undefined,
           sizeContext: sizeContextForGroup,
           // Group per (series x category) so each combo gets its own legend
           // entry and toggles together across facet cells. Keying on the
@@ -347,15 +356,14 @@ export function transformCartesianData(
           ? buildPlainCellSeries(cellRows, xaxisId, yaxisId, undefined)
           : buildCategoricalColorCellSeries(cellRows, xaxisId, yaxisId, undefined);
 
-    // Route this cell's secondary-axis traces onto the cell's overlay axis;
-    // the builders above pinned every trace to the primary yaxis.
+    if (!facetColumn) return cellSeries;
     const secondaryYaxisId = secondaryYaxisIdFor(cellIndex);
-    if (!secondaryYaxisId) {
-      return cellSeries;
-    }
-    return cellSeries.map((s) =>
-      s.axis === "secondary" ? { ...s, yaxisId: secondaryYaxisId } : s,
-    );
+    // The legend shows one entry for each series across all panels.
+    return cellSeries.map((series, index) => ({
+      ...series,
+      yaxisId: series.axis === "secondary" ? secondaryYaxisId : yaxisId,
+      legendgroup: `facet-series-${index}`,
+    }));
   };
 
   const allSeries: CartesianSeries[] = [];
@@ -426,11 +434,12 @@ function applyManualStacking(
   if (stackMode === undefined || stackMode === "none") return series;
   const groups = new Map<string, number[]>();
   for (let i = 0; i < series.length; i++) {
-    const sg = series[i]?.stackgroup;
-    if (!sg) continue;
-    const list = groups.get(sg) ?? [];
+    const trace = series[i];
+    if (!trace.stackgroup) continue;
+    const key = `${trace.yaxisId ?? "y"}:${trace.stackgroup}`;
+    const list = groups.get(key) ?? [];
     list.push(i);
-    groups.set(sg, list);
+    groups.set(key, list);
   }
   if (groups.size === 0) return series;
 
@@ -488,12 +497,14 @@ interface BuildSeriesArgs {
     columnName: string;
     alias?: string;
     traceType?: ExperimentSeriesTraceType;
-    axis?: "primary" | "secondary";
   };
   errorValues?: number[];
   defaultTraceType: ExperimentSeriesTraceType;
   seriesOrdinal: number;
+  horizontalBars: boolean;
+  axis: ExperimentSeriesAxis;
   fallbackColor: string | undefined;
+  markerSymbol?: string;
   continuousColorValues?: number[];
   sizeContext?: SizeContext | null;
   legendgroup?: string;
@@ -650,18 +661,20 @@ function buildColorAxis(marker?: MarkerConfig): CartesianColorAxis {
 function buildMarker({
   chartConfig,
   fallbackColor,
+  markerSymbol,
   continuousColorValues,
   sizeContext,
 }: {
   chartConfig: ChartFormConfig;
   fallbackColor: string | undefined;
+  markerSymbol?: string;
   continuousColorValues?: number[];
   sizeContext?: SizeContext | null;
 }): MarkerConfig {
   const markerBase = chartConfig.marker;
   return {
     color: continuousColorValues ?? markerBase?.color ?? fallbackColor,
-    symbol: markerBase?.symbol ?? "circle",
+    symbol: markerSymbol ?? markerBase?.symbol ?? "circle",
     opacity: markerBase?.opacity,
     line: markerBase?.line,
     size: sizeContext?.values ?? sizeContext?.fallbackSize ?? markerBase?.size,
@@ -675,7 +688,10 @@ function buildSeries({
   source,
   defaultTraceType,
   seriesOrdinal,
+  horizontalBars,
+  axis,
   fallbackColor,
+  markerSymbol,
   continuousColorValues,
   sizeContext,
   legendgroup,
@@ -694,17 +710,22 @@ function buildSeries({
         color: fallbackColor,
       }
     : chartConfig.error_y;
-  const isFirstSeries = seriesOrdinal === 0;
-  const traceType = isFirstSeries ? defaultTraceType : (source.traceType ?? defaultTraceType);
-  const axis = isFirstSeries ? "primary" : (source.axis ?? "primary");
-  const orientation = traceType === "bar" ? (chartConfig.orientation ?? "v") : undefined;
+  const traceType = effectiveSeriesTraceType(source.traceType, seriesOrdinal, defaultTraceType);
+  const orientation = traceType === "bar" ? (horizontalBars ? "h" : "v") : undefined;
   const isScatter = traceType === "scatter";
+  const seriesMode =
+    traceType === "area"
+      ? toAreaMode(chartConfig.mode)
+      : resolveSeriesMode(traceType, chartConfig.mode);
   const markerStyle = chartConfig.marker;
-  const marker = isScatter
-    ? buildMarker({ chartConfig, fallbackColor, continuousColorValues, sizeContext })
+  let marker = isScatter
+    ? buildMarker({ chartConfig, fallbackColor, markerSymbol, continuousColorValues, sizeContext })
     : continuousColorValues && markerStyle
       ? { ...markerStyle, colorscale: undefined, showscale: false, colorbar: undefined }
       : markerStyle;
+  if (!isScatter && markerSymbol !== undefined && seriesMode === "lines+markers") {
+    marker = { ...marker, symbol: markerSymbol };
+  }
 
   if (traceType === "area") {
     const stackMode = chartConfig.stackMode ?? "none";
@@ -724,7 +745,7 @@ function buildSeries({
       fillcolor: withAlpha(fallbackColor, fillOpacity),
       line: chartConfig.line,
       marker,
-      mode: toAreaMode(chartConfig.mode),
+      mode: seriesMode,
       connectgaps: chartConfig.connectgaps,
       stackgroup,
       groupnorm: stackgroup ? groupnorm : undefined,
@@ -736,8 +757,6 @@ function buildSeries({
       error_y: errorY,
     };
   }
-
-  const seriesMode = resolveSeriesMode(traceType, chartConfig.mode);
 
   return {
     traceType,

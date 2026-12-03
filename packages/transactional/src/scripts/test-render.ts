@@ -4,24 +4,26 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 
-import { renderAccessGrantedNotification } from "../render/access-granted-notification";
-import { renderApiKeyCreatedNotification } from "../render/api-key-created-notification";
-import { renderCalibrationRunApprovedNotification } from "../render/calibration-run-approved-notification";
-import { renderCalibrationRunAwaitingApprovalNotification } from "../render/calibration-run-awaiting-approval-notification";
-import { renderCalibrationRunRejectedNotification } from "../render/calibration-run-rejected-notification";
-import { renderConfirmEmailOtp } from "../render/confirm-email-otp";
-import { renderDataUploadCompletedNotification } from "../render/data-upload-completed-notification";
-import { renderDataUploadFailedNotification } from "../render/data-upload-failed-notification";
-import { renderDataUploadPartlyCompletedNotification } from "../render/data-upload-partly-completed-notification";
-import { renderExperimentMadePublicNotification } from "../render/experiment-made-public-notification";
-import { renderJoinRequestSubmitted } from "../render/join-request-submitted";
-import { renderOrganizationMembershipRemoved } from "../render/organization-membership-removed";
-import { renderOrganizationRoleChanged } from "../render/organization-role-changed";
-import { renderOtpEmail } from "../render/otp-email";
-import { renderPasskeyAddedNotification } from "../render/passkey-added-notification";
-import { renderProjectTransferComplete } from "../render/project-transfer-complete";
-import { renderResourceDeletedNotification } from "../render/resource-deleted-notification";
-import { renderTransferRequestConfirmation } from "../render/transfer-request-confirmation";
+import { renderAccessGrantedNotification } from "../render/access-granted-notification.ts";
+import { renderApiKeyCreatedNotification } from "../render/api-key-created-notification.ts";
+import { renderCalibrationRunApprovedNotification } from "../render/calibration-run-approved-notification.ts";
+import { renderCalibrationRunAwaitingApprovalNotification } from "../render/calibration-run-awaiting-approval-notification.ts";
+import { renderCalibrationRunRejectedNotification } from "../render/calibration-run-rejected-notification.ts";
+import { renderConfirmEmailOtp } from "../render/confirm-email-otp.ts";
+import { renderDataExportFailedNotification } from "../render/data-export-failed-notification.ts";
+import { renderDataExportReadyNotification } from "../render/data-export-ready-notification.ts";
+import { renderDataUploadCompletedNotification } from "../render/data-upload-completed-notification.ts";
+import { renderDataUploadFailedNotification } from "../render/data-upload-failed-notification.ts";
+import { renderDataUploadPartlyCompletedNotification } from "../render/data-upload-partly-completed-notification.ts";
+import { renderExperimentMadePublicNotification } from "../render/experiment-made-public-notification.ts";
+import { renderJoinRequestSubmitted } from "../render/join-request-submitted.ts";
+import { renderOrganizationMembershipRemoved } from "../render/organization-membership-removed.ts";
+import { renderOrganizationRoleChanged } from "../render/organization-role-changed.ts";
+import { renderOtpEmail } from "../render/otp-email.ts";
+import { renderPasskeyAddedNotification } from "../render/passkey-added-notification.ts";
+import { renderProjectTransferComplete } from "../render/project-transfer-complete.ts";
+import { renderResourceDeletedNotification } from "../render/resource-deleted-notification.ts";
+import { renderTransferRequestConfirmation } from "../render/transfer-request-confirmation.ts";
 
 const outDir = join(process.cwd(), "dist/email-previews");
 const host = process.env.HOST ?? "localhost";
@@ -233,6 +235,27 @@ async function main(): Promise<void> {
       baseUrl,
       experimentName: "Drought trial",
       tableName: "leaf_traits",
+      dataUrl: `${baseUrl}/en-US/platform/experiments/123/data`,
+    }),
+  );
+
+  write(
+    "data-export-ready",
+    await renderDataExportReadyNotification({
+      host,
+      baseUrl,
+      experimentName: "Drought trial",
+      format: "CSV",
+      dataUrl: `${baseUrl}/en-US/platform/experiments/123/data`,
+    }),
+  );
+
+  write(
+    "data-export-failed",
+    await renderDataExportFailedNotification({
+      host,
+      baseUrl,
+      experimentName: "Drought trial",
       dataUrl: `${baseUrl}/en-US/platform/experiments/123/data`,
     }),
   );

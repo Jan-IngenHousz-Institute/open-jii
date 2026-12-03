@@ -7,7 +7,7 @@ import {
   proseFindings,
   proseOnly,
   splitSections,
-} from "./ticket-standard.js";
+} from "./ticket-standard.ts";
 
 const workItem = `## User story
 

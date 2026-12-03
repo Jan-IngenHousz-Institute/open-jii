@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-import { zListFilter, zListSort, zResourceScope } from "../../shared/listing";
-import { zExperimentStatus } from "../experiment/experiment.schema";
-import { zDeviceType } from "../iot/iot.schema";
-import { zMacroLanguage } from "../macro/macro.schema";
-import { zSensorFamily } from "../protocol/protocol.schema";
-import { zGrantRole, zSharingResourceType } from "../sharing/sharing.schema";
+import { zListFilter, zListSort, zResourceScope } from "../../shared/listing.ts";
+import { zExperimentStatus } from "../experiment/experiment.schema.ts";
+import { zDeviceType } from "../iot/iot.schema.ts";
+import { zMacroLanguage } from "../macro/macro.schema.ts";
+import { zSensorFamily } from "../protocol/protocol.schema.ts";
+import { zGrantRole, zSharingResourceType } from "../sharing/sharing.schema.ts";
 
 /** Mirrors the `organization_type` enum; organizations may leave it unset. */
 export const zOrganizationType = z.enum([

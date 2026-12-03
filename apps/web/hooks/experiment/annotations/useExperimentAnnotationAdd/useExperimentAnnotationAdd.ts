@@ -9,7 +9,7 @@ export const useExperimentAnnotationAdd = () => {
   const queryClient = useQueryClient();
   const { update } = useExperimentAnnotationOptimisticUpdate();
 
-  const dataKey = orpc.experiments.getExperimentData.key();
+  const dataKey = orpc.experiments.queryExperimentData.key();
 
   return useMutation(
     orpc.experiments.addAnnotation.mutationOptions({

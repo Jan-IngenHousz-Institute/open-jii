@@ -25,8 +25,8 @@ export function useFilterEvaluationTime(
   const observation = useMemo(() => {
     let snapshot = preview;
     let latest: number | undefined;
-    const queryKey = orpc.experiments.getExperimentData.key({
-      input: { id: experimentId ?? "", tableName: tableName ?? "" },
+    const queryKey = orpc.experiments.queryExperimentData.key({
+      input: { params: { id: experimentId ?? "" }, body: { tableName: tableName ?? "" } },
     });
     const matches = (query: Query) =>
       Boolean(experimentId && tableName && identity) &&

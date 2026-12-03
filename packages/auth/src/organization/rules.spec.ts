@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { roles } from "../access";
+import { roles } from "../access.ts";
 import {
   ORG_ROLES,
   ORG_SLUG_FORMAT_MESSAGE,
@@ -9,7 +9,7 @@ import {
   isCanonicalOrgRole,
   isOwnerRole,
   organizationSlugRejection,
-} from "./rules";
+} from "./rules.ts";
 
 describe("organization slug rules", () => {
   it.each(["lab", "open-jii", "lab2", "a-b-c", "x"])("accepts %s", (slug) => {

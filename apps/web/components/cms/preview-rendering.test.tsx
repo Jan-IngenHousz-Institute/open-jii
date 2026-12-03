@@ -29,13 +29,18 @@ function Preview({ children }: { children: ReactNode }) {
 function faq(ids: string[]): PageFaqFieldsFragment {
   return {
     __typename: "PageFaq",
-    sys: { id: "faq", environmentId: "master" },
+    sys: { id: "faq", publishedAt: null, environmentId: "master" },
+    pageTitle: null,
+    pageDescription: null,
+    internalName: null,
     title: "Questions",
+    intro: null,
     questionsCollection: {
       items: ids.map((id) => ({
         __typename: "ComponentFaqQuestion",
-        sys: { id, environmentId: "master" },
+        sys: { id, publishedAt: null, environmentId: "master" },
         question: id,
+        answer: null,
       })),
     },
   };
@@ -44,14 +49,22 @@ function faq(ids: string[]): PageFaqFieldsFragment {
 function footer(ids: string[]): FooterFieldsFragment {
   const buttons: ButtonFieldsFragment[] = ids.map((id) => ({
     __typename: "ComponentButton",
-    sys: { id, environmentId: "master" },
+    sys: { id, publishedAt: null, environmentId: "master" },
     label: id,
     url: `/${id}`,
   }));
   return {
     __typename: "Footer",
-    sys: { id: "footer", environmentId: "master" },
+    sys: { id: "footer", publishedAt: null, environmentId: "master" },
+    internalName: null,
+    brand: null,
+    title: null,
+    badge: null,
+    menuTitle: null,
+    supportTitle: null,
+    copyright: null,
     menuButtonsCollection: { items: buttons },
+    supportButtonsCollection: null,
   };
 }
 
@@ -95,8 +108,12 @@ describe("CMS preview rendering", () => {
   it("renders terms through missing, present and missing data without changing hook order", () => {
     const terms: PageTermsAndConditionsFieldsFragment = {
       __typename: "PageTermsAndConditions",
-      sys: { id: "terms", environmentId: "master" },
+      sys: { id: "terms", publishedAt: null, environmentId: "master" },
+      pageTitle: null,
+      pageDescription: null,
+      internalName: null,
       title: "Research terms",
+      content: null,
     };
     const view = (data: PageTermsAndConditionsFieldsFragment | null) => (
       <Preview>

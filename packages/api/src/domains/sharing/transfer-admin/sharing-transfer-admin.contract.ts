@@ -3,7 +3,7 @@ import { oc } from "@orpc/contract";
 import {
   zTransferResourceAdminBody,
   zTransferResourceAdminResponse,
-} from "./sharing-transfer-admin.schema";
+} from "./sharing-transfer-admin.schema.ts";
 
 /**
  * Admin hand-off. Its own contract rather than part of the per-resource sharing

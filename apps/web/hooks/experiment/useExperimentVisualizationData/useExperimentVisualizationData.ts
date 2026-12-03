@@ -154,16 +154,7 @@ export const useExperimentVisualizationData = (
   const joinValid = isDataJoinValid(dataConfig.join);
   const canQuery = joinValid && (aggregationActive || (cleanedColumns?.length ?? 0) > 0);
 
-  // Share JSON between cache key and request so identical sets hit the cache.
-  const filtersJson = useMemo(
-    () =>
-      cleanedFilters && cleanedFilters.length > 0 ? JSON.stringify(cleanedFilters) : undefined,
-    [cleanedFilters],
-  );
-  const aggregationJson = useMemo(
-    () => (aggregationActive && aggregation ? JSON.stringify(aggregation) : undefined),
-    [aggregation, aggregationActive],
-  );
+  const sentAggregation = aggregationActive ? aggregation : undefined;
 
   // Grouped reads return only their aggregates; a window-only read keeps raw rows, so it names
   // the columns the chart plots instead of returning the whole table.
@@ -180,27 +171,28 @@ export const useExperimentVisualizationData = (
   const effectiveOrderDirection = effectiveOrderBy ? dataConfig.orderDirection : undefined;
 
   // Which columns a read returns, as opposed to which rows: a new filter or order keeps it.
-  const joinJson = dataConfig.join ? JSON.stringify(dataConfig.join) : undefined;
-  const readShape = [
+  const readShape = JSON.stringify([
     experimentId,
     dataConfig.tableName,
     columnsCsv,
-    aggregationJson,
-    joinJson,
-  ].join("|");
+    sentAggregation,
+    dataConfig.join,
+  ]);
   const freshness = relativeFilterQueryOptions(cleanedFilters, STALE_TIME);
 
   const { data, isLoading, isPlaceholderData, error } = useQuery(
-    orpc.experiments.getExperimentData.queryOptions({
+    orpc.experiments.queryExperimentData.queryOptions({
       input: {
-        id: experimentId,
-        tableName: dataConfig.tableName,
-        columns: columnsCsv,
-        join: joinJson,
-        filters: filtersJson,
-        aggregation: aggregationJson,
-        orderBy: effectiveOrderBy,
-        orderDirection: effectiveOrderDirection,
+        params: { id: experimentId },
+        body: {
+          tableName: dataConfig.tableName,
+          columns: columnsCsv,
+          join: dataConfig.join,
+          filters: cleanedFilters,
+          aggregation: sentAggregation,
+          orderBy: effectiveOrderBy,
+          orderDirection: effectiveOrderDirection,
+        },
       },
       ...freshness,
       meta: { ...freshness.meta, readShape, secondaryTableName: dataConfig.join?.tableName },

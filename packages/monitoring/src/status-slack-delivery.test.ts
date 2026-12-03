@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PostedIds, webhookUrlOf } from "./status-slack-delivery.js";
+import { PostedIds, webhookUrlOf } from "./status-slack-delivery.ts";
 
 const HOOK = "https://hooks.slack.com/services/T000/B000/XXXX";
 

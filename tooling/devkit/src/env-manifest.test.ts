@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { envByKey, envManifest } from "./env-manifest.js";
-import { renderEnvExample } from "./generate-env.js";
+import { envByKey, envManifest } from "./env-manifest.ts";
+import { renderEnvExample } from "./generate-env.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const sourceRoots = [
@@ -122,7 +122,7 @@ describe("environment manifest", () => {
   });
 
   it("contains every in-scope application environment read", async () => {
-    expect(envManifest).toHaveLength(97);
+    expect(envManifest).toHaveLength(98);
     expect(envByKey.size).toBe(envManifest.length);
     expect(
       envReads("const url = `https://host/${process.env.URL_KEY}`; // process.env.NOPE"),

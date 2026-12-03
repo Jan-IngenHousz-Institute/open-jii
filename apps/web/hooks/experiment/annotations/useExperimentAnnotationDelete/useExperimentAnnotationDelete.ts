@@ -9,7 +9,7 @@ export const useExperimentAnnotationDelete = () => {
   const queryClient = useQueryClient();
   const { remove } = useExperimentAnnotationOptimisticUpdate();
 
-  const dataKey = orpc.experiments.getExperimentData.key();
+  const dataKey = orpc.experiments.queryExperimentData.key();
 
   return useMutation(
     orpc.experiments.deleteAnnotation.mutationOptions({

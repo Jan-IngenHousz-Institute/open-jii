@@ -1,0 +1,260 @@
+{
+  "enriched_experiment_raw_data": [
+    {
+      "name": "experiment_id",
+      "type": "STRING"
+    },
+    {
+      "name": "id",
+      "type": "BIGINT"
+    },
+    {
+      "name": "client_id",
+      "type": "STRING"
+    },
+    {
+      "name": "device_id",
+      "type": "STRING"
+    },
+    {
+      "name": "device_name",
+      "type": "STRING"
+    },
+    {
+      "name": "timestamp",
+      "type": "TIMESTAMP"
+    },
+    {
+      "name": "measurement_time_utc",
+      "type": "TIMESTAMP"
+    },
+    {
+      "name": "timezone",
+      "type": "STRING"
+    },
+    {
+      "name": "date",
+      "type": "DATE"
+    },
+    {
+      "name": "macros",
+      "type": "ARRAY<STRUCT<id: STRING, name: STRING, filename: STRING>>"
+    },
+    {
+      "name": "questions_data",
+      "type": "VARIANT"
+    },
+    {
+      "name": "contributor",
+      "type": "STRUCT<id: STRING, name: STRING, avatar: STRING>"
+    },
+    {
+      "name": "device",
+      "type": "STRUCT<id: STRING, serial_number: STRING, owner: STRING, status: STRING, device_type: STRING>"
+    },
+    {
+      "name": "protocol_id",
+      "type": "STRING"
+    },
+    {
+      "name": "workbook_run_id",
+      "type": "STRING"
+    },
+    {
+      "name": "workbook_version_id",
+      "type": "STRING"
+    },
+    {
+      "name": "latitude",
+      "type": "DOUBLE"
+    },
+    {
+      "name": "longitude",
+      "type": "DOUBLE"
+    },
+    {
+      "name": "data",
+      "type": "VARIANT"
+    },
+    {
+      "name": "processed_timestamp",
+      "type": "TIMESTAMP"
+    },
+    {
+      "name": "measurement_time_local",
+      "type": "STRING"
+    },
+    {
+      "name": "local_time",
+      "type": "STRING"
+    },
+    {
+      "name": "annotations",
+      "type": "ARRAY<STRUCT<id: STRING, rowId: STRING, type: STRING, content: STRUCT<text: STRING, flagType: STRING>, createdBy: STRING, createdByName: STRING, createdAt: TIMESTAMP, updatedAt: TIMESTAMP>>"
+    },
+    {
+      "name": "payload_annotations",
+      "type": "ARRAY<STRUCT<id: STRING, rowId: STRING, type: STRING, content: STRUCT<text: STRING, flagType: STRING>, createdBy: STRING, createdByName: STRING, createdAt: TIMESTAMP, updatedAt: TIMESTAMP>>"
+    },
+    {
+      "name": "custom_metadata",
+      "type": "VARIANT"
+    }
+  ],
+  "enriched_experiment_macro_data": [
+    {
+      "name": "experiment_id",
+      "type": "STRING"
+    },
+    {
+      "name": "id",
+      "type": "BIGINT"
+    },
+    {
+      "name": "raw_id",
+      "type": "BIGINT"
+    },
+    {
+      "name": "client_id",
+      "type": "STRING"
+    },
+    {
+      "name": "device_id",
+      "type": "STRING"
+    },
+    {
+      "name": "device_name",
+      "type": "STRING"
+    },
+    {
+      "name": "timestamp",
+      "type": "TIMESTAMP"
+    },
+    {
+      "name": "measurement_time_utc",
+      "type": "TIMESTAMP"
+    },
+    {
+      "name": "timezone",
+      "type": "STRING"
+    },
+    {
+      "name": "date",
+      "type": "DATE"
+    },
+    {
+      "name": "contributor",
+      "type": "STRUCT<id: STRING, name: STRING, avatar: STRING>"
+    },
+    {
+      "name": "device",
+      "type": "STRUCT<id: STRING, serial_number: STRING, owner: STRING, status: STRING, device_type: STRING>"
+    },
+    {
+      "name": "latitude",
+      "type": "DOUBLE"
+    },
+    {
+      "name": "longitude",
+      "type": "DOUBLE"
+    },
+    {
+      "name": "macro_id",
+      "type": "STRING"
+    },
+    {
+      "name": "macro_name",
+      "type": "STRING"
+    },
+    {
+      "name": "macro_filename",
+      "type": "STRING"
+    },
+    {
+      "name": "workbook_run_id",
+      "type": "STRING"
+    },
+    {
+      "name": "workbook_version_id",
+      "type": "STRING"
+    },
+    {
+      "name": "macro_output",
+      "type": "VARIANT"
+    },
+    {
+      "name": "macro_error",
+      "type": "STRING"
+    },
+    {
+      "name": "processed_timestamp",
+      "type": "TIMESTAMP"
+    },
+    {
+      "name": "questions_data",
+      "type": "VARIANT"
+    },
+    {
+      "name": "measurement_time_local",
+      "type": "STRING"
+    },
+    {
+      "name": "local_time",
+      "type": "STRING"
+    },
+    {
+      "name": "annotations",
+      "type": "ARRAY<STRUCT<id: STRING, rowId: STRING, type: STRING, content: STRUCT<text: STRING, flagType: STRING>, createdBy: STRING, createdByName: STRING, createdAt: TIMESTAMP, updatedAt: TIMESTAMP>>"
+    },
+    {
+      "name": "payload_annotations",
+      "type": "ARRAY<STRUCT<id: STRING, rowId: STRING, type: STRING, content: STRUCT<text: STRING, flagType: STRING>, createdBy: STRING, createdByName: STRING, createdAt: TIMESTAMP, updatedAt: TIMESTAMP>>"
+    },
+    {
+      "name": "custom_metadata",
+      "type": "VARIANT"
+    }
+  ],
+  "enriched_experiment_uploaded_data": [
+    {
+      "name": "id",
+      "type": "BIGINT"
+    },
+    {
+      "name": "experiment_id",
+      "type": "STRING"
+    },
+    {
+      "name": "upload_table_id",
+      "type": "STRING"
+    },
+    {
+      "name": "upload_table_name",
+      "type": "STRING"
+    },
+    {
+      "name": "upload_id",
+      "type": "STRING"
+    },
+    {
+      "name": "uploaded_at",
+      "type": "TIMESTAMP"
+    },
+    {
+      "name": "uploaded_data",
+      "type": "VARIANT"
+    },
+    {
+      "name": "contributor",
+      "type": "STRUCT<id: STRING, name: STRING, avatar: STRING>"
+    },
+    {
+      "name": "annotations",
+      "type": "ARRAY<STRUCT<id: STRING, rowId: STRING, type: STRING, content: STRUCT<text: STRING, flagType: STRING>, createdBy: STRING, createdByName: STRING, createdAt: TIMESTAMP, updatedAt: TIMESTAMP>>"
+    },
+    {
+      "name": "custom_metadata",
+      "type": "VARIANT"
+    }
+  ]
+}

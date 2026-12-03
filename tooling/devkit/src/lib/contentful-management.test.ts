@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { devkitEnvPath } from "./config.js";
+import { devkitEnvPath } from "./config.ts";
 import {
   ContentfulManagement,
   createContentfulAudit,
   loadContentfulConfig,
-} from "./contentful-management.js";
+} from "./contentful-management.ts";
 
 const TOKEN = "secret-management-token";
 const config = { space: "space1", environment: "master", token: TOKEN };

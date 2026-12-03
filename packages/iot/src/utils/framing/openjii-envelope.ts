@@ -6,7 +6,7 @@
  * sentinel, not a computed checksum). Top-level firmware errors (json_parse,
  * rx_overflow, json_timeout) are single JSON lines WITHOUT the footer.
  */
-import { extractChecksum } from "./framing";
+import { extractChecksum } from "./framing.ts";
 
 /** Constant sentinel closing every envelope reply, before the newline. */
 export const OPENJII_FRAME_FOOTER = "7A1E3AA1";

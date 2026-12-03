@@ -7,9 +7,9 @@ import {
   STATUS_SIGNAL_IDS,
   statusQueries,
   statusSignals,
-} from "./status-components.js";
-import type { MetricDataQuery, StatusConfig } from "./status-components.js";
-import { STATUS_COMPONENT_IDS } from "./status-document.js";
+} from "./status-components.ts";
+import type { MetricDataQuery, StatusConfig } from "./status-components.ts";
+import { STATUS_COMPONENT_IDS } from "./status-document.ts";
 
 const config: StatusConfig = {
   environment: "prod",

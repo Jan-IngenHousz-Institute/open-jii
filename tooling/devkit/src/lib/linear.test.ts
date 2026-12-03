@@ -9,8 +9,8 @@ import {
   describeOperation,
   isDestructive,
   selectsSecret,
-} from "./linear.js";
-import type { AuditEntry } from "./linear.js";
+} from "./linear.ts";
+import type { AuditEntry } from "./linear.ts";
 
 function okResponse(data: unknown): Response {
   return new Response(JSON.stringify({ data }), { status: 200 });

@@ -21,6 +21,15 @@ outputs:
 runs:
   using: "composite"
   steps:
+    # Only pnpm and Node: the dry run reads the workspace and the lockfile, so nothing is installed.
+    - name: Setup pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    - name: Setup Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: "26"
+
     - name: Identify Affected Projects
       id: check
       shell: bash
@@ -30,8 +39,13 @@ runs:
       run: |
         echo "Using base for change detection: $TURBO_REF_FILTER"
 
-        # Get list of affected projects using provided base
-        pnpm turbo run build --dry-run=json --filter=...[$TURBO_REF_FILTER] --output-logs=none > affected.json
+        TURBO_VERSION=$(jq -r '.devDependencies.turbo' package.json)
+        # A range would let detection and the Docker images run a turbo the lockfile never chose.
+        if ! [[ "$TURBO_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error file=package.json::Root package.json must pin turbo to an exact version, not '$TURBO_VERSION'."
+          exit 1
+        fi
+        pnpm dlx "turbo@$TURBO_VERSION" run build --dry-run=json --filter=...[$TURBO_REF_FILTER] --output-logs=none > affected.json
 
         # Extract project names from packages array and filter out "//" entry
         AFFECTED_APPS=$(jq -c '[.packages[] | select(. != "//")]' affected.json)

@@ -1,5 +1,9 @@
-import type { DisplayRole } from "../domains/iot/device-profile";
-import { isDisplayRole, resolveDeviceProfile, UNKNOWN_DEVICE } from "../domains/iot/device-profile";
+import type { DisplayRole } from "../domains/iot/device-profile.ts";
+import {
+  isDisplayRole,
+  resolveDeviceProfile,
+  UNKNOWN_DEVICE,
+} from "../domains/iot/device-profile.ts";
 
 /**
  * Structural device-presentation transform. Like the neighbouring

@@ -1,9 +1,9 @@
 import { render } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../components/email-layout";
-import { Email } from "../emails/email";
-import { TransferRequestConfirmation } from "../emails/fallbacks/transfer-request-confirmation";
-import { getCmsEmail } from "../lib/contentful";
+import type { EmailUnsubscribe } from "../components/email-layout.tsx";
+import { Email } from "../emails/email.tsx";
+import { TransferRequestConfirmation } from "../emails/fallbacks/transfer-request-confirmation.tsx";
+import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderTransferRequestConfirmationParams {
   host: string;

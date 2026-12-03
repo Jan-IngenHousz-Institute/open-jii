@@ -1,4 +1,4 @@
-import { renderWithForm, screen } from "@/test/test-utils";
+import { act, renderWithForm, screen, userEvent } from "@/test/test-utils";
 import { fireEvent } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -23,6 +23,7 @@ function defaults(overrides: Partial<ChartFormValues> = {}): ChartFormValues {
 const columns: ExperimentDataColumn[] = [
   { name: "x", type_name: "DOUBLE", type_text: "DOUBLE" },
   { name: "y", type_name: "DOUBLE", type_text: "DOUBLE" },
+  { name: "group", type_name: "STRING", type_text: "STRING" },
 ];
 
 function renderPanel(formDefaults?: ChartFormValues) {
@@ -52,5 +53,54 @@ describe("ScatterStylePanel", () => {
     // current value shows the schema -> form -> trigger wiring works.
     const triggers = screen.getAllByRole("combobox");
     expect(triggers.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("explains why group shapes are unavailable without a Group by column", () => {
+    renderPanel();
+    expandSection("workspace.style.scatterOptions");
+
+    expect(
+      screen.getByRole("switch", { name: "workspace.style.markerShapePerGroup" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText("workspace.style.markerShapePerGroupNeedsCategorical"),
+    ).toBeInTheDocument();
+  });
+
+  it("uses the inferred categorical mode and preserves the single shape when switching modes", async () => {
+    const user = userEvent.setup();
+    const values = defaults();
+    const { form } = renderPanel({
+      ...values,
+      config: { ...values.config, colorMode: undefined, marker: { symbol: "diamond" } },
+      dataConfig: {
+        ...values.dataConfig,
+        dataSources: [
+          ...values.dataConfig.dataSources,
+          { tableName: "readings", columnName: "group", role: "color" },
+        ],
+      },
+    });
+    expandSection("workspace.style.scatterOptions");
+    const toggle = screen.getByRole("switch", { name: "workspace.style.markerShapePerGroup" });
+    const shape = screen.getByRole("combobox", { name: "workspace.style.markerShape" });
+
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(shape).toBeDisabled();
+    expect(form.getValues("config.markerShapePerGroup")).toBe(true);
+
+    act(() => form.setValue("config.colorMode", "continuous"));
+    expect(toggle).toBeDisabled();
+    expect(toggle).not.toBeChecked();
+    expect(shape).toBeEnabled();
+
+    act(() => form.setValue("config.colorMode", "categorical"));
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    expect(shape).toBeEnabled();
+    expect(form.getValues("config.marker.symbol")).toBe("diamond");
+    expect(form.getValues("config.markerShapePerGroup")).toBe(false);
   });
 });

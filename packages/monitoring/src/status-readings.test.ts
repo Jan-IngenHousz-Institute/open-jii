@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { collapseReadings, unreadableResults } from "./status-readings.js";
+import { collapseReadings, unreadableResults } from "./status-readings.ts";
 
 const now = new Date("2026-11-03T12:00:00Z");
 const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_000);

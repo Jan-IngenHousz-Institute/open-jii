@@ -2,16 +2,21 @@ import "@testing-library/jest-dom";
 import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import type { Config, Data, Layout } from "plotly.js";
 import * as React from "react";
+import type { PlotParams } from "react-plotly.js";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 
+import type { ChartFigureSource } from "../../charts/figure-export";
+import { ChartFigureRegistration } from "../../charts/figure-export-context";
 import { PlotlyChart, WebGLContextManager } from "../../charts/plotly-chart";
+import { TracePlot } from "../../charts/trace";
 
 // Mock the Plotly runtime with configurable behavior
 let mockPlotComponent: any;
+const { toImage } = vi.hoisted(() => ({ toImage: vi.fn() }));
 
 vi.mock("../../charts/plotly-runtime", () => ({
   Plot: (props: any) => mockPlotComponent(props),
-  Plotly: { Plots: { resize: vi.fn() } },
+  Plotly: { Plots: { resize: vi.fn() }, toImage },
   registerTraceTypes: vi.fn(() => Promise.resolve()),
 }));
 
@@ -64,6 +69,8 @@ const mockUtils = vi.hoisted(() => ({
   createBaseLayout: vi.fn().mockReturnValue({}),
   create3DLayout: vi.fn().mockReturnValue({}),
   createPlotlyConfig: vi.fn().mockReturnValue({}),
+  readThemeColor: vi.fn(),
+  invalidateThemeTokenCache: vi.fn(),
 }));
 
 vi.mock("../../charts/utils", () => mockUtils);
@@ -139,6 +146,71 @@ describe("PlotlyChart", () => {
   });
 
   describe("Basic Rendering", () => {
+    it.each([
+      {
+        type: "scatter",
+        chart: <PlotlyChart data={[{ type: "scatter", y: [1, 2] }]} layout={{}} />,
+      },
+      {
+        type: "scattergl",
+        chart: (
+          <TracePlot
+            curves={[{ x: [0, 1], y: [1, 2], rowIndex: 0 }]}
+            measurementLabel="Measurement %{customdata}"
+            hasMixedTimes={false}
+            color="#1f77b4"
+            config={{ xAxisType: "linear", xAxisTitle: "Sample" }}
+          />
+        ),
+      },
+    ])(
+      "exports the live $type graph through its registration until Plotly purges it",
+      async ({ type, chart }) => {
+        const unregister = vi.fn();
+        const register = vi.fn<(source: ChartFigureSource) => () => void>(() => unregister);
+        const graph = Object.assign(document.createElement("div"), {
+          on: vi.fn(),
+          data: [] as Data[],
+          layout: {},
+          _fullLayout: { width: 400, height: 300 },
+        });
+        toImage.mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg"/>');
+        mockPlotComponent.mockImplementation(({ data, onInitialized, onPurge }: PlotParams) => {
+          React.useEffect(() => {
+            graph.data = data;
+            const figure = { data, layout: {}, frames: [] };
+            onInitialized?.(figure, graph);
+            return () => onPurge?.(figure, graph);
+          }, [data, onInitialized, onPurge]);
+          return null;
+        });
+
+        const { unmount } = render(
+          <ChartFigureRegistration.Provider value={register}>
+            {chart}
+          </ChartFigureRegistration.Provider>,
+        );
+
+        expect(register).toHaveBeenCalledWith({ render: expect.any(Function) });
+        expect(unregister).not.toHaveBeenCalled();
+        expect(graph.data).toEqual([expect.objectContaining({ type, y: [1, 2] })]);
+        const source = register.mock.lastCall?.[0];
+        await expect(source?.render({ format: "svg" })).resolves.toMatchObject({
+          type: "image/svg+xml",
+        });
+        expect(toImage).toHaveBeenCalledWith(
+          {
+            data: graph.data,
+            layout: { width: 400, height: 300 },
+            config: { plotGlPixelRatio: 4 },
+          },
+          expect.objectContaining({ format: "svg" }),
+        );
+        unmount();
+        expect(unregister).toHaveBeenCalledOnce();
+      },
+    );
+
     it("renders with basic data and layout", () => {
       const testData: Data[] = [
         {
@@ -556,6 +628,32 @@ describe("PlotlyChart", () => {
   });
 
   describe("Config Handling", () => {
+    it("keeps the export button stable when points and export preparation change", () => {
+      const config = { displayModeBar: true };
+      const first: Data[] = [{ type: "scatter", x: [1], y: [2] }];
+      const next: Data[] = [{ type: "scatter", x: [1, 2], y: [2, 3] }];
+      const { rerender } = render(
+        <PlotlyChart
+          data={first}
+          layout={{ uirevision: "chart" }}
+          config={config}
+          preparePngLayout={(layout) => layout}
+        />,
+      );
+      const initialConfig = mockPlotComponent.mock.lastCall[0].config;
+
+      rerender(
+        <PlotlyChart
+          data={next}
+          layout={{ uirevision: "chart" }}
+          config={config}
+          preparePngLayout={(layout) => ({ ...layout, width: 800 })}
+        />,
+      );
+
+      expect(mockPlotComponent.mock.lastCall[0].config).toBe(initialConfig);
+    });
+
     it("adds the branded download only in the wrapper and keeps it stable across rerenders", async () => {
       const { createPlotlyConfig } =
         await vi.importActual<typeof import("../../charts/utils")>("../../charts/utils");

@@ -3,7 +3,7 @@ import { oc } from "@orpc/contract";
 import {
   zExperimentProjectTransferWebhookPayload,
   zExperimentProjectTransferWebhookResponse,
-} from "./experiment-project-transfer-webhook.schema";
+} from "./experiment-project-transfer-webhook.schema.ts";
 
 export const experimentProjectTransferWebhookContract = {
   projectTransfer: oc

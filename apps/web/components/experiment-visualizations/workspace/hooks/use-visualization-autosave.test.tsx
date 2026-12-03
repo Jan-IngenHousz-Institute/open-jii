@@ -1,12 +1,16 @@
 import { createVisualization } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { act, fireEvent, render, screen, waitFor } from "@/test/test-utils";
+import { act, fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import type { ReactNode } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  MAX_CHART_FILTERS,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import * as translations from "@repo/i18n";
 
 import german from "../../../../../../packages/i18n/locales/de-DE/experimentVisualizations.json";
@@ -15,7 +19,10 @@ import { AutosaveStatusProvider } from "../../../shared/autosave/autosave-status
 import { lineChartType } from "../../charts/basic/line";
 import { chartFormResolver } from "../../charts/chart-config";
 import type { ChartFormValues } from "../../charts/chart-config";
+import { ReferenceLinesSection } from "../style-sections/reference-lines-section";
 import { useVisualizationAutosave } from "./use-visualization-autosave";
+
+const serials = (count: number) => Array.from({ length: count }, (_, index) => `SN-${index}`);
 
 function defaults(overrides: Partial<ChartFormValues> = {}): ChartFormValues {
   return {
@@ -170,6 +177,40 @@ function Inner({
       >
         invalid filter after draft
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          form.setValue(
+            "dataConfig.filters",
+            [
+              {
+                column: "device_id",
+                operator: "in",
+                value: serials(DISTINCT_VALUES_MAX_LIMIT + 1),
+              },
+            ],
+            { shouldDirty: true },
+          )
+        }
+      >
+        long filter list
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          form.setValue(
+            "dataConfig.filters",
+            serials(MAX_CHART_FILTERS + 1).map((serial) => ({
+              column: "device_id",
+              operator: "equals",
+              value: serial,
+            })),
+            { shouldDirty: true },
+          )
+        }
+      >
+        filters past the share
+      </button>
       {form.formState.errors.name && <p role="alert">{form.formState.errors.name.message}</p>}
       {form.formState.errors.dataConfig?.dataSources?.[1]?.partitionColumn && (
         <p role="alert">
@@ -185,6 +226,11 @@ function Inner({
       {children}
     </>
   );
+}
+
+function ReferenceLineEditor() {
+  const form = useFormContext<ChartFormValues>();
+  return <ReferenceLinesSection form={form} flat />;
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -224,6 +270,46 @@ describe("useVisualizationAutosave", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("holds a sloped line when its intercept is cleared and saves when zero is entered", async () => {
+    const update = server.mount(contract.experiments.updateExperimentVisualization, {
+      body: createVisualization({ id: "viz-1" }),
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(
+      <Wrapper
+        initialValues={defaults({
+          config: {
+            ...lineChartType.defaultConfig(),
+            referenceLines: [{ axis: "sloped", slope: 1, intercept: 3 }],
+          },
+        })}
+      >
+        <ReferenceLineEditor />
+        <AutosaveIndicator />
+      </Wrapper>,
+    );
+
+    const intercept = screen.getByRole("spinbutton", {
+      name: "workspace.style.referenceLineIntercept",
+    });
+    await user.clear(intercept);
+    expect(intercept).toHaveAccessibleDescription("workspace.style.referenceLineInvalidNumber");
+    expect(intercept).toBeInvalid();
+    expect(screen.getByText("autosave.invalid")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(update.called).toBe(false);
+
+    await user.type(intercept, "0");
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    await waitFor(() =>
+      expect(update.body).toMatchObject({
+        config: { referenceLines: [{ axis: "sloped", slope: 1, intercept: 0 }] },
+      }),
+    );
+    expect(intercept).toBeValid();
+    expect(await screen.findByText("autosave.saved")).toBeInTheDocument();
   });
 
   it("holds incomplete windows and invalid bucket mixes with visible errors, then resumes saving", async () => {
@@ -288,6 +374,32 @@ describe("useVisualizationAutosave", () => {
     );
     expect(spy.called).toBe(false);
   });
+
+  it.each(["long filter list", "filters past the share"])(
+    "refuses to save a %s and says what a chart takes",
+    async (edit) => {
+      const spy = server.mount(contract.experiments.updateExperimentVisualization, {
+        status: 200,
+        body: createVisualization({ id: "viz-1" }),
+      });
+      render(
+        <Wrapper>
+          <AutosaveIndicator />
+        </Wrapper>,
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: edit }));
+        await Promise.resolve();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1500));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "workspace.validation.filtersPastReadLimits",
+      );
+      expect(screen.getByText("autosave.invalid")).toBeInTheDocument();
+      expect(spy.called).toBe(false);
+    },
+  );
 
   it("saves an edit", async () => {
     const spy = server.mount(contract.experiments.updateExperimentVisualization, {

@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Database from "@repo/database";
 
-import { sendOrganizationInvitationEmail } from "../email/invitationEmail";
-import { sendInvitationEmailUnlessAccountExists } from "./invitation-email";
+import { sendOrganizationInvitationEmail } from "../email/invitationEmail.ts";
+import { sendInvitationEmailUnlessAccountExists } from "./invitation-email.ts";
 
-vi.mock("../email/invitationEmail", () => ({
+vi.mock("../email/invitationEmail.ts", () => ({
   sendOrganizationInvitationEmail: vi.fn().mockResolvedValue(undefined),
 }));
 

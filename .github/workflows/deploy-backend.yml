@@ -70,12 +70,6 @@ jobs:
       - name: Capture Deployment Start Time
         uses: ./.github/actions/capture-dora-start
 
-      - name: Setup Node.js and pnpm
-        uses: ./.github/actions/setup-nodejs-pnpm
-        with:
-          node-version: "24"
-          hoisted: "false"
-
       - name: Check Docker
         run: |
           echo "🔍 Checking Docker..."
@@ -89,11 +83,10 @@ jobs:
           echo "🚀 Deploying backend to ${{ env.ENV }} environment in ${{ secrets.AWS_REGION }}"
           echo "📦 Using image tag: ${{ steps.get-sha.outputs.sha }}"
 
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-
+      # Nothing here installs dependencies: the image build installs its own, and a node_modules in
+      # the checkout would only be sent to it as build context.
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ secrets.AWS_REGION }}
@@ -106,7 +99,7 @@ jobs:
 
       - name: Login to Amazon ECR
         id: login-ecr
-        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
 
       - name: Set environment variables
         run: |
@@ -114,8 +107,33 @@ jobs:
           echo "ECR_REGISTRY=${{ steps.login-ecr.outputs.registry }}" >> $GITHUB_ENV
           echo "IMAGE_TAG=${{ steps.get-sha.outputs.sha }}" >> $GITHUB_ENV
 
+      # The repository's tags are immutable, so a commit that already has an image can't push another.
+      # Redeploying it, for example to restart on rotated secrets, reuses the image scanned when it was
+      # pushed. BatchGetImage is the lookup the deploy role is allowed in both accounts. It answers a
+      # per-image error, such as a KMS failure, with an empty list too, and only ImageNotFound means
+      # there is nothing to reuse: a build after any other would fail at the push on the same tag.
+      - name: Look for this commit's image
+        id: image
+        run: |
+          set -euo pipefail
+          lookup=$(aws ecr batch-get-image --repository-name "$ECR_REPOSITORY" \
+            --image-ids "imageTag=$IMAGE_TAG" \
+            --query '[length(images), failures[0].failureCode]' --output text)
+          read -r found failure <<<"$lookup"
+          if [[ "$found" -gt 0 ]]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$ECR_REPOSITORY:$IMAGE_TAG is already in ECR; deploying it without a rebuild"
+          elif [[ "$failure" == "ImageNotFound" ]]; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::ECR could not return $ECR_REPOSITORY:$IMAGE_TAG ($failure), so this deploy can neither reuse nor push it"
+            exit 1
+          fi
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
+
       - name: Build Docker image
         id: build-image
+        if: steps.image.outputs.exists != 'true'
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ steps.get-sha.outputs.sha }}
@@ -125,6 +143,7 @@ jobs:
           echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
 
       - name: Scan image with Trivy
+        if: steps.image.outputs.exists != 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.build-image.outputs.image }}
@@ -136,6 +155,7 @@ jobs:
           trivyignores: .trivyignore.docker-images.yaml
 
       - name: Push image to Amazon ECR
+        if: steps.image.outputs.exists != 'true'
         run: docker push ${{ steps.build-image.outputs.image }}
 
       - name: Resolve task definition JSON from ARN
@@ -176,7 +196,7 @@ jobs:
         with:
           task-definition: ${{ env.ECS_TASK_DEFINITION }}
           container-name: ${{ env.CONTAINER_NAME }}
-          image: ${{ steps.build-image.outputs.image }}
+          image: ${{ steps.image.outputs.image }}
 
       - name: Deploy to Amazon ECS
         id: deploy-ecs
@@ -186,6 +206,9 @@ jobs:
           service: backend-${{ env.ENV }}
           cluster: backend-cluster-${{ env.ENV }}
           wait-for-service-stability: true
+          # Without it the waiter backs off to as much as ten minutes between checks; on dev it saw
+          # a finished rollout three minutes late.
+          wait-max-delay-seconds: 15
 
       - name: Verify ECS deployment status
         id: verify-deployment

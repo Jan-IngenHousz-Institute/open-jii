@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AmbitDriver } from "../driver/ambit/driver";
-import { MiniParDriver } from "../driver/minipar/driver";
-import type { MockTransport } from "../driver/testing/mock-transport";
-import { createMockTransport } from "../driver/testing/mock-transport";
+import { AmbitDriver } from "../driver/ambit/driver.ts";
+import { MiniParDriver } from "../driver/minipar/driver.ts";
+import type { MockTransport } from "../driver/testing/mock-transport.ts";
+import { createMockTransport } from "../driver/testing/mock-transport.ts";
 import {
   canWriteCalibration,
   formatCoefficient,
   writableCalibrationBlocks,
   writeCalibrationBlocks,
-} from "./write-back";
+} from "./write-back.ts";
 
 interface ConsoleState {
   slope: number;

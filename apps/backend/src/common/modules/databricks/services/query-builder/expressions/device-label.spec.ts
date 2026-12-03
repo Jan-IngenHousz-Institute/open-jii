@@ -1,9 +1,9 @@
 import { fromPartial } from "@total-typescript/shoehorn";
-import { resolve } from "node:path";
 
 import { ExperimentWarehouseReadsService } from "../../../../../../experiments/application/services/experiment-warehouse-reads.service";
 import type { NumberAnswersService } from "../../../../../../experiments/application/services/number-answers.service";
 import type { DatabricksPort } from "../../../../../../experiments/core/ports/databricks.port";
+import { dataFixture } from "../../../../../../test/data-fixtures";
 import { assertSuccess } from "../../../../../utils/fp-utils";
 import { QueryBuilderService } from "../query-builder.service";
 import type { QueryParams } from "../query-builder.types";
@@ -32,6 +32,16 @@ it("keeps the Spark device-display fixture in sync with generated queries", asyn
     return result.value;
   };
   const projected = query({ columns: ["id", "device"], ordering: { column: "id" } });
+  const extremes = (ids?: number[]) =>
+    query({
+      filters: ids === undefined ? undefined : [{ column: "id", operator: "in", value: ids }],
+      aggregation: {
+        functions: [
+          { column: "device", function: "min", alias: "least" },
+          { column: "device", function: "max", alias: "greatest" },
+        ],
+      },
+    });
   const serials = query({ columns: ["device.serial_number"] });
   const queries = {
     projected,
@@ -76,6 +86,10 @@ it("keeps the Spark device-display fixture in sync with generated queries", asyn
         functions: [{ column: "id", function: "count", alias: "rows" }],
       },
     }),
+    extremes: extremes(),
+    extremesOfRegistered: extremes([1, 9, 11]),
+    extremesOfUnregistered: extremes([2, 3, 5, 10]),
+    extremesOfNoRows: extremes([100]),
     distinct: new ExperimentWarehouseReadsService(
       fromPartial<DatabricksPort>({}),
       fromPartial<NumberAnswersService>({}),
@@ -100,6 +114,6 @@ it("keeps the Spark device-display fixture in sync with generated queries", asyn
     }),
   };
   await expect(JSON.stringify(queries, null, 2) + "\n").toMatchFileSnapshot(
-    resolve(__dirname, "../../../../../../../../data/tests/fixtures/device-display-queries.json"),
+    dataFixture("device-display-queries.json"),
   );
 });

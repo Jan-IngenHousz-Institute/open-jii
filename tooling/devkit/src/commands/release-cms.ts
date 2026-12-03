@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 
-import { repositoryRoot } from "../lib/config.js";
-import { loadContentfulConfig } from "../lib/contentful-management.js";
-import type { ContentfulConfig } from "../lib/contentful-management.js";
+import { repositoryRoot } from "../lib/config.ts";
+import { loadContentfulConfig } from "../lib/contentful-management.ts";
+import type { ContentfulConfig } from "../lib/contentful-management.ts";
 
 type Fields = Partial<Record<string, Record<string, unknown>>>;
 interface Entry {

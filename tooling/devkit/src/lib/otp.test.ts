@@ -1,7 +1,7 @@
 import { symmetricEncrypt } from "better-auth/crypto";
 import { describe, expect, it, vi } from "vitest";
 
-import { assertLocalDatabase, readLatestSignInOtp } from "./otp.js";
+import { assertLocalDatabase, readLatestSignInOtp } from "./otp.ts";
 
 const LOCAL_DATABASE = "postgresql://postgres:postgres@127.0.0.1:5432/openjii_local";
 

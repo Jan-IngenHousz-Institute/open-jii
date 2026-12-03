@@ -68,7 +68,7 @@ export const getReleaseNoteBySlug = cache(
     // Honor the scheduled `publishedAt` reveal (the list query filters `publishedAt_lte: now`), so a
     // future-dated note isn't reachable early via its direct URL. Draft mode still previews it.
     if (!preview && entry?.publishedAt) {
-      const publishedMs = new Date(entry.publishedAt as string).getTime();
+      const publishedMs = new Date(entry.publishedAt).getTime();
       if (!Number.isNaN(publishedMs) && publishedMs > Date.now()) {
         return null;
       }
