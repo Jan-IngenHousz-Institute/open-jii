@@ -532,6 +532,21 @@ describe("DatabricksAdapter", () => {
       );
     });
 
+    it("passes on a failure of the read", async () => {
+      vi.spyOn(testApp.module.get(DatabricksSqlService), "executeSqlQuery").mockResolvedValue(
+        failure(AppError.internal("warehouse down")),
+      );
+
+      const result = await databricksAdapter.getExperimentTableLatestRowAt(
+        experimentId,
+        "static",
+        "raw_data",
+      );
+
+      assertFailure(result);
+      expect(result.error.message).toBe("warehouse down");
+    });
+
     it("reads none for a table the view does not list", async () => {
       answering([]);
 

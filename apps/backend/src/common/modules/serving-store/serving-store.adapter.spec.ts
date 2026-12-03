@@ -181,6 +181,15 @@ describe("ServingStoreAdapter", () => {
     expect(result.error.message).toBe("store down");
   });
 
+  it("passes on a failed read of a table's newest row time", async () => {
+    vi.spyOn(client, "query").mockResolvedValue(failure(AppError.internal("store down")));
+
+    const result = await adapter.getExperimentTableLatestRowAt("e1", "static", "raw_data");
+
+    assertFailure(result);
+    expect(result.error.message).toBe("store down");
+  });
+
   it("names and types a table's columns as the warehouse's view does", () => {
     const result = adapter.getExperimentTableColumns("upload", "t1");
 
