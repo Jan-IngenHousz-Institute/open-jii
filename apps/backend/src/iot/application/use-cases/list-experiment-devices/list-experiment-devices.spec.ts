@@ -16,6 +16,8 @@ import { TestHarness } from "../../../../test/test-harness";
 import type { DeviceDataSource } from "../../../core/models/device-data.model";
 import type { ExperimentDeviceReportedDto } from "../../../core/models/experiment-device.model";
 import type { DeviceReads } from "../../../core/ports/device-reads.port";
+import { EXPERIMENT_DEVICE_CACHE } from "../../../core/ports/experiment-device-cache.port";
+import type { ExperimentDeviceCache } from "../../../core/ports/experiment-device-cache.port";
 import { IOT_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
@@ -317,21 +319,30 @@ describe("ListExperimentDevicesUseCase", () => {
     });
   });
 
-  // Spark processes a batch at one time, so two firmware groups can share it.
+  // Spark processes a batch at one time, so two groups of one device can share it. In each case
+  // the second group is the one shown.
+  const tiedGroups: { tie: string; shown: string | null; hidden: string | null }[] = [
+    { tie: "firmware 1.9 and 1.10", hidden: "1.9", shown: "1.10" },
+    { tie: "firmware 1.04 and 1.4", hidden: "1.04", shown: "1.4" },
+    { tie: "firmware 1.01 and 1.1", hidden: "1.01", shown: "1.1" },
+    { tie: "no firmware and an empty one", hidden: null, shown: "" },
+    { tie: "one firmware on two instruments", hidden: "2.0", shown: "2.0" },
+  ];
   const eitherSource: DeviceDataSource[] = ["store", "warehouse"];
 
-  it.each(eitherSource)(
-    "shows the higher firmware's version and battery from the %s when two firmware groups share a processing time",
-    async (source) => {
+  it.each(eitherSource.flatMap((source) => tiedGroups.map((tied) => ({ source, ...tied }))))(
+    "shows one group's firmware and battery from the $source in either row order for $tie",
+    async ({ source, shown, hidden }) => {
       const { experiment, device } = await boundDevice();
       const group = {
         clientId: device.thingName,
         deviceName: "logger",
+        version: "2",
         totalMeasurements: 1,
         lastReportedAt: "2026-09-02T00:00:00.000Z",
       };
-      const lower = { ...group, firmware: "1.9", version: "2.0", battery: 50 };
-      const higher = { ...group, firmware: "1.10", version: "2.1", battery: 100 };
+      const hiddenGroup = { ...group, firmware: hidden, battery: 50 };
+      const shownGroup = { ...group, firmware: shown, battery: 100 };
       const stats = vi.spyOn(
         source === "store" ? servingStore : databricksAdapter,
         "getExperimentDeviceStats",
@@ -339,8 +350,8 @@ describe("ListExperimentDevicesUseCase", () => {
 
       const reported: (ExperimentDeviceReportedDto | null)[] = [];
       for (const rows of [
-        [lower, higher],
-        [higher, lower],
+        [hiddenGroup, shownGroup],
+        [shownGroup, hiddenGroup],
       ]) {
         stats.mockResolvedValue(success(rows));
         const result = await useCase.execute(experiment.id, userId, source, NOW);
@@ -348,8 +359,11 @@ describe("ListExperimentDevicesUseCase", () => {
         reported.push(result.value.devices[0].reported);
       }
 
-      const shown = { firmware: "1.10", version: "2.1", battery: 100, totalMeasurements: 2 };
-      expect(reported).toEqual([expect.objectContaining(shown), expect.objectContaining(shown)]);
+      const expected = { firmware: shown, battery: 100, totalMeasurements: 2 };
+      expect(reported).toEqual([
+        expect.objectContaining(expected),
+        expect.objectContaining(expected),
+      ]);
     },
   );
 
@@ -524,6 +538,38 @@ describe("ListExperimentDevicesUseCase", () => {
     expect(counts).toEqual([STORE.count, WAREHOUSE.count, STORE.count, WAREHOUSE.count]);
     expect(store.publishers).toHaveBeenCalledOnce();
     expect(warehouse.publishers).toHaveBeenCalledOnce();
+  });
+
+  it("runs one warehouse load for concurrent cold paged requests of one experiment", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "E", userId });
+    const warehouse = answerFacts(databricksAdapter, "publisher", WAREHOUSE);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    warehouse.publishers.mockImplementation(async () => {
+      await held;
+      return success([{ clientId: "publisher", ...WAREHOUSE }]);
+    });
+    const cache = vi.spyOn(
+      testApp.module.get<ExperimentDeviceCache>(EXPERIMENT_DEVICE_CACHE),
+      "getOrLoad",
+    );
+    const requests = 6;
+
+    const loads = Array.from({ length: requests }, () =>
+      useCase.execute(experiment.id, userId, "warehouse", NOW, { page: 1 }),
+    );
+    await vi.waitFor(() => expect(cache).toHaveBeenCalledTimes(requests));
+    release();
+    const results = await Promise.all(loads);
+
+    for (const result of results) {
+      assertSuccess(result);
+      expect(result.value.devices[0].recentData?.measurementCount).toBe(WAREHOUSE.count);
+    }
+    expect(warehouse.publishers).toHaveBeenCalledOnce();
+    expect(warehouse.stats).toHaveBeenCalledOnce();
   });
 
   it("reads the store again on the next page after a failed store load", async () => {

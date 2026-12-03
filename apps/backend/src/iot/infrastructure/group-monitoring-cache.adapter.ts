@@ -22,10 +22,10 @@ export class GroupMonitoringCacheAdapter implements GroupMonitoringCache {
   );
 
   getOrLoadFacts(key: string, load: () => Promise<Result<GroupMonitoringFacts>>) {
-    return this.facts.getOrLoad(key, load);
+    return this.facts.getOrLoad(key, load, false);
   }
 
   getOrLoadConnectivity(key: string, load: () => Promise<Map<string, ThingConnectivity> | null>) {
-    return this.connectivity.getOrLoad(key, load);
+    return this.connectivity.getOrLoad(key, load, false);
   }
 }

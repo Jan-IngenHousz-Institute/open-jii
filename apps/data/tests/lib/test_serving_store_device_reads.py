@@ -452,7 +452,7 @@ def registry(spark: SparkSession) -> Iterator[None]:
 
 def _shown_firmware(rows: list[list]) -> dict[str, str]:
     """The firmware the Devices tab shows per client, as the backend folds the groups: the newest
-    processing time, then the higher firmware with its digits compared as numbers, a null lowest."""
+    processing time, then the higher firmware, version, device name and battery, a null lowest."""
     newest: dict[str, list] = {}
     for row in rows:
         current = newest.get(row[0])
@@ -462,9 +462,19 @@ def _shown_firmware(rows: list[list]) -> dict[str, str]:
 
 
 def _newest_first(row: list) -> tuple:
-    processed, firmware = row[6], row[2] or ""
-    label = [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", firmware)]
-    return (processed is not None, processed or datetime.min, label)
+    _client, name, firmware, version, battery, _captures, processed = row
+    return (_present(processed), _label(firmware), _label(version), _present(name), _present(battery))
+
+
+def _present(value: object) -> tuple:
+    return (False, 0) if value is None else (True, value)
+
+
+def _label(value: str | None) -> tuple:
+    """A firmware or version label as the backend orders it: digit runs as numbers, then the text."""
+    if value is None:
+        return (False, [], "")
+    return (True, [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", value)], value)
 
 
 # Every c1 row but 2 is processed at one time, so its firmware groups tie on processing time.

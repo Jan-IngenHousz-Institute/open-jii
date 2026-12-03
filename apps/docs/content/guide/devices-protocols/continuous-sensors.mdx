@@ -93,7 +93,9 @@ Every experiment has a **Devices** tab. It lists two kinds of device together:
 - Devices **onboarded** to the experiment from their own Onboarding tab.
 - Devices that **sent data** into the experiment in the last 30 days, whether or
   not they were onboarded. A publisher that matches no registered device is
-  listed by its client id as an unregistered publisher.
+  listed by its client id as an unregistered publisher. A measurement that
+  arrived through two clients counts once, under one of them, so a client that
+  only resent another's measurements is not listed.
 
 Four tiles summarize the roster: onboarded, sending data, onboarded with no
 recent data, and sending without onboarding.

@@ -70,6 +70,7 @@
     "measurements": "Metingen",
     "contributors": "Bijdragers",
     "quiet": "Geen metingen hier in de afgelopen 30 dagen",
+    "unavailable": "De activiteitscijfers konden niet worden gelezen",
     "trend": "Dagelijkse metingen",
     "devices": "Apparaten",
     "devicesCount_one": "{{count}} apparaat rapporteert",
