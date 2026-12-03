@@ -16,5 +16,6 @@ export interface DatabricksPort extends DeviceReads {
     experimentIds: string[],
     from: string,
     to: string,
+    deadlineAt: number,
   ): Promise<Result<DevicePower>>;
 }

@@ -106,6 +106,7 @@ describe("monitoring power response assembly", () => {
       ["readable-experiment"],
       from,
       to,
+      expect.any(Number),
     );
   });
 
@@ -157,36 +158,54 @@ describe("monitoring power response assembly", () => {
   );
 
   it.each([
-    { deviceMs: 0, powerMs: 40_000, expectedMs: 40_000 },
-    { deviceMs: 20_000, powerMs: 40_000, expectedMs: 55_000 },
+    { guardMs: 0, deviceMs: 0, claimsMs: 0, expectedMs: 40_000 },
+    { guardMs: 0, deviceMs: 20_000, claimsMs: 0, expectedMs: 55_000 },
+    { guardMs: 6_000, deviceMs: 0, claimsMs: 20_000, expectedMs: 55_000 },
   ])(
     "returns completed panels at $expectedMs ms when power is slow",
-    async ({ deviceMs, powerMs, expectedMs }) => {
+    async ({ guardMs, deviceMs, claimsMs, expectedMs }) => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
       try {
         const delayed = <T>(value: T, ms: number) =>
           new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
-        const { useCase, findById, getDevicePower, getDeviceSessions, device, sessions } = setup({
-          latest: null,
-          lastValidBattery: null,
-        });
-        findById.mockImplementation(() => delayed(device, deviceMs));
+        const {
+          useCase,
+          findById,
+          listReadableExperiments,
+          getDevicePower,
+          getDeviceSessions,
+          device,
+          sessions,
+        } = setup({ latest: null, lastValidBattery: null });
+        if (deviceMs > 0) findById.mockImplementation(() => delayed(device, deviceMs));
+        if (claimsMs > 0) {
+          listReadableExperiments.mockImplementation(() =>
+            delayed(success(["readable-experiment"]), claimsMs),
+          );
+        }
         getDeviceSessions.mockImplementation(() => delayed(sessions, 25_000));
         getDevicePower.mockImplementation(() =>
-          delayed(failure(AppError.internal("warehouse unavailable")), powerMs),
+          delayed(failure(AppError.internal("warehouse unavailable")), 40_000),
         );
 
         const startedAt = performance.now();
+        await vi.advanceTimersByTimeAsync(guardMs);
         let answeredAt: number | undefined;
         const response = useCase
-          .execute("synthetic-id", from, to, "hour", "synthetic-user", "warehouse")
+          .execute("synthetic-id", from, to, "hour", "synthetic-user", "warehouse", startedAt)
           .then((result) => {
             answeredAt = performance.now() - startedAt;
             return result;
           });
 
-        await vi.advanceTimersByTimeAsync(deviceMs);
-        expect(getDevicePower).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(deviceMs + claimsMs);
+        expect(getDevicePower).toHaveBeenCalledExactlyOnceWith(
+          "synthetic-unit",
+          ["readable-experiment"],
+          from,
+          to,
+          startedAt + 55_000,
+        );
         await vi.advanceTimersByTimeAsync(70_000);
 
         const result = await response;

@@ -82,8 +82,8 @@ export class GetDeviceMonitoringUseCase {
       return this.monitoring(thingName, from, to, bucket, experiments.value, readSource);
     });
 
-    const remainingMs =
-      GetDeviceMonitoringUseCase.POWER_DEADLINE_MS - (performance.now() - startedAt);
+    const deadlineAt = startedAt + GetDeviceMonitoringUseCase.POWER_DEADLINE_MS;
+    const remainingMs = deadlineAt - performance.now();
     if (deviceResult.value.deviceType !== "ambyte" || remainingMs <= 0) {
       return core;
     }
@@ -101,7 +101,13 @@ export class GetDeviceMonitoringUseCase {
             if (experiments.isFailure()) {
               return failure(experiments.error);
             }
-            return this.databricks.getDevicePower(thingName, experiments.value, from, to);
+            return this.databricks.getDevicePower(
+              thingName,
+              experiments.value,
+              from,
+              to,
+              deadlineAt,
+            );
           })
           .catch((error: unknown) =>
             failure(AppError.internal("Power telemetry lookup failed", undefined, error)),

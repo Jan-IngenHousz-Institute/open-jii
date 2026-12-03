@@ -768,7 +768,9 @@ describe("IotDeviceController", () => {
     };
 
     const mockWarehouse = () => {
-      vi.spyOn(databricksAdapter, "getDeviceExperimentIds").mockResolvedValue(success([]));
+      const claims = vi
+        .spyOn(databricksAdapter, "getDeviceExperimentIds")
+        .mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceLifecycleEvents").mockResolvedValue(
         success([
           {
@@ -789,13 +791,14 @@ describe("IotDeviceController", () => {
         success([{ bucketStart: "2026-08-13T01:00:00.000Z", experimentId: null, count: 12 }]),
       );
       vi.spyOn(databricksAdapter, "getDeviceBatterySeries").mockResolvedValue(success([]));
-      vi.spyOn(databricksAdapter, "getDevicePower").mockResolvedValue(
-        success({ latest: null, lastValidBattery: null }),
-      );
+      const power = vi
+        .spyOn(databricksAdapter, "getDevicePower")
+        .mockResolvedValue(success({ latest: null, lastValidBattery: null }));
       vi.spyOn(databricksAdapter, "getDevicePayloadBreakdown").mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceMacroBreakdown").mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceFirmwareHistory").mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceRecentMeasurements").mockResolvedValue(success([]));
+      return { claims, power };
     };
 
     it("returns the full dashboard payload for one range (200)", async () => {
@@ -816,6 +819,41 @@ describe("IotDeviceController", () => {
       expect(response.body.sessions).toHaveLength(1);
       expect(response.body.uptimePercent).not.toBeNull();
       expect(response.body.truncated).toBe(false);
+    });
+
+    it("charges authorization and warehouse claim discovery to the power deadline", async () => {
+      const { claims, power } = mockWarehouse();
+      const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
+      const path = testApp.resolveOrpcPath(contract.iot.getDeviceMonitoring, {
+        deviceId: device.id,
+      });
+
+      let now = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      const authz = testApp.module.get(AuthorizationService);
+      vi.spyOn(authz, "can").mockImplementation(() => {
+        now += 6_000;
+        return Promise.resolve({
+          allow: true,
+          reason: "org-role",
+          organizationId: device.organizationId,
+        });
+      });
+      claims.mockImplementation(() => {
+        now += 20_000;
+        return Promise.resolve(success([]));
+      });
+
+      await testApp.get(path).withAuth(userId).query(RANGE).expect(StatusCodes.OK);
+
+      expect(now).toBe(26_000);
+      expect(power).toHaveBeenCalledExactlyOnceWith(
+        device.thingName,
+        [],
+        RANGE.from,
+        RANGE.to,
+        55_000,
+      );
     });
 
     it("fails loudly when the warehouse is down, the dashboard owns the error state (500)", async () => {

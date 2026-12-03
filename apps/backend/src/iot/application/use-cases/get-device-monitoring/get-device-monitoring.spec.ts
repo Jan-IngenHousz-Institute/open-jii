@@ -195,6 +195,7 @@ describe("GetDeviceMonitoringUseCase", () => {
         [stored.id, newer.id],
         FROM,
         TO,
+        expect.any(Number),
       );
 
       warehouseClaims.mockResolvedValue(failure(AppError.internal("warehouse unavailable")));

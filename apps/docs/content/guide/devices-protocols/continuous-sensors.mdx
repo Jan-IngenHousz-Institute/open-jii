@@ -269,9 +269,10 @@ as a firmware report, not proof of a fresh conversion. A future capture timestam
 is flagged for a clock check.
 
 **Reported battery history** uses the battery value in message envelopes. Firmware
-may cache it, and units depend on the device family. Its hourly or daily means
-are separate from charger VBAT. The plot keeps missing buckets as gaps, reports
-how many buckets and messages contain a value, and shows the newest received
+may cache it, and units depend on the device family. If the same capture is
+processed more than once, only the most recently processed copy counts. The
+hourly or daily means are separate from charger VBAT. The plot keeps missing
+buckets as gaps, reports how many buckets and messages contain a value, and shows the newest received
 report. Trailing buckets without messages do not erase that headline. If the
 newest received message has no battery value, the headline shows unavailable
 even when an older message has a value. The table retains all empty buckets.
