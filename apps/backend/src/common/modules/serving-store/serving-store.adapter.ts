@@ -673,7 +673,7 @@ export class ServingStoreAdapter
         "WITH if(isFinite(device_battery), device_battery, NULL) AS battery",
         `SELECT ${this.timeBucket(bucket)} AS bucket_start, avgOrNull(battery),`,
         "  count(), count(battery), max(timestamp),",
-        "  tupleElement(argMax(tuple(battery), tuple(timestamp, id, experiment_id, ifNull(device_id, ''))), 1),",
+        "  tupleElement(argMax(tuple(battery), tuple(timestamp, isNotNull(battery), ifNull(battery, 0))), 1),",
         "  maxOrNullIf(timestamp, isNotNull(battery))",
         `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
         `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,

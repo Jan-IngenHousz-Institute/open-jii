@@ -3,11 +3,13 @@ import type { ClickHouseClient } from "@clickhouse/client";
 import { Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createHash } from "crypto";
+import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 import { PAGE_BYTE_LIMIT } from "../../../experiments/core/models/experiment-data.model";
 import { STORE_QUERY_TOO_LARGE } from "../../../experiments/core/ports/serving-store.port";
 import type { StoreQueryParams } from "../../../experiments/core/ports/serving-store.port";
+import { dataFixture } from "../../../test/data-fixtures.ts";
 import { emptyStore, storeSetting, testStoreAdmin } from "../../../test/store-admin";
 import { storeMigrationStatements, storeRefreshedViews } from "../../../test/store-migrations";
 import { STORE_READER_ACCESS, STORE_READER_PROFILE } from "../../../test/store-reader";
@@ -3372,6 +3374,36 @@ describe("ServingStoreAdapter against a store", () => {
           lastReportedAt: "2026-10-19T13:30:00.000Z",
         },
       ]);
+    });
+
+    it("uses the same battery tie-break as Spark", async () => {
+      const { rows, latest } = z
+        .object({
+          rows: z.array(z.tuple([z.number(), z.string(), z.string(), z.number().nullable()])),
+          latest: z.array(z.number().nullable()),
+        })
+        .parse(JSON.parse(readFileSync(dataFixture("device-battery-ties.json"), "utf-8")));
+      await admin.insert({
+        table: "measurements",
+        values: rows.map(([id, timestamp, processedTimestamp, battery]) =>
+          measurement(id, first, "battery-ties", timestamp, {
+            processed_timestamp: processedTimestamp,
+            device_battery: battery,
+          }),
+        ),
+        format: "JSONEachRow",
+      });
+
+      const result = await adapter.getDeviceBatterySeries(
+        "battery-ties",
+        [first],
+        from,
+        to,
+        "hour",
+      );
+
+      assertSuccess(result);
+      expect(result.value.map(({ latestBattery }) => latestBattery)).toEqual(latest);
     });
 
     it("groups the payload profile and counts what each group carries", async () => {

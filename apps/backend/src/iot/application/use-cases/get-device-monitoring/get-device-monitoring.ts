@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
+import type { DevicePower } from "@repo/api/domains/iot/device-power.schema";
 import type { DeviceMonitoring, MonitoringBucket } from "@repo/api/domains/iot/iot.schema";
 
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
@@ -16,14 +17,13 @@ import { GetDevicePayloadStatsUseCase } from "../get-device-payload-stats/get-de
 import { GetDeviceSessionsUseCase } from "../get-device-sessions/get-device-sessions";
 import { GetDeviceThroughputUseCase } from "../get-device-throughput/get-device-throughput";
 
-/**
- * Orchestrates the monitoring dashboard response: resolves the device and the
- * experiments the caller can read once, then runs the single-responsibility
- * queries in parallel.
- */
+/** Combines monitoring sections for the device and the experiments the caller can read. */
 @Injectable()
 export class GetDeviceMonitoringUseCase {
   private readonly logger = new Logger(GetDeviceMonitoringUseCase.name);
+
+  // The edge closes the request at 60 s. Leave time to send the completed panels.
+  private static readonly POWER_DEADLINE_MS = 55_000;
 
   constructor(
     private readonly dataSource: DeviceDataSourceService,
@@ -45,6 +45,7 @@ export class GetDeviceMonitoringUseCase {
     bucket: MonitoringBucket,
     userId: string,
     source: DeviceDataSource,
+    startedAt = performance.now(),
   ): Promise<Result<DeviceMonitoring>> {
     this.logger.log({
       msg: "Getting device monitoring data",
@@ -64,30 +65,75 @@ export class GetDeviceMonitoringUseCase {
     }
     const thingName = deviceResult.value.thingName;
 
-    const result = await this.dataSource.readFrom(source, (readSource) =>
-      this.monitoring(thingName, from, to, bucket, userId, readSource),
-    );
-    if (result.isFailure()) {
-      return failure(result.error);
+    let warehouseClaims: Promise<Result<string[]>> | undefined;
+    const readableWarehouseExperiments = () =>
+      (warehouseClaims ??= this.readableExperiments.list(thingName, userId, "warehouse", {
+        from,
+        to,
+      }));
+
+    const core = this.dataSource.readFrom(source, async (readSource) => {
+      const experiments = await (readSource === "warehouse"
+        ? readableWarehouseExperiments()
+        : this.readableExperiments.list(thingName, userId, readSource, { from, to }));
+      if (experiments.isFailure()) {
+        return failure(experiments.error);
+      }
+      return this.monitoring(thingName, from, to, bucket, experiments.value, readSource);
+    });
+
+    const remainingMs =
+      GetDeviceMonitoringUseCase.POWER_DEADLINE_MS - (performance.now() - startedAt);
+    if (deviceResult.value.deviceType !== "ambyte" || remainingMs <= 0) {
+      return core;
     }
 
-    const { monitoring, experimentIds } = result.value;
-    if (deviceResult.value.deviceType !== "ambyte") {
-      return success(monitoring);
-    }
+    const deadline = new AbortController();
+    const timeout = AppError.timeout("Power telemetry exceeded the monitoring deadline");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const power = Promise.race([
+        readableWarehouseExperiments()
+          .then((experiments) => {
+            if (deadline.signal.aborted) {
+              return failure(timeout);
+            }
+            if (experiments.isFailure()) {
+              return failure(experiments.error);
+            }
+            return this.databricks.getDevicePower(thingName, experiments.value, from, to);
+          })
+          .catch((error: unknown) =>
+            failure(AppError.internal("Power telemetry lookup failed", undefined, error)),
+          ),
+        new Promise<Result<DevicePower>>((resolve) => {
+          timer = setTimeout(() => {
+            deadline.abort();
+            resolve(failure(timeout));
+          }, remainingMs);
+        }),
+      ]);
 
-    // The warehouse can find the newest power frame across the full range.
-    const power = await this.databricks.getDevicePower(thingName, experimentIds, from, to);
-    if (power.isFailure()) {
-      this.logger.warn({
-        msg: "Power telemetry lookup failed; monitoring renders power as unavailable",
-        operation: "getDeviceMonitoring",
-        deviceId,
-        errorCode: power.error.code,
-      });
-      return success(monitoring);
+      const monitoring = await core;
+      if (monitoring.isFailure()) {
+        return monitoring;
+      }
+
+      const powerResult = await power;
+      if (powerResult.isFailure()) {
+        this.logger.warn({
+          msg: "Power telemetry unavailable for monitoring",
+          operation: "getDeviceMonitoring",
+          deviceId,
+          errorCode: powerResult.error.code,
+        });
+        return monitoring;
+      }
+      return success({ ...monitoring.value, power: powerResult.value });
+    } finally {
+      clearTimeout(timer);
+      deadline.abort();
     }
-    return success({ ...monitoring, power: power.value });
   }
 
   private async monitoring(
@@ -95,18 +141,9 @@ export class GetDeviceMonitoringUseCase {
     from: string,
     to: string,
     bucket: MonitoringBucket,
-    userId: string,
+    experimentIds: string[],
     source: DeviceDataSource,
-  ): Promise<Result<{ monitoring: DeviceMonitoring; experimentIds: string[] }>> {
-    const experimentsResult = await this.readableExperiments.list(thingName, userId, source, {
-      from,
-      to,
-    });
-    if (experimentsResult.isFailure()) {
-      return failure(experimentsResult.error);
-    }
-    const experimentIds = experimentsResult.value;
-
+  ): Promise<Result<DeviceMonitoring>> {
     const sections = await this.dataSource.allOrNonStoreFailure([
       this.getDeviceSessions.execute(thingName, from, to, source),
       this.getDeviceThroughput.execute(thingName, experimentIds, from, to, bucket, source),
@@ -147,16 +184,13 @@ export class GetDeviceMonitoringUseCase {
     }
 
     return success({
-      experimentIds,
-      monitoring: {
-        bucket,
-        ...sessionsResult.value,
-        throughput: throughputResult.value,
-        battery: batteryResult.value,
-        payload: payloadResult.value,
-        firmwareHistory: firmwareResult.value,
-        recentMeasurements: measurementsResult.value,
-      },
+      bucket,
+      ...sessionsResult.value,
+      throughput: throughputResult.value,
+      battery: batteryResult.value,
+      payload: payloadResult.value,
+      firmwareHistory: firmwareResult.value,
+      recentMeasurements: measurementsResult.value,
     });
   }
 }

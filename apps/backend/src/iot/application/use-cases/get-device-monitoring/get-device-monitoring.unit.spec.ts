@@ -23,17 +23,16 @@ function setup(power: DevicePower, deviceType: IotDevice["deviceType"] = "ambyte
     fromPartial({ isStoreFailure: () => false }),
     databricks,
   );
+  const device = success(fromPartial<IotDevice>({ thingName: "synthetic-unit", deviceType }));
+  const sessions = success({ events: [], sessions: [], uptimePercent: 75, truncated: false });
+  const findById = vi.fn().mockResolvedValue(device);
+  const getDeviceSessions = vi.fn().mockResolvedValue(sessions);
+  const listReadableExperiments = vi.fn().mockResolvedValue(success(["readable-experiment"]));
   const useCase = new GetDeviceMonitoringUseCase(
     dataSource,
-    fromPartial({
-      findById: () =>
-        Promise.resolve(success(fromPartial({ thingName: "synthetic-unit", deviceType }))),
-    }),
-    fromPartial({ list: () => Promise.resolve(success(["readable-experiment"])) }),
-    fromPartial({
-      execute: () =>
-        Promise.resolve(success({ events: [], sessions: [], uptimePercent: 75, truncated: false })),
-    }),
+    fromPartial({ findById }),
+    fromPartial({ list: listReadableExperiments }),
+    fromPartial({ execute: getDeviceSessions }),
     fromPartial({ execute: () => Promise.resolve(success([])) }),
     fromPartial({
       execute: () => Promise.resolve(success([{ bucketStart: from, averageBattery: 85 }])),
@@ -57,7 +56,15 @@ function setup(power: DevicePower, deviceType: IotDevice["deviceType"] = "ambyte
     fromPartial({ execute: () => Promise.resolve(success([])) }),
     databricks,
   );
-  return { useCase, getDevicePower };
+  return {
+    useCase,
+    getDevicePower,
+    findById,
+    getDeviceSessions,
+    listReadableExperiments,
+    device,
+    sessions,
+  };
 }
 
 describe("monitoring power response assembly", () => {
@@ -116,29 +123,116 @@ describe("monitoring power response assembly", () => {
     expect(result.value.power).toEqual({ latest: null, lastValidBattery: null });
   });
 
-  it("logs a power-query failure while preserving the rest of monitoring", async () => {
-    const { useCase, getDevicePower } = setup({ latest: null, lastValidBattery: null });
-    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
-    getDevicePower.mockResolvedValue(failure(AppError.internal("warehouse unavailable")));
-    const result = await useCase.execute(
-      "synthetic-id",
-      from,
-      to,
-      "hour",
-      "synthetic-user",
-      "warehouse",
-    );
-    assertSuccess(result);
-    expect(result.value.power).toBeUndefined();
-    expect(result.value.uptimePercent).toBe(75);
-    expect(result.value.battery).toEqual([{ bucketStart: from, averageBattery: 85 }]);
-    expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        operation: "getDeviceMonitoring",
-        deviceId: "synthetic-id",
-      }),
-    );
-    warn.mockRestore();
+  it.each(["failure", "rejection"])(
+    "logs a power-query %s and preserves monitoring",
+    async (outcome) => {
+      const { useCase, getDevicePower } = setup({ latest: null, lastValidBattery: null });
+      const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      const unavailable = AppError.internal("warehouse unavailable");
+      if (outcome === "rejection") {
+        getDevicePower.mockRejectedValue(unavailable);
+      } else {
+        getDevicePower.mockResolvedValue(failure(unavailable));
+      }
+      const result = await useCase.execute(
+        "synthetic-id",
+        from,
+        to,
+        "hour",
+        "synthetic-user",
+        "warehouse",
+      );
+      assertSuccess(result);
+      expect(result.value.power).toBeUndefined();
+      expect(result.value.uptimePercent).toBe(75);
+      expect(result.value.battery).toEqual([{ bucketStart: from, averageBattery: 85 }]);
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operation: "getDeviceMonitoring",
+          deviceId: "synthetic-id",
+        }),
+      );
+      warn.mockRestore();
+    },
+  );
+
+  it.each([
+    { deviceMs: 0, powerMs: 40_000, expectedMs: 40_000 },
+    { deviceMs: 20_000, powerMs: 40_000, expectedMs: 55_000 },
+  ])(
+    "returns completed panels at $expectedMs ms when power is slow",
+    async ({ deviceMs, powerMs, expectedMs }) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+      try {
+        const delayed = <T>(value: T, ms: number) =>
+          new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
+        const { useCase, findById, getDevicePower, getDeviceSessions, device, sessions } = setup({
+          latest: null,
+          lastValidBattery: null,
+        });
+        findById.mockImplementation(() => delayed(device, deviceMs));
+        getDeviceSessions.mockImplementation(() => delayed(sessions, 25_000));
+        getDevicePower.mockImplementation(() =>
+          delayed(failure(AppError.internal("warehouse unavailable")), powerMs),
+        );
+
+        const startedAt = performance.now();
+        let answeredAt: number | undefined;
+        const response = useCase
+          .execute("synthetic-id", from, to, "hour", "synthetic-user", "warehouse")
+          .then((result) => {
+            answeredAt = performance.now() - startedAt;
+            return result;
+          });
+
+        await vi.advanceTimersByTimeAsync(deviceMs);
+        expect(getDevicePower).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(70_000);
+
+        const result = await response;
+        assertSuccess(result);
+        expect(answeredAt).toBe(expectedMs);
+        expect(result.value.power).toBeUndefined();
+        expect(result.value.uptimePercent).toBe(75);
+        expect(result.value.battery).toEqual([{ bucketStart: from, averageBattery: 85 }]);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("skips power once the warehouse claims arrive after the deadline", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      const { useCase, getDevicePower, listReadableExperiments } = setup({
+        latest: null,
+        lastValidBattery: null,
+      });
+      listReadableExperiments.mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve(success(["readable-experiment"])), 56_000),
+          ),
+      );
+      const response = useCase.execute(
+        "synthetic-id",
+        from,
+        to,
+        "hour",
+        "synthetic-user",
+        "warehouse",
+      );
+
+      await vi.advanceTimersByTimeAsync(56_000);
+
+      const result = await response;
+      assertSuccess(result);
+      expect(result.value.power).toBeUndefined();
+      expect(result.value.uptimePercent).toBe(75);
+      expect(getDevicePower).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each(["mobile", "multispeq"] as const)(

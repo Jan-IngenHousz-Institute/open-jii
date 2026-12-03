@@ -147,8 +147,71 @@ describe("GetDeviceMonitoringUseCase", () => {
     expect(events).toHaveBeenCalledWith(device.thingName, FROM, TO, 1001);
   });
 
+  it("authorizes power using warehouse claims when the store is behind", async () => {
+    const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
+    const { experiment: stored } = await testApp.createExperiment({ name: "Stored", userId });
+    const { experiment: newer } = await testApp.createExperiment({ name: "Newer", userId });
+    const otherOwner = await testApp.createTestUser({ name: "Other owner" });
+    const { experiment: hidden } = await testApp.createExperiment({
+      name: "Hidden",
+      userId: otherOwner,
+    });
+    const warehouseClaims = vi
+      .spyOn(databricksAdapter, "getDeviceExperimentIds")
+      .mockResolvedValue(success([stored.id, newer.id, hidden.id]));
+    const power = {
+      latest: null,
+      lastValidBattery: { capturedAt: "2026-08-13T02:00:00.000Z", batteryV: 3.8 },
+    };
+    const powerRead = vi
+      .spyOn(databricksAdapter, "getDevicePower")
+      .mockResolvedValue(success(power));
+
+    const admin = testStoreAdmin();
+    try {
+      await admin.insert({
+        table: "measurements",
+        values: [
+          {
+            id: 1,
+            client_id: device.thingName,
+            experiment_id: stored.id,
+            timestamp: "2026-08-13 01:00:00",
+            _commit_version: 1,
+            _commit_timestamp: "2026-08-13 01:01:00",
+          },
+        ],
+        format: "JSONEachRow",
+      });
+
+      const result = await useCase.execute(device.id, FROM, TO, "hour", userId, "store");
+
+      assertSuccess(result);
+      expect(result.value.throughput).toEqual([
+        { bucketStart: "2026-08-13T01:00:00.000Z", experimentId: stored.id, count: 1 },
+      ]);
+      expect(result.value.power).toEqual(power);
+      expect(powerRead).toHaveBeenCalledExactlyOnceWith(
+        device.thingName,
+        [stored.id, newer.id],
+        FROM,
+        TO,
+      );
+
+      warehouseClaims.mockResolvedValue(failure(AppError.internal("warehouse unavailable")));
+      const withoutPower = await useCase.execute(device.id, FROM, TO, "hour", userId, "store");
+
+      assertSuccess(withoutPower);
+      expect(withoutPower.value.throughput).toEqual(result.value.throughput);
+      expect(withoutPower.value.power).toBeUndefined();
+      expect(powerRead).toHaveBeenCalledOnce();
+    } finally {
+      await admin.close();
+    }
+  });
+
   it("fails loudly when the session log fails", async () => {
-    const device = await testApp.createIotDevice({ createdBy: userId });
+    const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
     vi.spyOn(databricksAdapter, "getDeviceLifecycleEvents").mockResolvedValue(
       failure(AppError.internal("warehouse down")),
     );
@@ -206,7 +269,7 @@ describe("GetDeviceMonitoringUseCase", () => {
   });
 
   it("reads every section again from the warehouse when the store fails one", async () => {
-    const device = await testApp.createIotDevice({ createdBy: userId });
+    const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
     const experimentId = faker.string.uuid();
     const storeThroughput = [{ bucketStart: "2026-08-13T01:00:00.000Z", experimentId, count: 11 }];
     const warehouseThroughput = [{ ...storeThroughput[0], count: 12 }];
@@ -220,6 +283,7 @@ describe("GetDeviceMonitoringUseCase", () => {
     vi.spyOn(servingStore, "getDeviceMacroBreakdown").mockResolvedValue(success([]));
     vi.spyOn(servingStore, "getDeviceFirmwareHistory").mockResolvedValue(success([]));
     vi.spyOn(servingStore, "getDeviceRecentMeasurements").mockResolvedValue(success([]));
+    const powerRead = vi.spyOn(databricksAdapter, "getDevicePower");
     const warehouseReads = [
       vi.spyOn(databricksAdapter, "getDeviceExperimentIds"),
       vi.spyOn(databricksAdapter, "getDeviceLifecycleEvents"),
@@ -237,6 +301,8 @@ describe("GetDeviceMonitoringUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.throughput).toEqual(warehouseThroughput);
+    expect(result.value.power).toEqual({ latest: null, lastValidBattery: null });
+    expect(powerRead).toHaveBeenCalledOnce();
     for (const read of warehouseReads) {
       expect(read).toHaveBeenCalledOnce();
     }

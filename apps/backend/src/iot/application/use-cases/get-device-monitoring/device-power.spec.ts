@@ -3,6 +3,7 @@ import { fromPartial } from "@total-typescript/shoehorn";
 import { zDevicePower } from "@repo/api/domains/iot/device-power.schema";
 
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter.ts";
+import { deviceBatteryQuery } from "../../../../common/modules/databricks/services/query-builder/expressions/device-power.ts";
 import type { DatabricksSqlService } from "../../../../common/modules/databricks/services/sql/sql.service.ts";
 import {
   assertFailure,
@@ -11,6 +12,7 @@ import {
   failure,
   AppError,
 } from "../../../../common/utils/fp-utils.ts";
+import { dataFixture } from "../../../../test/data-fixtures.ts";
 import { GetDeviceBatteryUseCase } from "../get-device-battery/get-device-battery.ts";
 
 const at = "2026-01-01T03:00:00.000Z";
@@ -59,6 +61,11 @@ function setup(columns: string[], rows: (string | null)[][]) {
   );
   return { adapter, executeSqlQuery };
 }
+
+it("keeps the Spark battery fixture in sync with the warehouse query", async () => {
+  const sql = deviceBatteryQuery("battery_measurements", "true", "hour");
+  await expect(sql + "\n").toMatchFileSnapshot(dataFixture("device-battery-hour.sql"));
+});
 
 describe("device power warehouse boundary", () => {
   it("keeps the latest invalid VBAT separate from an older valid reading and protection", async () => {
