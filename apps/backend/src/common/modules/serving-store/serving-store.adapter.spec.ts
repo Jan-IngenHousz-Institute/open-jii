@@ -3376,7 +3376,7 @@ describe("ServingStoreAdapter against a store", () => {
       ]);
     });
 
-    it("resolves capture copies and battery ties like Spark", async () => {
+    it("reports battery coverage from the surviving captures", async () => {
       const { rows, latest, counts } = z
         .object({
           rows: z.array(z.tuple([z.number(), z.string(), z.string(), z.number().nullable()])),

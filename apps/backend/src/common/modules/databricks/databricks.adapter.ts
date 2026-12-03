@@ -620,7 +620,8 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
       this.CENTRUM_SCHEMA_NAME,
       deviceBatteryQuery(
         `${this.CATALOG_NAME}.${this.CENTRUM_SCHEMA_NAME}.clean_data`,
-        scope.predicate,
+        `${this.CATALOG_NAME}.${this.CENTRUM_SCHEMA_NAME}.experiment_raw_data`,
+        scope.experimentPredicate,
         bucket,
       ),
       scope.parameters,
@@ -687,7 +688,7 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
       value,
       type: "STRING",
     }));
-    const scope = experiments.length
+    const experimentPredicate = experiments.length
       ? `(experiment_id IS NULL OR experiment_id IN (${experiments.map(({ name }) => `:${name}`).join(", ")}))`
       : "experiment_id IS NULL";
     const parameters: StatementParameter[] = [
@@ -697,7 +698,8 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
       ...experiments,
     ];
     return {
-      predicate: `client_id = :thingName AND timestamp BETWEEN :from AND :to AND ${scope}`,
+      predicate: `client_id = :thingName AND timestamp BETWEEN :from AND :to AND ${experimentPredicate}`,
+      experimentPredicate,
       parameters,
     };
   }

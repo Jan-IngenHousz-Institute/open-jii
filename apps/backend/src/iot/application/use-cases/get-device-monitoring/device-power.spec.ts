@@ -63,7 +63,7 @@ function setup(columns: string[], rows: (string | null)[][]) {
 }
 
 it("keeps the Spark battery fixture in sync with the warehouse query", async () => {
-  const sql = deviceBatteryQuery("battery_measurements", "true", "hour");
+  const sql = deviceBatteryQuery("battery_measurements", "gold_measurements", "true", "hour");
   await expect(sql + "\n").toMatchFileSnapshot(dataFixture("device-battery-hour.sql"));
 });
 
