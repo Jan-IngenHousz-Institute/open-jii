@@ -329,7 +329,7 @@ describe("ExperimentTableChangesService", () => {
     expect(listTablesAfresh).not.toHaveBeenCalled();
   });
 
-  it("ends every stream once the listing passes its deadline, stopping the store's reads", async () => {
+  it("ends every stream once the listing passes its deadline, sending the listing no signal", async () => {
     const { listTablesAfresh, signals, listen } = setup();
     listTablesAfresh.mockReturnValue(new Promise(() => undefined));
     const next = listen().events.next();
@@ -337,11 +337,10 @@ describe("ExperimentTableChangesService", () => {
 
     await vi.advanceTimersByTimeAsync(LISTING_DEADLINE_MS - 1);
     expect(answer.isSettled).toBe(false);
-    expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
     await vi.advanceTimersByTimeAsync(1);
 
     expect(await next).toEqual({ value: undefined, done: true });
-    expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
+    expect(signals).toHaveLength(1);
   });
 
   it("sends nothing while the listing stays as it was", async () => {

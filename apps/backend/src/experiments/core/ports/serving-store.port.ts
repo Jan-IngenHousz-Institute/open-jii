@@ -96,8 +96,8 @@ export interface ServingStorePort {
   ): Promise<Result<StoreChangeMark>>;
 
   /**
-   * Runs `read` with the change mark, tables listing and metadata sheet reads it sends bound to
-   * `signal`: once that aborts, the store stops those still running, and none is sent after.
+   * Runs `read` with the change mark reads it sends bound to `signal`: once that aborts, the store
+   * stops those still running, and none is sent after. No other read of this port is bound.
    */
   readUntil<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T>;
 

@@ -157,7 +157,7 @@ export class ServingStoreAdapter
     const experiment = this.experimentArgument(experimentId);
     const sql = `SELECT sheet_id, match_on, schema, toString(_commit_version) FROM experiment_metadata_sheets(${experiment}) ORDER BY sheet_created_at, sheet_id`;
 
-    const result = await this.boundQuery(sql);
+    const result = await this.client.query(sql);
     if (result.isFailure()) {
       return result;
     }
@@ -191,8 +191,8 @@ export class ServingStoreAdapter
     const schemasSql = `SELECT table_type, identifier, payload, schema FROM experiment_payload_schemas(${experiment})`;
 
     const [tablesResult, schemasResult] = await Promise.all([
-      this.boundQuery(tablesSql),
-      this.boundQuery(schemasSql),
+      this.client.query(tablesSql),
+      this.client.query(schemasSql),
     ]);
     if (tablesResult.isFailure()) {
       return tablesResult;

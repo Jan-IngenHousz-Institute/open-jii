@@ -310,8 +310,10 @@ export class ExperimentTableChangesService implements OnModuleDestroy {
     experimentId: string,
     watch: Watch,
   ): Promise<Result<ExperimentTableMetadata[] | { waitMs: number }>> {
-    const mark = await this.readWithin(MARK_DEADLINE_MS, () =>
-      this.store.getExperimentChangeMark(experimentId, watch.markSince),
+    const mark = await this.readWithin(MARK_DEADLINE_MS, (signal) =>
+      this.store.readUntil(signal, () =>
+        this.store.getExperimentChangeMark(experimentId, watch.markSince),
+      ),
     );
     if (mark.isFailure()) {
       return mark;
@@ -337,18 +339,16 @@ export class ExperimentTableChangesService implements OnModuleDestroy {
     }
 
     watch.listedAt = Date.now();
+    // Page reads share the listing's load, so it is left to run for them, only no longer waited on.
     return this.readWithin(LISTING_DEADLINE_MS, () =>
       this.experimentDataRepository.listTablesAfresh(experimentId, "store"),
     );
   }
 
-  /**
-   * The read's answer, or a failure once it passes its deadline, when the store reads it sent are
-   * stopped. A listing it joined from another reader runs on for that reader.
-   */
+  /** The read's answer, or a failure once it passes its deadline, when its signal aborts. */
   private async readWithin<T>(
     deadlineMs: number,
-    read: () => Promise<Result<T>>,
+    read: (signal: AbortSignal) => Promise<Result<T>>,
   ): Promise<Result<T>> {
     const deadline = new AbortController();
     const timer = setTimeout(() => deadline.abort(), deadlineMs);
@@ -358,10 +358,9 @@ export class ExperimentTableChangesService implements OnModuleDestroy {
       });
     });
     try {
-      return await Promise.race([this.store.readUntil(deadline.signal, read), overdue]);
+      return await Promise.race([read(deadline.signal), overdue]);
     } finally {
       clearTimeout(timer);
-      // Stops the store reads still running, such as a slower sibling of a failed one.
       deadline.abort();
     }
   }
