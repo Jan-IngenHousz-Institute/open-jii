@@ -41,9 +41,18 @@ describe("locale proxy", () => {
     "/en-US/login",
     "/en-US/register",
     "/en-US/oauth/consent",
-  ])("sets the referrer policy on %s", async (path) => {
+  ])("sets the referrer and framing policies on %s", async (path) => {
     const response = await proxy(new NextRequest(`https://openjii.org${path}?sig=fixture`));
     expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(response.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
+    expect(response.headers.get("X-Frame-Options")).toBe("DENY");
+  });
+
+  it.each(["/about", "/en-US/about"])("keeps the existing headers on %s", async (path) => {
+    const response = await proxy(new NextRequest(`https://openjii.org${path}`));
+    expect(response.headers.get("Referrer-Policy")).toBeNull();
+    expect(response.headers.get("Content-Security-Policy")).toBeNull();
+    expect(response.headers.get("X-Frame-Options")).toBeNull();
   });
 
   it("passes a default-locale route's path on without asking PostHog", async () => {

@@ -89,7 +89,11 @@ export async function proxy(request: NextRequest) {
     NextResponse.next({
       request: { headers: requestHeaders },
     });
-  if (isAuthFlowPath(normalizedPathname)) response.headers.set("Referrer-Policy", "no-referrer");
+  if (isAuthFlowPath(normalizedPathname)) {
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    response.headers.set("X-Frame-Options", "DENY");
+  }
   return response;
 }
 
