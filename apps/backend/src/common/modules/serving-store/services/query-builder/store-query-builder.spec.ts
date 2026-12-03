@@ -261,6 +261,23 @@ describe("StoreQueryBuilder", () => {
     ).toContain("uploaded_data_text");
   });
 
+  it("reads a whole decimal macro output's original text for exclusions", () => {
+    const builder = new StoreQueryBuilder()
+      .readForChart(MACRO_RESULTS_TABLE, "e1", "m1")
+      .parseVariant("macro_output", "DECIMAL(4,2)", "output");
+
+    expect(
+      builder.buildFilterCondition({ column: "macro_output", operator: "in", value: [2.8] }),
+    ).not.toContain("macro_output_text");
+    const sql = builder.buildFilterCondition({
+      column: "macro_output",
+      operator: "not_in",
+      value: [2.8],
+    });
+    expect(sql).toContain("macro_output_text");
+    expect(sql).toContain("NOT IN (toDecimal256('2.8', 2))");
+  });
+
   it("casts a FLOAT field to Float32 for exclusions and uses its existing path for other filters", () => {
     const builder = new StoreQueryBuilder()
       .readForChart(MACRO_RESULTS_TABLE, "e1", "m1")

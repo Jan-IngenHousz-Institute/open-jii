@@ -31,6 +31,22 @@ describe("parseNumericExclusionToken", () => {
     });
   });
 
+  it.each([
+    ["0.5", "FLOAT", 0.5, "5", 1],
+    ["0.1", "REAL", 0.1, "1", 1],
+    ["-128", "TINYINT", -128, "-128", 0],
+    ["123.45", "DECIMAL(5,2)", 123.45, "12345", 2],
+    ["7", "DECIMAL", 7, "7", 0],
+    ["0.25", "NUMERIC(3, 2)", 0.25, "25", 2],
+  ])("accepts %s as an exact %s value", (text, type, value, mantissa, scale) => {
+    expect(parseNumericExclusionToken(text, type)).toEqual({
+      kind: "number",
+      value,
+      mantissa,
+      scale,
+    });
+  });
+
   it.each(["bad", "1d", "Infinity", "1e400", "0x10", "0b11"])(
     "rejects %s as nonnumeric",
     (text) => {
@@ -46,6 +62,13 @@ describe("parseNumericExclusionToken", () => {
     ["9007199254740993", "BIGINT"],
     ["-9007199254740992", "BIGINT"],
     ["128", "TINYINT"],
+    ["-129", "TINYINT"],
+    ["0.1000000001", "FLOAT"],
+    ["1e39", "FLOAT"],
+    ["1e-50", "REAL"],
+    ["1234.5", "DECIMAL(5,2)"],
+    ["1.234", "DECIMAL(5,2)"],
+    ["0.5", "DECIMAL"],
     ["0.5", "INT"],
     ["1.0000000000000001", "DOUBLE"],
     ["1e-400", "DOUBLE"],

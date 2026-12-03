@@ -260,6 +260,53 @@ describe("ExperimentDataRepository", () => {
       expect(execute).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      ["reading.dose", "DOUBLE"],
+      ["reading.missing", undefined],
+      ["absent.dose", undefined],
+      ["absent", undefined],
+    ])("compiles a warehouse exclusion on %s with the type %s", async (column, columnType) => {
+      vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
+        success([
+          ...viewColumns(VIEW_COLUMNS),
+          { name: "reading", type: "STRUCT<dose: DOUBLE, label: STRING>" },
+        ]),
+      );
+      vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(
+        success([
+          {
+            identifier: "raw_data",
+            tableType: "static",
+            displayName: null,
+            rowCount: 1,
+            latestRowAt: null,
+            schemaRevision: null,
+            macroSchema: null,
+            questionsSchema: null,
+            customMetadataSchema: null,
+          },
+        ]),
+      );
+      const build = vi
+        .spyOn(databricksPort, "buildExperimentQuery")
+        .mockReturnValue(success("SELECT id"));
+      vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(
+        success({ columns: [], rows: [], totalRows: 0, truncated: false }),
+      );
+      const exclusion = { column, operator: "not_in" as const, value: [2] };
+
+      const result = await repository.getTableData({
+        ...baseParams,
+        columns: ["id"],
+        filters: [exclusion],
+      });
+
+      assertSuccess(result);
+      expect(build).toHaveBeenCalledWith(
+        expect.objectContaining({ filters: [{ ...exclusion, columnType }] }),
+      );
+    });
+
     it("logs one read summary with the warehouse phases split out", async () => {
       const mockMetadata: ExperimentTableMetadata[] = [
         {
