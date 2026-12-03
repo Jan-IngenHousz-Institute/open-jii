@@ -1,5 +1,6 @@
 import { PostHog } from "posthog-node";
 import type { MockInstance } from "vitest";
+import { z } from "zod";
 
 import { FEATURE_FLAGS, FEATURE_FLAG_DEFAULTS } from "@repo/analytics";
 
@@ -156,6 +157,36 @@ describe("FlagsService", () => {
   });
 
   describe("isFeatureFlagEnabled", () => {
+    it("keeps external agent access off without a configured PostHog client", async () => {
+      mockGetPostHogServerClient.mockReturnValue(null);
+
+      await expect(service.isFeatureFlagEnabled(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS)).resolves.toBe(
+        false,
+      );
+    });
+
+    it("keeps external agent access off when PostHog does not know the flag", async () => {
+      mockGetPostHogServerClient.mockReturnValue({
+        isFeatureEnabled: vi.fn().mockResolvedValue(undefined),
+        on: vi.fn(() => () => undefined),
+      });
+
+      await expect(service.isFeatureFlagEnabled(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS)).resolves.toBe(
+        false,
+      );
+    });
+
+    it("keeps external agent access off when PostHog is unreachable", async () => {
+      mockGetPostHogServerClient.mockReturnValue({
+        isFeatureEnabled: vi.fn().mockRejectedValue(new Error("network unreachable")),
+        on: vi.fn(() => () => undefined),
+      });
+
+      await expect(service.isFeatureFlagEnabled(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS)).resolves.toBe(
+        false,
+      );
+    });
+
     it("should return PostHog result when client is available", async () => {
       const mockClient = {
         isFeatureEnabled: vi.fn().mockResolvedValue(true),
@@ -480,10 +511,10 @@ describe("FlagsService", () => {
       const clients: PostHog[] = [];
 
       /** posthog-node as the backend runs it, with every request it makes answered by `answer`. */
-      function postHog(answer: (path: string) => Promise<Response>): PostHog {
+      function postHog(answer: (path: string, body: unknown) => Promise<Response>): PostHog {
         const client = new PostHog("phc_test", {
           host: "https://posthog.test",
-          fetch: (url) => answer(new URL(url).pathname),
+          fetch: (url, options) => answer(new URL(url).pathname, options.body),
           flushAt: 1,
           fetchRetryCount: 0,
           featureFlagsRequestMaxRetries: 0,
@@ -500,6 +531,41 @@ describe("FlagsService", () => {
 
       afterEach(async () => {
         await Promise.all(clients.splice(0).map((client) => client.shutdown(100)));
+      });
+
+      it("opens MCP in dev and keeps it off in prod when the flag targets only dev", async () => {
+        const key = FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS;
+        const flagRequest = z.object({
+          distinct_id: z.string(),
+          person_properties: z.object({ environment: z.string() }),
+        });
+        const evaluations: z.infer<typeof flagRequest>[] = [];
+        mockGetPostHogServerClient = spyOnProtected(
+          testApp.module.get(FlagsService),
+          "getPostHogClient",
+        );
+        postHog((path, body) => {
+          expect(path).toBe("/flags/");
+          const input = flagRequest.parse(JSON.parse(z.string().parse(body)));
+          evaluations.push(input);
+          const enabled = input.person_properties.environment === "dev";
+          return Promise.resolve(
+            Response.json({ flags: { [key]: { key, enabled, variant: null } } }),
+          );
+        });
+
+        const environment = vi.spyOn(configService, "environment", "get").mockReturnValue("prod");
+        await testApp.post("/mcp").withoutAuth().expect(403);
+        await testApp.get("/.well-known/oauth-protected-resource/mcp").withoutAuth().expect(404);
+
+        environment.mockReturnValue("dev");
+        await testApp.post("/mcp").withoutAuth().expect(401);
+        await testApp.get("/.well-known/oauth-protected-resource/mcp").withoutAuth().expect(200);
+
+        expect(evaluations).toEqual([
+          { distinct_id: "openjii-backend", person_properties: { environment: "prod" } },
+          { distinct_id: "openjii-backend", person_properties: { environment: "dev" } },
+        ]);
       });
 
       it("pauses every uncached flag once a flag request fails", async () => {

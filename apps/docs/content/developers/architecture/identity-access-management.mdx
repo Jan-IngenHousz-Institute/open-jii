@@ -84,6 +84,21 @@ session cookie is cached for a day, so an embedded membership map would go
 stale on every role change and inflate every request;
 `GET /users/me/organizations` is the read instead.
 
+### OAuth access for external agents
+
+The API host serves MCP at `/mcp`. An agent uses the protected-resource metadata
+at `/.well-known/oauth-protected-resource/mcp` to discover the Better Auth
+authorization server. The researcher signs in and approves access through openJII.
+
+The endpoint requires a Bearer access token with `openjii:read` and the MCP
+resource as its audience. The backend verifies the token against Better Auth's
+signing keys. The token lasts fifteen minutes. The `who_am_i` tool uses the
+same account and organization reads as the REST API.
+
+The `external-agent-access` feature flag controls the route and its resource
+metadata. It starts disabled, with its first rollout condition set to the dev
+environment. With the flag off, the route returns 403 and resource discovery returns 404.
+
 ### Personal API keys
 
 A personal API key is a non-browser credential for REST clients:

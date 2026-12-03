@@ -84,6 +84,7 @@
     "@better-auth/oauth-provider": "1.7.30",
     "@better-auth/passkey": "1.7.30",
     "@repo/database": "workspace:*",
+    "@repo/mcp": "workspace:*",
     "@repo/transactional": "workspace:*",
     "@simplewebauthn/browser": "13.3.0",
     "better-auth": "1.7.30",

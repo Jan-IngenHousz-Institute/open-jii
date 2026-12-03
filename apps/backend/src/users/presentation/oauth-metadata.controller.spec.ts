@@ -38,8 +38,12 @@ describe("OAuth metadata", () => {
         .withoutAuth()
         .expect(200)
         .expect("Cache-Control", /^public, max-age=/);
-      const metadata = z.object({ issuer: z.string() }).passthrough().parse(expected.body);
+      const metadata = z
+        .object({ issuer: z.string(), scopes_supported: z.array(z.string()) })
+        .passthrough()
+        .parse(expected.body);
       expect(metadata.issuer).toBe(mcpIssuer);
+      expect(metadata.scopes_supported).toContain("offline_access");
       expect(metadata).not.toHaveProperty("registration_endpoint");
       expect(metadata.id_token_signing_alg_values_supported).toEqual(["RS256"]);
 

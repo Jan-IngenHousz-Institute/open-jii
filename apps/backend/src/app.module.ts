@@ -6,7 +6,7 @@ import { ScheduleModule } from "@nestjs/schedule";
 import { ThrottlerModule } from "@nestjs/throttler";
 import { ORPCError, ORPCModule } from "@orpc/nest";
 import { experimental_RethrowHandlerPlugin as RethrowHandlerPlugin } from "@orpc/server/plugins";
-import { AuthGuard, AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
+import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
 import { randomUUID } from "crypto";
 import { LoggerModule } from "nestjs-pino";
 
@@ -27,6 +27,7 @@ import mailchimpConfig from "./common/config/mailchimp.config";
 import notificationConfig from "./common/config/notification.config";
 import servingStoreConfig from "./common/config/serving-store.config";
 import { DatabaseModule } from "./common/database/database.module";
+import { SessionGuard } from "./common/guards/session.guard";
 import { CompressionMiddleware } from "./common/middleware/compression.middleware";
 import { AnalyticsModule } from "./common/modules/analytics/analytics.module";
 import { ErrorContextInterceptor } from "./common/modules/analytics/services/errors/error-context.interceptor";
@@ -36,6 +37,7 @@ import { ExperimentModule } from "./experiments/experiment.module";
 import { HealthModule } from "./health/health.module";
 import { IotModule } from "./iot/iot.module";
 import { MacroModule } from "./macros/macro.module";
+import { OpenJiiMcpModule } from "./mcp/mcp.module";
 import { MetricsModule } from "./metrics/metrics.module";
 import { NewsletterModule } from "./newsletter/newsletter.module";
 import { NotificationModule } from "./notifications/notification.module";
@@ -99,6 +101,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     ExperimentModule,
     IotModule,
     MacroModule,
+    OpenJiiMcpModule,
     MetricsModule,
     NewsletterModule,
     NotificationModule,
@@ -114,7 +117,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
   providers: [
     {
       provide: APP_GUARD,
-      useClass: AuthGuard,
+      useClass: SessionGuard,
     },
     {
       provide: APP_INTERCEPTOR,

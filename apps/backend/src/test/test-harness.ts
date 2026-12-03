@@ -426,6 +426,13 @@ export class TestHarness {
     return this._module;
   }
 
+  public get application() {
+    if (!this.app) {
+      throw new Error("Call setup() before accessing the application.");
+    }
+    return this.app;
+  }
+
   public async createTestUser({
     email = faker.internet.email(),
     name = faker.person.fullName(),

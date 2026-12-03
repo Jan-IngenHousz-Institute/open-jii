@@ -20,6 +20,10 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
   }
 
   override catch(exception: unknown, host: ArgumentsHost): void {
+    if (host.getType<string>() === "mcp") {
+      throw exception;
+    }
+
     if (host.getType() === "http" && this.reporter.isServerError(exception)) {
       const request = host.switchToHttp().getRequest<Request>();
       // A filter runs after the request's context has closed, so the user is passed on.

@@ -2,6 +2,7 @@
 import type { ExecutionContext } from "@nestjs/common";
 import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { Reflector } from "@nestjs/core";
+import { ExecutionContextHost } from "@nestjs/core/helpers/execution-context-host";
 
 import type { AuthorizationService } from "./authorization.service";
 import type { CanAccessMetadata } from "./can-access.guard";
@@ -45,6 +46,7 @@ describe("CanAccessGuard", () => {
     };
 
     return {
+      getType: () => "http",
       getHandler: () => handler,
       getClass: () => class TestController {},
       switchToHttp: () => ({
@@ -126,6 +128,53 @@ describe("CanAccessGuard", () => {
       resourceType: "experiment",
       resourceId,
       action: "update",
+    });
+  });
+
+  describe("MCP tools", () => {
+    function toolContext(input: object, userId?: string): ExecutionContextHost {
+      const context = new ExecutionContextHost([
+        input,
+        { authInfo: userId ? { extra: { userId } } : undefined },
+      ]);
+      context.setType("mcp");
+      return context;
+    }
+
+    it("uses the verified token caller and the named tool argument", async () => {
+      const userId = crypto.randomUUID();
+      const experimentId = crypto.randomUUID();
+      setMetadata({ resource: "experiment", action: "read", param: "experimentId" });
+      vi.mocked(authorizationService.can).mockResolvedValue({
+        allow: true,
+        reason: "org-role",
+        organizationId: null,
+      });
+
+      await expect(
+        guard.canActivate(toolContext({ experimentId, userId: crypto.randomUUID() }, userId)),
+      ).resolves.toBe(true);
+      expect(authorizationService.can).toHaveBeenCalledWith(userId, {
+        resourceType: "experiment",
+        resourceId: experimentId,
+        action: "read",
+      });
+    });
+
+    it("fails closed without a verified caller", async () => {
+      setMetadata({ resource: "experiment", action: "read" });
+      await expect(
+        guard.canActivate(toolContext({ id: crypto.randomUUID(), userId: crypto.randomUUID() })),
+      ).rejects.toThrow(ForbiddenException);
+      expect(authorizationService.can).not.toHaveBeenCalled();
+    });
+
+    it("rejects a missing tool argument before consulting authorization", async () => {
+      setMetadata({ resource: "experiment", action: "read" });
+      await expect(guard.canActivate(toolContext({}, crypto.randomUUID()))).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(authorizationService.can).not.toHaveBeenCalled();
     });
   });
 
