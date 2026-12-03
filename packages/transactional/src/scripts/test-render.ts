@@ -188,19 +188,19 @@ async function main(): Promise<void> {
   const disconnected = await renderAppConnectionNotification({ ...app, type: "app_disconnected" });
   write("app-disconnected", { ...disconnected, preview: disconnected.subject });
 
-  for (const [fixture, appName, shortened] of [
-    ["unbroken", "W".repeat(160), `${"W".repeat(31)}…`],
-    ["multi-word", "Research Notebook ".repeat(9), "Research Notebook Research Note…"],
+  for (const [fixture, appName] of [
+    ["unbroken", "W".repeat(160)],
+    ["multi-word", "Research Notebook ".repeat(9).trim()],
+    ["field", "Research Notebook for crop trials Field"],
+    ["lab", "Research Notebook for crop trials Lab"],
   ] as const) {
     const message = await renderAppConnectionNotification({
       ...app,
       appName,
       type: "app_disconnected",
     });
-    assert.ok(message.html.includes(shortened));
-    assert.ok(message.text.includes(shortened));
-    assert.ok(!message.html.includes(appName.trim()));
-    assert.ok(!message.text.includes(appName.trim()));
+    assert.ok(message.html.includes(appName));
+    assert.ok(message.text.replace(/\s+/g, " ").includes(appName));
     write(`app-disconnected-${fixture}-name`, { ...message, preview: message.subject });
   }
 

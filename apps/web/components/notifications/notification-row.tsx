@@ -163,11 +163,6 @@ interface NotificationRowProps {
   layout?: "feed" | "rail";
 }
 
-function truncateAppName(name: string): string {
-  const characters = Array.from(name);
-  return characters.length > 32 ? `${characters.slice(0, 31).join("").trimEnd()}…` : name;
-}
-
 export function NotificationRow({ notification, onOpen, layout = "feed" }: NotificationRowProps) {
   const { t } = useTranslation("notifications");
   const locale = useLocale();
@@ -185,7 +180,7 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
     replace: {
       ...notification.params,
       ...(isAppNotice && {
-        appName: truncateAppName(notification.params.appName || t("unnamedApp")),
+        appName: notification.params.appName || t("unnamedApp"),
       }),
       actor: personName({ displayName: notification.actor?.name }, t, { placement: "text" }),
     },

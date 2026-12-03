@@ -13,10 +13,19 @@ import { NotifyAppConnectionUseCase } from "../../application/use-cases/notify-a
 const approval = z.object({ accept: z.literal(true), oauth_query: z.string() });
 const removal = z.object({ id: z.string() });
 const appPermissions = [MCP_SCOPES.read, MCP_SCOPES.write];
+const appNameSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const maxAppNameGraphemes = 200;
 
 function displayAppName(name: string | null): string | undefined {
   const trimmed = name?.trim();
   if (!trimmed) return;
+
+  let graphemes = 0;
+  for (const { index } of appNameSegmenter.segment(trimmed)) {
+    if (graphemes === maxAppNameGraphemes) return `${trimmed.slice(0, index)}…`;
+    graphemes += 1;
+  }
+
   return trimmed;
 }
 

@@ -1339,7 +1339,7 @@ describe("app connection notices", () => {
     expect(email).toHaveBeenCalledTimes(1);
   });
 
-  it("notifies once when two approvals grant the same permission to make changes", async () => {
+  it("notifies once when two requests observe the same stored approval", async () => {
     const owner = await signInResearcher();
     const approvedScopes = [...scopes, MCP_SCOPES.write];
     const app = await seedClient({ name: appName, scopes: approvedScopes });
@@ -1401,7 +1401,28 @@ describe("app connection notices", () => {
     });
   });
 
-  it("notifies on a stored approval when the app is unavailable at the end of authorization", async () => {
+  it.each([
+    ["letter with a combining mark", "e\u0301"],
+    ["joined emoji", "👩‍🔬"],
+  ])("keeps a %s whole at the end of a shortened app name", async (_label, finalGrapheme) => {
+    const owner = await signInResearcher();
+    const first200 = `${"a".repeat(199)}${finalGrapheme}`;
+    const app = await seedClient({ name: `${first200}x` });
+    const email = watchEmail();
+
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const [{ id }] = await listConsents(owner.cookie);
+    expect((await remove(id, owner.cookie)).status).toBe(200);
+
+    const expected = `${first200}…`;
+    const notices = await appNotices();
+    expect(notices.map(({ type }) => type).sort()).toEqual(["app_connected", "app_disconnected"]);
+    expect(notices.map(({ params }) => params.appName)).toEqual([expected, expected]);
+    await drain();
+    expect(email.mock.calls.map(([details]) => details.appName)).toEqual([expected, expected]);
+  });
+
+  it("notifies on a stored approval even when the app receives no code", async () => {
     const owner = await signInResearcher();
     const app = await seedClient({ name: appName });
     const email = watchEmail();
