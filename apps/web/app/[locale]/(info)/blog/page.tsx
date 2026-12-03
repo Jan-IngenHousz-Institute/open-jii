@@ -11,7 +11,6 @@ import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
 import { safeMetadata } from "~/lib/safe-metadata";
 
-import { PageBlogPostOrder } from "@repo/cms/lib/__generated/sdk";
 import { defaultLocale } from "@repo/i18n/config";
 import initTranslations from "@repo/i18n/server";
 
@@ -26,7 +25,7 @@ async function fetchBlog(locale: string, preview: boolean) {
   return (preview ? previewClient : client).pageBlog({
     locale,
     limit: 7,
-    order: PageBlogPostOrder.PublishedDateDesc,
+    order: "publishedDate_DESC",
     preview,
   });
 }

@@ -1,6 +1,6 @@
 import { z } from "zod/mini";
 
-import { minuteOf } from "./status-history.js";
+import { minuteOf } from "./status-history.ts";
 
 const apiHealthSchema = z.object({ status: z.literal("ok") });
 

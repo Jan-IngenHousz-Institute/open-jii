@@ -123,7 +123,7 @@ function readRoute53Domains(source: string, module: string, env: ReadonlyMap<str
 }
 
 function readDeployedAuthEnv(environment: DeployedEnvironment) {
-  const source = resolve(__dirname, `../../../infrastructure/env/${environment}`);
+  const source = resolve(import.meta.dirname, `../../../infrastructure/env/${environment}`);
   const main = readTerraform(join(source, "main.tf"));
   const variables = readTerraform(join(source, "variables.tf"));
   const references = new Map(
@@ -215,7 +215,7 @@ async function configuredServer(environment: Environment = "prod") {
   ]) {
     vi.stubEnv(key, undefined);
   }
-  return (await import("./server.js")).auth;
+  return (await import("./server.ts")).auth;
 }
 
 type Server = Awaited<ReturnType<typeof configuredServer>>;

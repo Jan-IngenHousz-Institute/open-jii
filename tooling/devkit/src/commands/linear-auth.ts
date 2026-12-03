@@ -1,8 +1,8 @@
 import { text } from "node:stream/consumers";
 
-import { devkitEnvPath, linearKey, repositoryRoot } from "../lib/config.js";
-import { upsertEnvFile } from "../lib/env-file.js";
-import { createLinearClient } from "../lib/linear.js";
+import { devkitEnvPath, linearKey, repositoryRoot } from "../lib/config.ts";
+import { upsertEnvFile } from "../lib/env-file.ts";
+import { createLinearClient } from "../lib/linear.ts";
 
 export interface Identity {
   name: string;

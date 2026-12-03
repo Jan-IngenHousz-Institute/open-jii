@@ -9,7 +9,7 @@ import {
   protocolRequiresInteraction,
   SCAN_TIMEOUT_DEFAULTS,
   MEASUREMENT_TIMEOUT_FLOOR_MS,
-} from "./multispeq-protocol-estimator";
+} from "./multispeq-protocol-estimator.ts";
 
 /**
  * Real "light response curve" protocol (protocol_id 1547, OJD-1565). Expected

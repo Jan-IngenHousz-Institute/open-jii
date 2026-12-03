@@ -1,13 +1,13 @@
 import type { Page, Route } from "@playwright/test";
 
-import { expect, test } from "../fixtures.js";
-import { dismissCookieBanner, locale } from "../helpers.js";
-import type { WorkbookSearchFixtures } from "../workbook-fixtures.js";
+import { expect, test } from "../fixtures.ts";
+import { dismissCookieBanner, locale } from "../helpers.ts";
+import type { WorkbookSearchFixtures } from "../workbook-fixtures.ts";
 import {
   cleanupWorkbookSearchFixtures,
   seedWorkbookSearchFixtures,
   workbookSearchNames,
-} from "../workbook-fixtures.js";
+} from "../workbook-fixtures.ts";
 
 const workbookListUrl = /\/api\/v1\/workbooks(?:\?|$)/;
 let fixtures: WorkbookSearchFixtures;

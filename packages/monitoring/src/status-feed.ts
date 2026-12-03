@@ -1,15 +1,15 @@
 import { z } from "zod/mini";
 
-import { cachedStatusContentSchema } from "./status-content.js";
-import type { CachedStatusContent } from "./status-content.js";
+import { cachedStatusContentSchema } from "./status-content.ts";
+import type { CachedStatusContent } from "./status-content.ts";
 import {
   announcedSchema,
   batchEvents,
   failedEntriesText,
   statusEventSchema,
-} from "./status-events.js";
-import type { Announced, EventMessage, FailedEntry, StatusEvent } from "./status-events.js";
-import { minuteOf } from "./status-history.js";
+} from "./status-events.ts";
+import type { Announced, EventMessage, FailedEntry, StatusEvent } from "./status-events.ts";
+import { minuteOf } from "./status-history.ts";
 
 export const STATUS_FEED_STATE_VERSION = 1;
 

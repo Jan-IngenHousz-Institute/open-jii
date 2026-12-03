@@ -16,5 +16,5 @@ The role may publish to exactly one topic. The function has one reserved concurr
 ## Build
 
 ```bash
-cd infrastructure/modules/monitoring/ingest-healthcheck/lambda && npm run build
+cd infrastructure/modules/monitoring/ingest-healthcheck/lambda && pnpm run bundle
 ```

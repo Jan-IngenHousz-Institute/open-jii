@@ -42,14 +42,17 @@ export const config: CodegenConfig = {
     },
     "src/lib/__generated/sdk.ts": {
       documents: ["src/lib/graphql/**/*.graphql"],
-      plugins: ["typescript", "typescript-operations", "typescript-graphql-request"],
+      plugins: ["typescript-operations", "typescript-graphql-request"],
       config: {
         rawRequest: false,
         inlineFragmentTypes: "combine",
-        skipTypename: false,
         exportFragmentSpreadSubTypes: true,
-        dedupeFragments: true,
-        preResolveTypes: true,
+        useTypeImports: true,
+        // Every JSON field the documents select is a rich text `json`.
+        scalars: {
+          DateTime: "string",
+          JSON: "@contentful/rich-text-types#Document",
+        },
       },
     },
   },

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
-import { zErrorResponse } from "../../shared/errors";
-import { zExperimentData, zExperimentDataColumn } from "./data/experiment-data.schema";
+import { zErrorResponse } from "../../shared/errors.ts";
+import { zExperimentData, zExperimentDataColumn } from "./data/experiment-data.schema.ts";
 import {
   // Enums / small schemas
   zExperimentStatus,
@@ -28,7 +28,7 @@ import {
   // Path params / responses
   zExperimentIdPathParam,
   zCreateExperimentResponse,
-} from "./experiment.schema";
+} from "./experiment.schema.ts";
 
 const uuidA = "11111111-1111-1111-1111-111111111111";
 const uuidB = "22222222-2222-2222-2222-222222222222";

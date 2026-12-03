@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { zListFilter, zListSort, zPaginated, zPaginationQuery } from "../../shared/listing";
-import { zResourceCapabilities } from "../authorization/capabilities.schema";
-import { zCommandFormat, zExperiment } from "../experiment/experiment.schema";
-import { zProtocolFamily, zSensorFamily } from "../protocol/protocol.schema";
+import { zListFilter, zListSort, zPaginated, zPaginationQuery } from "../../shared/listing.ts";
+import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
+import { zCommandFormat, zExperiment } from "../experiment/experiment.schema.ts";
+import { zProtocolFamily, zSensorFamily } from "../protocol/protocol.schema.ts";
 
 // --- Iot Credentials ---
 export const zIotCredentials = z.object({

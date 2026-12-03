@@ -15,10 +15,13 @@ import type { PlotParams } from "react-plotly.js";
 
 import { cn } from "../../lib/utils";
 import { useDrawTurn } from "./draw-queue";
+import { ChartFigureRegistration } from "./figure-export-context";
+import { renderChartFigure } from "./figure-renderer";
 import { PlotlyErrorBoundary } from "./plotly-error-boundary";
 import { loadPlotlyRuntime, loadedPlotlyRuntime, pendingTraceTypes } from "./plotly-loader";
 import { PlotlyTraceGate } from "./plotly-trace-gate";
-import { withBrandedPngExport, type PreparePngLayout } from "./png-export";
+import { withBrandedPngExport, type PrepareImageLayout, type PreparePngLayout } from "./png-export";
+import { setSlopedReferenceLinesVisible } from "./sloped-reference-lines";
 
 // Type definitions for better type safety
 interface SafeDimensions {
@@ -103,6 +106,8 @@ const useIsClient = () =>
 
 export interface PlotlyChartProps extends Omit<PlotParams, "className"> {
   preparePngLayout?: PreparePngLayout;
+  prepareImageLayout?: PrepareImageLayout;
+  onLayoutResolved?: (graph: PlotlyHTMLElement) => void;
   className?: string;
   loading?: boolean;
   error?: string;
@@ -347,6 +352,8 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       onRelayout,
       onRestyle,
       preparePngLayout,
+      prepareImageLayout,
+      onLayoutResolved,
       ...plotProps
     },
     ref,
@@ -367,7 +374,7 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
     // old pixel width. `Plots.resize` re-measures the container and relayouts
     // in place; a full `Plotly.react` is only for a changed figure.
     const containerRef = useRef<HTMLDivElement | null>(null);
-    const graphDivRef = useRef<HTMLElement | null>(null);
+    const graphDivRef = useRef<Readonly<HTMLElement> | null>(null);
     // Without an IntersectionObserver every chart counts as on screen.
     const isOnScreenRef = useRef(true);
     const resizeIsPendingRef = useRef(false);
@@ -438,13 +445,30 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
     // purge drops it (React's strict and offscreen remounts reuse the instance).
     const onRelayoutRef = useRef(onRelayout);
     const onRestyleRef = useRef(onRestyle);
+    const onLayoutResolvedRef = useRef(onLayoutResolved);
     useEffect(() => {
       onRelayoutRef.current = onRelayout;
       onRestyleRef.current = onRestyle;
-    }, [onRelayout, onRestyle]);
+      onLayoutResolvedRef.current = onLayoutResolved;
+    }, [onRelayout, onRestyle, onLayoutResolved]);
+
+    // Adding the first overlay can leave Plotly's existing figure untouched.
+    useEffect(() => {
+      const graph = graphDivRef.current;
+      if (graph && isPlotlyElement(graph)) onLayoutResolved?.(graph);
+    }, [onLayoutResolved]);
 
     const { onInitialized, onPurge, onWebGlContextLost } = plotProps;
     const Plot = loadedPlotlyRuntime()?.Plot ?? LazyPlot;
+    const registerFigure = React.useContext(ChartFigureRegistration);
+    const preparePngLayoutRef = useRef(preparePngLayout);
+    const prepareImageLayoutRef = useRef(prepareImageLayout);
+    useEffect(() => {
+      preparePngLayoutRef.current = preparePngLayout;
+      prepareImageLayoutRef.current = prepareImageLayout;
+    }, [preparePngLayout, prepareImageLayout]);
+
+    const unregisterFigureRef = useRef<(() => void) | undefined>(undefined);
 
     // Charts revealed together draw one per task, so the page keeps responding between them.
     const isDrawable = isClient && !loading && !error && !localError;
@@ -454,17 +478,37 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       (figure, graphDiv) => {
         graphDivRef.current = graphDiv;
         if (isPlotlyElement(graphDiv)) {
-          graphDiv.on("plotly_relayout", (event) => onRelayoutRef.current?.(event));
+          graphDiv.on("plotly_relayouting", (event) => {
+            // Box zoom emits an empty update below its drag threshold.
+            const hasRangeUpdate = Object.keys(event).some((key) =>
+              /^[xy]axis\d*\.range(?:\[\d+\])?$/.test(key),
+            );
+            setSlopedReferenceLinesVisible(graphDiv, !hasRangeUpdate);
+          });
+          graphDiv.on("plotly_relayout", (event) => {
+            // A click or pointer cancellation can leave Plotly's preview transform in place.
+            setSlopedReferenceLinesVisible(graphDiv, true);
+            onRelayoutRef.current?.(event);
+          });
           graphDiv.on("plotly_restyle", (event) => onRestyleRef.current?.(event));
+          graphDiv.on("plotly_afterplot", () => onLayoutResolvedRef.current?.(graphDiv));
+          onLayoutResolvedRef.current?.(graphDiv);
+          unregisterFigureRef.current?.();
+          unregisterFigureRef.current = registerFigure?.({
+            render: (options) =>
+              renderChartFigure(graphDiv, options, prepareImageLayoutRef.current),
+          });
         }
         onDrawn();
         onInitialized?.(figure, graphDiv);
       },
-      [onInitialized, onDrawn],
+      [onInitialized, onDrawn, registerFigure],
     );
     const handlePurge = React.useCallback<NonNullable<PlotParams["onPurge"]>>(
       (figure, graphDiv) => {
         graphDivRef.current = null;
+        unregisterFigureRef.current?.();
+        unregisterFigureRef.current = undefined;
         onPurge?.(figure, graphDiv);
       },
       [onPurge],
@@ -630,15 +674,15 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       return validatedLayout;
     }, [layout]);
 
-    const preparePngLayoutRef = useRef(preparePngLayout);
-    useEffect(() => {
-      preparePngLayoutRef.current = preparePngLayout;
-    }, [preparePngLayout]);
-
     // Plotly compares modebar handlers as part of the figure configuration.
+    const preparesImageLayout = prepareImageLayout !== undefined;
     const safeConfig = React.useMemo(() => {
-      return withBrandedPngExport(createSafeConfig(config), () => preparePngLayoutRef.current);
-    }, [config]);
+      return withBrandedPngExport(
+        createSafeConfig(config),
+        () => preparePngLayoutRef.current,
+        preparesImageLayout ? () => prepareImageLayoutRef.current : undefined,
+      );
+    }, [config, preparesImageLayout]);
 
     // Handle errors
     const displayError = error || localError;

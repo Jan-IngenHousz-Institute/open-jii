@@ -170,11 +170,11 @@ jobs:
         run: pnpm format:check
 
   # These lambda zips are committed so terraform can plan from a fresh checkout,
-  # which puts them outside the pnpm workspace and outside every other job: their
-  # build runs only on whoever last touched them. This job is that build. It also
-  # catches the silent half of the problem, a committed bundle still carrying the
-  # previous catalog or the previous @repo/monitoring, where the lambda keeps
-  # running and simply applies the old rules.
+  # so their build runs only on whoever last touched them. This job is that build.
+  # It also catches the silent half of the problem, a committed bundle still
+  # carrying the previous catalog, the previous @repo/monitoring or dependencies
+  # from before a catalog bump, where the lambda keeps running and simply applies
+  # the old rules.
   lambda_bundle_check:
     name: Monitoring Lambda Bundle Build
     runs-on: ubuntu-latest
@@ -197,9 +197,8 @@ jobs:
         shell: bash
         run: pnpm turbo run build --filter=@repo/monitoring
 
-      # Each bundle's own build script: npm ci against its lockfile, copy the
-      # catalog and the compiled package in, zip. A package.json edited without
-      # its lockfile fails here, which nothing else in CI would notice.
+      # Each bundle's own script: copy the catalog and the compiled package in, deploy
+      # its production dependencies from the workspace lockfile, zip.
       - name: Rebuild every bundle from source
         shell: bash
         run: |
@@ -207,60 +206,78 @@ jobs:
 
           for dir in $BUNDLE_DIRS; do
             cp "$dir/function.zip" "$RUNNER_TEMP/$(basename "$(dirname "$dir")").committed.zip"
-            ( cd "$dir" && npm run build )
+            ( cd "$dir" && pnpm run bundle )
           done
 
-      # A bundle whose handler cannot be required is a MODULE_NOT_FOUND on first
-      # invoke, which for these functions means silence rather than a visible error.
-      - name: Load each rebuilt handler
+      # A bundle whose handler cannot be loaded is a module error on first invoke, which
+      # for these functions means silence rather than a visible error. import() loads
+      # CommonJS and ES module handlers alike, as the Lambda runtime does. The committed
+      # zip is what tofu deploys, so it is loaded too, not only the rebuild.
+      - name: Load each committed and rebuilt handler
         shell: bash
         run: |
           set -euo pipefail
-
-          for dir in $BUNDLE_DIRS; do
-            loaded=$(mktemp -d)
-            unzip -q "$dir/function.zip" -d "$loaded"
-            ( cd "$loaded" && node -e 'if (typeof require("./index.js").handler !== "function") { throw new Error("no handler export"); }' )
-            echo "$dir loads"
-          done
-
-      # Content, not zip bytes: zip output varies by tool and timestamp, so a byte
-      # comparison would fail on every rebuild and teach everyone to ignore it.
-      - name: Compare each committed bundle against the rebuild
-        shell: bash
-        run: |
-          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
           status=0
 
           for dir in $BUNDLE_DIRS; do
             name=$(basename "$(dirname "$dir")")
-            committed=$(mktemp -d)
-            rebuilt=$(mktemp -d)
-            unzip -q "$RUNNER_TEMP/$name.committed.zip" -d "$committed"
-            unzip -q "$dir/function.zip" -d "$rebuilt"
-
-            # File set first: a dependency added or a lib file dropped shows up here
-            # without diffing every byte of the AWS SDK.
-            if ! diff -q <(cd "$committed" && find . -type f | sort) \
-                         <(cd "$rebuilt" && find . -type f | sort) > /dev/null; then
-              echo "::error file=$dir/function.zip::committed bundle contains different files than a fresh build"
-              status=1
-            fi
-
-            # Globbed from inside $rebuilt, because a bare lib/*.js expands against the
-            # working directory, stays literal when it matches nothing, and silently
-            # skips every compiled file it was meant to compare.
-            for source in index.js catalog.yaml cost-services.json $(cd "$rebuilt" && ls lib/*.js 2>/dev/null); do
-              [ -e "$rebuilt/$source" ] || continue
-              if ! diff -q "$committed/$source" "$rebuilt/$source" > /dev/null 2>&1; then
-                echo "::error file=$dir/function.zip::committed $source differs from a fresh build"
+            for variant in committed rebuilt; do
+              zip="$dir/function.zip"
+              [ "$variant" = committed ] && zip="$RUNNER_TEMP/$name.committed.zip"
+              loaded="$work/loaded"
+              rm -rf "$loaded"
+              unzip -q "$zip" -d "$loaded"
+              if ! ( cd "$loaded" && node --input-type=module -e 'const { handler } = await import("./index.js"); if (typeof handler !== "function") { throw new Error("no handler export"); }' ); then
+                echo "::error file=$dir/function.zip::the $variant $name handler does not load"
                 status=1
               fi
             done
           done
 
           if [ "$status" -ne 0 ]; then
-            echo "Rebuild with: pnpm turbo run build --filter=@repo/monitoring, then npm run build in each lambda dir"
+            echo "Rebuild with: pnpm turbo run build --filter=@repo/monitoring, then pnpm run bundle in each lambda dir"
+            exit 1
+          fi
+          echo "Every committed and rebuilt handler loads"
+
+      # Content, not zip bytes: zip output varies with the zip build and its deflate, so
+      # every extracted file is compared instead, the AWS SDK included, and so is each
+      # entry's mode, since Lambda needs files readable by others.
+      - name: Compare each committed bundle against the rebuild
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          status=0
+
+          modes() {
+            zipinfo "$1" | awk '/^[-dl]/ { print $1, $NF }' | LC_ALL=C sort
+          }
+
+          for dir in $BUNDLE_DIRS; do
+            name=$(basename "$(dirname "$dir")")
+            committed="$work/committed"
+            rebuilt="$work/rebuilt"
+            rm -rf "$committed" "$rebuilt"
+            unzip -q "$RUNNER_TEMP/$name.committed.zip" -d "$committed"
+            unzip -q "$dir/function.zip" -d "$rebuilt"
+            if ! differences=$(diff -rq "$committed" "$rebuilt"); then
+              echo "::error file=$dir/function.zip::committed bundle differs from a fresh build"
+              sed -n '1,20p' <<< "${differences//$work\//}"
+              status=1
+            fi
+            if ! mode_differences=$(diff <(modes "$RUNNER_TEMP/$name.committed.zip") <(modes "$dir/function.zip")); then
+              echo "::error file=$dir/function.zip::committed bundle has different file modes than a fresh build"
+              sed -n '1,20p' <<< "$mode_differences"
+              status=1
+            fi
+          done
+
+          if [ "$status" -ne 0 ]; then
+            echo "Rebuild with: pnpm turbo run build --filter=@repo/monitoring, then pnpm run bundle in each lambda dir"
             exit 1
           fi
 
@@ -463,6 +480,11 @@ jobs:
         with:
           affected_apps: ${{ toJSON(matrix.filters) }}
 
+      - name: Load Backend App Module
+        if: matrix.task == 'build' && contains(matrix.filters, 'backend')
+        shell: bash
+        run: node --input-type=module -e "await import('./apps/backend/dist/app.module.js')"
+
       - name: Type Check Packages
         if: matrix.task == 'types'
         shell: bash
@@ -524,7 +546,7 @@ jobs:
   build_lint_test:
     # The main ruleset requires this check by name, so it stands for every job in `checks`.
     name: Build, Lint, & Test
-    needs: [detect, checks]
+    needs: [detect, checks, lambda_bundle_check]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -533,8 +555,14 @@ jobs:
         env:
           DETECT: ${{ needs.detect.result }}
           CHECKS: ${{ needs.checks.result }}
+          LAMBDA_BUNDLES: ${{ needs.lambda_bundle_check.result }}
         run: |
-          echo "Detect: $DETECT. Checks: $CHECKS."
+          echo "Detect: $DETECT. Checks: $CHECKS. Lambda bundles: $LAMBDA_BUNDLES."
+          # The committed zips share the catalog and lockfile, so a dependency bump must rebuild them.
+          if [ "$LAMBDA_BUNDLES" != "success" ]; then
+            echo "::error::The committed Lambda bundles do not match a fresh build."
+            exit 1
+          fi
           if [ "$DETECT" != "success" ]; then
             echo "::error::Detecting affected packages did not succeed, so nothing was checked."
             exit 1

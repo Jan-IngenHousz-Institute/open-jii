@@ -1,7 +1,10 @@
 import { readdirSync, readFileSync } from "fs";
 import { resolve } from "path";
 
-const MIGRATIONS = resolve(__dirname, "../../../../packages/database/clickhouse/migrations");
+const MIGRATIONS = resolve(
+  import.meta.dirname,
+  "../../../../packages/database/clickhouse/migrations",
+);
 
 /** The serving store's migrations as single statements, in the order they apply. */
 export function storeMigrationStatements(): string[] {

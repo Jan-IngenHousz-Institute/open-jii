@@ -1,7 +1,6 @@
 "use client";
 
 import { useContentfulInspectorMode } from "@contentful/live-preview/react";
-import type { Document } from "@contentful/rich-text-types";
 import { AlertTriangle, ArrowRight, Info, Sparkles, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
@@ -149,7 +148,7 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({ alert, onDismiss }) =>
                   className="text-foreground [&>*]:inline [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2 [&_h1]:hidden [&_h2]:hidden [&_h3]:hidden [&_h4]:hidden [&_h5]:hidden [&_h6]:hidden [&_p]:m-0 [&_p]:inline [&_p]:text-sm"
                   {...inspectorProps({ fieldId: "body" })}
                 >
-                  <CtfRichText json={alert.body.json as Document} />
+                  <CtfRichText json={alert.body.json} />
                 </span>
               )}
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import type { ChartFormConfig } from "../chart-config";
+import { narrowChartConfig } from "../chart-config";
 import { transformCartesianData } from "./cartesian-transform";
 import type { CartesianTransformOptions } from "./cartesian-transform";
 
@@ -252,6 +253,122 @@ describe("transformCartesianData", () => {
     const visibleInLegend = result.chartSeries.filter((s) => s.showlegend !== false);
     expect(visibleInLegend.map((s) => s.name).sort()).toEqual(["Arabidopsis", "Tomato"]);
   });
+
+  it("uses the same group shape in each facet, Y series, and legend entry", () => {
+    const rows = [
+      { a: 1, b: 10, g: "B", site: "North" },
+      { a: 2, b: 20, g: "A", site: "South" },
+      { a: 3, b: 30, g: "B", site: "South" },
+    ];
+    const sources = [ds("y", "a"), ds("y", "b"), ds("color", "g"), ds("facet", "site")];
+    const config: ChartFormConfig = { colorMode: "categorical", marker: { symbol: "star" } };
+    const { chartSeries } = transformCartesianData(rows, sources, config, {
+      ...baseOptions,
+      markerShapePerGroup: true,
+    });
+    expect(chartSeries.map((series) => series.marker?.symbol)).toEqual([
+      "circle",
+      "square",
+      "circle",
+      "square",
+      "circle",
+      "square",
+      "circle",
+      "square",
+    ]);
+    expect(
+      chartSeries
+        .filter((series) => series.showlegend !== false)
+        .map((series) => [series.name, series.marker?.symbol]),
+    ).toEqual([
+      ["a — B", "square"],
+      ["b — B", "square"],
+      ["a — A", "circle"],
+      ["b — A", "circle"],
+    ]);
+  });
+
+  it.each([
+    { traceType: "line", groupShapes: true, symbols: ["circle", "square"] },
+    { traceType: "line", groupShapes: false, symbols: ["star", "star"] },
+    { traceType: "area", groupShapes: true, symbols: ["circle", "square"] },
+    { traceType: "area", groupShapes: false, symbols: ["star", "star"] },
+  ] as const)(
+    "uses the expected shapes for a secondary $traceType with group shapes $groupShapes",
+    ({ traceType, groupShapes, symbols }) => {
+      const rows = [
+        { a: 1, b: 10, g: 10 },
+        { a: 2, b: 20, g: 20 },
+      ];
+      const sources: ExperimentDataSourceConfig[] = [
+        ds("y", "a"),
+        { ...ds("y", "b"), traceType, axis: "secondary" },
+        ds("color", "g"),
+      ];
+      const marker = { symbol: "star", size: 8, opacity: 0.6, line: { width: 2 } };
+      const { chartSeries } = transformCartesianData(
+        rows,
+        sources,
+        { colorMode: "categorical", mode: "lines+markers", marker },
+        { ...baseOptions, markerShapePerGroup: groupShapes },
+      );
+
+      expect(chartSeries.slice(0, 2).map((series) => series.marker?.symbol)).toEqual(symbols);
+      expect(chartSeries.slice(2)).toMatchObject(
+        symbols.map((symbol) => ({
+          traceType,
+          axis: "secondary",
+          mode: "lines+markers",
+          marker: { ...marker, symbol },
+        })),
+      );
+    },
+  );
+
+  it("repeats the filled marker shape sequence after nine groups", () => {
+    const rows = Array.from({ length: 11 }, (_, i) => ({
+      v: i,
+      g: String(i).padStart(2, "0"),
+    }));
+    const { chartSeries } = transformCartesianData(
+      rows,
+      [ds("y", "v"), ds("color", "g")],
+      { colorMode: "categorical" },
+      { ...baseOptions, markerShapePerGroup: true },
+    );
+    expect(chartSeries.map((series) => series.marker?.symbol)).toEqual([
+      "circle",
+      "square",
+      "diamond",
+      "triangle-up",
+      "triangle-down",
+      "star",
+      "hexagon",
+      "cross",
+      "x",
+      "circle",
+      "square",
+    ]);
+  });
+
+  it.each([
+    { sources: [ds("y", "v")], colorMode: "categorical" },
+    { sources: [ds("y", "v"), ds("color", "g")], colorMode: "continuous" },
+  ] as const)(
+    "keeps the single shape without a categorical split ($colorMode)",
+    ({ sources, colorMode }) => {
+      const { chartSeries } = transformCartesianData(
+        [
+          { v: 1, g: 10 },
+          { v: 2, g: 20 },
+        ],
+        [...sources],
+        { colorMode, marker: { symbol: "diamond" } },
+        { ...baseOptions, supportsContinuousColor: true, markerShapePerGroup: true },
+      );
+      expect(chartSeries.map((series) => series.marker?.symbol)).toEqual(["diamond"]);
+    },
+  );
 
   it("shows every (series x category) once across facet cells with multiple Y series", () => {
     const rows = [
@@ -534,23 +651,27 @@ describe("transformCartesianData", () => {
   // Charts saved through the API may omit colorMode. The continuous builder
   // turned "WT" into NaN, which Plotly draws black, under one trace named
   // after the Y column.
-  it("colours a text column by category when colorMode is unset", () => {
-    const rows = [
-      { x: 1, v: 10, genotype: "WT" },
-      { x: 2, v: 20, genotype: "mutant" },
-      { x: 3, v: 30, genotype: "WT" },
-    ];
-    const sources = [ds("x", "x"), ds("y", "v"), ds("color", "genotype")];
+  it.each([undefined, null, "automatic"])(
+    "colours a text column by category when saved colorMode is %s",
+    (colorMode) => {
+      const rows = [
+        { x: 1, v: 10, genotype: "WT" },
+        { x: 2, v: 20, genotype: "mutant" },
+        { x: 3, v: 30, genotype: "WT" },
+      ];
+      const sources = [ds("x", "x"), ds("y", "v"), ds("color", "genotype")];
+      const config = narrowChartConfig({ config: { colorMode } });
 
-    const result = transformCartesianData(rows, sources, baseConfig, {
-      ...baseOptions,
-      supportsContinuousColor: true,
-      colorColumnType: "STRING",
-    });
+      const result = transformCartesianData(rows, sources, config, {
+        ...baseOptions,
+        supportsContinuousColor: true,
+        colorColumnType: "STRING",
+      });
 
-    expect(result.chartSeries.find((s) => s.name === "WT")?.y).toEqual([10, 30]);
-    expect(result.chartSeries.find((s) => s.name === "mutant")?.y).toEqual([20]);
-  });
+      expect(result.chartSeries.find((s) => s.name === "WT")?.y).toEqual([10, 30]);
+      expect(result.chartSeries.find((s) => s.name === "mutant")?.y).toEqual([20]);
+    },
+  );
 
   // Plot numbers stored as text are labels, whatever their values look like.
   it("colours a text column of numbers by category", () => {
@@ -569,20 +690,42 @@ describe("transformCartesianData", () => {
     expect(result.chartSeries).toHaveLength(2);
   });
 
-  it("keeps continuous colour for a numeric column when colorMode is unset", () => {
+  it.each([undefined, null, "automatic"])(
+    "keeps continuous colour for a numeric column when saved colorMode is %s",
+    (colorMode) => {
+      const rows = [
+        { x: 1, v: 10, temp: "23.7" },
+        { x: 2, v: 20, temp: "36.3" },
+      ];
+      const sources = [ds("x", "x"), ds("y", "v"), ds("color", "temp")];
+      const config = narrowChartConfig({ config: { colorMode } });
+
+      const result = transformCartesianData(rows, sources, config, {
+        ...baseOptions,
+        supportsContinuousColor: true,
+        colorColumnType: "DOUBLE",
+      });
+
+      expect(result.chartSeries).toHaveLength(1);
+      expect(result.chartSeries[0].marker?.color).toEqual([23.7, 36.3]);
+    },
+  );
+
+  it("honours an explicit categorical colorMode for a numeric column", () => {
     const rows = [
-      { x: 1, v: 10, temp: "23.7" },
-      { x: 2, v: 20, temp: "36.3" },
+      { x: 1, v: 10, temp: 24 },
+      { x: 2, v: 20, temp: 36 },
     ];
     const sources = [ds("x", "x"), ds("y", "v"), ds("color", "temp")];
 
-    const result = transformCartesianData(rows, sources, baseConfig, {
-      ...baseOptions,
-      supportsContinuousColor: true,
-      colorColumnType: "DOUBLE",
-    });
+    const result = transformCartesianData(
+      rows,
+      sources,
+      { colorMode: "categorical" },
+      { ...baseOptions, supportsContinuousColor: true, colorColumnType: "DOUBLE" },
+    );
 
-    expect(result.chartSeries).toHaveLength(1);
+    expect(result.chartSeries.map((s) => s.name)).toEqual(["24", "36"]);
   });
 
   it("honours an explicit continuous colorMode", () => {

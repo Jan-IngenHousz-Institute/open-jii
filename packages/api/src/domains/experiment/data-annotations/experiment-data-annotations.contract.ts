@@ -8,7 +8,7 @@ import {
   zExperimentAnnotationPathParam,
   zExperimentAnnotationRowsAffected,
   zExperimentUpdateAnnotationBody,
-} from "./experiment-data-annotations.schema";
+} from "./experiment-data-annotations.schema.ts";
 
 export const experimentDataAnnotationsContract = {
   addAnnotation: oc

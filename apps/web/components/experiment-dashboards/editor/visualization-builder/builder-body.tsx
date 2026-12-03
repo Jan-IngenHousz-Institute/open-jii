@@ -7,8 +7,8 @@ import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
+import { isChartColumnCandidate } from "@repo/api/domains/experiment/visualizations/experiment-visualization-role-rules";
 import type { ExperimentChartType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
-import { isPlottableColumn } from "@repo/api/transforms/column-type-utils";
 import { useTranslation } from "@repo/i18n";
 import {
   AlertDialog,
@@ -23,6 +23,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 
 import type { ChartFormValues } from "../../../experiment-visualizations/charts/chart-config";
+import { configWithSupportedReferenceLines } from "../../../experiment-visualizations/charts/chart-options";
 import { getChartTypeDef } from "../../../experiment-visualizations/charts/chart-registry";
 import { ChartTypePicker } from "../../../experiment-visualizations/workspace/chart-type-picker";
 import {
@@ -64,8 +65,8 @@ export function BuilderBody({ experimentId, renderWidgetTab }: BuilderBodyProps)
   } = useColumnMetadata(experimentId, tableName, join);
 
   const columns = useMemo(
-    () => tableColumns.filter((col) => isPlottableColumn(col.type_text)),
-    [tableColumns],
+    () => tableColumns.filter((col) => isChartColumnCandidate(col.type_text, watchedChartType)),
+    [tableColumns, watchedChartType],
   );
 
   const handleTableChange = (newTable: string) => {
@@ -91,8 +92,16 @@ export function BuilderBody({ experimentId, renderWidgetTab }: BuilderBodyProps)
   const applyChartType = (type: ExperimentChartType) => {
     const def = getChartTypeDef(type);
     const currentTable = form.getValues("dataConfig.tableName");
+    const referenceLines = form.getValues("config.referenceLines");
     form.setValue("chartFamily", def.family, { shouldDirty: true });
-    form.setValue("config", def.defaultConfig(), { shouldDirty: true });
+    form.setValue(
+      "config",
+      configWithSupportedReferenceLines(type, {
+        ...def.defaultConfig(),
+        ...(referenceLines && { referenceLines }),
+      }),
+      { shouldDirty: true },
+    );
     form.setValue("dataConfig", def.defaultDataConfig(currentTable), { shouldDirty: true });
     form.setValue("chartType", type, { shouldDirty: true });
   };

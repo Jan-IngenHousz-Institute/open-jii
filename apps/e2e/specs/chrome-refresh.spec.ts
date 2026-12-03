@@ -1,6 +1,6 @@
 import postgres from "postgres";
 
-import { expect, test } from "../fixtures.js";
+import { expect, test } from "../fixtures.ts";
 import {
   assertSafeFixtureDatabase,
   databaseUrl,
@@ -8,7 +8,7 @@ import {
   findSeedExperiment,
   locale,
   seedEmail,
-} from "../helpers.js";
+} from "../helpers.ts";
 
 // The seed user's personal organization is never listed, so the organizations table needs one more.
 const organizationSlug = "e2e-shared-table";
