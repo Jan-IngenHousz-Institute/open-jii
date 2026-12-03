@@ -30,24 +30,61 @@ export function devicePowerQuery(table: string, predicate: string): string {
 }
 
 export function deviceBatteryQuery(
-  table: string,
-  predicate: string,
+  silverTable: string,
+  goldTable: string,
+  experimentScope: string,
   bucket: "hour" | "day",
 ): string {
-  // For equal capture times, a report ranks above a missing value, then the greater reading wins.
-  return `WITH captures AS (
-    SELECT timestamp, device_battery, row_number() OVER (
-      PARTITION BY experiment_id, coalesce(device_id, ''), client_id, id, timestamp
-      ORDER BY processed_timestamp DESC
-    ) AS capture_rank
-    FROM ${table}
-    WHERE ${predicate}
+  // Match Measurements.key in serving_store/tables.py, including the DateTime64 limits.
+  const earliest = "TIMESTAMP'1900-01-01 00:00:00Z'";
+  const latest = "TIMESTAMP'2299-12-31 23:59:59.999999Z'";
+  const timestamp = `least(greatest(timestamp, ${earliest}), ${latest})`;
+  const capture = `struct(experiment_id, coalesce(device_id, ''), id, ${timestamp})`;
+  const scope = `timestamp IS NOT NULL AND (:from <= ${earliest} OR timestamp >= :from)
+      AND (:to >= ${latest} OR timestamp <= :to) AND (${experimentScope})`;
+  const jsonOptions = "map('timestampFormat', 'yyyy-MM-dd HH:mm:ss.SSSSSS', 'timeZone', 'UTC')";
+  const copyOrder =
+    "commit_version DESC, processed_timestamp DESC NULLS LAST, client_id ASC NULLS LAST";
+  // The live feed ranks gold's commits and hashes gold's fields. Silver keeps reports that gold has yet to process.
+  return `WITH silver AS (
+    SELECT ${capture} AS capture, ${timestamp} AS timestamp, client_id, device_battery, device_version,
+      processed_timestamp, source._metadata.row_commit_version AS commit_version
+    FROM ${silverTable} source WHERE ${scope}
+  ), device_keys AS (
+    SELECT DISTINCT capture FROM silver WHERE client_id = :thingName
+  ), silver_copies AS (
+    SELECT silver.*, row_number() OVER (
+      PARTITION BY capture ORDER BY ${copyOrder},
+        xxhash64(to_json(named_struct('_silver_version', device_version, '_silver_battery', device_battery), ${jsonOptions}))
+    ) AS copy_rank, count(*) OVER (PARTITION BY capture) AS copies
+    FROM silver LEFT SEMI JOIN device_keys USING (capture)
+  ), gold AS (
+    SELECT ${capture} AS capture, gold.client_id, gold.device_battery, gold.processed_timestamp,
+      gold._metadata.row_commit_version AS commit_version, struct(gold.*) AS fields
+    FROM ${goldTable} gold WHERE experiment_id IS NOT NULL AND ${scope}
+  ), gold_copies AS (
+    SELECT gold.*, rank() OVER (PARTITION BY capture ORDER BY ${copyOrder}) AS copy_rank,
+      count(*) OVER (PARTITION BY capture ORDER BY ${copyOrder}
+        RANGE BETWEEN CURRENT ROW AND CURRENT ROW) AS ties
+    FROM gold LEFT SEMI JOIN (
+      SELECT capture FROM silver_copies WHERE copy_rank = 1 AND copies > 1
+    ) repeated USING (capture)
+  ), gold_winners AS (
+    SELECT capture, min_by(struct(client_id, device_battery),
+      CASE WHEN ties > 1 THEN xxhash64(to_json(fields, ${jsonOptions})) ELSE 0L END) AS winner
+    FROM gold_copies WHERE copy_rank = 1 GROUP BY capture
+  ), captures AS (
+    SELECT silver.timestamp,
+      CASE WHEN gold.winner IS NULL THEN silver.client_id ELSE gold.winner.client_id END AS client_id,
+      CASE WHEN gold.winner IS NULL THEN silver.device_battery ELSE gold.winner.device_battery END AS device_battery
+    FROM silver_copies silver LEFT JOIN gold_winners gold USING (capture)
+    WHERE silver.copy_rank = 1
   ), readings AS (
     SELECT timestamp,
       CASE WHEN device_battery BETWEEN -1.7976931348623157E308 AND 1.7976931348623157E308
         THEN device_battery END AS battery
     FROM captures
-    WHERE capture_rank = 1
+    WHERE client_id = :thingName AND timestamp BETWEEN :from AND :to
   ), buckets AS (
     SELECT date_trunc('${bucket}', timestamp) AS bucket_start,
       avg(battery) AS average_battery, count(*) AS sample_count, count(battery) AS reported_count,

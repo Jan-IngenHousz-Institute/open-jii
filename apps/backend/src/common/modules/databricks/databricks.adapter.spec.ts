@@ -1455,7 +1455,7 @@ describe("DatabricksAdapter", () => {
       );
     });
 
-    it("reads a device's rows of the given experiments and those no experiment claims, before grouping", async () => {
+    it("scopes both battery sources to readable experiments and filters the winning client", async () => {
       const captured: CapturedStatement = {};
       mockGroupSql(["timestamp_hour", "average_battery"], [], captured);
 
@@ -1468,11 +1468,25 @@ describe("DatabricksAdapter", () => {
       );
 
       assertSuccess(result);
-      const scope =
-        "`client_id` = 'AMBYTE_A' AND (experiment_id IS NULL OR experiment_id IN ('exp-1', 'it\\'s-2'))";
+      expect(captured.parameters).toEqual([
+        { name: "thingName", value: "AMBYTE_A", type: "STRING" },
+        { name: "from", value: FROM, type: "TIMESTAMP" },
+        { name: "to", value: TO, type: "TIMESTAMP" },
+        { name: "experiment0", value: "exp-1", type: "STRING" },
+        { name: "experiment1", value: "it's-2", type: "STRING" },
+      ]);
       const statement = captured.statement ?? "";
-      expect(statement).toContain(scope);
-      expect(statement.indexOf(scope)).toBeLessThan(statement.indexOf("GROUP BY"));
+      const schema = `${databricksAdapter.CATALOG_NAME}.${databricksAdapter.CENTRUM_SCHEMA_NAME}`;
+      expect(statement).toContain(`FROM ${schema}.clean_data`);
+      expect(statement).toContain(`FROM ${schema}.experiment_raw_data`);
+      expect(
+        statement.match(
+          /experiment_id IS NULL OR experiment_id IN \(:experiment0, :experiment1\)/g,
+        ),
+      ).toHaveLength(2);
+      expect(statement).toContain(
+        "FROM captures\n    WHERE client_id = :thingName AND timestamp BETWEEN :from AND :to",
+      );
     });
 
     it("reads only the rows no experiment claims when given no experiment, before the newest rows' cut", async () => {
