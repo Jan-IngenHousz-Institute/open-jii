@@ -1278,40 +1278,6 @@ describe("StoreQueryBuilder", () => {
     ).toThrow(QueryBuilderInputError);
   });
 
-  it("refuses to compare a list or a whole payload with a value, which the store would answer with an error", () => {
-    const compared: FilterCondition[] = [
-      { column: "macros", operator: "equals", value: "x" },
-      { column: "annotations", operator: "not_equals", value: "x" },
-      { column: "questions_data", operator: "in", value: ["x", "y"] },
-    ];
-    for (const filter of compared) {
-      expect(() => measurements().filter(filter).build()).toThrow(
-        new QueryBuilderInputError(
-          `The store cannot compare '${filter.column}', a list or a whole payload, with a value`,
-        ),
-      );
-    }
-    expect(() =>
-      new StoreQueryBuilder()
-        .read(MACRO_RESULTS_TABLE, "e1", "m1")
-        .filter({ column: "macro_output", operator: "equals", value: "x" }),
-    ).toThrow(QueryBuilderInputError);
-    expect(() =>
-      new StoreQueryBuilder()
-        .read(UPLOADS_TABLE, "e1", "t1")
-        .filter({ column: "uploaded_data", operator: "equals", value: "x" }),
-    ).toThrow(QueryBuilderInputError);
-
-    const sql = measurements()
-      .parseVariant("questions_data", "OBJECT<plot: STRING>")
-      .select(["id"])
-      .filter({ column: "macros", operator: "contains", value: "x" })
-      .filter({ column: "plot", operator: "equals", value: "x" })
-      .build();
-    expect(sql).toContain("toString(macros) LIKE '%x%'");
-    expect(sql).toContain("questions_data['plot'] = 'x'");
-  });
-
   // The store holds the measurement's payload as its JSON text, and custom metadata read whole as
   // none, so both compare with text.
   it("compares a payload the store holds as text, and custom metadata read whole, with a value", () => {

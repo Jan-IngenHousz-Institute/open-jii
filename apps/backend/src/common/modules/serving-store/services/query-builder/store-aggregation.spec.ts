@@ -1440,7 +1440,7 @@ describe("StoreAggregation against a store", () => {
         code: "INVALID_QUERY_INPUT",
         statusCode: 400,
         message:
-          "The read takes text that holds no number as a number, or a sum or mean passes the range of its type",
+          "The read compares a column with a value the store cannot read as its type, takes text that holds no number as a number, or a sum or mean passes the range of its type",
       });
     }
   });
@@ -1819,6 +1819,90 @@ describe("StoreAggregation against a store", () => {
     expect(other.rows).toEqual([["2"], ["3"]]);
     expect(metadata.rows).toEqual([]);
     expect(charted.rows).toEqual([["3"]]);
+  });
+
+  it("compares a list, a map or a payload with a value as the store reads it, and refuses one it cannot read", async () => {
+    const experiment = "compared-values";
+    await admin.insert({
+      table: "measurements",
+      values: [[], [{ id: "m1", name: "m", filename: "m" }]].map((macros, index) => ({
+        experiment_id: experiment,
+        id: index + 1,
+        timestamp: `2026-09-0${index + 1} 00:00:00`,
+        device_name: "d1",
+        macros,
+        questions_data: index === 0 ? { a: "1" } : {},
+        annotations: [],
+        _commit_version: 1,
+        _commit_timestamp: "2026-09-07 00:00:01",
+      })),
+      format: "JSONEachRow",
+    });
+    await admin.insert({
+      table: "macro_results",
+      values: ["1", "2"].map((a, index) => ({
+        ...emptyMacroRow(experiment),
+        id: index + 1,
+        raw_id: index + 1,
+        timestamp: `2026-09-0${index + 1} 00:00:00`,
+        macro_output: { a },
+        macro_output_text: JSON.stringify({ a }),
+      })),
+      format: "JSONEachRow",
+    });
+    const page = (
+      table: "macro" | "raw_data",
+      filter: NonNullable<StoreQueryParams["filters"]>[number],
+    ): StoreQueryParams => ({
+      ...TABLES[table].store,
+      experimentId: experiment,
+      columns: ["id"],
+      filters: [filter],
+      ordering: { column: "id", direction: "ASC" },
+      limit: 10,
+    });
+
+    const noMacros = await rowsOf(
+      page("raw_data", { column: "macros", operator: "equals", value: "[]" }),
+    );
+    const oneMacro = await rowsOf(
+      page("raw_data", { column: "macros", operator: "equals", value: "[('m1','m','m')]" }),
+    );
+    const noAnnotations = await rowsOf(
+      page("raw_data", { column: "annotations", operator: "equals", value: "[]" }),
+    );
+    const output = await rowsOf(
+      page("macro", { column: "macro_output", operator: "equals", value: '{"a":"1"}' }),
+    );
+    const answers = await rowsOf(
+      page("raw_data", { column: "questions_data", operator: "equals", value: "{'a':'1'}" }),
+    );
+
+    expect(noMacros.rows).toEqual([["1"]]);
+    expect(oneMacro.rows).toEqual([["2"]]);
+    expect(noAnnotations.rows).toEqual([["1"], ["2"]]);
+    expect(output.rows).toEqual([["1"]]);
+    expect(answers.rows).toEqual([["1"]]);
+
+    const unreadable = [
+      page("raw_data", { column: "macros", operator: "equals", value: "m" }),
+      page("raw_data", { column: "annotations", operator: "equals", value: "[] x" }),
+      page("raw_data", { column: "questions_data", operator: "equals", value: "x" }),
+      page("raw_data", { column: "questions_data", operator: "equals", value: "{'a':1}" }),
+      page("macro", { column: "macro_output", operator: "equals", value: "x" }),
+    ];
+    for (const params of unreadable) {
+      const query = adapter.buildExperimentQuery(params);
+      assertSuccess(query);
+      const refused = await adapter.executeQuery(query.value);
+      assertFailure(refused);
+      expect(refused.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        statusCode: 400,
+        message:
+          "The read compares a column with a value the store cannot read as its type, takes text that holds no number as a number, or a sum or mean passes the range of its type",
+      });
+    }
   });
 
   it("groups by a list, lists its distinct values and runs a sum named apart from its columns", async () => {
