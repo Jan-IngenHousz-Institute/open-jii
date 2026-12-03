@@ -1,15 +1,20 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { canonicalDeviceSerial } from "@repo/api/domains/iot/device-identity";
 import type { RegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
-import { AppError, Result, failure } from "../../../../common/utils/fp-utils";
+import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
 import { IotDeviceDto } from "../../../core/models/iot-device.model";
-import { buildThingName } from "../../../core/models/thing-name";
+import { buildThingName, MAX_THING_NAME_LENGTH } from "../../../core/models/thing-name";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { DeviceThingService } from "../../services/device-thing.ts";
+
+export type RegisteredIotDeviceDto = IotDeviceDto & {
+  provisioningStatus: "provisioned" | "pending";
+};
 
 @Injectable()
 export class RegisterIotDeviceUseCase {
@@ -26,7 +31,7 @@ export class RegisterIotDeviceUseCase {
     body: RegisterIotDeviceBody,
     userId: string,
     targetOrganizationId?: string | null,
-  ): Promise<Result<IotDeviceDto>> {
+  ): Promise<Result<RegisteredIotDeviceDto>> {
     this.logger.log({
       msg: "Registering device",
       operation: "registerIotDevice",
@@ -34,7 +39,13 @@ export class RegisterIotDeviceUseCase {
       serialNumber: body.serialNumber,
     });
 
-    const existing = await this.deviceRepository.findBySerialNumber(body.serialNumber);
+    const serialNumber = canonicalDeviceSerial(body.serialNumber);
+    const thingName = buildThingName(body.deviceType, serialNumber);
+    if (thingName.length > MAX_THING_NAME_LENGTH) {
+      return failure(AppError.badRequest("The derived AWS Thing name exceeds 128 characters"));
+    }
+
+    const existing = await this.deviceRepository.findBySerialNumber(serialNumber);
     if (existing.isFailure()) {
       return failure(existing.error);
     }
@@ -51,9 +62,9 @@ export class RegisterIotDeviceUseCase {
       const device = await this.deviceRepository.create(
         tx,
         {
-          thingName: buildThingName(body.deviceType, body.serialNumber),
+          thingName,
           thingArn: null,
-          serialNumber: body.serialNumber,
+          serialNumber,
           name: body.name ?? null,
           deviceType: body.deviceType,
         },
@@ -71,6 +82,15 @@ export class RegisterIotDeviceUseCase {
     }
 
     this.outboxWorker.nudge();
-    return this.deviceThingService.ensureThing(createResult.value);
+    const provisioned = await this.deviceThingService.ensureThing(createResult.value);
+    if (provisioned.isFailure()) {
+      this.logger.warn({
+        msg: "Device registered with AWS Thing provisioning pending",
+        deviceId: createResult.value.id,
+        errorCode: provisioned.error.code,
+      });
+      return success({ ...createResult.value, provisioningStatus: "pending" });
+    }
+    return success({ ...provisioned.value, provisioningStatus: "provisioned" });
   }
 }

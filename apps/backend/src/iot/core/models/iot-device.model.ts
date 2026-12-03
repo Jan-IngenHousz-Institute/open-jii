@@ -18,6 +18,13 @@ export type IotDeviceDto = z.infer<typeof selectIotDeviceSchema>;
 export type UpdateIotDeviceDto = Partial<
   Pick<
     IotDeviceDto,
-    "status" | "certificateId" | "certificateArn" | "name" | "thingArn" | "thingLifecycle"
+    | "status"
+    | "certificateId"
+    | "certificateArn"
+    | "name"
+    | "thingArn"
+    | "thingLifecycle"
+    | "thingClaimToken"
+    | "thingClaimExpiresAt"
   >
 >;

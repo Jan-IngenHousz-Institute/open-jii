@@ -7,14 +7,14 @@ import {
 } from "./device-identity";
 
 describe("normalizeMacSerial", () => {
-  it("normalizes colon, dash and bare forms to uppercase colon form, keeping byte order", () => {
+  it("normalizes colon, dash and bare forms to lowercase hex, keeping byte order", () => {
     for (const raw of [
       "a0:b1:c2:d3:e4:f5",
       "A0-B1-C2-D3-E4-F5",
       "a0b1c2d3e4f5",
       " A0:B1:C2:D3:E4:F5 ",
     ]) {
-      expect(normalizeMacSerial(raw)).toBe("A0:B1:C2:D3:E4:F5");
+      expect(normalizeMacSerial(raw)).toBe("a0b1c2d3e4f5");
     }
   });
 

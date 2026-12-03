@@ -4,7 +4,8 @@ import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort, CertificateResult } from "../../../core/ports/aws.port";
-import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository.ts";
+import { IotCertificateRevocationWorker } from "../../services/iot-certificate-revocation.worker.ts";
 
 @Injectable()
 export class RotateIotCredentialsUseCase {
@@ -14,6 +15,7 @@ export class RotateIotCredentialsUseCase {
     @Inject(AWS_PORT)
     private readonly awsPort: AwsPort,
     private readonly deviceRepository: IotDeviceRepository,
+    private readonly revocations: IotCertificateRevocationWorker,
   ) {}
 
   async execute(deviceId: string, userId: string): Promise<Result<CertificateResult>> {
@@ -71,10 +73,19 @@ export class RotateIotCredentialsUseCase {
       return failure(policyResult.error);
     }
 
-    // The registry's lakehouse copy holds no certificate, so a rotation owes it nothing.
-    const updateResult = await this.deviceRepository.transaction((tx) =>
-      this.deviceRepository.saveCertificate(tx, deviceId, cert),
-    );
+    const updateResult = await this.deviceRepository.transaction(async (tx) => {
+      const updated = await this.deviceRepository.saveCertificate(tx, deviceId, cert, device);
+      if (updated) {
+        await this.revocations.owe(tx, {
+          certificateId: oldCertificateId,
+          certificateArn: oldCertificateArn,
+          deviceId: device.id,
+          thingName: device.thingName,
+          thingArn: device.thingArn,
+        });
+      }
+      return updated;
+    });
     if (updateResult.isFailure() || !updateResult.value) {
       await this.detachAndRevoke(device.thingName, cert);
       return updateResult.isFailure()
@@ -87,24 +98,8 @@ export class RotateIotCredentialsUseCase {
           );
     }
 
-    await this.retireCertificate(device.thingName, oldCertificateId, oldCertificateArn);
+    await this.revocations.drain(oldCertificateId);
     return success(cert);
-  }
-
-  // Retire a superseded certificate: revoke it and detach its principal.
-  private async retireCertificate(
-    thingName: string,
-    certificateId: string,
-    certificateArn: string,
-  ): Promise<void> {
-    const revoke = await this.awsPort.setCertificateStatus(certificateId, "REVOKED");
-    if (revoke.isFailure()) {
-      this.logger.warn({ msg: "Failed to revoke old cert", certificateId });
-    }
-    const detach = await this.awsPort.detachThingPrincipal(thingName, certificateArn);
-    if (detach.isFailure()) {
-      this.logger.warn({ msg: "Failed to detach old principal", thingName });
-    }
   }
 
   private async revokeCertificate(certificateId: string): Promise<void> {

@@ -17,8 +17,9 @@ import { SharingModule } from "../sharing/sharing.module";
 import { WorkbookModule } from "../workbooks/workbook.module";
 import { CalibrationRunNotifier } from "./application/services/calibration-run-notifier";
 import { DeviceDataSourceService } from "./application/services/device-data-source.service";
+import { DeviceThingService } from "./application/services/device-thing.ts";
+import { IotCertificateRevocationWorker } from "./application/services/iot-certificate-revocation.worker.ts";
 import { ReadableDeviceExperimentsService } from "./application/services/readable-device-experiments.service";
-import { DeviceThingService } from "./application/services/device-thing";
 import { AddIotDeviceGroupMembersUseCase } from "./application/use-cases/add-iot-device-group-members/add-iot-device-group-members";
 import { ApproveCalibrationRunUseCase } from "./application/use-cases/approve-calibration-run/approve-calibration-run";
 import { BulkRegisterIotDevicesUseCase } from "./application/use-cases/bulk-register-iot-devices/bulk-register-iot-devices";
@@ -188,6 +189,7 @@ import { IotController } from "./presentation/iot.controller";
     DeviceDataSourceService,
     ReadableDeviceExperimentsService,
     DeviceThingService,
+    IotCertificateRevocationWorker,
     IotDeviceRepository,
     IotDeviceGroupRepository,
     ExperimentDeviceRepository,

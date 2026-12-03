@@ -7,6 +7,8 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { createLogger } from "~/shared/observability/logger";
 import { getEnvName } from "~/shared/stores/environment-store";
 
+import { canonicalDeviceSerial } from "@repo/api/domains/iot/device-identity";
+
 const MOBILE_THING_PREFIX = "mobile_";
 
 const log = createLogger("device-identity-store");
@@ -178,5 +180,5 @@ export function getDeviceIdentity(): DeviceIdentity {
  */
 export function getLocalThingName(): string {
   const identity = getDeviceIdentity();
-  return identity.thingName ?? `${MOBILE_THING_PREFIX}${identity.installId}`;
+  return identity.thingName ?? `${MOBILE_THING_PREFIX}${canonicalDeviceSerial(identity.installId)}`;
 }

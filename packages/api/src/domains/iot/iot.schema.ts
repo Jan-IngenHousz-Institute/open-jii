@@ -4,7 +4,12 @@ import { zListFilter, zListSort, zPaginated, zPaginationQuery } from "../../shar
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zCommandFormat, zExperiment } from "../experiment/experiment.schema.ts";
 import { zProtocolFamily, zSensorFamily } from "../protocol/protocol.schema.ts";
-import { CONNECTED_FAMILIES, multispeqAddressMatches, normalizeMacSerial } from "./device-identity.ts";
+import {
+  CONNECTED_FAMILIES,
+  multispeqAddressMatches,
+  normalizeMacSerial,
+  canonicalDeviceSerial,
+} from "./device-identity.ts";
 
 // --- Iot Credentials ---
 export const zIotCredentials = z.object({
@@ -151,7 +156,15 @@ export const zRegisterIotDeviceBody = z.object({
   organizationId: z.string().guid().optional(),
 });
 
-export const zRegisterIotDeviceResponse = zIotDevice;
+export const zRegisterIotDeviceResponse = zIotDevice.extend({
+  provisioningStatus: z
+    .enum(["provisioned", "pending"])
+    .describe(
+      "Whether the registered device has an AWS Thing. Pending devices can issue credentials to retry provisioning.",
+    ),
+});
+
+export type RegisterIotDeviceResponse = z.infer<typeof zRegisterIotDeviceResponse>;
 
 // Bulk registration: one hardware batch (single family), many serials. Grouping
 // is optional and either joins an existing group or creates one around the batch.
@@ -161,7 +174,9 @@ export const zBulkRegisterIotDevicesBody = z.object({
     .min(1)
     .max(100)
     .refine(
-      (devices) => new Set(devices.map((device) => device.serialNumber)).size === devices.length,
+      (devices) =>
+        new Set(devices.map((device) => canonicalDeviceSerial(device.serialNumber))).size ===
+        devices.length,
       { message: "Serial numbers must be unique within the batch" },
     ),
   deviceType: zRegisterableDeviceType,
@@ -177,7 +192,7 @@ export const zBulkRegisterIotDevicesBody = z.object({
 /** Per-serial outcome; the batch itself succeeds even when single rows fail. */
 export const zBulkRegisteredIotDevice = z.object({
   serialNumber: z.string(),
-  device: zIotDevice.nullable(),
+  device: zRegisterIotDeviceResponse.nullable(),
   error: z.string().nullable(),
 });
 

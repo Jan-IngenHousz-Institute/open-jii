@@ -11,6 +11,7 @@ import type request from "supertest";
 import type { Response } from "supertest";
 import type { App } from "supertest/types";
 
+import { canonicalDeviceSerial } from "@repo/api/domains/iot/device-identity";
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import { auth } from "@repo/auth/server";
 import type { DatabaseInstance } from "@repo/database";
@@ -23,6 +24,7 @@ import {
   invitations,
   deviceGroups,
   iotDevices,
+  iotCertificateRevocations,
   users,
   sessions,
   auditLogs,
@@ -292,6 +294,7 @@ export class TestHarness {
     // definitions are not. Runs RESTRICT on definitions, applied rows cascade off runs.
     await this.database.delete(calibrationRuns).execute();
     await this.database.delete(calibrationDefinitions).execute();
+    await this.database.delete(iotCertificateRevocations).execute();
     await this.database.delete(iotDevices).execute();
     await this.database.delete(deviceGroups).execute();
     await this.database.delete(organizations).execute();
@@ -773,7 +776,7 @@ export class TestHarness {
     visibility?: "private" | "public";
     organizationId?: string;
   }) {
-    const serialNumber = data.serialNumber ?? faker.string.alphanumeric(12);
+    const serialNumber = canonicalDeviceSerial(data.serialNumber ?? faker.string.alphanumeric(12));
     const thingName = data.thingName ?? `test-device_${faker.string.uuid()}`;
     // Own the device with the creator's personal org (creator = owner member) so
     // the @CanAccess guard authorizes the creator, mirroring register-on-create.

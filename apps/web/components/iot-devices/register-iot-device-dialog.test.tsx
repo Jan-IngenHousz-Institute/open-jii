@@ -1,4 +1,4 @@
-import { createIotDevice } from "@/test/factories";
+import { createRegisteredIotDevice } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, expect, it, vi } from "vitest";
@@ -12,7 +12,7 @@ describe("RegisterIotDeviceDialog", () => {
   it("registers a device and closes on success", async () => {
     const onOpenChange = vi.fn();
     const spy = server.mount(contract.iot.registerIotDevice, {
-      body: createIotDevice({ serialNumber: "AA:BB:CC", deviceType: "ambyte" }),
+      body: createRegisteredIotDevice({ serialNumber: "AA:BB:CC", deviceType: "ambyte" }),
     });
     const user = userEvent.setup();
 
@@ -50,7 +50,7 @@ describe("RegisterIotDeviceDialog", () => {
   });
 
   it("does not submit when required fields are empty", async () => {
-    const spy = server.mount(contract.iot.registerIotDevice, { body: createIotDevice() });
+    const spy = server.mount(contract.iot.registerIotDevice, { body: createRegisteredIotDevice() });
     const user = userEvent.setup();
 
     render(<RegisterIotDeviceDialog open onOpenChange={vi.fn()} />);
@@ -63,7 +63,7 @@ describe("RegisterIotDeviceDialog", () => {
   });
 
   it("omits a blank name from the request body", async () => {
-    const spy = server.mount(contract.iot.registerIotDevice, { body: createIotDevice() });
+    const spy = server.mount(contract.iot.registerIotDevice, { body: createRegisteredIotDevice() });
     const user = userEvent.setup();
 
     render(<RegisterIotDeviceDialog open onOpenChange={vi.fn()} />);

@@ -9,8 +9,8 @@ import { IotDeviceRepository } from "../../../core/repositories/iot-device.repos
 import { RegisterIotDeviceUseCase } from "./register-iot-device";
 
 const RETURNED_THING = {
-  thingName: "ambyte_E8:F6:0A:B1:1D:D4",
-  thingArn: "arn:aws:iot:eu-central-1:000000000000:thing/ambyte_E8:F6:0A:B1:1D:D4",
+  thingName: "ambyte_e8f60ab11dd4",
+  thingArn: "arn:aws:iot:eu-central-1:000000000000:thing/ambyte_e8f60ab11dd4",
 };
 
 describe("RegisterIotDeviceUseCase", () => {
@@ -57,12 +57,17 @@ describe("RegisterIotDeviceUseCase", () => {
     assertSuccess(result);
     expect(result.value.thingName).toBe(RETURNED_THING.thingName);
     expect(result.value.thingArn).toBe(RETURNED_THING.thingArn);
-    expect(result.value.serialNumber).toBe(body.serialNumber);
+    expect(result.value.serialNumber).toBe("e8f60ab11dd4");
     expect(result.value.status).toBe("registered");
     expect(spy).toHaveBeenCalledWith(
       expect.objectContaining({
-        attributes: { deviceType: "ambyte", serialNumber: body.serialNumber },
+        attributes: {
+          deviceType: "ambyte",
+          serialNumber: "e8f60ab11dd4",
+          openJiiDeviceId: result.value.id,
+        },
       }),
+      expect.any(Function),
     );
   });
 

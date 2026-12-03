@@ -1254,6 +1254,14 @@ export function createIotDevice(
   };
 }
 
+export function createRegisteredIotDevice(overrides: Partial<IotDeviceWithConnectivity> = {}) {
+  const device = createIotDevice(overrides);
+  return {
+    ...device,
+    provisioningStatus: device.thingArn ? ("provisioned" as const) : ("pending" as const),
+  };
+}
+
 let experimentDeviceEntrySeq = 0;
 
 export function createExperimentDeviceEntry(

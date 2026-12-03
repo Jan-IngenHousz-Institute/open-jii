@@ -42,6 +42,15 @@ describe("DeleteIotDeviceUseCase", () => {
     userId = await testApp.createTestUser({ name: "Owner" });
     useCase = testApp.module.get(DeleteIotDeviceUseCase);
     awsAdapter = testApp.module.get(AwsAdapter);
+    vi.spyOn(awsAdapter, "describeThing").mockImplementation((name) =>
+      Promise.resolve(
+        success({
+          thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${name}`,
+          attributes: {},
+          version: 1,
+        }),
+      ),
+    );
     repo = testApp.module.get(IotDeviceRepository);
     deleteThingSpy = vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
     vi.spyOn(awsAdapter, "listThingPrincipals").mockResolvedValue(success([]));
@@ -62,7 +71,7 @@ describe("DeleteIotDeviceUseCase", () => {
     const result = await useCase.execute(device.id, userId);
 
     assertSuccess(result);
-    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName);
+    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName, 1);
 
     const rows = await testApp.database
       .select()
@@ -116,7 +125,7 @@ describe("DeleteIotDeviceUseCase", () => {
       device.thingName,
       "arn:aws:iot:eu-central-1:000000000000:cert/cert-live",
     );
-    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName);
+    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName, 1);
   });
 
   it("returns 404 for a missing device", async () => {
@@ -192,7 +201,7 @@ describe("DeleteIotDeviceUseCase", () => {
 
     assertSuccess(result);
     expect(detachSpy).toHaveBeenCalledWith(device.thingName, "eu-central-1:cognito-identity-1");
-    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName);
+    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName, 1);
   });
 
   it("propagates the failure when listing thing principals fails", async () => {

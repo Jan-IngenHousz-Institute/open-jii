@@ -75,7 +75,7 @@ describe("EnsureMobileDeviceUseCase", () => {
   describe("the registry's lakehouse copy", () => {
     const owed = () => testApp.database.select().from(experimentDataOutbox);
 
-    it("is owed a new phone in the same transaction, and the worker nudged, but not a phone already there", async () => {
+    it("is owed a new phone in the same transaction, and the worker nudged, and does not owe another after a repeat ensure", async () => {
       const nudge = vi.spyOn(testApp.module.get(ExperimentDataOutboxWorker), "nudge");
 
       const result = await useCase.execute(body, userId);
@@ -90,7 +90,7 @@ describe("EnsureMobileDeviceUseCase", () => {
           destination: "lakehouse",
         }),
       ]);
-      expect(nudge).toHaveBeenCalledTimes(1);
+      expect(nudge).toHaveBeenCalledTimes(2);
     });
 
     it("skips AWS when the phone and its outbox entry cannot be saved", async () => {

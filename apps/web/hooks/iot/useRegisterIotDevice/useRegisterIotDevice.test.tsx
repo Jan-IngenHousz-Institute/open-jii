@@ -1,4 +1,4 @@
-import { createIotDevice } from "@/test/factories";
+import { createRegisteredIotDevice } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
 import { describe, it, expect, vi } from "vitest";
@@ -16,7 +16,7 @@ const body: RegisterIotDeviceBody = {
 
 describe("useRegisterIotDevice", () => {
   it("sends the registration body", async () => {
-    const spy = server.mount(contract.iot.registerIotDevice, { body: createIotDevice() });
+    const spy = server.mount(contract.iot.registerIotDevice, { body: createRegisteredIotDevice() });
 
     const { result } = renderHook(() => useRegisterIotDevice());
 
@@ -30,7 +30,9 @@ describe("useRegisterIotDevice", () => {
   });
 
   it("calls onSuccess with the created device", async () => {
-    server.mount(contract.iot.registerIotDevice, { body: createIotDevice({ id: "new-1" }) });
+    server.mount(contract.iot.registerIotDevice, {
+      body: createRegisteredIotDevice({ id: "new-1" }),
+    });
 
     const onSuccess = vi.fn();
     const { result } = renderHook(() => useRegisterIotDevice({ onSuccess }));
