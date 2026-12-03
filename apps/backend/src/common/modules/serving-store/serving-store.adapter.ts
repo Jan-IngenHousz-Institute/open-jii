@@ -698,7 +698,11 @@ export class ServingStoreAdapter
   ): Promise<Result<DeviceBatteryRow[]>> {
     const result = await this.boundQuery(
       [
-        `SELECT ${this.timeBucket(bucket)} AS bucket_start, avg(device_battery)`,
+        "WITH if(isFinite(device_battery), device_battery, NULL) AS battery",
+        `SELECT ${this.timeBucket(bucket)} AS bucket_start, avgOrNull(battery),`,
+        "  count(), count(battery), max(timestamp),",
+        "  tupleElement(argMax(tuple(battery), tuple(timestamp, isNotNull(battery), ifNull(battery, 0))), 1),",
+        "  maxOrNullIf(timestamp, isNotNull(battery))",
         `FROM device_measurements(${this.devicesWindowArguments([thingName], { from, to })})`,
         `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
         "GROUP BY bucket_start",

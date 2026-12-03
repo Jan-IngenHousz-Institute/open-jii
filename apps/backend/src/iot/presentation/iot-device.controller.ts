@@ -231,6 +231,7 @@ export class IotDeviceController {
   @Implement(iotContract.getDeviceMonitoring)
   getDeviceMonitoring(@Session() session: UserSession) {
     return implement(iotContract.getDeviceMonitoring).handler(async ({ input }) => {
+      const startedAt = performance.now();
       const source = await this.dataSource.sourceFor(session.user);
       const result = await this.getDeviceMonitoringUseCase.execute(
         input.deviceId,
@@ -239,6 +240,7 @@ export class IotDeviceController {
         input.bucket,
         session.user.id,
         source,
+        startedAt,
       );
 
       if (result.isSuccess()) {
