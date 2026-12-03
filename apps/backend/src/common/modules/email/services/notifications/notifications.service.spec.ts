@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import type { SendMailOptions } from "nodemailer";
 import { inspect } from "node:util";
 import type { MockInstance } from "vitest";
 
@@ -1991,6 +1992,81 @@ describe("NotificationsService", () => {
         expect(logError.mock.calls[0][0]).not.toHaveProperty("responseCode");
         expect(everything(error)).not.toContain(RECIPIENT);
       });
+    });
+  });
+
+  describe("sendAppConnectionNotification", () => {
+    const app = { appName: "Research Notebook", email: MOCK_EMAIL };
+    const securityUrl = "http://localhost:3000/platform/account/security";
+
+    function acceptingTransport() {
+      const sendMail = vi.fn<(message: SendMailOptions) => Promise<unknown>>().mockResolvedValue({
+        messageId: "test-message-id",
+        accepted: [MOCK_EMAIL],
+        rejected: [],
+        pending: [],
+      });
+      mockCreateTransport.mockReturnValue({ sendMail });
+      return sendMail;
+    }
+
+    it("renders and sends the connected app's name, permission, and Security link", async () => {
+      const sendMail = acceptingTransport();
+
+      const result = await service.sendAppConnectionNotification({
+        ...app,
+        type: "app_connected",
+        connectedAt: "2026-12-02T09:30:00.000Z",
+        readAccess: "true",
+      });
+
+      assertSuccess(result);
+      expect(sendMail).toHaveBeenCalledOnce();
+      const [[message]] = sendMail.mock.calls;
+      expect(message.to).toBe(MOCK_EMAIL);
+      expect(message.subject).toBe("An app was connected to your openJII account");
+      for (const body of [message.html, message.text]) {
+        expect(body).toContain(app.appName);
+        expect(body).toContain("Can read what you can open in openJII");
+        expect(body).toContain(securityUrl);
+      }
+      expect(message.html).toContain(`href="${securityUrl}"`);
+    });
+
+    it("renders and sends the disconnected app's name and Security link", async () => {
+      const sendMail = acceptingTransport();
+
+      const result = await service.sendAppConnectionNotification({
+        ...app,
+        type: "app_disconnected",
+      });
+
+      assertSuccess(result);
+      expect(sendMail).toHaveBeenCalledOnce();
+      const [[message]] = sendMail.mock.calls;
+      expect(message.to).toBe(MOCK_EMAIL);
+      expect(message.subject).toBe("An app was disconnected from your openJII account");
+      expect(message.html).toContain(app.appName);
+      expect(message.html).toContain("was disconnected from your openJII account.");
+      expect(message.html).toContain(`href="${securityUrl}"`);
+      expect(message.text).toContain(
+        "Research Notebook was disconnected from your openJII account.",
+      );
+      expect(message.text).toContain(securityUrl);
+    });
+
+    it("returns a failure when the transport rejects the send", async () => {
+      const sendMail = vi.fn().mockRejectedValue(new Error("SMTP connection failed"));
+      mockCreateTransport.mockReturnValue({ sendMail });
+
+      const result = await service.sendAppConnectionNotification({
+        ...app,
+        type: "app_disconnected",
+      });
+
+      expect(sendMail).toHaveBeenCalledOnce();
+      assertFailure(result);
+      expect(result.error.message).toBe("Failed to send email: SMTP connection failed");
     });
   });
 
