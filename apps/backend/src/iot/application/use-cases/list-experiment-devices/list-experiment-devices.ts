@@ -13,6 +13,7 @@ import type {
   ExperimentDeviceReportedDto,
   ExperimentDevicesOverviewDto,
 } from "../../../core/models/experiment-device.model";
+import { FirmwareVersion } from "../../../core/models/firmware-version.model";
 import type { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort, ThingConnectivity } from "../../../core/ports/aws.port";
@@ -287,7 +288,7 @@ export class ListExperimentDevicesUseCase {
   ): Map<string, ExperimentDeviceReportedDto> {
     const folded = new Map<string, ExperimentDeviceReportedDto>();
 
-    for (const row of [...rows].sort(byNewestCapture)) {
+    for (const row of [...rows].sort(byNewestFirmware)) {
       if (row.clientId === null) {
         continue;
       }
@@ -427,26 +428,15 @@ function toIdentity(device: IotDeviceDto): ExperimentDeviceDto["device"] {
 }
 
 /**
- * Newest first by processing time, then capture time, then capture id, a null lowest: the order
- * both sources pick a firmware group's row by, so a tie between groups breaks the same way.
+ * Newest processing time first, then the higher firmware, a null lowest on each. Spark processes
+ * a batch at one time, so a device's firmware groups can tie, and both sources return those fields
+ * alike, so the tie breaks the same way on either.
  */
-function byNewestCapture(a: ExperimentDeviceStatsRow, b: ExperimentDeviceStatsRow): number {
+function byNewestFirmware(a: ExperimentDeviceStatsRow, b: ExperimentDeviceStatsRow): number {
   return (
-    compareNullsLowest(b.lastReportedAt, a.lastReportedAt, (x, y) => x.localeCompare(y)) ||
-    compareNullsLowest(b.lastCapturedAt, a.lastCapturedAt, (x, y) => x.localeCompare(y)) ||
-    compareNullsLowest(b.lastCaptureId, a.lastCaptureId, (x, y) => Number(BigInt(x) - BigInt(y)))
+    (b.lastReportedAt ?? "").localeCompare(a.lastReportedAt ?? "") ||
+    FirmwareVersion.compare(b.firmware, a.firmware)
   );
-}
-
-function compareNullsLowest(
-  a: string | null,
-  b: string | null,
-  compare: (a: string, b: string) => number,
-): number {
-  if (a === null || b === null) {
-    return Number(a !== null) - Number(b !== null);
-  }
-  return compare(a, b);
 }
 
 /** Most recent arrival in this experiment first; never-seen rows last. */

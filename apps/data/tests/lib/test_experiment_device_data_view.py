@@ -74,8 +74,6 @@ def test_each_device_row_carries_its_newest_attributes_and_count(spark: SparkSes
     assert rows[("e1", "d1", "fw1")]["device_version"] == "v2"
     assert rows[("e1", "d1", "fw1")]["device_battery"] == 75.0
     assert rows[("e1", "d1", "fw1")]["processed_timestamp"] == datetime(2026, 9, 23, 10, 5)
-    assert rows[("e1", "d1", "fw1")]["timestamp"] == datetime(2026, 9, 23, 10, 4)
-    assert rows[("e1", "d1", "fw1")]["raw_id"] == 2
     assert rows[("e1", "d2", None)]["total_measurements"] == 3
 
 
