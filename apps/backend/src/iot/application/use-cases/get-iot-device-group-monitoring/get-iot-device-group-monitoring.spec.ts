@@ -1,7 +1,10 @@
+import { Logger } from "@nestjs/common";
+
 import type { IotDeviceGroupMonitoring } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
+import { ServingStoreClientService } from "../../../../common/modules/serving-store/services/client/client.service";
 import {
   AppError,
   assertFailure,
@@ -527,6 +530,70 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
     expect(result.value.pipelineUnavailable).toBe(true);
     expect(warehouse.dataByExperiment).not.toHaveBeenCalled();
     expect(warehouse.firmware).not.toHaveBeenCalled();
+  });
+
+  describe("against a store on a clock", () => {
+    const CANCELLED = AppError.timeout("cancelled", "STORE_CANCELLED");
+    let startedAt: number;
+
+    // Every store read answers 2.5 s after it is sent, or fails the moment its request gives up.
+    function storeAnswersAfter2500Ms(thingName: string) {
+      vi.spyOn(testApp.module.get(ServingStoreClientService), "query").mockImplementation(
+        (sql, _settings, signal) =>
+          new Promise((resolve) => {
+            const rows = sql.includes("AS bucket_start, client_id, count()")
+              ? [["2026-08-17 10:00:00.000", thingName, STORE.count]]
+              : [];
+            const answer = setTimeout(() => resolve(success({ rows })), 2_500);
+            signal?.addEventListener("abort", () => {
+              clearTimeout(answer);
+              resolve(failure(CANCELLED));
+            });
+          }),
+      );
+    }
+
+    function answered(request: ReturnType<GetIotDeviceGroupMonitoringUseCase["execute"]>) {
+      return request.then((result) => ({ result, at: Date.now() - startedAt }));
+    }
+
+    beforeEach(() => {
+      vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("answers a request that joins another's store load from its own store read", async () => {
+      const { groupId, device } = await seedGroupWithDevice();
+      // Postgres and the fleet index answer at once, so only the store's clock decides.
+      const members = await groupRepository.listMemberThings(groupId);
+      vi.spyOn(groupRepository, "listMemberThings").mockResolvedValue(members);
+      vi.spyOn(awsAdapter, "searchThingsConnectivity").mockResolvedValue(success(new Map()));
+      const warehouse = answerFacts(databricksAdapter, device.thingName, WAREHOUSE);
+      storeAnswersAfter2500Ms(device.thingName);
+      vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve(success(true)), 3_000)),
+      );
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      startedAt = Date.now();
+
+      // The first request's store reads start at 3 s, and the second request arrives at 4 s.
+      const first = answered(useCase.execute(groupId, WINDOW, "store"));
+      await vi.advanceTimersByTimeAsync(4_000);
+      const second = answered(useCase.execute(groupId, WINDOW, "store"));
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      const [a, b] = await Promise.all([first, second]);
+      assertSuccess(a.result);
+      assertSuccess(b.result);
+      expect(a.at).toBe(5_000);
+      expect(a.result.value.throughput[0]?.count).toBe(WAREHOUSE.count);
+      expect(b.at).toBe(6_500);
+      expect(b.result.value.throughput[0]?.count).toBe(STORE.count);
+      expect(warehouse.throughput).toHaveBeenCalledOnce();
+    });
   });
 
   it("propagates a repository failure", async () => {
