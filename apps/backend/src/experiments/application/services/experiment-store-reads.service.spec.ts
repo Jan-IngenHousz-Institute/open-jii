@@ -810,6 +810,20 @@ describe("ExperimentStoreReadsService", () => {
     expect(flow).not.toHaveBeenCalled();
   });
 
+  it("reads one table's newest row time from the store without its listing", async () => {
+    const listing = vi.spyOn(store, "getExperimentTableMetadata");
+    const read = vi
+      .spyOn(store, "getExperimentTableLatestRowAt")
+      .mockResolvedValue(success("2026-09-22T10:05:00.000Z"));
+
+    const result = await reads.latestRowAt("e1", "macro", "m1");
+
+    assertSuccess(result);
+    expect(result.value).toBe("2026-09-22T10:05:00.000Z");
+    expect(read).toHaveBeenCalledWith("e1", "macro", "m1");
+    expect(listing).not.toHaveBeenCalled();
+  });
+
   it("lists a table the sheets match with their schema, and a revision that moves with them", async () => {
     vi.spyOn(store, "getExperimentTableMetadata").mockResolvedValue(
       success([

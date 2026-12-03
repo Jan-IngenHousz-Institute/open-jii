@@ -94,6 +94,14 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     return this.numberAnswers.typed(experimentId, withCustomMetadata.value);
   }
 
+  latestRowAt(
+    experimentId: string,
+    tableType: ExperimentTableType,
+    identifier: string,
+  ): Promise<Result<string | null>> {
+    return this.store.getExperimentTableLatestRowAt(experimentId, tableType, identifier);
+  }
+
   viewColumns(tableType: ExperimentTableType, identifier: string): Promise<Result<string[]>> {
     const columns = this.store.getExperimentTableColumns(tableType, identifier);
     if (columns.isFailure()) {

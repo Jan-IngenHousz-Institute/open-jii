@@ -493,6 +493,74 @@ describe("DatabricksAdapter", () => {
     });
   });
 
+  describe("getExperimentTableLatestRowAt", () => {
+    const experimentId = "exp-123";
+
+    function answering(rows: (string | null)[][]) {
+      return vi
+        .spyOn(testApp.module.get(DatabricksSqlService), "executeSqlQuery")
+        .mockResolvedValue(
+          success({
+            columns: [
+              {
+                name: "latest_row_at",
+                type_name: "TIMESTAMP",
+                type_text: "TIMESTAMP",
+                position: 0,
+              },
+            ],
+            rows,
+            totalRows: rows.length,
+            truncated: false,
+          }),
+        );
+    }
+
+    it("reads only the table's newest row time from the metadata view", async () => {
+      const execute = answering([["2026-09-22T10:05:00.000Z"]]);
+
+      const result = await databricksAdapter.getExperimentTableLatestRowAt(
+        experimentId,
+        "macro",
+        "m1",
+      );
+
+      assertSuccess(result);
+      expect(result.value).toBe("2026-09-22T10:05:00.000Z");
+      expect(execute.mock.calls[0]?.[1]).toBe(
+        "SELECT `latest_row_at` FROM test_catalog.default.experiment_table_metadata_view WHERE `experiment_id` = 'exp-123' AND `table_type` = 'macro' AND `identifier` = 'm1'",
+      );
+    });
+
+    it("passes on a failure of the read", async () => {
+      vi.spyOn(testApp.module.get(DatabricksSqlService), "executeSqlQuery").mockResolvedValue(
+        failure(AppError.internal("warehouse down")),
+      );
+
+      const result = await databricksAdapter.getExperimentTableLatestRowAt(
+        experimentId,
+        "static",
+        "raw_data",
+      );
+
+      assertFailure(result);
+      expect(result.error.message).toBe("warehouse down");
+    });
+
+    it("reads none for a table the view does not list", async () => {
+      answering([]);
+
+      const result = await databricksAdapter.getExperimentTableLatestRowAt(
+        experimentId,
+        "upload",
+        "missing",
+      );
+
+      assertSuccess(result);
+      expect(result.value).toBeNull();
+    });
+  });
+
   describe("getExperimentTableColumns", () => {
     it("describes the table's view and keeps only the column section", async () => {
       const sqlService = testApp.module.get(DatabricksSqlService);

@@ -2,7 +2,7 @@ import { faker } from "@faker-js/faker";
 import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { Logger } from "@nestjs/common";
 import type { Cache } from "cache-manager";
-import { expect } from "vitest";
+import { expect, onTestFinished } from "vitest";
 
 import {
   DATA_QUERY_MAX_LIMIT,
@@ -20,6 +20,7 @@ import {
 } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
+import { AnnotationMergerService } from "../../application/services/annotation-merger.service";
 import { ContributorAnonymizerService } from "../../application/services/contributor-anonymizer.service";
 import type { AnnotationRecord } from "../models/experiment-data-annotation.model";
 import { PAGE_BYTE_LIMIT, PAGE_TOO_LARGE_MESSAGE } from "../models/experiment-data.model";
@@ -73,6 +74,7 @@ describe("ExperimentDataRepository", () => {
     // Table metadata is cached per experiment; the fixtures reuse it.
     await testApp.module.get<Cache>(CACHE_MANAGER).clear();
     vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(success(VIEW_COLUMNS));
+    vi.spyOn(databricksPort, "getExperimentTableLatestRowAt").mockResolvedValue(success(null));
   });
 
   afterEach(() => {
@@ -522,6 +524,139 @@ describe("ExperimentDataRepository", () => {
       expect(first.error.message).toContain("warehouse unavailable");
       assertSuccess(second);
       expect(metadataSpy).toHaveBeenCalledTimes(2);
+    });
+
+    describe("newest row time", () => {
+      const listed: ExperimentTableMetadata = {
+        identifier: "raw_data",
+        tableType: "static",
+        displayName: null,
+        rowCount: 100,
+        latestRowAt: "2026-09-22T10:00:00.000Z",
+        schemaRevision: null,
+        macroSchema: null,
+        questionsSchema: null,
+        customMetadataSchema: null,
+      };
+      const READ_NOW = "2026-09-22T10:05:00.000Z";
+      const pageData = {
+        columns: [{ name: "id", type_name: "string", type_text: "string", position: 0 }],
+        rows: [["1"]],
+        totalRows: 1,
+        truncated: false,
+      };
+      const FILTERS = [{ column: "id", operator: "equals" as const, value: "1" }];
+
+      /** A gate the test opens, opened in any case once it finishes. */
+      function heldUntilReleased() {
+        let release = (): void => undefined;
+        const released = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        // A page left in flight would be joined by the next test's identical page.
+        onTestFinished(() => {
+          release();
+        });
+        return { released, release };
+      }
+
+      beforeEach(() => {
+        vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(success([listed]));
+        vi.spyOn(databricksPort, "buildExperimentQuery").mockReturnValue(success("SELECT 1"));
+        vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(success(pageData));
+      });
+
+      it.each([
+        { path: "a page", filters: undefined },
+        { path: "a filtered page", filters: FILTERS },
+      ])("reads it for $path rather than taking the cached listing's", async ({ filters }) => {
+        const latest = vi
+          .spyOn(databricksPort, "getExperimentTableLatestRowAt")
+          .mockResolvedValue(success(READ_NOW));
+
+        const page = await repository.getTableData({
+          ...baseParams,
+          page: 1,
+          pageSize: 5,
+          filters,
+        });
+
+        assertSuccess(page);
+        expect(page.value[0]?.latestRowAt).toBe(READ_NOW);
+        expect(latest).toHaveBeenCalledWith(experimentId, "static", "raw_data");
+      });
+
+      it.each([
+        { path: "a page", filters: undefined, statements: 1 },
+        { path: "a filtered page", filters: FILTERS, statements: 2 },
+      ])(
+        "reads it only once $path has returned, so a batch that lands meanwhile is counted",
+        async ({ filters, statements }) => {
+          const { released, release } = heldUntilReleased();
+          const execute = vi
+            .spyOn(databricksPort, "executeSqlQuery")
+            .mockImplementation(async () => {
+              await released;
+              return success(pageData);
+            });
+          let newest = listed.latestRowAt;
+          const latest = vi
+            .spyOn(databricksPort, "getExperimentTableLatestRowAt")
+            .mockImplementation(() => Promise.resolve(success(newest)));
+
+          const reading = repository.getTableData({ ...baseParams, page: 1, pageSize: 5, filters });
+          await vi.waitFor(() => {
+            expect(execute).toHaveBeenCalledTimes(statements);
+          });
+          expect(latest).not.toHaveBeenCalled();
+          newest = READ_NOW;
+          release();
+          const page = await reading;
+
+          assertSuccess(page);
+          expect(page.value[0]?.latestRowAt).toBe(READ_NOW);
+          expect(latest).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it.each([
+        { path: "a page", filters: undefined },
+        { path: "a filtered page", filters: FILTERS },
+      ])("logs $path once, after its newest row time is in", async ({ filters }) => {
+        const { released, release } = heldUntilReleased();
+        vi.spyOn(databricksPort, "getExperimentTableLatestRowAt").mockImplementation(async () => {
+          await released;
+          return success(READ_NOW);
+        });
+        const merge = vi.spyOn(testApp.module.get(AnnotationMergerService), "merge");
+        const log = vi.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
+        const summaries = () =>
+          log.mock.calls
+            .map(([entry]) => JSON.stringify(entry))
+            .filter((entry) => entry.includes('"msg":"Experiment data read"'));
+
+        const reading = repository.getTableData({ ...baseParams, page: 1, pageSize: 5, filters });
+        await vi.waitFor(() => {
+          expect(merge.mock.settledResults).toHaveLength(1);
+        });
+        expect(summaries()).toHaveLength(0);
+        release();
+        assertSuccess(await reading);
+
+        expect(summaries()).toHaveLength(1);
+        expect(summaries()[0]).toMatch(/"latestRowAtMs":\d+/);
+      });
+
+      it("still serves the page when it cannot be read", async () => {
+        vi.spyOn(databricksPort, "getExperimentTableLatestRowAt").mockResolvedValue(
+          failure(AppError.internal("warehouse unavailable")),
+        );
+
+        const page = await repository.getTableData({ ...baseParams, page: 1, pageSize: 5 });
+
+        assertSuccess(page);
+        expect(page.value[0]).toMatchObject({ totalRows: 100, latestRowAt: null });
+      });
     });
 
     it("tags contributor id filters with the pseudonym salt when anonymizing", async () => {

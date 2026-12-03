@@ -5,6 +5,7 @@ import { ExperimentTableName } from "@repo/api/domains/experiment/data/experimen
 import type {
   ExperimentAsOfJoin,
   ExperimentTableMetadata,
+  ExperimentTableType,
 } from "../../../experiments/core/models/experiment-data.model";
 import { DatabricksPort as ExperimentDatabricksPort } from "../../../experiments/core/ports/databricks.port";
 import type {
@@ -956,6 +957,36 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
     });
 
     return success(metadata);
+  }
+
+  async getExperimentTableLatestRowAt(
+    experimentId: string,
+    tableType: ExperimentTableType,
+    identifier: string,
+  ): Promise<Result<string | null>> {
+    const catalog = this.configService.getCatalogName();
+    const schema = this.configService.getCentrumSchemaName();
+    const queryResult = this.queryBuilder.buildQuery({
+      table: `${catalog}.${schema}.experiment_table_metadata_view`,
+      columns: ["latest_row_at"],
+      whereConditions: [
+        ["experiment_id", experimentId],
+        ["table_type", tableType],
+        ["identifier", identifier],
+      ],
+    });
+    if (queryResult.isFailure()) {
+      return queryResult;
+    }
+
+    const result = await this.sqlService.executeSqlQuery(schema, queryResult.value);
+    if (result.isFailure()) {
+      return failure(result.error);
+    }
+    if (!("rows" in result.value)) {
+      return failure(AppError.internal("Invalid query result format", "INVALID_QUERY_RESULT"));
+    }
+    return success(this.toIsoOrNull(result.value.rows[0]?.[0]));
   }
 
   /**
