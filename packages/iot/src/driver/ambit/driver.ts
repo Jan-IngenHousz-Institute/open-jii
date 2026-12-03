@@ -13,30 +13,30 @@
  * the constant `7A1E3AA1` footer. The wake poll still runs first: a
  * protocol write must not race the sleep loop.
  */
-import type { DeviceIdentity, SensorFamily } from "../../core/families";
-import type { ITransportAdapter } from "../../transport/interface";
-import { INFO_COMMAND, parseInfoData, reportedMac } from "../../utils/device-info/device-info";
+import type { DeviceIdentity, SensorFamily } from "../../core/families.ts";
+import type { ITransportAdapter } from "../../transport/interface.ts";
+import { INFO_COMMAND, parseInfoData, reportedMac } from "../../utils/device-info/device-info.ts";
 import {
   collectReply,
   parseOpenJiiEnvelope,
   parseOpenJiiTopLevelError,
-} from "../../utils/framing/openjii-envelope";
-import type { RxCollectorHooks } from "../../utils/framing/openjii-envelope";
-import type { Logger } from "../../utils/logger/logger";
-import { DeviceDriver } from "../driver-base";
-import type { CommandResult, ExecuteOptions } from "../driver-base";
+} from "../../utils/framing/openjii-envelope.ts";
+import type { RxCollectorHooks } from "../../utils/framing/openjii-envelope.ts";
+import type { Logger } from "../../utils/logger/logger.ts";
+import { DeviceDriver } from "../driver-base.ts";
+import type { CommandResult, ExecuteOptions } from "../driver-base.ts";
 import {
   AMBIT_BAD_COMMAND,
   AMBIT_COMMANDS,
   AMBIT_COMMAND_OVERRIDES,
   AMBIT_SILENT_COMMANDS,
-} from "./commands";
-import { AMBIT_FRAMING } from "./config";
-import type { AmbitDriverConfig } from "./config";
-import { parseAmbitBootDump } from "./device-info";
-import type { AmbitDeviceInfo } from "./device-info";
-import type { AmbitStreamEvents } from "./interface";
-import { AMBIT_REPLY_PARSERS } from "./response-parsers";
+} from "./commands.ts";
+import { AMBIT_FRAMING } from "./config.ts";
+import type { AmbitDriverConfig } from "./config.ts";
+import { parseAmbitBootDump } from "./device-info.ts";
+import type { AmbitDeviceInfo } from "./device-info.ts";
+import type { AmbitStreamEvents } from "./interface.ts";
+import { AMBIT_REPLY_PARSERS } from "./response-parsers.ts";
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

@@ -10,9 +10,9 @@ openJII is a mobile application developed using [Expo](https://expo.dev/). This 
 
 Make sure you have the following installed:
 
-- [Node.js](https://nodejs.org/) (v24+, see the repo `.nvmrc`)
+- [Node.js](https://nodejs.org/) (v26+, see the repo `.nvmrc`)
 - [Expo CLI](https://docs.expo.dev/get-started/installation/)
-- [EAS CLI](https://docs.expo.dev/eas-update/intro/) (`npm install -g eas-cli`)
+- [EAS CLI](https://docs.expo.dev/eas-update/intro/) (`pnpm add --global eas-cli`; run `pnpm setup` once first so pnpm's global bin directory is on your `PATH`)
 - Xcode (for iOS development)
 - Android Studio (for Android development)
 
@@ -218,7 +218,7 @@ The app uses [Drizzle ORM](https://orm.drizzle.team/) with [Expo SQLite](https:/
 1. Edit the schema in `src/services/db/schema.ts`.
 2. Generate a new migration:
    ```bash
-   npx drizzle-kit generate
+   pnpm exec drizzle-kit generate
    ```
 3. Update `drizzle/migrations.ts` to import the new `.sql` file (drizzle-kit regenerates this, but verify it).
 4. Rebuild and test — `useMigrations()` will automatically apply the new migration on next app launch.

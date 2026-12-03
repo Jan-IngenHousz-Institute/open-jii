@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { FIXTURES, FixtureServer, parseArgs } from "./status-fixtures.js";
+import { FIXTURES, FixtureServer, parseArgs } from "./status-fixtures.ts";
 
 describe("parseArgs", () => {
   it("serves the operational sample on port 3031 by default", () => {

@@ -14,7 +14,7 @@
  *
  * Run:
  *   pnpm test:generate               # from apps/macro-sandbox
- *   npx tsx test/data/generate.ts     # direct
+ *   pnpm exec tsx test/scripts/generate.ts  # direct
  */
 import { createCipheriv, randomBytes } from "crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "fs";

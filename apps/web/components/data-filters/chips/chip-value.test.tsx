@@ -32,7 +32,7 @@ describe("ChipValue", () => {
     const pending = new Promise<void>((resolve) => {
       unblock = resolve;
     });
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       unblock: pending,
       body: () => [createExperimentDataTable({ filterEvaluatedAt: serverAt })],
     });

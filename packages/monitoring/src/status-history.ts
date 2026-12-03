@@ -1,5 +1,5 @@
-import { DAY_MINUTES, STATUS_HISTORY_DAYS } from "./status-document.js";
-import type { ComponentState, DayRecord, DayState } from "./status-document.js";
+import { DAY_MINUTES, STATUS_HISTORY_DAYS } from "./status-document.ts";
+import type { ComponentState, DayRecord, DayState } from "./status-document.ts";
 
 const MINUTE_MS = 60_000;
 

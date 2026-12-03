@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { INFO_COMMAND, parseInfoData, parseInfoReply, reportedMac } from "./device-info";
+import { INFO_COMMAND, parseInfoData, parseInfoReply, reportedMac } from "./device-info.ts";
 
 describe("INFO contract", () => {
   it("is the JSON INFO command", () => {

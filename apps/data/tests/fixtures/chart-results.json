@@ -2085,6 +2085,64 @@
       ]
     ]
   },
+  "uploadListExtremes": {
+    "columns": [
+      "plot",
+      "depths_min",
+      "depths_max",
+      "tags_min",
+      "tags_max",
+      "ratios_min",
+      "ratios_max"
+    ],
+    "types": [
+      "STRING",
+      "ARRAY<BIGINT>",
+      "ARRAY<BIGINT>",
+      "ARRAY<STRING>",
+      "ARRAY<STRING>",
+      "ARRAY<DOUBLE>",
+      "ARRAY<DOUBLE>"
+    ],
+    "rows": [
+      [
+        "P1",
+        "[\"1\"]",
+        "[\"1\",\"10\"]",
+        "[\"a\"]",
+        "[\"b\"]",
+        "[\"0.3\"]",
+        "[\"0.5\",\"1.2500000000000002\"]"
+      ],
+      [
+        "P2",
+        "[null,\"5\"]",
+        "[\"-3\"]",
+        "[null]",
+        "[\"B\",\"a\"]",
+        "[\"0.3\",null]",
+        "[\"0.30000000000000004\"]"
+      ],
+      [
+        "P3",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      [
+        "P4",
+        "[]",
+        "[\"0\"]",
+        "[]",
+        "[\"\"]",
+        "[]",
+        "[\"-0.5\"]"
+      ]
+    ]
+  },
   "uploadSeries": {
     "columns": [
       "id",

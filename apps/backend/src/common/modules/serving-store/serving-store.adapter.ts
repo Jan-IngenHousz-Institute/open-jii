@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { createHash } from "crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import type {
   ExperimentAsOfJoin,
@@ -9,12 +10,24 @@ import type {
 import { PageBytes } from "../../../experiments/core/models/page-bytes.model";
 import type {
   ServingStorePort,
+  StoreChangeMark,
   StoreMetadataSheet,
   StoreQuery,
   StoreQueryColumn,
   StoreQueryParams,
 } from "../../../experiments/core/ports/serving-store.port";
 import { STORE_QUERY_TOO_LARGE } from "../../../experiments/core/ports/serving-store.port";
+import type { DeviceLifecycleEventRow } from "../../../iot/core/models/device-lifecycle-event.model";
+import type {
+  DeviceBatteryRow,
+  DeviceFirmwareVersionRow,
+  DeviceMacroRow,
+  DeviceMeasurementRow,
+  DevicePayloadBreakdownRow,
+  DeviceThroughputRow,
+  DeviceWindow,
+} from "../../../iot/core/ports/device-reads.port";
+import type { ServingStorePort as IotServingStorePort } from "../../../iot/core/ports/serving-store.port";
 import { MetricsTable } from "../../../metrics/core/models/metrics-table.model";
 import type {
   ActivityWindowsRow,
@@ -31,6 +44,7 @@ import type {
 } from "../../../metrics/core/ports/metrics-reads.port";
 import type {
   ClientTotalsRow,
+  ExperimentActivityRow,
   ServingStorePort as MetricsServingStorePort,
 } from "../../../metrics/core/ports/serving-store.port";
 import { AppError, failure, success } from "../../utils/fp-utils";
@@ -41,13 +55,21 @@ import { VariantSchema } from "../databricks/services/query-builder/schema/varia
 import type { SchemaData } from "../databricks/services/sql/sql.types";
 import { CellValues } from "./services/client/cell-values";
 import { ServingStoreClientService } from "./services/client/client.service";
+import type { StoreResult } from "./services/client/client.service";
 import { StoreAggregation } from "./services/query-builder/store-aggregation";
 import { StoreQueryBuilder } from "./services/query-builder/store-query-builder";
 import type { StoreAsOfSecondary } from "./services/query-builder/store-query-builder";
 import { StoreTables } from "./services/query-builder/store-tables";
+import type { StoreColumn } from "./services/query-builder/store-tables";
 
 /** The setting the reader's row policy on each table reads (infrastructure/modules/serving-store). */
 export const EXPERIMENT_SETTING = "SQL_experiment";
+
+// The store's DateTime64 range, which the feed clamps every capture time into.
+const WHOLE_HISTORY: DeviceWindow = {
+  from: "1900-01-01T00:00:00Z",
+  to: "2299-12-31T23:59:59.999999Z",
+};
 
 const TABLE_TYPES: Record<string, ExperimentTableType> = {
   static: "static",
@@ -56,13 +78,67 @@ const TABLE_TYPES: Record<string, ExperimentTableType> = {
 };
 
 @Injectable()
-export class ServingStoreAdapter implements ServingStorePort, MetricsServingStorePort {
+export class ServingStoreAdapter
+  implements ServingStorePort, IotServingStorePort, MetricsServingStorePort
+{
   private readonly logger = new Logger(ServingStoreAdapter.name);
+
+  // Every device page asks, and the answer changes once, when the events reload lands.
+  private static readonly DEVICE_EVENTS_CHECK_TTL_MS = 60_000;
+  private deviceEventsLoaded: { value: boolean; check: number; expiresAt: number } | null = null;
+  // Numbers each check as it starts, since two can start in the same millisecond.
+  private deviceEventsChecksStarted = 0;
+  // The signal of the device page request whose reads run inside `readUntil`.
+  private static readonly deviceRequest = new AsyncLocalStorage<AbortSignal>();
 
   constructor(private readonly client: ServingStoreClientService) {}
 
   isConfigured(): boolean {
     return this.client.isConfigured();
+  }
+
+  isStoreFailure(error: AppError): boolean {
+    return this.client.isStoreFailure(error);
+  }
+
+  async hasDeviceEventsLoaded(): Promise<Result<boolean>> {
+    const cached = this.deviceEventsLoaded;
+    if (cached !== null && cached.expiresAt > Date.now()) {
+      return success(cached.value);
+    }
+
+    this.deviceEventsChecksStarted += 1;
+    const check = this.deviceEventsChecksStarted;
+    const read = await this.deviceQuery("SELECT reloaded FROM device_events_reloaded");
+    if (read.isFailure()) {
+      this.logger.warn({
+        msg: "Device events check failed; device pages read from the warehouse",
+        operation: "hasDeviceEventsLoaded",
+        errorCode: read.error.code,
+      });
+      return read;
+    }
+
+    const loaded = read.value.rows.length > 0;
+    // Checks across a reload can finish out of order, and the one started last saw the store last.
+    const isLatestStarted =
+      this.deviceEventsLoaded === null || check > this.deviceEventsLoaded.check;
+    if (isLatestStarted) {
+      this.deviceEventsLoaded = {
+        value: loaded,
+        check,
+        expiresAt: Date.now() + ServingStoreAdapter.DEVICE_EVENTS_CHECK_TTL_MS,
+      };
+    }
+    return success(loaded);
+  }
+
+  readUntil<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T> {
+    return ServingStoreAdapter.deviceRequest.run(signal, read);
+  }
+
+  private deviceQuery(sql: string): Promise<Result<StoreResult>> {
+    return this.client.query(sql, {}, ServingStoreAdapter.deviceRequest.getStore());
   }
 
   holdsTable(tableName: string): boolean {
@@ -97,17 +173,20 @@ export class ServingStoreAdapter implements ServingStorePort, MetricsServingStor
 
   /**
    * Each table with rows, counted when read as gold's listing counts them, with the schemas the
-   * feed stored per batch merged into one per payload column.
+   * feed stored per batch merged into one per payload column and a revision of the rows it holds.
    */
   async getExperimentTableMetadata(
     experimentId: string,
   ): Promise<Result<ExperimentTableMetadata[]>> {
     const experiment = this.experimentArgument(experimentId);
+    // Every insert stamps arrived_at afresh and no writer sets it, so a sum over the rows that win
+    // moves with any replacement, whichever insert was stamped or became visible first.
+    const contentRevision = "toString(sum(cityHash64(_commit_version, arrived_at)))";
     const tablesSql = [
-      `SELECT 'static' AS table_type, 'raw_data' AS identifier, CAST(NULL AS Nullable(String)) AS display_name, count() AS row_count, max(processed_timestamp) AS latest_row_at FROM experiment_measurements(${experiment}) HAVING count() > 0`,
-      `SELECT 'macro', macro_id, NULL, count(), max(processed_timestamp) FROM experiment_macro_results(${experiment}) WHERE macro_id IS NOT NULL GROUP BY macro_id`,
+      `SELECT 'static' AS table_type, 'raw_data' AS identifier, CAST(NULL AS Nullable(String)) AS display_name, count() AS row_count, max(processed_timestamp) AS latest_row_at, ${contentRevision} AS content_revision FROM experiment_measurements(${experiment}) HAVING count() > 0`,
+      `SELECT 'macro', macro_id, NULL, count(), max(processed_timestamp), ${contentRevision} FROM experiment_macro_results(${experiment}) WHERE macro_id IS NOT NULL GROUP BY macro_id`,
       // The newest upload names the table, so a rename shows once it is uploaded.
-      `SELECT 'upload', upload_table_id, argMax(upload_table_name, uploaded_at), count(), max(uploaded_at) FROM experiment_uploads(${experiment}) WHERE upload_table_id IS NOT NULL GROUP BY upload_table_id`,
+      `SELECT 'upload', upload_table_id, argMax(upload_table_name, uploaded_at), count(), max(uploaded_at), ${contentRevision} FROM experiment_uploads(${experiment}) WHERE upload_table_id IS NOT NULL GROUP BY upload_table_id`,
     ].join("\nUNION ALL\n");
     const schemasSql = `SELECT table_type, identifier, payload, schema FROM experiment_payload_schemas(${experiment})`;
 
@@ -124,20 +203,25 @@ export class ServingStoreAdapter implements ServingStorePort, MetricsServingStor
 
     const schemas = this.mergedSchemas(schemasResult.value.rows);
     const tables = tablesResult.value.rows.map(
-      ([tableType, identifier, displayName, rowCount, latestRowAt]) => {
+      ([tableType, identifier, displayName, rowCount, latestRowAt, revision]) => {
         const type = TABLE_TYPES[String(tableType)] ?? "static";
         const name = String(identifier);
         const schemaOf = (payload: string) => schemas.get(`${type}:${name}:${payload}`) ?? null;
         const macroSchema = type === "macro" ? schemaOf("macro_output") : null;
         const questionsSchema = type === "upload" ? null : schemaOf("questions_data");
         const uploadSchema = type === "upload" ? schemaOf("uploaded_data") : null;
+        const columns = StoreTables.of(type, name)?.columns ?? [];
         return {
           identifier: name,
           tableType: type,
           displayName: typeof displayName === "string" ? displayName : null,
           rowCount: Number(rowCount),
           latestRowAt: CellValues.text(latestRowAt, "TIMESTAMP"),
-          schemaRevision: this.schemaRevision([macroSchema, questionsSchema, null, uploadSchema]),
+          schemaRevision: this.schemaRevision(
+            [macroSchema, questionsSchema, null, uploadSchema],
+            columns,
+          ),
+          contentRevision: typeof revision === "string" ? revision : null,
           macroSchema,
           questionsSchema,
           customMetadataSchema: null,
@@ -153,6 +237,57 @@ export class ServingStoreAdapter implements ServingStorePort, MetricsServingStor
       tables: tables.length,
     });
     return success(tables);
+  }
+
+  /**
+   * Reads the tables directly rather than through their FINAL views, so their arrival time indexes
+   * can leave granules whose rows all arrived before `since` unread.
+   */
+  async getExperimentChangeMark(
+    experimentId: string,
+    since: string | null,
+  ): Promise<Result<StoreChangeMark>> {
+    const escape = (value: string) => new StoreQueryBuilder().escapeValue(value);
+    // A row is stamped as its insert begins and counted once it finishes, so the start trails the
+    // store's clock by more than any insert takes.
+    const nextFrom = "now64(6, 'UTC') - INTERVAL 10 MINUTE";
+    const from = since === null ? nextFrom : `toDateTime64(${escape(since)}, 6, 'UTC')`;
+    const arrived = ["measurements", "macro_results", "uploads"]
+      .map(
+        (table) =>
+          `SELECT arrived_at FROM ${table} WHERE experiment_id = ${escape(experimentId)} AND arrived_at >= least(${from}, ${nextFrom})`,
+      )
+      .join(" UNION ALL ");
+    // Rows that arrived together or out of order still change the count, and a replacement that
+    // a merge has already folded in still moves the newest arrival.
+    const arrivalsFrom = (start: string) =>
+      `concat(toString(countIf(arrived_at >= ${start})), ':', toString(maxIf(arrived_at, arrived_at >= ${start})))`;
+    const experiment = this.experimentArgument(experimentId);
+    const sql = `${[
+      `SELECT toString(${from})`,
+      arrivalsFrom(from),
+      `toString(${nextFrom})`,
+      arrivalsFrom(nextFrom),
+      `(SELECT count() FROM experiment_payload_schemas(${experiment}))`,
+      `(SELECT concat(toString(count()), ':', toString(max(_commit_version))) FROM experiment_metadata_sheets(${experiment}))`,
+    ].join(", ")} FROM (${arrived})`;
+
+    const rows: unknown[][] = [];
+    const read = await this.client.stream(sql, { [EXPERIMENT_SETTING]: experimentId }, (row) => {
+      rows.push(row);
+      return true;
+    });
+    if (read.isFailure()) {
+      return read;
+    }
+    const [countedFrom, arrivals, nextCountedFrom, nextArrivals, schemas, sheets] =
+      rows.at(0) ?? [];
+    const others = `${String(schemas)}|${String(sheets)}`;
+    return success({
+      since: String(countedFrom),
+      revision: `${String(arrivals)}|${others}`,
+      next: { since: String(nextCountedFrom), revision: `${String(nextArrivals)}|${others}` },
+    });
   }
 
   getExperimentTableColumns(
@@ -432,6 +567,276 @@ export class ServingStoreAdapter implements ServingStorePort, MetricsServingStor
     return success(result.value.rows.flatMap(([id]) => (typeof id === "string" ? [id] : [])));
   }
 
+  async getDeviceLastActivity(
+    thingName: string,
+    experimentIds: string[],
+  ): Promise<Result<{ lastDataAt: string | null }>> {
+    const device = this.deviceArgument(thingName);
+    const experiments = `experiments = ${this.experimentList(experimentIds)}`;
+    const result = await this.deviceQuery(
+      `SELECT last_data_at FROM device_last_activity(${device}, ${experiments})`,
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    const lastDataAt = result.value.rows.at(0)?.at(0);
+    return success({ lastDataAt: CellValues.text(lastDataAt, "TIMESTAMP") });
+  }
+
+  async getDeviceExperimentIds(
+    thingName: string,
+    window?: DeviceWindow,
+  ): Promise<Result<string[]>> {
+    const result = await this.deviceQuery(
+      [
+        "SELECT experiment_id",
+        `FROM device_experiment_ids(${this.deviceWindowArguments(thingName, window ?? WHOLE_HISTORY)})`,
+        "ORDER BY experiment_id",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(result.value.rows.flatMap(([id]) => (typeof id === "string" ? [id] : [])));
+  }
+
+  async getDeviceLifecycleEvents(
+    thingName: string,
+    from: string,
+    to: string,
+    limit: number,
+  ): Promise<Result<DeviceLifecycleEventRow[]>> {
+    const result = await this.deviceQuery(
+      [
+        "SELECT event_type, event_timestamp, disconnect_reason, session_identifier",
+        `FROM device_lifecycle_events(${this.deviceArgument(thingName)})`,
+        `WHERE ${this.window("event_timestamp", from, to)}`,
+        "ORDER BY event_timestamp ASC",
+        `LIMIT ${limit}`,
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([eventType, eventTimestamp, disconnectReason, sessionIdentifier]) => ({
+        eventType: CellValues.textOrNull(eventType),
+        eventTimestamp: CellValues.text(eventTimestamp, "TIMESTAMP"),
+        disconnectReason: CellValues.textOrNull(disconnectReason),
+        sessionIdentifier: CellValues.textOrNull(sessionIdentifier),
+      })),
+    );
+  }
+
+  async getDeviceThroughput(
+    thingName: string,
+    experimentIds: string[],
+    from: string,
+    to: string,
+    bucket: "hour" | "day",
+  ): Promise<Result<DeviceThroughputRow[]>> {
+    const result = await this.deviceQuery(
+      [
+        `SELECT ${this.timeBucket(bucket)} AS bucket_start, experiment_id, count()`,
+        `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
+        `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
+        "GROUP BY bucket_start, experiment_id",
+        "ORDER BY bucket_start ASC",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([bucketStart, experimentId, count]) => ({
+        bucketStart: CellValues.text(bucketStart, "TIMESTAMP"),
+        experimentId: CellValues.textOrNull(experimentId),
+        count: Number(count),
+      })),
+    );
+  }
+
+  /** avg skips nulls, so a bucket without a reported battery is null. */
+  async getDeviceBatterySeries(
+    thingName: string,
+    experimentIds: string[],
+    from: string,
+    to: string,
+    bucket: "hour" | "day",
+  ): Promise<Result<DeviceBatteryRow[]>> {
+    const result = await this.deviceQuery(
+      [
+        `SELECT ${this.timeBucket(bucket)} AS bucket_start, avg(device_battery)`,
+        `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
+        `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
+        "GROUP BY bucket_start",
+        "ORDER BY bucket_start ASC",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([bucketStart, averageBattery]) => ({
+        bucketStart: CellValues.text(bucketStart, "TIMESTAMP"),
+        averageBattery: CellValues.numberOrNull(averageBattery),
+      })),
+    );
+  }
+
+  /** count of a column skips nulls, which is what makes the coverage counts work. */
+  async getDevicePayloadBreakdown(
+    thingName: string,
+    experimentIds: string[],
+    from: string,
+    to: string,
+  ): Promise<Result<DevicePayloadBreakdownRow[]>> {
+    const result = await this.deviceQuery(
+      [
+        "SELECT device_version, protocol_id, workbook_version_id, workbook_run_id, count(),",
+        "  count(latitude), count(device_battery)",
+        `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
+        `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
+        "GROUP BY device_version, protocol_id, workbook_version_id, workbook_run_id",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(
+        ([version, protocolId, workbookVersionId, workbookRunId, count, withGps, withBattery]) => ({
+          deviceVersion: CellValues.textOrNull(version),
+          protocolId: CellValues.textOrNull(protocolId),
+          workbookVersionId: CellValues.textOrNull(workbookVersionId),
+          workbookRunId: CellValues.textOrNull(workbookRunId),
+          count: Number(count),
+          withGps: Number(withGps),
+          withBattery: Number(withBattery),
+        }),
+      ),
+    );
+  }
+
+  /** A measurement can carry several macros, so counts can exceed the measurement total. */
+  async getDeviceMacroBreakdown(
+    thingName: string,
+    experimentIds: string[],
+    from: string,
+    to: string,
+  ): Promise<Result<DeviceMacroRow[]>> {
+    const result = await this.deviceQuery(
+      [
+        "SELECT tupleElement(macro, 'id') AS macro_id, count()",
+        `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
+        "ARRAY JOIN macros AS macro",
+        `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
+        "GROUP BY macro_id",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([macroId, count]) => ({
+        macroId: CellValues.textOrNull(macroId),
+        count: Number(count),
+      })),
+    );
+  }
+
+  /** Per (time bucket, version): by version alone a rollback would read as two overlapping runs. */
+  async getDeviceFirmwareHistory(
+    thingName: string,
+    experimentIds: string[],
+    from: string,
+    to: string,
+    bucket: "hour" | "day",
+  ): Promise<Result<DeviceFirmwareVersionRow[]>> {
+    const result = await this.deviceQuery(
+      [
+        "SELECT device_version, min(timestamp) AS first_seen, max(timestamp), count()",
+        `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
+        `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
+        `GROUP BY ${this.timeBucket(bucket)}, device_version`,
+        "ORDER BY first_seen ASC",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([version, firstSeen, lastSeen, count]) => ({
+        version: CellValues.textOrNull(version),
+        firstSeen: CellValues.text(firstSeen, "TIMESTAMP"),
+        lastSeen: CellValues.text(lastSeen, "TIMESTAMP"),
+        count: Number(count),
+      })),
+    );
+  }
+
+  /** Newest first, each payload as gold's text: keys sorted, NaN as null. */
+  async getDeviceRecentMeasurements(
+    thingName: string,
+    experimentIds: string[],
+    from: string,
+    to: string,
+    limit: number,
+  ): Promise<Result<DeviceMeasurementRow[]>> {
+    const builder = new StoreQueryBuilder();
+    const result = await this.deviceQuery(
+      [
+        "SELECT timestamp, experiment_id, protocol_id, workbook_version_id, device_version,",
+        "  device_battery, latitude, longitude, data",
+        "FROM device_newest_measurements(",
+        `  device = ${builder.escapeValue(thingName)},`,
+        `  experiments = ${this.experimentList(experimentIds)},`,
+        `  from = ${this.time(from)},`,
+        `  to = ${this.time(to)},`,
+        `  rows = ${limit}`,
+        ")",
+        "ORDER BY timestamp DESC, id DESC",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(
+        ([
+          timestamp,
+          experimentId,
+          protocolId,
+          workbookVersionId,
+          deviceVersion,
+          battery,
+          latitude,
+          longitude,
+          sample,
+        ]) => ({
+          timestamp: CellValues.text(timestamp, "TIMESTAMP"),
+          experimentId: CellValues.textOrNull(experimentId),
+          protocolId: CellValues.textOrNull(protocolId),
+          workbookVersionId: CellValues.textOrNull(workbookVersionId),
+          deviceVersion: CellValues.textOrNull(deviceVersion),
+          battery: CellValues.numberOrNull(battery),
+          latitude: CellValues.numberOrNull(latitude),
+          longitude: CellValues.numberOrNull(longitude),
+          sample: CellValues.textOrNull(sample),
+        }),
+      ),
+    );
+  }
+
   async getPublicPlatformTotals(): Promise<Result<PlatformTotalsRow | null>> {
     const columns = [
       "total_measurements",
@@ -619,6 +1024,57 @@ export class ServingStoreAdapter implements ServingStorePort, MetricsServingStor
   }
 
   /**
+   * One pass over the experiment's view, which holds each capture once, counting as the hourly views
+   * do: a measurement whose clock is plausible, per UTC date. The window's distinct contributors and
+   * devices come on the grand total's row, a blank id naming nobody, as the hourly figures drop it.
+   */
+  async getExperimentActivity(
+    experimentId: string,
+    days: number,
+  ): Promise<Result<ExperimentActivityRow>> {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const from = new Date(Date.now() - (days - 1) * dayMs).toISOString().slice(0, 10);
+    // Blank ids are dropped from the distinct ones rather than tested on every row, which cost a
+    // third more time. Blank is what JavaScript's trim() removes, by which the hourly figures drop
+    // an id; [:space:] is ASCII alone.
+    const named = String.raw`[^\\x{9}-\\x{D}\\x{20}\\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]`;
+    const namedLastMonth = (column: string) =>
+      `length(arrayFilter(id -> match(id, '${named}'), groupUniqArrayIf(${column}, timestamp >= now64(6) - INTERVAL 30 DAY)))`;
+    const result = await this.client.query(
+      [
+        "SELECT grouping(date) = 1 AS is_total, toString(toDate(timestamp)) AS date, count(),",
+        `  ${namedLastMonth("user_id")}, ${namedLastMonth("client_id")},`,
+        // One value for the whole query, taken as it starts; a second call would read the clock again.
+        "  formatDateTime(now64(6), '%Y-%m-%dT%H:%i:%S.%fZ', 'UTC')",
+        `FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
+        `WHERE timestamp >= ${this.time(from)} AND timestamp <= now64(6)`,
+        "GROUP BY GROUPING SETS ((date), ())",
+        "ORDER BY date ASC",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    // The grand total's row comes on an empty read too.
+    const isTotal = (row: unknown[]) => row[0] === 1;
+    const [, , , contributors, devices, readAt] = result.value.rows.find(isTotal) ?? [];
+    const daily = result.value.rows
+      .filter((row) => !isTotal(row))
+      .map(([, date, measurements]) => ({
+        date: String(date),
+        experimentId,
+        measurements: Number(measurements),
+      }));
+    return success({
+      daily,
+      contributors: Number(contributors),
+      devices: Number(devices),
+      readAt: String(readAt),
+    });
+  }
+
+  /**
    * A metrics view's columns, each cell as the warehouse's text: the views hold only numbers, text,
    * dates and times, and the store quotes a NaN double, which reads as no number either way.
    */
@@ -665,6 +1121,39 @@ export class ServingStoreAdapter implements ServingStorePort, MetricsServingStor
     return `experiment = ${new StoreQueryBuilder().escapeValue(experimentId)}`;
   }
 
+  private deviceArgument(clientId: string): string {
+    return `devices = [${new StoreQueryBuilder().escapeValue(clientId)}]`;
+  }
+
+  /** A device view looks the device's rows up in the window before it reads them. */
+  private deviceWindowArguments(clientId: string, { from, to }: DeviceWindow): string {
+    return `${this.deviceArgument(clientId)}, from = ${this.time(from)}, to = ${this.time(to)}`;
+  }
+
+  /** The store keeps no row without an experiment, so the given experiments bound a read. */
+  private experimentRows(experimentIds: string[]): string {
+    return `has(CAST(${this.experimentList(experimentIds)} AS Array(String)), experiment_id)`;
+  }
+
+  private experimentList(experimentIds: string[]): string {
+    const builder = new StoreQueryBuilder();
+    return `[${experimentIds.map((id) => builder.escapeValue(id)).join(", ")}]`;
+  }
+
+  /** As charts truncate: toStartOfHour would wrap a time before 1970 into DateTime's range. */
+  private timeBucket(bucket: "hour" | "day"): string {
+    return new StoreQueryBuilder().buildTimeBucketExpression("timestamp", bucket).sql;
+  }
+
+  private window(column: string, from: string, to: string): string {
+    return `${column} BETWEEN ${this.time(from)} AND ${this.time(to)}`;
+  }
+
+  /** The store's plain parser reads no zone, so it refuses an ISO time's Z. */
+  private time(iso: string): string {
+    return `parseDateTime64BestEffort(${new StoreQueryBuilder().escapeValue(iso)}, 6, 'UTC')`;
+  }
+
   private mergedSchemas(rows: unknown[][]): Map<string, string | null> {
     const batches = new Map<string, string[]>();
     for (const [tableType, identifier, payload, schema] of rows) {
@@ -675,11 +1164,12 @@ export class ServingStoreAdapter implements ServingStorePort, MetricsServingStor
   }
 
   /**
-   * Gold's listing fingerprints the macro, questions, custom metadata and upload schemas the same
-   * way, so the two revisions agree.
+   * The macro, questions, custom metadata and upload schemas, as gold's listing fingerprints them,
+   * and the columns the store reads for the table, which a deploy changes with no schema moving.
    */
-  private schemaRevision(schemas: (string | null)[]): string {
-    const joined = schemas.map((schema) => schema ?? "").join("|");
+  private schemaRevision(schemas: (string | null)[], columns: StoreColumn[]): string {
+    const named = columns.map(({ name, type }) => `${name} ${type}`).join(", ");
+    const joined = [...schemas.map((schema) => schema ?? ""), named].join("|");
     return createHash("md5").update(joined).digest("hex");
   }
 

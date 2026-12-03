@@ -4,7 +4,6 @@ import {
   useContentfulInspectorMode,
   useContentfulLiveUpdates,
 } from "@contentful/live-preview/react";
-import type { Document } from "@contentful/rich-text-types";
 import React, { useState } from "react";
 
 import type {
@@ -116,7 +115,7 @@ export const FaqContent: React.FC<Omit<FaqContentProps, "translations">> = ({
                     className="text-muted-foreground text-base/7"
                     {...inspectorProps({ entryId: q.sys.id, fieldId: "answer" })}
                   >
-                    <CtfRichText json={q.answer.json as Document} />
+                    <CtfRichText json={q.answer.json} />
                   </div>
                 )}
               </div>

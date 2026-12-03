@@ -2,7 +2,7 @@
  * Bench instruments: rig equipment a procedure drives but never measures with.
  * Deliberately not a SensorFamily: nothing here is registered, bound to an experiment, or ingested.
  */
-import type { ITransportAdapter } from "../transport/interface";
+import type { ITransportAdapter } from "../transport/interface.ts";
 
 export interface InstrumentReading {
   readonly name: string;

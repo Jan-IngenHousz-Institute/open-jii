@@ -37,11 +37,12 @@
     "graphql-tag": "^2.12.6"
   },
   "devDependencies": {
-    "@graphql-codegen/cli": "^6.2.1",
-    "@graphql-codegen/introspection": "^5.0.1",
-    "@graphql-codegen/typescript": "^5.0.9",
-    "@graphql-codegen/typescript-graphql-request": "^7.0.0",
-    "@graphql-codegen/typescript-operations": "^5.0.9",
+    "@contentful/rich-text-types": "17.0.1",
+    "@graphql-codegen/cli": "^8.0.0",
+    "@graphql-codegen/introspection": "^7.0.0",
+    "@graphql-codegen/schema-ast": "^7.0.0",
+    "@graphql-codegen/typescript-graphql-request": "^8.0.2",
+    "@graphql-codegen/typescript-operations": "^7.0.3",
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",

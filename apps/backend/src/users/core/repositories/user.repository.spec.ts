@@ -219,6 +219,29 @@ describe("UserRepository", () => {
     });
   });
 
+  describe("findApiKeyState", () => {
+    it("reads what decides whether a key still signs its owner in, and counts no request", async () => {
+      const userId = await testApp.createTestUser({});
+      const expiresAt = new Date("2027-01-01T00:00:00.000Z");
+      const key = await testApp.createApiKey(userId, { enabled: false, expiresAt });
+
+      const result = await repository.findApiKeyState(key.id);
+      const [row] = await testApp.database.select().from(apiKeys).where(eq(apiKeys.id, key.id));
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ referenceId: userId, enabled: false, expiresAt });
+      expect(row.requestCount).toBe(key.requestCount);
+      expect(row.lastRequest).toBe(key.lastRequest);
+    });
+
+    it("reads no state for a key that is gone", async () => {
+      const result = await repository.findApiKeyState(faker.string.uuid());
+
+      assertSuccess(result);
+      expect(result.value).toBeNull();
+    });
+  });
+
   describe("findSignInMethods", () => {
     async function addPasskey(userId: string) {
       const [row] = await testApp.database
@@ -291,6 +314,75 @@ describe("UserRepository", () => {
 
     it("returns null for a user that does not exist", async () => {
       const result = await repository.findSignInMethods(faker.string.uuid());
+
+      assertSuccess(result);
+      expect(result.value).toBeNull();
+    });
+  });
+
+  describe("findOrcidId", () => {
+    async function addAccount(userId: string, providerId: string, accountId: string, at?: Date) {
+      const [row] = await testApp.database
+        .insert(accounts)
+        .values({ userId, providerId, accountId, ...(at && { createdAt: at }) })
+        .returning({ id: accounts.id });
+      return row.id;
+    }
+
+    it("returns null for a person with no connected account", async () => {
+      const result = await repository.findOrcidId(testUserId);
+
+      assertSuccess(result);
+      expect(result.value).toBeNull();
+    });
+
+    it("returns null for a person with only GitHub connected", async () => {
+      await addAccount(testUserId, "github", "0000-0002-1825-0097");
+
+      const result = await repository.findOrcidId(testUserId);
+
+      assertSuccess(result);
+      expect(result.value).toBeNull();
+    });
+
+    it.each(["0000-0002-1825-0097", "0000-0002-9079-593X"])(
+      "returns the ORCID account's iD %s as stored",
+      async (orcidId) => {
+        await addAccount(testUserId, "github", "12345678");
+        await addAccount(testUserId, "orcid", orcidId);
+
+        const result = await repository.findOrcidId(testUserId);
+
+        assertSuccess(result);
+        expect(result.value).toBe(orcidId);
+      },
+    );
+
+    it("returns the older of two ORCID accounts", async () => {
+      await addAccount(testUserId, "orcid", "0000-0002-9079-593X", new Date("2026-02-01"));
+      await addAccount(testUserId, "orcid", "0000-0002-1825-0097", new Date("2026-01-01"));
+
+      const result = await repository.findOrcidId(testUserId);
+
+      assertSuccess(result);
+      expect(result.value).toBe("0000-0002-1825-0097");
+    });
+
+    it("leaves out another person's ORCID account", async () => {
+      const otherId = await testApp.createTestUser({});
+      await addAccount(otherId, "orcid", "0000-0002-1825-0097");
+
+      const result = await repository.findOrcidId(testUserId);
+
+      assertSuccess(result);
+      expect(result.value).toBeNull();
+    });
+
+    it("returns null once the ORCID account is removed", async () => {
+      const accountId = await addAccount(testUserId, "orcid", "0000-0002-1825-0097");
+      await testApp.database.delete(accounts).where(eq(accounts.id, accountId));
+
+      const result = await repository.findOrcidId(testUserId);
 
       assertSuccess(result);
       expect(result.value).toBeNull();

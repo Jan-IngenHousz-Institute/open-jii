@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { withoutOtherUsersEmails } from "./member-emails";
+import { withoutOtherUsersEmails } from "./member-emails.ts";
 
 const me = { id: "me", name: "Me", email: "me@example.com", image: null };
 const them = { id: "them", name: "Them", email: "them@example.com", image: null };

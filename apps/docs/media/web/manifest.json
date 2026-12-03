@@ -42,7 +42,9 @@
       "notification-settings retaken on 2026-11-05 at 1920x1200 from the local stack with the seeded development identity, via pnpm --filter @repo/e2e capture-docs-media --only notification-settings, after the upload emails made Data exports and uploads switchable: Requests and invitations, Membership and access, Experiments and resources, Devices and calibration and Project transfers are on, Data exports and uploads is off at its default and enabled, no category reads Not available yet, and Account security stays checked and locked with Always on. Reviewed at full size; no experiment, organization or person is named in the frame beyond the seeded identity in the sidebar. WebP at quality 90 with metadata omitted using cwebp, this machine’s ffmpeg lacking libwebp.",
       "experiments-list retaken on 2026-11-10 at 1920x1200 from the local stack with the seeded development identity, because the Activity header became sortable and now carries a sort icon. The backend ran with Databricks unreachable, as in the previous capture, so no dev measurements show and the Activity header is in its unavailable state. The repo capture command was not used as is: the local database holds three developer-authored public experiments, so a one-off Playwright script with the shot's route, frame and preparation dropped every non-[Seed] experiment from the list response and checked that no developer name or experiment name reached the page text. Reviewed at full size and approved before publishing; only [Seed] experiments and the seeded identity appear. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine's ffmpeg lacks libwebp.",
       "ordered-aggregates-gap and ordered-aggregates-row-number captured on 2026-11-09 at 1920x1200 from the local stack with the seeded development identity (seed@openjii.local), via pnpm --filter @repo/e2e capture-docs-media --only ordered-aggregates-gap,ordered-aggregates-row-number. The chart reads synthetic sensor rows that the capture tool serves at the warehouse boundary (FixtureWarehouse); no lakehouse data is shown. The page is scrolled so the Y series settings are visible, which cuts the top edge of the chart card. Both frames were reviewed at full size and approved before publishing; only the seeded identity and the [Seed] experiment name appear, with no credentials, real names or dev overlays.",
-      "experiment-devices and devices-list captured on 2026-11-18 at 1920x1200 from the local stack with the seeded development identity (seed@openjii.local), via pnpm --filter @repo/e2e capture-docs-media --only experiment-devices,devices-list. experiment-devices now targets [Seed] Soil Health Monitoring — Midwest and waits for the device search and Filter controls; devices-list shows the Filter menu open on Status with per-status counts. Device rows are [Seed] fixtures and local demo devices named Demo <Family> NN with DEMO-1860 serials; no real names, emails, credentials or dev overlays appear. Online status reads Unknown because AWS is unreachable locally. The user approved publication in the OJD-1860 handoff. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp."
+      "experiment-devices and devices-list captured on 2026-11-18 at 1920x1200 from the local stack with the seeded development identity (seed@openjii.local), via pnpm --filter @repo/e2e capture-docs-media --only experiment-devices,devices-list. experiment-devices now targets [Seed] Soil Health Monitoring — Midwest and waits for the device search and Filter controls; devices-list shows the Filter menu open on Status with per-status counts. Device rows are [Seed] fixtures and local demo devices named Demo <Family> NN with DEMO-1860 serials; no real names, emails, credentials or dev overlays appear. Online status reads Unknown because AWS is unreachable locally. The user approved publication in the OJD-1860 handoff. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp.",
+      "delete-account-blockers retaken on 2026-11-27 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only delete-account-blockers, because Account → General gained the ORCID iD card between Profile Information and Newsletter, and it shows behind the dialog. Served from a copy of the branch against a clone of the kept capture database, so the seed account (seed@openjii.local) has no ORCID connected: the card shows Connect ORCID at the top right of its header and one help line in its body. The taller page leaves General scrolled a little further down behind the dialog than in the 2026-10-29 frame. Reviewed at full size: the dialog lists the same two seeded organizations and the same 0/42 seeded items as before, the only identity in frame is the seed account, and no credentials or dev overlays appear. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp.",
+      "login-signup and last-used-badge retaken on 2026-11-30 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only login-signup,last-used-badge, because the ORCID button on the login page now draws ORCID's own iD icon. Served from a copy of the branch against a clone of the kept capture database; last-used-badge keeps the seeded session and signs out of it, so the Last used badge sits on Continue with Email as before. The hero image behind the form is picked at random on each load: last-used-badge happens to show the same image as the frame it replaces, login-signup a different one. The site navigation no longer has an About JII item, so neither frame shows it. A request that fails locally raises a destructive Error toast on the login page; the login-signup shot now closes it through its own control, as last-used-badge already did, so neither frame shows a toast. Reviewed at full size: no names, addresses, credentials, toasts or dev overlays appear, and the ORCID mark is 24px beside GitHub's. login-last-used.gif was not retaken; it is a hand-made recording the capture tool does not produce. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp."
     ]
   },
   "assets": [
@@ -195,8 +197,8 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 127300,
-      "sha256": "f4943e8fadf2580933f2b6340e761de90a0abf38e1b8427cb487ba28f54f751b",
+      "bytes": 181538,
+      "sha256": "6ca9255aa80c991d870efa6c3c123312ccbeff269b2d2dd8c49696ccf3244b96",
       "disposition": "published",
       "scope": "Log in or sign up screen with email, GitHub, ORCID and passkey sign-in"
     },
@@ -250,8 +252,8 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 88414,
-      "sha256": "a4714db110a386695e5cc46c3e67200b6dd50d4cfa403991cd136e58676901b2",
+      "bytes": 89170,
+      "sha256": "21f1118fe7c1172ca56c2299e9c3d4539109dd041d2cb5e6de0016831c6e8086",
       "disposition": "published",
       "scope": "Delete Account dialog blocked by sole organization ownership and sole answerability for an experiment"
     },
@@ -437,8 +439,8 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 108796,
-      "sha256": "a2b78603be16133f5e7ed15161e19c6313c0b16624816566537b40bc46886e9b",
+      "bytes": 110722,
+      "sha256": "443baa99269ac6094eba274c1e9ffe36d8fd11bd5757b0ebbcdbc3706da9e646",
       "disposition": "published",
       "scope": "Login page with the Last used badge on the previously used sign-in method"
     },
@@ -514,10 +516,10 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 52238,
-      "sha256": "ce877def8662c60c46617abd090cb6f4bd1bb02b9969b1c220dce197db36401f",
+      "bytes": 51456,
+      "sha256": "87c03b84f632af2cc6aad21c2f7b7e7e600599839c367f4bb8ebee413ee1643e",
       "disposition": "published",
-      "scope": "Row number ordered by report time per synthetic sensor; local seeded app and synthetic FixtureWarehouse readings"
+      "scope": "Row number ordered by report time per synthetic sensor. Recaptured on 2026-11-26 to show Y-axis title and Y-axis scale, with the seed identity and synthetic FixtureWarehouse readings. Approved before publication."
     }
   ],
   "unmetCaptures": [

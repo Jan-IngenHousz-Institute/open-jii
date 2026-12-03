@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { zExperimentIdPathParam } from "../experiment.schema";
+import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateExperimentDashboardBody,
   zCreateExperimentDashboardResponse,
@@ -11,7 +11,7 @@ import {
   zListExperimentDashboardsQuery,
   zUpdateExperimentDashboardBody,
   zUpdateExperimentDashboardResponse,
-} from "./experiment-dashboards.schema";
+} from "./experiment-dashboards.schema.ts";
 
 export const experimentDashboardsContract = {
   listExperimentDashboards: oc

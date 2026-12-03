@@ -8,10 +8,35 @@ variable "environment" {
   type        = string
 }
 
+variable "rate_limit_action" {
+  description = "What the rate rules do with requests over their limit: block them, or count them in the logs and metrics and let them through."
+  type        = string
+  default     = "block"
+
+  validation {
+    condition     = contains(["block", "count"], var.rate_limit_action)
+    error_message = "rate_limit_action must be block or count."
+  }
+}
+
 variable "rate_limit" {
   description = "Rate limit for requests per 5-minute period from a single IP"
   type        = number
   default     = 500
+}
+
+variable "read_rate_limit" {
+  description = "A higher rate limit per 5-minute period from a single IP for GET and POST requests whose URI path matches path_regex, such as the reads a live page repeats; a read too long for a URL goes by POST. path_regex must match no write route. rate_limit then counts every other request. Null keeps rate_limit for every request."
+  type = object({
+    limit      = number
+    path_regex = string
+  })
+  default = null
+
+  validation {
+    condition     = var.read_rate_limit == null || !can(regex("(^|[^\\\\])\\([^?]", var.read_rate_limit.path_regex))
+    error_message = "AWS WAF refuses a regex with a capturing group; write each group as (?:...)."
+  }
 }
 
 variable "blocked_countries" {

@@ -7,7 +7,7 @@ import {
 import Link from "next/link";
 import type { HTMLProps } from "react";
 
-import type { PageBlogPostFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import type { ReferencePageBlogPostFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 import { cn } from "@repo/ui/lib/utils";
 
 import { CtfImage } from "../contentful/ctf-image";
@@ -35,7 +35,7 @@ const tileDot = "fill-white/50";
 const TILE_SIZES = "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw";
 
 interface ArticleTileProps extends HTMLProps<HTMLDivElement> {
-  article: PageBlogPostFieldsFragment;
+  article: ReferencePageBlogPostFieldsFragment;
   locale: string;
   /** When true, render the horizontal (list) layout; otherwise vertical (grid) */
   horizontal?: boolean;
@@ -48,7 +48,7 @@ export const ArticleTile = ({
   horizontal = false,
 }: ArticleTileProps) => {
   const { featuredImage, publishedDate, slug, title } = useContentfulLiveUpdates(article) as {
-    featuredImage?: PageBlogPostFieldsFragment["featuredImage"];
+    featuredImage?: ReferencePageBlogPostFieldsFragment["featuredImage"];
     publishedDate?: string;
     slug?: string;
     title?: string;

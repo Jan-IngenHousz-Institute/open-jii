@@ -1,9 +1,9 @@
 import { createHmac } from "node:crypto";
 import { text } from "node:stream/consumers";
 
-import { optionAfter } from "../lib/args.js";
-import { parseObject, secretsManager } from "./secrets-set.js";
-import type { SecretsSetDependencies } from "./secrets-set.js";
+import { optionAfter } from "../lib/args.ts";
+import { parseObject, secretsManager } from "./secrets-set.ts";
+import type { SecretsSetDependencies } from "./secrets-set.ts";
 
 type Environment = "dev" | "prod";
 

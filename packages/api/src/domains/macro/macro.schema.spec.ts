@@ -16,7 +16,7 @@ import {
   zMacroBatchExecutionResultItem,
   zMacroBatchExecutionResponse,
   zMacroBatchWebhookErrorResponse,
-} from "./macro.schema";
+} from "./macro.schema.ts";
 
 // Reusable fixtures
 const uuidA = "11111111-1111-1111-1111-111111111111";

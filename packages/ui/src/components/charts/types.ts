@@ -1,4 +1,13 @@
-import type { Config, Layout, PlotData } from "plotly.js";
+import type { AxisType, Config, Layout, PlotData } from "plotly.js";
+
+export type CartesianAxisTypes = { x: AxisType; y: AxisType };
+
+export type ReferenceLineSpec = {
+  label?: string;
+  color?: string;
+  dash?: "solid" | "dash" | "dot" | "dashdot";
+  width?: number;
+} & ({ axis: "x" | "y"; value: number } | { axis: "sloped"; slope: number; intercept: number });
 
 // Core chart configuration interface for Plotly charts
 export interface PlotlyChartConfig extends Partial<Config> {
@@ -77,12 +86,17 @@ export interface PlotlyChartConfig extends Partial<Config> {
   yAxisType?: "linear" | "log" | "date" | "category" | "multicategory";
   zAxisType?: "linear" | "log" | "date" | "category";
 
-  // Secondary Y-axis (twin axis on the right, overlaying the primary X).
-  // Only takes effect when at least one series in the chart targets it
-  // (`axis: "secondary"` on the corresponding cartesian series). Independent
-  // of the primary axis type so log-on-right + linear-on-left combos work.
+  // Independent Y axes for cartesian series. Axis 2 keeps its saved option names.
   y2AxisTitle?: string;
   y2AxisType?: "linear" | "log" | "date" | "category";
+  y3AxisTitle?: string;
+  y3AxisType?: "linear" | "log";
+  y4AxisTitle?: string;
+  y4AxisType?: "linear" | "log";
+  y5AxisTitle?: string;
+  y5AxisType?: "linear" | "log";
+  y6AxisTitle?: string;
+  y6AxisType?: "linear" | "log";
 
   // Bar-layout fields. Plotly ignores them when no bar traces are present,
   // so they live alongside the rest of the chart-level config. Per-series
@@ -114,19 +128,7 @@ export interface PlotlyChartConfig extends Partial<Config> {
     opacity?: number;
   }>;
 
-  /**
-   * Static reference lines: axis-aligned threshold / baseline markers
-   * drawn on top of the plot. Materialised into `layout.shapes` (and
-   * `layout.annotations` when labelled) by each chart wrapper.
-   */
-  referenceLines?: Array<{
-    axis: "x" | "y";
-    value: number;
-    label?: string;
-    color?: string;
-    dash?: "solid" | "dash" | "dot" | "dashdot";
-    width?: number;
-  }>;
+  referenceLines?: ReferenceLineSpec[];
 
   // Subplot configuration
   subplot?: {

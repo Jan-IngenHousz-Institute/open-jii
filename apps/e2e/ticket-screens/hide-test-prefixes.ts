@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import type { Fixture } from "./fixture.js";
+import type { Fixture } from "./fixture.ts";
 
 const TEST_PREFIX = /^\[(?:Seed|Local)\]\s*/;
 

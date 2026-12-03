@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COLORSCALES, colorscaleStops, resolveColorscale } from "./colorscales";
+import { COLORSCALES, colorscaleStops, resolveColorscale, sampleColorscale } from "./colorscales";
 
 describe("COLORSCALES", () => {
   it("emits a non-empty registry", () => {
@@ -57,5 +57,15 @@ describe("colorscaleStops", () => {
   it("returns colors in gradient order (matches the entry)", () => {
     const entry = COLORSCALES.find((c) => c.value === "Greys");
     expect(colorscaleStops("Greys")).toEqual(entry?.colors);
+  });
+});
+
+describe("sampleColorscale", () => {
+  it("interpolates between the explicit hex stops when sampling the reversed OpenJII scale", () => {
+    expect(sampleColorscale("OpenJII", 3, true)).toEqual([
+      "#fff381",
+      "rgb(109,189,103)",
+      "#002F2F",
+    ]);
   });
 });

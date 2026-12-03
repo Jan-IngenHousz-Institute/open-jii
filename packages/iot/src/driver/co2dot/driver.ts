@@ -6,8 +6,8 @@
  * Its JSON hello carries `mac`, the eFuse MAC, which identification lifts into
  * the identity.
  */
-import type { SensorFamily } from "../../core/families";
-import { GenericCommandConnector } from "../generic/command-connector";
+import type { SensorFamily } from "../../core/families.ts";
+import { GenericCommandConnector } from "../generic/command-connector.ts";
 
 export class Co2DotDriver extends GenericCommandConnector {
   override readonly family: SensorFamily = "co2dot";

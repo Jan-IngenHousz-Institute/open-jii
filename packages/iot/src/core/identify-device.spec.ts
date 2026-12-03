@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
-import { AmbitDriver } from "../driver/ambit/driver";
-import { Co2DotDriver } from "../driver/co2dot/driver";
-import { GenericCommandConnector } from "../driver/generic/command-connector";
-import { GenericDeviceDriver } from "../driver/generic/driver";
-import { MiniParDriver } from "../driver/minipar/driver";
-import { MultispeqDriver } from "../driver/multispeq/driver";
-import type { ITransportAdapter } from "../transport/interface";
-import { createConnectorForFamily, identifyDevice } from "./identify-device";
+import { AmbitDriver } from "../driver/ambit/driver.ts";
+import { Co2DotDriver } from "../driver/co2dot/driver.ts";
+import { GenericCommandConnector } from "../driver/generic/command-connector.ts";
+import { GenericDeviceDriver } from "../driver/generic/driver.ts";
+import { MiniParDriver } from "../driver/minipar/driver.ts";
+import { MultispeqDriver } from "../driver/multispeq/driver.ts";
+import type { ITransportAdapter } from "../transport/interface.ts";
+import { createConnectorForFamily, identifyDevice } from "./identify-device.ts";
 
 const HELLO = "hello\r\n";
 const INFO = '{"command":"INFO"}\n';

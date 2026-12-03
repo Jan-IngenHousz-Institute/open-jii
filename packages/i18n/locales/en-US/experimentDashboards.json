@@ -18,6 +18,7 @@
       "deleteSuccess": "Dashboard deleted",
       "deleteConfirm": "Permanently delete \"{{name}}\"? Visualizations referenced by this dashboard are not affected.",
       "loading": "Loading dashboard\u2026",
+      "saveStillInProgress": "Your last dashboard save is still in progress. You can edit again once the dashboard reloads.",
       "loadFailed": "Failed to load dashboard",
       "emptyDashboard": "Nothing here yet",
       "emptyDashboardEditorHint": "Pick a widget from the toolbar to get started."
@@ -49,7 +50,8 @@
     "addWidget": "Add widget",
     "modebar": {
       "cursor": "Select",
-      "dropHint": "Click to place"
+      "dropHint": "Click to place",
+      "filterLimit": "A dashboard takes at most {{max}} filters"
     },
     "widgetTypes": {
       "visualization": "Visualization",
@@ -84,7 +86,13 @@
       "viz": {
         "pickVisualizationFirst": "Pick a visualization first"
       },
-      "moreShelves": "More"
+      "moreShelves": "More",
+      "duplicate": "Duplicate",
+      "copySaveFailed": "The chart was copied, but the dashboard could not save it.",
+      "retryCopySave": "Retry saving copy",
+      "copyNotAttached": "The chart was copied, but it could not be added to the dashboard.",
+      "openChartCopyNamed": "Open copy of {{name}}",
+      "openChartCopy": "Open copy"
     },
     "vizDataStrip": {
       "dataset": "Dataset",
@@ -155,6 +163,10 @@
     "filterRangeMissingStart": "Add a From value, or clear To.",
     "filterRangeReversed": "Swap From and To, or change one of them.",
     "filterInvalidValue": "This value can't be used as a filter.",
+    "filterTooManyValues": "Pick at most {{maxValues}} values. A longer list is not applied.",
+    "filterTooManyFilters": "This dashboard has more than {{maxFilters}} filters on this table, so this one is not applied.",
+    "filterSkippedTooManyValues": "{{name}} (more than {{max}} values)",
+    "filterSkippedTooManyFilters": "{{name}} (more filters than one read takes)",
     "filtersSkipped_one": "{{count}} filter skipped: {{names}}",
     "filtersSkipped_other": "{{count}} filters skipped: {{names}}",
     "expand": "Expand",

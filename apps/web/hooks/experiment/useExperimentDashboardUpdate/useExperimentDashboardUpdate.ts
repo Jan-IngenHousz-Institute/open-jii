@@ -1,28 +1,46 @@
-import { orpc } from "@/lib/orpc";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { usePrincipalSession } from "@/components/auth/principal-context";
+import { isCurrentSession } from "@/hooks/auth/is-current-session";
+import { getOrpcError, orpc, orpcClient } from "@/lib/orpc";
+import { CancelledError, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { ExperimentDashboard } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
+
+import { experimentAccessQueryKey } from "../useExperimentAccess/experiment-access-query";
+import { experimentDashboardQuery } from "../useExperimentDashboard/useExperimentDashboard";
 
 interface ExperimentDashboardUpdateProps {
   experimentId: string;
   onSuccess?: (dashboard: ExperimentDashboard) => void;
+  verifyBeforeDispatch?: () => Promise<boolean> | undefined;
 }
 
 export const useExperimentDashboardUpdate = (props: ExperimentDashboardUpdateProps) => {
   const queryClient = useQueryClient();
+  const { userId, sessionId } = usePrincipalSession();
 
   return useMutation(
     orpc.experiments.updateExperimentDashboard.mutationOptions({
+      mutationFn: async (input) => {
+        const verification = props.verifyBeforeDispatch?.();
+        if (verification && !(await verification)) throw new CancelledError();
+        return orpcClient.experiments.updateExperimentDashboard(input);
+      },
       onSuccess: (data) => {
         queryClient.setQueryData(
-          orpc.experiments.getExperimentDashboard.queryKey({
-            input: { id: props.experimentId, dashboardId: data.id },
-          }),
+          experimentDashboardQuery(data.id, props.experimentId, userId).queryKey,
           data,
         );
         props.onSuccess?.(data);
       },
-      onSettled: async () => {
+      onError: async (error) => {
+        if (getOrpcError(error)?.status !== 403 || !(await isCurrentSession(sessionId))) return;
+        await queryClient.invalidateQueries({
+          queryKey: experimentAccessQueryKey(userId, props.experimentId),
+          exact: true,
+        });
+      },
+      onSettled: async (_data, error) => {
+        if (error instanceof CancelledError) return;
         await queryClient.invalidateQueries({
           queryKey: orpc.experiments.listExperimentDashboards.key({
             input: { id: props.experimentId },

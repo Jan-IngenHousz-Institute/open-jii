@@ -1,7 +1,17 @@
 "use client";
 
-import { Database, MoreHorizontal, Palette, Sliders, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Database,
+  ExternalLink,
+  MoreHorizontal,
+  Palette,
+  RotateCw,
+  Sliders,
+  Trash2,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
@@ -18,9 +28,11 @@ import { Separator } from "@repo/ui/components/separator";
 import { TooltipProvider } from "@repo/ui/components/tooltip";
 import { cn } from "@repo/ui/lib/utils";
 
+import { ChartAxisPreviewScope } from "../../experiment-visualizations/workspace/context/chart-axis-preview-context";
 import type { DashboardFormValues } from "../dashboard-form-shell";
 import { widgetMetaFor } from "../widgets/widget-meta";
 import { compactWidgets } from "./canvas/dashboard-grid-helpers";
+import { useDashboardCopySave } from "./context/dashboard-copy-save-context";
 import { useDashboardEditor } from "./context/dashboard-editor-context";
 import { ComingSoonStrip } from "./inspector-toolbar/strips/coming-soon-strip";
 import { FilterDataStrip } from "./inspector-toolbar/strips/filter-data-strip";
@@ -74,12 +86,12 @@ const SECTIONS_BY_WIDGET: Record<ExperimentDashboardWidget["type"], InspectorSec
 export default function DashboardToolbar({ visible, experimentId }: DashboardToolbarProps) {
   const { t } = useTranslation("experimentDashboards");
   const { selectedWidgetId, selectWidget } = useDashboardEditor();
+  const copySave = useDashboardCopySave();
   const form = useFormContext<DashboardFormValues>();
   const widgets = useWatch({ control: form.control, name: "widgets" });
 
   const widgetIndex = selectedWidgetId ? widgets.findIndex((w) => w.id === selectedWidgetId) : -1;
   const widget = widgetIndex >= 0 ? widgets[widgetIndex] : null;
-
   const sections = widget ? SECTIONS_BY_WIDGET[widget.type] : [];
   const hasSections = sections.length > 1;
   const [activeSection, setActiveSection] = useState<InspectorSectionKey>("widget");
@@ -165,6 +177,33 @@ export default function DashboardToolbar({ visible, experimentId }: DashboardToo
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" side="top">
+                {copySave?.retryAvailable ? (
+                  <>
+                    {copySave.openCopyHref && (
+                      <DropdownMenuItem asChild>
+                        <Link href={copySave.openCopyHref}>
+                          <ExternalLink className="size-4" />
+                          {t("editor.inspector.openChartCopy")}
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onSelect={copySave.retry}>
+                      <RotateCw className="size-4" />
+                      {t("editor.inspector.retryCopySave")}
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  widget.type === "visualization" &&
+                  copySave?.enabled && (
+                    <DropdownMenuItem
+                      disabled={copySave.duplicateDisabled}
+                      onSelect={() => void copySave.duplicateSelectedChart()}
+                    >
+                      <Copy className="size-4" />
+                      {t("editor.inspector.duplicate")}
+                    </DropdownMenuItem>
+                  )
+                )}
                 <DropdownMenuItem variant="destructive" onClick={handleRemove}>
                   <Trash2 className="size-4" />
                   {t("editor.inspector.delete")}
@@ -205,11 +244,13 @@ function ActiveStrip({
       );
     }
     return (
-      <VisualizationStripsHost
-        visualizationId={widget.config.visualizationId}
-        experimentId={experimentId}
-        section={section}
-      />
+      <ChartAxisPreviewScope id={widget.id}>
+        <VisualizationStripsHost
+          visualizationId={widget.config.visualizationId}
+          experimentId={experimentId}
+          section={section}
+        />
+      </ChartAxisPreviewScope>
     );
   }
   if (widget.type === "table") {

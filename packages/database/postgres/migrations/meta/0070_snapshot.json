@@ -1,5 +1,5 @@
 {
-  "id": "2eaf7a96-a2f2-4f52-a85d-e03da419e6e3",
+  "id": "42e16889-d8e7-41a0-b091-0bf9e77466a9",
   "prevId": "ade1d879-804a-4e7e-abec-ec7687361239",
   "version": "7",
   "dialect": "postgresql",
@@ -3221,7 +3221,7 @@
           "name": "thing_arn",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "serial_number": {
           "name": "serial_number",
@@ -6083,7 +6083,8 @@
         "radar",
         "polar",
         "correlation-matrix",
-        "alluvial"
+        "alluvial",
+        "trace"
       ]
     },
     "public.device_status": {
@@ -6301,7 +6302,6 @@
         "minipar",
         "generic",
         "ambit",
-        "co2dot",
         "mobile"
       ]
     },

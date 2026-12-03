@@ -12,41 +12,47 @@ export type {
   ConnectionStatus,
   DeviceConnectionInfo,
   DeviceTransportSupport,
-} from "./core/types";
+} from "./core/types.ts";
 export {
   DEVICE_TRANSPORT_SUPPORT,
   getDeviceTransportSupport,
   isTransportSupported,
-} from "./core/types";
-export type { ITransportAdapter, TransportAdapterFactory } from "./transport/interface";
-export type { IDeviceDriver, CommandResult, ExecuteOptions } from "./driver/driver-base";
-export { DeviceDriver, DEFAULT_MAX_BUFFER_SIZE } from "./driver/driver-base";
-export type { ICommandExecutor } from "./core/command-executor";
-export { CommandExecutor } from "./core/command-executor";
-export type { DeviceConfigDeliveryPayload } from "./core/onboarding";
-export { deliverDeviceConfig, supportsConfigDelivery } from "./core/onboarding";
+} from "./core/types.ts";
+export type { ITransportAdapter, TransportAdapterFactory } from "./transport/interface.ts";
+export type { IDeviceDriver, CommandResult, ExecuteOptions } from "./driver/driver-base.ts";
+export { DeviceDriver, DEFAULT_MAX_BUFFER_SIZE } from "./driver/driver-base.ts";
+export type { ICommandExecutor } from "./core/command-executor.ts";
+export { CommandExecutor } from "./core/command-executor.ts";
+export type { DeviceConfigDeliveryPayload } from "./core/onboarding.ts";
+export { deliverDeviceConfig, supportsConfigDelivery } from "./core/onboarding.ts";
 
 // ── Driver: MultispeQ ───────────────────────────────
 export type {
   MultispeqStreamEvents,
   MultispeqCommandResult,
   MultispeqDeviceInfo,
-} from "./driver/multispeq/interface";
+} from "./driver/multispeq/interface.ts";
 export type {
   MultispeqCommandV1,
   MultispeqCommandV2,
   MultispeqCommand,
-} from "./driver/multispeq/commands";
+} from "./driver/multispeq/commands.ts";
 export {
   MULTISPEQ_CONSOLE,
   MULTISPEQ_COMMANDS_V1,
   MULTISPEQ_COMMANDS_V2,
   MULTISPEQ_COMMANDS,
-} from "./driver/multispeq/commands";
-export { MultispeqDriver } from "./driver/multispeq/driver";
-export type { MultispeqTransportConfig, MultispeqTransportType } from "./driver/multispeq/config";
-export { MULTISPEQ_SERIAL_DEFAULTS, MULTISPEQ_FRAMING } from "./driver/multispeq/config";
-export type { ScanTimeoutOptions, VArrays } from "./driver/multispeq/multispeq-protocol-estimator";
+} from "./driver/multispeq/commands.ts";
+export { MultispeqDriver } from "./driver/multispeq/driver.ts";
+export type {
+  MultispeqTransportConfig,
+  MultispeqTransportType,
+} from "./driver/multispeq/config.ts";
+export { MULTISPEQ_SERIAL_DEFAULTS, MULTISPEQ_FRAMING } from "./driver/multispeq/config.ts";
+export type {
+  ScanTimeoutOptions,
+  VArrays,
+} from "./driver/multispeq/multispeq-protocol-estimator.ts";
 export {
   estimateProtocolDurationMs,
   computeScanTimeoutMs,
@@ -56,7 +62,7 @@ export {
   protocolRequiresInteraction,
   SCAN_TIMEOUT_DEFAULTS,
   MEASUREMENT_TIMEOUT_FLOOR_MS,
-} from "./driver/multispeq/multispeq-protocol-estimator";
+} from "./driver/multispeq/multispeq-protocol-estimator.ts";
 
 // ── Driver: Generic ─────────────────────────────────
 export type {
@@ -66,89 +72,89 @@ export type {
   GenericCommandResponse,
   GenericDeviceConfig,
   GenericMeasurementData,
-} from "./driver/generic/interface";
+} from "./driver/generic/interface.ts";
 export type {
   GenericCommand,
   GenericRequiredCommand,
   GenericOptionalCommand,
   GenericCommandWithParams,
   CustomCommandWithParams,
-} from "./driver/generic/commands";
+} from "./driver/generic/commands.ts";
 export {
   GENERIC_COMMANDS,
   GENERIC_REQUIRED_COMMANDS,
   GENERIC_OPTIONAL_COMMANDS,
-} from "./driver/generic/commands";
-export { GenericDeviceDriver } from "./driver/generic/driver";
-export type { GenericDeviceTransportConfig, GenericDriverConfig } from "./driver/generic/config";
+} from "./driver/generic/commands.ts";
+export { GenericDeviceDriver } from "./driver/generic/driver.ts";
+export type { GenericDeviceTransportConfig, GenericDriverConfig } from "./driver/generic/config.ts";
 export {
   GENERIC_BLE_UUIDS,
   GENERIC_SERIAL_DEFAULTS,
   GENERIC_FRAMING,
-} from "./driver/generic/config";
-export { GenericCommandConnector } from "./driver/generic/command-connector";
+} from "./driver/generic/config.ts";
+export { GenericCommandConnector } from "./driver/generic/command-connector.ts";
 export type {
   GenericCommandConnectorConfig,
   GenericCommandConnectorEvents,
-} from "./driver/generic/command-connector";
+} from "./driver/generic/command-connector.ts";
 
 // ── Ambit driver (text console, command/response) ───
-export { AmbitDriver } from "./driver/ambit/driver";
-export type { AmbitDriverConfig } from "./driver/ambit/config";
-export { AMBIT_SERIAL_DEFAULTS, AMBIT_FRAMING } from "./driver/ambit/config";
+export { AmbitDriver } from "./driver/ambit/driver.ts";
+export type { AmbitDriverConfig } from "./driver/ambit/config.ts";
+export { AMBIT_SERIAL_DEFAULTS, AMBIT_FRAMING } from "./driver/ambit/config.ts";
 export {
   AMBIT_COMMANDS,
   AMBIT_SILENT_COMMANDS,
   AMBIT_BASELINE_SAVED,
   AMBIT_CURRENTS_SET,
   AMBIT_TRACE_DONE,
-} from "./driver/ambit/commands";
+} from "./driver/ambit/commands.ts";
 
 // Bench instruments: rig equipment a calibration drives but never measures with.
 export type {
   BenchInstrument,
   InstrumentReading,
   InstrumentSetpoint,
-} from "./instrument/interface";
+} from "./instrument/interface.ts";
 export {
   identityMatches,
   handshakeMatches,
   findSetpoint,
   findReading,
-} from "./instrument/interface";
-export { KiprimDcSource } from "./instrument/kiprim/instrument";
-export { MicroPythonParReference } from "./instrument/micropython-par/instrument";
-export type { MicroPythonParConfig } from "./instrument/micropython-par/instrument";
-export { MICROPYTHON_COMMANDS } from "./instrument/micropython-par/commands";
-export type { KiprimConfig } from "./instrument/kiprim/instrument";
-export { KIPRIM_COMMANDS, KIPRIM_LIMITS } from "./instrument/kiprim/commands";
-export { CalitoolSpectralBoard } from "./instrument/calitool/instrument";
-export type { CalitoolConfig } from "./instrument/calitool/instrument";
-export { CALITOOL_COMMANDS, CALITOOL_LIMITS } from "./instrument/calitool/commands";
-export { MiniParReference } from "./instrument/minipar-reference/instrument";
-export type { MiniParReferenceConfig } from "./instrument/minipar-reference/instrument";
+} from "./instrument/interface.ts";
+export { KiprimDcSource } from "./instrument/kiprim/instrument.ts";
+export { MicroPythonParReference } from "./instrument/micropython-par/instrument.ts";
+export type { MicroPythonParConfig } from "./instrument/micropython-par/instrument.ts";
+export { MICROPYTHON_COMMANDS } from "./instrument/micropython-par/commands.ts";
+export type { KiprimConfig } from "./instrument/kiprim/instrument.ts";
+export { KIPRIM_COMMANDS, KIPRIM_LIMITS } from "./instrument/kiprim/commands.ts";
+export { CalitoolSpectralBoard } from "./instrument/calitool/instrument.ts";
+export type { CalitoolConfig } from "./instrument/calitool/instrument.ts";
+export { CALITOOL_COMMANDS, CALITOOL_LIMITS } from "./instrument/calitool/commands.ts";
+export { MiniParReference } from "./instrument/minipar-reference/instrument.ts";
+export type { MiniParReferenceConfig } from "./instrument/minipar-reference/instrument.ts";
 export {
   BENCH_INSTRUMENTS,
   identifyBenchInstrument,
   benchInstrumentForHandshake,
-} from "./instrument/registry";
+} from "./instrument/registry.ts";
 export type {
   BenchInstrumentFactory,
   BenchIdentification,
   BenchUnrecognised,
-} from "./instrument/registry";
+} from "./instrument/registry.ts";
 
 // What a definition may declare, summarised from the registries that decide it.
 export {
   benchInstrumentSummaries,
   familyCalibrationCapabilities,
-} from "./calibration/capabilities";
+} from "./calibration/capabilities.ts";
 export type {
   BenchInstrumentSummary,
   DeviceSetpointSummary,
   FamilyCalibrationCapabilities,
   WritableCoefficient,
-} from "./calibration/capabilities";
+} from "./calibration/capabilities.ts";
 
 // Calibration write-back: approved coefficients become family console commands.
 export {
@@ -157,7 +163,7 @@ export {
   writableCalibrationBlocks,
   formatCoefficient,
   writeCalibrationBlocks,
-} from "./calibration/write-back";
+} from "./calibration/write-back.ts";
 export type {
   AppliedCalibrationBlocks,
   BlockReadback,
@@ -168,7 +174,7 @@ export type {
   CoefficientWriter,
   FamilyCalibrationWriters,
   WriteCalibrationOptions,
-} from "./calibration/write-back";
+} from "./calibration/write-back.ts";
 
 // Capture procedures: the declared steps a calibration runs at a bench.
 export {
@@ -177,35 +183,35 @@ export {
   bindBenchInstrument,
   shutdownRig,
   MAX_SERIES_CELL_TEXT,
-} from "./procedure/interpreter";
+} from "./procedure/interpreter.ts";
 export type {
   ProcedureContext,
   RigBinding,
   ReadTarget,
   SetpointTarget,
-} from "./procedure/interpreter";
+} from "./procedure/interpreter.ts";
 export {
   ProcedureAborted,
   ProcedureDeclined,
   ProcedureRigError,
   ProcedureStopped,
-} from "./procedure/operator";
+} from "./procedure/operator.ts";
 export type {
   OperatorPort,
   OperatorReading,
   ProcedureProgress,
   PromptNext,
-} from "./procedure/operator";
+} from "./procedure/operator.ts";
 export {
   requiredSeriesNames,
   requiredRoles,
   DUT_ROLE,
   SWEEP_STIMULUS_COLUMN,
-} from "./procedure/types";
+} from "./procedure/types.ts";
 
 // Setpoints the device under test applies itself, the sibling of a bench instrument's.
-export { DEVICE_SETPOINTS, bindDeviceSetpoints } from "./procedure/device-setpoints";
-export type { DeviceSetpoint } from "./procedure/device-setpoints";
+export { DEVICE_SETPOINTS, bindDeviceSetpoints } from "./procedure/device-setpoints.ts";
+export type { DeviceSetpoint } from "./procedure/device-setpoints.ts";
 export type {
   CaptureProcedure,
   CaptureResult,
@@ -215,42 +221,45 @@ export type {
   SeriesRow,
   SeriesCell,
   SetpointValue,
-} from "./procedure/types";
+} from "./procedure/types.ts";
 
 export {
   parseAmbitBootDump,
   parseAmbitBootLine,
   ambitStoredCoefficients,
   AMBIT_BOOT_DUMP_MAX_LINES,
-} from "./driver/ambit/device-info";
-export type { AmbitDeviceInfo, AmbitMetadata } from "./driver/ambit/device-info";
+} from "./driver/ambit/device-info.ts";
+export type { AmbitDeviceInfo, AmbitMetadata } from "./driver/ambit/device-info.ts";
 export type {
   AmbitParReading,
   AmbitTempReading,
   AmbitStreamEvents,
-} from "./driver/ambit/interface";
+} from "./driver/ambit/interface.ts";
 
 // ── MiniPAR driver (LINE + JSON protocol modes) ─────
-export { MiniParDriver } from "./driver/minipar/driver";
-export { Co2DotDriver } from "./driver/co2dot/driver";
-export { CO2DOT_COMMANDS } from "./driver/co2dot/commands";
+export { MiniParDriver } from "./driver/minipar/driver.ts";
+export { Co2DotDriver } from "./driver/co2dot/driver.ts";
+export { CO2DOT_COMMANDS } from "./driver/co2dot/commands.ts";
 export {
   INFO_COMMAND,
   parseInfoData,
   parseInfoReply,
   reportedMac,
-} from "./utils/device-info/device-info";
-export type { MiniParDriverConfig } from "./driver/minipar/config";
-export { MINIPAR_SERIAL_DEFAULTS, MINIPAR_FRAMING } from "./driver/minipar/config";
-export { MINIPAR_COMMANDS } from "./driver/minipar/commands";
-export type { MiniParMeasurementEnvelope, MiniParStreamEvents } from "./driver/minipar/interface";
+} from "./utils/device-info/device-info.ts";
+export type { MiniParDriverConfig } from "./driver/minipar/config.ts";
+export { MINIPAR_SERIAL_DEFAULTS, MINIPAR_FRAMING } from "./driver/minipar/config.ts";
+export { MINIPAR_COMMANDS } from "./driver/minipar/commands.ts";
+export type {
+  MiniParMeasurementEnvelope,
+  MiniParStreamEvents,
+} from "./driver/minipar/interface.ts";
 
 // ── Device identity ─────────────────────────────────
-export type { DeviceIdentity, SensorFamily } from "./core/families";
-export { SENSOR_FAMILIES, isSensorFamily } from "./core/families";
-export type { IdentifiedDevice, IdentifyDeviceOptions } from "./core/identify-device";
-export { identifyDevice, createConnectorForFamily } from "./core/identify-device";
+export type { DeviceIdentity, SensorFamily } from "./core/families.ts";
+export { SENSOR_FAMILIES, isSensorFamily } from "./core/families.ts";
+export type { IdentifiedDevice, IdentifyDeviceOptions } from "./core/identify-device.ts";
+export { identifyDevice, createConnectorForFamily } from "./core/identify-device.ts";
 
 // ── Logger (public DI contract) ─────────────────────
-export type { Logger } from "./utils/logger/logger";
-export { defaultLogger } from "./utils/logger/logger";
+export type { Logger } from "./utils/logger/logger.ts";
+export { defaultLogger } from "./utils/logger/logger.ts";

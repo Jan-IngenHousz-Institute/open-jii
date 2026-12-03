@@ -12,7 +12,7 @@ import { contract } from "@repo/api/contract";
 import { TableWidgetView } from "./table-widget";
 
 function mountDataAndTables(opts: { tableName: string }) {
-  server.mount(contract.experiments.getExperimentData, {
+  server.mount(contract.experiments.queryExperimentData, {
     body: [
       createExperimentDataTable({
         name: opts.tableName,

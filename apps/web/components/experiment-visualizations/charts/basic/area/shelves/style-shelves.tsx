@@ -28,10 +28,6 @@ function AreaErrorBar({ form, flat }: ChartPanelProps) {
   return <ErrorBarStyleSection form={form} flat={flat} />;
 }
 
-function AreaReferenceLines({ form, flat }: ChartPanelProps) {
-  return <ReferenceLinesSection form={form} flat={flat} />;
-}
-
 function AreaFacetStyle({ form, flat }: ChartPanelProps) {
   return <FacetStyleSection form={form} flat={flat} />;
 }
@@ -66,7 +62,7 @@ export const areaStyleShelves: ShelfDef[] = [
     key: "referenceLines",
     labelKey: "workspace.style.referenceLines",
     icon: Minus,
-    Component: AreaReferenceLines,
+    Component: ReferenceLinesSection,
   },
   {
     key: "facet",

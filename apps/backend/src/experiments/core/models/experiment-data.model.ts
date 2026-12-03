@@ -23,6 +23,19 @@ export type ExperimentTableType = "static" | "macro" | "upload";
 /** Where a read of experiment data goes: the warehouse's views, or the serving store. */
 export type ExperimentDataSource = "warehouse" | "store";
 
+export interface ExperimentTableVersion {
+  identifier: string;
+  displayName: string | null;
+  totalRows: number;
+  latestRowAt: string | null;
+  schemaRevision: string | null;
+  contentRevision: string | null;
+}
+
+export type ExperimentTablesChange =
+  | { type: "changed"; tables: ExperimentTableVersion[] }
+  | { type: "heartbeat" };
+
 export const PAGE_TOO_LARGE_MESSAGE =
   "This page holds more data than one read can return. Choose a smaller page size.";
 
@@ -99,8 +112,10 @@ export interface ExperimentTableMetadata {
    * measurement's. Null for an empty table or one without arrival times.
    */
   latestRowAt: string | null;
-  /** Changes whenever any of the table's schemas does. */
+  /** Changes whenever any of the table's schemas does, and the store's when its columns do. */
   schemaRevision: string | null;
+  /** Changes whenever the rows the table holds do, in whatever order they arrive. Only the store's. */
+  contentRevision?: string | null;
   macroSchema?: string | null;
   questionsSchema?: string | null;
   customMetadataSchema?: string | null;

@@ -3,19 +3,19 @@
  * family and hand off to the matching connector. Never throws for silence;
  * only transport send errors propagate. The transport is never disconnected.
  */
-import { AmbitDriver } from "../driver/ambit/driver";
-import { Co2DotDriver } from "../driver/co2dot/driver";
-import type { IDeviceDriver } from "../driver/driver-base";
-import { GenericCommandConnector } from "../driver/generic/command-connector";
-import { GenericDeviceDriver } from "../driver/generic/driver";
-import { MiniParDriver } from "../driver/minipar/driver";
-import { MultispeqDriver } from "../driver/multispeq/driver";
-import type { ITransportAdapter } from "../transport/interface";
-import { INFO_COMMAND, parseInfoReply, reportedMac } from "../utils/device-info/device-info";
-import type { Logger } from "../utils/logger/logger";
-import { defaultLogger } from "../utils/logger/logger";
-import type { DeviceIdentity, SensorFamily } from "./families";
-import { isSensorFamily, SENSOR_FAMILIES } from "./families";
+import { AmbitDriver } from "../driver/ambit/driver.ts";
+import { Co2DotDriver } from "../driver/co2dot/driver.ts";
+import type { IDeviceDriver } from "../driver/driver-base.ts";
+import { GenericCommandConnector } from "../driver/generic/command-connector.ts";
+import { GenericDeviceDriver } from "../driver/generic/driver.ts";
+import { MiniParDriver } from "../driver/minipar/driver.ts";
+import { MultispeqDriver } from "../driver/multispeq/driver.ts";
+import type { ITransportAdapter } from "../transport/interface.ts";
+import { INFO_COMMAND, parseInfoReply, reportedMac } from "../utils/device-info/device-info.ts";
+import type { Logger } from "../utils/logger/logger.ts";
+import { defaultLogger } from "../utils/logger/logger.ts";
+import type { DeviceIdentity, SensorFamily } from "./families.ts";
+import { isSensorFamily, SENSOR_FAMILIES } from "./families.ts";
 
 export interface IdentifyDeviceOptions {
   /** Per-probe reply timeout in ms (default 2000). */

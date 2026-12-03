@@ -19,15 +19,29 @@ import type {
   ExperimentDataFilter,
   ExperimentDataFilterValue,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  MAX_CHART_FILTERS,
+  MAX_DASHBOARD_FILTERS,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { parentColumnName } from "../data-filters/filter-column-path";
 import { classifyFilter } from "../data-filters/filter-operators";
-import type { FilterIssue } from "../data-filters/filter-operators";
+import type { FilterClassification, FilterIssue } from "../data-filters/filter-operators";
 
-export interface SkippedDashboardFilter {
-  widgetId: string;
+/** A filter a read leaves out, and why. */
+export interface SkippedFilter {
   label: string;
   reason: FilterIssue;
+}
+
+export interface SkippedDashboardFilter extends SkippedFilter {
+  widgetId: string;
+}
+
+export interface ReadFilters {
+  /** A chart's or table's own filters, then its dashboard's, as the read sends them. */
+  filters: ExperimentDataFilter[] | undefined;
+  skipped: SkippedFilter[];
 }
 
 interface DashboardFiltersContextValue {
@@ -156,6 +170,50 @@ export function useDashboardSkippedFiltersForTable(
   return ctx.getSkippedFiltersForTable(tableName);
 }
 
+/** The filters a read of a table applies, its own and its dashboard's, and those it leaves out. */
+export function useReadFilters(
+  tableName: string | undefined,
+  own: ExperimentDataFilter[] | undefined,
+): ReadFilters {
+  const dashboard = useDashboardFiltersForTable(tableName);
+  const dashboardSkipped = useDashboardSkippedFiltersForTable(tableName);
+  return useMemo(() => {
+    const read = readFiltersOf(own, dashboard);
+    return { filters: read.filters, skipped: [...read.skipped, ...dashboardSkipped] };
+  }, [own, dashboard, dashboardSkipped]);
+}
+
+/**
+ * A chart's or table's own filters joined with its dashboard's. An own filter a read cannot take,
+ * with an in list past its limit or past the editor's share of filters, is left out and named.
+ */
+export function readFiltersOf(
+  own: ExperimentDataFilter[] | undefined,
+  dashboard: ExperimentDataFilter[],
+): ReadFilters {
+  const kept: ExperimentDataFilter[] = [];
+  const skipped: SkippedFilter[] = [];
+  for (const filter of own ?? []) {
+    const reason = ownSkipReason(filter, kept.length);
+    if (reason) {
+      skipped.push({ label: parentColumnName(filter.column), reason });
+    } else {
+      kept.push(filter);
+    }
+  }
+
+  const isOwnAsSaved = skipped.length === 0 && dashboard.length === 0;
+  return { filters: isOwnAsSaved ? own : [...kept, ...dashboard], skipped };
+}
+
+function ownSkipReason(filter: ExperimentDataFilter, keptCount: number): FilterIssue | undefined {
+  const result = classifyFilter(filter);
+  if (result.status === "invalid" && result.reason === "tooManyValues") {
+    return result.reason;
+  }
+  return keptCount >= MAX_CHART_FILTERS ? "tooManyFilters" : undefined;
+}
+
 const EMPTY_RESOLVER = (): ExperimentDataFilter[] => EMPTY_FILTERS;
 
 /**
@@ -262,18 +320,30 @@ function buildFilterState(
     }
     const value = resolveWidgetValue(widget, overrides);
     const result = classifyFilter({ column, operator, value });
-    if (result.status === "applied") {
-      appendTo(state.filtersByTable, tableName, result.filter);
-    } else if (result.status === "invalid") {
+    const reason = widgetSkipReason(result, state.filtersByTable.get(tableName)?.length ?? 0);
+    if (reason) {
       appendTo(state.skippedByTable, tableName, {
         widgetId: widget.id,
         label: widget.config.title ?? parentColumnName(column),
-        reason: result.reason,
+        reason,
       });
-      state.issuesByWidget.set(widget.id, result.reason);
+      state.issuesByWidget.set(widget.id, reason);
+    } else if (result.status === "applied") {
+      appendTo(state.filtersByTable, tableName, result.filter);
     }
   }
   return state;
+}
+
+function widgetSkipReason(
+  result: FilterClassification,
+  appliedCount: number,
+): FilterIssue | undefined {
+  if (result.status === "invalid") {
+    return result.reason;
+  }
+  const isPastShare = result.status === "applied" && appliedCount >= MAX_DASHBOARD_FILTERS;
+  return isPastShare ? "tooManyFilters" : undefined;
 }
 
 function appendTo<T>(map: Map<string, T[]>, key: string, item: T) {

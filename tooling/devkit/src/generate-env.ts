@@ -1,8 +1,8 @@
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { envManifest } from "./env-manifest.js";
-import type { EnvTarget } from "./env-manifest.js";
+import { envManifest } from "./env-manifest.ts";
+import type { EnvTarget } from "./env-manifest.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 

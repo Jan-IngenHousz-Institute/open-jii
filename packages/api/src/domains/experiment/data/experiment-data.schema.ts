@@ -423,6 +423,18 @@ export type ExperimentDataAggregation = z.infer<typeof zExperimentDataAggregatio
 // columns, filtered, or aggregated).
 export const DATA_QUERY_MAX_LIMIT = 100_000;
 
+// Powers the searchable categorical filter UI: GET this endpoint with a
+// table + column and you get back the distinct (non-null) values, capped
+// at `limit`.
+export const DISTINCT_VALUES_DEFAULT_LIMIT = 200;
+export const DISTINCT_VALUES_MAX_LIMIT = 1_000;
+
+// A read carries a chart's or table's own filters, its dashboard's filter widgets and, zoomed in,
+// the window's range. Each editor stops at its share, so no read the app builds passes the limit.
+export const MAX_READ_FILTERS = 100;
+export const MAX_CHART_FILTERS = 50;
+export const MAX_DASHBOARD_FILTERS = MAX_READ_FILTERS - MAX_CHART_FILTERS - 1;
+
 // Helper: parse a JSON-encoded query string and validate against the inner
 // schema. Used to ferry `filters` / `aggregation` through GET query params
 // without giving up the structured shape on the server.
@@ -459,9 +471,53 @@ export const zExperimentDataFlagged = z.enum(["only", "exclude"]);
 
 export type ExperimentDataFlagged = z.infer<typeof zExperimentDataFlagged>;
 
+/**
+ * A filter as a read applies it, its in list no longer than one page of the column's distinct
+ * values. Saved charts and dashboards keep the looser zExperimentDataFilter, so one saved with a
+ * longer list still loads.
+ */
+export const zExperimentDataReadFilter = zExperimentDataFilter.superRefine((filter, ctx) => {
+  const isLongList = Array.isArray(filter.value) && filter.value.length > DISTINCT_VALUES_MAX_LIMIT;
+  if (isLongList) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["value"],
+      message: `A filter takes at most ${DISTINCT_VALUES_MAX_LIMIT} values`,
+    });
+  }
+});
+
+const zExperimentDataFilters = z.array(zExperimentDataReadFilter).max(MAX_READ_FILTERS);
+
+/** A chart's or table's own filters as an editor may save them, leaving room for the rest. */
+export const zExperimentDataChartFilters = z
+  .array(zExperimentDataReadFilter)
+  .max(MAX_CHART_FILTERS);
+
+/** A read's numbers, coerced from a query string or taken as they are from a JSON body. */
+function experimentDataReadNumbers<N extends z.ZodNumber | z.ZodCoercedNumber>(number: () => N) {
+  return {
+    page: number().int().min(1).optional().describe("Page number for pagination"),
+    pageSize: number().int().min(1).max(1000).optional().describe("Number of rows per page"),
+    // `limit` only takes effect when filters or aggregation switch the
+    // response off the page-based path. Page/pageSize keep their existing
+    // semantics in the legacy paginated read.
+    limit: number()
+      .int()
+      .positive()
+      .max(DATA_QUERY_MAX_LIMIT)
+      .optional()
+      .describe(
+        `Hard cap on returned rows for filtered/aggregated reads, ${DATA_QUERY_MAX_LIMIT} when omitted. Ignored when page/pageSize are used.`,
+      ),
+  };
+}
+
+const experimentDataQueryNumbers = experimentDataReadNumbers(() => z.coerce.number());
+
 export const zExperimentDataQuery = z.object({
-  page: z.coerce.number().int().min(1).optional().describe("Page number for pagination"),
-  pageSize: z.coerce.number().int().min(1).max(1000).optional().describe("Number of rows per page"),
+  page: experimentDataQueryNumbers.page,
+  pageSize: experimentDataQueryNumbers.pageSize,
   tableName: zExperimentTableNameInput.describe(
     "Table name: 'raw_data', 'device', macro UUID, or upload_table_id",
   ),
@@ -473,11 +529,13 @@ export const zExperimentDataQuery = z.object({
     ),
   orderBy: z.string().optional().describe("Column name to order results by"),
   orderDirection: z.enum(["ASC", "DESC"]).optional().describe("Sort direction for ordering"),
-  // JSON-encoded so the endpoint stays a cache-friendly HTTP GET while carrying
-  // the structured filter/aggregation shapes (also reused by persisted viz `dataConfig`).
-  filters: jsonQuerySchema(z.array(zExperimentDataFilter))
+  // JSON-encoded to carry the structured shapes in a URL; zExperimentDataReadBody takes them as
+  // JSON for a read too long for one.
+  filters: jsonQuerySchema(zExperimentDataFilters)
     .optional()
-    .describe("JSON-encoded array of filter conditions applied as a WHERE clause"),
+    .describe(
+      `JSON-encoded array of filter conditions applied as a WHERE clause, at most ${MAX_READ_FILTERS}, each in list at most ${DISTINCT_VALUES_MAX_LIMIT} values`,
+    ),
   join: jsonQuerySchema(zExperimentDataJoin)
     .optional()
     .describe(
@@ -491,25 +549,22 @@ export const zExperimentDataQuery = z.object({
     .describe(
       "Only rows with a flag, or only rows without one, counting flags recorded on the phone and those added afterwards. Only a read the serving store answers can be filtered by flags, a page or a chart of a table it holds, joined only to another table it holds, and only while the serving store serves the caller's reads; a read through the warehouse, such as a chart grouped by device and by a raw x over more rows than a chart reads, answers 400 FLAGGED_READ_UNSUPPORTED. A table with more flagged rows than one read can name, from about 15,000 depending on the length of their ids, answers 400 FLAGGED_READ_TOO_LARGE",
     ),
-  // `limit` only takes effect when filters or aggregation switch the
-  // response off the page-based path. Page/pageSize keep their existing
-  // semantics in the legacy paginated read.
-  limit: z.coerce
-    .number()
-    .int()
-    .positive()
-    .max(DATA_QUERY_MAX_LIMIT)
-    .optional()
-    .describe(
-      `Hard cap on returned rows for filtered/aggregated reads, ${DATA_QUERY_MAX_LIMIT} when omitted. Ignored when page/pageSize are used.`,
-    ),
+  limit: experimentDataQueryNumbers.limit,
 });
 
-// Powers the searchable categorical filter UI: GET this endpoint with a
-// table + column and you get back the distinct (non-null) values, capped
-// at `limit`.
-export const DISTINCT_VALUES_DEFAULT_LIMIT = 200;
-export const DISTINCT_VALUES_MAX_LIMIT = 1_000;
+/** The read zExperimentDataQuery takes, as a JSON body: the same fields, as JSON values. */
+export const zExperimentDataReadBody = zExperimentDataQuery.extend({
+  ...experimentDataReadNumbers(() => z.number()),
+  filters: zExperimentDataFilters
+    .optional()
+    .describe(
+      `Filter conditions applied as a WHERE clause, at most ${MAX_READ_FILTERS}, each in list at most ${DISTINCT_VALUES_MAX_LIMIT} values`,
+    ),
+  join: zExperimentDataJoin
+    .optional()
+    .describe("Second-table settings for latest earlier readings matched by key and time"),
+  aggregation: zExperimentDataReadAggregation.optional().describe("GROUP BY + aggregate functions"),
+});
 
 export const zExperimentDistinctValuesQuery = z.object({
   tableName: zExperimentTableNameInput.describe("Table to scan"),
@@ -666,11 +721,57 @@ export const zExperimentTableMetadata = z.object({
     .string()
     .nullable()
     .describe("Changes whenever the table's schema does, which can be after its rows changed"),
+  contentRevision: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "Changes whenever the rows the table holds do, a row replaced in place included, in whatever order rows arrive. Only a listing the serving store answered carries one",
+    ),
   defaultSortColumn: z.string().optional().describe("Default column to sort by in the UI"),
   errorColumn: z.string().optional().describe("Column name that contains error information if any"),
 });
 
 export const zExperimentTablesMetadataList = z.array(zExperimentTableMetadata);
+
+export const zExperimentDataSource = z
+  .enum(["warehouse", "store"])
+  .describe(
+    "Which source answered: the serving store, read afresh on every call, or the SQL warehouse, served from a short-lived cache",
+  );
+
+export const zExperimentTablesListing = z.object({
+  headers: z.object({ "x-data-source": zExperimentDataSource }),
+  body: zExperimentTablesMetadataList,
+});
+
+export const zExperimentTableVersion = zExperimentTableMetadata
+  .pick({
+    identifier: true,
+    totalRows: true,
+    latestRowAt: true,
+    schemaRevision: true,
+    contentRevision: true,
+  })
+  .extend({
+    displayName: z
+      .string()
+      .nullable()
+      .describe(
+        "The name the store holds for the table, which for an upload is its newest upload's, so a listing showing another name is stale. Null for a table the platform names",
+      ),
+  });
+
+export const zExperimentTablesEvent = z.discriminatedUnion("type", [
+  z
+    .object({ type: z.literal("changed"), tables: z.array(zExperimentTableVersion) })
+    .describe(
+      "Each table's row count, newest row and schema as the store holds them, sent when the stream opens and whenever they change",
+    ),
+  z
+    .object({ type: z.literal("heartbeat") })
+    .describe("Sent while nothing changes, so a client can tell a quiet stream from a dropped one"),
+]);
 
 export type ExperimentDataQuery = z.infer<typeof zExperimentDataQuery>;
 export type ExperimentDistinctValuesQuery = z.infer<typeof zExperimentDistinctValuesQuery>;
@@ -682,3 +783,7 @@ export type ExperimentDataResponse = z.infer<typeof zExperimentDataResponse>;
 export type ExperimentColumnInfo = z.infer<typeof zExperimentColumnInfo>;
 export type ExperimentTableMetadata = z.infer<typeof zExperimentTableMetadata>;
 export type ExperimentTablesMetadataList = z.infer<typeof zExperimentTablesMetadataList>;
+export type ExperimentDataSource = z.infer<typeof zExperimentDataSource>;
+export type ExperimentTablesListing = z.infer<typeof zExperimentTablesListing>;
+export type ExperimentTableVersion = z.infer<typeof zExperimentTableVersion>;
+export type ExperimentTablesEvent = z.infer<typeof zExperimentTablesEvent>;

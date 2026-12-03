@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { zExperimentStatus } from "../experiment/experiment.schema";
-import { zShareableRole, zSharingResourceType } from "../sharing/sharing.schema";
-import { zPeopleSearchLimit, zPeopleSearchTerm } from "./people-search.schema";
+import { zExperimentStatus } from "../experiment/experiment.schema.ts";
+import { zShareableRole, zSharingResourceType } from "../sharing/sharing.schema.ts";
+import { zPeopleSearchLimit, zPeopleSearchTerm } from "./people-search.schema.ts";
 
 export const zUser = z.object({
   id: z.string().guid(),
@@ -55,6 +55,15 @@ export const zUserProfile = z.object({
 });
 
 export const zUserProfileList = z.array(zUserProfile);
+
+export const zUserProfileResponse = zUserProfile.omit({ userId: true, email: true }).extend({
+  orcidId: z
+    .string()
+    .nullable()
+    .describe(
+      "iD of the connected ORCID account; null when none is connected, when the profile is deactivated, or when it is not the caller's own",
+    ),
+});
 
 export const zUserSearchResult = zUserProfile.extend({
   matchedEmail: z
@@ -113,6 +122,7 @@ export type UserProfileList = z.infer<typeof zUserProfileList>;
 export type SearchUsersQuery = z.infer<typeof zSearchUsersQuery>;
 export type UserIdPathParam = z.infer<typeof zUserIdPathParam>;
 export type UserProfile = z.infer<typeof zUserProfile>;
+export type UserProfileResponse = z.infer<typeof zUserProfileResponse>;
 export type CreateUserProfileBody = z.infer<typeof zCreateUserProfileBody>;
 export type CreateUserProfileResponse = z.infer<typeof zCreateUserProfileResponse>;
 export type WebhookAuthHeader = z.infer<typeof zWebhookAuthHeader>;

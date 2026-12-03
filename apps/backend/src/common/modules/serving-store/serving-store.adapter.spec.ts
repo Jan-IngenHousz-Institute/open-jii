@@ -12,17 +12,25 @@ import { emptyStore, storeSetting, testStoreAdmin } from "../../../test/store-ad
 import { storeMigrationStatements, storeRefreshedViews } from "../../../test/store-migrations";
 import { STORE_READER_ACCESS, STORE_READER_PROFILE } from "../../../test/store-reader";
 import { AppError, assertFailure, assertSuccess, failure, success } from "../../utils/fp-utils";
+import type { Result } from "../../utils/fp-utils";
 import type { FilterCondition } from "../databricks/services/query-builder/query-builder.types";
 import { VariantSchema } from "../databricks/services/query-builder/schema/variant-schema";
 import { ServingStoreClientService } from "./services/client/client.service";
+import type { StoreResult } from "./services/client/client.service";
 import { ServingStoreConfigService } from "./services/config/config.service";
 import { StoreQueryBuilder } from "./services/query-builder/store-query-builder";
 import {
   MACRO_RESULTS_TABLE,
   MEASUREMENTS_TABLE,
+  StoreTables,
   UPLOADS_TABLE,
 } from "./services/query-builder/store-tables";
 import { EXPERIMENT_SETTING, ServingStoreAdapter } from "./serving-store.adapter";
+
+/** The macro table's columns as a store table's schema revision takes them. */
+const MACRO_COLUMNS = MACRO_RESULTS_TABLE.columns
+  .map(({ name, type }) => `${name} ${type}`)
+  .join(", ");
 
 describe("ServingStoreAdapter", () => {
   let client: ServingStoreClientService;
@@ -51,15 +59,15 @@ describe("ServingStoreAdapter", () => {
     expect(adapter.isConfigured()).toBe(false);
   });
 
-  it("lists each table with its count and newest row, merging the schemas of its batches", async () => {
+  it("lists each table with its count, newest row and content revision, merging the schemas of its batches", async () => {
     const query = vi
       .spyOn(client, "query")
       .mockResolvedValueOnce(
         success({
           rows: [
-            ["static", "raw_data", null, 3, "2026-09-14 17:06:42.965000"],
-            ["macro", "m1", null, "2", null],
-            ["upload", "t1", "plots", 1, "2026-09-01 10:00:00.000000"],
+            ["static", "raw_data", null, 3, "2026-09-14 17:06:42.965000", "4761194200204079042"],
+            ["macro", "m1", null, "2", null, "12"],
+            ["upload", "t1", "plots", 1, "2026-09-01 10:00:00.000000", null],
           ],
         }),
       )
@@ -77,7 +85,9 @@ describe("ServingStoreAdapter", () => {
     const result = await adapter.getExperimentTableMetadata("e1");
 
     assertSuccess(result);
+    expect(query).toHaveBeenCalledTimes(2);
     expect(query.mock.calls[0][0]).toContain("FROM experiment_measurements(experiment = 'e1')");
+    expect(query.mock.calls[0][0]).toContain("sum(cityHash64(_commit_version, arrived_at))");
     expect(query.mock.calls[1][0]).toContain("FROM experiment_payload_schemas(experiment = 'e1')");
     const macroSchema = "OBJECT<a: DOUBLE, b: STRING>";
     expect(result.value).toEqual([
@@ -86,6 +96,7 @@ describe("ServingStoreAdapter", () => {
         tableType: "static",
         rowCount: 3,
         latestRowAt: "2026-09-14T17:06:42.965Z",
+        contentRevision: "4761194200204079042",
         questionsSchema: "OBJECT<plot: STRING>",
         macroSchema: null,
       }),
@@ -96,15 +107,45 @@ describe("ServingStoreAdapter", () => {
         latestRowAt: null,
         macroSchema,
         questionsSchema: null,
-        schemaRevision: createHash("md5").update(`${macroSchema}|||`).digest("hex"),
+        schemaRevision: createHash("md5")
+          .update(`${macroSchema}||||${MACRO_COLUMNS}`)
+          .digest("hex"),
       }),
       expect.objectContaining({
         identifier: "t1",
         tableType: "upload",
         displayName: "plots",
+        contentRevision: null,
         uploadSchema: "OBJECT<h: DOUBLE>",
       }),
     ]);
+  });
+
+  it("moves a table's schema revision when the columns the store reads for it change", async () => {
+    const tables = success({ rows: [["static", "raw_data", null, 3, null, "1"]] });
+    const schemas = success({
+      rows: [["static", "raw_data", "questions_data", "OBJECT<plot: STRING>"]],
+    });
+    vi.spyOn(client, "query")
+      .mockResolvedValueOnce(tables)
+      .mockResolvedValueOnce(schemas)
+      .mockResolvedValueOnce(tables)
+      .mockResolvedValueOnce(schemas);
+
+    const listed = await adapter.getExperimentTableMetadata("e1");
+    // The list a backend deployed before the workbook version reads.
+    vi.spyOn(StoreTables, "of").mockReturnValue({
+      ...MEASUREMENTS_TABLE,
+      columns: MEASUREMENTS_TABLE.columns.filter(({ name }) => name !== "workbook_version_id"),
+    });
+    const listedBefore = await adapter.getExperimentTableMetadata("e1");
+
+    assertSuccess(listed);
+    assertSuccess(listedBefore);
+    const revision = listed.value.at(0)?.schemaRevision;
+    expect(revision).toEqual(expect.any(String));
+    expect(listedBefore.value.at(0)?.questionsSchema).toBe("OBJECT<plot: STRING>");
+    expect(listedBefore.value.at(0)?.schemaRevision).not.toBe(revision);
   });
 
   it("lists an experiment's metadata sheets oldest first, for the tables whose rows take them", async () => {
@@ -439,6 +480,318 @@ describe("ServingStoreAdapter", () => {
     expect(query.mock.calls[1][0]).toBe(
       "SELECT client_id FROM experiment_client_ids(experiment = 'e1')",
     );
+  });
+
+  describe("a device's reads", () => {
+    const from = "2026-10-19T00:00:00.000Z";
+    const to = "2026-10-19T23:59:59Z";
+    const EXPERIMENTS = ["e1", "it's-e2"];
+
+    it("reads only through the device views, naming the one device quoted", async () => {
+      const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+      const thing = "it's-1";
+
+      await adapter.getDeviceLastActivity(thing, EXPERIMENTS);
+      await adapter.getDeviceExperimentIds(thing, { from, to });
+      await adapter.getDeviceLifecycleEvents(thing, from, to, 1001);
+      await adapter.getDeviceThroughput(thing, EXPERIMENTS, from, to, "hour");
+      await adapter.getDeviceBatterySeries(thing, EXPERIMENTS, from, to, "day");
+      await adapter.getDevicePayloadBreakdown(thing, EXPERIMENTS, from, to);
+      await adapter.getDeviceMacroBreakdown(thing, EXPERIMENTS, from, to);
+      await adapter.getDeviceFirmwareHistory(thing, EXPERIMENTS, from, to, "hour");
+      await adapter.getDeviceRecentMeasurements(thing, EXPERIMENTS, from, to, 50);
+
+      const statements = query.mock.calls.map(([sql]) => sql);
+      const views = statements.map((sql) => /FROM (\w+)\(/.exec(sql)?.[1]);
+      expect(views).toEqual([
+        "device_last_activity",
+        "device_experiment_ids",
+        "device_lifecycle_events",
+        "device_measurements",
+        "device_measurements",
+        "device_measurements",
+        "device_measurements",
+        "device_measurements",
+        "device_newest_measurements",
+      ]);
+      for (const sql of statements.slice(0, -1)) {
+        expect(sql).toContain("(devices = ['it\\'s-1']");
+      }
+      expect(statements.at(-1)).toContain("device = 'it\\'s-1'");
+      expect(statements.at(-1)).toContain("rows = 50");
+    });
+
+    it("reads a device's rows only in the experiments it is given, before grouping or the newest rows' cut", async () => {
+      const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+      const experiments = "['e1', 'it\\'s-e2']";
+      const scope = `has(CAST(${experiments} AS Array(String)), experiment_id)`;
+
+      await adapter.getDeviceThroughput("thing-1", EXPERIMENTS, from, to, "hour");
+      await adapter.getDeviceBatterySeries("thing-1", EXPERIMENTS, from, to, "day");
+      await adapter.getDevicePayloadBreakdown("thing-1", EXPERIMENTS, from, to);
+      await adapter.getDeviceMacroBreakdown("thing-1", EXPERIMENTS, from, to);
+      await adapter.getDeviceFirmwareHistory("thing-1", EXPERIMENTS, from, to, "hour");
+      await adapter.getDeviceRecentMeasurements("thing-1", EXPERIMENTS, from, to, 50);
+
+      const statements = query.mock.calls.map(([sql]) => sql);
+      for (const sql of statements.slice(0, -1)) {
+        expect(sql).toContain(`AND ${scope}`);
+        expect(sql.indexOf(scope)).toBeLessThan(sql.indexOf("GROUP BY"));
+      }
+      expect(statements.at(-1)).toContain(`experiments = ${experiments},`);
+    });
+
+    it("reads no experiment's rows when given none", async () => {
+      const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+
+      await adapter.getDeviceThroughput("thing-1", [], from, to, "day");
+      await adapter.getDeviceRecentMeasurements("thing-1", [], from, to, 50);
+
+      expect(query.mock.calls[0][0]).toContain("has(CAST([] AS Array(String)), experiment_id)");
+      expect(query.mock.calls[1][0]).toContain("experiments = [],");
+    });
+
+    it("lists the experiments the device's rows in the window claim", async () => {
+      const query = vi
+        .spyOn(client, "query")
+        .mockResolvedValue(success({ rows: [["e1"], ["e2"]] }));
+
+      const result = await adapter.getDeviceExperimentIds("thing-1", { from, to });
+
+      assertSuccess(result);
+      expect(result.value).toEqual(["e1", "e2"]);
+      expect(query.mock.calls[0][0]).toContain(
+        `device_experiment_ids(devices = ['thing-1'], from = parseDateTime64BestEffort('${from}', 6, 'UTC'), to = parseDateTime64BestEffort('${to}', 6, 'UTC'))`,
+      );
+    });
+
+    it("lists the experiments every row of the device claims when given no window", async () => {
+      const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+
+      await adapter.getDeviceExperimentIds("thing-1");
+
+      expect(query.mock.calls[0][0]).toContain(
+        "from = parseDateTime64BestEffort('1900-01-01T00:00:00Z', 6, 'UTC'), to = parseDateTime64BestEffort('2299-12-31T23:59:59.999999Z', 6, 'UTC')",
+      );
+    });
+
+    it("dates a device's last data only by the experiments it is given", async () => {
+      const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+
+      await adapter.getDeviceLastActivity("thing-1", EXPERIMENTS);
+
+      expect(query.mock.calls[0][0]).toContain(
+        "device_last_activity(devices = ['thing-1'], experiments = ['e1', 'it\\'s-e2'])",
+      );
+    });
+
+    describe("whether device events are loaded", () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ now: new Date("2026-10-21T12:00:00Z"), toFake: ["Date"] });
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("asks the store once a minute once it has answered", async () => {
+        const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [[1]] }));
+
+        const first = await adapter.hasDeviceEventsLoaded();
+        vi.setSystemTime(new Date("2026-10-21T12:00:59Z"));
+        const withinTheMinute = await adapter.hasDeviceEventsLoaded();
+        vi.setSystemTime(new Date("2026-10-21T12:01:01Z"));
+        const afterIt = await adapter.hasDeviceEventsLoaded();
+
+        for (const result of [first, withinTheMinute, afterIt]) {
+          assertSuccess(result);
+          expect(result.value).toBe(true);
+        }
+        expect(query.mock.calls.map(([sql]) => sql)).toEqual([
+          "SELECT reloaded FROM device_events_reloaded",
+          "SELECT reloaded FROM device_events_reloaded",
+        ]);
+      });
+
+      it("reads them as not loaded while the view returns no row", async () => {
+        vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+
+        const result = await adapter.hasDeviceEventsLoaded();
+
+        assertSuccess(result);
+        expect(result.value).toBe(false);
+      });
+
+      it("keeps nothing from a failed check, so the next request asks again", async () => {
+        const query = vi
+          .spyOn(client, "query")
+          .mockResolvedValueOnce(failure(AppError.internal("store timed out")))
+          .mockResolvedValueOnce(success({ rows: [[1]] }));
+
+        const failed = await adapter.hasDeviceEventsLoaded();
+        const next = await adapter.hasDeviceEventsLoaded();
+
+        assertFailure(failed);
+        assertSuccess(next);
+        expect(next.value).toBe(true);
+        expect(query).toHaveBeenCalledTimes(2);
+      });
+
+      it.each([
+        { finishing: "the earlier one last", isEarlierFirst: false },
+        { finishing: "the earlier one first", isEarlierFirst: true },
+      ])(
+        "keeps the answer of the check asked last when two asked in the same millisecond finish $finishing",
+        async ({ isEarlierFirst }) => {
+          // Two requests' checks across a reload, on a clock that does not move: the earlier one
+          // read the store before the reload, the later one after it.
+          let answerEarlier: (read: Result<StoreResult>) => void = () => undefined;
+          let answerLater: (read: Result<StoreResult>) => void = () => undefined;
+          const query = vi
+            .spyOn(client, "query")
+            .mockReturnValueOnce(
+              new Promise<Result<StoreResult>>((resolve) => {
+                answerEarlier = resolve;
+              }),
+            )
+            .mockReturnValueOnce(
+              new Promise<Result<StoreResult>>((resolve) => {
+                answerLater = resolve;
+              }),
+            );
+          const earlier = adapter.hasDeviceEventsLoaded();
+          const later = adapter.hasDeviceEventsLoaded();
+          const finishEarlier = () => {
+            answerEarlier(success({ rows: [] }));
+            return earlier;
+          };
+          const finishLater = () => {
+            answerLater(success({ rows: [[1]] }));
+            return later;
+          };
+          const [first, second] = isEarlierFirst
+            ? [finishEarlier, finishLater]
+            : [finishLater, finishEarlier];
+
+          await first();
+          await second();
+          const next = await adapter.hasDeviceEventsLoaded();
+
+          assertSuccess(next);
+          expect(next.value).toBe(true);
+          expect(query).toHaveBeenCalledTimes(2);
+        },
+      );
+    });
+
+    it("sends every device read inside a request's deadline with that request's signal", async () => {
+      const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+      const deadline = new AbortController();
+
+      await adapter.readUntil(deadline.signal, async () => {
+        await adapter.hasDeviceEventsLoaded();
+        await adapter.getDeviceExperimentIds("thing-1");
+        await adapter.getDeviceLastActivity("thing-1", EXPERIMENTS);
+      });
+      await adapter.getDeviceExperimentIds("thing-1");
+
+      expect(query.mock.calls.map((call) => call[2])).toEqual([
+        deadline.signal,
+        deadline.signal,
+        deadline.signal,
+        undefined,
+      ]);
+    });
+
+    it("bounds each read by the window, parsed as UTC", async () => {
+      const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+
+      await adapter.getDeviceThroughput("thing-1", EXPERIMENTS, from, to, "hour");
+
+      expect(query.mock.calls[0][0]).toContain(
+        "timestamp BETWEEN parseDateTime64BestEffort('2026-10-19T00:00:00.000Z', 6, 'UTC') AND parseDateTime64BestEffort('2026-10-19T23:59:59Z', 6, 'UTC')",
+      );
+    });
+
+    it("writes the store's times, counts and missing values as the warehouse's reads do", async () => {
+      vi.spyOn(client, "query")
+        .mockResolvedValueOnce(success({ rows: [["2026-10-19 10:00:00", "e1", 12]] }))
+        .mockResolvedValueOnce(
+          success({
+            rows: [
+              [
+                "2026-10-19 13:30:00.000000",
+                "e2",
+                null,
+                null,
+                "2.1",
+                "nan",
+                52.3,
+                5.3,
+                '{"par":150,"phi2":null}',
+              ],
+            ],
+          }),
+        );
+
+      const throughput = await adapter.getDeviceThroughput(
+        "thing-1",
+        EXPERIMENTS,
+        from,
+        to,
+        "hour",
+      );
+      const measurements = await adapter.getDeviceRecentMeasurements(
+        "thing-1",
+        EXPERIMENTS,
+        from,
+        to,
+        50,
+      );
+
+      assertSuccess(throughput);
+      assertSuccess(measurements);
+      expect(throughput.value).toEqual([
+        { bucketStart: "2026-10-19T10:00:00.000Z", experimentId: "e1", count: 12 },
+      ]);
+      expect(measurements.value).toEqual([
+        {
+          timestamp: "2026-10-19T13:30:00.000Z",
+          experimentId: "e2",
+          protocolId: null,
+          workbookVersionId: null,
+          deviceVersion: "2.1",
+          battery: null,
+          latitude: 52.3,
+          longitude: 5.3,
+          sample: '{"par":150,"phi2":null}',
+        },
+      ]);
+    });
+
+    it("answers a device without rows as one with no last data", async () => {
+      vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+
+      const result = await adapter.getDeviceLastActivity("thing-1", EXPERIMENTS);
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ lastDataAt: null });
+    });
+
+    it("passes on a failed read", async () => {
+      vi.spyOn(client, "query").mockResolvedValue(failure(AppError.internal("store down")));
+
+      const result = await adapter.getDeviceFirmwareHistory(
+        "thing-1",
+        EXPERIMENTS,
+        from,
+        to,
+        "day",
+      );
+
+      assertFailure(result);
+      expect(result.error.message).toBe("store down");
+    });
   });
 
   describe("platform metrics", () => {
@@ -810,7 +1163,7 @@ describe("ServingStoreAdapter against a store", () => {
     const macroSchema = VariantSchema.merge([PAYLOAD_SCHEMAS[1].schema, PAYLOAD_SCHEMAS[2].schema]);
     expect(macro).toMatchObject({ tableType: "macro", rowCount: 2, macroSchema });
     expect(macro?.macroSchema).toContain("PAR: DOUBLE");
-    const fingerprint = `${macroSchema ?? ""}|OBJECT<plot: STRING>||`;
+    const fingerprint = `${macroSchema ?? ""}|OBJECT<plot: STRING>|||${MACRO_COLUMNS}`;
     expect(macro?.schemaRevision).toBe(createHash("md5").update(fingerprint).digest("hex"));
 
     expect(tables.get("raw_data")).toMatchObject({
@@ -824,6 +1177,317 @@ describe("ServingStoreAdapter against a store", () => {
       displayName: "renamed",
       rowCount: 2,
       latestRowAt: "2026-09-02T10:00:00.000Z",
+    });
+  });
+
+  it("moves a table's content revision for a row replaced in place, though its count, newest row and schema hold", async () => {
+    const experiment = "content-revision";
+    const upload = { ...UPLOADS[1], experiment_id: experiment };
+    await admin.insert({ table: "uploads", values: [upload], format: "JSONEachRow" });
+    const before = await adapter.getExperimentTableMetadata(experiment);
+    const edited = {
+      ...upload,
+      uploaded_data: { "Plot no.": 8, h: 999 },
+      uploaded_data_text: '{"Plot no.":8,"h":999}',
+      _commit_version: 2,
+    };
+    await admin.insert({ table: "uploads", values: [edited], format: "JSONEachRow" });
+    const after = await adapter.getExperimentTableMetadata(experiment);
+    await admin.command({ query: `DELETE FROM uploads WHERE experiment_id = '${experiment}'` });
+
+    assertSuccess(before);
+    assertSuccess(after);
+    const held = before.value.at(0);
+    const replaced = after.value.at(0);
+    expect(replaced).toMatchObject({
+      rowCount: 1,
+      latestRowAt: held?.latestRowAt,
+      schemaRevision: held?.schemaRevision,
+    });
+    expect(held?.contentRevision).toEqual(expect.any(String));
+    expect(replaced?.contentRevision).not.toBe(held?.contentRevision);
+  });
+
+  it("moves a table's content revision for a winning replacement stamped before the row it replaces", async () => {
+    // A large insert stamped first can become visible after a small one stamped later.
+    const experiment = "content-revision-order";
+    const upload = {
+      ...UPLOADS[1],
+      experiment_id: experiment,
+      uploaded_data: { "Plot no.": 1, h: 20 },
+      uploaded_data_text: '{"Plot no.":1,"h":20}',
+      arrived_at: "2026-11-25 10:00:01.000000",
+    };
+    await admin.insert({ table: "uploads", values: [upload], format: "JSONEachRow" });
+    const before = await adapter.getExperimentTableMetadata(experiment);
+    const replacement = {
+      ...upload,
+      uploaded_data: { "Plot no.": 2, h: 20 },
+      uploaded_data_text: '{"Plot no.":2,"h":20}',
+      _commit_version: 2,
+      arrived_at: "2026-11-25 10:00:00.000000",
+    };
+    await admin.insert({ table: "uploads", values: [replacement], format: "JSONEachRow" });
+    const after = await adapter.getExperimentTableMetadata(experiment);
+    await admin.command({ query: `DELETE FROM uploads WHERE experiment_id = '${experiment}'` });
+
+    assertSuccess(before);
+    assertSuccess(after);
+    const held = before.value.at(0);
+    const replaced = after.value.at(0);
+    expect(replaced).toMatchObject({
+      rowCount: 1,
+      displayName: held?.displayName,
+      latestRowAt: held?.latestRowAt,
+      schemaRevision: held?.schemaRevision,
+    });
+    expect(replaced?.contentRevision).not.toBe(held?.contentRevision);
+  });
+
+  describe("an experiment's change mark", () => {
+    // Silver's commit time, which a reload writes as a row's insert time, so its rows land older.
+    const COMMITTED_AT = "2026-09-14 17:07:00";
+    // Its own month, so a merge forced here folds no other test's rows.
+    const MARKED_AT = "2025-01-15 12:00:00";
+
+    function rowOf(experiment: string, row: Record<string, unknown>) {
+      return {
+        ...MEASUREMENTS[0],
+        experiment_id: experiment,
+        timestamp: MARKED_AT,
+        inserted_at: COMMITTED_AT,
+        ...row,
+      };
+    }
+
+    async function insert(experiment: string, rows: Record<string, unknown>[]) {
+      await admin.insert({
+        table: "measurements",
+        values: rows.map((row) => rowOf(experiment, row)),
+        format: "JSONEachRow",
+      });
+    }
+
+    /** The rows the store read for the latest mark of the experiment, as its query log has it. */
+    async function rowsLastMarkRead(experiment: string) {
+      await admin.command({ query: "SYSTEM FLUSH LOGS" });
+      const logged = await admin.query({
+        query: `SELECT read_rows FROM system.query_log WHERE type = 'QueryFinish' AND user = {user:String} AND query LIKE {experiment:String} ORDER BY event_time_microseconds DESC LIMIT 1`,
+        query_params: { user: READER_USER, experiment: `%'${experiment}'%` },
+        format: "JSONEachRow",
+      });
+      const [{ read_rows: readRows }] = z
+        .array(z.object({ read_rows: z.coerce.number() }))
+        .parse(await logged.json());
+      return readRows;
+    }
+
+    async function markOf(experiment: string, since: string | null) {
+      const mark = await adapter.getExperimentChangeMark(experiment, since);
+      assertSuccess(mark);
+      return mark.value;
+    }
+
+    it("holds still while nothing arrives, counting from where it began", async () => {
+      await insert("e-mark-quiet", [{ id: 1 }]);
+      const first = await markOf("e-mark-quiet", null);
+
+      expect(await markOf("e-mark-quiet", first.since)).toMatchObject({
+        since: first.since,
+        revision: first.revision,
+      });
+    });
+
+    it("moves its next start up the store's clock, reading no rows that arrived before it", async () => {
+      const experiment = "e-mark-cutoff";
+      // Stamped long before the next start, as migration 0012 stamps every row already held.
+      const anHourAgo = new Date(Date.now() - 60 * 60_000)
+        .toISOString()
+        .replace("T", " ")
+        .replace("Z", "");
+      await insert(
+        experiment,
+        Array.from({ length: 20_000 }, (_, id) => ({ id, arrived_at: anHourAgo })),
+      );
+
+      const wide = await markOf(experiment, "2020-01-01 00:00:00.000000");
+      const narrow = await markOf(experiment, wide.next.since);
+
+      expect(wide.next.since > wide.since).toBe(true);
+      expect(wide.revision).not.toBe(wide.next.revision);
+      expect(narrow).toMatchObject({ since: wide.next.since, revision: wide.next.revision });
+      expect(await rowsLastMarkRead(experiment)).toBeLessThan(20_000);
+    });
+
+    it("counts from a start it gives in UTC, whatever the session's time zone", async () => {
+      const experiment = "e-mark-zone";
+      const zoned = new ServingStoreClientService(
+        new ServingStoreConfigService(
+          new ConfigService({
+            servingStore: { url: STORE_URL, username: READER_USER, password: READER_PASSWORD },
+          }),
+        ),
+      );
+      vi.spyOn(client, "stream").mockImplementation((sql, settings, take) =>
+        zoned.stream(sql, { ...settings, session_timezone: "Europe/Amsterdam" }, take),
+      );
+      const before = await markOf(experiment, null);
+
+      await insert(experiment, [{ id: 1 }]);
+      const after = await markOf(experiment, before.since);
+      await zoned.onModuleDestroy();
+
+      expect(after.revision).not.toBe(before.revision);
+    });
+
+    it("counts both of its starts in one read of the rows", async () => {
+      const experiment = "e-mark-one-pass";
+      await insert(
+        experiment,
+        Array.from({ length: 20_000 }, (_, id) => ({ id })),
+      );
+
+      const mark = await markOf(experiment, "2020-01-01 00:00:00.000000");
+
+      expect(mark.revision.startsWith("20000:")).toBe(true);
+      expect(mark.next.revision.startsWith("20000:")).toBe(true);
+      expect(await rowsLastMarkRead(experiment)).toBeLessThan(2 * 20_000);
+    });
+
+    it("moves for a row that arrives with an older insert time than the rows held, as a reload sends", async () => {
+      await insert("e-mark-late", [{ id: 1, inserted_at: "2026-11-24 10:00:00" }]);
+      const before = await markOf("e-mark-late", null);
+
+      await insert("e-mark-late", [{ id: 2, inserted_at: COMMITTED_AT }]);
+      const after = await markOf("e-mark-late", before.since);
+
+      expect(after.since).toBe(before.since);
+      expect(after.revision).not.toBe(before.revision);
+    });
+
+    it("moves for a distinct row that arrives with the insert time the newest row has", async () => {
+      await insert("e-mark-tied", [{ id: 1 }]);
+      const before = await markOf("e-mark-tied", null);
+
+      await insert("e-mark-tied", [{ id: 2 }]);
+
+      expect((await markOf("e-mark-tied", before.since)).revision).not.toBe(before.revision);
+    });
+
+    it("moves for a winning replacement with the same insert time, after a merge folded it in", async () => {
+      await insert("e-mark-replaced", [{ id: 1, _commit_version: 1 }]);
+      const before = await markOf("e-mark-replaced", null);
+
+      await insert("e-mark-replaced", [{ id: 1, _commit_version: 2, data: '{"a":2}' }]);
+      await admin.command({ query: "OPTIMIZE TABLE measurements PARTITION 202501 FINAL" });
+
+      expect((await markOf("e-mark-replaced", before.since)).revision).not.toBe(before.revision);
+    });
+
+    it("moves when only the experiment's payload schemas do", async () => {
+      await insert("e-mark-schema", [{ id: 1 }]);
+      const before = await markOf("e-mark-schema", null);
+
+      await admin.insert({
+        table: "payload_schemas",
+        values: [{ ...PAYLOAD_SCHEMAS[0], experiment_id: "e-mark-schema" }],
+        format: "JSONEachRow",
+      });
+
+      expect((await markOf("e-mark-schema", before.since)).revision).not.toBe(before.revision);
+    });
+  });
+
+  describe("an experiment's activity", () => {
+    const experiment = "e-activity";
+    // The store's time as it read, which orders two counts as text.
+    const STORE_MICROSECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+
+    /** A capture taken `hoursAgo`, as the feed writes it. */
+    function capture(id: number, hoursAgo: number, userId: string | null, clientId: string | null) {
+      return {
+        ...MEASUREMENTS[0],
+        experiment_id: experiment,
+        id,
+        device_id: `d${id}`,
+        user_id: userId,
+        client_id: clientId,
+        timestamp: storeTime(new Date(Date.now() - hoursAgo * HOUR)),
+      };
+    }
+
+    it("counts each capture once by its UTC date, and the last month's contributors and devices", async () => {
+      const sentTwice = capture(1, 2, "u1", "c1");
+      const counted = [
+        sentTwice,
+        capture(2, 72, "u2", "c2"),
+        // In the window before, so on its day but not among the last month's people.
+        capture(3, 40 * 24, "u3", "c3"),
+        // Published by a logger, which names nobody.
+        capture(7, 5, null, null),
+        // Blank ids, which the hourly figures drop, name nobody either.
+        capture(8, 6, " ", ""),
+      ];
+      const leftOut = [
+        // A clock ahead of the store's, which the hourly views leave out too.
+        capture(4, -2, "u4", "c4"),
+        // Before the window before.
+        capture(5, 70 * 24, "u5", "c5"),
+        { ...capture(6, 2, "u6", "c6"), experiment_id: "e-activity-other" },
+      ];
+      await admin.insert({
+        table: "measurements",
+        values: [...counted, ...leftOut],
+        format: "JSONEachRow",
+      });
+      // A separate insert puts the copy in its own part, so the read itself has to merge it.
+      await admin.insert({ table: "measurements", values: [sentTwice], format: "JSONEachRow" });
+
+      const result = await adapter.getExperimentActivity(experiment, 60);
+
+      const days = new Map<string, number>();
+      for (const { timestamp } of counted) {
+        const date = timestamp.slice(0, 10);
+        days.set(date, (days.get(date) ?? 0) + 1);
+      }
+      const expected = [...days]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, measurements]) => ({ date, experimentId: experiment, measurements }));
+      assertSuccess(result);
+      const { readAt, ...figures } = result.value;
+      expect(figures).toEqual({ daily: expected, contributors: 2, devices: 2 });
+      expect(readAt).toMatch(STORE_MICROSECONDS);
+    });
+
+    it("names nobody by an id that JavaScript's trim() empties, as the hourly figures drop it, and somebody by any other", async () => {
+      const blank = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code)).filter(
+        (char) => char.trim() === "",
+      );
+      // A C1 control and two format characters, which trim() keeps.
+      const named = ["\u0085", "\u180E", "\u200B"];
+      await admin.insert({
+        table: "measurements",
+        values: [...blank, ...named].map((id, index) => ({
+          ...capture(100 + index, 1, id, `${id}${id}`),
+          experiment_id: "e-activity-blank",
+        })),
+        format: "JSONEachRow",
+      });
+
+      const result = await adapter.getExperimentActivity("e-activity-blank", 60);
+
+      assertSuccess(result);
+      expect(blank).toHaveLength(25);
+      expect(result.value).toMatchObject({ contributors: named.length, devices: named.length });
+    });
+
+    it("reads an experiment without rows as no days and nobody", async () => {
+      const result = await adapter.getExperimentActivity("e-activity-quiet", 60);
+
+      assertSuccess(result);
+      const { readAt, ...figures } = result.value;
+      expect(figures).toEqual({ daily: [], contributors: 0, devices: 0 });
+      expect(readAt).toMatch(STORE_MICROSECONDS);
     });
   });
 
@@ -854,6 +1518,7 @@ describe("ServingStoreAdapter against a store", () => {
       "device",
       "protocol_id",
       "workbook_run_id",
+      "workbook_version_id",
       "latitude",
       "longitude",
       "data",
@@ -980,6 +1645,50 @@ describe("ServingStoreAdapter against a store", () => {
     expect(data.rows).toEqual([
       ["12", BEN, "1.0E-7", null, null, "[]", null],
       ["11", ADA, "1.0", "P1", '{"x":"1.5","y":"s"}', '["red","blue"]', "a field, not the column"],
+    ]);
+  });
+
+  it("preserves numeric and paired trace samples within a variant array in chart reads", async () => {
+    const signals = [
+      [1, "2"],
+      [
+        { t: 1700000000000, v: 4 },
+        { t: 1700000000100, v: 6 },
+      ],
+      [true],
+    ];
+    await admin.insert({
+      table: "uploads",
+      values: signals.map((signal, index) => ({
+        experiment_id: "mixed-trace",
+        id: index + 1,
+        upload_table_id: "traces",
+        uploaded_at: "2026-09-01 10:00:00",
+        uploaded_data: { signal },
+        uploaded_data_text: JSON.stringify({ signal }),
+        _commit_version: 1,
+        _commit_timestamp: "2026-09-01 10:00:01",
+      })),
+      format: "JSONEachRow",
+    });
+
+    const data = await rowsOf({
+      tableName: "traces",
+      tableType: "upload",
+      experimentId: "mixed-trace",
+      variants: [
+        { columnName: "uploaded_data", schema: "OBJECT<signal: ARRAY<VARIANT>>", suffix: "upload" },
+      ],
+      columns: ["signal"],
+      ordering: { column: "id" },
+      isChartRead: true,
+    });
+
+    expect(data.columns).toEqual([expect.objectContaining({ type_text: "ARRAY<VARIANT>" })]);
+    expect(data.rows).toEqual([
+      [JSON.stringify(["1", '"2"'])],
+      [JSON.stringify(['{"t":1700000000000,"v":4}', '{"t":1700000000100,"v":6}'])],
+      [JSON.stringify(["true"])],
     ]);
   });
 
@@ -1495,6 +2204,36 @@ describe("ServingStoreAdapter against a store", () => {
         });
 
         expect(sorted.rows.map(([id]) => (id === "11" ? "1" : id))).toEqual(order);
+      },
+    );
+
+    // The devices Spark's MIN and MAX give the warehouse's SQL for the same rows, in
+    // test_device_display_queries.py: c1's registry id sorts before blank-phone's.
+    const deviceExtremes: { ids?: number[]; least: string | null; greatest: string | null }[] = [
+      { least: "[null,null]", greatest: '["blank-phone","Probe (blank)"]' },
+      { ids: [1, 9, 11], least: '["c1"," SN1 "]', greatest: '["blank-phone","Probe (blank)"]' },
+      { ids: [2, 3, 5, 10], least: '[null,"Ambit (d2)"]', greatest: '[null,"phone-only"]' },
+      { ids: [100], least: null, greatest: null },
+    ];
+
+    it.each(deviceExtremes)(
+      "picks the least and greatest whole device of rows $ids as Spark does",
+      async ({ ids, least, greatest }) => {
+        const data = await rowsOf({
+          ...read,
+          isChartRead: true,
+          filters: ids === undefined ? undefined : [{ column: "id", operator: "in", value: ids }],
+          aggregation: {
+            functions: [
+              { column: "device", function: "min", alias: "least" },
+              { column: "device", function: "max", alias: "greatest" },
+            ],
+          },
+          orderByIds: [["c1"], ["blank-phone"]],
+          deviceSerials: serials,
+        });
+
+        expect(data.rows).toEqual([[least, greatest]]);
       },
     );
 
@@ -2425,6 +3164,1187 @@ describe("ServingStoreAdapter against a store", () => {
     });
   });
 
+  describe("a device's reads", () => {
+    const from = "2026-10-19T00:00:00.000Z";
+    const to = "2026-10-19T23:59:59.000Z";
+    const first = "device-e1";
+    const second = "device-e2";
+
+    // dev-1 runs 2.2 for one row and rolls back, reports no battery at 12:10 and has a row after the
+    // window; dev-2 has one row; dev-3 only connects.
+    const measurement = (
+      id: number,
+      experimentId: string,
+      clientId: string,
+      timestamp: string,
+      fields: Record<string, unknown>,
+    ) => ({
+      experiment_id: experimentId,
+      id,
+      device_id: `sensor-${clientId}`,
+      client_id: clientId,
+      timestamp,
+      questions_data: {},
+      annotations: [],
+      macros: [],
+      _commit_version: 1,
+      _commit_timestamp: "2026-10-21 09:00:00",
+      ...fields,
+    });
+
+    const p1 = { protocol_id: "p1", workbook_version_id: "wv1", workbook_run_id: "wr1" };
+    const deviceMeasurements = [
+      measurement(1, first, "dev-1", "2026-10-19 10:05:00.250", {
+        ...p1,
+        device_version: "2.1",
+        device_battery: 80,
+        latitude: 52.1,
+        longitude: 5.1,
+        macros: [{ id: "m1", name: "m1", filename: "m1.js" }],
+        data: '{"PAR":120.5,"protocol_id":7,"time":1}',
+      }),
+      measurement(2, first, "dev-1", "2026-10-19 12:10:00", {
+        ...p1,
+        device_version: "2.1",
+        macros: [
+          { id: "m1", name: "m1", filename: "m1.js" },
+          { id: "m2", name: "m2", filename: "m2.js" },
+        ],
+        data: '[{"set":[{"temperature":19.5}]},{"note":null}]',
+      }),
+      measurement(3, second, "dev-1", "2026-10-19 11:10:00", {
+        protocol_id: "p2",
+        device_version: "2.2",
+        device_battery: 70,
+        latitude: 52.2,
+        longitude: 5.2,
+        data: '{"par":130}',
+      }),
+      measurement(4, second, "dev-1", "2026-10-19 13:00:00", {
+        protocol_id: "p2",
+        device_version: "2.1",
+        device_battery: 60.5,
+        macros: [{ id: "m2", name: "m2", filename: "m2.js" }],
+      }),
+      measurement(5, second, "dev-1", "2026-10-19 13:30:00", {
+        protocol_id: "p2",
+        workbook_run_id: "wr2",
+        device_version: "2.1",
+        device_battery: 61,
+        latitude: 52.3,
+        longitude: 5.3,
+        macros: [{ id: "m2", name: "m2", filename: "m2.js" }],
+        data: '{"par":150,"phi2":null}',
+      }),
+      measurement(6, first, "dev-1", "2026-10-20 09:00:00", { device_version: "2.2" }),
+      measurement(7, first, "dev-2", "2026-10-19 10:30:00", { device_version: "1.0" }),
+    ];
+
+    const deviceEvents = [
+      ["dev-1", "connected", "2026-10-19 09:59:00.125", "s1", null],
+      ["dev-1", "disconnected", "2026-10-19 12:00:00", "s1", "CONNECTION_LOST"],
+      ["dev-1", "connected", "2026-10-19 12:01:00", "s2", null],
+      ["dev-1", "disconnected", "2026-10-21 08:00:00", "s2", "CLIENT_INITIATED_DISCONNECT"],
+      ["dev-3", "connected", "2026-10-19 07:00:00", null, null],
+    ].map(([client_id, event_type, event_timestamp, session_identifier, disconnect_reason]) => ({
+      client_id,
+      event_type,
+      event_timestamp,
+      session_identifier,
+      disconnect_reason,
+      _commit_version: 1,
+      _commit_timestamp: "2026-10-21 09:00:00",
+    }));
+
+    beforeAll(async () => {
+      await admin.insert({
+        table: "measurements",
+        values: deviceMeasurements,
+        format: "JSONEachRow",
+      });
+      // The feed sends id 3 again; the store counts the capture once, at its newest commit.
+      await admin.insert({
+        table: "measurements",
+        values: [{ ...deviceMeasurements[2], device_battery: 71, _commit_version: 2 }],
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "device_events",
+        values: deviceEvents,
+        format: "JSONEachRow",
+      });
+    });
+
+    it("counts a device's rows per hour and experiment, each capture once", async () => {
+      const result = await adapter.getDeviceThroughput("dev-1", [first, second], from, to, "hour");
+
+      assertSuccess(result);
+      expect(result.value).toEqual([
+        { bucketStart: "2026-10-19T10:00:00.000Z", experimentId: first, count: 1 },
+        { bucketStart: "2026-10-19T11:00:00.000Z", experimentId: second, count: 1 },
+        { bucketStart: "2026-10-19T12:00:00.000Z", experimentId: first, count: 1 },
+        { bucketStart: "2026-10-19T13:00:00.000Z", experimentId: second, count: 2 },
+      ]);
+    });
+
+    it("buckets a capture before 1970 into its own hour and day", async () => {
+      await admin.insert({
+        table: "measurements",
+        values: [measurement(8, first, "dev-4", "1969-12-31 12:30:00", { device_version: "1.0" })],
+        format: "JSONEachRow",
+      });
+      const dayStart = "1969-12-31T00:00:00.000Z";
+      const dayEnd = "1970-01-01T00:00:00.000Z";
+
+      const [hours, days] = await Promise.all([
+        adapter.getDeviceThroughput("dev-4", [first], dayStart, dayEnd, "hour"),
+        adapter.getDeviceThroughput("dev-4", [first], dayStart, dayEnd, "day"),
+      ]);
+
+      assertSuccess(hours);
+      assertSuccess(days);
+      expect(hours.value).toEqual([
+        { bucketStart: "1969-12-31T12:00:00.000Z", experimentId: first, count: 1 },
+      ]);
+      expect(days.value).toEqual([
+        { bucketStart: "1969-12-31T00:00:00.000Z", experimentId: first, count: 1 },
+      ]);
+    });
+
+    it("counts a device's rows per day", async () => {
+      const result = await adapter.getDeviceThroughput("dev-1", [first, second], from, to, "day");
+
+      assertSuccess(result);
+      expect(result.value).toEqual(
+        expect.arrayContaining([
+          { bucketStart: "2026-10-19T00:00:00.000Z", experimentId: first, count: 2 },
+          { bucketStart: "2026-10-19T00:00:00.000Z", experimentId: second, count: 3 },
+        ]),
+      );
+      expect(result.value).toHaveLength(2);
+    });
+
+    it("averages the battery per hour, null where none was reported", async () => {
+      const result = await adapter.getDeviceBatterySeries(
+        "dev-1",
+        [first, second],
+        from,
+        to,
+        "hour",
+      );
+
+      assertSuccess(result);
+      expect(result.value).toEqual([
+        { bucketStart: "2026-10-19T10:00:00.000Z", averageBattery: 80 },
+        { bucketStart: "2026-10-19T11:00:00.000Z", averageBattery: 71 },
+        { bucketStart: "2026-10-19T12:00:00.000Z", averageBattery: null },
+        { bucketStart: "2026-10-19T13:00:00.000Z", averageBattery: 60.75 },
+      ]);
+    });
+
+    it("groups the payload profile and counts what each group carries", async () => {
+      const result = await adapter.getDevicePayloadBreakdown("dev-1", [first, second], from, to);
+
+      assertSuccess(result);
+      const row = (deviceVersion: string, protocolId: string, workbookRunId: string | null) => ({
+        deviceVersion,
+        protocolId,
+        workbookVersionId: protocolId === "p1" ? "wv1" : null,
+        workbookRunId,
+      });
+      expect(result.value).toHaveLength(4);
+      expect(result.value).toEqual(
+        expect.arrayContaining([
+          { ...row("2.1", "p1", "wr1"), count: 2, withGps: 1, withBattery: 1 },
+          { ...row("2.2", "p2", null), count: 1, withGps: 1, withBattery: 1 },
+          { ...row("2.1", "p2", null), count: 1, withGps: 0, withBattery: 1 },
+          { ...row("2.1", "p2", "wr2"), count: 1, withGps: 1, withBattery: 1 },
+        ]),
+      );
+    });
+
+    it("counts each macro a row carries", async () => {
+      const result = await adapter.getDeviceMacroBreakdown("dev-1", [first, second], from, to);
+
+      assertSuccess(result);
+      expect(result.value).toHaveLength(2);
+      expect(result.value).toEqual(
+        expect.arrayContaining([
+          { macroId: "m1", count: 2 },
+          { macroId: "m2", count: 3 },
+        ]),
+      );
+    });
+
+    it("reads firmware per hour and version, so the rollback shows", async () => {
+      const result = await adapter.getDeviceFirmwareHistory(
+        "dev-1",
+        [first, second],
+        from,
+        to,
+        "hour",
+      );
+
+      assertSuccess(result);
+      expect(result.value).toEqual([
+        {
+          version: "2.1",
+          firstSeen: "2026-10-19T10:05:00.250Z",
+          lastSeen: "2026-10-19T10:05:00.250Z",
+          count: 1,
+        },
+        {
+          version: "2.2",
+          firstSeen: "2026-10-19T11:10:00.000Z",
+          lastSeen: "2026-10-19T11:10:00.000Z",
+          count: 1,
+        },
+        {
+          version: "2.1",
+          firstSeen: "2026-10-19T12:10:00.000Z",
+          lastSeen: "2026-10-19T12:10:00.000Z",
+          count: 1,
+        },
+        {
+          version: "2.1",
+          firstSeen: "2026-10-19T13:00:00.000Z",
+          lastSeen: "2026-10-19T13:30:00.000Z",
+          count: 2,
+        },
+      ]);
+    });
+
+    it("reads a device's connects and disconnects in the window, oldest first, up to the limit", async () => {
+      const all = await adapter.getDeviceLifecycleEvents("dev-1", from, to, 10);
+      const capped = await adapter.getDeviceLifecycleEvents("dev-1", from, to, 2);
+
+      assertSuccess(all);
+      assertSuccess(capped);
+      expect(all.value).toEqual([
+        {
+          eventType: "connected",
+          eventTimestamp: "2026-10-19T09:59:00.125Z",
+          disconnectReason: null,
+          sessionIdentifier: "s1",
+        },
+        {
+          eventType: "disconnected",
+          eventTimestamp: "2026-10-19T12:00:00.000Z",
+          disconnectReason: "CONNECTION_LOST",
+          sessionIdentifier: "s1",
+        },
+        {
+          eventType: "connected",
+          eventTimestamp: "2026-10-19T12:01:00.000Z",
+          disconnectReason: null,
+          sessionIdentifier: "s2",
+        },
+      ]);
+      expect(capped.value).toEqual(all.value.slice(0, 2));
+    });
+
+    it("reads a device's newest rows in the window with their payloads, newest first", async () => {
+      const result = await adapter.getDeviceRecentMeasurements(
+        "dev-1",
+        [first, second],
+        from,
+        to,
+        3,
+      );
+
+      assertSuccess(result);
+      expect(result.value.map(({ timestamp }) => timestamp)).toEqual([
+        "2026-10-19T13:30:00.000Z",
+        "2026-10-19T13:00:00.000Z",
+        "2026-10-19T12:10:00.000Z",
+      ]);
+      expect(result.value[0]).toEqual({
+        timestamp: "2026-10-19T13:30:00.000Z",
+        experimentId: second,
+        protocolId: "p2",
+        workbookVersionId: null,
+        deviceVersion: "2.1",
+        battery: 61,
+        latitude: 52.3,
+        longitude: 5.3,
+        sample: '{"par":150,"phi2":null}',
+      });
+      expect(result.value.map(({ sample }) => sample)).toEqual([
+        '{"par":150,"phi2":null}',
+        null,
+        '[{"set":[{"temperature":19.5}]},{"note":null}]',
+      ]);
+    });
+
+    it("lists the experiments a device's rows in the window claim", async () => {
+      const result = await adapter.getDeviceExperimentIds("dev-1", { from, to });
+
+      assertSuccess(result);
+      expect(result.value.toSorted()).toEqual([first, second]);
+    });
+
+    it("reads only the given experiments' rows, before grouping them or cutting the newest", async () => {
+      const [battery, newest, none] = await Promise.all([
+        adapter.getDeviceBatterySeries("dev-1", [first], from, to, "hour"),
+        adapter.getDeviceRecentMeasurements("dev-1", [first], from, to, 1),
+        adapter.getDeviceThroughput("dev-1", [], from, to, "hour"),
+      ]);
+
+      assertSuccess(battery);
+      assertSuccess(newest);
+      assertSuccess(none);
+      expect(battery.value).toEqual([
+        { bucketStart: "2026-10-19T10:00:00.000Z", averageBattery: 80 },
+        { bucketStart: "2026-10-19T12:00:00.000Z", averageBattery: null },
+      ]);
+      expect(newest.value.map(({ timestamp }) => timestamp)).toEqual(["2026-10-19T12:10:00.000Z"]);
+      expect(none.value).toEqual([]);
+    });
+
+    it("reads a device's last data from every row, and none for one that only connected", async () => {
+      const [withRows, onlyEvents, unseen] = await Promise.all([
+        adapter.getDeviceLastActivity("dev-1", [first, second]),
+        adapter.getDeviceLastActivity("dev-3", [first, second]),
+        adapter.getDeviceLastActivity("dev-9", [first, second]),
+      ]);
+
+      assertSuccess(withRows);
+      assertSuccess(onlyEvents);
+      assertSuccess(unseen);
+      expect(withRows.value).toEqual({ lastDataAt: "2026-10-20T09:00:00.000Z" });
+      expect(onlyEvents.value).toEqual({ lastDataAt: null });
+      expect(unseen.value).toEqual({ lastDataAt: null });
+    });
+
+    it("dates a device's last data by the given experiments' rows alone, and lists them all", async () => {
+      const [ofSecond, ofNone, claimed] = await Promise.all([
+        adapter.getDeviceLastActivity("dev-1", [second]),
+        adapter.getDeviceLastActivity("dev-1", []),
+        adapter.getDeviceExperimentIds("dev-1"),
+      ]);
+
+      assertSuccess(ofSecond);
+      assertSuccess(ofNone);
+      assertSuccess(claimed);
+      expect(ofSecond.value).toEqual({ lastDataAt: "2026-10-19T13:30:00.000Z" });
+      expect(ofNone.value).toEqual({ lastDataAt: null });
+      expect(claimed.value.toSorted()).toEqual([first, second]);
+    });
+
+    describe("as the backend's reader", () => {
+      let readerClient: ServingStoreClientService;
+      let readerAdapter: ServingStoreAdapter;
+      let adminClient: ServingStoreClientService;
+      let adminAdapter: ServingStoreAdapter;
+
+      const clientAs = (username: string, password: string) =>
+        new ServingStoreClientService(
+          new ServingStoreConfigService(
+            new ConfigService({ servingStore: { url: STORE_URL, username, password } }),
+          ),
+        );
+
+      beforeAll(() => {
+        readerClient = clientAs(
+          storeSetting("SERVING_STORE_USERNAME"),
+          storeSetting("SERVING_STORE_PASSWORD"),
+        );
+        readerAdapter = new ServingStoreAdapter(readerClient);
+        adminClient = clientAs(
+          storeSetting("CLICKHOUSE_TEST_USER"),
+          storeSetting("CLICKHOUSE_TEST_PASSWORD"),
+        );
+        adminAdapter = new ServingStoreAdapter(adminClient);
+      });
+
+      afterAll(async () => {
+        await readerClient.onModuleDestroy();
+        await adminClient.onModuleDestroy();
+      });
+
+      const statementsWith = async (table: string, name: string) => {
+        const rows = await admin.query({
+          query: `SELECT query FROM ${table} WHERE query LIKE '%${name}%' AND query NOT LIKE '%${table}%'`,
+          format: "JSONEachRow",
+        });
+        return (await rows.json()).length;
+      };
+
+      const waitUntil = async (isDone: () => Promise<boolean>) => {
+        const startedAt = Date.now();
+        while (!(await isDone()) && Date.now() - startedAt < 5_000) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return Date.now() - startedAt;
+      };
+
+      it("stops a read on the store once its request gives up on it, and sends none after", async () => {
+        const marker = `gave_up_${Date.now()}`;
+        // Scans for minutes unless stopped, past the reader's 30 s limit. The store looks for a
+        // closed connection only while it reads rows, which a scan does throughout.
+        const scan = `SELECT count() AS ${marker} FROM numbers(1e11) WHERE cityHash64(number) = 0`;
+        const deadline = new AbortController();
+
+        const reading = readerClient.query(scan, {}, deadline.signal);
+        const startedWithinMs = await waitUntil(
+          async () => (await statementsWith("system.processes", marker)) === 1,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        deadline.abort();
+        const read = await reading;
+        const stoppedWithinMs = await waitUntil(
+          async () => (await statementsWith("system.processes", marker)) === 0,
+        );
+        const after = await readerClient.query(`SELECT 1 AS ${marker}_after`, {}, deadline.signal);
+        const sent = await readerClient.query(
+          `SELECT 1 AS ${marker}_sent`,
+          {},
+          new AbortController().signal,
+        );
+        await admin.command({ query: "SYSTEM FLUSH LOGS" });
+
+        expect(startedWithinMs).toBeLessThan(5_000);
+        assertFailure(read);
+        expect(read.error.code).toBe("STORE_CANCELLED");
+        expect(stoppedWithinMs).toBeLessThan(1_000);
+        assertFailure(after);
+        expect(after.error.code).toBe("STORE_CANCELLED");
+        assertSuccess(sent);
+        expect(await statementsWith("system.query_log", `${marker}_after`)).toBe(0);
+        expect(await statementsWith("system.query_log", `${marker}_sent`)).toBeGreaterThan(0);
+      }, 15_000);
+
+      it("stops a read whose answer is still arriving once its request gives up on it, and runs nothing after it", async () => {
+        const marker = `still_arriving_${Date.now()}`;
+        // The headers come with the first row and each later row a tenth of a second after the
+        // last, as a large answer does over a slow network.
+        const slowAnswer = `SELECT number AS ${marker}, sleepEachRow(0.1) FROM numbers(100)`;
+        const rowByRow = { wait_end_of_query: "0", max_block_size: "1" };
+        const deadline = new AbortController();
+        let rowsTaken = 0;
+        // Stands in for the Postgres lookup a device page makes with its first store read's rows.
+        const lookUp = vi.fn();
+        const takeRow = () => {
+          rowsTaken += 1;
+          return true;
+        };
+        const request = async () => {
+          const read = await readerClient.stream(slowAnswer, rowByRow, takeRow, deadline.signal);
+          if (read.isFailure()) {
+            return read;
+          }
+          lookUp();
+          return readerClient.query(`SELECT 1 AS ${marker}_after`, {}, deadline.signal);
+        };
+
+        const answering = request();
+        await waitUntil(() => Promise.resolve(rowsTaken >= 5));
+        const rowsBeforeAbort = rowsTaken;
+        deadline.abort();
+        const abortedAt = Date.now();
+        const answer = await answering;
+        const endedWithinMs = Date.now() - abortedAt;
+        const stoppedWithinMs = await waitUntil(
+          async () => (await statementsWith("system.processes", marker)) === 0,
+        );
+        await admin.command({ query: "SYSTEM FLUSH LOGS" });
+
+        expect(rowsBeforeAbort).toBeGreaterThanOrEqual(5);
+        assertFailure(answer);
+        expect(answer.error.code).toBe("STORE_CANCELLED");
+        expect(endedWithinMs).toBeLessThan(500);
+        expect(rowsTaken).toBe(rowsBeforeAbort);
+        expect(stoppedWithinMs).toBeLessThan(1_000);
+        expect(lookUp).not.toHaveBeenCalled();
+        expect(await statementsWith("system.query_log", `${marker}_after`)).toBe(0);
+      }, 20_000);
+
+      function answers(results: Result<unknown>[]): unknown[] {
+        return results.map((result) => {
+          assertSuccess(result);
+          return result.value;
+        });
+      }
+
+      it("answers every device read through its grants and profile as the admin does", async () => {
+        const experiments = [first, second];
+        const readAll = (reader: ServingStoreAdapter) =>
+          Promise.all([
+            reader.getDeviceLastActivity("dev-1", experiments),
+            reader.getDeviceExperimentIds("dev-1", { from, to }),
+            reader.getDeviceLifecycleEvents("dev-1", from, to, 10),
+            reader.getDeviceThroughput("dev-1", experiments, from, to, "hour"),
+            reader.getDeviceBatterySeries("dev-1", experiments, from, to, "hour"),
+            reader.getDevicePayloadBreakdown("dev-1", experiments, from, to),
+            reader.getDeviceMacroBreakdown("dev-1", experiments, from, to),
+            reader.getDeviceFirmwareHistory("dev-1", experiments, from, to, "hour"),
+            reader.getDeviceRecentMeasurements("dev-1", experiments, from, to, 3),
+          ]);
+
+        const [asAdmin, asReader] = await Promise.all([
+          readAll(adminAdapter),
+          readAll(readerAdapter),
+        ]);
+
+        expect(answers(asReader)).toEqual(answers(asAdmin));
+      });
+
+      it("tells through its grants whether both full reloads have passed", async () => {
+        const passed = (tableName: string) =>
+          admin.insert({
+            table: "completed_reloads",
+            values: [{ table_name: tableName, version: 1 }],
+            format: "JSONEachRow",
+          });
+        // A fresh adapter is a task that has not asked yet.
+        const ask = () => new ServingStoreAdapter(readerClient).hasDeviceEventsLoaded();
+
+        const none = await ask();
+        await passed("measurements");
+        const one = await ask();
+        await passed("device_events");
+        const both = await ask();
+
+        expect([none, one, both]).toEqual([success(false), success(false), success(true)]);
+      });
+    });
+  });
+
+  describe("a chart's rows read from the table", () => {
+    const CHARTED = "chart-rows";
+    const BLANKED = "chart-rows-blank";
+    const WINDOWED = "chart-window";
+    // Its own month, so its parts hold no other test's rows.
+    const at = (second: number) => `2025-03-10 10:00:0${second}.000000`;
+    const processedAt = (time: string) => `2025-03-10 ${time}.000000`;
+    const capture = {
+      experiment_id: CHARTED,
+      device_id: "d1",
+      questions_data: {},
+      annotations: [],
+      _commit_version: 1,
+      _commit_timestamp: "2025-03-10 13:00:00",
+    };
+    const CAPTURES = [
+      {
+        ...capture,
+        id: 1,
+        timestamp: at(0),
+        processed_timestamp: processedAt("11:00:00"),
+        latitude: 1,
+      },
+      // Tied with 1 on the processed time and with 3 on the capture time.
+      { ...capture, id: 2, timestamp: at(1), processed_timestamp: processedAt("11:00:00") },
+      {
+        ...capture,
+        id: 3,
+        timestamp: at(1),
+        processed_timestamp: processedAt("11:00:00"),
+        latitude: 3,
+      },
+      { ...capture, id: 4, timestamp: at(2), latitude: 4 },
+      {
+        ...capture,
+        id: 5,
+        timestamp: at(3),
+        processed_timestamp: processedAt("11:00:05"),
+        latitude: 5,
+      },
+      {
+        ...capture,
+        id: 6,
+        timestamp: at(4),
+        processed_timestamp: processedAt("11:00:06"),
+        latitude: 6,
+      },
+      // Another client's capture at the same time under the same id.
+      {
+        ...capture,
+        id: 1,
+        device_id: "d2",
+        timestamp: at(0),
+        processed_timestamp: processedAt("11:00:01"),
+        latitude: 7,
+      },
+      {
+        ...capture,
+        id: 7,
+        device_id: null,
+        timestamp: at(5),
+        processed_timestamp: processedAt("11:00:07"),
+        latitude: 8,
+      },
+      { ...capture, experiment_id: "chart-rows-other", id: 1, timestamp: at(0), latitude: 9 },
+      { ...capture, experiment_id: BLANKED, id: 1, timestamp: at(0) },
+      { ...capture, experiment_id: BLANKED, id: 2, timestamp: at(1), device_id: "" },
+      { ...capture, experiment_id: BLANKED, id: 3, timestamp: at(2), device_id: null },
+    ];
+    // Stored again, in a second part whose processed times lie past every window read below.
+    const STORED_TWICE = [
+      {
+        ...capture,
+        id: 3,
+        timestamp: at(1),
+        processed_timestamp: processedAt("12:00:01"),
+        latitude: 3,
+        _commit_version: 2,
+      },
+      {
+        ...capture,
+        id: 5,
+        timestamp: at(3),
+        processed_timestamp: processedAt("12:00:00"),
+        latitude: 50,
+        _commit_version: 2,
+      },
+      // No device, spelled the other way, which the key folds into the first copy's.
+      {
+        ...capture,
+        experiment_id: BLANKED,
+        id: 2,
+        timestamp: at(1),
+        device_id: null,
+        _commit_version: 2,
+      },
+      {
+        ...capture,
+        experiment_id: BLANKED,
+        id: 3,
+        timestamp: at(2),
+        device_id: "",
+        _commit_version: 2,
+      },
+    ];
+
+    const d1: FilterCondition = { column: "device_id", operator: "equals", value: "d1" };
+    const allCaptures: FilterCondition = {
+      column: "timestamp",
+      operator: "between",
+      value: [at(0), at(9)],
+    };
+    const KEYS_FIRST = "IN (SELECT timestamp, id, ifNull(device_id, '')";
+    const read = (params: Partial<StoreQueryParams>): StoreQueryParams => ({
+      tableName: "raw_data",
+      tableType: "static",
+      experimentId: CHARTED,
+      columns: ["id", "device_id", "measurement_time_utc", "processed_timestamp", "latitude"],
+      ...params,
+    });
+    const sqlOf = (params: StoreQueryParams) => {
+      const query = adapter.buildExperimentQuery(params);
+      assertSuccess(query);
+      return query.value.sql;
+    };
+    const idsOf = (rows: (string | null)[][]) => rows.map(([id, device]) => `${id}@${device}`);
+
+    beforeAll(async () => {
+      // The copies stay apart, as they are on a store that has not merged them yet.
+      await admin.command({ query: "SYSTEM STOP MERGES store.measurements" });
+      await admin.insert({ table: "measurements", values: CAPTURES, format: "JSONEachRow" });
+      await admin.insert({ table: "measurements", values: STORED_TWICE, format: "JSONEachRow" });
+    });
+
+    afterAll(async () => {
+      await admin.command({ query: "SYSTEM START MERGES store.measurements" });
+      await admin.command({
+        query: `DELETE FROM measurements WHERE experiment_id IN ('${CHARTED}', 'chart-rows-other', '${BLANKED}', '${WINDOWED}')`,
+      });
+    });
+
+    it("holds each capture stored twice as two copies the store has not merged", async () => {
+      const copies = await admin.query({
+        query: `SELECT count() AS held, uniqExact(_part) AS parts FROM measurements WHERE experiment_id = '${CHARTED}'`,
+        format: "JSONEachRow",
+      });
+
+      expect(await copies.json()).toEqual([{ held: 10, parts: 2 }]);
+    });
+
+    it.each<[string, Partial<StoreQueryParams>, string[]]>([
+      [
+        "one device by capture time, cut at the limit",
+        { filters: [d1], ordering: { column: "measurement_time_utc", rowId: "id" }, limit: 4 },
+        ["1@d1", "2@d1", "3@d1", "4@d1"],
+      ],
+      [
+        "one device by processed time, nulls first and ties by id, from an offset",
+        {
+          filters: [d1],
+          ordering: { column: "processed_timestamp", rowId: "id" },
+          limit: 4,
+          offset: 1,
+        },
+        ["1@d1", "2@d1", "6@d1", "5@d1"],
+      ],
+      [
+        "one device by processed time going down, nulls last",
+        {
+          filters: [d1],
+          ordering: { column: "processed_timestamp", direction: "DESC", rowId: "id" },
+          limit: 20,
+        },
+        ["3@d1", "5@d1", "6@d1", "1@d1", "2@d1", "4@d1"],
+      ],
+      [
+        "a range of capture times by a column holding nulls",
+        {
+          filters: [{ column: "timestamp", operator: "between", value: [at(1), at(4)] }],
+          ordering: { column: "latitude", rowId: "id" },
+          limit: 4,
+        },
+        ["2@d1", "3@d1", "4@d1", "6@d1"],
+      ],
+    ])(
+      "returns the rows, order and cut of the keys-first statement for %s",
+      async (_, params, ids) => {
+        const chart = read({ ...params, isChartRead: true });
+        const page = read(params);
+
+        expect(sqlOf(chart)).not.toContain(KEYS_FIRST);
+        expect(sqlOf(page)).toContain(KEYS_FIRST);
+        const oneStatement = await rowsOf(chart);
+        const keysFirst = await rowsOf(page);
+        expect(idsOf(oneStatement.rows)).toEqual(ids);
+        expect(oneStatement.rows).toEqual(keysFirst.rows);
+        expect(oneStatement.truncated).toBe(keysFirst.truncated);
+      },
+    );
+
+    // Two clients' captures share a time and an id, which the keys-first statement's outer sort
+    // leaves in either order; the one statement sorts them by the key.
+    it.each<[string, Partial<StoreQueryParams>, string[]]>([
+      [
+        "row ids two clients share",
+        {
+          filters: [{ column: "id", operator: "in", value: [1, 5, 7] }],
+          ordering: { column: "measurement_time_utc", rowId: "id" },
+          limit: 3,
+        },
+        ["1@d1", "1@d2", "5@d1"],
+      ],
+      [
+        "every row by id, a null device among them",
+        {
+          filters: [{ column: "id", operator: "in", value: [1, 2, 3, 4, 5, 6, 7] }],
+          ordering: { column: "measurement_time_utc", rowId: "id" },
+          limit: 20,
+        },
+        ["1@d1", "1@d2", "2@d1", "3@d1", "4@d1", "5@d1", "6@d1", "7@null"],
+      ],
+    ])(
+      "returns the keys-first statement's rows for %s, tied rows by key",
+      async (_, params, ids) => {
+        const chart = read({ ...params, isChartRead: true });
+
+        expect(sqlOf(chart)).not.toContain(KEYS_FIRST);
+        const oneStatement = await rowsOf(chart);
+        const keysFirst = await rowsOf(read(params));
+        const sorted = (rows: (string | null)[][]) => rows.map((row) => JSON.stringify(row)).sort();
+        expect(idsOf(oneStatement.rows)).toEqual(ids);
+        expect(sorted(oneStatement.rows)).toEqual(sorted(keysFirst.rows));
+      },
+    );
+
+    it("returns a window of processed times that only a replaced copy lies in without that copy", async () => {
+      const window: FilterCondition = {
+        column: "processed_timestamp",
+        operator: "between",
+        value: [processedAt("11:00:05"), processedAt("11:00:06")],
+      };
+      const params = {
+        filters: [d1, window],
+        ordering: { column: "measurement_time_utc", rowId: "id" },
+        limit: 20,
+      };
+
+      const { rows } = await rowsOf(read({ ...params, isChartRead: true }));
+      const keysFirst = await rowsOf(read(params));
+
+      expect(idsOf(rows)).toEqual(["6@d1"]);
+      expect(rows).toEqual(keysFirst.rows);
+    });
+
+    it("returns a capture stored twice once, as its newest copy", async () => {
+      const { rows } = await rowsOf(
+        read({
+          filters: [d1, { column: "id", operator: "in", value: [3, 5] }],
+          ordering: { column: "measurement_time_utc", rowId: "id" },
+          limit: 20,
+          isChartRead: true,
+        }),
+      );
+
+      expect(rows).toEqual([
+        ["3", "d1", "2025-03-10T10:00:01.000Z", "2025-03-10T12:00:01.000Z", "3.0"],
+        ["5", "d1", "2025-03-10T10:00:03.000Z", "2025-03-10T12:00:00.000Z", "50.0"],
+      ]);
+    });
+
+    it("counts a filtered chart's rows as the view counts them", async () => {
+      const counted = (params: StoreQueryParams) => {
+        const query = adapter.buildExperimentQuery(params);
+        assertSuccess(query);
+        return adapter.executeQuery(adapter.countQuery(query.value));
+      };
+      const chart = read({ filters: [d1], isChartRead: true });
+
+      const fromTable = await counted(chart);
+      const fromView = await counted(read({ filters: [d1] }));
+
+      expect(sqlOf(chart)).toContain("PREWHERE device_id = 'd1'");
+      assertSuccess(fromTable);
+      assertSuccess(fromView);
+      expect(fromTable.value.rows).toEqual([["6"]]);
+      expect(fromTable.value.rows).toEqual(fromView.value.rows);
+    });
+
+    // The key holds no device as '', so a filter that tells null from '' must wait for FINAL to
+    // pick the newest copy; before it, the replaced copy's spelling would match.
+    it.each<[string, FilterCondition, string[]]>([
+      ["no device", { column: "device_id", operator: "equals", value: "" }, ["3@"]],
+      [
+        "every device but one",
+        { column: "device_id", operator: "not_equals", value: "d1" },
+        ["3@"],
+      ],
+      [
+        "a list holding no device",
+        { column: "device_id", operator: "in", value: ["d1", ""] },
+        ["1@d1", "3@"],
+      ],
+    ])(
+      "returns the newest copies for %s, where copies differ between null and ''",
+      async (_, filter, ids) => {
+        const params = { experimentId: BLANKED, filters: [allCaptures, filter] };
+        const chart = read({ ...params, isChartRead: true });
+        const counted = async (counting: StoreQueryParams) => {
+          const query = adapter.buildExperimentQuery(counting);
+          assertSuccess(query);
+          const count = await adapter.executeQuery(adapter.countQuery(query.value));
+          assertSuccess(count);
+          return count.value.rows;
+        };
+        const byId = (rows: (string | null)[][]) => idsOf(rows).sort();
+
+        expect(sqlOf(chart)).toMatch(/\nPREWHERE timestamp [^\n]+\nWHERE [^\n]+device_id/);
+        const fromTable = await rowsOf(chart);
+        const fromView = await rowsOf(read(params));
+        expect(byId(fromTable.rows)).toEqual(ids);
+        expect(byId(fromView.rows)).toEqual(ids);
+        expect(await counted(chart)).toEqual([[String(ids.length)]]);
+      },
+    );
+
+    describe("of a macro and of an upload table", () => {
+      const TABLES = "chart-tables";
+      // Its own month, so its parts hold no other test's rows.
+      const tableAt = (second: number) => `2025-05-10 10:00:0${second}.000000`;
+      const result = {
+        experiment_id: TABLES,
+        macro_id: "m1",
+        macro_filename: "a.js",
+        device_id: "d1",
+        questions_data: {},
+        annotations: [],
+        _commit_version: 1,
+        _commit_timestamp: "2025-05-10 13:00:00",
+      };
+      const RESULTS = [
+        { ...result, id: 1, raw_id: 1, timestamp: tableAt(0), latitude: 1 },
+        { ...result, id: 2, raw_id: 2, timestamp: tableAt(1), latitude: 2 },
+        // Another client's capture at the same time under the same id.
+        { ...result, id: 2, raw_id: 2, timestamp: tableAt(1), device_id: "d2", latitude: 3 },
+        { ...result, id: 4, raw_id: 4, timestamp: tableAt(2), device_id: null, latitude: 4 },
+        { ...result, id: 5, raw_id: 5, timestamp: tableAt(3), device_id: "", latitude: 5 },
+        { ...result, id: 6, raw_id: 1, timestamp: tableAt(0), macro_id: "m2", latitude: 6 },
+      ];
+      // Stored again in a second part: a newer value, and no device spelled the other way.
+      const RESULTS_AGAIN = [
+        { ...result, id: 2, raw_id: 2, timestamp: tableAt(1), latitude: 20, _commit_version: 2 },
+        {
+          ...result,
+          id: 4,
+          raw_id: 4,
+          timestamp: tableAt(2),
+          device_id: "",
+          latitude: 4,
+          _commit_version: 2,
+        },
+        {
+          ...result,
+          id: 5,
+          raw_id: 5,
+          timestamp: tableAt(3),
+          device_id: null,
+          latitude: 5,
+          _commit_version: 2,
+        },
+      ];
+      const uploaded = {
+        experiment_id: TABLES,
+        upload_table_id: "t1",
+        _commit_version: 1,
+        _commit_timestamp: "2025-05-10 13:00:00",
+      };
+      const UPLOADED = [
+        { ...uploaded, id: 1, uploaded_at: tableAt(0), upload_id: "u1" },
+        { ...uploaded, id: 2, uploaded_at: tableAt(0), upload_id: "u1" },
+        // A later upload's rows under the same ids.
+        { ...uploaded, id: 1, uploaded_at: tableAt(1), upload_id: "u2" },
+        { ...uploaded, id: 2, uploaded_at: tableAt(1), upload_id: "u2" },
+        { ...uploaded, id: 1, uploaded_at: tableAt(0), upload_table_id: "t2", upload_id: "u3" },
+      ];
+      const UPLOADED_AGAIN = [
+        { ...uploaded, id: 2, uploaded_at: tableAt(0), upload_id: "u9", _commit_version: 2 },
+      ];
+
+      const ofMacro = (params: Partial<StoreQueryParams>): StoreQueryParams => ({
+        tableName: "m1",
+        tableType: "macro",
+        experimentId: TABLES,
+        columns: ["id", "device_id", "latitude"],
+        ...params,
+      });
+      const ofUpload = (params: Partial<StoreQueryParams>): StoreQueryParams => ({
+        tableName: "t1",
+        tableType: "upload",
+        experimentId: TABLES,
+        columns: ["id", "upload_id"],
+        ...params,
+      });
+
+      beforeAll(async () => {
+        await admin.command({ query: "SYSTEM STOP MERGES store.macro_results" });
+        await admin.command({ query: "SYSTEM STOP MERGES store.uploads" });
+        await admin.insert({ table: "macro_results", values: RESULTS, format: "JSONEachRow" });
+        await admin.insert({
+          table: "macro_results",
+          values: RESULTS_AGAIN,
+          format: "JSONEachRow",
+        });
+        await admin.insert({ table: "uploads", values: UPLOADED, format: "JSONEachRow" });
+        await admin.insert({ table: "uploads", values: UPLOADED_AGAIN, format: "JSONEachRow" });
+      });
+
+      afterAll(async () => {
+        await admin.command({ query: "SYSTEM START MERGES store.macro_results" });
+        await admin.command({ query: "SYSTEM START MERGES store.uploads" });
+        await admin.command({
+          query: `DELETE FROM macro_results WHERE experiment_id = '${TABLES}'`,
+        });
+        await admin.command({ query: `DELETE FROM uploads WHERE experiment_id = '${TABLES}'` });
+      });
+
+      it("holds the rows stored twice as copies the store has not merged", async () => {
+        const parts = await admin.query({
+          query: `SELECT 'macro_results' AS held, uniqExact(_part) AS parts FROM macro_results WHERE experiment_id = '${TABLES}' UNION ALL SELECT 'uploads' AS held, uniqExact(_part) AS parts FROM uploads WHERE experiment_id = '${TABLES}'`,
+          format: "JSONEachRow",
+        });
+
+        expect(await parts.json()).toEqual(
+          expect.arrayContaining([
+            { held: "macro_results", parts: 2 },
+            { held: "uploads", parts: 2 },
+          ]),
+        );
+      });
+
+      it.each<[string, StoreQueryParams, string[]]>([
+        [
+          "a macro's devices by a value a newer copy changed, cut at the limit",
+          ofMacro({
+            filters: [{ column: "device_id", operator: "in", value: ["d1", "d2"] }],
+            ordering: { column: "latitude", direction: "DESC", rowId: "id" },
+            limit: 2,
+          }),
+          ["2@d1", "2@d2"],
+        ],
+        [
+          "an upload table's rows by id, by a value a newer copy changed",
+          ofUpload({
+            filters: [{ column: "id", operator: "in", value: [1, 2] }],
+            ordering: { column: "upload_id", direction: "DESC", rowId: "id" },
+            limit: 3,
+          }),
+          ["2@u9", "1@u2", "2@u2"],
+        ],
+      ])(
+        "returns the rows, order and cut of the keys-first statement for %s",
+        async (_, params, ids) => {
+          const chart = { ...params, isChartRead: true };
+
+          expect(sqlOf(chart)).not.toContain("IN (SELECT");
+          const oneStatement = await rowsOf(chart);
+          const keysFirst = await rowsOf(params);
+          expect(idsOf(oneStatement.rows)).toEqual(ids);
+          expect(oneStatement.rows).toEqual(keysFirst.rows);
+          expect(oneStatement.truncated).toBe(keysFirst.truncated);
+        },
+      );
+
+      it.each<[string, StoreQueryParams, string[]]>([
+        [
+          "a macro's raw ids by capture time",
+          ofMacro({
+            filters: [{ column: "raw_id", operator: "in", value: [1, 2] }],
+            ordering: { column: "timestamp", rowId: "id" },
+            limit: 3,
+          }),
+          ["1@d1", "2@d1", "2@d2"],
+        ],
+        [
+          "an upload table's range of upload times by id",
+          ofUpload({
+            filters: [
+              { column: "uploaded_at", operator: "between", value: [tableAt(0), tableAt(1)] },
+            ],
+            ordering: { column: "id", rowId: "id" },
+            limit: 3,
+          }),
+          ["1@u1", "1@u2", "2@u9"],
+        ],
+      ])(
+        "returns the keys-first statement's rows for %s, tied rows by key",
+        async (_, params, ids) => {
+          const chart = { ...params, isChartRead: true };
+          const sorted = (rows: (string | null)[][]) =>
+            rows.map((row) => JSON.stringify(row)).sort();
+
+          expect(sqlOf(chart)).not.toContain("IN (SELECT");
+          const oneStatement = await rowsOf(chart);
+          const keysFirst = await rowsOf(params);
+          expect(idsOf(oneStatement.rows)).toEqual(ids);
+          expect(sorted(oneStatement.rows)).toEqual(sorted(keysFirst.rows));
+        },
+      );
+
+      it.each<[string, StoreQueryParams, string, string[]]>([
+        [
+          "a macro filtered again by itself",
+          ofMacro({
+            filters: [{ column: "macro_id", operator: "equals", value: "m1" }],
+            ordering: { column: "latitude", direction: "DESC", rowId: "id" },
+            limit: 3,
+          }),
+          "IN (SELECT ifNull(macro_id, '')",
+          ["2@d1", "5@null", "4@"],
+        ],
+        [
+          "an upload table filtered again by itself",
+          ofUpload({
+            filters: [{ column: "upload_table_id", operator: "equals", value: "t1" }],
+            ordering: { column: "upload_id", direction: "DESC", rowId: "id" },
+            limit: 2,
+          }),
+          "IN (SELECT ifNull(upload_table_id, '')",
+          ["2@u9", "1@u2"],
+        ],
+      ])("finds the keys first for %s, as the page does", async (_, params, keysFirst, ids) => {
+        const chart = { ...params, isChartRead: true };
+
+        expect(sqlOf(chart)).toContain(keysFirst);
+        const fromTable = await rowsOf(chart);
+        const fromView = await rowsOf(params);
+        expect(idsOf(fromTable.rows)).toEqual(ids);
+        expect(fromTable.rows).toEqual(fromView.rows);
+        expect(fromTable.truncated).toBe(fromView.truncated);
+      });
+
+      it("returns a macro's newest copies for no device, where copies differ between null and ''", async () => {
+        const params = ofMacro({
+          filters: [{ column: "device_id", operator: "equals", value: "" }],
+        });
+        const chart = { ...params, isChartRead: true };
+
+        expect(sqlOf(chart)).not.toMatch(/PREWHERE[^\n]*device_id/);
+        expect(idsOf((await rowsOf(chart)).rows)).toEqual(["4@"]);
+        expect(idsOf((await rowsOf(params)).rows)).toEqual(["4@"]);
+      });
+    });
+
+    describe("of a window of processed times", () => {
+      const dayAt = (time: string) => `2025-04-10 ${time}.000000`;
+      const captured = (second: number, processed: string, version = 1) => ({
+        experiment_id: WINDOWED,
+        id: second,
+        device_id: "d1",
+        timestamp: dayAt(`10:00:0${second}`),
+        processed_timestamp: dayAt(processed),
+        questions_data: {},
+        annotations: [],
+        _commit_version: version,
+        _commit_timestamp: "2025-04-10 13:00:00",
+      });
+      // Each inserted as a part of one granule.
+      const PARTS = [
+        [captured(0, "11:00:00"), captured(1, "11:00:00"), captured(2, "11:00:00")],
+        // Captured and processed after the window's part, so no key of it reaches this one.
+        [captured(7, "13:00:00"), captured(8, "13:00:00")],
+        // A newer copy of capture 1, processed after the window.
+        [captured(1, "12:00:00", 2)],
+      ];
+      const window: FilterCondition = {
+        column: "processed_timestamp",
+        operator: "between",
+        value: [dayAt("11:00:00"), dayAt("11:59:59")],
+      };
+      // A month no other test writes, so the plan counts only these parts.
+      const capturedThatDay: FilterCondition = {
+        column: "timestamp",
+        operator: "between",
+        value: [dayAt("00:00:00"), dayAt("23:59:59")],
+      };
+
+      beforeAll(async () => {
+        await admin.command({ query: "SYSTEM STOP MERGES store.macro_results" });
+        for (const part of PARTS) {
+          await admin.insert({ table: "measurements", values: part, format: "JSONEachRow" });
+          const results = part.map((row) => ({ ...row, raw_id: row.id, macro_id: "m1" }));
+          await admin.insert({ table: "macro_results", values: results, format: "JSONEachRow" });
+        }
+      });
+
+      afterAll(async () => {
+        await admin.command({ query: "SYSTEM START MERGES store.macro_results" });
+        await admin.command({
+          query: `DELETE FROM macro_results WHERE experiment_id = '${WINDOWED}'`,
+        });
+      });
+
+      // The index keeps the window's part; FINAL reads the part holding capture 1's newer copy too,
+      // since its key meets that part's, and the later part not at all.
+      it.each<[string, Pick<StoreQueryParams, "tableName" | "tableType">]>([
+        ["measurements", { tableName: "raw_data", tableType: "static" }],
+        ["macro_results", { tableName: "m1", tableType: "macro" }],
+      ])(
+        "reads from %s only the granules the window can meet, without a replaced copy",
+        async (_, table) => {
+          const params: StoreQueryParams = {
+            ...table,
+            experimentId: WINDOWED,
+            columns: ["id"],
+            filters: [capturedThatDay, window],
+            isChartRead: true,
+          };
+          const plan = await admin.query({
+            query: `EXPLAIN indexes = 1 ${sqlOf(params)}`,
+            format: "JSONEachRow",
+          });
+          const steps = (await plan.json<{ explain: string }>()).map(({ explain }) =>
+            explain.trim(),
+          );
+          const granulesAfter = (step: string) =>
+            steps.slice(steps.indexOf(step)).find((line) => line.startsWith("Granules:"));
+
+          expect(granulesAfter("PrimaryKey")).toBe("Granules: 3/3");
+          expect(granulesAfter("PrimaryKeyExpand")).toBe("Granules: 2/1");
+          const { rows } = await rowsOf(params);
+          expect(rows.map(([id]) => id).sort()).toEqual(["0", "2"]);
+        },
+      );
+    });
+  });
+
   describe("the reader's row policies", () => {
     let readerClient: ServingStoreClientService;
     let readerAdapter: ServingStoreAdapter;
@@ -2932,6 +4852,41 @@ describe("StoreTables against the migrations", () => {
       expect(create).toContain(`ORDER BY (${["experiment_id", ...table.key].join(", ")})`);
       const partitionTime = /PARTITION BY toYYYYMM\((\w+)\)/.exec(create)?.[1];
       expect(table.key).toContain(partitionTime);
+    },
+  );
+
+  it.each(["measurements_by_device", "device_events"])(
+    "%s, which the device views fold, holds its partition's time in its sorting key",
+    (name) => {
+      const create =
+        storeMigrationStatements().find((statement) =>
+          statement.includes(`CREATE TABLE IF NOT EXISTS ${name}\n`),
+        ) ?? "";
+
+      const partitionTime = /PARTITION BY toYYYYMM\((\w+)\)/.exec(create)?.[1] ?? "";
+      const sortingKey = /^ORDER BY \((.*)\)$/m.exec(create)?.[1].split(", ") ?? [];
+      expect(partitionTime).not.toBe("");
+      expect(sortingKey).toContain(partitionTime);
+    },
+  );
+
+  it.each([
+    ["measurements", MEASUREMENTS_TABLE],
+    ["macro_results", MACRO_RESULTS_TABLE],
+  ])(
+    "%s gets its index on the processed time, which the release leaves unbuilt for older parts",
+    (name, table) => {
+      const statements = storeMigrationStatements();
+      const added = `ALTER TABLE ${name} ADD INDEX IF NOT EXISTS processed_times processed_timestamp TYPE minmax GRANULARITY 1`;
+
+      expect(table.columns.map(({ expression }) => expression)).toContain("processed_timestamp");
+      expect(table.key).not.toContain("processed_timestamp");
+      expect(statements.some((statement) => statement.endsWith(added))).toBe(true);
+      // Building it waits behind any running mutation, such as a reload's delete.
+      const isBuilt = statements.some((statement) =>
+        statement.includes("MATERIALIZE INDEX processed_times"),
+      );
+      expect(isBuilt).toBe(false);
     },
   );
 

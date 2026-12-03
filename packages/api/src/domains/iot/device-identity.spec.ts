@@ -4,7 +4,7 @@ import {
   multispeqAddressMatches,
   normalizeMacSerial,
   normalizeMultispeqReportedId,
-} from "./device-identity";
+} from "./device-identity.ts";
 
 describe("normalizeMacSerial", () => {
   it("normalizes colon, dash and bare forms to uppercase colon form, keeping byte order", () => {

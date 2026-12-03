@@ -17,7 +17,7 @@ import {
   zMonitoringRangeQuery,
   zEnsureMobileDeviceBody,
   zEnsureConnectedDeviceBody,
-} from "./iot.schema";
+} from "./iot.schema.ts";
 
 describe("Iot Schema", () => {
   describe("zIotCredentials", () => {

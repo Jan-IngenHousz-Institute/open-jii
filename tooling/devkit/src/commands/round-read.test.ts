@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { GrafanaClient, GrafanaRule } from "../lib/grafana.js";
+import type { GrafanaClient, GrafanaRule } from "../lib/grafana.ts";
 import {
   changesOf,
   defaultWindow,
@@ -10,7 +10,7 @@ import {
   parseArgs,
   readingOf,
   readRound,
-} from "./round-read.js";
+} from "./round-read.ts";
 
 function rule(name: string, overrides: Partial<GrafanaRule> = {}): GrafanaRule {
   return {

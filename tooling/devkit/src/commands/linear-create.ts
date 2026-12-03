@@ -1,14 +1,14 @@
 import { readFile, writeFile } from "node:fs/promises";
 
-import { pathFromRoot, repositoryRoot, requireLinearApiKey } from "../lib/config.js";
-import { createFileAudit, createLinearClient, expectSuccess } from "../lib/linear.js";
-import type { LinearClient } from "../lib/linear.js";
-import { findProject, listMilestones, sameName } from "../lib/projects.js";
-import { parseDraft, substituteReferences } from "../lib/ticket-draft.js";
-import type { Draft, DraftTicket, Target } from "../lib/ticket-draft.js";
-import { taxonomy } from "../linear/taxonomy.js";
-import { checkDraft, formatReports } from "./linear-check.js";
-import { fetchLabels, isUntouchable } from "./linear-taxonomy.js";
+import { pathFromRoot, repositoryRoot, requireLinearApiKey } from "../lib/config.ts";
+import { createFileAudit, createLinearClient, expectSuccess } from "../lib/linear.ts";
+import type { LinearClient } from "../lib/linear.ts";
+import { findProject, listMilestones, sameName } from "../lib/projects.ts";
+import { parseDraft, substituteReferences } from "../lib/ticket-draft.ts";
+import type { Draft, DraftTicket, Target } from "../lib/ticket-draft.ts";
+import { taxonomy } from "../linear/taxonomy.ts";
+import { checkDraft, formatReports } from "./linear-check.ts";
+import { fetchLabels, isUntouchable } from "./linear-taxonomy.ts";
 
 export interface CreatedTicket {
   id: string;

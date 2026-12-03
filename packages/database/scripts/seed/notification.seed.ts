@@ -1,7 +1,7 @@
-import { db } from "../../src/postgres/database";
-import { notifications } from "../../src/postgres/schema";
-import { CONTRIBUTOR_SEEDS } from "./constants";
-import type { SeedExperiment, SeedUser } from "./types";
+import { db } from "../../src/postgres/database.ts";
+import { notifications } from "../../src/postgres/schema.ts";
+import { CONTRIBUTOR_SEEDS } from "./constants.ts";
+import type { SeedExperiment, SeedUser } from "./types.ts";
 
 const MINUTE = 60_000;
 

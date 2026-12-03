@@ -18,6 +18,7 @@
       "deleteSuccess": "Dashboard gelöscht",
       "deleteConfirm": "\"{{name}}\" dauerhaft löschen? Visualisierungen, auf die dieses Dashboard verweist, sind nicht betroffen.",
       "loading": "Dashboard wird geladen…",
+      "saveStillInProgress": "Dein Dashboard wird noch gespeichert. Du kannst es wieder bearbeiten, sobald es neu geladen wurde.",
       "loadFailed": "Dashboard konnte nicht geladen werden",
       "emptyDashboard": "Noch nichts hier"
     },
@@ -48,7 +49,8 @@
     "addWidget": "Widget hinzufügen",
     "modebar": {
       "cursor": "Auswählen",
-      "dropHint": "Klicken zum Platzieren"
+      "dropHint": "Klicken zum Platzieren",
+      "filterLimit": "Ein Dashboard nimmt höchstens {{max}} Filter"
     },
     "widgetTypes": {
       "visualization": "Visualisierung",
@@ -83,7 +85,13 @@
       "viz": {
         "pickVisualizationFirst": "Zuerst eine Visualisierung auswählen"
       },
-      "moreShelves": "Mehr"
+      "moreShelves": "Mehr",
+      "duplicate": "Duplizieren",
+      "copySaveFailed": "Das Diagramm wurde kopiert, aber das Dashboard konnte die Kopie nicht speichern.",
+      "retryCopySave": "Kopie erneut speichern",
+      "copyNotAttached": "Das Diagramm wurde kopiert, konnte aber nicht zum Dashboard hinzugefügt werden.",
+      "openChartCopyNamed": "Kopie von {{name}} öffnen",
+      "openChartCopy": "Kopie öffnen"
     },
     "vizDataStrip": {
       "dataset": "Datensatz",
@@ -156,7 +164,11 @@
     "expandedPreviewDescription": "Full-size preview of the widget content.",
     "tableLoadFailed": "Tabelle konnte nicht geladen werden",
     "tableLoadFailedDescription": "Die Tabelle, auf die dieses Widget verweist, wurde möglicherweise entfernt oder ist nicht verfügbar.",
-    "tablePageOf": "Seite {{page}} von {{totalPages}}"
+    "tablePageOf": "Seite {{page}} von {{totalPages}}",
+    "filterTooManyValues": "Wähle höchstens {{maxValues}} Werte. Eine längere Liste wird nicht angewendet.",
+    "filterTooManyFilters": "Dieses Dashboard hat mehr als {{maxFilters}} Filter auf dieser Tabelle, daher wird dieser nicht angewendet.",
+    "filterSkippedTooManyValues": "{{name}} (mehr als {{max}} Werte)",
+    "filterSkippedTooManyFilters": "{{name}} (mehr Filter, als eine Abfrage nimmt)"
   },
   "overview": {
     "title": "Dashboards",
