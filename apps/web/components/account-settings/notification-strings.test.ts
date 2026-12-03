@@ -81,7 +81,7 @@ describe("notifications locale coverage", () => {
       expect(bundle).toHaveProperty("retention", expect.stringMatching(/\S/));
     });
 
-    it.each(["filters", "groups", "empty"] as const)(
+    it.each(["filters", "groups", "empty", "appPermissions"] as const)(
       "keeps %s.* in parity with en-US, with no empty value",
       (group) => {
         expect(Object.keys(bundle[group]).sort()).toEqual(

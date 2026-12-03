@@ -6,6 +6,10 @@
   "unreadCount": "{{count}} ungelesen",
   "someone": "Jemand",
   "unnamedApp": "Eine App",
+  "appPermissions": {
+    "read": "Darf lesen, was Sie in openJII öffnen können",
+    "write": "Darf Änderungen vornehmen, die Sie genehmigen"
+  },
   "empty": {
     "title": "Alles gelesen",
     "filteredTitle": "Nichts hier",
@@ -98,7 +102,7 @@
     "passkey_added_unnamed": "Ihrem Konto wurde ein neuer Passkey hinzugefügt",
     "email_address_changed": "Ihre E-Mail-Adresse wurde von {{previousEmail}} zu {{newEmail}} geändert.",
     "app_connected": "{{appName}} wurde mit Ihrem openJII-Konto verbunden",
-    "app_disconnected": "{{appName}} wurde getrennt und kann nicht mehr in Ihrem Namen handeln"
+    "app_disconnected": "{{appName}} wurde von Ihrem openJII-Konto getrennt"
   },
   "preferences": {
     "title": "E-Mail-Benachrichtigungen",

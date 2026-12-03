@@ -6,6 +6,10 @@
   "unreadCount": "{{count}} unread",
   "someone": "Someone",
   "unnamedApp": "An app",
+  "appPermissions": {
+    "read": "Can read what you can open in openJII",
+    "write": "Can make changes you approve"
+  },
   "empty": {
     "title": "You're all caught up",
     "filteredTitle": "Nothing here",
@@ -98,7 +102,7 @@
     "passkey_added_unnamed": "A new passkey was added to your account",
     "email_address_changed": "Your email address was changed from {{previousEmail}} to {{newEmail}}.",
     "app_connected": "{{appName}} was connected to your openJII account",
-    "app_disconnected": "{{appName}} was disconnected and can no longer act for you"
+    "app_disconnected": "{{appName}} was disconnected from your openJII account"
   },
   "preferences": {
     "title": "Email notifications",

@@ -163,8 +163,13 @@ interface NotificationRowProps {
   layout?: "feed" | "rail";
 }
 
+function truncateAppName(name: string): string {
+  const characters = Array.from(name);
+  return characters.length > 32 ? `${characters.slice(0, 31).join("").trimEnd()}…` : name;
+}
+
 export function NotificationRow({ notification, onOpen, layout = "feed" }: NotificationRowProps) {
-  const { t } = useTranslation(["notifications", "common"]);
+  const { t } = useTranslation("notifications");
   const locale = useLocale();
 
   const Icon = TYPE_ICON[notification.type];
@@ -179,7 +184,9 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
   const summary = t(`types.${notification.type}`, {
     replace: {
       ...notification.params,
-      ...(isAppNotice && { appName: notification.params.appName || t("unnamedApp") }),
+      ...(isAppNotice && {
+        appName: truncateAppName(notification.params.appName || t("unnamedApp")),
+      }),
       actor: personName({ displayName: notification.actor?.name }, t, { placement: "text" }),
     },
     context: copyContext(notification),
@@ -189,14 +196,15 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
     notification.type === "app_connected"
       ? [
           summary,
-          ...(notification.params.readAccess ? [t("common:auth.consent.read")] : []),
-          ...(notification.params.writeAccess ? [t("common:auth.consent.write")] : []),
+          ...(notification.params.readAccess === "true" ? [t("appPermissions.read")] : []),
+          ...(notification.params.writeAccess === "true" ? [t("appPermissions.write")] : []),
         ].join(". ")
       : summary;
 
   const handleOpen = () => onOpen(notification);
   const time = <LocalTime value={notification.createdAt} locale={locale} isRelative />;
   const isRail = layout === "rail";
+  const wrapAppName = isAppNotice && "[overflow-wrap:anywhere]";
   const rowClass = isRail
     ? "hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-hidden grid w-full grid-cols-[1.375rem_minmax(0,1fr)] items-start gap-2.5 rounded-sm py-2 text-left transition-colors"
     : "hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-hidden flex w-full items-start gap-3 px-4 py-3 text-left transition-colors";
@@ -210,7 +218,7 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
         <Icon className="size-3" />
       </span>
       <div className="min-w-0">
-        <p className={cn("text-sm", !isUnread && "text-muted-foreground")}>
+        <p className={cn("text-sm", wrapAppName, !isUnread && "text-muted-foreground")}>
           {isUnread ? (
             <span
               aria-hidden="true"
@@ -234,7 +242,9 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
       />
       <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className={cn("text-sm", isUnread ? "font-medium" : "text-muted-foreground")}>
+        <p
+          className={cn("text-sm", wrapAppName, isUnread ? "font-medium" : "text-muted-foreground")}
+        >
           {message}
         </p>
         <p className="text-muted-foreground mt-0.5 text-xs">{time}</p>
