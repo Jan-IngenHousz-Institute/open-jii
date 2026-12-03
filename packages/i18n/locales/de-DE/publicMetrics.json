@@ -70,6 +70,7 @@
     "measurements": "Messungen",
     "contributors": "Mitwirkende",
     "quiet": "Keine Messungen hier in den letzten 30 Tagen",
+    "unavailable": "Die Aktivitätszahlen konnten nicht gelesen werden",
     "trend": "Tägliche Messungen",
     "devices": "Geräte",
     "devicesCount_one": "{{count}} Gerät sendet",
