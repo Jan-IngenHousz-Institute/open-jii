@@ -597,22 +597,27 @@ describe("ExperimentTableChangesService", () => {
   });
 
   it("stops each of a reader's streams within a window of losing access, however recently it asked", async () => {
-    const { listTablesAfresh, mayRead, listen, stopAll } = setup();
+    const { listTablesAfresh, getExperimentChangeMark, mayRead, listen, stopAll } = setup();
     const answers = new RecentChecks(ACCESS_CHECK_MS);
     const authority = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
     mayRead.mockImplementation(() => answers.ask("reader", authority).then(({ isTrue }) => isTrue));
+    getExperimentChangeMark.mockResolvedValue(success(markOf("s", "4:x")));
+    await listen().events.next();
+    // The mark then moves past the floor, so its listing goes out at the next check.
+    await vi.advanceTimersByTimeAsync(CHECK_MS * 3);
+
     await listen().events.next();
     authority.mockResolvedValue(false);
-
     await vi.advanceTimersByTimeAsync(ACCESS_CHECK_MS - 1_000);
     const later = listen();
     await later.events.next();
+    getExperimentChangeMark.mockResolvedValue(success(markOf("s", "5:x")));
     listTablesAfresh.mockResolvedValue(success([{ ...RAW, rowCount: 11 }]));
     const next = later.events.next();
-    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS - ACCESS_CHECK_MS + 1_000);
+    await vi.advanceTimersByTimeAsync(2_000);
 
     expect(await next).toEqual({ value: undefined, done: true });
-    expect(authority).toHaveBeenCalledTimes(2);
+    expect(authority).toHaveBeenCalledTimes(3);
     stopAll();
   });
 
