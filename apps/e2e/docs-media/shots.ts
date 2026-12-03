@@ -1,5 +1,6 @@
 import type { CDPSession, Locator, Page } from "@playwright/test";
 
+import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
 import type { FrameName } from "./frames.ts";
 import { choose, chooseOrderedBy, configureGap, openSyntheticChart } from "./ordered-aggregates.ts";
 import { experimentId, organizationId, protocolWorkbookId, workbookId } from "./seed-entities.ts";
@@ -459,6 +460,28 @@ export const SHOTS: readonly Shot[] = [
       await dismissToasts(page);
     },
     scope: "Log in or sign up screen with email, GitHub, ORCID and passkey sign-in",
+  },
+  {
+    slug: "app-consent",
+    publish: "img/guide/web/app-consent.webp",
+    frame: "desktop",
+    route: "/oauth/consent",
+    async prepare(page) {
+      const callback = new URL("/oauth-fixture-callback", page.url()).href;
+      await withOAuthApp(callback, async (clientId) => {
+        const request = authorization(
+          clientId,
+          callback,
+          "openid profile offline_access openjii:read openjii:write",
+        );
+        await page.goto(request.url, { waitUntil: "networkidle" });
+        await page.getByRole("heading", { name: `Connect ${appName}` }).waitFor();
+        await page.getByText("openJII account: seed@openjii.local", { exact: true }).waitFor();
+        await page.getByRole("button", { name: "Approve", exact: true }).waitFor();
+        await assertNoSecretVisible(page);
+      });
+    },
+    scope: "App connection with the signed-in account and requested permissions",
   },
 
   // --------------------------------------- tier 2: transfers, blockers, embargo
