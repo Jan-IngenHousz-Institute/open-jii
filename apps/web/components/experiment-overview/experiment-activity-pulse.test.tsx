@@ -106,6 +106,23 @@ describe("ExperimentActivityPulse", () => {
     expect(screen.queryByText("1.2K")).not.toBeInTheDocument();
   });
 
+  it.each([
+    { reason: "its request fails", reply: { status: 500 } },
+    {
+      reason: "the store cannot count it live",
+      reply: {
+        body: { scope: "experiment", scoped: null, baseline: null, computedAt: null, live: true },
+      },
+    },
+  ])("keeps the section and says the activity is unavailable when $reason", async ({ reply }) => {
+    server.mount(contract.metrics.getScopedMetrics, reply);
+
+    render(<ExperimentActivityPulse experimentId="e1" />);
+
+    expect(await screen.findByText("experiment.unavailable")).toBeInTheDocument();
+    expect(screen.getByText("experiment.title")).toBeInTheDocument();
+  });
+
   it("renders nothing while the warehouse has no snapshot", async () => {
     server.mount(contract.metrics.getScopedMetrics, {
       body: { scope: "experiment", scoped: null, baseline: null, computedAt: null },
