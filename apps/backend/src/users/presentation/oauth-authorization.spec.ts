@@ -13,12 +13,14 @@ import {
   oauthAccessTokens,
   oauthClientResources,
   oauthClients,
+  oauthConsents,
   oauthRefreshTokens,
   oauthResources,
   verifications,
 } from "@repo/database";
 
 import { TestHarness } from "../../test/test-harness";
+import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
 
 nock.disableNetConnect();
 nock.enableNetConnect(/^(localhost|127\.0\.0\.1):\d+$/);
@@ -552,6 +554,44 @@ describe("OAuth authorization server", () => {
       tokenEndpointAuthMethod: "none",
       userId: null,
     });
+  });
+
+  it("removes a closed account's app approvals, stored tokens and unused codes", async () => {
+    const alice = await signIn();
+    const bob = await signIn();
+    const { clientId } = await seedClient();
+    const tokens = await connect(clientId, alice.cookie);
+    const bobTokens = await connect(clientId, bob.cookie);
+    const pending = await authorize(clientId, alice.cookie);
+    const unusedCode = pending.location.searchParams.get("code");
+    if (!unusedCode) throw new Error("An approved app should receive a code");
+
+    const closed = await testApp.module.get(DeleteUserUseCase).execute(alice.userId);
+    expect(closed.isSuccess()).toBe(true);
+
+    const refused = await refresh(clientId, tokens.refresh_token);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: "invalid_grant" });
+    const unused = await exchange(clientId, unusedCode, pending.verifier);
+    expect(unused.status).toBe(400);
+    expect(await unused.json()).toMatchObject({ error: "invalid_grant" });
+    expect(
+      await db.select().from(oauthConsents).where(eq(oauthConsents.userId, alice.userId)),
+    ).toEqual([]);
+    expect(
+      await db.select().from(oauthRefreshTokens).where(eq(oauthRefreshTokens.userId, alice.userId)),
+    ).toEqual([]);
+    expect(
+      await db.select().from(oauthAccessTokens).where(eq(oauthAccessTokens.userId, alice.userId)),
+    ).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(verifications)
+        .where(eq(verifications.identifier, hash(unusedCode))),
+    ).toEqual([]);
+    expect((await listConsents(bob.cookie)).map((entry) => entry.clientId)).toEqual([clientId]);
+    expect((await refresh(clientId, bobTokens.refresh_token)).status).toBe(200);
   });
 
   it("leaves a repeated scope to the provider", async () => {
