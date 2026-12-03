@@ -1,3 +1,6 @@
+import { CACHE_MANAGER } from "@nestjs/cache-manager";
+import type { Cache } from "cache-manager";
+
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
 import { AppError, assertSuccess, failure, success } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
@@ -307,6 +310,22 @@ describe("GetPublicMetricsUseCase", () => {
 
   it("serves the cached snapshot without refetching", async () => {
     await useCase.execute();
+    const result = await useCase.execute();
+
+    assertSuccess(result);
+    expect(totalsSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a warm snapshot through thousands of other keys read and written", async () => {
+    await useCase.execute();
+    const shared = testApp.module.get<Cache>(CACHE_MANAGER);
+    for (let other = 0; other < 2_500; other++) {
+      await shared.set(`experiment:${other}`, other);
+    }
+    for (let other = 0; other < 2_500; other++) {
+      await shared.get(`experiment:${other}`);
+    }
+
     const result = await useCase.execute();
 
     assertSuccess(result);
