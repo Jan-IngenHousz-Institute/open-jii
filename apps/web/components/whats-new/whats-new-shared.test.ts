@@ -1,14 +1,10 @@
+import { createReleaseNote } from "@/test/factories";
 import { describe, expect, it } from "vitest";
-
-import type { ComponentReleaseNoteFieldsFragment } from "@repo/cms";
 
 import { countUnread, publishedDates } from "./whats-new-shared";
 
-const makeEntry = (id: string, publishedAt: unknown): ComponentReleaseNoteFieldsFragment => ({
-  __typename: "ComponentReleaseNote",
-  sys: { id },
-  publishedAt,
-});
+const makeEntry = (id: string, publishedAt: string | null) =>
+  createReleaseNote({ sys: { id }, publishedAt });
 
 describe("publishedDates", () => {
   it("keeps the publication date of every note that has one", () => {

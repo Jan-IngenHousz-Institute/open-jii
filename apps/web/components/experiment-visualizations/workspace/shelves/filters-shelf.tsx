@@ -6,6 +6,7 @@ import type { UseFormReturn } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { isPlottableColumn } from "@repo/api/transforms/column-type-utils";
 import { useTranslation } from "@repo/i18n";
 import {
   Collapsible,
@@ -56,7 +57,7 @@ export function FiltersShelf({
           shouldDirty: true,
         })
       }
-      columns={columns}
+      columns={columns.filter((column) => isPlottableColumn(column.type_text))}
       experimentId={experimentId}
       tableName={tableName}
     />

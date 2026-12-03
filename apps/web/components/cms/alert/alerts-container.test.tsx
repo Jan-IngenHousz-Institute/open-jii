@@ -11,10 +11,17 @@ function alert(id: string, severity = "info", internalName?: string): ComponentA
   return {
     __typename: "ComponentAlert",
     sys: { id },
-    internalName,
+    internalName: internalName ?? null,
     title: id,
+    type: null,
     severity,
     dismissible: true,
+    audience: null,
+    startAt: null,
+    endAt: null,
+    active: null,
+    body: null,
+    link: null,
   };
 }
 

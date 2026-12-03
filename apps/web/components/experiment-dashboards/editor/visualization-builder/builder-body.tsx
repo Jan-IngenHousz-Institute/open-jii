@@ -7,8 +7,8 @@ import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
+import { isChartColumnCandidate } from "@repo/api/domains/experiment/visualizations/experiment-visualization-role-rules";
 import type { ExperimentChartType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
-import { isPlottableColumn } from "@repo/api/transforms/column-type-utils";
 import { useTranslation } from "@repo/i18n";
 import {
   AlertDialog,
@@ -65,8 +65,8 @@ export function BuilderBody({ experimentId, renderWidgetTab }: BuilderBodyProps)
   } = useColumnMetadata(experimentId, tableName, join);
 
   const columns = useMemo(
-    () => tableColumns.filter((col) => isPlottableColumn(col.type_text)),
-    [tableColumns],
+    () => tableColumns.filter((col) => isChartColumnCandidate(col.type_text, watchedChartType)),
+    [tableColumns, watchedChartType],
   );
 
   const handleTableChange = (newTable: string) => {
