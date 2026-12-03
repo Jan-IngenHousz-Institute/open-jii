@@ -98,6 +98,8 @@ same account and organization reads as the REST API.
 The `external-agent-access` feature flag controls the route and its resource
 metadata. It starts disabled, with its first rollout condition set to the dev
 environment. With the flag off, the route returns 403 and resource discovery returns 404.
+Each running backend can keep a flag answer for up to 60 seconds. If a flag check
+fails, the backend uses the default and waits up to 10 seconds before trying again.
 
 ### Personal API keys
 

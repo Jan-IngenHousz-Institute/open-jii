@@ -22,6 +22,22 @@ describe("feature flags", () => {
   it(`checks exactly the flags ${managedFlagsPath} manages`, () => {
     expect(keysOf(managedFlags).sort()).toEqual(Object.values(FEATURE_FLAGS).sort());
   });
+
+  it("keeps the first MCP rollout disabled with a single dev condition", () => {
+    expect(managedFlags).toMatchObject({
+      [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: {
+        active: false,
+        filters: {
+          groups: [
+            {
+              properties: [{ key: "environment", type: "person", value: "dev", operator: "exact" }],
+              rollout_percentage: 100,
+            },
+          ],
+        },
+      },
+    });
+  });
 });
 
 describe("flagPersonProperties", () => {
