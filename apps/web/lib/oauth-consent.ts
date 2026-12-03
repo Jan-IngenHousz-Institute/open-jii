@@ -7,9 +7,9 @@ export const providerUrl = `${mcpIssuer}/oauth2`;
 const permissions = new Map([
   [MCP_SCOPES.read, "auth.consent.read"],
   [MCP_SCOPES.write, "auth.consent.write"],
+  ["profile", "auth.consent.profile"],
+  ["offline_access", "auth.consent.offlineAccess"],
   ["openid", null],
-  ["profile", null],
-  ["offline_access", null],
 ]);
 
 const approvalParameters = ["code", "state", "iss"];

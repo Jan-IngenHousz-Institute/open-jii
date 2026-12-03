@@ -63,7 +63,7 @@ afterEach(() => {
 function request(overrides: Record<string, SearchParamType> = {}) {
   const signedParams = {
     client_id: "research-app",
-    scope: "openid profile offline_access openjii:read",
+    scope: "openid openjii:read",
     redirect_uri: "https://research-app.example/callback",
     response_type: "code",
     state: "research-state",
@@ -164,13 +164,23 @@ describe("App consent", () => {
     await expect(showConsent()).rejects.toThrow(/^\/en-US\/login\?/);
   });
 
-  it("shows both requested permissions", async () => {
+  it.each([
+    ["openid", []],
+    ["openid profile", ["Can see your name and, if you have one, your profile picture"]],
+    ["openid offline_access", ["Stays connected until you disconnect it"]],
+    [
+      "offline_access openjii:write profile openid openjii:read",
+      [
+        "Can read what you can open in openJII",
+        "Can make changes you approve",
+        "Can see your name and, if you have one, your profile picture",
+        "Stays connected until you disconnect it",
+      ],
+    ],
+  ])("shows only the requested permissions in order for %s", async (scope, permissions) => {
     mountApp();
-    await showConsent(request({ scope: "openjii:read openjii:write offline_access" }));
-    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Can read what you can open in openJII",
-      "Can make changes you approve",
-    ]);
+    await showConsent(request({ scope }));
+    expect(screen.queryAllByRole("listitem").map((item) => item.textContent)).toEqual(permissions);
   });
 
   it.each([404, 500])("shows a readable error when the app lookup returns %s", async (status) => {
@@ -200,6 +210,7 @@ describe("App consent", () => {
     ["repeated app", () => request({ client_id: ["other-app", "research-app"] })],
     ["repeated permissions", () => request({ scope: ["openjii:read", "openjii:write"] })],
     ["unlabeled permission", () => request({ scope: "openjii:read openjii:future" })],
+    ["unsupported email permission", () => request({ scope: "openid email" })],
     ["invalid expiration", () => request({ exp: "tomorrow" })],
     ["unsupported response type", () => request({ response_type: "token" })],
     [
@@ -271,7 +282,7 @@ describe("App consent", () => {
       }
       const sentQuery = new URLSearchParams(submission.oauth_query);
       expect(sentQuery.get("client_id")).toBe("research-app");
-      expect(sentQuery.get("scope")).toBe("openid profile offline_access openjii:read");
+      expect(sentQuery.get("scope")).toBe("openid openjii:read");
       expect(sentQuery.getAll("ba_param")).toEqual(params.ba_param);
       expect(sentQuery.get("sig")).toBe("signed");
       expect(sentQuery.has("callbackUrl")).toBe(false);

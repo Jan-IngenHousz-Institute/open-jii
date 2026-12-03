@@ -1,5 +1,13 @@
+import postgres from "postgres";
+
 import { expect, test } from "../fixtures.ts";
-import { dismissCookieBanner, locale, seedEmail } from "../helpers.ts";
+import {
+  assertSafeFixtureDatabase,
+  databaseUrl,
+  dismissCookieBanner,
+  locale,
+  seedEmail,
+} from "../helpers.ts";
 import { appName, authorization, issuer, resource, withOAuthApp } from "../oauth-fixtures.ts";
 
 test("approves or declines a named app and remembers approval", async ({ page, baseURL }) => {
@@ -62,4 +70,112 @@ test("approves or declines a named app and remembers approval", async ({ page, b
     await expect(page.getByRole("heading", { name: "Could not connect the app" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
   });
+});
+
+test("the permission lines match the profile and connection granted to the app", async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("Missing browser base URL");
+  assertSafeFixtureDatabase();
+  const redirectUri = new URL("/oauth-fixture-callback", baseURL).href;
+  const picture = new URL("/favicon.ico", baseURL).href;
+  await page.route(`${redirectUri}**`, (route) => route.fulfill({ body: "App callback" }));
+
+  const sql = postgres(databaseUrl, { connect_timeout: 2, max: 1 });
+  try {
+    const users = await sql<{ id: string; name: string; image: string | null }[]>`
+      select id, name, image from users where email = ${seedEmail}
+    `;
+    const user = users.at(0);
+    if (!user) throw new Error("Missing seeded researcher");
+    await sql`update users set name = 'Seed User', image = ${picture} where id = ${user.id}`;
+
+    try {
+      const cases = [
+        { scope: "openid", lines: [], profile: {}, refresh: false },
+        {
+          scope: "openid profile",
+          lines: ["Can see your name and, if you have one, your profile picture"],
+          profile: { name: "Seed User", given_name: "Seed", family_name: "User", picture },
+          refresh: false,
+        },
+        {
+          scope: "openid offline_access",
+          lines: ["Stays connected until you disconnect it"],
+          profile: {},
+          refresh: true,
+        },
+        {
+          scope: "openid profile",
+          lines: ["Can see your name and, if you have one, your profile picture"],
+          profile: { name: "Seed User", given_name: "Seed", family_name: "User" },
+          refresh: false,
+          withoutPicture: true,
+        },
+      ];
+
+      for (const { scope, lines, profile, refresh, withoutPicture } of cases) {
+        await test.step(withoutPicture ? `${scope} without a picture` : scope, async () => {
+          if (withoutPicture) await sql`update users set image = null where id = ${user.id}`;
+          await withOAuthApp(redirectUri, async (clientId) => {
+            const request = authorization(clientId, redirectUri, scope);
+            await page.goto(request.url);
+            await expect(page.getByRole("heading", { name: `Connect ${appName}` })).toBeVisible();
+            await expect(page.getByRole("main").getByRole("listitem")).toHaveText(lines);
+            await page.getByRole("button", { name: "Approve" }).click();
+            await page.waitForURL(`${redirectUri}?**`);
+
+            const returned = new URL(page.url()).searchParams;
+            expect(returned.get("state")).toBe(request.state);
+            const code = returned.get("code");
+            if (!code) throw new Error("App callback is missing a code");
+            const token = await fetch(`${issuer}/oauth2/token`, {
+              method: "POST",
+              body: new URLSearchParams({
+                grant_type: "authorization_code",
+                client_id: clientId,
+                redirect_uri: redirectUri,
+                resource,
+                code,
+                code_verifier: request.verifier,
+              }),
+            });
+            expect(token.status).toBe(200);
+            const tokens: unknown = await token.json();
+            if (
+              !tokens ||
+              typeof tokens !== "object" ||
+              !("access_token" in tokens) ||
+              typeof tokens.access_token !== "string"
+            ) {
+              throw new Error("Token exchange is missing an access token");
+            }
+            if (refresh) expect(tokens).toHaveProperty("refresh_token", expect.any(String));
+            else expect(tokens).not.toHaveProperty("refresh_token");
+
+            const info = await fetch(`${issuer}/oauth2/userinfo`, {
+              headers: { authorization: `Bearer ${tokens.access_token}` },
+            });
+            expect(info.status).toBe(200);
+            expect(await info.json()).toStrictEqual({ sub: user.id, ...profile });
+          });
+        });
+      }
+
+      await withOAuthApp(redirectUri, async (clientId) => {
+        const request = authorization(clientId, redirectUri, "openid email");
+        const response = await page.request.get(request.url, { maxRedirects: 0 });
+        expect(response.status()).toBe(302);
+        const returned = new URL(response.headers().location);
+        expect(returned.origin + returned.pathname).toBe(redirectUri);
+        expect(returned.searchParams.get("error")).toBe("invalid_scope");
+        expect(returned.searchParams.has("code")).toBe(false);
+      });
+    } finally {
+      await sql`update users set name = ${user.name}, image = ${user.image} where id = ${user.id}`;
+    }
+  } finally {
+    await sql.end({ timeout: 1 });
+  }
 });
