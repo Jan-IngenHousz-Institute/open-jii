@@ -172,6 +172,28 @@ describe("ServingStoreAdapter", () => {
     expect(adapter.takesCustomMetadata("macro", "m1")).toBe(true);
   });
 
+  it("sends an experiment's change mark, listing and sheet reads inside a deadline with its signal", async () => {
+    const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+    const stream = vi.spyOn(client, "stream").mockResolvedValue(success({ complete: true }));
+    const deadline = new AbortController();
+
+    await adapter.readUntil(deadline.signal, async () => {
+      await adapter.getExperimentChangeMark(EXPERIMENT, null);
+      await adapter.getExperimentTableMetadata(EXPERIMENT);
+      await adapter.getMetadataSheets(EXPERIMENT);
+    });
+    await adapter.getExperimentChangeMark(EXPERIMENT, null);
+    await adapter.getMetadataSheets(EXPERIMENT);
+
+    expect(stream.mock.calls.map((call) => call[3])).toEqual([deadline.signal, undefined]);
+    expect(query.mock.calls.map((call) => call[2])).toEqual([
+      deadline.signal,
+      deadline.signal,
+      deadline.signal,
+      undefined,
+    ]);
+  });
+
   it("passes on a failed listing", async () => {
     vi.spyOn(client, "query").mockResolvedValue(failure(AppError.internal("store down")));
 
@@ -1178,6 +1200,37 @@ describe("ServingStoreAdapter against a store", () => {
       rowCount: 2,
       latestRowAt: "2026-09-02T10:00:00.000Z",
     });
+  });
+
+  it("answers the change mark and listing inside a deadline as it does without one", async () => {
+    const deadline = new AbortController();
+    const since = "2020-01-01 00:00:00.000000";
+
+    const [bound, unbound] = await Promise.all([
+      adapter.readUntil(deadline.signal, () =>
+        Promise.all([
+          adapter.getExperimentChangeMark(EXPERIMENT, since),
+          adapter.getExperimentTableMetadata(EXPERIMENT),
+        ]),
+      ),
+      Promise.all([
+        adapter.getExperimentChangeMark(EXPERIMENT, since),
+        adapter.getExperimentTableMetadata(EXPERIMENT),
+      ]),
+    ]);
+
+    const [boundMark, boundListing] = bound;
+    const [unboundMark, unboundListing] = unbound;
+    assertSuccess(boundMark);
+    assertSuccess(boundListing);
+    assertSuccess(unboundMark);
+    assertSuccess(unboundListing);
+    const byIdentifier = (a: { identifier: string }, b: { identifier: string }) =>
+      a.identifier.localeCompare(b.identifier);
+    expect(boundMark.value.revision).toBe(unboundMark.value.revision);
+    expect(boundListing.value.toSorted(byIdentifier)).toEqual(
+      unboundListing.value.toSorted(byIdentifier),
+    );
   });
 
   it("moves a table's content revision for a row replaced in place, though its count, newest row and schema hold", async () => {

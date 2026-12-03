@@ -16,6 +16,12 @@ export const CHECK_MS = 3_000;
 // A listing counts and hashes every row of the experiment, so a mark that keeps moving is listed
 // at most this often.
 export const LISTING_FLOOR_MS = 10_000;
+// A hung store fails a read only at the client's 35 s timeout, and the reads on a task share its
+// sockets, so a check gives the store this long for the mark, as a device page does.
+export const MARK_DEADLINE_MS = 5_000;
+// A count of a 42M-row experiment takes up to 3 s of the store; the listing also hashes every row,
+// and may follow a listing it joined.
+export const LISTING_DEADLINE_MS = 15_000;
 // The change check sees new rows, payload schemas and metadata sheets, not a delete or a flow edit,
 // so the listing is still read in full this often.
 export const FULL_LISTING_MS = 60_000;
@@ -304,7 +310,9 @@ export class ExperimentTableChangesService implements OnModuleDestroy {
     experimentId: string,
     watch: Watch,
   ): Promise<Result<ExperimentTableMetadata[] | { waitMs: number }>> {
-    const mark = await this.store.getExperimentChangeMark(experimentId, watch.markSince);
+    const mark = await this.readWithin(MARK_DEADLINE_MS, () =>
+      this.store.getExperimentChangeMark(experimentId, watch.markSince),
+    );
     if (mark.isFailure()) {
       return mark;
     }
@@ -329,7 +337,33 @@ export class ExperimentTableChangesService implements OnModuleDestroy {
     }
 
     watch.listedAt = Date.now();
-    return this.experimentDataRepository.listTablesAfresh(experimentId, "store");
+    return this.readWithin(LISTING_DEADLINE_MS, () =>
+      this.experimentDataRepository.listTablesAfresh(experimentId, "store"),
+    );
+  }
+
+  /**
+   * The read's answer, or a failure once it passes its deadline, when the store reads it sent are
+   * stopped. A listing it joined from another reader runs on for that reader.
+   */
+  private async readWithin<T>(
+    deadlineMs: number,
+    read: () => Promise<Result<T>>,
+  ): Promise<Result<T>> {
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), deadlineMs);
+    const overdue = new Promise<Result<T>>((resolve) => {
+      deadline.signal.addEventListener("abort", () => {
+        resolve(failure(AppError.timeout(`The store did not answer within ${deadlineMs} ms`)));
+      });
+    });
+    try {
+      return await Promise.race([this.store.readUntil(deadline.signal, read), overdue]);
+    } finally {
+      clearTimeout(timer);
+      // Stops the store reads still running, such as a slower sibling of a failed one.
+      deadline.abort();
+    }
   }
 
   private versionOf(table: ExperimentTableMetadata): ExperimentTableVersion {

@@ -20,7 +20,9 @@ import {
   ExperimentTableChangesService,
   FULL_LISTING_MS,
   HEARTBEAT_MS,
+  LISTING_DEADLINE_MS,
   LISTING_FLOOR_MS,
+  MARK_DEADLINE_MS,
   MAX_STREAMS_PER_TASK,
   MAX_STREAMS_PER_USER,
   MAX_WATCHED_EXPERIMENTS,
@@ -60,10 +62,16 @@ function setup() {
       landed += 1;
       return Promise.resolve(success(markOf("counted-from", `landed-${landed}`)));
     });
+  // The signals each read was sent under, in order.
+  const signals: AbortSignal[] = [];
+  const readUntil = <T>(signal: AbortSignal, read: () => Promise<T>) => {
+    signals.push(signal);
+    return read();
+  };
   const mayRead = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   const service = new ExperimentTableChangesService(
     fromPartial<ExperimentDataRepository>({ listTablesAfresh }),
-    fromPartial<ServingStorePort>({ getExperimentChangeMark }),
+    fromPartial<ServingStorePort>({ getExperimentChangeMark, readUntil }),
   );
   const controllers: AbortController[] = [];
 
@@ -76,7 +84,16 @@ function setup() {
   };
   const stopAll = () => controllers.forEach((controller) => controller.abort());
 
-  return { service, listTablesAfresh, getExperimentChangeMark, mayRead, listen, stopAll };
+  return { service, listTablesAfresh, getExperimentChangeMark, signals, mayRead, listen, stopAll };
+}
+
+/** Whether `pending` has settled, read after the timers a test advanced. */
+function settledFlag(pending: Promise<unknown>): { isSettled: boolean } {
+  const flag = { isSettled: false };
+  void pending.then(() => {
+    flag.isSettled = true;
+  });
+  return flag;
 }
 
 type Repository = ReturnType<typeof setup>["listTablesAfresh"];
@@ -294,6 +311,37 @@ describe("ExperimentTableChangesService", () => {
 
     expect(await listen().events.next()).toEqual({ value: undefined, done: true });
     expect(listTablesAfresh).not.toHaveBeenCalled();
+  });
+
+  it("ends every stream once the change mark passes its deadline, stopping the store's read", async () => {
+    const { listTablesAfresh, getExperimentChangeMark, signals, listen } = setup();
+    getExperimentChangeMark.mockReturnValue(new Promise(() => undefined));
+    const next = listen().events.next();
+    const answer = settledFlag(next);
+
+    await vi.advanceTimersByTimeAsync(MARK_DEADLINE_MS - 1);
+    expect(answer.isSettled).toBe(false);
+    expect(signals.map((signal) => signal.aborted)).toEqual([false]);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(await next).toEqual({ value: undefined, done: true });
+    expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+    expect(listTablesAfresh).not.toHaveBeenCalled();
+  });
+
+  it("ends every stream once the listing passes its deadline, stopping the store's reads", async () => {
+    const { listTablesAfresh, signals, listen } = setup();
+    listTablesAfresh.mockReturnValue(new Promise(() => undefined));
+    const next = listen().events.next();
+    const answer = settledFlag(next);
+
+    await vi.advanceTimersByTimeAsync(LISTING_DEADLINE_MS - 1);
+    expect(answer.isSettled).toBe(false);
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(await next).toEqual({ value: undefined, done: true });
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
   });
 
   it("sends nothing while the listing stays as it was", async () => {

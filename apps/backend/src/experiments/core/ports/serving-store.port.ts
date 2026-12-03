@@ -95,6 +95,12 @@ export interface ServingStorePort {
     since: string | null,
   ): Promise<Result<StoreChangeMark>>;
 
+  /**
+   * Runs `read` with the change mark, tables listing and metadata sheet reads it sends bound to
+   * `signal`: once that aborts, the store stops those still running, and none is sent after.
+   */
+  readUntil<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T>;
+
   /** Whether the experiment's metadata sheets match the table's rows; an upload's they never do. */
   takesCustomMetadata(tableType: ExperimentTableType, tableName: string): boolean;
 
