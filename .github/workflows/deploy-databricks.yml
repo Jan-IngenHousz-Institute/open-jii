@@ -26,10 +26,11 @@ jobs:
     runs-on: ubuntu-latest
     # A deploy sets every pipeline setting, continuous among them, which a full refresh flips
     # while it runs. The refresh job shares this group, so neither starts while the other runs,
-    # and a newer pending run replaces an older one.
+    # and pending runs wait their turn.
     concurrency:
       group: databricks-pipelines-${{ inputs.environment }}
       cancel-in-progress: false
+      queue: max
     environment: ${{ inputs.environment }}
     # The CI principal cannot list the backend's warehouse, so its id comes from the secret.
     env:
