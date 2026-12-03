@@ -1,6 +1,6 @@
 import type { DBAdapter } from "better-auth";
 
-import type { DatabaseInstance } from "@repo/database";
+import type { DatabaseInstance, DbOrTx } from "@repo/database";
 import { eq, inArray, oauthConsents, verifications } from "@repo/database";
 
 import {
@@ -8,6 +8,19 @@ import {
   consentDeletionId,
   isAuthorizationCodeOf,
 } from "./oauth-consent-removal.ts";
+
+export async function removeAuthorizationCodes(tx: DbOrTx, userId: string, clientId?: string) {
+  const candidates = await tx
+    .select({ id: verifications.id, value: verifications.value })
+    .from(verifications)
+    .where(authorizationCodeCandidates(userId, clientId, new Date()));
+  const codeIds = candidates
+    .filter(({ value }) => isAuthorizationCodeOf(value, userId, clientId))
+    .map(({ id }) => id);
+  if (codeIds.length) {
+    await tx.delete(verifications).where(inArray(verifications.id, codeIds));
+  }
+}
 
 export function withOAuthConsentStorage(adapter: DBAdapter, database: DatabaseInstance): DBAdapter {
   return {
@@ -27,16 +40,7 @@ export function withOAuthConsentStorage(adapter: DBAdapter, database: DatabaseIn
         if (!userId) return;
 
         // Code removal: keep until upstream drops codes with consent (better-auth/better-auth#11318).
-        const candidates = await tx
-          .select({ id: verifications.id, value: verifications.value })
-          .from(verifications)
-          .where(authorizationCodeCandidates(userId, clientId, new Date()));
-        const codeIds = candidates
-          .filter(({ value }) => isAuthorizationCodeOf(value, userId, clientId))
-          .map(({ id: codeId }) => codeId);
-        if (codeIds.length) {
-          await tx.delete(verifications).where(inArray(verifications.id, codeIds));
-        }
+        await removeAuthorizationCodes(tx, userId, clientId);
       });
     },
   };

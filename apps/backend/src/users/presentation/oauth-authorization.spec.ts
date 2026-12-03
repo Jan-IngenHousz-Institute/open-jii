@@ -3,11 +3,11 @@ import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
 import type { BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import nock from "nock";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
 import { syncBuiltinESMExports } from "node:module";
 import { z } from "zod";
 
-import { mcpResource, MCP_SCOPES } from "@repo/auth/mcp";
+import { mcpIssuer, mcpResource, MCP_SCOPES } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import {
   and,
@@ -22,6 +22,7 @@ import {
   oauthClients,
   oauthConsents,
   oauthRefreshTokens,
+  oauthResources,
   profiles,
   sql,
   verifications,
@@ -31,6 +32,7 @@ import { EmailAdapter } from "../../common/modules/email/services/email.adapter"
 import { success } from "../../common/utils/fp-utils";
 import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
 import { TestHarness } from "../../test/test-harness";
+import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
 import { NotifyAppConnectionUseCase } from "../application/use-cases/notify-app-connection/notify-app-connection";
 import { AppConnectionAuthHook } from "./hooks/app-connection-auth.hook";
 
@@ -52,6 +54,21 @@ const tokenResponse = z.object({
 });
 const consentsResponse = z.array(z.object({ id: z.string(), clientId: z.string() }));
 const redirectResponse = z.object({ url: z.url() });
+
+const signingKeys = z.object({
+  keys: z.array(z.object({ kid: z.string(), kty: z.string(), n: z.string(), e: z.string() })),
+});
+const tokenHeader = z.object({ alg: z.string(), kid: z.string() });
+const tokenClaims = z.object({
+  iss: z.string(),
+  aud: z.union([z.string(), z.array(z.string())]),
+  iat: z.number(),
+  exp: z.number(),
+});
+
+function tokenPart(token: string, index: 0 | 1): unknown {
+  return JSON.parse(Buffer.from(token.split(".")[index], "base64url").toString());
+}
 
 function accessTokenScope(token: string) {
   const [, payload] = token.split(".");
@@ -463,6 +480,45 @@ describe("OAuth authorization server", () => {
     }
   });
 
+  it("signs ID tokens and resource access tokens with the RS256 keys it publishes", async () => {
+    const { cookie } = await signIn();
+    const { clientId } = await seedClient();
+    await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+    const { location, verifier } = await authorize(clientId, cookie, { resource: mcpResource });
+    const code = await approve(location, cookie);
+    const result = await exchange(clientId, code, verifier, mcpResource);
+    expect(result.status).toBe(200);
+    const tokens = tokenResponse.extend({ id_token: z.string() }).parse(await result.json());
+    const published = await request("/jwks");
+    expect(published.status).toBe(200);
+    const { keys } = signingKeys.parse(await published.json());
+
+    for (const [issued, audience] of [
+      [tokens.access_token, mcpResource],
+      [tokens.id_token, clientId],
+    ]) {
+      const { alg, kid } = tokenHeader.parse(tokenPart(issued, 0));
+      expect(alg).toBe("RS256");
+      const key = keys.find((candidate) => candidate.kid === kid);
+      if (!key) throw new Error(`No published key ${kid}`);
+      const [header, payload, signature] = issued.split(".");
+      expect(
+        verify(
+          "sha256",
+          Buffer.from(`${header}.${payload}`),
+          createPublicKey({ format: "jwk", key }),
+          Buffer.from(signature, "base64url"),
+        ),
+      ).toBe(true);
+      const claims = tokenClaims.parse(tokenPart(issued, 1));
+      expect(claims.iss).toBe(mcpIssuer);
+      expect([claims.aud].flat()).toContain(audience);
+      expect(claims.exp).toBeGreaterThan(Math.floor(Date.now() / 1_000));
+    }
+    const accessClaims = tokenClaims.parse(tokenPart(tokens.access_token, 1));
+    expect(accessClaims.exp - accessClaims.iat).toBe(900);
+  });
+
   it("uses default scopes for a metadata client and grants write after explicit consent", async () => {
     const { cookie } = await signIn();
     const metadataOrigin = "https://8.8.8.8";
@@ -514,6 +570,75 @@ describe("OAuth authorization server", () => {
       tokenEndpointAuthMethod: "none",
       userId: null,
     });
+  });
+
+  it("removes a closed account's app approvals, stored tokens and unused codes", async () => {
+    const alice = await signIn();
+    const bob = await signIn();
+    const { clientId } = await seedClient();
+    const tokens = await connect(clientId, alice.cookie);
+    const bobTokens = await connect(clientId, bob.cookie);
+    const pending = await authorize(clientId, alice.cookie);
+    const unusedCode = pending.location.searchParams.get("code");
+    if (!unusedCode) throw new Error("An approved app should receive a code");
+
+    const closed = await testApp.module.get(DeleteUserUseCase).execute(alice.userId);
+    expect(closed.isSuccess()).toBe(true);
+
+    const refused = await refresh(clientId, tokens.refresh_token);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: "invalid_grant" });
+    const unused = await exchange(clientId, unusedCode, pending.verifier);
+    expect(unused.status).toBe(400);
+    expect(await unused.json()).toMatchObject({ error: "invalid_grant" });
+    expect(
+      await db.select().from(oauthConsents).where(eq(oauthConsents.userId, alice.userId)),
+    ).toEqual([]);
+    expect(
+      await db.select().from(oauthRefreshTokens).where(eq(oauthRefreshTokens.userId, alice.userId)),
+    ).toEqual([]);
+    expect(
+      await db.select().from(oauthAccessTokens).where(eq(oauthAccessTokens.userId, alice.userId)),
+    ).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(verifications)
+        .where(eq(verifications.identifier, hash(unusedCode))),
+    ).toEqual([]);
+    expect((await listConsents(bob.cookie)).map((entry) => entry.clientId)).toEqual([clientId]);
+    expect((await refresh(clientId, bobTokens.refresh_token)).status).toBe(200);
+  });
+
+  it("leaves a repeated scope to the provider", async () => {
+    const { clientId } = await seedClient();
+    const { query } = authorizationParameters(clientId, { scope: "openid" });
+    query.append("scope", MCP_SCOPES.read);
+    const headers = { origin: webOrigin, accept: "text/html", "sec-fetch-mode": "navigate" };
+
+    const refused = await requestAuthorization(query, "GET", headers);
+    expect(refused.status).toBe(302);
+    const location = new URL(refused.headers.get("location") ?? "");
+    expect(`${location.origin}${location.pathname}`).toBe(redirectUri);
+    expect(location.searchParams.get("error")).toBe("invalid_request");
+
+    const form = await requestAuthorization(query, "POST", headers);
+    expect(form.status).toBe(302);
+    const signInPage = new URL(form.headers.get("location") ?? "");
+    expect(signInPage.pathname).toBe("/login");
+    expect(signInPage.searchParams.get("scope")).not.toBe(scopes.join(" "));
+  });
+
+  it("refuses a signed-in researcher who registers a resource through the server API", async () => {
+    const { cookie } = await signIn();
+    const identifier = "https://api.example.org/data";
+
+    await expect(
+      auth.api.adminCreateOAuthResource({ headers: new Headers({ cookie }), body: { identifier } }),
+    ).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+    expect(
+      await db.select().from(oauthResources).where(eq(oauthResources.identifier, identifier)),
+    ).toEqual([]);
   });
 
   it("limits client and consent management to supported operations", async () => {

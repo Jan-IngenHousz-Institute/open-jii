@@ -31,6 +31,7 @@ describe("OAuth metadata", () => {
       const metadata = z.object({ issuer: z.string() }).passthrough().parse(expected.body);
       expect(metadata.issuer).toBe(mcpIssuer);
       expect(metadata).not.toHaveProperty("registration_endpoint");
+      expect(metadata.id_token_signing_alg_values_supported).toEqual(["RS256"]);
 
       const alternate = await testApp
         .get(`${path}?issuer=https://unexpected.example`)
