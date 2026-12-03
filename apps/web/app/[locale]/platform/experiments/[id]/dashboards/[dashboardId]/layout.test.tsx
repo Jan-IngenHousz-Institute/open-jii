@@ -1,4 +1,4 @@
-import { createExperimentDashboard } from "@/test/factories";
+import { createExperimentAccess, createExperimentDashboard } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import { notFound, useParams, useSearchParams } from "next/navigation";
@@ -9,31 +9,6 @@ import { contract } from "@repo/api/contract";
 
 import DashboardLayout from "./layout";
 
-// The form shell pulls in the full editor canvas tree (react-grid-layout,
-// Plotly). Stub it for the layout test; the shell has its own coverage.
-vi.mock("@/components/experiment-dashboards/dashboard-form-shell", () => ({
-  DashboardFormShell: ({
-    experimentId,
-    dashboardId,
-    initialMode,
-    children,
-  }: {
-    experimentId: string;
-    dashboardId: string;
-    initialMode: "view" | "edit";
-    children: ReactNode;
-  }) => (
-    <div
-      data-testid="form-shell"
-      data-experiment={experimentId}
-      data-dashboard={dashboardId}
-      data-mode={initialMode}
-    >
-      {children}
-    </div>
-  ),
-}));
-
 const dashboardId = "dash-1";
 const experimentId = "exp-1";
 
@@ -43,6 +18,15 @@ function renderLayout(children: ReactNode = <div data-testid="child">child</div>
 
 describe("DashboardLayout", () => {
   beforeEach(() => {
+    server.mount(contract.experiments.getExperimentAccess, {
+      body: createExperimentAccess({
+        experiment: { id: experimentId, status: "active" },
+        isAdmin: true,
+      }),
+    });
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+    server.mount(contract.experiments.getExperimentTables, { body: [] });
+    server.mount(contract.experiments.watchExperimentTables, { status: 404 });
     vi.mocked(useParams).mockReturnValue({ id: experimentId, dashboardId });
     vi.mocked(useSearchParams).mockReturnValue(
       new URLSearchParams() as ReturnType<typeof useSearchParams>,
@@ -72,12 +56,12 @@ describe("DashboardLayout", () => {
       body: createExperimentDashboard({ id: dashboardId, name: "Crop yield board" }),
     });
     renderLayout();
-    await waitFor(() => {
-      expect(screen.getByTestId("form-shell")).toBeInTheDocument();
-    });
-    expect(screen.getByTestId("form-shell")).toHaveAttribute("data-experiment", experimentId);
-    expect(screen.getByTestId("form-shell")).toHaveAttribute("data-dashboard", dashboardId);
-    expect(screen.getByTestId("form-shell")).toHaveAttribute("data-mode", "view");
+    expect(await screen.findByText("Crop yield board")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "ui.actions.edit" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ui.actions.back" })).toHaveAttribute(
+      "href",
+      `/en-US/platform/experiments/${experimentId}/dashboards`,
+    );
     expect(screen.getByTestId("child")).toBeInTheDocument();
   });
 
@@ -89,9 +73,7 @@ describe("DashboardLayout", () => {
       new URLSearchParams("edit=1") as ReturnType<typeof useSearchParams>,
     );
     renderLayout();
-    await waitFor(() => {
-      expect(screen.getByTestId("form-shell")).toHaveAttribute("data-mode", "edit");
-    });
+    expect(await screen.findByRole("button", { name: "ui.actions.done" })).toBeInTheDocument();
   });
 
   it("falls back to view mode when ?edit is any other value", async () => {
@@ -102,9 +84,7 @@ describe("DashboardLayout", () => {
       new URLSearchParams("edit=true") as ReturnType<typeof useSearchParams>,
     );
     renderLayout();
-    await waitFor(() => {
-      expect(screen.getByTestId("form-shell")).toHaveAttribute("data-mode", "view");
-    });
+    expect(await screen.findByRole("button", { name: "ui.actions.edit" })).toBeInTheDocument();
   });
 
   it("renders an error display for non-404 errors", async () => {

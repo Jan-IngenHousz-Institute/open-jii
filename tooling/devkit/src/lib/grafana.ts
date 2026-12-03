@@ -1,5 +1,5 @@
-import { requireDevkitKey } from "./config.js";
-import type { DevkitKey } from "./config.js";
+import { requireDevkitKey } from "./config.ts";
+import type { DevkitKey } from "./config.ts";
 
 export type GrafanaEnvironment = "prod" | "dev";
 export const grafanaEnvironments: readonly GrafanaEnvironment[] = ["prod", "dev"];

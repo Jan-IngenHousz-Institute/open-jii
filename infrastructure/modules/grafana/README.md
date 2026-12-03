@@ -22,7 +22,7 @@ Dashboard Visualization
 2. **Dashboard Module** (`dashboard/`) - Pre-configured monitoring dashboards
 3. **Metrics Publisher** (`metrics-publisher/`) - Weekly Lambda that publishes registration, experiment, export and upload counts to CloudWatch
 4. **Cost Publisher** (`cost-publisher/`) - Daily Lambda that publishes what AWS bills, from Cost Explorer, to CloudWatch
-5. **Grafana tokens** - Each OpenTofu run creates its own token; a scheduled workflow keeps the pull request plans' Viewer token current
+5. **Grafana tokens** - Each deploy's OpenTofu run creates its own token; pull request plans pass a placeholder and need none
 
 ### Monitored Metrics
 
@@ -114,7 +114,7 @@ Run this whenever you change `index.js` or update `package.json`:
 
 ```bash
 cd metrics-publisher/lambda
-npm run build
+pnpm run bundle
 git add function.zip
 git commit -m "build: rebuild metrics-publisher function.zip"
 ```
@@ -163,10 +163,10 @@ tofu apply
 
 ### How OpenTofu signs in to Grafana
 
-Each OpenTofu plan and apply in the deploys, and the dev plan on a pull request, creates a token
-for the workspace's `Admin_SA` service account after it signs in to AWS, and deletes it when the
-run ends. A plan's token lives one hour and an apply's two, so a token a cancelled run leaves
-behind stops working on its own. GitHub stores no token for these runs, only the two ids:
+Each OpenTofu plan and apply in the deploys creates a token for the workspace's `Admin_SA` service
+account after it signs in to AWS, and deletes it when the run ends. A plan's token lives one hour
+and an apply's two, so a token a cancelled run leaves behind stops working on its own. GitHub
+stores no token for these runs, only the two ids:
 
 1. Get the workspace and service account IDs:
 
@@ -192,11 +192,10 @@ is separate and lives outside OpenTofu.
 
 ### Pull request plans
 
-A pull request's dev plan creates its own token like a deploy. Its prod plan runs through the
-`prod-plan` GitHub environment, whose read-only role cannot create one, and needs none: it plans
-without a refresh, and the Grafana provider then calls the API only for data sources and imports,
-which the roots do not use. It passes a placeholder token. A Grafana data source would need a real
-token there again.
+A pull request's plans run through the `dev-plan` and `prod-plan` GitHub environments, whose
+read-only roles cannot create a token, and need none: they plan without a refresh, and the Grafana
+provider then calls the API only for data sources and imports, which the roots do not use. They pass
+a placeholder token. A Grafana data source would need a real token there again.
 
 ### Access Grafana Dashboard
 
@@ -289,8 +288,8 @@ Each workflow uses `.github/actions/publish-dora-metric/action.yml` composite ac
 
 ### Token Rotation
 
-Nothing rotates: every deploy and the dev pull request plan create their own token and delete it
-afterwards, and the prod pull request plan needs none.
+Nothing rotates: every deploy creates its own token and deletes it afterwards, and pull request
+plans need none.
 
 ### Updating Dashboards
 
@@ -353,8 +352,8 @@ aws cloudwatch list-metrics \
 
 If a deploy's plan or apply fails to sign in to Grafana, check that the "Create a Grafana token for
 this run" step passed and that the environment's `GRAFANA_WORKSPACE_ID_<ENV>` and
-`GRAFANA_SERVICE_ACCOUNT_ID_<ENV>` still match the workspace. If a pull request's prod plan fails
-to sign in, something now makes it call Grafana, most likely a new Grafana data source; see "Pull
+`GRAFANA_SERVICE_ACCOUNT_ID_<ENV>` still match the workspace. If a pull request's plan fails to
+sign in, something now makes it call Grafana, most likely a new Grafana data source; see "Pull
 request plans" above.
 
 ### Deployment Metrics Not Appearing

@@ -19,7 +19,7 @@ export class ScopedMetricsController {
     return implement(metricsContract.getScopedMetrics).handler(async ({ input }) => {
       const result = await this.getScopedMetricsUseCase.execute(
         input.scope,
-        session.user.id,
+        session.user,
         input.organizationId,
         input.experimentId,
       );

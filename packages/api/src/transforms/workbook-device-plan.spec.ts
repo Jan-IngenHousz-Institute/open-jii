@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { DeviceOnboardingConfig } from "../domains/iot/iot.schema";
-import { applyPlanAnswers, compileDevicePlan } from "./workbook-device-plan";
+import type { DeviceOnboardingConfig } from "../domains/iot/iot.schema.ts";
+import { applyPlanAnswers, compileDevicePlan } from "./workbook-device-plan.ts";
 
 const PROTOCOL_ID = "11111111-1111-4111-8111-111111111111";
 const CODE = [{ _protocol_set: [{ label: "SoilMoisture", interval: 5 }] }];

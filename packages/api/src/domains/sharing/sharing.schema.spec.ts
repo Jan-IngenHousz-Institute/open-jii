@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { zPublishableResourceType } from "../visibility/visibility.schema";
+import { zPublishableResourceType } from "../visibility/visibility.schema.ts";
 import {
   zCreateCollaboratorBody,
   zGranteeType,
@@ -11,7 +11,7 @@ import {
   zShareableRole,
   zSharingResourceType,
   zUpdateCollaboratorBody,
-} from "./sharing.schema";
+} from "./sharing.schema.ts";
 
 describe("zSharingResourceType", () => {
   it("covers every resource type that can hold a grant, devices included", () => {

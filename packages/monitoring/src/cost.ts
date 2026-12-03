@@ -1,5 +1,5 @@
-import { isRecord } from "./forwarder.js";
-import type { CostLabel, CostResultByTime, CostServices, ForwarderDatum } from "./types.js";
+import { isRecord } from "./forwarder.ts";
+import type { CostLabel, CostResultByTime, CostServices, ForwarderDatum } from "./types.ts";
 
 /** The only namespace the cost publisher's role may publish into. */
 export const COST_NAMESPACE = "OpenJII/Cost";

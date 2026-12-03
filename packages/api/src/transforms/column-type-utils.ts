@@ -1,7 +1,7 @@
 import {
   ExperimentColumnPrimitiveType,
   WellKnownColumnTypes,
-} from "../domains/experiment/data/experiment-data.schema";
+} from "../domains/experiment/data/experiment-data.schema.ts";
 
 /**
  * Utility functions for checking column data types.

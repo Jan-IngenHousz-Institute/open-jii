@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createWarehouse, databricksCli } from "./databricks.js";
-import type { DatabricksCli } from "./databricks.js";
+import { createWarehouse, databricksCli } from "./databricks.ts";
+import type { DatabricksCli } from "./databricks.ts";
 
 describe("databricksCli", () => {
   it("names the call and the CLI's error, never the request body", async () => {

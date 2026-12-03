@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { FEATURE_FLAGS, flagPersonProperties } from "./feature-flags";
+import { FEATURE_FLAGS, flagPersonProperties } from "./feature-flags.ts";
 
 // Named so a failure says where to look: the flags PostHog holds are managed in OpenTofu.
 const managedFlagsPath = "infrastructure/modules/posthog/flags.json";
 const managedFlags: unknown = JSON.parse(
-  readFileSync(join(resolve(__dirname, "../../.."), managedFlagsPath), "utf8"),
+  readFileSync(join(resolve(import.meta.dirname, "../../.."), managedFlagsPath), "utf8"),
 );
 
 function keysOf(value: unknown): string[] {

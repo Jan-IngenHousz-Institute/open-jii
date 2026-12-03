@@ -1,8 +1,10 @@
 # Base image with Node
-ARG NODE_VERSION=24
+ARG NODE_VERSION=26
 
 # Alpine image
 FROM node:${NODE_VERSION}-alpine AS alpine
+# CI passes the UTC date, so a cached upgrade layer is at most a day old.
+ARG APK_REFRESH
 RUN apk update && apk upgrade --no-cache
 RUN apk add --no-cache libc6-compat tini
 ENV TURBO_TELEMETRY_DISABLED=1
@@ -10,11 +12,13 @@ ENV TURBO_TELEMETRY_DISABLED=1
 # Setup pnpm and turbo on the alpine base
 FROM alpine AS base
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-# pnpm 11 prompts before purging a stale modules dir; CI=true keeps builds non-interactive
+ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
+# pnpm prompts before purging a stale modules dir; CI=true keeps builds non-interactive
 ENV CI=true
-RUN corepack enable
-RUN npm install turbo --global
+RUN npm install --global corepack@0.36.0 && corepack enable
+# The repository's own turbo, so `turbo prune` behaves as it does outside Docker.
+COPY package.json /tmp/package.json
+RUN cd /tmp && pnpm add --global "turbo@$(node -p "require('/tmp/package.json').devDependencies.turbo")"
 
 # Prune projects
 FROM base AS pruner
@@ -41,7 +45,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 # Copy source code of isolated subworkspace
 COPY --from=pruner /app/out/full/ .
 
-RUN turbo build --filter=${PROJECT}
+# Reuse the frozen install so parallel builds cannot start competing installs.
+RUN pnpm_config_verify_deps_before_run=false turbo build --filter=${PROJECT}
 
 # Dependencies stage - create a clean production dependencies directory
 FROM builder AS dependencies
@@ -84,4 +89,4 @@ HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --retries=3 \
 
 # Use tini as init process
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", "dist/src/main"]
+CMD ["node", "dist/main.js"]

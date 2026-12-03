@@ -11,7 +11,7 @@ describe("ExperimentVisualizationsDisplay", () => {
   beforeEach(() => {
     // The auto-selected viz mounts the real chart renderer, which fetches
     // via useChartData; provide an empty default so MSW stops warning.
-    server.mount(contract.experiments.getExperimentData, {
+    server.mount(contract.experiments.queryExperimentData, {
       body: [createExperimentDataTable()],
     });
   });

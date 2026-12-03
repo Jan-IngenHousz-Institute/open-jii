@@ -2,8 +2,11 @@ import { toNestErrors } from "@hookform/resolvers";
 import type { FieldError, Resolver } from "react-hook-form";
 
 import {
+  DISTINCT_VALUES_MAX_LIMIT,
   hasRowWindowGroupingConflict,
+  MAX_CHART_FILTERS,
   ORDER_COLUMN_REQUIRED_MESSAGE,
+  zExperimentDataChartFilters,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { CreateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { zCreateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
@@ -24,6 +27,7 @@ import type {
   ReferenceLinesOptions,
   SecondaryAxisOptions,
 } from "./chart-options";
+import { configWithSupportedReferenceLines } from "./chart-options";
 import { CATEGORY_PALETTE } from "./colors/palettes";
 import { sanitizeDataConfigForSave } from "./data/aggregation";
 import type { AlluvialChartOptions } from "./scientific/alluvial/options";
@@ -125,7 +129,35 @@ export function narrowChartConfig(visualization: {
 }
 
 export interface ChartFormContext {
-  translate: (key: string) => string;
+  translate: (key: string, values?: Record<string, number>) => string;
+}
+
+const FILTERS_PAST_READ_LIMITS = "Filters past what a read takes";
+const READ_LIMITS = { maxFilters: MAX_CHART_FILTERS, maxValues: DISTINCT_VALUES_MAX_LIMIT };
+
+/**
+ * A chart as its editor saves it. The contract keeps its filters loose so an older chart still
+ * loads; a new one must hold filters a read takes, with room left for a dashboard's.
+ */
+const zChartForm = zCreateExperimentVisualizationBody.superRefine((chart, ctx) => {
+  const isWithinReadLimits = zExperimentDataChartFilters.safeParse(
+    chart.dataConfig.filters ?? [],
+  ).success;
+  if (!isWithinReadLimits) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["dataConfig", "filters"],
+      message: FILTERS_PAST_READ_LIMITS,
+    });
+  }
+});
+
+export function validateChartForm(values: ChartFormValues) {
+  return zChartForm.safeParse({
+    ...values,
+    config: configWithSupportedReferenceLines(values.chartType, values.config),
+    dataConfig: sanitizeDataConfigForSave(values.dataConfig),
+  });
 }
 
 export const chartFormResolver: Resolver<ChartFormValues, ChartFormContext | undefined> = (
@@ -133,10 +165,7 @@ export const chartFormResolver: Resolver<ChartFormValues, ChartFormContext | und
   context,
   options,
 ) => {
-  const result = zCreateExperimentVisualizationBody.safeParse({
-    ...values,
-    dataConfig: sanitizeDataConfigForSave(values.dataConfig),
-  });
+  const result = validateChartForm(values);
   if (result.success) return { values, errors: {} };
   const groupingConflict = hasRowWindowGroupingConflict(
     [
@@ -155,7 +184,11 @@ export const chartFormResolver: Resolver<ChartFormValues, ChartFormContext | und
     const name = isFilter ? "dataConfig.filters" : path.join(".");
     if (Object.hasOwn(errors, name)) continue;
     let key = "workspace.validation.invalidChart";
-    if (isFilter) key = "workspace.validation.invalidFilters";
+    if (isFilter && issue.message === FILTERS_PAST_READ_LIMITS)
+      key = "workspace.validation.filtersPastReadLimits";
+    else if (isFilter) key = "workspace.validation.invalidFilters";
+    else if (path[0] === "config" && path[1] === "referenceLines")
+      key = "workspace.style.referenceLineInvalidNumber";
     else if (path.at(-1) === "orderColumn") {
       key =
         issue.message === ORDER_COLUMN_REQUIRED_MESSAGE || issue.code !== "custom"
@@ -171,7 +204,7 @@ export const chartFormResolver: Resolver<ChartFormValues, ChartFormContext | und
     else if (path.at(-1) === "dataSources") key = "workspace.validation.seriesRequired";
     else if (groupingConflict && (path.at(-1) === "aggregate" || path.at(-1) === "aggregation"))
       key = "workspace.shelves.rowWindowConflict";
-    errors[name] = { type: issue.code, message: translate(key) };
+    errors[name] = { type: issue.code, message: translate(key, READ_LIMITS) };
   }
   return { values: {}, errors: toNestErrors(errors, options) };
 };

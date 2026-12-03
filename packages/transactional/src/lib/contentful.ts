@@ -1,9 +1,7 @@
-import type { Document } from "@contentful/rich-text-types";
-
 import { createContentfulClient } from "@repo/cms/client";
 
-import { VARIABLE_LIST_ITEM } from "../components/ctf-rich-text";
-import type { EmailRichTextInterface } from "../components/ctf-rich-text";
+import { VARIABLE_LIST_ITEM } from "../components/ctf-rich-text.tsx";
+import type { EmailRichTextInterface } from "../components/ctf-rich-text.tsx";
 
 /**
  * Each value must match the `internalName` of a `ComponentEmail` entry in Contentful.
@@ -31,6 +29,8 @@ export type CmsEmailType =
   | "calibration-run-awaiting-approval-notification"
   | "calibration-run-approved-notification"
   | "calibration-run-rejected-notification"
+  | "data-export-failed-notification"
+  | "data-export-ready-notification"
   | "data-upload-completed-notification"
   | "data-upload-failed-notification"
   | "data-upload-partly-completed-notification";
@@ -59,10 +59,10 @@ export async function getCmsEmail(
   const inline = (items: string[]) => items.join(", ");
   const preview = variables ? interpolate(item.preview, variables, inline) : item.preview;
   const json = variables
-    ? interpolate(item.content.json as Document, variables, (items) =>
+    ? interpolate(item.content.json, variables, (items) =>
         items.map((entry) => `${VARIABLE_LIST_ITEM}${entry}`).join(""),
       )
-    : (item.content.json as Document);
+    : item.content.json;
 
   const links = variables && rawLinks ? interpolate(rawLinks, variables, inline) : rawLinks;
 

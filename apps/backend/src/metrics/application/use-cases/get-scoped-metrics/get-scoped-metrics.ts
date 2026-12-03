@@ -1,32 +1,58 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
-import type { MetricsScope, ScopedMetricsResponse } from "@repo/api/domains/metrics/metrics.schema";
+import type { FlagUser } from "@repo/analytics";
+import type {
+  MetricsScope,
+  ScopedActivity,
+  ScopedMetricsResponse,
+} from "@repo/api/domains/metrics/metrics.schema";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { AppError, failure, success } from "../../../../common/utils/fp-utils";
 import type { Result } from "../../../../common/utils/fp-utils";
-import { CACHE_PORT, CachePort } from "../../../core/ports/cache.port";
-import { METRICS_DATABRICKS_PORT } from "../../../core/ports/databricks.port";
+import type { MetricsDataSource } from "../../../core/models/metrics-data.model";
+import {
+  CACHE_PORT,
+  CachePort,
+  EXPERIMENT_ACTIVITY_CACHE_PORT,
+} from "../../../core/ports/cache.port";
 import type {
   ActivityWindowsRow,
   ContributorPairRow,
-  DatabricksPort,
   DevicePairRow,
   ScopedDailyRow,
-} from "../../../core/ports/databricks.port";
+} from "../../../core/ports/metrics-reads.port";
+import { METRICS_SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
+import type {
+  ChangeMarkRow,
+  ExperimentActivityRow,
+  ServingStorePort,
+} from "../../../core/ports/serving-store.port";
 import { MetricsRepository } from "../../../core/repositories/metrics.repository";
+import { MetricsDataSourceService } from "../../services/metrics-data-source.service";
 
 const WINDOW_DAYS = 30;
 
 // Two windows in one read: every figure is stated against the previous one.
 const LOADED_DAYS = WINDOW_DAYS * 2;
 
+// A count of a 42M-row experiment takes 0.9 to 3.0 s of a store's 2 threads, so one task starts at
+// most two counts of one experiment a minute, failed ones included, however many overviews ask.
+const RECOUNT_FLOOR_MS = 30_000;
+
+// A delete moves no change mark, so figures this old are counted again when asked.
+const RECOUNT_DUE_MS = 60_000;
+
 /**
- * One shared key: the warehouse inputs are scope-independent, so per-caller
+ * One shared key per source: the inputs are scope-independent, so per-caller
  * keys would multiply identical platform-wide reads and accumulate without
  * bound in the in-memory store.
  */
-export const SCOPED_INPUTS_CACHE_KEY = "scoped-inputs";
+export const scopedInputsCacheKey = (source: MetricsDataSource) => `scoped-inputs:${source}`;
+
+/** By experiment alone: the figures' age and the store's change mark say when they have lapsed. */
+export const experimentActivityCacheKey = (experimentId: string) =>
+  `experiment-activity:${experimentId}`;
 
 interface ScopedInputs {
   daily: ScopedDailyRow[];
@@ -36,45 +62,72 @@ interface ScopedInputs {
   windows: ActivityWindowsRow;
 }
 
+interface ExperimentActivity extends ExperimentActivityRow {
+  /** Read before the figures, so a row that arrives while they are counted moves it. */
+  mark: ChangeMarkRow;
+  windows: ActivityWindowsRow | null;
+  countedAt: number;
+}
+
+/** The last figures counted, or none yet, and when a count was last tried, failed or not. */
+interface HeldActivity {
+  activity: ExperimentActivity | null;
+  attemptedAt: number;
+}
+
 /**
- * Org- and user-scoped activity: per-experiment warehouse rows are joined
+ * Org- and user-scoped activity: per-experiment rows are joined
  * against Postgres ownership/grants here, aggregated to the requested scope,
  * and served with the platform baseline for comparison. The experiment- and
- * user-grain inputs never leave this use case unaggregated.
+ * user-grain inputs never leave this use case unaggregated. An experiment whose
+ * pages read the store for this user is counted from its own rows there, as
+ * fresh as its Data tab.
  */
 @Injectable()
 export class GetScopedMetricsUseCase {
   private readonly logger = new Logger(GetScopedMetricsUseCase.name);
 
   constructor(
-    @Inject(METRICS_DATABRICKS_PORT)
-    private readonly databricksPort: DatabricksPort,
+    private readonly dataSource: MetricsDataSourceService,
     @Inject(CACHE_PORT)
     private readonly cachePort: CachePort,
+    @Inject(EXPERIMENT_ACTIVITY_CACHE_PORT)
+    private readonly activityCache: CachePort,
     private readonly metricsRepository: MetricsRepository,
     private readonly authz: AuthorizationService,
+    @Inject(METRICS_SERVING_STORE_PORT) private readonly store: ServingStorePort,
   ) {}
 
   async execute(
     scope: MetricsScope,
-    userId: string,
+    user: FlagUser,
     organizationId?: string,
     experimentId?: string,
   ): Promise<Result<ScopedMetricsResponse>> {
-    const scopeIds = await this.resolveScopeIds(scope, userId, organizationId, experimentId);
+    const scopeIds = await this.resolveScopeIds(scope, user.id, organizationId, experimentId);
     if (scopeIds.isFailure()) {
       return failure(scopeIds.error);
     }
 
-    const inputs = await this.cachePort.tryCache(SCOPED_INPUTS_CACHE_KEY, () => this.loadInputs());
-
-    if (inputs === null) {
-      // A lagging or absent warehouse degrades to empty slots. Nothing is
-      // cached, so the next request retries instead of pinning the outage.
-      return success({ scope, scoped: null, baseline: null, computedAt: null });
+    if (scope === "experiment" && experimentId !== undefined) {
+      const pagesSource = await this.dataSource.sourceForUser(user);
+      if (pagesSource === "store") {
+        return success(await this.experimentMetricsFromStore(experimentId));
+      }
     }
 
-    return success(this.aggregate(scope, new Set(scopeIds.value), inputs));
+    const source = await this.dataSource.sourceFor();
+    const inputs = await this.cachePort.tryCache(scopedInputsCacheKey(source), () =>
+      this.loadInputs(source),
+    );
+
+    if (inputs === null) {
+      // A lagging or absent source degrades to empty slots. Nothing is
+      // cached, so the next request retries instead of pinning the outage.
+      return success({ scope, scoped: null, baseline: null, computedAt: null, live: false });
+    }
+
+    return success({ ...this.aggregate(scope, new Set(scopeIds.value), inputs), live: false });
   }
 
   /** Refused before any cached figure is touched, so a revoked caller reads nothing. */
@@ -124,12 +177,13 @@ export class GetScopedMetricsUseCase {
     return this.metricsRepository.getUserExperimentIds(userId);
   }
 
-  private async loadInputs(): Promise<ScopedInputs | null> {
+  private async loadInputs(source: MetricsDataSource): Promise<ScopedInputs | null> {
+    const reads = this.dataSource.readsFor(source);
     const [scopedDaily, contributorPairs, devicePairs, windows] = await Promise.all([
-      this.databricksPort.getScopedDailyActivity(LOADED_DAYS),
-      this.databricksPort.getContributorPairs(),
-      this.databricksPort.getDevicePairs(),
-      this.databricksPort.getActivityWindows(),
+      reads.getScopedDailyActivity(LOADED_DAYS),
+      reads.getContributorPairs(),
+      reads.getDevicePairs(),
+      reads.getActivityWindows(),
     ]);
 
     if (
@@ -139,8 +193,9 @@ export class GetScopedMetricsUseCase {
       windows.value === null
     ) {
       this.logger.warn({
-        msg: "Warehouse unavailable for scoped metrics",
+        msg: "Metrics source unavailable for scoped metrics",
         operation: "loadInputs",
+        source,
       });
       return null;
     }
@@ -149,6 +204,7 @@ export class GetScopedMetricsUseCase {
       this.logger.warn({
         msg: "Device table unavailable; scoped metrics omit the device count",
         operation: "loadInputs",
+        source,
       });
     }
 
@@ -160,11 +216,178 @@ export class GetScopedMetricsUseCase {
     };
   }
 
+  private async experimentMetricsFromStore(experimentId: string): Promise<ScopedMetricsResponse> {
+    const activity = await this.currentExperimentActivity(experimentId);
+    if (activity === null) {
+      return {
+        scope: "experiment",
+        scoped: null,
+        baseline: null,
+        computedAt: null,
+        live: true,
+      };
+    }
+
+    const { daily, contributors, devices, windows, readAt } = activity;
+    return {
+      scope: "experiment",
+      scoped: this.activityOf(daily, new Set([experimentId]), contributors, devices),
+      baseline: windows === null ? null : this.baselineOf(windows),
+      // The store's own time orders it against another task's count, however long either waited.
+      computedAt: readAt,
+      live: true,
+    };
+  }
+
+  /**
+   * The held figures for half a minute after a count was tried; then until the store's change mark
+   * moves, which it tells without counting, for a minute after they were counted; otherwise counted
+   * again. A request that joins a count already running takes its figures.
+   */
+  private async currentExperimentActivity(
+    experimentId: string,
+  ): Promise<ExperimentActivity | null> {
+    const key = experimentActivityCacheKey(experimentId);
+    const held = await this.activityCache.tryCache(key, () =>
+      this.countActivity(experimentId, null),
+    );
+    if (held === null) {
+      return null;
+    }
+
+    const { activity, attemptedAt } = held;
+    const isWithinFloor = Date.now() - attemptedAt < RECOUNT_FLOOR_MS;
+    if (isWithinFloor) {
+      return activity;
+    }
+
+    const isRecountDue = activity === null || Date.now() - activity.countedAt >= RECOUNT_DUE_MS;
+    if (!isRecountDue) {
+      const mark = await this.store.getExperimentChangeMark(experimentId, activity.mark.since);
+      if (mark.isFailure()) {
+        // What was counted last still stands while the store cannot say what arrived since.
+        this.logger.warn({
+          msg: "Store change mark unavailable; serving the experiment's last figures",
+          operation: "currentExperimentActivity",
+          experimentId,
+        });
+        return activity;
+      }
+      if (mark.value.revision === activity.mark.revision) {
+        return activity;
+      }
+
+      // Another request may have counted while this one read the mark.
+      const latest = await this.activityCache.tryCache(key, () =>
+        this.countActivity(experimentId, activity),
+      );
+      const isCountedMeanwhile =
+        latest !== null && Date.now() - latest.attemptedAt < RECOUNT_FLOOR_MS;
+      if (isCountedMeanwhile) {
+        return latest.activity;
+      }
+    }
+
+    const recounted = await this.activityCache.refresh(key, () =>
+      this.countActivity(experimentId, activity),
+    );
+    return recounted.activity;
+  }
+
+  /** A failed count, thrown or not, keeps the figures counted before, and still starts the floor. */
+  private async countActivity(
+    experimentId: string,
+    previous: ExperimentActivity | null,
+  ): Promise<HeldActivity> {
+    const counted = await this.loadExperimentActivity(experimentId).catch((error: unknown) => {
+      this.logger.warn({
+        msg: "Experiment's count threw; serving its last figures",
+        operation: "countActivity",
+        experimentId,
+        error,
+      });
+      return null;
+    });
+    return { activity: counted ?? previous, attemptedAt: Date.now() };
+  }
+
+  private async loadExperimentActivity(experimentId: string): Promise<ExperimentActivity | null> {
+    const mark = await this.store.getExperimentChangeMark(experimentId, null);
+    if (mark.isFailure()) {
+      this.warnStoreUnavailable(experimentId);
+      return null;
+    }
+
+    const [activity, windows] = await Promise.all([
+      this.store.getExperimentActivity(experimentId, LOADED_DAYS),
+      this.store.getActivityWindows(),
+    ]);
+    if (activity.isFailure()) {
+      this.warnStoreUnavailable(experimentId);
+      return null;
+    }
+
+    return {
+      ...activity.value,
+      mark: mark.value,
+      // The platform's own figures stay hourly; the experiment's stand without them.
+      windows: windows.isSuccess() ? windows.value : null,
+      countedAt: Date.now(),
+    };
+  }
+
+  private warnStoreUnavailable(experimentId: string): void {
+    this.logger.warn({
+      msg: "Store unavailable for an experiment's metrics",
+      operation: "loadExperimentActivity",
+      experimentId,
+    });
+  }
+
   private aggregate(
     scope: MetricsScope,
     scopeIds: Set<string>,
     inputs: ScopedInputs,
   ): ScopedMetricsResponse {
+    const contributors = new Set(
+      inputs.contributorPairs
+        .filter((pair) => scopeIds.has(pair.experimentId))
+        .map((pair) => pair.userId),
+    ).size;
+
+    // A logger names no contributor, so people alone credit none of what it
+    // recorded. Distinct publishers, resolvable to a registered device or not.
+    const devicePairs = inputs.devicePairs;
+    const devices =
+      devicePairs === null
+        ? null
+        : new Set(
+            devicePairs
+              .filter((pair) => scopeIds.has(pair.experimentId))
+              .map((pair) => pair.clientId),
+          ).size;
+
+    return {
+      scope,
+      scoped: this.activityOf(inputs.daily, scopeIds, contributors, devices),
+      baseline: this.baselineOf(inputs.windows),
+      computedAt: inputs.windows.computedAt,
+    };
+  }
+
+  private baselineOf(windows: ActivityWindowsRow): NonNullable<ScopedMetricsResponse["baseline"]> {
+    return {
+      measurements30d: windows.measurements30d,
+      activeExperiments30d: windows.experiments30d,
+    };
+  }
+
+  private activityOf(
+    daily: ScopedDailyRow[],
+    scopeIds: Set<string>,
+    contributors: number,
+    devices: number | null,
+  ): ScopedActivity {
     // Cached rows outlive midnight, so a date is matched against both windows
     // rather than treated as current by not being previous.
     const currentDates = new Set(this.windowDates());
@@ -174,7 +397,7 @@ export class GetScopedMetricsUseCase {
     const activeExperiments = new Set<string>();
     let previousMeasurements = 0;
 
-    for (const row of inputs.daily) {
+    for (const row of daily) {
       if (!scopeIds.has(row.experimentId)) {
         continue;
       }
@@ -204,42 +427,16 @@ export class GetScopedMetricsUseCase {
       null,
     );
 
-    const contributors = new Set(
-      inputs.contributorPairs
-        .filter((pair) => scopeIds.has(pair.experimentId))
-        .map((pair) => pair.userId),
-    ).size;
-
-    // A logger names no contributor, so people alone credit none of what it
-    // recorded. Distinct publishers, resolvable to a registered device or not.
-    const devicePairs = inputs.devicePairs;
-    const devices =
-      devicePairs === null
-        ? null
-        : new Set(
-            devicePairs
-              .filter((pair) => scopeIds.has(pair.experimentId))
-              .map((pair) => pair.clientId),
-          ).size;
-
     return {
-      scope,
-      scoped: {
-        measurements30d: activity.reduce((sum, day) => sum + day.measurements, 0),
-        activeExperiments30d: activeExperiments.size,
-        contributors30d: contributors,
-        devices30d: devices,
-        activity,
-        previousMeasurements,
-        activeDays: activeDays.length,
-        peak,
-        lastActivityDate: activeDays.length > 0 ? activeDays[activeDays.length - 1].date : null,
-      },
-      baseline: {
-        measurements30d: inputs.windows.measurements30d,
-        activeExperiments30d: inputs.windows.experiments30d,
-      },
-      computedAt: inputs.windows.computedAt,
+      measurements30d: activity.reduce((sum, day) => sum + day.measurements, 0),
+      activeExperiments30d: activeExperiments.size,
+      contributors30d: contributors,
+      devices30d: devices,
+      activity,
+      previousMeasurements,
+      activeDays: activeDays.length,
+      peak,
+      lastActivityDate: activeDays.length > 0 ? activeDays[activeDays.length - 1].date : null,
     };
   }
 

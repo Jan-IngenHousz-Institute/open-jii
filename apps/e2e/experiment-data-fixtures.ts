@@ -5,7 +5,7 @@ import type { ExperimentExportRecord } from "@repo/api/domains/experiment/export
 import type { ExperimentMetadata } from "@repo/api/domains/experiment/metadata/experiment-metadata.schema";
 import type { ExperimentUploadRecord } from "@repo/api/domains/experiment/uploads/experiment-uploads.schema";
 
-import { assertSafeFixtureDatabase, databaseUrl, seedEmail } from "./helpers.js";
+import { assertSafeFixtureDatabase, databaseUrl, seedEmail } from "./helpers.ts";
 
 const defaultExperimentName = "[E2E] Dialog fit experiment";
 const tableName = "raw_data";
@@ -188,7 +188,9 @@ export async function mockLakehouse(
     async (route) => {
       const { pathname } = new URL(route.request().url());
       const path = pathname.slice(prefix.length);
-      if (route.request().method() !== "GET") {
+      const method = route.request().method();
+      const isRowQuery = method === "POST" && path === "/data/query";
+      if (method !== "GET" && !isRowQuery) {
         return route.fulfill({ status: 503, json: { message: "Mocked lakehouse is read-only" } });
       }
       if (path === "/tables") {
@@ -218,7 +220,7 @@ export async function mockLakehouse(
       }
       if (path === "/data/columns") return json(route, { columns });
       if (path === "/data/distinct") return json(route, { values: [], truncated: false });
-      if (path === "/data") {
+      if (path === "/data" || isRowQuery) {
         return json(route, [
           {
             name: tableName,

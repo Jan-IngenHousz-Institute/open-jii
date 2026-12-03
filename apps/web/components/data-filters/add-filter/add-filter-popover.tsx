@@ -9,7 +9,10 @@ import type {
   ExperimentDataFilter,
   ExperimentDataFilterOperator,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import { zExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  MAX_CHART_FILTERS,
+  zExperimentDataReadFilter,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ColumnKind } from "@repo/api/transforms/column-type-utils";
 import { getColumnKind } from "@repo/api/transforms/column-type-utils";
@@ -28,6 +31,8 @@ export interface AddFilterPopoverProps {
   columns: ExperimentDataColumn[];
   experimentId: string;
   tableName: string;
+  /** How many filters the list holds, so it stops at the share a read leaves it. */
+  filterCount: number;
   onAdd: (filter: ExperimentDataFilter) => void;
 }
 
@@ -35,6 +40,7 @@ export function AddFilterPopover({
   columns,
   experimentId,
   tableName,
+  filterCount,
   onAdd,
 }: AddFilterPopoverProps) {
   const { t } = useTranslation("common");
@@ -42,7 +48,7 @@ export function AddFilterPopover({
   const [pickedColumn, setPickedColumn] = useState<ExperimentDataColumn | undefined>(undefined);
 
   const form = useForm<ExperimentDataFilter>({
-    resolver: zodResolver(zExperimentDataFilter),
+    resolver: zodResolver(zExperimentDataReadFilter),
     mode: "onChange",
     defaultValues: EMPTY_DRAFT,
   });
@@ -78,6 +84,15 @@ export function AddFilterPopover({
     reset();
     setOpen(false);
   };
+
+  const isFull = filterCount >= MAX_CHART_FILTERS;
+  if (isFull) {
+    return (
+      <p className="text-muted-foreground text-xs">
+        {t("dataFilters.filterLimit", { max: MAX_CHART_FILTERS })}
+      </p>
+    );
+  }
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>

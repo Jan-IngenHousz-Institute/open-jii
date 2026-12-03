@@ -86,6 +86,8 @@ describe("Heatmap", () => {
     const chartData = JSON.parse(getByTestId("chart-data").textContent || "[]");
     expect(chartData[0]).toMatchObject({
       zauto: true,
+      xgap: 1,
+      ygap: 1,
     });
 
     // Check that colorscale and showscale are undefined when not specified
@@ -221,6 +223,14 @@ describe("Heatmap", () => {
 
     const chartData = JSON.parse(getByTestId("chart-data").textContent || "[]");
     expect(chartData[0].connectgaps).toBe(false);
+  });
+
+  it("passes explicit zero spacing through to PlotlyChart", () => {
+    const data = mockHeatmapData.map((series) => ({ ...series, xgap: 0, ygap: 0 }));
+    const { getByTestId } = render(<Heatmap data={data} />);
+
+    const chartData = JSON.parse(getByTestId("chart-data").textContent || "[]");
+    expect(chartData[0]).toMatchObject({ xgap: 0, ygap: 0, connectgaps: false });
   });
 
   it("handles gap and spacing configuration", () => {

@@ -3,9 +3,12 @@
 import { useReportAutosaveStatus } from "@/components/shared/autosave/autosave-status-context";
 import { WorkbookEditor } from "@/components/workbook/workbook-editor";
 import { useAutosave } from "@/hooks/useAutosave";
+import { workbookQuery } from "@/hooks/workbook/useWorkbook/workbook-query";
 import { useWorkbookExecution } from "@/hooks/workbook/useWorkbookExecution/useWorkbookExecution";
 import { useWorkbookUpdate } from "@/hooks/workbook/useWorkbookUpdate/useWorkbookUpdate";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { orpc } from "@/lib/orpc";
+import { matchQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { parseApiError } from "~/util/apiError";
 
 import { zWorkbookCellArray } from "@repo/api/domains/workbook/workbook-cells.schema";
@@ -40,7 +43,40 @@ export function WorkbookDraftEditor({
   onSaved,
 }: WorkbookDraftEditorProps) {
   const { t } = useTranslation(["workbook", "common"]);
-  const { mutateAsync: updateWorkbook } = useWorkbookUpdate(id, { onSuccess: onSaved });
+  const queryClient = useQueryClient();
+  const serverKey = useMemo(() => JSON.stringify(initialCells), [initialCells]);
+  const [seenKey, setSeenKey] = useState<string | null>(serverKey);
+  const latestServerKey = useRef(serverKey);
+  useLayoutEffect(() => {
+    latestServerKey.current = serverKey;
+  }, [serverKey]);
+
+  const { mutateAsync: updateWorkbook } = useWorkbookUpdate(id, {
+    onSuccess: (workbook) => {
+      // A successful write supersedes copies received before the response.
+      setSeenKey(latestServerKey.current);
+      onSaved?.(workbook);
+    },
+  });
+
+  useEffect(() => {
+    const { queryKey } = workbookQuery(orpc, id);
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (
+        event.type !== "updated" ||
+        event.action.type !== "success" ||
+        event.action.manual ||
+        !matchQuery({ queryKey, exact: true }, event.query)
+      ) {
+        return;
+      }
+      const workbook = queryClient.getQueryData(queryKey);
+      if (!workbook) return;
+      // A fresh detail read can reuse the same cell array as an earlier read.
+      const confirmedKey = JSON.stringify(workbook.cells);
+      setSeenKey((seen) => (seen === confirmedKey ? null : seen));
+    });
+  }, [id, queryClient]);
 
   const [cells, setCells] = useState<WorkbookCell[]>(initialCells);
 
@@ -89,30 +125,27 @@ export function WorkbookDraftEditor({
 
   // Adopt a newer server copy: fork pointers live inside `cells`, so a
   // never-reconciling editor silently un-forks cells it overwrites (OJD-1722).
-  const serverKey = useMemo(() => JSON.stringify(initialCells), [initialCells]);
   const localKey = useMemo(() => JSON.stringify(cells), [cells]);
-  const [seenKey, setSeenKey] = useState(serverKey);
-  const [adoptedCells, setAdoptedCells] = useState<WorkbookCell[] | null>(null);
-  const rebasedCellsRef = useRef<WorkbookCell[] | null>(null);
+  const [adoption, setAdoption] = useState<{ cells: WorkbookCell[] } | null>(null);
+  const rebasedAdoption = useRef<typeof adoption>(null);
+  const { rebase } = autosave;
 
-  if (serverKey !== seenKey) {
-    // Advance unconditionally: a copy we decline must not block later ones.
+  if (!autosave.isSaving && serverKey !== seenKey) {
     setSeenKey(serverKey);
     // Unsaved work is local diverging from what autosave last persisted, not
     // from the last copy seen: after a save the two legitimately differ.
     if (serverKey !== localKey && localKey === autosave.savedKey) {
-      setAdoptedCells(initialCells);
+      setAdoption({ cells: initialCells });
       setCells(initialCells);
     }
   }
 
-  // Keyed on array identity: a flag would clear before the adopting commit.
+  // A refetch can return the same array for separate adoptions.
   useEffect(() => {
-    if (adoptedCells === null || cells !== adoptedCells) return;
-    if (rebasedCellsRef.current === adoptedCells) return;
-    rebasedCellsRef.current = adoptedCells;
-    autosave.rebase();
-  }, [cells, adoptedCells, autosave]);
+    if (cells !== adoption?.cells || rebasedAdoption.current === adoption) return;
+    rebasedAdoption.current = adoption;
+    rebase();
+  }, [adoption, cells, rebase]);
 
   const handleCellsChange = useCallback((next: WorkbookCell[]) => {
     setCells(next);

@@ -9,6 +9,10 @@ import { useFormContext, useWatch } from "react-hook-form";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useSession } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
+import {
+  ChartFigureRegistration,
+  useChartFigureRegistration,
+} from "@repo/ui/components/charts/figure-export-context";
 import { Textarea } from "@repo/ui/components/textarea";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -35,6 +39,7 @@ export function VisualizationLayoutContent({
   const isCreator = session?.user.id === visualization.createdBy;
   const name = useWatch({ control: form.control, name: "name" });
   const description = useWatch({ control: form.control, name: "description" }) ?? "";
+  const { figureSource, registerFigure } = useChartFigureRegistration();
 
   const handleTitleSave = (newName: string): Promise<void> => {
     form.setValue("name", newName, { shouldDirty: true, shouldTouch: true });
@@ -64,12 +69,13 @@ export function VisualizationLayoutContent({
             </div>
             <div className="flex shrink-0 items-center gap-3">
               <AutosaveIndicator />
-              {isCreator && (
-                <VisualizationSettingsMenu
-                  experimentId={experimentId}
-                  visualization={visualization}
-                />
-              )}
+              <VisualizationSettingsMenu
+                experimentId={experimentId}
+                visualization={visualization}
+                isCreator={isCreator}
+                figureSource={figureSource}
+                chartName={name || t("workspace.layout.untitled")}
+              />
             </div>
           </div>
 
@@ -111,7 +117,9 @@ export function VisualizationLayoutContent({
       </div>
 
       <div className={cn("border-border bg-canvas relative flex-1 border-t", workspaceBleed)}>
-        <div className="w-full pt-6">{children}</div>
+        <ChartFigureRegistration.Provider value={registerFigure}>
+          <div className="w-full pt-6">{children}</div>
+        </ChartFigureRegistration.Provider>
       </div>
     </div>
   );

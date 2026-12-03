@@ -19,7 +19,7 @@ import { experimentVisualizationIndexOptions } from "../../hooks/experiment/useE
 import { useTableRowCounts } from "../../hooks/experiment/useTableRowCounts/useTableRowCounts";
 import { drawsFromBuckets } from "../experiment-visualizations/charts/cartesian/zoom-read-plan";
 import { readColumnsOf } from "../experiment-visualizations/charts/data/data-sources";
-import { useDashboardFilterResolver } from "./dashboard-filters-context";
+import { readFiltersOf, useDashboardFilterResolver } from "./dashboard-filters-context";
 
 /** One request serving every visualization on a table with the same filters. */
 export interface SharedRead {
@@ -159,7 +159,8 @@ function planSharedReads(
 
   for (const id of visualizationIds) {
     const visualization = byId.get(id);
-    if (!visualization) {
+    // Trace arrays can use up the read's byte limit before scalar charts get their rows.
+    if (!visualization || visualization.chartType === "trace") {
       continue;
     }
     // A chart drawn from buckets reads its own, so its columns stay out of the group's read.
@@ -227,11 +228,7 @@ function memberOf(
   if (columns.length === 0) {
     return undefined;
   }
-  const dashboardFilters = filtersFor(dataConfig.tableName);
-  const filters =
-    dashboardFilters.length > 0
-      ? [...(dataConfig.filters ?? []), ...dashboardFilters]
-      : dataConfig.filters;
+  const { filters } = readFiltersOf(dataConfig.filters, filtersFor(dataConfig.tableName));
   const x = dataConfig.dataSources.find(
     (source) => source.role === "x" && source.columnName.length > 0,
   )?.columnName;

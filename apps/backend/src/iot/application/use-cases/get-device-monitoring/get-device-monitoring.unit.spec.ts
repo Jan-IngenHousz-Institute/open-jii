@@ -5,9 +5,10 @@ import type { DevicePower } from "@repo/api/domains/iot/device-power.schema";
 import { zDeviceMonitoring } from "@repo/api/domains/iot/iot.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 
-import { AppError, assertSuccess, failure, success } from "../../../../common/utils/fp-utils";
-import type { DatabricksPort } from "../../../core/ports/databricks.port";
-import { GetDeviceMonitoringUseCase } from "./get-device-monitoring";
+import { AppError, assertSuccess, failure, success } from "../../../../common/utils/fp-utils.ts";
+import type { DatabricksPort } from "../../../core/ports/databricks.port.ts";
+import { DeviceDataSourceService } from "../../services/device-data-source.service.ts";
+import { GetDeviceMonitoringUseCase } from "./get-device-monitoring.ts";
 
 const from = "2026-01-01T00:00:00Z";
 const to = "2026-01-01T04:00:00Z";
@@ -16,11 +17,19 @@ function setup(power: DevicePower, deviceType: IotDevice["deviceType"] = "ambyte
   const getDevicePower = vi
     .fn<DatabricksPort["getDevicePower"]>()
     .mockResolvedValue(success(power));
+  const databricks = fromPartial<DatabricksPort>({ getDevicePower });
+  const dataSource = new DeviceDataSourceService(
+    fromPartial({}),
+    fromPartial({ isStoreFailure: () => false }),
+    databricks,
+  );
   const useCase = new GetDeviceMonitoringUseCase(
+    dataSource,
     fromPartial({
       findById: () =>
         Promise.resolve(success(fromPartial({ thingName: "synthetic-unit", deviceType }))),
     }),
+    fromPartial({ list: () => Promise.resolve(success(["readable-experiment"])) }),
     fromPartial({
       execute: () =>
         Promise.resolve(success({ events: [], sessions: [], uptimePercent: 75, truncated: false })),
@@ -46,7 +55,7 @@ function setup(power: DevicePower, deviceType: IotDevice["deviceType"] = "ambyte
     }),
     fromPartial({ execute: () => Promise.resolve(success([])) }),
     fromPartial({ execute: () => Promise.resolve(success([])) }),
-    fromPartial({ getDevicePower }),
+    databricks,
   );
   return { useCase, getDevicePower };
 }
@@ -72,18 +81,37 @@ describe("monitoring power response assembly", () => {
       lastValidBattery: { capturedAt: "2026-01-01T02:00:00.000Z", batteryV: 3.8 },
     };
     const { useCase, getDevicePower } = setup(power);
-    const result = await useCase.execute("synthetic-id", from, to, "hour", "synthetic-user");
+    const result = await useCase.execute(
+      "synthetic-id",
+      from,
+      to,
+      "hour",
+      "synthetic-user",
+      "warehouse",
+    );
     assertSuccess(result);
     const serialized = zDeviceMonitoring.parse(JSON.parse(JSON.stringify(result.value)));
     expect(serialized.power).toEqual(power);
     expect(serialized.uptimePercent).toBe(75);
     expect(serialized.battery).toEqual([{ bucketStart: from, averageBattery: 85 }]);
-    expect(getDevicePower).toHaveBeenCalledWith("synthetic-unit", from, to);
+    expect(getDevicePower).toHaveBeenCalledWith(
+      "synthetic-unit",
+      ["readable-experiment"],
+      from,
+      to,
+    );
   });
 
   it("retains unavailable power instead of manufacturing a healthy state", async () => {
     const { useCase } = setup({ latest: null, lastValidBattery: null });
-    const result = await useCase.execute("synthetic-id", from, to, "day", "synthetic-user");
+    const result = await useCase.execute(
+      "synthetic-id",
+      from,
+      to,
+      "day",
+      "synthetic-user",
+      "warehouse",
+    );
     assertSuccess(result);
     expect(result.value.power).toEqual({ latest: null, lastValidBattery: null });
   });
@@ -92,7 +120,14 @@ describe("monitoring power response assembly", () => {
     const { useCase, getDevicePower } = setup({ latest: null, lastValidBattery: null });
     const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
     getDevicePower.mockResolvedValue(failure(AppError.internal("warehouse unavailable")));
-    const result = await useCase.execute("synthetic-id", from, to, "hour", "synthetic-user");
+    const result = await useCase.execute(
+      "synthetic-id",
+      from,
+      to,
+      "hour",
+      "synthetic-user",
+      "warehouse",
+    );
     assertSuccess(result);
     expect(result.value.power).toBeUndefined();
     expect(result.value.uptimePercent).toBe(75);
@@ -113,7 +148,14 @@ describe("monitoring power response assembly", () => {
         { latest: null, lastValidBattery: null },
         deviceType,
       );
-      const result = await useCase.execute("synthetic-id", from, to, "hour", "synthetic-user");
+      const result = await useCase.execute(
+        "synthetic-id",
+        from,
+        to,
+        "hour",
+        "synthetic-user",
+        "warehouse",
+      );
       assertSuccess(result);
       expect(result.value.power).toBeUndefined();
       expect(getDevicePower).not.toHaveBeenCalled();

@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 
-import { optionAfter } from "../lib/args.js";
-import { pathFromRoot, repositoryRoot, requireLinearApiKey } from "../lib/config.js";
-import { createFileAudit, createLinearClient, expectSuccess } from "../lib/linear.js";
-import type { LinearClient } from "../lib/linear.js";
-import { checkMilestones, parseMilestones, planMilestones } from "../lib/milestones.js";
-import type { MilestoneAction, MilestoneFile, MilestonePlan } from "../lib/milestones.js";
-import { findProject, listMilestones } from "../lib/projects.js";
+import { optionAfter } from "../lib/args.ts";
+import { pathFromRoot, repositoryRoot, requireLinearApiKey } from "../lib/config.ts";
+import { createFileAudit, createLinearClient, expectSuccess } from "../lib/linear.ts";
+import type { LinearClient } from "../lib/linear.ts";
+import { checkMilestones, parseMilestones, planMilestones } from "../lib/milestones.ts";
+import type { MilestoneAction, MilestoneFile, MilestonePlan } from "../lib/milestones.ts";
+import { findProject, listMilestones } from "../lib/projects.ts";
 
 export interface MilestonesArgs {
   file: string;

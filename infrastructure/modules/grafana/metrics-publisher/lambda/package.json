@@ -1,13 +1,14 @@
 {
   "name": "metrics-publisher-lambda",
   "version": "1.0.0",
+  "type": "module",
   "private": true,
   "scripts": {
-    "build": "npm ci --omit=dev && rm -f function.zip && zip -Xr function.zip index.js node_modules"
+    "bundle": "sh ../../../../scripts/bundle-lambda.sh index.js"
   },
   "dependencies": {
-    "@aws-sdk/client-cloudwatch": "^3.0.0",
-    "@aws-sdk/rds-signer": "^3.0.0",
-    "postgres": "^3.0.0"
+    "@aws-sdk/client-cloudwatch": "catalog:aws-sdk",
+    "@aws-sdk/rds-signer": "catalog:aws-sdk",
+    "postgres": "^3.4.8"
   }
 }

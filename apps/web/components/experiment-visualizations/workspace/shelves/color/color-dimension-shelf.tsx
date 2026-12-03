@@ -26,6 +26,7 @@ import {
 import { cn } from "@repo/ui/lib/utils";
 
 import type { ChartFormValues } from "../../../charts/chart-config";
+import { resolveColorMode } from "../../../charts/colors/color-mode";
 import { COLORSCALES } from "../../../charts/colors/colorscales";
 import { firstDataSourceByRole, makeDataSource } from "../../../charts/data/data-sources";
 import { useDataSourcesFieldArray } from "../../context/data-sources-field-array-context";
@@ -58,15 +59,7 @@ export function ColorDimensionShelf({
   const colorColumnType = columns.find((c) => c.name === colorColumn)?.type_text;
   const colorColumnIsCategorical = isCategoricalColumnType(colorColumnType);
   const watchedColorMode = useWatch({ control: form.control, name: "config.colorMode" });
-  // Categorical-only chart types pin the mode; legacy data may still hold "continuous".
-  // With no mode saved, the renderer goes by the column type, so show that.
-  const colorMode = resolveColorMode({
-    categoricalOnly,
-    isCategorical:
-      watchedColorMode === undefined
-        ? colorColumnIsCategorical
-        : watchedColorMode === "categorical",
-  });
+  const colorMode = resolveColorMode(watchedColorMode, colorColumnType, categoricalOnly);
 
   const colorscale = useWatch({ control: form.control, name: "config.marker.colorscale" }) as
     | string
@@ -89,10 +82,7 @@ export function ColorDimensionShelf({
       form.setValue("config.marker.colorbar.title.text", value);
       // Auto-pick mode by column type; user can override below.
       const picked = columns.find((c) => c.name === value);
-      const inferred = resolveColorMode({
-        categoricalOnly,
-        isCategorical: isCategoricalColumnType(picked?.type_text),
-      });
+      const inferred = resolveColorMode(undefined, picked?.type_text, categoricalOnly);
       form.setValue("config.colorMode", inferred, { shouldDirty: true });
     } else {
       if (colorEntry) {
@@ -152,7 +142,7 @@ export function ColorDimensionShelf({
                   <FormLabel className="text-xs font-medium">
                     {t("workspace.shelves.colorMode")}
                   </FormLabel>
-                  <Select value={field.value ?? colorMode} onValueChange={(v) => field.onChange(v)}>
+                  <Select value={colorMode} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue />
@@ -217,14 +207,4 @@ export function ColorDimensionShelf({
       </section>
     </Collapsible>
   );
-}
-
-function resolveColorMode(args: {
-  categoricalOnly: boolean;
-  isCategorical: boolean;
-}): "continuous" | "categorical" {
-  if (args.categoricalOnly) {
-    return "categorical";
-  }
-  return args.isCategorical ? "categorical" : "continuous";
 }

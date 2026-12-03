@@ -1,10 +1,10 @@
 /** Identifiers come from server configuration; values use bound parameters. */
-export function devicePowerQuery(table: string): string {
+export function devicePowerQuery(table: string, predicate: string): string {
   // Ambyte time.observed_utc is milliseconds; envelope timestamps have whole seconds.
   return `WITH candidates AS (
     SELECT timestamp, processed_timestamp, sample
     FROM ${table}
-    WHERE client_id = :thingName AND timestamp BETWEEN :from AND :to
+    WHERE ${predicate}
       AND sample LIKE '%ambyte.telemetry/1%'
   ), telemetry AS (
     SELECT timestamp, processed_timestamp, entry
@@ -29,13 +29,17 @@ export function devicePowerQuery(table: string): string {
     last_valid.at AS last_valid_at, last_valid.entry AS last_valid_entry FROM summary`;
 }
 
-export function deviceBatteryQuery(table: string, bucket: "hour" | "day"): string {
+export function deviceBatteryQuery(
+  table: string,
+  predicate: string,
+  bucket: "hour" | "day",
+): string {
   return `WITH readings AS (
     SELECT timestamp, processed_timestamp,
       CASE WHEN device_battery BETWEEN -1.7976931348623157E308 AND 1.7976931348623157E308
         THEN device_battery END AS battery
     FROM ${table}
-    WHERE client_id = :thingName AND timestamp BETWEEN :from AND :to
+    WHERE ${predicate}
   ), buckets AS (
     SELECT date_trunc('${bucket}', timestamp) AS bucket_start,
       avg(battery) AS average_battery, count(*) AS sample_count, count(battery) AS reported_count,

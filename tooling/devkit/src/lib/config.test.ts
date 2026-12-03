@@ -9,7 +9,7 @@ import {
   requireLinearApiKey,
   resolveAuthSecret,
   resolveLinearApiKey,
-} from "./config.js";
+} from "./config.ts";
 
 async function rootWithEnvFile(content: string | null): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "devkit-config-"));

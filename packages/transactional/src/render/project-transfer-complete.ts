@@ -1,9 +1,9 @@
 import { render } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../components/email-layout";
-import { Email } from "../emails/email";
-import { ProjectTransferComplete } from "../emails/fallbacks/project-transfer-complete";
-import { getCmsEmail } from "../lib/contentful";
+import type { EmailUnsubscribe } from "../components/email-layout.tsx";
+import { Email } from "../emails/email.tsx";
+import { ProjectTransferComplete } from "../emails/fallbacks/project-transfer-complete.tsx";
+import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderProjectTransferCompleteParams {
   host: string;

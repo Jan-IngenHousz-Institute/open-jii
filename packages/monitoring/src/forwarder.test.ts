@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { batchByNamespace, parseObservations } from "./forwarder.js";
+import { batchByNamespace, parseObservations } from "./forwarder.ts";
 
 const observationLine = JSON.stringify({
   namespace: "OpenJII/Data",

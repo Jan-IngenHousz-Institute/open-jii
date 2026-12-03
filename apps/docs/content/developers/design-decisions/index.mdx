@@ -11,6 +11,7 @@ In particular, the accepted 2025 data ADRs describe per-experiment schemas and d
 
 ## Current ADRs
 
+- [First-party apps reuse the openJII session](/developers/design-decisions/first-party-session-contract-adr) records why openJII Lab signs in with the openJII session rather than an OIDC provider, and what that asks of every application under `openjii.org`.
 - [Consolidate experiment data in centrum](/developers/design-decisions/centrum-data-architecture-adr) — replaces per-experiment schemas, pipelines, and provisioning with central experiment-keyed tables and views.
 - [Replace ts-rest with oRPC](/developers/design-decisions/orpc-migration-adr) — current contract, runtime validation, client, OpenAPI, and REST-compatibility boundary.
 - [Pin experiments to workbook snapshots](/developers/design-decisions/workbook-versioning-adr) — separates mutable authoring from immutable published execution, upgrade, and rollback.
@@ -18,6 +19,7 @@ In particular, the accepted 2025 data ADRs describe per-experiment schemas and d
 - [Use an offline-first mobile outbox](/developers/design-decisions/mobile-offline-outbox-adr) — current SQLite, retry, MQTT acknowledgement, and offline recovery boundary.
 - [Replace Docusaurus with Fumadocs](/developers/design-decisions/fumadocs-migration-adr) — current decision for the documentation application, static hosting, routing, search, API generation, and cutover safety.
 - [Size pipeline compute per workload](/developers/design-decisions/pipeline-compute-adr): node types, editions, spot settings and mode for Centrum and the macro pipeline, and what each alternative lost on.
+- [What the serving store answers as Spark does](/developers/design-decisions/serving-store-parity-adr): proposed; which number differences between the serving store and the SQL warehouse are bugs and which are accepted, each with the test that pins it.
 
 ## Historical records and proposals
 

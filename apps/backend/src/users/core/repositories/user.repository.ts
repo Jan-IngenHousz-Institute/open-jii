@@ -62,6 +62,7 @@ import {
 } from "../../../sharing/core/resource-staffing";
 import type { BlockingResourceKey } from "../../../sharing/core/resource-staffing";
 import {
+  ApiKeyState,
   CreateUserDto,
   UpdateUserDto,
   UserDto,
@@ -144,6 +145,23 @@ export class UserRepository {
     });
   }
 
+  /** An API key's state, read from its row, which counts no request against the key's quota. */
+  async findApiKeyState(id: string): Promise<Result<ApiKeyState | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select({
+          referenceId: apiKeys.referenceId,
+          enabled: apiKeys.enabled,
+          expiresAt: apiKeys.expiresAt,
+        })
+        .from(apiKeys)
+        .where(eq(apiKeys.id, id))
+        .limit(1);
+
+      return rows[0] ?? null;
+    });
+  }
+
   /**
    * The person's ways to sign in, as `canRemoveSignInMethod` reads them, with the passkey
    * ids alongside so a caller can tell whether a passkey is theirs. Read from the
@@ -185,6 +203,23 @@ export class UserRepository {
       if (!row) return null;
 
       return { ...row, passkeyCount: row.passkeyIds.length };
+    });
+  }
+
+  /**
+   * The iD of the person's connected ORCID account, or null. Nothing stops a second ORCID
+   * account through a hand-made link request, so the oldest one answers.
+   */
+  async findOrcidId(userId: string): Promise<Result<string | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select({ accountId: accounts.accountId })
+        .from(accounts)
+        .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "orcid")))
+        .orderBy(asc(accounts.createdAt), asc(accounts.id))
+        .limit(1);
+
+      return rows[0]?.accountId ?? null;
     });
   }
 

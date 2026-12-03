@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ArchiveObject } from "./aws.js";
-import { bufferStartOf, dayPrefixes, windowObjects } from "./ingest-replay-archive.js";
+import type { ArchiveObject } from "./aws.ts";
+import { bufferStartOf, dayPrefixes, windowObjects } from "./ingest-replay-archive.ts";
 
 describe("dayPrefixes", () => {
   it("covers every UTC day the window touches", () => {

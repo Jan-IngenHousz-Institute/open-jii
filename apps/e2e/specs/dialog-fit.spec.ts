@@ -5,16 +5,16 @@ import {
   cleanupDataExperiment,
   mockLakehouse,
   seedDataExperiment,
-} from "../experiment-data-fixtures.js";
-import type { LakehouseData } from "../experiment-data-fixtures.js";
-import { expect, test } from "../fixtures.js";
+} from "../experiment-data-fixtures.ts";
+import type { LakehouseData } from "../experiment-data-fixtures.ts";
+import { expect, test } from "../fixtures.ts";
 import {
   assertSafeFixtureDatabase,
   databaseUrl,
   dismissCookieBanner,
   locale,
   seedEmail,
-} from "../helpers.js";
+} from "../helpers.ts";
 
 const tag = "dialog-fit";
 const questionText = "Which plot is this device stationed at?";

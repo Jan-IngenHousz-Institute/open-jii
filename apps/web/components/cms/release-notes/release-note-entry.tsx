@@ -4,7 +4,6 @@ import {
   useContentfulInspectorMode,
   useContentfulLiveUpdates,
 } from "@contentful/live-preview/react";
-import type { Document } from "@contentful/rich-text-types";
 import { ArrowRight } from "lucide-react";
 import React, { useState } from "react";
 
@@ -86,9 +85,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
 
   const category = getCategoryMeta(live.category);
   const media = live.media;
-  const relativeTime = live.publishedAt
-    ? formatRelativeTime(live.publishedAt as string, locale)
-    : null;
+  const relativeTime = live.publishedAt ? formatRelativeTime(live.publishedAt, locale) : null;
 
   const href = linkBaseHref && live.slug ? `${linkBaseHref}/${live.slug}` : undefined;
   const linkRel = linkTarget === "_blank" ? "noopener noreferrer" : undefined;
@@ -99,7 +96,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
     // note's metadata, title, summary and an optional thumbnail. The rail is what separates this
     // changelog from the blog's photo-tile grid. The optional CTA sits next to Read more as a
     // secondary outline button, mirroring the featured hero.
-    const dateLabel = live.publishedAt ? formatShortDate(live.publishedAt as string, locale) : null;
+    const dateLabel = live.publishedAt ? formatShortDate(live.publishedAt, locale) : null;
     const isImage = Boolean(media?.url) && !isVideoAsset(media?.contentType);
     const canExpand = !href && Boolean(live.body?.json);
     const hasCta = Boolean(live.cta?.url && live.cta.label);
@@ -207,9 +204,9 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
                   )}
                 </div>
 
-                {canExpand && expanded && (
+                {canExpand && expanded && live.body && (
                   <div className="text-sm [&_*]:text-sm" {...inspectorProps({ fieldId: "body" })}>
-                    <CtfRichText json={live.body?.json as Document} />
+                    <CtfRichText json={live.body.json} />
                   </div>
                 )}
               </div>
@@ -370,7 +367,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
             className="border-border border-t pt-3 text-sm [&_*]:text-sm"
             {...inspectorProps({ fieldId: "body" })}
           >
-            <CtfRichText json={live.body.json as Document} />
+            <CtfRichText json={live.body.json} />
           </div>
         )}
       </div>

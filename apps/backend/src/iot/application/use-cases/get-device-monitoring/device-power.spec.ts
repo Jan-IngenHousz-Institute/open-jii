@@ -2,16 +2,16 @@ import { fromPartial } from "@total-typescript/shoehorn";
 
 import { zDevicePower } from "@repo/api/domains/iot/device-power.schema";
 
-import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
-import type { DatabricksSqlService } from "../../../../common/modules/databricks/services/sql/sql.service";
+import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter.ts";
+import type { DatabricksSqlService } from "../../../../common/modules/databricks/services/sql/sql.service.ts";
 import {
   assertFailure,
   assertSuccess,
   success,
   failure,
   AppError,
-} from "../../../../common/utils/fp-utils";
-import { GetDeviceBatteryUseCase } from "../get-device-battery/get-device-battery";
+} from "../../../../common/utils/fp-utils.ts";
+import { GetDeviceBatteryUseCase } from "../get-device-battery/get-device-battery.ts";
 
 const at = "2026-01-01T03:00:00.000Z";
 const entry = (battery: number | null, valid = true) =>
@@ -66,7 +66,12 @@ describe("device power warehouse boundary", () => {
       ["latest_at", "latest_entry", "last_valid_at", "last_valid_entry"],
       [[at, entry(0), "2026-01-01T02:00:00.000Z", entry(3.8)]],
     );
-    const result = await adapter.getDevicePower("synthetic'unit", "2026-01-01T00:00:00Z", at);
+    const result = await adapter.getDevicePower(
+      "synthetic'unit",
+      ["readable'experiment"],
+      "2026-01-01T00:00:00Z",
+      at,
+    );
     assertSuccess(result);
     expect(zDevicePower.parse(JSON.parse(JSON.stringify(result.value)))).toMatchObject({
       latest: {
@@ -79,6 +84,13 @@ describe("device power warehouse boundary", () => {
     const [, sql, parameters] = executeSqlQuery.mock.calls[0];
     expect(sql).not.toContain("synthetic'unit");
     expect(sql).toContain("timestamp BETWEEN :from AND :to");
+    expect(sql).toContain("(experiment_id IS NULL OR experiment_id IN (:experiment0))");
+    expect(sql).not.toContain("readable'experiment");
+    expect(parameters).toContainEqual({
+      name: "experiment0",
+      value: "readable'experiment",
+      type: "STRING",
+    });
     expect(sql).toContain("sample LIKE '%ambyte.telemetry/1%'");
     expect(sql.indexOf("sample LIKE '%ambyte.telemetry/1%'")).toBeLessThan(
       sql.indexOf("explode(from_json(sample"),
@@ -99,7 +111,7 @@ describe("device power warehouse boundary", () => {
       ["latest_at", "latest_entry", "last_valid_at", "last_valid_entry"],
       rows,
     );
-    const result = await adapter.getDevicePower("synthetic", at, at);
+    const result = await adapter.getDevicePower("synthetic", [], at, at);
     assertSuccess(result);
     expect(result.value).toEqual({ latest: null, lastValidBattery: null });
   });
@@ -128,12 +140,14 @@ describe("device power warehouse boundary", () => {
         ["2026-01-01 04:00:00", null, "1", "0", "2026-01-01 04:30:00", null, null],
       ],
     );
-    const useCase = new GetDeviceBatteryUseCase(adapter);
+    const useCase = new GetDeviceBatteryUseCase(fromPartial({ readsFor: () => adapter }));
     const result = await useCase.execute(
       "synthetic",
+      [],
       "2026-01-01T00:00:00Z",
       "2026-01-01T05:00:00Z",
       "hour",
+      "warehouse",
     );
     assertSuccess(result);
     expect(result.value).toEqual([
@@ -161,6 +175,6 @@ describe("device power warehouse boundary", () => {
   it("propagates a warehouse failure", async () => {
     const { adapter, executeSqlQuery } = setup([], []);
     executeSqlQuery.mockResolvedValue(failure(AppError.internal("unavailable")));
-    assertFailure(await adapter.getDevicePower("synthetic", at, at));
+    assertFailure(await adapter.getDevicePower("synthetic", [], at, at));
   });
 });

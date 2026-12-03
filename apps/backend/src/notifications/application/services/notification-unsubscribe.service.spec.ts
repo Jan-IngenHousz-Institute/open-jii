@@ -14,7 +14,7 @@ import {
 } from "./notification-unsubscribe.service";
 
 const EN_US_NOTIFICATIONS = resolve(
-  __dirname,
+  import.meta.dirname,
   "../../../../../../packages/i18n/locales/en-US/notifications.json",
 );
 
