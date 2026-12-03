@@ -8,6 +8,7 @@ import type {
 
 import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import type { DeviceDataSource } from "../../../core/models/device-data.model";
+import { FirmwareVersion } from "../../../core/models/firmware-version.model";
 import type { IotDeviceGroupMemberThingDto } from "../../../core/models/iot-device-group.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort, ThingConnectivity } from "../../../core/ports/aws.port";
@@ -359,8 +360,7 @@ export class GetIotDeviceGroupMonitoringUseCase {
       if (row.clientId === null || row.lastSeen === null) continue;
       const current = latest.get(row.clientId);
       const isTie = current?.lastSeen === row.lastSeen;
-      const isHigherVersion =
-        (row.version ?? "").localeCompare(current?.version ?? "", "en", { numeric: true }) > 0;
+      const isHigherVersion = FirmwareVersion.compare(row.version, current?.version ?? null) > 0;
       if (
         current?.lastSeen == null ||
         row.lastSeen > current.lastSeen ||
