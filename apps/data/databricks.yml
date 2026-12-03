@@ -83,8 +83,8 @@ artifacts:
     build: &stamped_build >-
       cp pyproject.toml pyproject.toml.orig &&
       sed -i.bak -E "s/^version = \"([0-9.]+)\"/version = \"\1+$(git rev-parse --short=12 HEAD:./)\"/" pyproject.toml &&
-      python3 -m build --wheel;
-      status=$?; mv pyproject.toml.orig pyproject.toml; rm -f pyproject.toml.bak; exit $status
+      python3 -m build --wheel && status=0 || status=$?;
+      mv pyproject.toml.orig pyproject.toml; rm -f pyproject.toml.bak; exit $status
 
   enrich_wheel:
     type: whl
