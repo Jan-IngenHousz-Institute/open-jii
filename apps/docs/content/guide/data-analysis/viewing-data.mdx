@@ -282,7 +282,8 @@ the 100,000-row limit below, and _Draw at screen resolution_ switches back. The
 choice is not saved with the chart. A line styled with markers draws them only
 while the chart's lines hold at most 2,000 points in view between them, so a long
 series shows as a clean line. The markers return as you zoom in, or everywhere
-with _Show every point_.
+with _Show every point_. A line or area series with a single point always shows
+that point as a marker, since a line needs two.
 
 Any other chart reads at most 100,000 rows, and tables with very wide rows can
 stop it sooner. When the data holds more, a line under the chart says how much it

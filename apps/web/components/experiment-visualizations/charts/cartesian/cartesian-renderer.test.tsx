@@ -546,6 +546,37 @@ describe("CartesianRenderer", () => {
       expect(reads.calls.every((call) => readOf(call).aggregation !== undefined)).toBe(true);
     });
 
+    it("marks the one row of a large table a line chart's filters match", async () => {
+      mountTable(80_000);
+      const at = "2026-09-25T00:00:00.000Z";
+      server.mount(contract.experiments.queryExperimentData, {
+        body: (call: SpyCall) => {
+          const aggregation = JSON.stringify(readOf(call).aggregation ?? "");
+          const rows = aggregation.includes("widthBucket")
+            ? [{ x_from: at, x_to: at, y0_low: "5", y0_high: "5", rows: "1" }]
+            : aggregation.includes("x_from")
+              ? [{ x_from: at, x_to: at }]
+              : [{ time: at, load: "5" }];
+          return [
+            createExperimentDataTable({
+              data: { columns: [], rows, totalRows: rows.length, truncated: false },
+            }),
+          ];
+        },
+      });
+
+      render(
+        <CartesianRenderer
+          visualization={buildViz()}
+          experimentId="exp-1"
+          defaultTraceType="line"
+        />,
+      );
+
+      await waitFor(() => expect(renderedProps().data[0]?.y).toEqual([5]));
+      expect(renderedProps().data[0]?.mode).toContain("markers");
+    });
+
     it("shows the empty state when no row of a large table matches", async () => {
       mountTable(80_000);
       server.mount(contract.experiments.queryExperimentData, {
