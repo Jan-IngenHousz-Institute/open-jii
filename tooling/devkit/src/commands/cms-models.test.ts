@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { repositoryRoot } from "../lib/config.js";
-import { ContentfulManagement } from "../lib/contentful-management.js";
-import type { ContentfulConfig } from "../lib/contentful-management.js";
-import { dateControl as timeZoneControl } from "../lib/editor-interface.js";
-import { CmsModels, ModelFiles, execute, formatApply, formatDiff } from "./cms-models.js";
+import { repositoryRoot } from "../lib/config.ts";
+import { ContentfulManagement } from "../lib/contentful-management.ts";
+import type { ContentfulConfig } from "../lib/contentful-management.ts";
+import { dateControl as timeZoneControl } from "../lib/editor-interface.ts";
+import { CmsModels, ModelFiles, execute, formatApply, formatDiff } from "./cms-models.ts";
 
 const config: ContentfulConfig = {
   space: "space1",

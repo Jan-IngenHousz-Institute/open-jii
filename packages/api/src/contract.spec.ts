@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
-import { contract } from "./contract";
+import { contract } from "./contract.ts";
 
 // Walk every procedure in the aggregate oRPC contract and assert the HTTP
 // surface is well-formed: no missing routes, bad method/status, or (method, path)
@@ -118,5 +121,42 @@ describe("orpc contract surface", () => {
       })
       .map(({ key }) => key);
     expect(offenders).toEqual([]);
+  });
+});
+
+// The backend WAF counts GET and POST on these paths under its read limit, so a write must never
+// share one; the environments define the pattern in Terraform.
+describe("backend WAF read paths", () => {
+  const UUID = "00000000-0000-0000-0000-000000000000";
+  const READS = [
+    "GET /api/v1/experiments/{id}/tables",
+    "GET /api/v1/experiments/{id}/tables/changes",
+    "GET /api/v1/experiments/{id}/data",
+    "POST /api/v1/experiments/{id}/data/query",
+    "GET /api/v1/experiments/{id}/data/distinct",
+    "GET /api/v1/experiments/{id}/data/columns",
+  ];
+
+  /** The read pattern an environment's backend WAF names, as its HCL string holds it. */
+  function readPathRegex(environment: string): RegExp {
+    const terraform = readFileSync(
+      resolve(__dirname, `../../../infrastructure/env/${environment}/main.tf`),
+      "utf8",
+    );
+    const patterns = [
+      ...terraform.matchAll(/read_rate_limit\s*=\s*\{[^}]*?path_regex\s*=\s*("(?:[^"\\]|\\.)*")/g),
+    ].map(([, quoted]) => z.string().parse(JSON.parse(quoted)));
+    expect(patterns).toHaveLength(1);
+    return new RegExp(patterns[0] ?? "");
+  }
+
+  it.each(["dev", "prod", "dr"])("in %s, match the reads and no other route", (environment) => {
+    const pattern = readPathRegex(environment);
+    const matched = procedures
+      .map(({ procedure }) => procedure["~orpc"].route ?? {})
+      .filter(({ path }) => pattern.test((path ?? "").replace(/\{\w+\}/g, UUID)))
+      .map(({ method, path }) => `${method} ${path}`);
+
+    expect(matched.sort()).toEqual([...READS].sort());
   });
 });

@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExperimentDataColumn } from "../data/experiment-data.schema";
-import { WellKnownColumnTypes } from "../data/experiment-data.schema";
+import type { ExperimentDataColumn } from "../data/experiment-data.schema.ts";
+import { WellKnownColumnTypes } from "../data/experiment-data.schema.ts";
 import {
   CHART_TYPE_ROLE_CONTRACTS,
   filterColumnsForRole,
   getRoleContract,
+  isChartColumnCandidate,
   isDataConfigRenderable,
   listRequiredRoles,
   validateDataConfig,
-} from "./experiment-visualization-role-rules";
+} from "./experiment-visualization-role-rules.ts";
 import type {
   ExperimentChartDataConfig,
   ExperimentChartType,
-} from "./experiment-visualizations.schema";
+} from "./experiment-visualizations.schema.ts";
 
 // Synthetic chart-type label that the registry doesn't know about. Used
 // to exercise the "unregistered" fallbacks (`getRoleContract` undefined,
@@ -51,6 +52,10 @@ describe("listRequiredRoles", () => {
 
   it("returns multiple required roles when the chart has them", () => {
     expect(listRequiredRoles("heatmap")).toEqual(["x", "y", "z"]);
+  });
+
+  it("requires only values for a trace", () => {
+    expect(listRequiredRoles("trace")).toEqual(["values"]);
   });
 
   it("returns an empty list for unregistered chart types", () => {
@@ -297,6 +302,43 @@ describe("filterColumnsForRole", () => {
     { name: "creator", type_name: "struct", type_text: WellKnownColumnTypes.CONTRIBUTOR },
     { name: "raw", type_name: "array", type_text: "ARRAY<INT>" },
   ];
+
+  it("offers only supported arrays to trace roles and leaves existing chart pickers unchanged", () => {
+    const traceColumns = [
+      ...cols,
+      { name: "timestamps", type_name: "array", type_text: "ARRAY<TIMESTAMP_NTZ>" },
+      {
+        name: "signal",
+        type_name: "array",
+        type_text: "ARRAY<OBJECT<t: BIGINT, v: DECIMAL(22,2)>>",
+      },
+      { name: "pairs", type_name: "array", type_text: "array<struct<`v`: double, `t`: bigint>>" },
+      { name: "mixed", type_name: "array", type_text: "ARRAY<VARIANT>" },
+      { name: "nested", type_name: "array", type_text: "ARRAY<ARRAY<DOUBLE>>" },
+      { name: "words", type_name: "array", type_text: "ARRAY<STRING>" },
+      { name: "untyped", type_name: "array", type_text: "ARRAY" },
+    ];
+    expect(filterColumnsForRole(traceColumns, "trace", "values").map((col) => col.name)).toEqual([
+      "raw",
+      "signal",
+      "pairs",
+      "mixed",
+      "untyped",
+    ]);
+    expect(filterColumnsForRole(traceColumns, "trace", "times").map((col) => col.name)).toEqual([
+      "raw",
+      "timestamps",
+      "untyped",
+    ]);
+    expect(isChartColumnCandidate("ARRAY<VARIANT>", "trace")).toBe(true);
+    for (const chartType of Object.keys(CHART_TYPE_ROLE_CONTRACTS) as ExperimentChartType[]) {
+      if (chartType !== "trace")
+        expect(isChartColumnCandidate("ARRAY<INT>", chartType)).toBe(false);
+    }
+    expect(filterColumnsForRole(traceColumns, "pie", "values")).toEqual([
+      { name: "ch1", type_name: "double", type_text: "DOUBLE" },
+    ]);
+  });
 
   it("drops complex columns globally even when the role would accept them", () => {
     const result = filterColumnsForRole(cols, "line", "x");

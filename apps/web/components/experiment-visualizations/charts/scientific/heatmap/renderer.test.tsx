@@ -93,6 +93,22 @@ describe("HeatmapRenderer", () => {
     expect(screen.queryByText("errors.noData")).not.toBeInTheDocument();
   });
 
+  it.each(["presence", "threshold"])(
+    "shows a specific message when a %s axis is too long",
+    (mode) => {
+      const viz = buildViz({ config: { heatmapColorMode: mode } });
+      const rows = Array.from({ length: 8_193 }, (_, i) => ({
+        hour_of_day: i,
+        device_id: "A",
+        temperature: 20,
+      }));
+
+      render(<HeatmapRenderer visualization={viz} experimentId="exp-1" data={rows} />);
+
+      expect(screen.getByText("errors.heatmapDiscreteAxisLimit")).toBeInTheDocument();
+    },
+  );
+
   it("drops rows with non-numeric Z values without dropping the chart", () => {
     const viz = buildViz();
     const rows = [

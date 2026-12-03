@@ -107,6 +107,13 @@ The **Device** filter uses these same labels. Its options load in name order
 without case sensitivity, including devices beyond the first page. The picker
 shows a loading hint while more options arrive.
 
+One filter takes at most 1,000 values. A chart or table takes at most 50
+filters of its own, and a dashboard at most 49 filter widgets, so a chart read
+together with its dashboard's filters and a zoomed range always fits in one
+read. The editors say so when you reach a limit and do not save past it. A
+chart, table, dashboard or Data page link saved with more reads without the
+filters past the limit and names them under the chart, table or filter bar.
+
 Exports and Python table loads keep the registry `device` struct unchanged.
 There, `device IS NULL` still finds unregistered sensors and `serial_number`
 contains only the registry serial. The platform computes display labels when
@@ -124,6 +131,57 @@ placed on experiment dashboards.
 If a saved chart can no longer be read, it is left out of the visualization
 list, and any dashboard widget using it shows that the chart is missing.
 
+### Choose how a heatmap uses color
+
+Open the heatmap's **Style** tab, expand **Heatmap options**, and select a
+**Color mode**.
+
+- **Continuous** uses a gradient to show the size of each value. Existing
+  heatmaps use this mode by default.
+- **Threshold bands** groups values into ranges. Enter one or more cut points.
+  Press Enter or leave the cut-point row to apply each one. With a cut point of 5,
+  values below 5 use the first color and values of 5 or more use the second.
+  The selected color scale supplies the colors, and the color bar labels
+  each range. At least 10% of grid cells must have a numeric value.
+- **Presence** fills every cell that has a value, including zero, with the
+  same color and leaves empty cells blank. Use it to see which sensors
+  reported in each time bucket, even if only a few cells are filled.
+  Presence supports up to 1 million cells, including empty cells.
+
+Threshold bands and Presence both draw grids with one row, one column, or
+one repeated value. Both support up to 8,192 distinct values per axis. If
+the grid is too large, filter the data or group axis values into larger
+buckets.
+
+Hover over a filled cell to see its original value in any mode.
+
+### Plot the curve for each measurement
+
+Choose **Trace** under **Scientific**, then select a dataset and an array
+column under **Values**. Each row draws one faint curve. To use the order of the
+values as the horizontal axis, leave **Times** set to **Sample**. Sample
+positions start at zero.
+
+To plot against a separate array of times, select it under **Times**. The chart
+pairs values and times by position up to the end of the shorter array. When
+**Values** contains objects with numeric `t` and `v` fields, the chart uses
+those embedded times. Timestamp arrays and epoch milliseconds show as dates.
+Elapsed times stay numeric, with the axis labeled **t** for embedded times.
+If the plotted samples mix elapsed times with timestamps, Trace uses a numeric
+axis and converts the timestamps to milliseconds since the Unix epoch. These
+values can sit far apart on the axis. Hover over a timestamp point to see its
+exact UTC time.
+
+Missing or invalid samples leave gaps. An isolated sample shows as a point.
+If the column mixes numeric arrays with time and value pairs, Trace uses the
+shape with more plottable rows. A tie uses the time and value pairs. The chart
+reports rows it skips because they use the other shape or have no usable samples.
+
+Each Trace chart draws up to 4,000 curves and 100,000 samples in total. It
+keeps whole curves that fit as it reads them and reports how many it leaves
+out. Use filters to narrow the selection. If more rows match than the chart
+can read, a separate notice shows how many rows it received.
+
 ### Duplicate a visualization
 
 If you're an experiment admin, open a chart row's **More actions** menu in the
@@ -134,11 +192,27 @@ In the dashboard editor, select a chart widget, open **More**, and choose
 **Duplicate**. A widget of the same size appears below the original and becomes
 selected. The widget is still added and saved if you clear the selection while
 the copy is being created. Its chart is a separate copy, so editing it leaves
-the original alone. Dashboards in archived experiments are read-only.
+the original alone.
+
+If the dashboard cannot save the new widget, choose **Retry saving copy** in the
+toast or in **More** to save the widget with the chart you already copied. If you
+have read access, both places also offer **Open copy** so you can open the saved
+chart. If you sign out or switch sessions, these recovery actions disappear and the
+editor discards dashboard edits still waiting to be sent.
+If you lose edit access or leave the dashboard and the widget cannot be saved,
+a message confirms the chart was copied and offers **Open copy** if you still
+have read access. In an archived experiment, charts and dashboards open in
+read-only view.
 
 The copy keeps the chart's settings, data sources and chart filters. Its name
 ends in **(copy)**, with a number added if that name is already taken. Duplicate
-is unavailable while edits are waiting to save or a save is running.
+is unavailable while edits are waiting to save or a save is running. If you
+return to a dashboard before its last save finishes, editing is unavailable
+until the dashboard reloads. If the save takes more than a few seconds, the
+dashboard shows a status message. If your read access is confirmed, use **Open
+copy** to open a chart you already copied while the save is still in progress. If a
+later dashboard read fails, the editor shows an error. Reload the page to try
+opening the dashboard again.
 
 In the dashboard editor, **Duplicate** also stays disabled while a copy is
 being created.
@@ -322,6 +396,30 @@ categories. When a series has multiple bars at the same X value, those bars
 stack in its slot. A panel with stacked bars can still set the spacing for
 other panels that share its X scale.
 
+### Draw a reference line
+
+Open **Style**, expand **Reference lines**, and select **Add reference line**.
+Choose **X** for a vertical line or **Y** for a horizontal line, then enter its
+value. You can set the colour, dash pattern, and an optional label.
+
+Scatter, line, bubble, and area charts also offer **Sloped**. Enter a slope and
+intercept in the chart's units. The line follows `y = slope × x + intercept`.
+If either field is empty or invalid, chart changes wait to save until both
+fields contain a finite number.
+Use slope **1** and intercept **0** for a 1:1 line when comparing two sensors.
+The line appears in every panel it crosses, and its label appears in the first
+of those panels. The axes keep their data ranges. The line and label are hidden
+while you pan or zoom.
+
+On a logarithmic axis the line may curve, and positions at or below zero on that
+axis are omitted. Sloped lines need numeric X and Y axes. If your chart has a
+sloped line and you switch an axis to dates or categories, the line disappears
+and **Reference lines** shows a note. The line reappears when both axes are
+numeric again.
+
+When you switch chart types, horizontal and vertical lines stay in the chart
+settings. Switching to a chart type without **Sloped** removes sloped lines.
+
 ### Colour a scatter chart by a column
 
 On a scatter chart, the **Group by** shelf colours the points by a column. When
@@ -329,7 +427,8 @@ you pick the **Column**, **Mode** is set from its type: a text or yes/no column,
 or one naming a contributor or device, becomes **Categorical (per value)**, and a
 numeric or date column **Continuous (gradient)**. You can change the mode
 afterwards, except that a categorical column cannot use a gradient; the option
-says _Continuous gradient needs a numeric or temporal column._
+says _Continuous gradient needs a numeric or temporal column._ Charts without a
+recognised saved mode also use the column type.
 
 - **Categorical (per value)** gives every value its own colour and its own
   legend entry, with an empty value listed as "(none)". **Category colors** sets
@@ -338,6 +437,13 @@ says _Continuous gradient needs a numeric or temporal column._
 - **Continuous (gradient)** colours each point along a gradient, with a colour
   bar you can hide with **Show colorbar**. Scatter and bubble charts use one
   gradient across their series and panels.
+
+For a scatter chart that needs to read in black and white, choose a **Group by**
+column in **Categorical (per value)** mode. Under **Style** → **Scatter options**,
+turn on **Marker shape per group**. The chart and legend use the same shape for
+each group, including line and area series that show markers. Shapes repeat
+after nine groups. Turn the switch off to use the shape selected under
+**Marker shape** for every group.
 
 ### Read legends and circular charts
 

@@ -33,6 +33,7 @@ describe("GetIotDeviceFirmwareHistoryUseCase", () => {
     inner = testApp.module.get(GetDeviceFirmwareHistoryUseCase);
     databricksAdapter = testApp.module.get(DatabricksAdapter);
     servingStore = testApp.module.get(IOT_SERVING_STORE_PORT);
+    vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
     vi.spyOn(databricksAdapter, "getDeviceExperimentIds").mockResolvedValue(success([]));
     vi.spyOn(servingStore, "getDeviceExperimentIds").mockResolvedValue(success([]));
   });

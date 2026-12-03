@@ -6,6 +6,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
 
 import { experimentDataContract } from "@repo/api/domains/experiment/data/experiment-data.contract";
+import type { ExperimentDataQuery } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
@@ -81,20 +82,18 @@ export class ExperimentDataController {
   @CanAccess({ resource: "experiment", action: "read" })
   @Implement(experimentDataContract.getExperimentData)
   getExperimentData(@Session() session: UserSession) {
-    return implement(experimentDataContract.getExperimentData).handler(async ({ input }) => {
+    return implement(experimentDataContract.getExperimentData).handler(({ input }) => {
       const { id, ...query } = input;
-      const source = await this.dataSource.sourceFor(session.user);
-      const result = await this.getExperimentDataUseCase.execute(
-        id,
-        session.user.id,
-        query,
-        source,
-      );
-      if (result.isSuccess()) {
-        return result.value;
-      }
-      return throwOrpcFailure(result, this.logger);
+      return this.readExperimentData(session, id, query);
     });
+  }
+
+  @CanAccess({ resource: "experiment", action: "read" })
+  @Implement(experimentDataContract.queryExperimentData)
+  queryExperimentData(@Session() session: UserSession) {
+    return implement(experimentDataContract.queryExperimentData).handler(({ input }) =>
+      this.readExperimentData(session, input.params.id, input.body),
+    );
   }
 
   @CanAccess({ resource: "experiment", action: "read" })
@@ -135,6 +134,24 @@ export class ExperimentDataController {
         return throwOrpcFailure(result, this.logger);
       },
     );
+  }
+
+  private async readExperimentData(
+    session: UserSession,
+    experimentId: string,
+    query: ExperimentDataQuery,
+  ) {
+    const source = await this.dataSource.sourceFor(session.user);
+    const result = await this.getExperimentDataUseCase.execute(
+      experimentId,
+      session.user.id,
+      query,
+      source,
+    );
+    if (result.isSuccess()) {
+      return result.value;
+    }
+    return throwOrpcFailure(result, this.logger);
   }
 
   /** Better Auth gives a request it signed in by its API key a session whose token is the key. */

@@ -6,12 +6,19 @@ import { describe, expect, it } from "vitest";
 
 import type { ExperimentDashboardWidget } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
 import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  MAX_CHART_FILTERS,
+  MAX_DASHBOARD_FILTERS,
+  MAX_READ_FILTERS,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import {
   DashboardFiltersProvider,
   useDashboardFilterWidget,
   useDashboardFiltersForTable,
   useDashboardSkippedFiltersForTable,
+  useReadFilters,
 } from "./dashboard-filters-context";
 
 function wrapWithWidgets(widgets: ExperimentDashboardWidget[]) {
@@ -377,5 +384,106 @@ describe("skipped filters", () => {
   it("returns an empty list without a provider", () => {
     const { result } = renderHook(() => useDashboardSkippedFiltersForTable("raw_data"));
     expect(result.current).toEqual([]);
+  });
+});
+
+describe("read limits", () => {
+  const serials = (count: number) => Array.from({ length: count }, (_, index) => `SN-${index}`);
+
+  function deviceWidget(defaultValue: string[], title = "Device") {
+    return createFilterWidget({
+      config: { tableName: "raw_data", column: "device_id", operator: "in", title, defaultValue },
+    });
+  }
+
+  it("names a filter widget whose list is longer than a read takes", () => {
+    const widget = deviceWidget(serials(DISTINCT_VALUES_MAX_LIMIT + 1));
+    const { result } = renderHook(
+      () => ({
+        widget: useDashboardFilterWidget(widget.id),
+        filters: useDashboardFiltersForTable("raw_data"),
+        skipped: useDashboardSkippedFiltersForTable("raw_data"),
+      }),
+      { wrapper: wrapWithWidgets([widget]) },
+    );
+
+    expect(result.current.filters).toEqual([]);
+    expect(result.current.skipped).toEqual([
+      { widgetId: widget.id, label: "Device", reason: "tooManyValues" },
+    ]);
+    expect(result.current.widget.issue).toBe("tooManyValues");
+  });
+
+  it("applies a dashboard's share of filter widgets on a table and names the rest", () => {
+    const widgets = Array.from({ length: MAX_DASHBOARD_FILTERS + 1 }, (_, index) =>
+      deviceWidget([`SN-${index}`], `Device ${index}`),
+    );
+    const { result } = renderHook(
+      () => ({
+        filters: useDashboardFiltersForTable("raw_data"),
+        skipped: useDashboardSkippedFiltersForTable("raw_data"),
+      }),
+      { wrapper: wrapWithWidgets(widgets) },
+    );
+
+    expect(result.current.filters).toHaveLength(MAX_DASHBOARD_FILTERS);
+    expect(result.current.skipped).toEqual([
+      {
+        widgetId: widgets[MAX_DASHBOARD_FILTERS]?.id,
+        label: `Device ${MAX_DASHBOARD_FILTERS}`,
+        reason: "tooManyFilters",
+      },
+    ]);
+  });
+
+  it("leaves out and names a chart's own filter whose list is longer than a read takes", () => {
+    const own: ExperimentDataFilter[] = [
+      { column: "device_id", operator: "in", value: serials(DISTINCT_VALUES_MAX_LIMIT + 1) },
+      { column: "signal", operator: "greater_than", value: 1 },
+    ];
+    const { result } = renderHook(() => useReadFilters("raw_data", own), {
+      wrapper: wrapWithWidgets([deviceWidget(["SN-1"])]),
+    });
+
+    expect(result.current.filters).toEqual([
+      { column: "signal", operator: "greater_than", value: 1 },
+      { column: "device_id", operator: "in", value: ["SN-1"] },
+    ]);
+    expect(result.current.skipped).toEqual([{ label: "device_id", reason: "tooManyValues" }]);
+  });
+
+  it("keeps a chart's own filters to their share, so every dashboard filter and a zoom fit", () => {
+    const own = Array.from(
+      { length: MAX_READ_FILTERS },
+      (_, index): ExperimentDataFilter => ({
+        column: `column_${index}`,
+        operator: "equals",
+        value: index,
+      }),
+    );
+    const widgets = Array.from({ length: MAX_DASHBOARD_FILTERS }, (_, index) =>
+      deviceWidget([`SN-${index}`], `Device ${index}`),
+    );
+    const { result } = renderHook(() => useReadFilters("raw_data", own), {
+      wrapper: wrapWithWidgets(widgets),
+    });
+
+    expect(result.current.filters).toHaveLength(MAX_READ_FILTERS - 1);
+    expect(result.current.filters?.slice(0, MAX_CHART_FILTERS)).toEqual(
+      own.slice(0, MAX_CHART_FILTERS),
+    );
+    expect(result.current.skipped).toHaveLength(MAX_READ_FILTERS - MAX_CHART_FILTERS);
+    expect(result.current.skipped[0]).toEqual({
+      label: `column_${MAX_CHART_FILTERS}`,
+      reason: "tooManyFilters",
+    });
+  });
+
+  it("passes a chart's own filters through as saved when nothing is left out", () => {
+    const own: ExperimentDataFilter[] = [{ column: "signal", operator: "greater_than", value: 1 }];
+    const { result } = renderHook(() => useReadFilters("raw_data", own));
+
+    expect(result.current.filters).toBe(own);
+    expect(result.current.skipped).toEqual([]);
   });
 });

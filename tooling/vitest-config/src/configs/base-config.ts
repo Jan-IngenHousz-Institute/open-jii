@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-import { coverageEnabled } from "../coverage.js";
+import { coverageEnabled } from "../coverage.ts";
 
 export const baseConfig = defineConfig({
   test: {

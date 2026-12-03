@@ -1,9 +1,9 @@
 import { render } from "@react-email/components";
 
-import type { EmailUnsubscribe } from "../components/email-layout";
-import { Email } from "../emails/email";
-import { CalibrationRunAwaitingApprovalNotification } from "../emails/fallbacks/calibration-run-awaiting-approval-notification";
-import { getCmsEmail } from "../lib/contentful";
+import type { EmailUnsubscribe } from "../components/email-layout.tsx";
+import { Email } from "../emails/email.tsx";
+import { CalibrationRunAwaitingApprovalNotification } from "../emails/fallbacks/calibration-run-awaiting-approval-notification.tsx";
+import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderCalibrationRunAwaitingApprovalNotificationParams {
   host: string;

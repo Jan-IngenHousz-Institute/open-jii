@@ -18,6 +18,7 @@
       "deleteSuccess": "Dashboard verwijderd",
       "deleteConfirm": "\"{{name}}\" definitief verwijderen? Visualisaties waarnaar dit dashboard verwijst, worden niet beïnvloed.",
       "loading": "Dashboard wordt geladen…",
+      "saveStillInProgress": "Je dashboard wordt nog opgeslagen. Je kunt het weer bewerken zodra het opnieuw is geladen.",
       "loadFailed": "Dashboard kon niet worden geladen",
       "emptyDashboard": "Nog niets hier"
     },
@@ -48,7 +49,8 @@
     "addWidget": "Widget toevoegen",
     "modebar": {
       "cursor": "Selecteren",
-      "dropHint": "Klik om te plaatsen"
+      "dropHint": "Klik om te plaatsen",
+      "filterLimit": "Een dashboard neemt hoogstens {{max}} filters"
     },
     "widgetTypes": {
       "visualization": "Visualisatie",
@@ -62,6 +64,11 @@
     },
     "inspector": {
       "duplicate": "Dupliceren",
+      "copySaveFailed": "De grafiek is gekopieerd, maar het dashboard kon de kopie niet opslaan.",
+      "retryCopySave": "Kopie opnieuw opslaan",
+      "copyNotAttached": "De grafiek is gekopieerd, maar kon niet aan het dashboard worden toegevoegd.",
+      "openChartCopyNamed": "Kopie van {{name}} openen",
+      "openChartCopy": "Kopie openen",
       "title": "Widget-instellingen",
       "noSelection": "Selecteer een widget om de instellingen te bewerken.",
       "layout": "Lay-out",
@@ -157,7 +164,11 @@
     "expandedPreviewDescription": "Full-size preview of the widget content.",
     "tableLoadFailed": "Tabel kon niet worden geladen",
     "tableLoadFailedDescription": "De tabel waarnaar dit widget verwijst, is mogelijk verwijderd of niet beschikbaar.",
-    "tablePageOf": "Pagina {{page}} van {{totalPages}}"
+    "tablePageOf": "Pagina {{page}} van {{totalPages}}",
+    "filterTooManyValues": "Kies hoogstens {{maxValues}} waarden. Een langere lijst wordt niet toegepast.",
+    "filterTooManyFilters": "Dit dashboard heeft meer dan {{maxFilters}} filters op deze tabel, dus dit filter wordt niet toegepast.",
+    "filterSkippedTooManyValues": "{{name}} (meer dan {{max}} waarden)",
+    "filterSkippedTooManyFilters": "{{name}} (meer filters dan één leesactie neemt)"
   },
   "overview": {
     "title": "Dashboards",

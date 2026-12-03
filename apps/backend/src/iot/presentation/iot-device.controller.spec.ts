@@ -887,6 +887,29 @@ describe("IotDeviceController", () => {
     );
 
     it.each(devicePageReads)(
+      "answers a device's $name from the warehouse when the store's read times out",
+      async ({ route, query }) => {
+        const device = await testApp.createIotDevice({ createdBy: userId });
+        readFromStore();
+        storeQuery.mockResolvedValue(
+          failure(
+            AppError.timeout("The store did not finish the read within 30 s", "STORE_TIMEOUT"),
+          ),
+        );
+
+        const response: SuperTestResponse<{ pipelineUnavailable?: boolean }> = await testApp
+          .get(testApp.resolveOrpcPath(route, { deviceId: device.id }))
+          .withAuth(userId)
+          .query(query)
+          .expect(StatusCodes.OK);
+
+        expect(storeQuery).toHaveBeenCalled();
+        expect(warehouseQuery).toHaveBeenCalled();
+        expect(response.body.pipelineUnavailable).not.toBe(true);
+      },
+    );
+
+    it.each(devicePageReads)(
       "refuses a device's $name to a viewer without access before reading the store",
       async ({ route, query, read }) => {
         const owner = await testApp.createTestUser({ name: "Other" });

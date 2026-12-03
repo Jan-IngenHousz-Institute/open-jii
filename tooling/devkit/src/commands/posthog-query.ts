@@ -1,8 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 
-import { pathFromRoot, posthogKey, repositoryRoot, requireDevkitKey } from "../lib/config.js";
-import { createPostHogClient } from "../lib/posthog.js";
-import type { PostHogClient } from "../lib/posthog.js";
+import { pathFromRoot, posthogKey, repositoryRoot, requireDevkitKey } from "../lib/config.ts";
+import { createPostHogClient } from "../lib/posthog.ts";
+import type { PostHogClient } from "../lib/posthog.ts";
 
 export interface QueryArgs {
   query: string | null;

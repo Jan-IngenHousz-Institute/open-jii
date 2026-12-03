@@ -5,7 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 import { contract } from "@repo/api/contract";
 import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import { WellKnownColumnTypes } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  DISTINCT_VALUES_MAX_LIMIT,
+  WellKnownColumnTypes,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { FilterRow } from "./filter-row";
 
@@ -173,5 +176,22 @@ describe("FilterRow", () => {
         expect.objectContaining({ column: "value", operator: "equals" }),
       ),
     );
+  });
+
+  it("says an in list is longer than a read takes", () => {
+    mountDistinct();
+    const values = Array.from({ length: DISTINCT_VALUES_MAX_LIMIT + 1 }, (_, index) => index);
+    render(
+      <FilterRow
+        filter={{ column: "value", operator: "in", value: values }}
+        columns={columns}
+        experimentId="exp-1"
+        tableName="raw_data"
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("dataFilters.tooManyValues");
   });
 });

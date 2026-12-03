@@ -3,7 +3,6 @@ import type {
   ExperimentSeriesAxis,
   ExperimentSeriesTraceType,
 } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
-import { isCategoricalColumnType } from "@repo/api/transforms/column-type-utils";
 import type {
   CartesianColorAxis,
   CartesianSeries,
@@ -13,11 +12,13 @@ import type { MarkerConfig } from "@repo/ui/components/charts/types";
 import { defaultFacetColumns } from "@repo/ui/components/charts/utils";
 
 import type { ChartFormConfig } from "../chart-config";
+import { resolveColorMode } from "../colors/color-mode";
 import { getCategoryColor, withAlpha } from "../colors/palettes";
 import { aggregateAliasForSource } from "../data/aggregation";
 import { coerceCell, toBucketKey } from "../data/cell-coercion";
 import type { IndexedDataSource } from "../data/data-sources";
 import { dataSourcesByRole } from "../data/data-sources";
+import { GROUP_MARKER_SYMBOLS } from "./marker-symbols";
 import { canUseHorizontalBars, effectiveSeriesAxis, effectiveSeriesTraceType } from "./series-axis";
 
 export interface CartesianTransformOptions {
@@ -26,8 +27,9 @@ export interface CartesianTransformOptions {
   supportsContinuousColor: boolean;
   /** Allow a `role: "size"` data source to drive bubble sizes. */
   supportsSize: boolean;
-  /** The colour column's type, which decides a missing `colorMode`. */
+  /** The colour column's type, used to infer `colorMode`. */
   colorColumnType?: string;
+  markerShapePerGroup?: boolean;
 }
 
 export interface CartesianTransformResult {
@@ -75,17 +77,10 @@ export function transformCartesianData(
     return { chartSeries: [], subplots: undefined, useIndexForX };
   }
 
-  // Continuous colour is the opt-in; every other type renders its shelf
-  // `categoricalOnly` and never writes `colorMode`, so a colour column implies
-  // categorical. Requiring `colorMode === "categorical"` here left the category
-  // list empty while the dispatch still chose the categorical builder.
-  // A chart saved through the API may carry no `colorMode` at all, and a
-  // gradient cannot place text, so the column type decides as the shelf does.
   const isContinuousColor =
     supportsContinuousColor &&
     Boolean(colorColumn) &&
-    (chartConfig.colorMode === "continuous" ||
-      (chartConfig.colorMode === undefined && !isCategoricalColumnType(options.colorColumnType)));
+    resolveColorMode(chartConfig.colorMode, options.colorColumnType) === "continuous";
   const isCategoricalColor = Boolean(colorColumn) && !isContinuousColor;
   const colorAxis = isContinuousColor ? buildColorAxis(chartConfig.marker) : undefined;
 
@@ -326,6 +321,9 @@ export function transformCartesianData(
             key,
             baseName,
           ),
+          markerSymbol: options.markerShapePerGroup
+            ? GROUP_MARKER_SYMBOLS[catIndex % GROUP_MARKER_SYMBOLS.length].value
+            : undefined,
           sizeContext: sizeContextForGroup,
           // Group per (series x category) so each combo gets its own legend
           // entry and toggles together across facet cells. Keying on the
@@ -506,6 +504,7 @@ interface BuildSeriesArgs {
   horizontalBars: boolean;
   axis: ExperimentSeriesAxis;
   fallbackColor: string | undefined;
+  markerSymbol?: string;
   continuousColorValues?: number[];
   sizeContext?: SizeContext | null;
   legendgroup?: string;
@@ -662,18 +661,20 @@ function buildColorAxis(marker?: MarkerConfig): CartesianColorAxis {
 function buildMarker({
   chartConfig,
   fallbackColor,
+  markerSymbol,
   continuousColorValues,
   sizeContext,
 }: {
   chartConfig: ChartFormConfig;
   fallbackColor: string | undefined;
+  markerSymbol?: string;
   continuousColorValues?: number[];
   sizeContext?: SizeContext | null;
 }): MarkerConfig {
   const markerBase = chartConfig.marker;
   return {
     color: continuousColorValues ?? markerBase?.color ?? fallbackColor,
-    symbol: markerBase?.symbol ?? "circle",
+    symbol: markerSymbol ?? markerBase?.symbol ?? "circle",
     opacity: markerBase?.opacity,
     line: markerBase?.line,
     size: sizeContext?.values ?? sizeContext?.fallbackSize ?? markerBase?.size,
@@ -690,6 +691,7 @@ function buildSeries({
   horizontalBars,
   axis,
   fallbackColor,
+  markerSymbol,
   continuousColorValues,
   sizeContext,
   legendgroup,
@@ -711,12 +713,19 @@ function buildSeries({
   const traceType = effectiveSeriesTraceType(source.traceType, seriesOrdinal, defaultTraceType);
   const orientation = traceType === "bar" ? (horizontalBars ? "h" : "v") : undefined;
   const isScatter = traceType === "scatter";
+  const seriesMode =
+    traceType === "area"
+      ? toAreaMode(chartConfig.mode)
+      : resolveSeriesMode(traceType, chartConfig.mode);
   const markerStyle = chartConfig.marker;
-  const marker = isScatter
-    ? buildMarker({ chartConfig, fallbackColor, continuousColorValues, sizeContext })
+  let marker = isScatter
+    ? buildMarker({ chartConfig, fallbackColor, markerSymbol, continuousColorValues, sizeContext })
     : continuousColorValues && markerStyle
       ? { ...markerStyle, colorscale: undefined, showscale: false, colorbar: undefined }
       : markerStyle;
+  if (!isScatter && markerSymbol !== undefined && seriesMode === "lines+markers") {
+    marker = { ...marker, symbol: markerSymbol };
+  }
 
   if (traceType === "area") {
     const stackMode = chartConfig.stackMode ?? "none";
@@ -736,7 +745,7 @@ function buildSeries({
       fillcolor: withAlpha(fallbackColor, fillOpacity),
       line: chartConfig.line,
       marker,
-      mode: toAreaMode(chartConfig.mode),
+      mode: seriesMode,
       connectgaps: chartConfig.connectgaps,
       stackgroup,
       groupnorm: stackgroup ? groupnorm : undefined,
@@ -748,8 +757,6 @@ function buildSeries({
       error_y: errorY,
     };
   }
-
-  const seriesMode = resolveSeriesMode(traceType, chartConfig.mode);
 
   return {
     traceType,

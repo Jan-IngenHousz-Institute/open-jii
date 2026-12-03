@@ -8,7 +8,7 @@ import type {
   StatusComponent,
   StatusComponentId,
   StatusDocument,
-} from "./status-document.js";
+} from "./status-document.ts";
 import {
   SNS_BATCH_BYTES,
   SNS_BATCH_SIZE,
@@ -18,8 +18,8 @@ import {
   failedEntriesText,
   statusEventSchema,
   statusEvents,
-} from "./status-events.js";
-import type { Announced, StatusEvent } from "./status-events.js";
+} from "./status-events.ts";
+import type { Announced, StatusEvent } from "./status-events.ts";
 
 const ENVIRONMENT = "dev";
 const PAGE_URL = "https://status.dev.example.org/";

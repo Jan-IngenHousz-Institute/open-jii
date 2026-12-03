@@ -28,8 +28,7 @@ export interface UseExperimentDataParams {
   orderBy?: string;
   orderDirection?: "ASC" | "DESC";
   /**
-   * Optional structured filter conditions. Forwarded to the backend as a
-   * JSON-encoded query param. When non-empty the backend's ad-hoc path
+   * Optional structured filter conditions. When non-empty the backend's ad-hoc path
    * takes over from the paginated read: the response is the full filtered
    * result capped by the server's hard limit, `totalPages` is always 1,
    * and `totalRows` reports the row count returned (not the unfiltered
@@ -97,30 +96,21 @@ export const useExperimentData = (params: UseExperimentDataParams) => {
   } = params;
 
   const cleanedFilters = compactFilters(filters);
-  // Stable JSON for both cache key and request encoding so semantically
-  // identical filter sets share a query cache entry.
-  const filtersJson = useMemo(
-    () =>
-      cleanedFilters && cleanedFilters.length > 0 ? JSON.stringify(cleanedFilters) : undefined,
-    [cleanedFilters],
-  );
-
-  const input = {
-    id: experimentId,
+  const read = {
     tableName,
     page,
     pageSize,
     orderBy,
     orderDirection,
-    filters: filtersJson,
+    filters: cleanedFilters,
     columns: columns && columns.length > 0 ? columns.join(",") : undefined,
   };
-  const dataView = JSON.stringify({ ...input, page: undefined });
+  const dataView = JSON.stringify({ experimentId, ...read, page: undefined });
   const freshness = relativeFilterQueryOptions(cleanedFilters, STALE_TIME);
 
   const { data, isLoading, isPlaceholderData, error } = useQuery(
-    orpc.experiments.getExperimentData.queryOptions({
-      input,
+    orpc.experiments.queryExperimentData.queryOptions({
+      input: { params: { id: experimentId }, body: read },
       ...freshness,
       meta: { ...freshness.meta, dataView },
       enabled,

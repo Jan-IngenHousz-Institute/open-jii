@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { authenticate } from "./linear-auth.js";
-import type { AuthDependencies } from "./linear-auth.js";
+import { authenticate } from "./linear-auth.ts";
+import type { AuthDependencies } from "./linear-auth.ts";
 
 function deps(overrides: Partial<AuthDependencies> = {}) {
   const lines: string[] = [];
