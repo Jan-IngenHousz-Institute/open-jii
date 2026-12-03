@@ -349,13 +349,23 @@ export class GetIotDeviceGroupMonitoringUseCase {
     return result;
   }
 
-  /** A member's current version is its most recently seen one in the window. */
+  /**
+   * A member's current version is its most recently seen one in the window. Captures from two
+   * sensors can share a time, and neither source orders such a tie, so the higher version wins.
+   */
   private latestFirmwarePerMember(rows: GroupFirmwareRow[]): GroupFirmwareRow[] {
     const latest = new Map<string, GroupFirmwareRow>();
     for (const row of rows) {
       if (row.clientId === null || row.lastSeen === null) continue;
       const current = latest.get(row.clientId);
-      if (current?.lastSeen == null || row.lastSeen > current.lastSeen) {
+      const isTie = current?.lastSeen === row.lastSeen;
+      const isHigherVersion =
+        (row.version ?? "").localeCompare(current?.version ?? "", "en", { numeric: true }) > 0;
+      if (
+        current?.lastSeen == null ||
+        row.lastSeen > current.lastSeen ||
+        (isTie && isHigherVersion)
+      ) {
         latest.set(row.clientId, row);
       }
     }

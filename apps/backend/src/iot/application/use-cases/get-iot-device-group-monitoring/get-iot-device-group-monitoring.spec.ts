@@ -139,6 +139,39 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
     ]);
   });
 
+  const eitherSource: DeviceDataSource[] = ["store", "warehouse"];
+
+  it.each(eitherSource)(
+    "shows one firmware from the %s when a member's two versions were last seen at one time",
+    async (source) => {
+      const { groupId, device } = await seedGroupWithDevice();
+      vi.spyOn(awsAdapter, "searchThingsConnectivity").mockResolvedValue(success(new Map()));
+      const lastSeen = "2026-08-17T10:30:00.000Z";
+      const older = { clientId: device.thingName, version: "1.9", lastSeen };
+      const newer = { clientId: device.thingName, version: "1.10", lastSeen };
+      const firmware = vi.spyOn(
+        source === "store" ? servingStore : databricksAdapter,
+        "getDevicesFirmware",
+      );
+
+      const shown: IotDeviceGroupMonitoring["firmware"][] = [];
+      for (const rows of [
+        [older, newer],
+        [newer, older],
+      ]) {
+        firmware.mockResolvedValue(success(rows));
+        // A new window each time, so neither answer comes from the cache.
+        const window = { ...WINDOW, to: `2026-08-18T00:00:0${String(shown.length)}.000Z` };
+        const result = await useCase.execute(groupId, window, source);
+        assertSuccess(result);
+        shown.push(result.value.firmware);
+      }
+
+      const current = [{ deviceId: device.id, version: "1.10", lastSeen }];
+      expect(shown).toEqual([current, current]);
+    },
+  );
+
   it("returns an empty roster without touching AWS or the warehouse", async () => {
     const createGroup = testApp.module.get(CreateIotDeviceGroupUseCase);
     const created = await createGroup.execute({ name: "Empty" }, userId);
