@@ -298,6 +298,64 @@ describe("ChangeEmailDialog", () => {
     },
   );
 
+  /** On the address step with the first send held until settled. */
+  async function sendHeld(user: ReturnType<typeof userEvent.setup>) {
+    let settle: (answer: unknown) => void = () => undefined;
+    vi.mocked(authClient.emailOtp.requestEmailChange).mockReturnValueOnce(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    await openAndRequest(user, NEW);
+    return (answer: unknown) =>
+      act(async () => {
+        settle(answer);
+        await Promise.resolve();
+      });
+  }
+
+  const firstSendWaysOut = {
+    Cancel: async (user: ReturnType<typeof userEvent.setup>) => {
+      // Once the code is sent the step is the code step, which goes back to the one with Cancel.
+      const back = dialog().queryByRole("button", { name: "Back" });
+      if (back) await user.click(back);
+      await user.click(dialog().getByRole("button", { name: "Cancel" }));
+    },
+    Escape: (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}"),
+    "the close button": (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(dialog().getByRole("button", { name: "Close" })),
+    "an outside click": outsideClick,
+  };
+
+  it.each(
+    (Object.keys(firstSendWaysOut) as (keyof typeof firstSendWaysOut)[]).flatMap((way) =>
+      (["succeeds", "is refused"] as const).map((outcome) => [way, outcome] as const),
+    ),
+  )(
+    "holds every way out while the first code is being sent, then gives way to %s once it %s",
+    async (way, outcome) => {
+      const user = userEvent.setup();
+      const settle = await sendHeld(user);
+
+      expect(dialog().getByRole("button", { name: "Cancel" })).toBeDisabled();
+      await user.keyboard("{Escape}");
+      await user.click(dialog().getByRole("button", { name: "Close" }));
+      await outsideClick(user);
+      expect(dialog().getByRole("heading", { name: "Change email address" })).toBeInTheDocument();
+
+      await settle(
+        outcome === "succeeds" ? { data: { success: true }, error: null } : refusal(undefined, 429),
+      );
+      await dialog().findByRole("heading", {
+        name: outcome === "succeeds" ? "Enter the code" : "Change email address",
+      });
+      await firstSendWaysOut[way](user);
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(authClient.emailOtp.requestEmailChange).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("hands on the address as submitted, though the field changed while the code was on its way", async () => {
     let settle: (answer: unknown) => void = () => undefined;
     vi.mocked(authClient.emailOtp.requestEmailChange).mockReturnValueOnce(

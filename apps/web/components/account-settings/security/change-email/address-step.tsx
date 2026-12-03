@@ -36,6 +36,7 @@ export function ChangeEmailAddressStep({
   onCodeSent,
   onCancel,
   onSessionTooOld,
+  onBusyChange,
 }: {
   currentEmail: string;
   /** What the field held when a code was last sent, so Back shows it again. */
@@ -43,6 +44,7 @@ export function ChangeEmailAddressStep({
   onCodeSent: (sentTo: string, typed: string) => void;
   onCancel: () => void;
   onSessionTooOld: () => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const { t } = useTranslation("account");
   const [errorKey, setErrorKey] = useState<ReturnType<typeof changeEmailErrorKey> | null>(null);
@@ -68,6 +70,7 @@ export function ChangeEmailAddressStep({
   const sendCode = ({ email }: FormData) => {
     const sentTo = normalize(email);
     setErrorKey(null);
+    onBusyChange(true);
     requestChange.mutate(sentTo, {
       onSuccess: (response) => {
         if (response.error) {
@@ -78,6 +81,7 @@ export function ChangeEmailAddressStep({
         onCodeSent(sentTo, email);
       },
       onError: () => setErrorKey("changeEmail.errorGeneric"),
+      onSettled: () => onBusyChange(false),
     });
   };
 
@@ -109,7 +113,12 @@ export function ChangeEmailAddressStep({
             )}
           />
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onCancel}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCancel}
+              disabled={requestChange.isPending}
+            >
               {t("changeEmail.cancel")}
             </Button>
             <Button type="submit" disabled={requestChange.isPending}>

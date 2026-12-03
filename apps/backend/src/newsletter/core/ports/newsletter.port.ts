@@ -6,6 +6,12 @@ import type { Result } from "../../../common/utils/fp-utils";
 export const NEWSLETTER_PORT = Symbol("NEWSLETTER_PORT");
 
 /**
+ * How long after an email change its subscription move may still be running: the move starts
+ * once the change's notice is written and makes at most three provider calls of 30 s each.
+ */
+export const SUBSCRIPTION_MOVE_MAX_SECONDS = 5 * 60;
+
+/**
  * Live subscription status of an address in the newsletter provider.
  * `none` means the address is not a member at all.
  */

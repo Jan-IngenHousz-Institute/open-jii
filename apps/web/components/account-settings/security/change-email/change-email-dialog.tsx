@@ -36,7 +36,7 @@ export function ChangeEmailDialog({ currentEmail }: { currentEmail: string }) {
       setOpen(true);
       return;
     }
-    // Held while a code is being resent or confirmed, whose answer the open step shows.
+    // Held while a code is being sent or confirmed, whose answer the open step shows.
     if (!busy) close();
   };
 
@@ -63,6 +63,7 @@ export function ChangeEmailDialog({ currentEmail }: { currentEmail: string }) {
             onCodeSent={handleCodeSent}
             onCancel={close}
             onSessionTooOld={close}
+            onBusyChange={setBusy}
           />
         )}
         {step === "code" && (
