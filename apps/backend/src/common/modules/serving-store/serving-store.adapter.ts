@@ -1039,8 +1039,7 @@ export class ServingStoreAdapter
 
   /**
    * The warehouse's device table for one experiment: per device and firmware, the fields of the row
-   * processed last, then captured last, a null processing time lowest, as Spark's max_by orders,
-   * and that row's processing time, capture time and id.
+   * processed last, then captured last, a null processing time lowest, as Spark's max_by orders.
    */
   async getExperimentDeviceStats(
     experimentId: string,
@@ -1049,12 +1048,11 @@ export class ServingStoreAdapter
     const result = await this.deviceQuery(
       [
         "SELECT newest.1, newest.2, device_firmware, newest.3, newest.4, captures,",
-        "  newest.5 AS last_reported_at, newest.6, newest.7",
+        "  newest.5 AS last_reported_at",
         "FROM (",
         // One argMax for all the fields, since each compares its key on every row of the experiment.
         "  SELECT device_firmware, count() AS captures, argMax(",
-        "    (client_id, device_name, device_version, device_battery, processed_timestamp,",
-        "      timestamp, id),",
+        "    (client_id, device_name, device_version, device_battery, processed_timestamp),",
         "    (processed_timestamp, timestamp, id)",
         "  ) AS newest",
         `  FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
@@ -1070,17 +1068,7 @@ export class ServingStoreAdapter
 
     return success(
       result.value.rows.map(
-        ([
-          clientId,
-          deviceName,
-          firmware,
-          version,
-          battery,
-          captures,
-          lastReportedAt,
-          lastCapturedAt,
-          lastCaptureId,
-        ]) => ({
+        ([clientId, deviceName, firmware, version, battery, captures, lastReportedAt]) => ({
           clientId: CellValues.textOrNull(clientId),
           deviceName: CellValues.textOrNull(deviceName),
           firmware: CellValues.textOrNull(firmware),
@@ -1088,8 +1076,6 @@ export class ServingStoreAdapter
           battery: CellValues.numberOrNull(battery),
           totalMeasurements: Number(captures),
           lastReportedAt: CellValues.text(lastReportedAt, "TIMESTAMP"),
-          lastCapturedAt: CellValues.text(lastCapturedAt, "TIMESTAMP"),
-          lastCaptureId: CellValues.text(lastCaptureId, "BIGINT"),
         }),
       ),
     );

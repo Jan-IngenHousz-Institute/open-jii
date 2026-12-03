@@ -221,13 +221,12 @@ _READS = {
 }
 
 # The backend's device stats read, per device and firmware: the newest row's fields, a row never
-# processed oldest, its captures and the newest row's times and id.
+# processed oldest, and its captures.
 _STORE_DEVICE_STATS = """
-    SELECT newest.1, newest.2, device_firmware, newest.3, newest.4, captures, newest.5, newest.6,
-      newest.7
+    SELECT newest.1, newest.2, device_firmware, newest.3, newest.4, captures, newest.5
     FROM (
       SELECT device_firmware, count() AS captures, argMax(
-        (client_id, device_name, device_version, device_battery, processed_timestamp, timestamp, id),
+        (client_id, device_name, device_version, device_battery, processed_timestamp),
         (processed_timestamp, timestamp, id)
       ) AS newest
       FROM {rows}
@@ -452,8 +451,8 @@ def registry(spark: SparkSession) -> Iterator[None]:
 
 
 def _shown_firmware(rows: list[list]) -> dict[str, str]:
-    """The firmware the Devices tab shows per client: its newest group's, as the backend folds them,
-    by processing time, then capture time, then id, a null lowest."""
+    """The firmware the Devices tab shows per client, as the backend folds the groups: the newest
+    processing time, then the higher firmware with its digits compared as numbers, a null lowest."""
     newest: dict[str, list] = {}
     for row in rows:
         current = newest.get(row[0])
@@ -462,14 +461,16 @@ def _shown_firmware(rows: list[list]) -> dict[str, str]:
     return {client: row[2] for client, row in newest.items()}
 
 
-def _newest_first(row: list) -> list[tuple[bool, object]]:
-    return [(value is not None, value) for value in row[6:9]]
+def _newest_first(row: list) -> tuple:
+    processed, firmware = row[6], row[2] or ""
+    label = [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", firmware)]
+    return (processed is not None, processed or datetime.min, label)
 
 
 # Every c1 row but 2 is processed at one time, so its firmware groups tie on processing time.
-@pytest.mark.parametrize(("experiment", "firmware"), [("e1", "fw2"), ("e2", "fw1")])
+@pytest.mark.parametrize("experiment", ["e1", "e2"])
 def test_device_stats_on_the_store_answer_as_silvers_device_table_does(
-    spark: SparkSession, fed: _Store, registry: None, experiment: str, firmware: str
+    spark: SparkSession, fed: _Store, registry: None, experiment: str
 ) -> None:
     view = _DEVICE_DATA_VIEW.read_text().replace("${catalog}.centrum.", "")
 
@@ -485,8 +486,6 @@ def test_device_stats_on_the_store_answer_as_silvers_device_table_does(
                 "device_battery",
                 "total_measurements",
                 "processed_timestamp",
-                "timestamp",
-                "raw_id",
             )
         )
     )
@@ -496,7 +495,7 @@ def test_device_stats_on_the_store_answer_as_silvers_device_table_does(
     assert store_answer == silver_answer
     shown = _shown_firmware(silver_answer)
     assert _shown_firmware(store_answer) == shown
-    assert shown["c1"] == firmware
+    assert shown["c1"] == "fw2"
 
 
 def test_a_devices_newest_rows_show_each_payload_in_golds_form(spark: SparkSession, fed: _Store) -> None:

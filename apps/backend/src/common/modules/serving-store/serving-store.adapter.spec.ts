@@ -3821,7 +3821,7 @@ describe("ServingStoreAdapter against a store", () => {
       expect(capped.value).toEqual(all.value.slice(0, 1));
     });
 
-    it("reads each device and firmware's newest row over the whole experiment with its times and id, a row never processed oldest", async () => {
+    it("reads each device and firmware's newest row over the whole experiment, a row never processed oldest", async () => {
       const [all, capped] = await Promise.all([
         adapter.getExperimentDeviceStats(experiment, 10),
         adapter.getExperimentDeviceStats(experiment, 1),
@@ -3838,8 +3838,6 @@ describe("ServingStoreAdapter against a store", () => {
           battery: 70,
           totalMeasurements: 1,
           lastReportedAt: "2026-11-02T10:00:00.000Z",
-          lastCapturedAt: "2026-11-02T09:00:00.000Z",
-          lastCaptureId: "3",
         },
         {
           clientId: "tab-2",
@@ -3849,8 +3847,6 @@ describe("ServingStoreAdapter against a store", () => {
           battery: 45,
           totalMeasurements: 3,
           lastReportedAt: "2026-11-01T16:00:00.000Z",
-          lastCapturedAt: "2026-11-01T15:00:00.000Z",
-          lastCaptureId: "5",
         },
         {
           clientId: "tab-1",
@@ -3860,8 +3856,6 @@ describe("ServingStoreAdapter against a store", () => {
           battery: 90,
           totalMeasurements: 2,
           lastReportedAt: "2026-11-01T11:00:00.000Z",
-          lastCapturedAt: "2026-11-01T10:00:00.000Z",
-          lastCaptureId: "1",
         },
       ]);
       expect(capped.value).toEqual(all.value.slice(0, 1));

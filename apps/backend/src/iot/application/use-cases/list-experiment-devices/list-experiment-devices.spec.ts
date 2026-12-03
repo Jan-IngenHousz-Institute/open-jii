@@ -291,8 +291,6 @@ describe("ListExperimentDevicesUseCase", () => {
           battery: 3.6,
           totalMeasurements: 40,
           lastReportedAt: "2026-08-01T00:00:00.000Z",
-          lastCapturedAt: "2026-07-31T23:00:00.000Z",
-          lastCaptureId: "1",
         },
         {
           clientId: device.thingName,
@@ -302,8 +300,6 @@ describe("ListExperimentDevicesUseCase", () => {
           battery: 4.18,
           totalMeasurements: 2,
           lastReportedAt: "2026-09-02T00:00:00.000Z",
-          lastCapturedAt: "2026-09-01T23:00:00.000Z",
-          lastCaptureId: "2",
         },
       ]),
     );
@@ -323,34 +319,19 @@ describe("ListExperimentDevicesUseCase", () => {
 
   // Spark processes a batch at one time, so two firmware groups can share it.
   const eitherSource: DeviceDataSource[] = ["store", "warehouse"];
-  const tiedFirmware = eitherSource.flatMap((source) => [
-    {
-      source,
-      tie: "a processing time",
-      older: { lastCapturedAt: "2026-09-01T10:00:00.000Z", lastCaptureId: "90" },
-      newer: { lastCapturedAt: "2026-09-01T11:00:00.000Z", lastCaptureId: "10" },
-    },
-    {
-      source,
-      tie: "a processing and a capture time",
-      older: { lastCapturedAt: "2026-09-01T10:00:00.000Z", lastCaptureId: "9" },
-      newer: { lastCapturedAt: "2026-09-01T10:00:00.000Z", lastCaptureId: "10" },
-    },
-  ]);
 
-  it.each(tiedFirmware)(
-    "shows the firmware of the newest capture from the $source when two firmware groups share $tie",
-    async ({ source, older, newer }) => {
+  it.each(eitherSource)(
+    "shows the higher firmware's version and battery from the %s when two firmware groups share a processing time",
+    async (source) => {
       const { experiment, device } = await boundDevice();
       const group = {
         clientId: device.thingName,
         deviceName: "logger",
-        version: "1.0",
         totalMeasurements: 1,
         lastReportedAt: "2026-09-02T00:00:00.000Z",
       };
-      const olderGroup = { ...group, ...older, firmware: "fw-old", battery: 50 };
-      const newerGroup = { ...group, ...newer, firmware: "fw-new", battery: 100 };
+      const lower = { ...group, firmware: "1.9", version: "2.0", battery: 50 };
+      const higher = { ...group, firmware: "1.10", version: "2.1", battery: 100 };
       const stats = vi.spyOn(
         source === "store" ? servingStore : databricksAdapter,
         "getExperimentDeviceStats",
@@ -358,8 +339,8 @@ describe("ListExperimentDevicesUseCase", () => {
 
       const reported: (ExperimentDeviceReportedDto | null)[] = [];
       for (const rows of [
-        [olderGroup, newerGroup],
-        [newerGroup, olderGroup],
+        [lower, higher],
+        [higher, lower],
       ]) {
         stats.mockResolvedValue(success(rows));
         const result = await useCase.execute(experiment.id, userId, source, NOW);
@@ -367,8 +348,8 @@ describe("ListExperimentDevicesUseCase", () => {
         reported.push(result.value.devices[0].reported);
       }
 
-      const newest = { firmware: "fw-new", battery: 100, totalMeasurements: 2 };
-      expect(reported).toEqual([expect.objectContaining(newest), expect.objectContaining(newest)]);
+      const shown = { firmware: "1.10", version: "2.1", battery: 100, totalMeasurements: 2 };
+      expect(reported).toEqual([expect.objectContaining(shown), expect.objectContaining(shown)]);
     },
   );
 
@@ -424,8 +405,6 @@ describe("ListExperimentDevicesUseCase", () => {
             battery: 80,
             totalMeasurements: facts.count,
             lastReportedAt: facts.lastDataAt,
-            lastCapturedAt: facts.lastDataAt,
-            lastCaptureId: "1",
           },
         ]),
       ),
