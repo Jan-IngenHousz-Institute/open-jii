@@ -1,5 +1,6 @@
 locals {
-  # The wheels the classic pipelines and the store reload install into their environment.
+  # The wheels the classic pipelines take as environment dependencies and the store reload as
+  # task libraries.
   pipeline_wheels = [
     "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/enrich-0.1.0-py3-none-any.whl",
     "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/openjii-0.1.0-py3-none-any.whl",
