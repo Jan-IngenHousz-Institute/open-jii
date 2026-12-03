@@ -1,8 +1,8 @@
 import { text } from "node:stream/consumers";
 
-import { devkitEnvPath, posthogKey, repositoryRoot } from "../lib/config.js";
-import { upsertEnvFile } from "../lib/env-file.js";
-import { createPostHogClient, posthogProjectId } from "../lib/posthog.js";
+import { devkitEnvPath, posthogKey, repositoryRoot } from "../lib/config.ts";
+import { upsertEnvFile } from "../lib/env-file.ts";
+import { createPostHogClient, posthogProjectId } from "../lib/posthog.ts";
 
 export interface PostHogAuthDependencies {
   readInput: () => Promise<string>;

@@ -1,13 +1,13 @@
 // Writes a routes-only copy of the contract for the browser. The oRPC client
 // needs each procedure's route, not its schemas, which would otherwise ship zod
 // and every schema in the API to every page.
-const fs = require("node:fs");
-const path = require("node:path");
-const { minifyContractRouter } = require("@orpc/contract");
+import { minifyContractRouter } from "@orpc/contract";
+import fs from "node:fs";
+import path from "node:path";
 
-const { contract } = require("../dist/contract.js");
+import { contract } from "../dist/contract.js";
 
-const dist = path.join(__dirname, "..", "dist");
+const dist = path.join(import.meta.dirname, "..", "dist");
 
 // Unchanged files are left alone, so a dev rebuild that keeps the routes does not reload the web app.
 function writeIfChanged(file, lines) {
@@ -20,9 +20,7 @@ function writeIfChanged(file, lines) {
 }
 
 writeIfChanged("contract-routes.js", [
-  '"use strict";',
-  'Object.defineProperty(exports, "__esModule", { value: true });',
-  `exports.contractRoutes = ${JSON.stringify(minifyContractRouter(contract))};`,
+  `export const contractRoutes = ${JSON.stringify(minifyContractRouter(contract))};`,
   "",
 ]);
 

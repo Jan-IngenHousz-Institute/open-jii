@@ -29,7 +29,7 @@ its error.
   ```
 
 - **A deploy shipped a broken bundle.** A `Cannot find module` error means `function.zip` was built
-  without its dependencies. Rebuild it with `npm run build` in the module's `lambda` directory.
+  without its dependencies. Rebuild it with `pnpm run bundle` in the module's `lambda` directory.
 - **The function timed out.** Its limit is ten seconds, which a healthy publish uses a fraction of;
   a timeout means IoT's data plane was slow or unreachable.
 

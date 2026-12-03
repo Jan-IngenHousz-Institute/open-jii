@@ -8,10 +8,10 @@ import {
   zExperimentTablesMetadataList,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
-import { FixtureQuery } from "./fixture-query.js";
-import type { DataRouteAnswer } from "./fixture-query.js";
-import { DROUGHT_TRIAL_TABLE, SENSOR_FLEET_TABLE } from "./fixture-tables.js";
-import type { FixtureTable } from "./fixture-tables.js";
+import { FixtureQuery } from "./fixture-query.ts";
+import type { DataRouteAnswer } from "./fixture-query.ts";
+import { DROUGHT_TRIAL_TABLE, SENSOR_FLEET_TABLE } from "./fixture-tables.ts";
+import type { FixtureTable } from "./fixture-tables.ts";
 
 const PLOTS: FixtureTable = {
   identifier: "plots",
@@ -201,6 +201,31 @@ describe("FixtureQuery, reads", () => {
     const answer = ask("/data", {
       tableName: "plots",
       filters: [{ column: "water", operator: "between", value: [1] }],
+    });
+
+    expect(answer?.status).toBe(400);
+  });
+
+  it("answers a POST /data/query body as GET /data answers the same read", () => {
+    const read = {
+      tableName: "plots",
+      page: 1,
+      pageSize: 2,
+      orderBy: "water",
+      orderDirection: "DESC",
+      filters: [{ column: "water", operator: "greater_than", value: 0 }],
+    };
+
+    const posted = query.answer("/data/query", new URLSearchParams(), read);
+
+    expect(posted?.status).toBe(200);
+    expect(posted).toEqual(ask("/data", read));
+  });
+
+  it("rejects a POST /data/query body the contract rejects", () => {
+    const answer = query.answer("/data/query", new URLSearchParams(), {
+      tableName: "plots",
+      page: "1",
     });
 
     expect(answer?.status).toBe(400);

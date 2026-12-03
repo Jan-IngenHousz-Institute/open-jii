@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkMermaid, extractMermaidBlocks } from "./mermaid.js";
+import { checkMermaid, extractMermaidBlocks } from "./mermaid.ts";
 
 const valid = "flowchart LR\n  A[Filter widgets] --> B[useChartData]\n";
 const broken = 'flowchart TB\n  U[Section<br/>"Your experiments", 3 cards]\n';

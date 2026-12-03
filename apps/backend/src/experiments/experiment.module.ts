@@ -1,5 +1,5 @@
 import { CACHE_MANAGER } from "@nestjs/cache-manager";
-import { Module } from "@nestjs/common";
+import { forwardRef, Module } from "@nestjs/common";
 import type { Cache } from "cache-manager";
 
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
@@ -160,7 +160,7 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
     AwsModule,
     AnalyticsModule,
     NotificationModule,
-    UserModule,
+    forwardRef(() => UserModule),
     MacroModule,
     WorkbookModule,
     SharingModule,

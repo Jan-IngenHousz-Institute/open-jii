@@ -5,14 +5,14 @@ import { BLOCKS, INLINES, MARKS } from "@contentful/rich-text-types";
 import Link from "next/link";
 import React from "react";
 
-import type { ComponentRichImage } from "@repo/cms/lib/__generated/sdk";
+import type { RichImageFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 
 import { ArticleImage } from "../article/article-image";
 import { ArticleVideo } from "../article/article-video";
 import { isVideoAsset } from "./ctf-video";
 
 // ---- Types ---- //
-export type EmbeddedEntryType = ComponentRichImage | null;
+export type EmbeddedEntryType = RichImageFieldsFragment | null;
 
 export interface ContentfulRichTextInterface {
   json: Document;

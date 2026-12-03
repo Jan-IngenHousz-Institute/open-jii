@@ -24,6 +24,7 @@ const LAYER_ORDER: [string, number][] = [
   ["/use-cases/", 4],
   ["/presentation/", 5],
   [".controller.spec.", 5],
+  ["/src/app.module.spec.ts", 5],
 ];
 
 function layerPriority(filepath: string): number {

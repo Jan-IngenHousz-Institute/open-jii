@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base";
-import type { MockTransport } from "../../driver/testing/mock-transport";
-import { createMockTransport } from "../../driver/testing/mock-transport";
-import { MicroPythonParReference } from "./instrument";
+import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.ts";
+import type { MockTransport } from "../../driver/testing/mock-transport.ts";
+import { createMockTransport } from "../../driver/testing/mock-transport.ts";
+import { MicroPythonParReference } from "./instrument.ts";
 
 // As the REPL prints it: a line break ahead of the banner, then the raw prompt.
 const RAW_BANNER = "\r\nraw REPL; CTRL-B to exit\r\n>";

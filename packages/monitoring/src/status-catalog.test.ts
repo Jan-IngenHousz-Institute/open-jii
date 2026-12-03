@@ -2,15 +2,15 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { parseCatalog } from "./catalog.js";
-import { statusSignals } from "./status-components.js";
-import type { MetricDataQuery, StatusConfig, StatusRegion } from "./status-components.js";
-import type { CatalogMetric } from "./types.js";
+import { parseCatalog } from "./catalog.ts";
+import { statusSignals } from "./status-components.ts";
+import type { MetricDataQuery, StatusConfig, StatusRegion } from "./status-components.ts";
+import type { CatalogMetric } from "./types.ts";
 
 // Reads the real catalog, so a renamed metric or dimension fails here rather than reading
 // no data for the status page forever.
 
-const repoRoot = resolve(__dirname, "../../..");
+const repoRoot = resolve(import.meta.dirname, "../../..");
 const catalog = parseCatalog(
   readFileSync(join(repoRoot, "docs/monitoring/metrics-catalog.yaml"), "utf8"),
 ).filter((metric) => metric.active);

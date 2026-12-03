@@ -1,33 +1,31 @@
-"use strict";
-
 // Handler only: AWS and HTTP I/O. What to read, what a healthy answer is, how readings become
 // states, minutes and uptime, the published file and its caching, the Contentful query, when a
 // failed read fails the run, and the events and their batches live in @repo/monitoring, copied to
 // ./lib at build time.
-const { CloudWatchClient, GetMetricDataCommand } = require("@aws-sdk/client-cloudwatch");
-const { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } = require("@aws-sdk/client-s3");
-const { GetSecretValueCommand, SecretsManagerClient } = require("@aws-sdk/client-secrets-manager");
-const { PublishBatchCommand, SNSClient } = require("@aws-sdk/client-sns");
+import { CloudWatchClient, GetMetricDataCommand } from "@aws-sdk/client-cloudwatch";
+import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
+import { PublishBatchCommand, SNSClient } from "@aws-sdk/client-sns";
 
-const { statusQueries } = require("./lib/status-components.js");
-const {
+import { statusQueries } from "./lib/status-components.js";
+import {
   STATUS_CONTENTFUL_ENVIRONMENT,
   STATUS_CONTENT_QUERY,
   parseStatusContentResponse,
   statusContentVariables,
   toStatusContent,
-} = require("./lib/status-content.js");
-const { STATUS_DOCUMENT_CACHE_CONTROL, statusDocumentSchema } = require("./lib/status-document.js");
-const { statusEventSchema, statusEvents } = require("./lib/status-events.js");
-const {
+} from "./lib/status-content.js";
+import { STATUS_DOCUMENT_CACHE_CONTROL, statusDocumentSchema } from "./lib/status-document.js";
+import { statusEventSchema, statusEvents } from "./lib/status-events.js";
+import {
   announceEvents,
   contentFailure,
   isContentDue,
   statusFeedStateSchema,
-} = require("./lib/status-feed.js");
-const { judgeStatus, publisherStateSchema } = require("./lib/status-judge.js");
-const { isApiHealthy, isWebsiteHealthy, websiteProbeUrl } = require("./lib/status-probes.js");
-const { collapseReadings, unreadableResults } = require("./lib/status-readings.js");
+} from "./lib/status-feed.js";
+import { judgeStatus, publisherStateSchema } from "./lib/status-judge.js";
+import { isApiHealthy, isWebsiteHealthy, websiteProbeUrl } from "./lib/status-probes.js";
+import { collapseReadings, unreadableResults } from "./lib/status-readings.js";
 
 const MINUTE_MS = 60_000;
 // Under the function's 50 s timeout with both probes and every metric read in flight together.
@@ -307,7 +305,7 @@ async function announceChanges({
   return outcome.sent;
 }
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   const config = {
     environment: required("ENVIRONMENT"),
     albArnSuffix: required("ALB_ARN_SUFFIX"),

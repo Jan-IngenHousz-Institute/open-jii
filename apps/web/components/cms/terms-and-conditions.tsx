@@ -4,7 +4,6 @@ import {
   useContentfulInspectorMode,
   useContentfulLiveUpdates,
 } from "@contentful/live-preview/react";
-import type { Document } from "@contentful/rich-text-types";
 import React from "react";
 
 import type { PageTermsAndConditionsFieldsFragment } from "@repo/cms/lib/__generated/sdk";
@@ -54,7 +53,7 @@ export const TermsAndConditionsContent: React.FC<TermsAndConditionsContentProps>
     <div className="text-sm">
       {currentTermsAndConditions.content?.json && (
         <div {...inspectorProps({ fieldId: "content" })}>
-          <CtfRichText json={currentTermsAndConditions.content.json as Document} />
+          <CtfRichText json={currentTermsAndConditions.content.json} />
         </div>
       )}
     </div>
@@ -133,7 +132,7 @@ export const TermsAndConditionsPage: React.FC<TermsAndConditionsContentProps> = 
       {currentTermsAndConditions.content?.json ? (
         <div className="mt-16" {...inspectorProps({ fieldId: "content" })}>
           <CtfRichText
-            json={currentTermsAndConditions.content.json as Document}
+            json={currentTermsAndConditions.content.json}
             links={
               currentTermsAndConditions.content.links as {
                 entries: {

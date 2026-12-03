@@ -1,8 +1,4 @@
-import { join, dirname } from "path";
-import { fileURLToPath } from "url";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+import { join } from "path";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -10,7 +6,7 @@ const nextConfig = {
   transpilePackages: ["@repo/api", "@repo/auth", "@repo/iot", "@repo/ui", "@repo/analytics"],
 
   output: "standalone",
-  outputFileTracingRoot: join(__dirname, "../../"),
+  outputFileTracingRoot: join(import.meta.dirname, "../../"),
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [

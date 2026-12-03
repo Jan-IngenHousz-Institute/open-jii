@@ -2,10 +2,10 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { z } from "zod";
 
-import { devkitEnvPath, mainWorktreeRoot, readEnvFile } from "./config.js";
-import { ContentModel } from "./content-model.js";
-import type { LiveContentType } from "./content-model.js";
-import { EditorInterface } from "./editor-interface.js";
+import { devkitEnvPath, mainWorktreeRoot, readEnvFile } from "./config.ts";
+import { ContentModel } from "./content-model.ts";
+import type { LiveContentType } from "./content-model.ts";
+import { EditorInterface } from "./editor-interface.ts";
 
 export interface ContentfulConfig {
   space: string;

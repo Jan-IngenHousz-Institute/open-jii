@@ -1,6 +1,6 @@
 import postgres from "postgres";
 
-import { assertSafeFixtureDatabase, databaseUrl, seedEmail } from "./helpers.js";
+import { assertSafeFixtureDatabase, databaseUrl, seedEmail } from "./helpers.ts";
 
 const tag = "workbook-search";
 const experimentName = "[E2E] Photosynthesis Workbook Search";

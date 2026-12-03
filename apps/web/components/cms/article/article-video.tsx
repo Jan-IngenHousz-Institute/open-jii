@@ -3,14 +3,14 @@
 import { useContentfulInspectorMode } from "@contentful/live-preview/react";
 import type { ReactElement } from "react";
 
-import type { ComponentRichImage } from "@repo/cms/lib/__generated/sdk";
+import type { RichImageFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 import { cn, cva } from "@repo/ui/lib/utils";
 
 import { CtfVideo } from "../contentful/ctf-video";
 import { ArticleMediaCaption } from "./article-media-caption";
 
 interface ArticleVideoProps {
-  video: ComponentRichImage;
+  video: RichImageFieldsFragment;
   videoClassName?: string;
 }
 

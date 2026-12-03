@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isApiHealthy, isWebsiteHealthy, websiteProbeUrl } from "./status-probes.js";
+import { isApiHealthy, isWebsiteHealthy, websiteProbeUrl } from "./status-probes.ts";
 
 describe("isWebsiteHealthy", () => {
   it("is healthy when the page renders the product's name", () => {

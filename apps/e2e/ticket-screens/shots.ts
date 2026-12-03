@@ -1,12 +1,12 @@
 import type { Page } from "@playwright/test";
 
-import { experimentId } from "../docs-media/seed-entities.js";
-import type { Box } from "./change-marker.js";
-import { ChangeMarker } from "./change-marker.js";
-import { DROUGHT_TRIAL_TABLE } from "./fixture-tables.js";
-import { FixtureWarehouse } from "./fixture-warehouse.js";
-import type { Fixture, Resolvable } from "./fixture.js";
-import { resolve } from "./fixture.js";
+import { experimentId } from "../docs-media/seed-entities.ts";
+import type { Box } from "./change-marker.ts";
+import { ChangeMarker } from "./change-marker.ts";
+import { DROUGHT_TRIAL_TABLE } from "./fixture-tables.ts";
+import { FixtureWarehouse } from "./fixture-warehouse.ts";
+import type { Fixture, Resolvable } from "./fixture.ts";
+import { resolve } from "./fixture.ts";
 
 export interface TicketShot {
   /** Output basename, conventionally the ticket id and a few words. */

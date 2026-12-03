@@ -1,11 +1,11 @@
-import { endedAt } from "./status-document.js";
+import { endedAt } from "./status-document.ts";
 import type {
   ComponentState,
   IncidentUpdate,
   Notice,
   StatusComponentId,
-} from "./status-document.js";
-import type { IncidentSummary, StatusEvent } from "./status-events.js";
+} from "./status-document.ts";
+import type { IncidentSummary, StatusEvent } from "./status-events.ts";
 
 interface MrkdwnText {
   type: "mrkdwn";

@@ -14,6 +14,7 @@ import type { FigureExportOptions, FigureSize } from "./figure-export";
 import { resolveFigureFonts } from "./figure-fonts";
 import { expandFigureLegend, getOverflowingLegend, measureExpandedFigure } from "./figure-legend";
 import { EMPTY_CANVAS_DATA_URL, loadPngLogo, prepareBrandedFigurePng } from "./png-export";
+import type { PrepareImageLayout } from "./png-export";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MAX_GL_PIXEL_RATIO = 4;
@@ -26,6 +27,7 @@ type LiveGraph = PlotlyHTMLElement & {
 export async function renderChartFigure(
   graph: LiveGraph,
   options: FigureExportOptions,
+  prepareImageLayout?: PrepareImageLayout,
 ): Promise<Blob> {
   const png = options.format === "png" ? { options, logo: await loadPngLogo() } : undefined;
   const overflowingLegend = getOverflowingLegend(graph);
@@ -42,7 +44,12 @@ export async function renderChartFigure(
     );
   const glPixelRatio =
     options.format === "png" ? options.dpi / FIGURE_SCREEN_DPI : MAX_GL_PIXEL_RATIO;
-  const snapshot = prepareSnapshot(graph, size, Math.min(MAX_GL_PIXEL_RATIO, glPixelRatio));
+  const snapshot = prepareSnapshot(
+    graph,
+    size,
+    Math.min(MAX_GL_PIXEL_RATIO, glPixelRatio),
+    prepareImageLayout,
+  );
 
   const { Plotly } = await import("./plotly-runtime");
   const snapshotOptions = {
@@ -70,10 +77,16 @@ export async function renderChartFigure(
   return new Blob([new XMLSerializer().serializeToString(doc)], { type: "image/svg+xml" });
 }
 
-function prepareSnapshot(graph: LiveGraph, size: FigureSize, plotGlPixelRatio: number): RootOrData {
+function prepareSnapshot(
+  graph: LiveGraph,
+  size: FigureSize,
+  plotGlPixelRatio: number,
+  prepareImageLayout?: PrepareImageLayout,
+): RootOrData {
+  const layout = prepareImageLayout?.(graph.layout, graph) ?? graph.layout;
   return {
     data: structuredClone(graph.data),
-    layout: { ...resolveFigureFonts(graph.layout), ...size },
+    layout: { ...resolveFigureFonts(layout), ...size },
     config: { ...graph._context, plotGlPixelRatio },
   };
 }
