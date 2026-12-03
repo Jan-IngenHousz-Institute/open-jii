@@ -495,8 +495,15 @@
     {
       "idx": 70,
       "version": "7",
-      "when": 1796212757856,
-      "tag": "0070_invitation_invited_email",
+      "when": 1796133546989,
+      "tag": "0070_add_trace_chart_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796289837014,
+      "tag": "0071_invitation_invited_email",
       "breakpoints": true
     }
   ]

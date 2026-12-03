@@ -1,5 +1,5 @@
 {
-  "id": "bfaa6e4c-d37a-4b31-9ede-11b1f73fde7d",
+  "id": "42e16889-d8e7-41a0-b091-0bf9e77466a9",
   "prevId": "ade1d879-804a-4e7e-abec-ec7687361239",
   "version": "7",
   "dialect": "postgresql",
@@ -3115,12 +3115,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "invited_email": {
-          "name": "invited_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "role": {
           "name": "role",
           "type": "text",
@@ -3974,12 +3968,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "invited_email": {
-          "name": "invited_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "role": {
           "name": "role",
@@ -6095,7 +6083,8 @@
         "radar",
         "polar",
         "correlation-matrix",
-        "alluvial"
+        "alluvial",
+        "trace"
       ]
     },
     "public.device_status": {

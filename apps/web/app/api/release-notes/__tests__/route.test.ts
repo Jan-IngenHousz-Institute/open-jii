@@ -1,3 +1,4 @@
+import { createReleaseNote } from "@/test/factories";
 import { NextRequest } from "next/server";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fetchWebReleaseNotes } from "~/components/whats-new/fetch-release-notes";
@@ -8,11 +9,10 @@ vi.mock("~/components/whats-new/fetch-release-notes", () => ({
   fetchWebReleaseNotes: vi.fn(),
 }));
 
-const note = {
-  __typename: "ComponentReleaseNote" as const,
+const note = createReleaseNote({
   sys: { id: "note-1" },
   publishedAt: "2026-10-01T00:00:00.000Z",
-};
+});
 
 describe("GET /api/release-notes", () => {
   beforeEach(() => {
