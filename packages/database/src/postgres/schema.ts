@@ -1267,8 +1267,11 @@ export const iotDevices = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     thingName: text("thing_name").notNull().unique(),
-    // Null until credentials are issued: registering creates no AWS thing (decision 2).
+    // Null until AWS provisioning succeeds.
     thingArn: text("thing_arn"),
+    thingLifecycle: text("thing_lifecycle", {
+      enum: ["provisioning", "attempted", "deleting", "delete_pending"],
+    }),
     serialNumber: text("serial_number").notNull().unique(),
     name: varchar("name", { length: 255 }),
     deviceType: sensorFamilyEnum("device_type").notNull(),

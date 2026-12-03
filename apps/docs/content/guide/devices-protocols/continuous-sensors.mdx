@@ -26,6 +26,10 @@ Registration and credentials are the same for any continuous sensor:
 3. Install the credentials on the device or its gateway so it can authenticate
    against the platform's MQTT endpoint.
 
+If registration reports an error, search **Devices** for the serial number before
+trying again. The device may already be in the registry. If you find it, open its
+**Credentials** tab and issue credentials from there.
+
 The device's status follows these steps. A device is **Registered** once it is in
 the registry, **Provisioned** once it holds a certificate, and **Onboarded** once
 it is bound to at least one experiment. **Revoked** means its certificate was

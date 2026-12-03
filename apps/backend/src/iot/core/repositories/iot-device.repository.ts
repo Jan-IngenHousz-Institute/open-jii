@@ -19,7 +19,8 @@ import {
 } from "@repo/database";
 import type { DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
 
-import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import { ErrorCodes } from "../../../common/utils/error-codes.ts";
+import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
 import { escapeLike, ftsMatch, searchScore, tsQuery } from "../../../common/utils/fts";
 import {
   accessibleResourceCondition,
@@ -266,6 +267,40 @@ export class IotDeviceRepository {
     return devices.length === 0 ? null : devices[0];
   }
 
+  // The caller holds the row lock until the claim is committed. A claim has no
+  // expiry: a delayed AWS operation can still affect the same deterministic name.
+  async claimThingOperation(
+    tx: Transaction,
+    device: IotDeviceDto,
+    operation: "provisioning" | "deleting",
+  ): Promise<void> {
+    if (
+      device.thingLifecycle === "provisioning" ||
+      device.thingLifecycle === "deleting" ||
+      (operation === "provisioning" && device.thingLifecycle === "delete_pending")
+    ) {
+      throw AppError.conflict(
+        "Device provisioning or deletion is pending",
+        ErrorCodes.IOT_DEVICE_OPERATION_IN_PROGRESS,
+      );
+    }
+    if (operation === "deleting" || !device.thingArn) {
+      await this.update(tx, device.id, { thingLifecycle: operation });
+    }
+  }
+
+  async releaseThingOperation(
+    deviceId: string,
+    operation: "provisioning" | "deleting",
+  ): Promise<Result<void>> {
+    return tryCatch(async () => {
+      await this.database
+        .update(iotDevices)
+        .set({ thingLifecycle: operation === "provisioning" ? "attempted" : "delete_pending" })
+        .where(and(eq(iotDevices.id, deviceId), eq(iotDevices.thingLifecycle, operation)));
+    });
+  }
+
   private deviceById(db: DbOrTx, deviceId: string) {
     return db.select(deviceColumns).from(iotDevices).where(eq(iotDevices.id, deviceId)).limit(1);
   }
@@ -328,6 +363,25 @@ export class IotDeviceRepository {
         .returning(deviceColumns);
       return results.length === 0 ? null : results[0];
     });
+  }
+
+  async saveCertificate(
+    tx: Transaction,
+    deviceId: string,
+    certificate: { certificateId: string; certificateArn: string },
+  ): Promise<IotDeviceDto | null> {
+    const device = await this.findByIdForUpdate(tx, deviceId);
+    if (!device) {
+      return null;
+    }
+    if (device.thingLifecycle === "deleting" || device.thingLifecycle === "delete_pending") {
+      throw AppError.conflict(
+        "Device deletion is pending",
+        ErrorCodes.IOT_DEVICE_OPERATION_IN_PROGRESS,
+      );
+    }
+    const { certificateId, certificateArn } = certificate;
+    return this.update(tx, deviceId, { certificateId, certificateArn, status: "active" });
   }
 
   async update(

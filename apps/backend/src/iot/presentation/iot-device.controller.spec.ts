@@ -34,11 +34,6 @@ import type { DeviceReads } from "../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../core/ports/serving-store.port";
 import type { ServingStorePort } from "../core/ports/serving-store.port";
 
-const RETURNED_THING = {
-  thingName: "ambyte_TEST-SERIAL",
-  thingArn: "arn:aws:iot:eu-central-1:000000000000:thing/ambyte_TEST-SERIAL",
-};
-
 describe("IotDeviceController", () => {
   const testApp = TestHarness.App;
   let userId: string;
@@ -56,7 +51,14 @@ describe("IotDeviceController", () => {
     userId = await testApp.createTestUser({ name: "Owner" });
     awsAdapter = testApp.module.get(AwsAdapter);
     databricksAdapter = testApp.module.get(DatabricksAdapter);
-    vi.spyOn(awsAdapter, "createThing").mockResolvedValue(success(RETURNED_THING));
+    vi.spyOn(awsAdapter, "createThing").mockImplementation(({ thingName }) =>
+      Promise.resolve(
+        success({
+          thingName,
+          thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${thingName}`,
+        }),
+      ),
+    );
     vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
     vi.spyOn(awsAdapter, "listThingPrincipals").mockResolvedValue(success([]));
     vi.spyOn(awsAdapter, "getCognitoIdentityId").mockResolvedValue(
@@ -83,7 +85,7 @@ describe("IotDeviceController", () => {
         .send(registerBody)
         .expect(StatusCodes.CREATED);
 
-      expect(response.body.thingName).toBe(RETURNED_THING.thingName);
+      expect(response.body.thingName).toBe("ambyte_AA:BB:CC:DD:EE:FF");
       expect(response.body.status).toBe("registered");
     });
 
@@ -397,7 +399,11 @@ describe("IotDeviceController", () => {
 
   describe("listIotDevices", () => {
     it("lists the user's devices (200)", async () => {
-      const { searchVector: _searchVector, ...device } = await testApp.createIotDevice({
+      const {
+        searchVector: _searchVector,
+        thingLifecycle: _thingLifecycle,
+        ...device
+      } = await testApp.createIotDevice({
         createdBy: userId,
       });
 

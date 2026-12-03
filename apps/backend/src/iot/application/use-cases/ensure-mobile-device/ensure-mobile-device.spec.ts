@@ -93,7 +93,7 @@ describe("EnsureMobileDeviceUseCase", () => {
       expect(nudge).toHaveBeenCalledTimes(1);
     });
 
-    it("keeps no phone, and removes its Thing, when the copy it owes cannot be written", async () => {
+    it("skips AWS when the phone and its outbox entry cannot be saved", async () => {
       const deleteThing = vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
       vi.spyOn(testApp.module.get(ExperimentDataOutboxRepository), "owe").mockRejectedValue(
         new Error("outbox unavailable"),
@@ -104,7 +104,7 @@ describe("EnsureMobileDeviceUseCase", () => {
       const stored = await repo.findBySerialNumber(INSTALL_ID);
       assertSuccess(stored);
       expect(stored.value).toBeNull();
-      expect(deleteThing).toHaveBeenCalledWith(THING_NAME);
+      expect(deleteThing).not.toHaveBeenCalled();
     });
   });
 
@@ -208,14 +208,14 @@ describe("EnsureMobileDeviceUseCase", () => {
     expect(result.value.status).toBe("active");
   });
 
-  it("rolls the Thing back when the row cannot be persisted", async () => {
+  it("skips AWS when the row cannot be persisted", async () => {
     const deleteThing = vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
     vi.spyOn(repo, "create").mockRejectedValue(AppError.internal("db down"));
 
     const result = await useCase.execute(body, userId);
 
     assertFailure(result);
-    expect(deleteThing).toHaveBeenCalledWith(THING_NAME);
+    expect(deleteThing).not.toHaveBeenCalled();
   });
 
   it("resolves a create race to the winning row instead of rolling its Thing back", async () => {

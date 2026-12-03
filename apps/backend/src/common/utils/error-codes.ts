@@ -119,6 +119,7 @@ export enum ErrorCodes {
   // ==================== Domain Operations - IoT Devices ====================
   // Location: src/iot/application/use-cases/
   IOT_DEVICE_DELETE_FAILED = "IOT_DEVICE_DELETE_FAILED", // Failed to delete device
+  IOT_DEVICE_OPERATION_IN_PROGRESS = "IOT_DEVICE_OPERATION_IN_PROGRESS",
   IOT_DEVICE_NOT_FOUND = "IOT_DEVICE_NOT_FOUND", // Device not found
   IOT_DEVICE_ALREADY_EXISTS = "IOT_DEVICE_ALREADY_EXISTS", // Device serial number or thing name already registered
   IOT_DEVICE_OWNED_BY_ANOTHER_USER = "IOT_DEVICE_OWNED_BY_ANOTHER_USER", // Install id registered by a different user
