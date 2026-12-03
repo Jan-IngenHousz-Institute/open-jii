@@ -22,7 +22,10 @@ function createNotification(overrides: Partial<Notification> = {}): Notification
   };
 }
 
-function page(items: Notification[], overrides: { totalPages?: number; page?: number } = {}) {
+function page(
+  items: (Omit<Notification, "type"> & { type: string })[],
+  overrides: { totalPages?: number; page?: number } = {},
+) {
   return {
     items,
     page: 1,
@@ -54,6 +57,43 @@ describe("<NotificationsPage />", () => {
 
     expect(await screen.findByText("types.experiment_join_request_received")).toBeVisible();
     expect(screen.getByTestId("notification-unread-dot")).toBeInTheDocument();
+  });
+
+  it("marks a plain row read alongside known notifications in history", async () => {
+    const connected = createNotification({
+      id: "00000000-0000-4000-8000-000000000002",
+      type: "app_connected",
+      category: "account_security",
+      resource: null,
+      params: { appName: "Research Notebook", readAccess: "true" },
+    });
+    const unknown = {
+      ...connected,
+      id: "00000000-0000-4000-8000-000000000003",
+      type: "new_account_notice",
+    };
+    server.mount(contract.notifications.getUnreadNotificationCount, { body: { count: 3 } });
+    server.mount(contract.notifications.listNotifications, {
+      body: page([createNotification(), connected, unknown]),
+    });
+    const markRequest = server.mount(contract.notifications.markNotificationsRead, {
+      body: { updated: 1 },
+    });
+    const user = userEvent.setup();
+
+    render(<NotificationsPage />);
+
+    expect(
+      await screen.findByRole("link", { name: /types\.experiment_join_request_received/ }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: /types\.app_connected/ })).toHaveAttribute(
+      "href",
+      "/en-US/platform/account/security",
+    );
+    expect(screen.queryByRole("link", { name: /unknownNotification/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /unknownNotification/ }));
+
+    await waitFor(() => expect(markRequest.body).toEqual({ ids: [unknown.id] }));
   });
 
   it("offers Mark all read against the rows on screen, not only against the count", async () => {
