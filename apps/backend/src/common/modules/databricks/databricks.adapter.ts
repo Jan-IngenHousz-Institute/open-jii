@@ -408,6 +408,8 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
           "device_battery",
           "total_measurements",
           "processed_timestamp",
+          "timestamp",
+          "raw_id",
         ],
         whereConditions: [["experiment_id", experimentId]],
         ordering: { column: "processed_timestamp", direction: "DESC" },
@@ -429,6 +431,8 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
         battery: this.toNumberOrNull(row[index.device_battery]),
         totalMeasurements: Number(row[index.total_measurements] ?? 0),
         lastReportedAt: this.toIsoOrNull(row[index.processed_timestamp]),
+        lastCapturedAt: this.toIsoOrNull(row[index.timestamp]),
+        lastCaptureId: row[index.raw_id] ?? null,
       })),
     );
   }
