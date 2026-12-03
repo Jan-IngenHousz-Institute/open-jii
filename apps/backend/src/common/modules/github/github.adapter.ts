@@ -42,6 +42,8 @@ export class GithubAdapter {
 
     const prefix = FIRMWARE_TAG_PREFIX[family];
     const releases = await this.releasesService.listReleases(repository);
-    return prefix === undefined ? releases : releases.map((list) => firmwareLine(list, prefix));
+    return prefix === undefined
+      ? releases
+      : releases.map((list: FirmwareRelease[]) => firmwareLine(list, prefix));
   }
 }
