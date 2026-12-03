@@ -44,6 +44,15 @@ export class IssueIotCredentialsUseCase {
       );
     }
 
+    if (found.deviceType === "mobile") {
+      return failure(
+        AppError.badRequest(
+          "Certificate issuance does not apply to mobile devices",
+          ErrorCodes.IOT_CREDENTIALS_INVALID_STATE,
+        ),
+      );
+    }
+
     // Allowed from pending (never provisioned) or revoked (re-provision the same
     // device). Blocked while a live certificate exists: rotate or revoke first.
     if (found.status === "retired") {
