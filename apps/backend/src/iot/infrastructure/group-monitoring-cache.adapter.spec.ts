@@ -52,16 +52,15 @@ describe("GroupMonitoringCacheAdapter", () => {
     }
   });
 
-  it("shares a load with concurrent callers and retries an incomplete result on the next call", async () => {
+  it("runs a load for each concurrent caller and keeps only a complete result", async () => {
     const incomplete = { ...monitoring, pipelineUnavailable: true };
     load.mockResolvedValueOnce({ monitoring: incomplete, complete: false });
 
     const first = cache.getOrLoad("window", load);
     const second = cache.getOrLoad("window", load);
 
-    expect(await Promise.all([first, second])).toEqual([incomplete, incomplete]);
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(await cache.getOrLoad("window", load)).toEqual(monitoring);
+    expect(await Promise.all([first, second])).toEqual([incomplete, monitoring]);
+    expect(load).toHaveBeenCalledTimes(2);
     expect(await cache.getOrLoad("window", load)).toEqual(monitoring);
     expect(load).toHaveBeenCalledTimes(2);
   });

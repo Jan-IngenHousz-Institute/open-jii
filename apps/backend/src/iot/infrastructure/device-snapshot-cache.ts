@@ -6,9 +6,12 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+/**
+ * Keeps finished loads only, never one in flight: a load runs under the store deadline of the
+ * request that started it, which a request joining it later must not inherit.
+ */
 export class DeviceSnapshotCache<T> {
   private readonly entries = new Map<string, CacheEntry<T>>();
-  private readonly inFlight = new Map<string, Promise<T>>();
 
   constructor(private readonly isComplete: (snapshot: T) => boolean) {}
 
@@ -22,15 +25,6 @@ export class DeviceSnapshotCache<T> {
       }
     }
 
-    const pending = this.inFlight.get(key);
-    if (pending) return pending;
-
-    const request = this.loadAndStore(key, load).finally(() => this.inFlight.delete(key));
-    this.inFlight.set(key, request);
-    return request;
-  }
-
-  private async loadAndStore(key: string, load: () => Promise<T>): Promise<T> {
     const snapshot = await load();
     if (this.isComplete(snapshot)) this.store(key, snapshot);
     return snapshot;
