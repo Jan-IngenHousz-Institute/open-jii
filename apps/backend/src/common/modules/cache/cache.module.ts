@@ -15,9 +15,16 @@ import QuickLRU from "quick-lru";
       useFactory: () => ({
         ttl: 5 * 60 * 1000, // 5 minutes default TTL (ms)
         // A lapsed key stays until it is read again, so only a size bound lets go of keys nobody
-        // reads any more. QuickLRU holds up to twice its maxSize, and drops a key only once maxSize
-        // newer ones have arrived since it was last read.
-        stores: [new Keyv({ store: new QuickLRU({ maxSize: 2_500 }) })],
+        // reads any more. QuickLRU holds up to twice its maxSize, and can drop a key once maxSize
+        // other keys have been written or read since it was last read. Values are held as given,
+        // since parsing a large one on every hit blocks the event loop.
+        stores: [
+          new Keyv({
+            store: new QuickLRU({ maxSize: 2_500 }),
+            serialize: undefined,
+            deserialize: undefined,
+          }),
+        ],
       }),
     }),
   ],

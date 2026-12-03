@@ -289,6 +289,13 @@ describe("CacheAdapter", () => {
       expect(fetchFn).not.toHaveBeenCalled();
     });
 
+    it("serves the value it loaded rather than a parsed copy", async () => {
+      const snapshot = { rows: [{ day: "2026-12-01", measurements: 3 }] };
+      await metricsCache.tryCache("held-key", () => Promise.resolve(snapshot));
+
+      expect(await metricsCache.tryCache("held-key", vi.fn())).toBe(snapshot);
+    });
+
     it("invalidates so the next read fetches again", async () => {
       await cacheManager.set("metrics:inv-key", {
         value: { registeredUsers: 7 },
@@ -619,6 +626,14 @@ describe("CacheAdapter", () => {
 
       expect(await cacheManager.get("kept")).toBe("kept");
       expect(await cacheManager.get("first")).toBeUndefined();
+    });
+
+    it("serves the value it was given rather than a parsed copy", async () => {
+      const value = { rows: [{ day: "2026-12-01", measurements: 3 }] };
+
+      await cacheManager.set("held", value);
+
+      expect(await cacheManager.get("held")).toBe(value);
     });
   });
 });
