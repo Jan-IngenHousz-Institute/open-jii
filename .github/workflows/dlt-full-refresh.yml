@@ -47,6 +47,7 @@ jobs:
     concurrency:
       group: databricks-pipelines-${{ inputs.environment }}
       cancel-in-progress: false
+      queue: max
     environment: ${{ inputs.environment }}
     env:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
