@@ -584,6 +584,26 @@ describe("EmailAdapter", () => {
     });
   });
 
+  describe("sendAppConnectionNotification", () => {
+    it("delegates to NotificationsService with the input unchanged", async () => {
+      const notificationSpy = vi
+        .spyOn(notificationsService, "sendAppConnectionNotification")
+        .mockResolvedValue(success(undefined));
+      const input = {
+        type: "app_connected",
+        appName: "Research Notebook",
+        connectedAt: "2026-12-02T09:30:00.000Z",
+        readAccess: "true",
+        email: "owner@example.com",
+      } as const;
+
+      const result = await adapter.sendAppConnectionNotification(input);
+
+      assertSuccess(result);
+      expect(notificationSpy).toHaveBeenCalledExactlyOnceWith(input);
+    });
+  });
+
   describe("the calibration run notifications", () => {
     it.each([
       "sendCalibrationRunAwaitingApprovalNotification",
