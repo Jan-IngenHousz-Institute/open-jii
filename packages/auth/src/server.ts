@@ -194,7 +194,11 @@ export const auth = betterAuth({
       rpName: "openJII",
       origin: clientUrl,
     }),
-    jwt({ disableSettingJwtHeader: true }),
+    jwt({
+      disableSettingJwtHeader: true,
+      // OpenID Connect Discovery requires RS256 among the ID token signing algorithms.
+      jwks: { keyPairConfig: { alg: "RS256", modulusLength: 2048 } },
+    }),
     oauthAuthorizationScopes(),
     mcp({
       resource: mcpResource,

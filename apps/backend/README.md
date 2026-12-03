@@ -21,6 +21,18 @@ pnpm dev:fb                # backend + web together
 pnpm --filter backend dev
 ```
 
+### Token signing key
+
+The backend signs the tokens it issues to connected apps with an RS256 key from the `jwks` table,
+whose private half is encrypted with `AUTH_SECRET`, and creates the key with the first token. If
+token requests fail with "Failed to decrypt private key" after `AUTH_SECRET` changed, or the local
+database holds a key of another type, remove the stored key; the backend creates a new RS256 key
+with the next token:
+
+```bash
+psql "$DATABASE_URL" -c 'DELETE FROM jwks;'
+```
+
 ### Scripts
 
 ```bash
