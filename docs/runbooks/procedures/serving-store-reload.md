@@ -179,7 +179,7 @@ then on, and none before.
 1. Note an experiment whose older rows the store holds without firmware. As the admin:
 
    ```sql
-   SELECT experiment_id, count() - count(device_version) AS without_firmware
+   SELECT experiment_id, countIf(device_version IS NULL OR device_firmware IS NULL) AS without_firmware
    FROM store.measurements
    GROUP BY experiment_id
    ORDER BY without_firmware DESC
@@ -196,7 +196,8 @@ then on, and none before.
    the admin:
 
    ```sql
-   SELECT count() AS captures, count(device_version) AS with_firmware, count(device_battery) AS with_battery
+   SELECT count() AS captures, count(device_version) AS with_version, count(device_firmware) AS with_firmware,
+     count(device_battery) AS with_battery
    FROM store.measurements FINAL
    WHERE experiment_id = '<experiment id>';
    ```
@@ -204,9 +205,10 @@ then on, and none before.
    In the Databricks SQL editor, counting each capture once, as the store keeps it:
 
    ```sql
-   SELECT count(*) AS captures, count(device_version) AS with_firmware, count(device_battery) AS with_battery
+   SELECT count(*) AS captures, count(device_version) AS with_version, count(device_firmware) AS with_firmware,
+     count(device_battery) AS with_battery
    FROM (
-     SELECT device_version, device_battery,
+     SELECT device_version, device_firmware, device_battery,
        row_number() OVER (PARTITION BY timestamp, id, coalesce(device_id, '') ORDER BY processed_timestamp DESC) AS copy
      FROM <catalog>.centrum.clean_data
      WHERE experiment_id = '<experiment id>'
@@ -214,9 +216,9 @@ then on, and none before.
    WHERE copy = 1;
    ```
 
-   For an experiment that has received no rows since the reload, the three counts match. If
-   `with_firmware` or `with_battery` is lower on the store, its device pages would show those rows
-   without them: reload `measurements` for that experiment and check again.
+   For an experiment that has received no rows since the reload, the four counts match. If
+   `with_version`, `with_firmware` or `with_battery` is lower on the store, its device pages would
+   show those rows without them: reload `measurements` for that experiment and check again.
 
 3. Start the device events sink. Silver's `clean_device_lifecycle_events` keeps a change feed only
    from the commit that switched it on. The sink starts at that version or a later one, so every
