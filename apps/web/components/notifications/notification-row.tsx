@@ -6,6 +6,7 @@ import { LocalTime } from "@/components/shared/local-time";
 import { useLocale } from "@/hooks/useLocale";
 import {
   ArrowRightLeft,
+  Bell,
   BookOpen,
   Building2,
   CircleCheck,
@@ -167,28 +168,30 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
   const { t } = useTranslation("notifications");
   const locale = useLocale();
 
-  const Icon = TYPE_ICON[notification.type];
-  const path = TYPE_PATH[notification.type](notification.resource);
+  const type = Object.hasOwn(TYPE_ICON, notification.type) ? notification.type : null;
+  const Icon = type ? TYPE_ICON[type] : Bell;
+  const path = type ? TYPE_PATH[type](notification.resource) : null;
   const isUnread = notification.readAt === null;
   // `replace` keeps stored params apart from i18next's own options, so a future param
   // named `count` or `context` interpolates instead of changing how `t` behaves. The
   // options set on purpose are `context`, which picks a type's variant copy, and `count`,
   // set only for an upload that left files out, which picks that copy's plural.
-  const isAppNotice =
-    notification.type === "app_connected" || notification.type === "app_disconnected";
-  const summary = t(`types.${notification.type}`, {
-    replace: {
-      ...notification.params,
-      ...(isAppNotice && {
-        appName: notification.params.appName || t("unnamedApp"),
-      }),
-      actor: personName({ displayName: notification.actor?.name }, t, { placement: "text" }),
-    },
-    context: copyContext(notification),
-    ...pluralCount(notification),
-  });
+  const isAppNotice = type === "app_connected" || type === "app_disconnected";
+  const summary = type
+    ? t(`types.${type}`, {
+        replace: {
+          ...notification.params,
+          ...(isAppNotice && {
+            appName: notification.params.appName || t("unnamedApp"),
+          }),
+          actor: personName({ displayName: notification.actor?.name }, t, { placement: "text" }),
+        },
+        context: copyContext(notification),
+        ...pluralCount(notification),
+      })
+    : t("unknownNotification");
   const message =
-    notification.type === "app_connected"
+    type === "app_connected"
       ? [
           summary,
           ...(notification.params.readAccess === "true" ? [t("appPermissions.read")] : []),

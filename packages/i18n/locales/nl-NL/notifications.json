@@ -6,6 +6,7 @@
   "unreadCount": "{{count}} ongelezen",
   "someone": "Iemand",
   "unnamedApp": "Een app",
+  "unknownNotification": "Je hebt een nieuwe melding",
   "appPermissions": {
     "read": "Kan lezen wat je in openJII kunt openen",
     "write": "Kan wijzigingen doorvoeren die je goedkeurt"

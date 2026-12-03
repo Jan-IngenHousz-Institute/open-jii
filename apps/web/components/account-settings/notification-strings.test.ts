@@ -62,6 +62,10 @@ describe("notifications locale coverage", () => {
       expect(bundle.unnamedApp).toMatch(/\S/);
     });
 
+    it("has a message for an unknown notification", () => {
+      expect(bundle.unknownNotification).toMatch(/\S/);
+    });
+
     it("keeps preferences.* in parity with en-US, with no empty value", () => {
       expect(Object.keys(bundle.preferences).sort()).toEqual(
         Object.keys(enNotifications.preferences).sort(),
