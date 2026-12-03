@@ -1,4 +1,5 @@
 import {
+  createSecondaryDatabase,
   eq,
   experimentDataOutbox,
   iotDevices,
@@ -9,6 +10,8 @@ import {
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { assertFailure, assertSuccess, success } from "../../../../common/utils/fp-utils";
+import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
+import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
 import { TestHarness } from "../../../../test/test-harness";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { EnsureConnectedDeviceUseCase } from "./ensure-connected-device";
@@ -166,6 +169,28 @@ describe("EnsureConnectedDeviceUseCase", () => {
     assertFailure(result);
     expect(result.error.statusCode).toBe(409);
     expect(result.error.code).toBe(ErrorCodes.IOT_DEVICE_IDENTITY_COLLISION);
+  });
+
+  it("returns the lookup failure without registering or queuing the unit", async () => {
+    const { database, close } = createSecondaryDatabase();
+    await close();
+    const disconnectedUseCase = new EnsureConnectedDeviceUseCase(
+      new IotDeviceRepository(database),
+      testApp.module.get(ExperimentDataOutboxRepository),
+      testApp.module.get(ExperimentDataOutboxWorker),
+    );
+
+    const result = await disconnectedUseCase.execute(
+      { family: "ambit", serialNumber: MAC },
+      userId,
+    );
+
+    assertFailure(result);
+    expect(result.error.statusCode).toBe(500);
+    const stored = await repo.findBySerialNumber(MAC);
+    assertSuccess(stored);
+    expect(stored.value).toBeNull();
+    expect(await testApp.database.select().from(experimentDataOutbox)).toEqual([]);
   });
 
   it("keeps no row when the registry write fails", async () => {

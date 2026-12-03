@@ -25,6 +25,10 @@ describe("INFO contract", () => {
     expect(parseInfoData("BAD COMMAND")).toBeNull();
     expect(parseInfoData("")).toBeNull();
   });
+
+  it.each([undefined, null, "device info"])("rejects a successful reply with data %j", (data) => {
+    expect(parseInfoData(JSON.stringify({ status: "success", data }))).toBeNull();
+  });
 });
 
 describe("reportedMac", () => {
