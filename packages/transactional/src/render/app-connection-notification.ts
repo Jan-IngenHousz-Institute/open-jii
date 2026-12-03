@@ -7,8 +7,8 @@ export type AppConnectionNotificationDetails =
       type: "app_connected";
       appName?: string;
       connectedAt: string;
-      readAccess?: string;
-      writeAccess?: string;
+      readAccess?: "true";
+      writeAccess?: "true";
     }
   | { type: "app_disconnected"; appName?: string };
 
@@ -35,8 +35,8 @@ export async function renderAppConnectionNotification(
     ? {
         time: `${dateFormat.format(new Date(params.connectedAt))} UTC`,
         permissions: [
-          ...(params.readAccess ? ["Can read what you can open in openJII"] : []),
-          ...(params.writeAccess ? ["Can make changes you approve"] : []),
+          ...(params.readAccess === "true" ? ["Can read what you can open in openJII"] : []),
+          ...(params.writeAccess === "true" ? ["Can make changes you approve"] : []),
         ],
       }
     : undefined;

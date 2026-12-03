@@ -11,6 +11,11 @@ interface AppConnectionNotificationProps {
   connection?: { time: string; permissions: string[] };
 }
 
+function truncateAppName(name: string): string {
+  const characters = Array.from(name);
+  return characters.length > 32 ? `${characters.slice(0, 31).join("").trimEnd()}…` : name;
+}
+
 export function AppConnectionNotification({
   host,
   baseUrl,
@@ -19,7 +24,13 @@ export function AppConnectionNotification({
   appName,
   connection,
 }: AppConnectionNotificationProps) {
-  const app = appName ? <strong>{appName}</strong> : "An app";
+  const app = appName ? (
+    <strong style={{ overflowWrap: "anywhere", wordBreak: "break-word" }}>
+      {truncateAppName(appName)}
+    </strong>
+  ) : (
+    "An app"
+  );
 
   return (
     <EmailLayout preview={subject} senderName="openJII" host={host} baseUrl={baseUrl}>
@@ -33,7 +44,7 @@ export function AppConnectionNotification({
               {app} was connected to your openJII account on {connection.time}.
             </>
           ) : (
-            <>{app} was disconnected from your openJII account and can no longer act for you.</>
+            <>{app} was disconnected from your openJII account.</>
           )}
         </Text>
         {connection?.permissions.map((permission) => (

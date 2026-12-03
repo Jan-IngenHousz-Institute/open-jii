@@ -2,6 +2,7 @@
  * Renders all emails and writes the HTML output to dist/email-previews/.
  */
 import { mkdirSync, writeFileSync } from "fs";
+import assert from "node:assert/strict";
 import { join } from "path";
 
 import { renderAccessGrantedNotification } from "../render/access-granted-notification.ts";
@@ -185,6 +186,22 @@ async function main(): Promise<void> {
   write("app-connected", { ...connected, preview: connected.subject });
   const disconnected = await renderAppConnectionNotification({ ...app, type: "app_disconnected" });
   write("app-disconnected", { ...disconnected, preview: disconnected.subject });
+
+  for (const [fixture, appName, shortened] of [
+    ["unbroken", "W".repeat(160), `${"W".repeat(31)}…`],
+    ["multi-word", "Research Notebook ".repeat(9), "Research Notebook Research Note…"],
+  ] as const) {
+    const message = await renderAppConnectionNotification({
+      ...app,
+      appName,
+      type: "app_disconnected",
+    });
+    assert.ok(message.html.includes(shortened));
+    assert.ok(message.text.includes(shortened));
+    assert.ok(!message.html.includes(appName.trim()));
+    assert.ok(!message.text.includes(appName.trim()));
+    write(`app-disconnected-${fixture}-name`, { ...message, preview: message.subject });
+  }
 
   write(
     "calibration-run-approved",
