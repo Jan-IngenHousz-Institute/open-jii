@@ -5,6 +5,7 @@ import { DatabricksModule } from "../common/modules/databricks/databricks.module
 import { EmailAdapter } from "../common/modules/email/services/email.adapter";
 import { EmailModule } from "../common/modules/email/services/email.module";
 import { ExperimentModule } from "../experiments/experiment.module";
+import { McpCaller } from "../mcp/mcp-caller";
 import { NewsletterQueueModule } from "../newsletter/newsletter-queue.module";
 import { NotificationModule } from "../notifications/notification.module";
 import { AcceptPendingInvitationsUseCase } from "./application/use-cases/accept-pending-invitations/accept-pending-invitations";
@@ -80,6 +81,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     CreateInvitationUseCase,
     GetInvitationsUseCase,
     RevokeInvitationUseCase,
+    McpCaller,
 
     // Auth hooks
     UserAuthHook,
@@ -89,7 +91,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
   ],
   exports: [
     UserRepository,
-    GetUserUseCase,
+    McpCaller,
     InvitationRepository,
     CreateInvitationUseCase,
     GetInvitationsUseCase,

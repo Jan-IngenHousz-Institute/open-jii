@@ -1,11 +1,20 @@
 import { z } from "zod";
 
-import { zMyOrganizationList } from "../organization/organization.schema.ts";
-import { zUser } from "./user.schema.ts";
+import { zOrganizationRole } from "../organization/organization.schema.ts";
 
 export const zWhoAmIInput = z.strictObject({});
 
 export const zWhoAmIOutput = z.object({
-  user: zUser,
-  organizations: zMyOrganizationList,
+  user: z.object({
+    id: z.guid(),
+    name: z.string(),
+    email: z.string(),
+  }),
+  organizations: z.array(
+    z.object({
+      id: z.guid(),
+      name: z.string(),
+      role: zOrganizationRole,
+    }),
+  ),
 });
