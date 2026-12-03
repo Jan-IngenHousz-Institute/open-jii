@@ -73,7 +73,7 @@ function groupByMonth(entries: ReleaseNoteFields[], locale: string): MonthGroup[
   const byKey = new Map<string, MonthGroup>();
 
   for (const entry of entries) {
-    const date = entry.publishedAt ? new Date(entry.publishedAt as string) : null;
+    const date = entry.publishedAt ? new Date(entry.publishedAt) : null;
     const valid = date !== null && !Number.isNaN(date.getTime());
     const key = valid ? `${date.getFullYear()}-${date.getMonth()}` : "undated";
 

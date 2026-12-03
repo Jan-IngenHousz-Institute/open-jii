@@ -125,8 +125,8 @@ export function Heatmap({
           // Gaps and layout
           hoverongaps: series.hoverongaps !== false,
           connectgaps: series.connectgaps === true,
-          xgap: series.xgap || 1,
-          ygap: series.ygap || 1,
+          xgap: series.xgap ?? 1,
+          ygap: series.ygap ?? 1,
           transpose: series.transpose || false,
 
           visible: series.visible,

@@ -17,7 +17,23 @@ export function pivotToMatrix(
   xColumn: string,
   yColumn: string,
   zRowKey: string,
-): { xCategories: (string | number)[]; yCategories: (string | number)[]; z: number[][] } {
+) {
+  const { xCategories, yCategories, buildMatrix } = prepareMatrixPivot(
+    rows,
+    xColumn,
+    yColumn,
+    zRowKey,
+  );
+  return { xCategories, yCategories, z: buildMatrix() };
+}
+
+export function prepareMatrixPivot(
+  rows: Record<string, unknown>[],
+  xColumn: string,
+  yColumn: string,
+  zRowKey: string,
+  includeEmptyAxes = false,
+) {
   const xSeen = new Set<string | number>();
   const ySeen = new Set<string | number>();
   const xCategoriesRaw: (string | number)[] = [];
@@ -31,7 +47,7 @@ export function pivotToMatrix(
     if (xCell === null || yCell === null) {
       continue;
     }
-    if (typeof zCell !== "number") {
+    if (!includeEmptyAxes && typeof zCell !== "number") {
       continue;
     }
 
@@ -43,29 +59,37 @@ export function pivotToMatrix(
       ySeen.add(yCell);
       yCategoriesRaw.push(yCell);
     }
-    cells.push({ x: xCell, y: yCell, z: zCell });
+    if (typeof zCell === "number") {
+      cells.push({ x: xCell, y: yCell, z: zCell });
+    }
   }
 
   const xCategories = orderCategories(xCategoriesRaw);
   const yCategories = orderCategories(yCategoriesRaw);
-  const xIndex = new Map<string | number, number>(xCategories.map((v, i) => [v, i]));
-  const yIndex = new Map<string | number, number>(yCategories.map((v, i) => [v, i]));
 
-  const z: number[][] = new Array<number[]>(yCategories.length);
-  for (let i = 0; i < yCategories.length; i++) {
-    z[i] = new Array<number>(xCategories.length).fill(NaN);
-  }
-  // Later cells with the same (x, y) overwrite earlier ones.
-  for (const { x, y, z: value } of cells) {
-    const xi = xIndex.get(x);
-    const yi = yIndex.get(y);
-    if (xi === undefined || yi === undefined) {
-      continue;
-    }
-    z[yi][xi] = value;
-  }
+  return {
+    xCategories,
+    yCategories,
+    buildMatrix: () => {
+      const xIndex = new Map<string | number, number>(xCategories.map((v, i) => [v, i]));
+      const yIndex = new Map<string | number, number>(yCategories.map((v, i) => [v, i]));
 
-  return { xCategories, yCategories, z };
+      const z: number[][] = new Array<number[]>(yCategories.length);
+      for (let i = 0; i < yCategories.length; i++) {
+        z[i] = new Array<number>(xCategories.length).fill(NaN);
+      }
+      // Later cells with the same (x, y) overwrite earlier ones.
+      for (const { x, y, z: value } of cells) {
+        const xi = xIndex.get(x);
+        const yi = yIndex.get(y);
+        if (xi === undefined || yi === undefined) {
+          continue;
+        }
+        z[yi][xi] = value;
+      }
+      return z;
+    },
+  };
 }
 
 /** Sort numeric and ISO-timestamp axes ascending; leave categorical axes first-seen. */

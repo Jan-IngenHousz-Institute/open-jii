@@ -3,7 +3,6 @@ import { draftMode } from "next/headers";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
 
-import { PageBlogPostOrder } from "@repo/cms/lib/__generated/sdk";
 import type { PageBlogPostFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 import initTranslations from "@repo/i18n/server";
 
@@ -16,7 +15,7 @@ async function fetchLatestPosts(locale: string, preview: boolean) {
   return (preview ? previewClient : client).pageBlogPostCollection({
     limit: 3,
     locale,
-    order: PageBlogPostOrder.PublishedDateDesc,
+    order: "publishedDate_DESC",
     preview,
   });
 }

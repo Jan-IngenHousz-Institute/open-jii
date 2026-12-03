@@ -8,6 +8,7 @@ import type { ReferenceLineSpec } from "@repo/ui/components/charts/types";
 export interface ColorEncodingOptions {
   colorMode?: "continuous" | "categorical";
   colorMap?: Record<string, string>;
+  markerShapePerGroup?: boolean;
 }
 
 export interface BarChartOptions {

@@ -1,3 +1,4 @@
+import { createReleaseNote } from "@/test/factories";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getAllReleaseNotes,
@@ -35,8 +36,8 @@ describe("release detail metadata", () => {
 describe("release detail prerendering", () => {
   it("builds every published note ahead in the locale its layout builds", async () => {
     vi.mocked(getAllReleaseNotes).mockResolvedValue([
-      { __typename: "ComponentReleaseNote", sys: { id: "1" }, slug: "summer-update" },
-      { __typename: "ComponentReleaseNote", sys: { id: "2" }, slug: null },
+      createReleaseNote({ sys: { id: "1" }, slug: "summer-update" }),
+      createReleaseNote({ sys: { id: "2" }, slug: null }),
     ]);
 
     const params = await generateStaticParams({ params: { locale: "en-US" } });

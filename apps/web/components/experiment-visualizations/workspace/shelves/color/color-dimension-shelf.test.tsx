@@ -7,7 +7,9 @@ import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/exp
 
 import { lineChartType } from "../../../charts/basic/line";
 import { scatterChartType } from "../../../charts/basic/scatter";
+import { ScatterStylePanel } from "../../../charts/basic/scatter/panels/style-panel";
 import type { ChartFormValues } from "../../../charts/chart-config";
+import { narrowChartConfig } from "../../../charts/chart-config";
 import { DataSourcesFieldArrayProvider } from "../../context/data-sources-field-array-context";
 import { ColorDimensionShelf } from "./color-dimension-shelf";
 
@@ -205,50 +207,62 @@ describe("ColorDimensionShelf", () => {
     expect(screen.getByText("workspace.shelves.showColorbar")).toBeInTheDocument();
   });
 
-  // A chart saved through the API has no colorMode; the renderer then goes by the
-  // column type, and the shelf has to say the same without writing anything.
-  describe("with no colorMode saved", () => {
-    function renderScatter(colorColumn: string) {
-      const { colorMode: _unset, ...config } = scatterChartType.defaultConfig();
-      return renderShelf((form) => <ColorDimensionShelf form={form} columns={columns} />, {
-        useFormProps: {
-          defaultValues: defaults({
-            chartFamily: scatterChartType.family,
-            chartType: scatterChartType.type,
-            config,
-            dataConfig: {
-              tableName: "readings",
-              dataSources: [
-                { tableName: "readings", columnName: "time", role: "x" },
-                { tableName: "readings", columnName: "temp", role: "y" },
-                { tableName: "readings", columnName: colorColumn, role: "color" },
-              ],
-            },
-          }),
-        },
+  it.each([
+    { colorMode: undefined, column: "sensor", effectiveMode: "Categorical" },
+    { colorMode: null, column: "sensor", effectiveMode: "Categorical" },
+    { colorMode: "automatic", column: "sensor", effectiveMode: "Categorical" },
+    { colorMode: undefined, column: "temp", effectiveMode: "Continuous" },
+    { colorMode: null, column: "temp", effectiveMode: "Continuous" },
+    { colorMode: "automatic", column: "temp", effectiveMode: "Continuous" },
+    { colorMode: "categorical", column: "temp", effectiveMode: "Categorical" },
+    { colorMode: "continuous", column: "sensor", effectiveMode: "Continuous" },
+  ])(
+    "agrees with the marker shape switch for $column with saved mode $colorMode",
+    async ({ colorMode, column, effectiveMode }) => {
+      const user = userEvent.setup();
+      const config = narrowChartConfig({
+        config: { ...scatterChartType.defaultConfig(), colorMode },
       });
-    }
-
-    it("shows categorical for a text column", async () => {
-      const user = userEvent.setup();
-      const { form } = renderScatter("sensor");
+      const { form } = renderShelf(
+        (form) => (
+          <>
+            <ColorDimensionShelf form={form} columns={columns} />
+            <ScatterStylePanel form={form} columns={columns} />
+          </>
+        ),
+        {
+          useFormProps: {
+            defaultValues: defaults({
+              chartFamily: scatterChartType.family,
+              chartType: scatterChartType.type,
+              config,
+              dataConfig: {
+                tableName: "readings",
+                dataSources: [
+                  { tableName: "readings", columnName: "time", role: "x" },
+                  { tableName: "readings", columnName: "temp", role: "y" },
+                  { tableName: "readings", columnName: column, role: "color" },
+                ],
+              },
+            }),
+          },
+        },
+      );
 
       await expandShelf(user);
-      const modePicker = screen.getAllByRole("combobox")[1];
-      expect(modePicker).toHaveTextContent("workspace.shelves.colorModeCategorical");
-      expect(screen.getByText("workspace.shelves.colorModeCategoricalHelp")).toBeInTheDocument();
-      expect(form.getValues("config.colorMode")).toBeUndefined();
-    });
+      const modePicker = screen.getByRole("combobox", { name: "workspace.shelves.colorMode" });
+      expect(modePicker).toHaveTextContent(`workspace.shelves.colorMode${effectiveMode}`);
 
-    it("shows continuous for a numeric column", async () => {
-      const user = userEvent.setup();
-      const { form } = renderScatter("temp");
-
-      await expandShelf(user);
-      const modePicker = screen.getAllByRole("combobox")[1];
-      expect(modePicker).toHaveTextContent("workspace.shelves.colorModeContinuous");
-      expect(screen.getByText("workspace.shelves.colorScale")).toBeInTheDocument();
-      expect(form.getValues("config.colorMode")).toBeUndefined();
-    });
-  });
+      await user.click(screen.getByRole("button", { name: "workspace.style.scatterOptions" }));
+      const toggle = screen.getByRole("switch", { name: "workspace.style.markerShapePerGroup" });
+      if (effectiveMode === "Categorical") {
+        expect(screen.getByText("workspace.shelves.colorModeCategoricalHelp")).toBeInTheDocument();
+        expect(toggle).toBeEnabled();
+      } else {
+        expect(screen.getByText("workspace.shelves.colorScale")).toBeInTheDocument();
+        expect(toggle).toBeDisabled();
+      }
+      expect(form.getValues("config.colorMode")).toBe(colorMode);
+    },
+  );
 });

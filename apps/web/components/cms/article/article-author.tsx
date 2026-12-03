@@ -6,12 +6,12 @@ import {
 } from "@contentful/live-preview/react";
 import type { FC } from "react";
 
-import type { PageBlogPostFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import type { ReferencePageBlogPostFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 
 import { CtfImage } from "../contentful/ctf-image";
 
 interface ArticleAuthorProps {
-  article: PageBlogPostFieldsFragment;
+  article: ReferencePageBlogPostFieldsFragment;
   noAvatar?: boolean;
   isTile?: boolean;
 }
