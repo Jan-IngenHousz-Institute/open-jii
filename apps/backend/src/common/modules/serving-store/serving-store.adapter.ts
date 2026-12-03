@@ -415,11 +415,13 @@ export class ServingStoreAdapter
         ),
       );
     }
-    return failure(
-      AppError.badRequest(
-        "The read's statement passes the store's limit on a query's size",
-        "INVALID_QUERY_INPUT",
-      ),
+    return failure(this.statementTooLarge());
+  }
+
+  private statementTooLarge(): AppError {
+    return AppError.badRequest(
+      "The read's statement passes the store's limit on a query's size",
+      "INVALID_QUERY_INPUT",
     );
   }
 
@@ -500,6 +502,12 @@ export class ServingStoreAdapter
    * also be refused once filled.
    */
   async executeQuery(query: StoreQuery): Promise<Result<SchemaData>> {
+    // A built read was measured by its count; a statement wrapping it, such as its device labels,
+    // may be longer.
+    if (!this.client.fitsQuerySize(query.sql)) {
+      return failure(this.statementTooLarge());
+    }
+
     const rows: (string | null)[][] = [];
     const size = new PageBytes();
     const read = await this.client.stream(query.sql, this.settingsOf(query), (row) => {
