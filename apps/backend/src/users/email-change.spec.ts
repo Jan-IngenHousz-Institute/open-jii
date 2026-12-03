@@ -350,9 +350,11 @@ describe("changing the address of an account that has one", () => {
       const { userId } = await signIn(NEW_EMAIL);
       const deleter = createSecondaryDatabase();
       const observer = createSecondaryDatabase();
+      // Released and settled however the test ends, so nothing is left holding a connection.
+      let release: () => void = () => undefined;
+      const started: Promise<unknown>[] = [];
       try {
         let written!: () => void;
-        let release!: () => void;
         const insertDone = new Promise<void>((resolve) => {
           written = resolve;
         });
@@ -375,11 +377,13 @@ describe("changing the address of an account that has one", () => {
           previousEmail: OLD_EMAIL,
           newEmail: NEW_EMAIL,
         });
+        started.push(carried);
         await insertDone;
         const [{ pid }] = await deleter.database.execute<{ pid: number }>(
           sql`SELECT pg_backend_pid() AS pid`,
         );
         const deleted = deleteOn(deleter.database, userId);
+        started.push(deleted);
         await vi.waitFor(
           async () => {
             const [{ waiting }] = await observer.database.execute<{ waiting: number }>(
@@ -395,6 +399,8 @@ describe("changing the address of an account that has one", () => {
 
         expect(await noticesFor(userId)).toEqual([]);
       } finally {
+        release();
+        await Promise.allSettled(started);
         await deleter.close();
         await observer.close();
       }
@@ -403,10 +409,12 @@ describe("changing the address of an account that has one", () => {
       const { userId } = await signIn(NEW_EMAIL);
       const deleter = createSecondaryDatabase();
       const observer = createSecondaryDatabase();
+      // Released and settled however the test ends, so nothing is left holding a connection.
+      let proceed: () => void = () => undefined;
+      const started: Promise<unknown>[] = [];
       try {
         const [{ pid }] = await db.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
         let locked!: () => void;
-        let proceed!: () => void;
         const accountLocked = new Promise<void>((resolve) => {
           locked = resolve;
         });
@@ -419,6 +427,7 @@ describe("changing the address of an account that has one", () => {
           await mayProceed;
           await testApp.module.get(UserRepository).delete(tx, userId);
         });
+        started.push(deleted);
         await accountLocked;
 
         // The notice itself, as the carry sends it once its move has gone through.
@@ -428,6 +437,7 @@ describe("changing the address of an account that has one", () => {
           actorId: null,
           params: { previousEmail: OLD_EMAIL, newEmail: NEW_EMAIL },
         });
+        started.push(dispatched);
         await vi.waitFor(
           async () => {
             const [{ waiting }] = await observer.database.execute<{ waiting: number }>(
@@ -443,6 +453,8 @@ describe("changing the address of an account that has one", () => {
 
         expect(await noticesFor(userId)).toEqual([]);
       } finally {
+        proceed();
+        await Promise.allSettled(started);
         await deleter.close();
         await observer.close();
       }

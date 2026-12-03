@@ -99,6 +99,17 @@ describe("SignInMethodsCard", () => {
         tile("signInMethods.emailTitle").queryByRole("button", { name: "changeEmail.button" }),
       ).not.toBeInTheDocument();
     });
+
+    it("treats a real address that was never confirmed as no address, offering no change", () => {
+      signedInAs({ email: EMAIL, emailVerified: false });
+
+      render(<SignInMethodsCard />);
+
+      const email = tile("signInMethods.emailTitle");
+      expect(email.getByText("signInMethods.emailUnusable")).toBeInTheDocument();
+      expect(email.queryByText("signInMethods.emailBadge")).not.toBeInTheDocument();
+      expect(email.queryByRole("button", { name: "changeEmail.button" })).not.toBeInTheDocument();
+    });
   });
 
   describe("the passkeys tile", () => {

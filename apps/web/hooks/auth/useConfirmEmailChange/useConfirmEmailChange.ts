@@ -22,17 +22,17 @@ export function useConfirmEmailChange() {
   return useMutation({
     mutationFn: async ({ newEmail, otp }: { newEmail: string; otp: string }) =>
       authClient.emailOtp.changeEmail({ newEmail, otp }),
-    onSuccess: async (response) => {
+    onSuccess: (response) => {
       if (response.error?.code === "SESSION_NOT_FRESH") {
         toastSignInAgain(t("signInMethods.sessionTooOld"), t("signInMethods.signInAgain"));
       }
       if (response.data) {
         // The client refreshes the session after a code sign-in, but not after this route.
         authClient.$store.notify("$sessionSignal");
-        // The address has changed by now, so a refresh that fails must not report the change
-        // as failed. The organization invitations sit under `auth` too; both lists are read by
-        // address.
-        await Promise.allSettled([
+        // The address has changed by now, so the change is reported without waiting on these,
+        // and one that fails is let go. The organization invitations sit under `auth` too;
+        // both lists are read by address.
+        void Promise.allSettled([
           queryClient.invalidateQueries({ queryKey: ["auth"] }),
           queryClient.invalidateQueries({ queryKey: orpc.newsletter.getStatus.key() }),
           queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),

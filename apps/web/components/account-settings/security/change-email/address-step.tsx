@@ -75,7 +75,7 @@ export function ChangeEmailAddressStep({
           else setErrorKey(changeEmailErrorKey(response.error));
           return;
         }
-        onCodeSent(sentTo, form.getValues("email"));
+        onCodeSent(sentTo, email);
       },
       onError: () => setErrorKey("changeEmail.errorGeneric"),
     });

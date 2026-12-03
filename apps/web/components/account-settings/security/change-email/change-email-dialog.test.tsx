@@ -1,4 +1,4 @@
-import { act, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import { act, fireEvent, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { revalidateAuth } from "~/app/actions/revalidate";
@@ -250,6 +250,75 @@ describe("ChangeEmailDialog", () => {
       });
   }
 
+  // The page under an open dialog takes no pointer events, so the press is fired at it.
+  const outsideClick = (_user: ReturnType<typeof userEvent.setup>) => {
+    act(() => {
+      fireEvent.pointerDown(document.body);
+    });
+    return Promise.resolve();
+  };
+
+  const waysOut = {
+    Back: (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(dialog().getByRole("button", { name: "Back" })),
+    Escape: (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}"),
+    "the close button": (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(dialog().getByRole("button", { name: "Close" })),
+    "an outside click": outsideClick,
+  };
+
+  it.each(
+    (Object.keys(waysOut) as (keyof typeof waysOut)[]).flatMap((way) =>
+      (["succeeds", "is refused"] as const).map((outcome) => [way, outcome] as const),
+    ),
+  )(
+    "holds every way out while a resend is pending, then gives way to %s once it %s",
+    async (way, outcome) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const settle = await resendHeld(user);
+
+      expect(dialog().getByRole("button", { name: "Back" })).toBeDisabled();
+      await user.keyboard("{Escape}");
+      await user.click(dialog().getByRole("button", { name: "Close" }));
+      await outsideClick(user);
+      expect(dialog().getByRole("heading", { name: "Enter the code" })).toBeInTheDocument();
+
+      await settle(
+        outcome === "succeeds" ? { data: { success: true }, error: null } : refusal(undefined, 429),
+      );
+      await waitFor(() => expect(dialog().getByRole("button", { name: "Back" })).toBeEnabled());
+      await waysOut[way](user);
+
+      if (way === "Back") {
+        expect(dialog().getByRole("heading", { name: "Change email address" })).toBeInTheDocument();
+      } else {
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      }
+    },
+  );
+
+  it("hands on the address as submitted, though the field changed while the code was on its way", async () => {
+    let settle: (answer: unknown) => void = () => undefined;
+    vi.mocked(authClient.emailOtp.requestEmailChange).mockReturnValueOnce(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    await openAndRequest(user, "Amara@WUR.nl");
+    await user.type(dialog().getByLabelText("New email address"), "x");
+
+    await act(async () => {
+      settle({ data: { success: true }, error: null });
+      await Promise.resolve();
+    });
+    await dialog().findByRole("heading", { name: "Enter the code" });
+    await user.click(dialog().getByRole("button", { name: "Back" }));
+
+    expect(dialog().getByLabelText("New email address")).toHaveValue("Amara@WUR.nl");
+  });
+
   it("sends no code while a resend is pending, and takes the next one once it is in", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -441,6 +510,19 @@ describe("ChangeEmailDialog", () => {
       expect(dialog().getByRole("heading", { name: "Enter the code" })).toBeInTheDocument();
     },
   );
+
+  it("finishes on the done step without waiting on a refresh that never settles", async () => {
+    vi.mocked(revalidateAuth).mockReturnValueOnce(new Promise<void>(() => undefined));
+    const user = userEvent.setup();
+    await openAndRequest(user, NEW);
+    await dialog().findByRole("heading", { name: "Enter the code" });
+
+    await typeCode(user, "482913");
+
+    expect(
+      await dialog().findByRole("heading", { name: "Email address changed" }),
+    ).toBeInTheDocument();
+  });
 
   it("finishes on the done step though the refresh after a confirmed change fails", async () => {
     vi.mocked(revalidateAuth).mockRejectedValueOnce(new TypeError("Failed to fetch"));

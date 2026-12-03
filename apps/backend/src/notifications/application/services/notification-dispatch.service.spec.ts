@@ -114,6 +114,54 @@ describe("NotificationDispatchService", () => {
       .set({ deletedAt: new Date() })
       .where(eq(profiles.userId, userId));
 
+  describe("a recipient deactivated before the dispatch", () => {
+    const notice = {
+      type: "email_address_changed" as const,
+      actorId: null,
+      params: { previousEmail: "amara@knust.edu.gh", newEmail: "amara@wur.nl" },
+    };
+
+    beforeEach(async () => {
+      await testApp.database
+        .update(profiles)
+        .set({ activated: false })
+        .where(eq(profiles.userId, recipientId));
+    });
+
+    it("is still owed the email that goes to an address in its params", async () => {
+      const result = await dispatch.dispatch({ ...notice, recipientIds: [recipientId] });
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ created: 1, queued: 1 });
+      expect(await deliveriesFor(recipientId)).toHaveLength(1);
+    });
+
+    it("is owed no email of any other type", async () => {
+      const result = await dispatch.dispatch({
+        type: "experiment_join_request_received",
+        recipientIds: [recipientId],
+        actorId,
+        resource: experiment,
+        params: { experimentName: "Photosynthesis" },
+      });
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ created: 1, queued: 0 });
+      expect(await deliveriesFor(recipientId)).toEqual([]);
+    });
+
+    it("gets nothing at all once the account is deleted", async () => {
+      await deleteAccount(recipientId);
+
+      const result = await dispatch.dispatch({ ...notice, recipientIds: [recipientId] });
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ created: 0, queued: 0 });
+      expect(await rowsFor(recipientId)).toEqual([]);
+      expect(await deliveriesFor(recipientId)).toEqual([]);
+    });
+  });
+
   it("writes nothing and queues nothing for a deleted account", async () => {
     await deleteAccount(recipientId);
 

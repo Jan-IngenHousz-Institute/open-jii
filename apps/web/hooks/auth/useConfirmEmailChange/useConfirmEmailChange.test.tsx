@@ -28,15 +28,41 @@ describe("useConfirmEmailChange", () => {
     expect(revalidateAuth).toHaveBeenCalled();
   });
 
-  it("reports a confirmed change as confirmed though the refresh after it fails", async () => {
-    vi.mocked(revalidateAuth).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  it("reports a confirmed change without waiting on the refreshes, which it still starts", async () => {
+    const queryClient = createTestQueryClient();
+    const invalidateSpy = vi
+      .spyOn(queryClient, "invalidateQueries")
+      .mockReturnValue(new Promise<void>(() => undefined));
+    vi.mocked(revalidateAuth).mockReturnValueOnce(new Promise<void>(() => undefined));
 
-    const { result } = renderHook(() => useConfirmEmailChange());
+    const { result } = renderHook(() => useConfirmEmailChange(), { queryClient });
     const answer = await result.current.mutateAsync({ newEmail: "carol@uni.edu", otp: "123456" });
 
     expect(answer).toEqual({ data: { success: true }, error: null });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(authClient.$store.notify).toHaveBeenCalledWith("$sessionSignal");
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["auth"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: orpc.newsletter.getStatus.key() });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: NOTIFICATIONS_KEY });
     expect(revalidateAuth).toHaveBeenCalled();
+  });
+
+  it("lets a refresh that fails go without an unhandled rejection", async () => {
+    vi.mocked(revalidateAuth).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+
+    try {
+      const { result } = renderHook(() => useConfirmEmailChange());
+      await result.current.mutateAsync({ newEmail: "carol@uni.edu", otp: "123456" });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(revalidateAuth).toHaveBeenCalled();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
   });
 
   it.each([

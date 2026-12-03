@@ -257,6 +257,8 @@ export class NotificationDispatchService {
     }
 
     const owed = new Set<string>();
+    // Such a type's email goes to an address in its params, not to the recipient's own.
+    const addressedFromParams = this.notificationEmail.isAddressedFromParams(input.type);
 
     for (const user of users.value) {
       if (emailEnabled && !emailEnabled.has(user.id)) {
@@ -264,7 +266,10 @@ export class NotificationDispatchService {
       }
       // An ORCID sign-in that shares no address stores the ORCID id in `users.email`,
       // so the stored value is not always something the mail server can deliver to.
-      if (!user.email || !z.string().email().safeParse(user.email).success) {
+      if (
+        !addressedFromParams &&
+        (!user.email || !z.string().email().safeParse(user.email).success)
+      ) {
         continue;
       }
       owed.add(user.id);

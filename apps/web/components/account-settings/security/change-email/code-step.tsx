@@ -28,13 +28,13 @@ export function ChangeEmailCodeStep({
   onConfirmed,
   onBack,
   onSessionTooOld,
-  onConfirmingChange,
+  onBusyChange,
 }: {
   newEmail: string;
   onConfirmed: () => void;
   onBack: () => void;
   onSessionTooOld: () => void;
-  onConfirmingChange: (confirming: boolean) => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const { t } = useTranslation("account");
   const [otp, setOtp] = useState("");
@@ -57,6 +57,7 @@ export function ChangeEmailCodeStep({
 
   const resend = () => {
     setErrorKey(null);
+    onBusyChange(true);
     requestChange.mutate(newEmail, {
       onSuccess: (response) => {
         if (response.error) {
@@ -67,6 +68,7 @@ export function ChangeEmailCodeStep({
         setCountdown(RESEND_COOLDOWN_SECONDS);
       },
       onError: () => setErrorKey("changeEmail.errorGeneric"),
+      onSettled: () => onBusyChange(false),
     });
   };
 
@@ -74,7 +76,7 @@ export function ChangeEmailCodeStep({
     // A resend replaces the code, so the one being typed may no longer be the one that works.
     if (code.length !== OTP_LENGTH || confirmChange.isPending || requestChange.isPending) return;
     setErrorKey(null);
-    onConfirmingChange(true);
+    onBusyChange(true);
     confirmChange.mutate(
       { newEmail, otp: code },
       {
@@ -86,7 +88,7 @@ export function ChangeEmailCodeStep({
           onConfirmed();
         },
         onError: () => setErrorKey("changeEmail.errorGeneric"),
-        onSettled: () => onConfirmingChange(false),
+        onSettled: () => onBusyChange(false),
       },
     );
   };
@@ -148,7 +150,7 @@ export function ChangeEmailCodeStep({
             type="button"
             variant="outline"
             onClick={onBack}
-            disabled={confirmChange.isPending}
+            disabled={confirmChange.isPending || requestChange.isPending}
           >
             {t("changeEmail.back")}
           </Button>
