@@ -14,6 +14,7 @@ import {
   oauthClientResources,
   oauthClients,
   oauthRefreshTokens,
+  oauthResources,
   verifications,
 } from "@repo/database";
 
@@ -551,6 +552,37 @@ describe("OAuth authorization server", () => {
       tokenEndpointAuthMethod: "none",
       userId: null,
     });
+  });
+
+  it("leaves a repeated scope to the provider", async () => {
+    const { clientId } = await seedClient();
+    const { query } = authorizationParameters(clientId, { scope: "openid" });
+    query.append("scope", MCP_SCOPES.read);
+    const headers = { origin: webOrigin, accept: "text/html", "sec-fetch-mode": "navigate" };
+
+    const refused = await requestAuthorization(query, "GET", headers);
+    expect(refused.status).toBe(302);
+    const location = new URL(refused.headers.get("location") ?? "");
+    expect(`${location.origin}${location.pathname}`).toBe(redirectUri);
+    expect(location.searchParams.get("error")).toBe("invalid_request");
+
+    const form = await requestAuthorization(query, "POST", headers);
+    expect(form.status).toBe(302);
+    const signInPage = new URL(form.headers.get("location") ?? "");
+    expect(signInPage.pathname).toBe("/login");
+    expect(signInPage.searchParams.get("scope")).not.toBe(scopes.join(" "));
+  });
+
+  it("refuses a signed-in researcher who registers a resource through the server API", async () => {
+    const { cookie } = await signIn();
+    const identifier = "https://api.example.org/data";
+
+    await expect(
+      auth.api.adminCreateOAuthResource({ headers: new Headers({ cookie }), body: { identifier } }),
+    ).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+    expect(
+      await db.select().from(oauthResources).where(eq(oauthResources.identifier, identifier)),
+    ).toEqual([]);
   });
 
   it("limits client and consent management to supported operations", async () => {
