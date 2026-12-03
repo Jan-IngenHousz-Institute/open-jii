@@ -127,7 +127,7 @@ describe("DeleteIotDeviceUseCase", () => {
   });
 
   it("propagates a repository lookup failure", async () => {
-    vi.spyOn(repo, "findById").mockResolvedValue(failure(AppError.internal("db unavailable")));
+    vi.spyOn(repo, "findByIdForUpdate").mockRejectedValue(AppError.internal("db unavailable"));
 
     const result = await useCase.execute(faker.string.uuid(), userId);
 

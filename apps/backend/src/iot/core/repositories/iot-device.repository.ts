@@ -258,14 +258,16 @@ export class IotDeviceRepository {
   // Loads a device without owner-scoping. Authorization is enforced upstream by
   // the @CanAccess guard (org role / grant / public), so org-based access works.
   async findById(deviceId: string): Promise<Result<IotDeviceDto | null>> {
-    return tryCatch(async () => {
-      const results = await this.database
-        .select(deviceColumns)
-        .from(iotDevices)
-        .where(eq(iotDevices.id, deviceId))
-        .limit(1);
-      return results.length === 0 ? null : results[0];
-    });
+    return tryCatch(async () => (await this.deviceById(this.database, deviceId))[0] ?? null);
+  }
+
+  async findByIdForUpdate(tx: Transaction, deviceId: string): Promise<IotDeviceDto | null> {
+    const devices = await this.deviceById(tx, deviceId).for("update");
+    return devices.length === 0 ? null : devices[0];
+  }
+
+  private deviceById(db: DbOrTx, deviceId: string) {
+    return db.select(deviceColumns).from(iotDevices).where(eq(iotDevices.id, deviceId)).limit(1);
   }
 
   async findBySerialNumber(serialNumber: string): Promise<Result<IotDeviceDto | null>> {

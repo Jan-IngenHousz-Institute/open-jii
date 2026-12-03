@@ -28,22 +28,28 @@ export class DeviceThingService {
       return success(device);
     }
 
-    this.logger.log({
-      msg: "Creating the AWS thing on first credentials",
-      operation: "ensureThing",
-      deviceId: device.id,
-    });
-    const thingResult = await this.awsPort.createThing({
-      thingName: device.thingName,
-      attributes: { deviceType: device.deviceType, serialNumber: device.serialNumber },
-    });
-    if (thingResult.isFailure()) {
-      return failure(thingResult.error);
-    }
+    const saved = await this.deviceRepository.transaction(async (tx) => {
+      // Deletion takes this lock before deciding whether AWS cleanup is needed.
+      const current = await this.deviceRepository.findByIdForUpdate(tx, device.id);
+      if (!current || current.thingArn) {
+        return current;
+      }
 
-    const saved = await this.deviceRepository.transaction((tx) =>
-      this.deviceRepository.update(tx, device.id, { thingArn: thingResult.value.thingArn }),
-    );
+      this.logger.log({
+        msg: "Creating the AWS thing on first credentials",
+        operation: "ensureThing",
+        deviceId: current.id,
+      });
+      const thingResult = await this.awsPort.createThing({
+        thingName: current.thingName,
+        attributes: { deviceType: current.deviceType, serialNumber: current.serialNumber },
+      });
+      if (thingResult.isFailure()) {
+        throw thingResult.error;
+      }
+
+      return this.deviceRepository.update(tx, current.id, { thingArn: thingResult.value.thingArn });
+    });
     if (saved.isFailure()) {
       return failure(saved.error);
     }
