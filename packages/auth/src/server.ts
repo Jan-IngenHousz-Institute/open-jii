@@ -11,7 +11,7 @@ import { getApiKeyForSessionCheck } from "./api-key-session.ts";
 import { openJiiEmailOTP } from "./email-otp.ts";
 import { sendConfirmEmailOtpEmail } from "./email/confirmEmailOtpEmail.ts";
 import { sendOtpEmail } from "./email/otpEmail.ts";
-import { authSchema, sharedAuthOptions } from "./options.ts";
+import { AUTH_CLIENT_ADDRESS_HEADER, authSchema, sharedAuthOptions } from "./options.ts";
 import { openJiiOrganization } from "./organization/plugin.ts";
 import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in.ts";
 import { orcidProvider } from "./providers/orcid.ts";
@@ -69,6 +69,7 @@ export const auth = betterAuth({
       : []),
   ],
   rateLimit: {
+    enabled: process.env.NODE_ENV === "production",
     window: 60, // 60 seconds
     max: 100, // 100 requests per window
     storage: "database", // Use database storage for production reliability
@@ -103,6 +104,10 @@ export const auth = betterAuth({
     },
   },
   advanced: {
+    ipAddress: {
+      ipAddressHeaders: [AUTH_CLIENT_ADDRESS_HEADER],
+      ipv6Subnet: 128,
+    },
     cookiePrefix: `better-auth.${environmentPrefix}`,
     ...(cookieDomain
       ? {

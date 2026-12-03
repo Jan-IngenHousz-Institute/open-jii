@@ -1,0 +1,32 @@
+import { isIP } from "node:net";
+
+function normalizeAddress(value: string): string | undefined {
+  if (value.includes("%")) return undefined;
+  const family = isIP(value);
+  if (family === 4) return value;
+  if (family !== 6) return undefined;
+
+  const address = new URL(`http://[${value}]`).hostname.slice(1, -1);
+  const mapped = /^::ffff:([\da-f]+):([\da-f]+)$/.exec(address);
+  if (!mapped) return address;
+
+  const high = Number.parseInt(mapped[1], 16);
+  const low = Number.parseInt(mapped[2], 16);
+  return [high >> 8, high & 255, low >> 8, low & 255].join(".");
+}
+
+export function resolveForwardedClientAddress(
+  header: string | string[] | undefined,
+  { allowSingleHop = false } = {},
+): string | undefined {
+  const raw = Array.isArray(header) ? header.join(",") : header;
+  if (!raw) return undefined;
+
+  // CloudFront appends the viewer and the load balancer appends the edge, in that order.
+  const chain = raw.split(",");
+  const edge = normalizeAddress(chain.pop()?.trim() ?? "");
+  const viewer = chain.pop()?.trim();
+  if (!edge) return undefined;
+  if (viewer === undefined) return allowSingleHop ? edge : undefined;
+  return normalizeAddress(viewer);
+}
