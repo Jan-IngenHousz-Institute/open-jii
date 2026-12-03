@@ -22,7 +22,7 @@ interface ExperimentActivityPulseProps {
 export function ExperimentActivityPulse({ experimentId }: ExperimentActivityPulseProps) {
   const { t } = useTranslation("publicMetrics");
   const locale = useLocale();
-  const { data, isPending } = useExperimentMetrics(experimentId);
+  const { data, isPending, isError } = useExperimentMetrics(experimentId);
 
   if (isPending) {
     return (
@@ -33,7 +33,20 @@ export function ExperimentActivityPulse({ experimentId }: ExperimentActivityPuls
     );
   }
 
-  const scoped = data?.scoped ?? null;
+  // A failed refresh keeps the figures already shown. A warehouse reply without a snapshot hides
+  // the section; a live reply without figures means the store could not count them.
+  const isRequestFailed = isError && data === undefined;
+  const isStoreUnavailable = data?.scoped === null && data.live === true;
+  if (isRequestFailed || isStoreUnavailable) {
+    return (
+      <section className="space-y-3">
+        <h2 className="font-bold">{t("experiment.title")}</h2>
+        <p className="text-muted-foreground text-sm">{t("experiment.unavailable")}</p>
+      </section>
+    );
+  }
+
+  const scoped = data.scoped;
   if (scoped === null) {
     return null;
   }

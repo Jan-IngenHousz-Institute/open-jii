@@ -1,5 +1,8 @@
 export const CACHE_PORT = Symbol("METRICS_CACHE_PORT");
 
+/** The store behind `CACHE_PORT`, kept apart from the shared cache. */
+export const CACHE_STORE = Symbol("METRICS_CACHE_STORE");
+
 /** For an experiment's own figures, which the use case recounts by their age and the store's mark. */
 export const EXPERIMENT_ACTIVITY_CACHE_PORT = Symbol("METRICS_EXPERIMENT_ACTIVITY_CACHE_PORT");
 
