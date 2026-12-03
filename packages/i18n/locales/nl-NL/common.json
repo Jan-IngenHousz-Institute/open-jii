@@ -1038,6 +1038,8 @@
       "account": "openJII-account: {{email}}",
       "read": "Kan lezen wat u in openJII kunt openen",
       "write": "Kan wijzigingen doorvoeren die u goedkeurt",
+      "profile": "Kan uw naam en, als u er een hebt, uw profielfoto zien",
+      "offlineAccess": "Blijft verbonden totdat u de verbinding verbreekt",
       "approve": "Goedkeuren",
       "decline": "Weigeren",
       "pending": "Het verzoek wordt beantwoord …",
