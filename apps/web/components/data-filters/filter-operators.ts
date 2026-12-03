@@ -8,7 +8,7 @@ import {
   zExperimentDataReadFilter,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import { getColumnKind } from "@repo/api/transforms/column-type-utils";
+import { getColumnKind, isWellKnownSortableType } from "@repo/api/transforms/column-type-utils";
 import type { ColumnKind } from "@repo/api/transforms/column-type-utils";
 
 export interface OperatorChoice {
@@ -17,6 +17,8 @@ export interface OperatorChoice {
 }
 
 export type OperatorValueShape = "scalar" | "tuple" | "array";
+
+const NOT_IN_OPERATOR: OperatorChoice = { value: "not_in", label: "not in" };
 
 const NUMERIC_OPERATORS: OperatorChoice[] = [
   { value: "equals", label: "=" },
@@ -27,6 +29,7 @@ const NUMERIC_OPERATORS: OperatorChoice[] = [
   { value: "less_than_or_equal", label: "≤" },
   { value: "between", label: "between" },
   { value: "in", label: "in" },
+  NOT_IN_OPERATOR,
 ];
 
 const TEMPORAL_OPERATORS: OperatorChoice[] = [
@@ -47,6 +50,8 @@ const CATEGORICAL_OPERATORS: OperatorChoice[] = [
   { value: "in", label: "in" },
 ];
 
+const TEXT_OPERATORS = [...CATEGORICAL_OPERATORS, NOT_IN_OPERATOR];
+
 const UNKNOWN_OPERATORS: OperatorChoice[] = [
   { value: "equals", label: "=" },
   { value: "not_equals", label: "≠" },
@@ -59,8 +64,6 @@ const UNKNOWN_OPERATORS: OperatorChoice[] = [
   { value: "in", label: "in" },
 ];
 
-export const ALL_OPERATORS = UNKNOWN_OPERATORS;
-
 export function operatorsForKind(kind: ColumnKind | undefined): OperatorChoice[] {
   if (kind === "numeric") {
     return NUMERIC_OPERATORS;
@@ -69,13 +72,31 @@ export function operatorsForKind(kind: ColumnKind | undefined): OperatorChoice[]
     return TEMPORAL_OPERATORS;
   }
   if (kind === "categorical") {
-    return CATEGORICAL_OPERATORS;
+    return TEXT_OPERATORS;
   }
   return UNKNOWN_OPERATORS;
 }
 
 export function operatorsForColumn(column: ExperimentDataColumn | undefined): OperatorChoice[] {
-  return operatorsForKind(column ? getColumnKind(column.type_text) : undefined);
+  const type = column?.type_text;
+  const kind = getColumnKind(type);
+  if (
+    kind === "categorical" &&
+    type !== "STRING" &&
+    type !== "BOOLEAN" &&
+    !isWellKnownSortableType(type)
+  ) {
+    return CATEGORICAL_OPERATORS;
+  }
+  return operatorsForKind(kind);
+}
+
+export function filterOperatorLabel(
+  operator: ExperimentDataFilterOperator,
+  t: (key: string) => string,
+  fallback: string = operator,
+): string {
+  return operator === "not_in" ? t("dataFilters.operatorNotIn") : fallback;
 }
 
 export function coerceOperatorForColumn(
@@ -90,7 +111,7 @@ export function operatorValueShape(op: ExperimentDataFilterOperator): OperatorVa
   if (op === "between") {
     return "tuple";
   }
-  if (op === "in") {
+  if (op === "in" || op === "not_in") {
     return "array";
   }
   return "scalar";
@@ -99,10 +120,7 @@ export function operatorValueShape(op: ExperimentDataFilterOperator): OperatorVa
 export function defaultValueForOperator(
   op: ExperimentDataFilterOperator,
 ): ExperimentDataFilterValue {
-  if (op === "between" || op === "in") {
-    return [];
-  }
-  return "";
+  return operatorValueShape(op) === "scalar" ? "" : [];
 }
 
 /** Best-fit operator for a column based on its column kind. */

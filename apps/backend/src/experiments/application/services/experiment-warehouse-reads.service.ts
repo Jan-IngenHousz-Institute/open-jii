@@ -8,6 +8,7 @@ import type {
   ExperimentQueryParams,
   ExperimentTableMetadata,
   ExperimentTableType,
+  ExperimentViewColumn,
 } from "../../core/models/experiment-data.model";
 import { DATABRICKS_PORT } from "../../core/ports/databricks.port";
 import type { DatabricksPort } from "../../core/ports/databricks.port";
@@ -42,7 +43,10 @@ export class ExperimentWarehouseReadsService implements ExperimentTableReads {
     return this.numberAnswers.typed(experimentId, metadata.value);
   }
 
-  viewColumns(tableType: ExperimentTableType, identifier: string): Promise<Result<string[]>> {
+  viewColumns(
+    tableType: ExperimentTableType,
+    identifier: string,
+  ): Promise<Result<ExperimentViewColumn[]>> {
     return this.databricksPort.getExperimentTableColumns(tableType, identifier);
   }
 

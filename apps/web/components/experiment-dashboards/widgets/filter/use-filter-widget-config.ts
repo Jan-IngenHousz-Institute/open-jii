@@ -4,9 +4,10 @@ import { useColumnMetadata } from "@/hooks/experiment/useColumnMetadata/useColum
 
 import type { ExperimentFilterWidget } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { useTranslation } from "@repo/i18n";
 
-import { parentColumnName } from "../../../data-filters/filter-column-path";
-import { operatorsForColumn } from "../../../data-filters/filter-operators";
+import { filterColumnMetadata, parentColumnName } from "../../../data-filters/filter-column-path";
+import { filterOperatorLabel, operatorsForColumn } from "../../../data-filters/filter-operators";
 
 export interface ResolvedFilterWidgetConfig {
   tableName: string | undefined;
@@ -28,15 +29,20 @@ export function useFilterWidgetConfig(
   widget: ExperimentFilterWidget,
   experimentId: string,
 ): ResolvedFilterWidgetConfig {
+  const { t } = useTranslation("common");
   const { tableName, column: columnName, operator } = widget.config;
   // Metadata is keyed by parent name; widget.config.column may carry a struct path.
   const parentColumn = columnName ? parentColumnName(columnName) : undefined;
 
   const { columns } = useColumnMetadata(experimentId, tableName);
-  const column = columns.find((c) => c.name === parentColumn);
+  const column = columnName ? filterColumnMetadata(columns, columnName) : undefined;
 
   const operatorLabel = operator
-    ? (operatorsForColumn(column).find((o) => o.value === operator)?.label ?? operator)
+    ? filterOperatorLabel(
+        operator,
+        t,
+        operatorsForColumn(column).find((o) => o.value === operator)?.label,
+      )
     : "";
 
   const displayTitle = widget.config.title ?? parentColumn ?? columnName;

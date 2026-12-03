@@ -17,10 +17,11 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 
-import { filterColumnPathFor, parentColumnName } from "../filter-column-path";
+import { filterColumnMetadata, filterColumnPathFor } from "../filter-column-path";
 import {
   coerceOperatorForColumn,
   defaultValueForOperator,
+  filterOperatorLabel,
   operatorValueShape,
   operatorsForColumn,
 } from "../filter-operators";
@@ -45,8 +46,7 @@ export function FilterRow({
   onRemove,
 }: FilterRowProps) {
   const { t } = useTranslation("common");
-  // Strip struct sub-path; metadata is keyed by parent name.
-  const pickedColumn = columns.find((c) => c.name === parentColumnName(filter.column));
+  const pickedColumn = filterColumnMetadata(columns, filter.column);
   const operators = operatorsForColumn(pickedColumn);
 
   const handleColumnChange = (columnName: string) => {
@@ -103,7 +103,7 @@ export function FilterRow({
           <SelectContent>
             {operators.map((op) => (
               <SelectItem key={op.value} value={op.value}>
-                {op.label}
+                {filterOperatorLabel(op.value, t, op.label)}
               </SelectItem>
             ))}
           </SelectContent>
