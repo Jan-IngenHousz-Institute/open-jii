@@ -3376,19 +3376,21 @@ describe("ServingStoreAdapter against a store", () => {
       ]);
     });
 
-    it("uses the same battery tie-break as Spark", async () => {
-      const { rows, latest } = z
+    it("resolves capture copies and battery ties like Spark", async () => {
+      const { rows, latest, counts } = z
         .object({
           rows: z.array(z.tuple([z.number(), z.string(), z.string(), z.number().nullable()])),
           latest: z.array(z.number().nullable()),
+          counts: z.array(z.tuple([z.number(), z.number()])),
         })
         .parse(JSON.parse(readFileSync(dataFixture("device-battery-ties.json"), "utf-8")));
       await admin.insert({
         table: "measurements",
-        values: rows.map(([id, timestamp, processedTimestamp, battery]) =>
+        values: rows.map(([id, timestamp, processedTimestamp, battery], index) =>
           measurement(id, first, "battery-ties", timestamp, {
             processed_timestamp: processedTimestamp,
             device_battery: battery,
+            _commit_version: index + 1,
           }),
         ),
         format: "JSONEachRow",
@@ -3404,6 +3406,9 @@ describe("ServingStoreAdapter against a store", () => {
 
       assertSuccess(result);
       expect(result.value.map(({ latestBattery }) => latestBattery)).toEqual(latest);
+      expect(
+        result.value.map(({ sampleCount, reportedCount }) => [sampleCount, reportedCount]),
+      ).toEqual(counts);
     });
 
     it("groups the payload profile and counts what each group carries", async () => {

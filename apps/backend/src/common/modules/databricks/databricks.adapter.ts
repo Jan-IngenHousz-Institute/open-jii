@@ -645,15 +645,17 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
     experimentIds: string[],
     from: string,
     to: string,
+    deadlineAt: number,
   ): Promise<Result<DevicePower>> {
     const scope = this.deviceRangeScope(thingName, experimentIds, from, to);
-    const result = await this.executeSqlQuery(
+    const result = await this.sqlService.executeSqlQuery(
       this.CENTRUM_SCHEMA_NAME,
       devicePowerQuery(
         `${this.CATALOG_NAME}.${this.CENTRUM_SCHEMA_NAME}.clean_data`,
         scope.predicate,
       ),
       scope.parameters,
+      deadlineAt,
     );
     if (result.isFailure()) return failure(result.error);
     const index = this.columnIndex(result.value.columns);

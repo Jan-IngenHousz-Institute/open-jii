@@ -1,4 +1,4 @@
-import { Controller, Logger } from "@nestjs/common";
+import { Controller, Logger, Req } from "@nestjs/common";
 import { Implement, implement } from "@orpc/nest";
 import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
@@ -9,6 +9,7 @@ import { AuthorizationService } from "../../authorization/authorization.service"
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
+import type { TimedRequest } from "../../common/middleware/request-start.middleware.ts";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { DeviceDataSourceService } from "../application/services/device-data-source.service";
@@ -228,9 +229,8 @@ export class IotDeviceController {
 
   @CanAccess({ resource: "device", action: "read", param: "deviceId" })
   @Implement(iotContract.getDeviceMonitoring)
-  getDeviceMonitoring(@Session() session: UserSession) {
+  getDeviceMonitoring(@Session() session: UserSession, @Req() request: TimedRequest) {
     return implement(iotContract.getDeviceMonitoring).handler(async ({ input }) => {
-      const startedAt = performance.now();
       const source = await this.dataSource.sourceFor(session.user);
       const result = await this.getDeviceMonitoringUseCase.execute(
         input.deviceId,
@@ -239,7 +239,7 @@ export class IotDeviceController {
         input.bucket,
         session.user.id,
         source,
-        startedAt,
+        request.startedAt,
       );
 
       if (result.isSuccess()) {

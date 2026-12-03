@@ -276,6 +276,41 @@ describe("DatabricksSqlService", () => {
       expect(statementCall.isDone()).toBe(true);
     });
 
+    it.each([
+      { submitsAt: 26_750, wait: "28s" },
+      { submitsAt: 50_000, wait: "5s" },
+      { submitsAt: 50_001, wait: null },
+    ])("bounds SQL submission after token lookup at $submitsAt ms", async ({ submitsAt, wait }) => {
+      let now = 26_000;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      const tokenCall = nock(databricksHost)
+        .post(DatabricksAuthService.TOKEN_ENDPOINT)
+        .reply(200, () => {
+          now = submitsAt;
+          return {
+            access_token: MOCK_ACCESS_TOKEN,
+            expires_in: MOCK_EXPIRES_IN,
+            token_type: "Bearer",
+          };
+        });
+
+      const statementCall = nock(databricksHost)
+        .post(
+          DatabricksSqlService.SQL_STATEMENTS_ENDPOINT + "/",
+          (body: { wait_timeout: string; on_wait_timeout: string }) =>
+            body.wait_timeout === (wait ?? "50s") && body.on_wait_timeout === "CANCEL",
+        )
+        .reply(200, { statement_id: "slow", status: { state: "CANCELED" } });
+
+      const result = await sqlService.executeSqlQuery(schemaName, sqlStatement, undefined, 55_000);
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(504);
+      expect(result.error.code).toBe("WAREHOUSE_TIMEOUT");
+      expect(tokenCall.isDone()).toBe(true);
+      expect(statementCall.isDone()).toBe(wait !== null);
+    });
+
     it("should ask the warehouse to cancel a statement it cannot finish within 50 s", async () => {
       const statementId = "mock-statement-id";
 

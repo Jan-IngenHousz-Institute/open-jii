@@ -19,6 +19,9 @@ def test_latest_battery_for_equal_capture_times(spark: SparkSession) -> None:
     )
     rows.withColumns(
         {
+            "experiment_id": F.lit("battery-experiment"),
+            "client_id": F.lit("battery-client"),
+            "device_id": F.lit("battery-device"),
             "timestamp": F.to_timestamp("timestamp"),
             "processed_timestamp": F.to_timestamp("processed_timestamp"),
         }
@@ -27,5 +30,6 @@ def test_latest_battery_for_equal_capture_times(spark: SparkSession) -> None:
         assert spark.conf.get("spark.sql.ansi.enabled") == "true"
         buckets = spark.sql((FIXTURES / "device-battery-hour.sql").read_text()).collect()
         assert [bucket.latest_battery for bucket in buckets] == fixture["latest"]
+        assert [[bucket.sample_count, bucket.reported_count] for bucket in buckets] == fixture["counts"]
     finally:
         spark.catalog.dropTempView("battery_measurements")

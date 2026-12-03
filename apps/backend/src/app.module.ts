@@ -28,6 +28,7 @@ import notificationConfig from "./common/config/notification.config";
 import servingStoreConfig from "./common/config/serving-store.config";
 import { DatabaseModule } from "./common/database/database.module";
 import { CompressionMiddleware } from "./common/middleware/compression.middleware";
+import { RequestStartMiddleware } from "./common/middleware/request-start.middleware.ts";
 import { AnalyticsModule } from "./common/modules/analytics/analytics.module";
 import { ErrorContextInterceptor } from "./common/modules/analytics/services/errors/error-context.interceptor";
 import { ErrorReportingFilter } from "./common/modules/analytics/services/errors/error-reporting.filter";
@@ -128,6 +129,6 @@ import { WorkbookModule } from "./workbooks/workbook.module";
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(CompressionMiddleware).forRoutes("{*path}");
+    consumer.apply(RequestStartMiddleware, CompressionMiddleware).forRoutes("{*path}");
   }
 }

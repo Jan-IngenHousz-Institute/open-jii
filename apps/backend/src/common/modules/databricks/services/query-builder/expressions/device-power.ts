@@ -35,12 +35,19 @@ export function deviceBatteryQuery(
   bucket: "hour" | "day",
 ): string {
   // For equal capture times, a report ranks above a missing value, then the greater reading wins.
-  return `WITH readings AS (
+  return `WITH captures AS (
+    SELECT timestamp, device_battery, row_number() OVER (
+      PARTITION BY experiment_id, coalesce(device_id, ''), client_id, id, timestamp
+      ORDER BY processed_timestamp DESC
+    ) AS capture_rank
+    FROM ${table}
+    WHERE ${predicate}
+  ), readings AS (
     SELECT timestamp,
       CASE WHEN device_battery BETWEEN -1.7976931348623157E308 AND 1.7976931348623157E308
         THEN device_battery END AS battery
-    FROM ${table}
-    WHERE ${predicate}
+    FROM captures
+    WHERE capture_rank = 1
   ), buckets AS (
     SELECT date_trunc('${bucket}', timestamp) AS bucket_start,
       avg(battery) AS average_battery, count(*) AS sample_count, count(battery) AS reported_count,

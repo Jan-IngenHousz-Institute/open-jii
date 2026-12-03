@@ -78,6 +78,7 @@ describe("device power warehouse boundary", () => {
       ["readable'experiment"],
       "2026-01-01T00:00:00Z",
       at,
+      55_000,
     );
     assertSuccess(result);
     expect(zDevicePower.parse(JSON.parse(JSON.stringify(result.value)))).toMatchObject({
@@ -88,7 +89,8 @@ describe("device power warehouse boundary", () => {
       },
       lastValidBattery: { batteryV: 3.8, capturedAt: "2026-01-01T02:00:00.000Z" },
     });
-    const [, sql, parameters] = executeSqlQuery.mock.calls[0];
+    const [, sql, parameters, deadlineAt] = executeSqlQuery.mock.calls[0];
+    expect(deadlineAt).toBe(55_000);
     expect(sql).not.toContain("synthetic'unit");
     expect(sql).toContain("timestamp BETWEEN :from AND :to");
     expect(sql).toContain("(experiment_id IS NULL OR experiment_id IN (:experiment0))");
@@ -118,7 +120,7 @@ describe("device power warehouse boundary", () => {
       ["latest_at", "latest_entry", "last_valid_at", "last_valid_entry"],
       rows,
     );
-    const result = await adapter.getDevicePower("synthetic", [], at, at);
+    const result = await adapter.getDevicePower("synthetic", [], at, at, 55_000);
     assertSuccess(result);
     expect(result.value).toEqual({ latest: null, lastValidBattery: null });
   });
@@ -182,6 +184,6 @@ describe("device power warehouse boundary", () => {
   it("propagates a warehouse failure", async () => {
     const { adapter, executeSqlQuery } = setup([], []);
     executeSqlQuery.mockResolvedValue(failure(AppError.internal("unavailable")));
-    assertFailure(await adapter.getDevicePower("synthetic", [], at, at));
+    assertFailure(await adapter.getDevicePower("synthetic", [], at, at, 55_000));
   });
 });
