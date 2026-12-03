@@ -20,6 +20,7 @@ import {
   ExperimentTableChangesService,
   FULL_LISTING_MS,
   HEARTBEAT_MS,
+  LISTING_FLOOR_MS,
   MAX_STREAMS_PER_TASK,
   MAX_STREAMS_PER_USER,
   MAX_WATCHED_EXPERIMENTS,
@@ -104,7 +105,7 @@ describe("ExperimentTableChangesService", () => {
     const listeners = [listen(), listen(), listen()];
 
     const first = await Promise.all(listeners.map(({ events }) => events.next()));
-    await vi.advanceTimersByTimeAsync(CHECK_MS * 2);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS * 2);
 
     const current = {
       type: "changed",
@@ -157,7 +158,7 @@ describe("ExperimentTableChangesService", () => {
     await listen().events.next();
 
     getExperimentChangeMark.mockResolvedValue(success(markOf("s", "4:x|2|0:0")));
-    await vi.advanceTimersByTimeAsync(CHECK_MS * 2);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
 
     expect(listTablesAfresh).toHaveBeenCalledTimes(2);
     stopAll();
@@ -198,19 +199,51 @@ describe("ExperimentTableChangesService", () => {
       return store;
     }
 
-    it("moves the start up on a busy experiment, where a row lands before every check", async () => {
+    it("lists a busy experiment, where a row lands before every check, once per floor, moving the start up each time", async () => {
       const { listTablesAfresh, getExperimentChangeMark, listen, stopAll } = setup();
       const store = storeWithClock(getExperimentChangeMark);
+      const listings: { at: number; mark: number }[] = [];
+      listTablesAfresh.mockImplementation(() => {
+        listings.push({ at: Date.now(), mark: store.marks });
+        return Promise.resolve(success([RAW]));
+      });
+      const startedAt = Date.now();
       await listen().events.next();
 
       for (let check = 0; check < (2 * FULL_LISTING_MS) / CHECK_MS; check++) {
         store.arrivals += 1;
         await vi.advanceTimersByTimeAsync(CHECK_MS);
       }
+      await vi.advanceTimersByTimeAsync(CHECK_MS);
 
-      const checks = getExperimentChangeMark.mock.calls.length;
-      expect(listTablesAfresh).toHaveBeenCalledTimes(checks);
-      expect(getExperimentChangeMark).toHaveBeenLastCalledWith("exp-1", `cutoff-${checks - 1}`);
+      const listedAt = listings.map(({ at }) => at - startedAt);
+      const gaps = listedAt.slice(1).map((at, index) => at - listedAt[index]);
+      expect(gaps.every((gap) => gap === LISTING_FLOOR_MS)).toBe(true);
+      expect(listings).toHaveLength((2 * FULL_LISTING_MS) / LISTING_FLOOR_MS + 1);
+      expect(getExperimentChangeMark).toHaveBeenLastCalledWith(
+        "exp-1",
+        `cutoff-${listings.at(-1)?.mark}`,
+      );
+      stopAll();
+    });
+
+    it("sends a row seen within the floor once the floor ends, reading no mark in between", async () => {
+      const { listTablesAfresh, getExperimentChangeMark, listen, stopAll } = setup();
+      const store = storeWithClock(getExperimentChangeMark);
+      const { events } = listen();
+      await events.next();
+
+      store.arrivals += 1;
+      listTablesAfresh.mockResolvedValue(success([{ ...RAW, rowCount: 11 }]));
+      const next = events.next();
+      await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS - 1);
+      expect(listTablesAfresh).toHaveBeenCalledTimes(1);
+      expect(getExperimentChangeMark).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(await next).toMatchObject({ value: { tables: [{ totalRows: 11 }] } });
+      expect(listTablesAfresh).toHaveBeenCalledTimes(2);
+      expect(getExperimentChangeMark).toHaveBeenCalledTimes(3);
       stopAll();
     });
 
@@ -248,7 +281,7 @@ describe("ExperimentTableChangesService", () => {
       store.arrivals += 1;
       listTablesAfresh.mockResolvedValue(success([{ ...RAW, rowCount: 11 }]));
       const next = events.next();
-      await vi.advanceTimersByTimeAsync(CHECK_MS);
+      await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
 
       expect(await next).toMatchObject({ value: { tables: [{ totalRows: 11 }] } });
       stopAll();
@@ -273,7 +306,7 @@ describe("ExperimentTableChangesService", () => {
       isSent = true;
       return result;
     });
-    await vi.advanceTimersByTimeAsync(CHECK_MS * 3);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
 
     expect(isSent).toBe(false);
     stopAll();
@@ -285,11 +318,11 @@ describe("ExperimentTableChangesService", () => {
     const { events } = listen();
     await events.next();
 
-    await vi.advanceTimersByTimeAsync(CHECK_MS);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
     listTablesAfresh.mockResolvedValue(success([{ ...RAW, rowCount: 11 }]));
-    await vi.advanceTimersByTimeAsync(CHECK_MS);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
     listTablesAfresh.mockResolvedValue(success([{ ...RAW, rowCount: 12 }]));
-    await vi.advanceTimersByTimeAsync(CHECK_MS);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
 
     expect(await events.next()).toMatchObject({
       value: { type: "changed", tables: [{ identifier: "raw_data", totalRows: 12 }] },
@@ -306,7 +339,7 @@ describe("ExperimentTableChangesService", () => {
 
     listTablesAfresh.mockResolvedValue(success([{ ...RAW, contentRevision: "arrived-2" }]));
     const next = events.next();
-    await vi.advanceTimersByTimeAsync(CHECK_MS);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
 
     expect(await next).toMatchObject({
       value: {
@@ -331,7 +364,7 @@ describe("ExperimentTableChangesService", () => {
 
     listTablesAfresh.mockResolvedValue(success([{ ...upload, displayName: "Soil cores, spring" }]));
     const next = events.next();
-    await vi.advanceTimersByTimeAsync(CHECK_MS);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
 
     expect(await next).toMatchObject({
       value: {
@@ -361,12 +394,12 @@ describe("ExperimentTableChangesService", () => {
 
     first.stop.abort();
     await first.events.next();
-    await vi.advanceTimersByTimeAsync(CHECK_MS);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
     expect(listTablesAfresh).toHaveBeenCalledTimes(2);
 
     second.stop.abort();
     await second.events.next();
-    await vi.advanceTimersByTimeAsync(CHECK_MS * 3);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS * 3);
     expect(listTablesAfresh).toHaveBeenCalledTimes(2);
 
     await listen().events.next();
@@ -392,7 +425,7 @@ describe("ExperimentTableChangesService", () => {
     await listingBegan;
     stop.abort();
     release(success([RAW]));
-    await vi.advanceTimersByTimeAsync(CHECK_MS * 3);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS * 3);
 
     expect(listTablesAfresh).toHaveBeenCalledTimes(1);
   });
@@ -435,7 +468,7 @@ describe("ExperimentTableChangesService", () => {
     await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
     expect(await end).toEqual({ value: undefined, done: true });
     const checks = listTablesAfresh.mock.calls.length;
-    await vi.advanceTimersByTimeAsync(CHECK_MS * 3);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS * 3);
 
     expect(listTablesAfresh).toHaveBeenCalledTimes(checks);
   });
@@ -459,7 +492,7 @@ describe("ExperimentTableChangesService", () => {
 
     await vi.advanceTimersByTimeAsync(STREAM_LIFETIME_MS + STREAM_LIFETIME_JITTER_MS);
     const checks = listTablesAfresh.mock.calls.length;
-    await vi.advanceTimersByTimeAsync(CHECK_MS * 3);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS * 3);
 
     expect(listTablesAfresh).toHaveBeenCalledTimes(checks);
     for (let stream = 0; stream < MAX_STREAMS_PER_USER; stream++) {
@@ -475,11 +508,11 @@ describe("ExperimentTableChangesService", () => {
 
     mayRead.mockResolvedValue(false);
     listTablesAfresh.mockResolvedValue(success([{ ...RAW, rowCount: 11 }]));
-    await vi.advanceTimersByTimeAsync(CHECK_MS);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
 
     expect(await events.next()).toEqual({ value: undefined, done: true });
     const checks = listTablesAfresh.mock.calls.length;
-    await vi.advanceTimersByTimeAsync(CHECK_MS * 3);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS * 3);
     expect(listTablesAfresh).toHaveBeenCalledTimes(checks);
   });
 
@@ -509,7 +542,7 @@ describe("ExperimentTableChangesService", () => {
 
     listTablesAfresh.mockResolvedValue(success([{ ...RAW, rowCount: 11 }]));
     const next = events.next();
-    await vi.advanceTimersByTimeAsync(CHECK_MS);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
     expect(await next).toMatchObject({ value: { tables: [{ totalRows: 11 }] } });
 
     expect(mayRead).toHaveBeenCalledTimes(2);
@@ -529,7 +562,7 @@ describe("ExperimentTableChangesService", () => {
     await later.events.next();
     listTablesAfresh.mockResolvedValue(success([{ ...RAW, rowCount: 11 }]));
     const next = later.events.next();
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS - ACCESS_CHECK_MS + 1_000);
 
     expect(await next).toEqual({ value: undefined, done: true });
     expect(authority).toHaveBeenCalledTimes(2);
@@ -557,7 +590,7 @@ describe("ExperimentTableChangesService", () => {
     const fresh = listen();
     await fresh.events.next();
     await old.events.next();
-    await vi.advanceTimersByTimeAsync(CHECK_MS * 2);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS * 2);
 
     expect(listTablesAfresh).toHaveBeenCalledTimes(4);
     stopAll();
@@ -631,7 +664,7 @@ describe("ExperimentTableChangesService", () => {
     const checks = listTablesAfresh.mock.calls.length;
 
     listen("exp-2", "user-1");
-    await vi.advanceTimersByTimeAsync(CHECK_MS * 3);
+    await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS * 3);
 
     const checksOfFirst = listTablesAfresh.mock.calls.filter(([id]) => id === "exp-1").length;
     expect(checksOfFirst).toBe(checks);
@@ -658,7 +691,7 @@ describe("ExperimentTableChangesService", () => {
       exit: "a failed check",
       end: async (stream: Listening, repository: Repository) => {
         repository.mockResolvedValue(failure(AppError.internal("store unreachable")));
-        await vi.advanceTimersByTimeAsync(CHECK_MS);
+        await vi.advanceTimersByTimeAsync(LISTING_FLOOR_MS);
         await drain(stream.events);
       },
     },
