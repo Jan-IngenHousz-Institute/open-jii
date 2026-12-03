@@ -1,3 +1,5 @@
+import { Logger } from "@nestjs/common";
+
 import { experimentDataOutbox } from "@repo/database";
 
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
@@ -233,6 +235,24 @@ describe("EnsureMobileDeviceUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.id).toBe(winner.value.id);
+    expect(deleteThing).not.toHaveBeenCalled();
+  });
+
+  it("answers a unique violation on another user's install id as the owner conflict", async () => {
+    await useCase.execute(body, userId);
+    const otherUser = await testApp.createTestUser({ name: "Other" });
+    const deleteThing = vi.spyOn(awsAdapter, "deleteThing");
+    const debugSpy = vi.spyOn(Logger.prototype, "debug");
+    vi.spyOn(repo, "findBySerialNumber").mockResolvedValueOnce(success(null));
+
+    const result = await useCase.execute(body, otherUser);
+
+    assertFailure(result);
+    expect(debugSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ errorCode: "REPOSITORY_DUPLICATE", databaseCode: "23505" }),
+    );
+    expect(result.error.statusCode).toBe(409);
+    expect(result.error.code).toBe(ErrorCodes.IOT_DEVICE_OWNED_BY_ANOTHER_USER);
     expect(deleteThing).not.toHaveBeenCalled();
   });
 });
