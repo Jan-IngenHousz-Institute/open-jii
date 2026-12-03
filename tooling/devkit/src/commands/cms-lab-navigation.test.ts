@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ContentfulManagement } from "../lib/contentful-management.js";
-import type { ContentfulConfig } from "../lib/contentful-management.js";
-import { LabNavigation, buttonFields, execute, labLabel, labUrl } from "./cms-lab-navigation.js";
+import { ContentfulManagement } from "../lib/contentful-management.ts";
+import type { ContentfulConfig } from "../lib/contentful-management.ts";
+import { LabNavigation, buttonFields, execute, labLabel, labUrl } from "./cms-lab-navigation.ts";
 
 const config: ContentfulConfig = { space: "space1", environment: "master", token: "secret-123" };
 const base = "https://api.contentful.com/spaces/space1/environments/master/";

@@ -1,13 +1,13 @@
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { repositoryRoot } from "../lib/config.js";
+import { repositoryRoot } from "../lib/config.ts";
 import {
   ContentfulManagement,
   createContentfulAudit,
   loadContentfulConfig,
-} from "../lib/contentful-management.js";
-import type { Entry, Locale, Preflight } from "../lib/contentful-management.js";
+} from "../lib/contentful-management.ts";
+import type { Entry, Locale, Preflight } from "../lib/contentful-management.ts";
 
 export const labUrl = "https://lab.openjii.org";
 export const labLabel = "openJII Lab";
