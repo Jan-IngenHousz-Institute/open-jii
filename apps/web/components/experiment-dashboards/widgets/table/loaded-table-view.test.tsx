@@ -246,13 +246,13 @@ describe("LoadedTableView", () => {
     expect(screen.getByRole("status")).toHaveTextContent("widget.filtersSkipped");
   });
 
-  it("shows no skipped line when the table's filters all apply", async () => {
-    mountDataAndTables({ tableName: "raw_data", rows: [{ id: "r1", value: 11 }] });
+  it("sends a dashboard not-in filter when reading its table", async () => {
+    const spy = mountDataAndTables({ tableName: "raw_data", rows: [{ id: "r1", value: 11 }] });
     const filter = createFilterWidget({
       config: {
         tableName: "raw_data",
         column: "value",
-        operator: "between",
+        operator: "not_in",
         defaultValue: [0, 20],
       },
     });
@@ -263,6 +263,9 @@ describe("LoadedTableView", () => {
       </DashboardFiltersProvider>,
     );
     await waitFor(() => expect(screen.getByText("11")).toBeInTheDocument());
+    expect(readOf(spy.calls[0]).filters).toEqual([
+      { column: "value", operator: "not_in", value: [0, 20] },
+    ]);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 

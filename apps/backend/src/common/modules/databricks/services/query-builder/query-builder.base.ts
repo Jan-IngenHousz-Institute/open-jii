@@ -3,11 +3,22 @@ import {
   requiresGroupBy,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isNumericType } from "@repo/api/transforms/column-type-utils";
+import {
+  filterDecimalType,
+  isSinglePrecisionFilterType,
+} from "@repo/api/transforms/numeric-filter-token";
 
 import { buildAggregateExpression } from "./expressions/aggregation";
 import type { NamedOutput } from "./expressions/aggregation";
 import { buildCumsumExpression } from "./expressions/cumsum";
-import { buildFilterCondition } from "./expressions/filter";
+import {
+  booleanExclusionLiterals,
+  buildFilterCondition,
+  excludeList,
+  exclusionKind,
+  fixedPointLiteral,
+  numericExclusionValues,
+} from "./expressions/filter";
 import {
   numericStringKeys,
   numericStringOrder,
@@ -127,6 +138,10 @@ export abstract class BaseQueryBuilder {
     return this.escapeIdentifier(column);
   }
 
+  filterColumnExpression(filter: FilterCondition): string {
+    return this.columnExpression(filter.column);
+  }
+
   protected buildOrdering(ordering: QueryOrdering, target: string): string {
     const { direction = "ASC", mode } = ordering;
     const rowId = this.rowIdFor(ordering);
@@ -155,6 +170,36 @@ export abstract class BaseQueryBuilder {
     _compared?: FilterValue,
   ): string {
     return this.escapeScalarValue(value);
+  }
+
+  exclusionCondition(
+    columnSql: string,
+    column: string,
+    values: (string | number)[],
+    columnType?: string,
+  ): string {
+    const type = columnType?.toUpperCase().replaceAll(" ", "") ?? "";
+    const kind = exclusionKind(type, column);
+    if (kind === "boolean") return excludeList(columnSql, booleanExclusionLiterals(values));
+    if (kind === "text") {
+      return excludeList(
+        `CAST(${columnSql} AS STRING)`,
+        values.map((value) => this.escapeValue(String(value))),
+      );
+    }
+
+    const decimal = filterDecimalType(type);
+    const literals = numericExclusionValues(type, values).map(({ value, mantissa, scale }) => {
+      if (decimal) {
+        const text = this.escapeValue(fixedPointLiteral(mantissa, scale));
+        return `CAST(${text} AS DECIMAL(${decimal.precision},${decimal.scale}))`;
+      }
+      if (isSinglePrecisionFilterType(type)) {
+        return `CAST(${this.escapeValue(String(value))} AS FLOAT)`;
+      }
+      return this.escapeScalarValue(value);
+    });
+    return excludeList(columnSql, literals);
   }
 
   /** The column side of a filter comparing `column` with `value`. Spark coerces it itself. */
@@ -478,6 +523,34 @@ export class VariantQueryBuilder extends BaseQueryBuilder {
     return this.fieldExpressions().get(column) ?? super.columnExpression(column);
   }
 
+  exclusionCondition(
+    columnSql: string,
+    column: string,
+    values: (string | number)[],
+    columnType?: string,
+  ): string {
+    const field = this.flattenedFields().find(({ key }) => key === column);
+    const whole = field
+      ? undefined
+      : this.variantColumns.find(
+          (variant) => variant.column === column && !VariantSchema.isObject(variant.schema),
+        );
+    if (whole) {
+      return super.exclusionCondition(
+        this.wholeValue(whole),
+        column,
+        values,
+        this.variantCastType(whole.schema),
+      );
+    }
+    return super.exclusionCondition(
+      columnSql,
+      column,
+      values,
+      field ? this.variantCastType(field.field.type) : columnType,
+    );
+  }
+
   /** Text compared with a numeric field casts to a number, so text that is not one matches no row
    *  instead of failing the statement. */
   filterLiteral(column: string, value: Exclude<FilterValue, (string | number)[]>): string {
@@ -602,9 +675,13 @@ export class VariantQueryBuilder extends BaseQueryBuilder {
 
   /** A VARIANT whose schema is no object (an array, a scalar, all nulls) has no fields to
    *  flatten, so it is read whole under its own name. */
-  private wholeColumn({ column, schema }: FlattenedSource): string {
+  private wholeColumn(variant: FlattenedSource): string {
+    return `${this.wholeValue(variant)} AS ${this.quoteName(variant.column)}`;
+  }
+
+  private wholeValue({ column, schema }: FlattenedSource): string {
     const castType = this.escapeValue(this.variantCastType(schema));
-    return `try_variant_get(${this.escapeIdentifier(column)}, '$', ${castType}) AS ${this.quoteName(column)}`;
+    return `try_variant_get(${this.escapeIdentifier(column)}, '$', ${castType})`;
   }
 
   private projectColumn(column: string): string {
