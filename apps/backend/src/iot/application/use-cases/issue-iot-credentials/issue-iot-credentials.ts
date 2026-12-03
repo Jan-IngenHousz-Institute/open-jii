@@ -93,11 +93,7 @@ export class IssueIotCredentialsUseCase {
     }
 
     const updateResult = await this.deviceRepository.transaction(async (tx) => {
-      const updated = await this.deviceRepository.update(tx, deviceId, {
-        certificateId: cert.certificateId,
-        certificateArn: cert.certificateArn,
-        status: "active",
-      });
+      const updated = await this.deviceRepository.saveCertificate(tx, deviceId, cert);
       if (updated) {
         await this.outboxRepository.owe(tx, [
           { recordType: "device", recordId: deviceId, experimentId: null },

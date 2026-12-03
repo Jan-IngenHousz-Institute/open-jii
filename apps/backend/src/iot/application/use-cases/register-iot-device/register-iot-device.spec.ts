@@ -76,7 +76,7 @@ describe("RegisterIotDeviceUseCase", () => {
     expect(result.error.statusCode).toBe(409);
   });
 
-  it("rolls back the Thing when the DB insert fails", async () => {
+  it("skips AWS when the DB insert fails", async () => {
     const createSpy = mockCreateThing();
     const deleteSpy = vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
     vi.spyOn(repo, "create").mockRejectedValue(AppError.internal("DB error"));
@@ -85,8 +85,8 @@ describe("RegisterIotDeviceUseCase", () => {
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(500);
-    expect(createSpy).toHaveBeenCalled();
-    expect(deleteSpy).toHaveBeenCalledWith(RETURNED_THING.thingName);
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(deleteSpy).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 
@@ -112,7 +112,7 @@ describe("RegisterIotDeviceUseCase", () => {
       vi.restoreAllMocks();
     });
 
-    it("keeps no device, and removes its Thing, when the copy it owes cannot be written", async () => {
+    it("skips AWS when the device and its outbox entry cannot be saved", async () => {
       mockCreateThing();
       const deleteThing = vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
       vi.spyOn(testApp.module.get(ExperimentDataOutboxRepository), "owe").mockRejectedValue(
@@ -125,7 +125,7 @@ describe("RegisterIotDeviceUseCase", () => {
       const stored = await repo.findBySerialNumber(body.serialNumber);
       assertSuccess(stored);
       expect(stored.value).toBeNull();
-      expect(deleteThing).toHaveBeenCalledWith(RETURNED_THING.thingName);
+      expect(deleteThing).not.toHaveBeenCalled();
       expect(nudge).not.toHaveBeenCalled();
       vi.restoreAllMocks();
     });

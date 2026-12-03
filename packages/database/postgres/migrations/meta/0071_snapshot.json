@@ -1,5 +1,5 @@
 {
-  "id": "ce45711f-2aeb-4e61-99a8-c832379ce021",
+  "id": "971dfc2f-0309-46fe-b795-663494ec1e04",
   "prevId": "42e16889-d8e7-41a0-b091-0bf9e77466a9",
   "version": "7",
   "dialect": "postgresql",
@@ -3219,6 +3219,12 @@
         },
         "thing_arn": {
           "name": "thing_arn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "thing_lifecycle": {
+          "name": "thing_lifecycle",
           "type": "text",
           "primaryKey": false,
           "notNull": false

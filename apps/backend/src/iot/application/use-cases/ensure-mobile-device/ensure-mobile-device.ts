@@ -10,6 +10,7 @@ import { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort } from "../../../core/ports/aws.port";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+import { DeviceThingService } from "../../services/device-thing.ts";
 
 const MOBILE_DEVICE_TYPE = "mobile";
 
@@ -30,6 +31,7 @@ export class EnsureMobileDeviceUseCase {
     private readonly deviceRepository: IotDeviceRepository,
     private readonly outboxRepository: ExperimentDataOutboxRepository,
     private readonly outboxWorker: ExperimentDataOutboxWorker,
+    private readonly deviceThingService: DeviceThingService,
   ) {}
 
   async execute(body: EnsureMobileDeviceBody, userId: string): Promise<Result<IotDeviceDto>> {
@@ -48,25 +50,12 @@ export class EnsureMobileDeviceUseCase {
       return this.resolveExisting(existing.value, userId, body.name);
     }
 
-    const thingName = this.buildThingName(body.installId);
-    const thingResult = await this.awsPort.createThing({
-      thingName,
-      attributes: {
-        deviceType: MOBILE_DEVICE_TYPE,
-        serialNumber: body.installId,
-      },
-    });
-    if (thingResult.isFailure()) {
-      return failure(thingResult.error);
-    }
-
-    const thing = thingResult.value;
     const createResult = await this.deviceRepository.transaction(async (tx) => {
       const device = await this.deviceRepository.create(
         tx,
         {
-          thingName: thing.thingName,
-          thingArn: thing.thingArn,
+          thingName: this.buildThingName(body.installId),
+          thingArn: null,
           serialNumber: body.installId,
           name: body.name ?? null,
           deviceType: MOBILE_DEVICE_TYPE,
@@ -82,22 +71,17 @@ export class EnsureMobileDeviceUseCase {
     });
 
     if (createResult.isFailure()) {
-      // A concurrent ensure may have won the serial's unique constraint. Only
-      // roll the Thing back when there is genuinely no row, otherwise the
-      // rollback would delete the winner's Thing.
+      // A concurrent ensure may have won the serial's unique constraint.
       const raced = await this.deviceRepository.findBySerialNumber(body.installId);
       if (raced.isSuccess() && raced.value) {
         return this.resolveExisting(raced.value, userId, body.name);
       }
 
-      await this.awsPort.deleteThing(thing.thingName);
       return failure(createResult.error);
     }
 
     this.outboxWorker.nudge();
-    await this.attachIdentity(thing.thingName, userId);
-
-    return success(createResult.value);
+    return this.resolveExisting(createResult.value, userId, body.name);
   }
 
   // A row owned by the caller is simply returned (with a healing re-attach); a
@@ -120,6 +104,11 @@ export class EnsureMobileDeviceUseCase {
     // Retiring detached the phone's identity on purpose; healing it back on
     // the next app open would undo the operator's decision.
     if (device.status !== "retired") {
+      const provisioned = await this.deviceThingService.ensureThing(device);
+      if (provisioned.isFailure()) {
+        return failure(provisioned.error);
+      }
+      device = provisioned.value;
       await this.attachIdentity(device.thingName, userId);
     }
 

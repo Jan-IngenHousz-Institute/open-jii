@@ -303,6 +303,15 @@ export class AwsIotService {
 
     const message = error instanceof Error ? error.message : "Unknown error";
 
+    if (
+      error instanceof Error &&
+      error.name === "ResourceNotFoundException" &&
+      (code === ErrorCodes.AWS_IOT_LIST_PRINCIPALS_FAILED ||
+        code === ErrorCodes.AWS_IOT_DELETE_THING_FAILED)
+    ) {
+      return AppError.notFound(message, code);
+    }
+
     // AWS rejecting the request's content is the caller's error, not an
     // outage. ValidationException covers attribute payloads,
     // InvalidRequestException malformed names and other bad input.

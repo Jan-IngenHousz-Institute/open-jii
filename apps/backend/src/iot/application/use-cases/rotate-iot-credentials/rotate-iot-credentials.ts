@@ -71,19 +71,12 @@ export class RotateIotCredentialsUseCase {
       return failure(policyResult.error);
     }
 
-    // New cert is live — retire the old one. Best-effort: the device already works
-    // with the new cert, so log failures but do not abort.
-    await this.retireCertificate(device.thingName, oldCertificateId, oldCertificateArn);
-
     // The registry's lakehouse copy holds no certificate, so a rotation owes it nothing.
     const updateResult = await this.deviceRepository.transaction((tx) =>
-      this.deviceRepository.update(tx, deviceId, {
-        certificateId: cert.certificateId,
-        certificateArn: cert.certificateArn,
-        status: "active",
-      }),
+      this.deviceRepository.saveCertificate(tx, deviceId, cert),
     );
     if (updateResult.isFailure() || !updateResult.value) {
+      await this.detachAndRevoke(device.thingName, cert);
       return updateResult.isFailure()
         ? failure(updateResult.error)
         : failure(
@@ -94,6 +87,7 @@ export class RotateIotCredentialsUseCase {
           );
     }
 
+    await this.retireCertificate(device.thingName, oldCertificateId, oldCertificateArn);
     return success(cert);
   }
 

@@ -7,12 +7,6 @@ import { AWS_PORT } from "../../core/ports/aws.port";
 import type { AwsPort } from "../../core/ports/aws.port";
 import { IotDeviceRepository } from "../../core/repositories/iot-device.repository";
 
-/**
- * Registering creates no AWS thing (decision 2): a device registered by connection holds
- * only the name its thing will have. Issuing credentials creates the thing on first need.
- * CreateThing with the same name, type and attributes succeeds again, so a retry after a
- * failure between creating the thing and saving its ARN reuses the thing.
- */
 @Injectable()
 export class DeviceThingService {
   private readonly logger = new Logger(DeviceThingService.name);
@@ -24,43 +18,62 @@ export class DeviceThingService {
   ) {}
 
   async ensureThing(device: IotDeviceDto): Promise<Result<IotDeviceDto>> {
-    if (device.thingArn) {
-      return success(device);
+    const claimed = await this.deviceRepository.transaction(async (tx) => {
+      const current = await this.deviceRepository.findByIdForUpdate(tx, device.id);
+      if (!current) {
+        throw AppError.notFound(
+          `IotDevice with ID ${device.id} not found`,
+          ErrorCodes.IOT_DEVICE_NOT_FOUND,
+        );
+      }
+      await this.deviceRepository.claimThingOperation(tx, current, "provisioning");
+      return current;
+    });
+    if (claimed.isFailure()) {
+      return failure(claimed.error);
     }
 
-    const saved = await this.deviceRepository.transaction(async (tx) => {
-      // Deletion takes this lock before deciding whether AWS cleanup is needed.
-      const current = await this.deviceRepository.findByIdForUpdate(tx, device.id);
-      if (!current || current.thingArn) {
-        return current;
-      }
+    const current = claimed.value;
+    if (current.thingArn) {
+      return success(current);
+    }
 
+    try {
       this.logger.log({
-        msg: "Creating the AWS thing on first credentials",
+        msg: "Creating the AWS Thing",
         operation: "ensureThing",
         deviceId: current.id,
       });
-      const thingResult = await this.awsPort.createThing({
+      const thing = await this.awsPort.createThing({
         thingName: current.thingName,
         attributes: { deviceType: current.deviceType, serialNumber: current.serialNumber },
       });
-      if (thingResult.isFailure()) {
-        throw thingResult.error;
+      if (thing.isFailure()) {
+        return failure(thing.error);
       }
 
-      return this.deviceRepository.update(tx, current.id, { thingArn: thingResult.value.thingArn });
-    });
-    if (saved.isFailure()) {
-      return failure(saved.error);
+      return await this.deviceRepository.transaction(async (tx) => {
+        const saved = await this.deviceRepository.update(tx, current.id, {
+          thingArn: thing.value.thingArn,
+          thingLifecycle: null,
+        });
+        if (!saved) {
+          throw AppError.notFound(
+            `IotDevice with ID ${device.id} not found`,
+            ErrorCodes.IOT_DEVICE_NOT_FOUND,
+          );
+        }
+        return saved;
+      });
+    } finally {
+      const released = await this.deviceRepository.releaseThingOperation(device.id, "provisioning");
+      if (released.isFailure()) {
+        this.logger.error({
+          msg: "Could not release the AWS Thing provisioning claim",
+          deviceId: device.id,
+          error: released.error,
+        });
+      }
     }
-    if (!saved.value) {
-      return failure(
-        AppError.notFound(
-          `IotDevice with ID ${device.id} not found`,
-          ErrorCodes.IOT_DEVICE_NOT_FOUND,
-        ),
-      );
-    }
-    return success(saved.value);
   }
 }
