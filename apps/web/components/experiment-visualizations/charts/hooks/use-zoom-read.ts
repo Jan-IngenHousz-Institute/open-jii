@@ -153,6 +153,7 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   // While a new window's counts are loading, the previous window's stand in for the drawing, but
   // they say nothing about how many rows the new window holds.
   const fitsOneRead = !buckets.isPlaceholderData && total !== undefined && total <= BUCKETED_ROWS;
+  const readsWindow = enabled && fitsOneRead;
 
   const windowRead = useExperimentVisualizationData(
     experimentId,
@@ -163,7 +164,7 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
       orderBy: xColumn,
       orderDirection: "ASC",
     },
-    enabled && fitsOneRead,
+    readsWindow,
   );
 
   const drawnBuckets = useMemo(
@@ -181,7 +182,8 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
     isBucketed,
     isPartial: isBucketed && buckets.data?.[0]?.data?.truncated === true,
     truncation: isBucketed ? undefined : truncationOf(windowRead.data),
-    error: extent.error ?? buckets.error ?? windowRead.error,
+    // A disabled read still reports the cached failure of whichever read shares its key.
+    error: extent.error ?? buckets.error ?? (readsWindow ? windowRead.error : null),
   };
 }
 

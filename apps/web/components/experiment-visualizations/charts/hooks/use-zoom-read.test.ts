@@ -1,3 +1,4 @@
+import { useExperimentVisualizationData } from "@/hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
 import { createExperimentDataTable } from "@/test/factories";
 import type { RequestSpy, SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
@@ -286,6 +287,35 @@ describe("useZoomRead", () => {
 
     await waitFor(() => expect(result.current.hasNoRange).toBe(true));
     expect(result.current.rows).toBeUndefined();
+  });
+
+  it("reports no earlier failure of the unfiltered rows once filters leave the extent without a range", async () => {
+    const client = createTestQueryClient();
+    clients.push(client);
+    server.mount(contract.experiments.queryExperimentData, { status: 400 });
+    const unfiltered = renderHook(
+      () =>
+        useExperimentVisualizationData(INPUT.experimentId, {
+          tableName: INPUT.tableName,
+          columns: INPUT.readColumns,
+          orderBy: INPUT.xColumn,
+          orderDirection: "ASC",
+        }),
+      { queryClient: client },
+    );
+    await waitFor(() => expect(unfiltered.result.current.error).toBeInstanceOf(Error));
+    unfiltered.unmount();
+    const matchesNothing = { column: "device_id", operator: "equals" as const, value: "none" };
+    server.mount(contract.experiments.queryExperimentData, {
+      body: table([{ x_from: null, x_to: null }]),
+    });
+
+    const { result } = renderHook(() => useZoomRead({ ...INPUT, filters: [matchesNothing] }), {
+      queryClient: client,
+    });
+
+    await waitFor(() => expect(result.current.hasNoRange).toBe(true));
+    expect(result.current.error).toBeNull();
   });
 
   it("reads the rows of a series whose every row shares one x value", async () => {
