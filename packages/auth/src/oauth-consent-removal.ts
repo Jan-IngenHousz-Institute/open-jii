@@ -39,16 +39,22 @@ export function consentDeletionId(input: Parameters<DBAdapter["delete"]>[0]) {
   return filter.value;
 }
 
-export function authorizationCodeCandidates(userId: string, clientId: string, now: Date) {
+export function authorizationCodeCandidates(
+  userId: string,
+  clientId: string | undefined,
+  now: Date,
+) {
   return and(
     gt(verifications.expiresAt, now),
     sql`${verifications.identifier} ~ ${authorizationCodeIdentifier}`,
     like(verifications.value, jsonFieldPattern("userId", userId)),
-    like(verifications.value, jsonFieldPattern("client_id", clientId)),
+    clientId === undefined
+      ? undefined
+      : like(verifications.value, jsonFieldPattern("client_id", clientId)),
   );
 }
 
-export function isAuthorizationCodeOf(value: string, userId: string, clientId: string) {
+export function isAuthorizationCodeOf(value: string, userId: string, clientId: string | undefined) {
   const code = readCodeOwner(value);
-  return code?.userId === userId && code.query.client_id === clientId;
+  return code?.userId === userId && (clientId === undefined || code.query.client_id === clientId);
 }
