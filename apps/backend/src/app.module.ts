@@ -27,6 +27,7 @@ import mailchimpConfig from "./common/config/mailchimp.config";
 import notificationConfig from "./common/config/notification.config";
 import servingStoreConfig from "./common/config/serving-store.config";
 import { DatabaseModule } from "./common/database/database.module";
+import { setAuthClientAddress } from "./common/middleware/auth-client-address.middleware";
 import { CompressionMiddleware } from "./common/middleware/compression.middleware";
 import { AnalyticsModule } from "./common/modules/analytics/analytics.module";
 import { ErrorContextInterceptor } from "./common/modules/analytics/services/errors/error-context.interceptor";
@@ -83,7 +84,11 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     // The module would register AuthGuard globally as well, and each registration reads the session.
-    BetterAuthModule.forRoot({ auth, disableGlobalAuthGuard: true }),
+    BetterAuthModule.forRoot({
+      auth,
+      disableGlobalAuthGuard: true,
+      middleware: setAuthClientAddress,
+    }),
     ORPCModule.forRootAsync({
       imports: [AnalyticsModule],
       inject: [OrpcErrorInterceptor],
