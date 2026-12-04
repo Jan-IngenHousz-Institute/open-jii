@@ -24,7 +24,17 @@ jobs:
   deploy:
     name: Deploy Databricks Bundle
     runs-on: ubuntu-latest
+    # A deploy sets every pipeline setting, continuous among them, which a full refresh flips
+    # while it runs. The refresh job shares this group, so neither starts while the other runs,
+    # and pending runs wait their turn.
+    concurrency:
+      group: databricks-pipelines-${{ inputs.environment }}
+      cancel-in-progress: false
+      queue: max
     environment: ${{ inputs.environment }}
+    # The CI principal cannot list the backend's warehouse, so its id comes from the secret.
+    env:
+      BUNDLE_VAR_backend_warehouse: ${{ secrets.BACKEND_DATABRICKS_WAREHOUSE_ID }}
 
     steps:
       - name: Validate environment
@@ -69,6 +79,12 @@ jobs:
       - name: Setup Databricks CLI
         uses: databricks/setup-cli@9625fdde9ba2607df0087e0d3ec7449198bf2180 # v1.23.0
 
+      # A change to either tree id restarts its pipeline, which is how new notebook code reaches it.
+      - name: Read the pipelines' code versions
+        run: |
+          echo "BUNDLE_VAR_centrum_code_version=$(git rev-parse --short=12 HEAD:apps/data/src/pipelines/centrum)" >> "$GITHUB_ENV"
+          echo "BUNDLE_VAR_macro_code_version=$(git rev-parse --short=12 HEAD:apps/data/src/pipelines/macros)" >> "$GITHUB_ENV"
+
       - name: Validate bundle
         working-directory: apps/data
         run: |
@@ -101,6 +117,18 @@ jobs:
             | .key' "$PLAN")
           if [ -n "$DESTRUCTIVE" ]; then
             echo "::error::The plan deletes or recreates: $(echo $DESTRUCTIVE)"
+            exit 1
+          fi
+
+          # The workloads adopted from OpenTofu exist live, so creating one means its bind is missing.
+          ADOPTED='^resources\.(pipelines\.(centrum|macro|metrics)|jobs\.(metrics_pipeline_scheduler|metrics_heartbeat_export|centrum_backup|data_upload|data_export|project_transfer|serving_store_reload))$'
+          UNBOUND=$(jq -r --arg adopted "$ADOPTED" '
+            (.plan // {}) | to_entries[]
+            | select(.value.action == "create")
+            | select(.key | test($adopted))
+            | .key' "$PLAN")
+          if [ -n "$UNBOUND" ]; then
+            echo "::error::The plan creates workloads that must be bound first (docs/runbooks/releases/bundle-owns-workloads.md): $(echo $UNBOUND)"
             exit 1
           fi
 

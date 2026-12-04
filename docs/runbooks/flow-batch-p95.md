@@ -37,8 +37,8 @@ write, or the driver short of memory ([driver-heap](driver-heap.md)).
 
 ## Act
 
-- **Many rows per batch:** give the pipeline's cluster more workers in its OpenTofu definition,
-  deploy, restart the pipeline, and read the p95 over the next hours.
+- **Many rows per batch:** give the pipeline's cluster more workers in its definition under
+  `apps/data/resources/`, deploy, which restarts the pipeline, and read the p95 over the next hours.
 - **Batches cost more:** compare the progress records' `durationMs` breakdown with a quiet hour. A
   grown `addBatch` is the write, a grown `latestOffset` or `getBatch` is the read from the stage
   before.
