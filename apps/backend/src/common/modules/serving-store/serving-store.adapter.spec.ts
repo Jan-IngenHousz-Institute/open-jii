@@ -173,6 +173,28 @@ describe("ServingStoreAdapter", () => {
     expect(adapter.takesCustomMetadata("macro", "m1")).toBe(true);
   });
 
+  it("sends an experiment's change mark inside a deadline with its signal, and its listing and sheets, which pages share, without", async () => {
+    const query = vi.spyOn(client, "query").mockResolvedValue(success({ rows: [] }));
+    const stream = vi.spyOn(client, "stream").mockResolvedValue(success({ complete: true }));
+    const deadline = new AbortController();
+
+    await adapter.readUntil(deadline.signal, async () => {
+      await adapter.getExperimentChangeMark(EXPERIMENT, null);
+      await adapter.getExperimentTableMetadata(EXPERIMENT);
+      await adapter.getMetadataSheets(EXPERIMENT);
+    });
+    await adapter.getExperimentChangeMark(EXPERIMENT, null);
+    await adapter.getMetadataSheets(EXPERIMENT);
+
+    expect(stream.mock.calls.map((call) => call[3])).toEqual([deadline.signal, undefined]);
+    expect(query.mock.calls.map((call) => call[2])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("passes on a failed listing", async () => {
     vi.spyOn(client, "query").mockResolvedValue(failure(AppError.internal("store down")));
 
@@ -358,6 +380,61 @@ describe("ServingStoreAdapter", () => {
     const refused = byDevice(20_000);
     assertFailure(refused);
     expect(refused.error.code).toBe(STORE_QUERY_TOO_LARGE);
+  });
+
+  it.each([
+    ["page", { limit: 10, offset: 0 }],
+    ["distinct read", { distinct: true, limit: 11 }],
+  ])(
+    "refuses a %s whose statement would pass the store's query size, before it reaches the store",
+    (_, read: Partial<StoreQueryParams>) => {
+      const containing = (length: number) =>
+        adapter.buildExperimentQuery({
+          tableName: "raw_data",
+          tableType: "static",
+          experimentId: "e1",
+          columns: ["device_name"],
+          ordering: { column: "device_name", direction: "ASC" },
+          ...read,
+          filters: [{ column: "device_name", operator: "contains", value: "x".repeat(length) }],
+        });
+
+      assertSuccess(containing(1_000));
+      const refused = containing(1_100_000);
+      assertFailure(refused);
+      expect(refused.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        statusCode: 400,
+        message: "The read's statement passes the store's limit on a query's size",
+      });
+    },
+  );
+
+  it("refuses a read of device labels whose own statement would pass the store's query size, though its count fits", async () => {
+    const stream = vi.spyOn(client, "stream").mockResolvedValue(success({ complete: true }));
+    const containing = (length: number) =>
+      adapter.buildExperimentQuery({
+        tableName: "raw_data",
+        tableType: "static",
+        experimentId: "e1",
+        columns: ["device.serial_number"],
+        filters: [{ column: "device_name", operator: "contains", value: "x".repeat(length) }],
+      });
+    const empty = containing(0);
+    assertSuccess(empty);
+    const counted = `${adapter.countQuery(empty.value).sql} \nFORMAT JSONCompactEachRow`;
+
+    const fitting = containing(1_048_576 - Buffer.byteLength(counted));
+    assertSuccess(fitting);
+    const refused = await adapter.executeQuery(adapter.deviceLabelsQuery(fitting.value, 11, 0));
+
+    assertFailure(refused);
+    expect(refused.error).toMatchObject({
+      code: "INVALID_QUERY_INPUT",
+      statusCode: 400,
+      message: "The read's statement passes the store's limit on a query's size",
+    });
+    expect(stream).not.toHaveBeenCalled();
   });
 
   it("sends the experiment setting with every read of a table and never with a read of views alone", async () => {
@@ -1179,6 +1256,20 @@ describe("ServingStoreAdapter against a store", () => {
       rowCount: 2,
       latestRowAt: "2026-09-02T10:00:00.000Z",
     });
+  });
+
+  it("answers the change mark inside a deadline as it does without one", async () => {
+    const deadline = new AbortController();
+    const since = "2020-01-01 00:00:00.000000";
+
+    const [bound, unbound] = await Promise.all([
+      adapter.readUntil(deadline.signal, () => adapter.getExperimentChangeMark(EXPERIMENT, since)),
+      adapter.getExperimentChangeMark(EXPERIMENT, since),
+    ]);
+
+    assertSuccess(bound);
+    assertSuccess(unbound);
+    expect(bound.value.revision).toBe(unbound.value.revision);
   });
 
   it("moves a table's content revision for a row replaced in place, though its count, newest row and schema hold", async () => {
