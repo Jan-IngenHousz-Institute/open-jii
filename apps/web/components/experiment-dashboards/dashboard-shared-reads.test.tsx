@@ -87,26 +87,26 @@ function buildDashboard() {
   });
 }
 
+const COLUMNS = [
+  { name: "timestamp", type_name: "TIMESTAMP", type_text: "TIMESTAMP" },
+  { name: "f0", type_name: "DOUBLE", type_text: "DOUBLE" },
+  { name: "fm", type_name: "DOUBLE", type_text: "DOUBLE" },
+  { name: "channel", type_name: "STRING", type_text: "STRING" },
+  { name: "signal", type_name: "DOUBLE", type_text: "DOUBLE" },
+];
+
 function mountEndpoints(filterEvaluatedAt?: string) {
   server.mount(contract.experiments.getExperimentTables, {
     body: [createExperimentTable({ identifier: "macro", totalRows: 1 })],
   });
-  server.mount(contract.experiments.getExperimentTableColumns, {
-    body: { columns: [{ name: "timestamp", type_name: "TIMESTAMP", type_text: "TIMESTAMP" }] },
-  });
+  server.mount(contract.experiments.getExperimentTableColumns, { body: { columns: COLUMNS } });
   server.mount(contract.experiments.listExperimentVisualizations, { body: vizes });
   return server.mount(contract.experiments.queryExperimentData, {
     body: [
       createExperimentDataTable({
         filterEvaluatedAt,
         data: {
-          columns: [
-            { name: "timestamp", type_name: "TIMESTAMP", type_text: "TIMESTAMP" },
-            { name: "f0", type_name: "DOUBLE", type_text: "DOUBLE" },
-            { name: "fm", type_name: "DOUBLE", type_text: "DOUBLE" },
-            { name: "channel", type_name: "STRING", type_text: "STRING" },
-            { name: "signal", type_name: "DOUBLE", type_text: "DOUBLE" },
-          ],
+          columns: COLUMNS,
           rows: [{ timestamp: "2024-01-01T00:00:00Z", f0: 1, fm: 2, channel: "a", signal: 3 }],
           totalRows: 1,
           truncated: false,
