@@ -28,9 +28,9 @@ import {
   verifications,
 } from "@repo/database";
 
-import { EmailConfigService } from "../../common/modules/email/services/config/config.service";
 import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
 import { queuedDeliveriesFor } from "../../test/notification-deliveries";
+import type { ReceivedMail } from "../../test/notification-smtp";
 import { withNotificationSmtp } from "../../test/notification-smtp";
 import { TestHarness } from "../../test/test-harness";
 import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
@@ -45,6 +45,7 @@ const webOrigin = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const redirectUri = "https://research-app.example/callback";
 const scopes = ["openid", "offline_access", MCP_SCOPES.read];
 const testApp = TestHarness.App;
+const received: ReceivedMail[] = [];
 const clientIds: string[] = [];
 
 const tokenResponse = z.object({
@@ -233,11 +234,14 @@ async function listConsents(cookie: string) {
   return consentsResponse.parse(await response.json());
 }
 
+aroundAll((runSuite) => withNotificationSmtp(received, runSuite));
+
 beforeAll(async () => {
   await testApp.setup();
 });
 
 beforeEach(async () => {
+  received.length = 0;
   await testApp.beforeEach();
 });
 
@@ -782,26 +786,23 @@ describe("app connection notices", () => {
     const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
     await expectQueuedEmails(other.userId);
 
-    const emailConfig = testApp.module.get(EmailConfigService);
-    await withNotificationSmtp(emailConfig, async (received) => {
-      const worker = testApp.module.get(NotificationOutboxWorker);
-      expect(await worker.drain()).toMatchObject({ sent: 1 });
-      expect(received).toHaveLength(1);
-      expect(received[0].to).toBe(owner.email);
-      const sent = [{ ...deliveries[0], status: "sent" }];
+    const worker = testApp.module.get(NotificationOutboxWorker);
+    expect(await worker.drain()).toMatchObject({ sent: 1 });
+    expect(received).toHaveLength(1);
+    expect(received[0].to).toBe(owner.email);
+    const sent = [{ ...deliveries[0], status: "sent" }];
 
-      const { location } = await authorize(app.clientId, owner.cookie);
-      expect(location.searchParams.get("code")).toBeTruthy();
-      expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
+    const { location } = await authorize(app.clientId, owner.cookie);
+    expect(location.searchParams.get("code")).toBeTruthy();
+    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
 
-      const repeat = await authorize(app.clientId, owner.cookie, { prompt: "consent" });
-      await approve(repeat.location, owner.cookie);
-      expect(await appNotices()).toEqual([notice]);
-      expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
-      await expectQueuedEmails(other.userId);
-      expect(await worker.drain()).toMatchObject({ sent: 0 });
-      expect(received).toHaveLength(1);
-    });
+    const repeat = await authorize(app.clientId, owner.cookie, { prompt: "consent" });
+    await approve(repeat.location, owner.cookie);
+    expect(await appNotices()).toEqual([notice]);
+    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
+    await expectQueuedEmails(other.userId);
+    expect(await worker.drain()).toMatchObject({ sent: 0 });
+    expect(received).toHaveLength(1);
   });
 
   it("notifies once when two requests observe the same stored approval", async () => {
