@@ -56,6 +56,15 @@ export function rangeEdgePosition(value: unknown): number {
   return isZoneless ? Date.parse(`${value.replace(" ", "T")}Z`) : Date.parse(value);
 }
 
+/** Whether a line's points all sit on one spot, where it strokes nothing and only a marker shows. */
+export function sitsOnOneSpot(x: CartesianSeries["x"], y: CartesianSeries["y"]): boolean {
+  const spotOf = (value: CartesianSeries["x"][number]) =>
+    value instanceof Date ? value.getTime() : value;
+  const firstX = spotOf(x[0] ?? null);
+
+  return y.length > 0 && y.every((value, index) => value === y[0] && spotOf(x[index]) === firstX);
+}
+
 /**
  * Line and area series thinned to what the visible range can show, with every per-point array kept
  * in step. The chart's lines share one bucket budget, so ten lines draw no more than one would. Their
@@ -96,9 +105,9 @@ export function reduceSeries(
     return picked.length === xs.length ? one : pickPoints(one, picked);
   });
 
-  // A line of one point is drawn by its marker alone, so it keeps it.
+  // A line whose points sit on one spot is drawn by its marker alone, so it keeps it.
   const hasDroppableMarkers = (one: CartesianSeries) =>
-    isLine(one) && one.mode === "lines+markers" && one.y.length > 1;
+    isLine(one) && one.mode === "lines+markers" && !sitsOnOneSpot(one.x, one.y);
 
   const isThinned = reduced.some((one, index) => one !== series[index]);
   const isDroppingMarkers =

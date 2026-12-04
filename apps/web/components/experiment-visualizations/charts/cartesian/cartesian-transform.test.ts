@@ -57,11 +57,27 @@ describe("transformCartesianData", () => {
       traceType: "line" as const,
       rows: [
         { x: 1, v: 5 },
-        { x: 2, v: 6 },
+        { x: 1, v: 5 },
+      ],
+      mode: "lines+markers",
+    },
+    {
+      traceType: "line" as const,
+      rows: [
+        { x: 1, v: 5 },
+        { x: 1, v: 6 },
       ],
       mode: "lines",
     },
-  ])("draws a $traceType series of $rows.length point(s) as $mode", ({ traceType, rows, mode }) => {
+    {
+      traceType: "line" as const,
+      rows: [
+        { x: 1, v: 5 },
+        { x: 2, v: 5 },
+      ],
+      mode: "lines",
+    },
+  ])("draws a $traceType series of rows $rows as $mode", ({ traceType, rows, mode }) => {
     const sources = [ds("x", "x"), ds("y", "v")];
     const options = { ...baseOptions, defaultTraceType: traceType };
     const result = transformCartesianData(rows, sources, baseConfig, options);

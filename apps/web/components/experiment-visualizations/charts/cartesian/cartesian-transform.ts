@@ -20,6 +20,7 @@ import type { IndexedDataSource } from "../data/data-sources";
 import { dataSourcesByRole } from "../data/data-sources";
 import { GROUP_MARKER_SYMBOLS } from "./marker-symbols";
 import { canUseHorizontalBars, effectiveSeriesAxis, effectiveSeriesTraceType } from "./series-axis";
+import { sitsOnOneSpot } from "./series-reduction";
 
 export interface CartesianTransformOptions {
   defaultTraceType: ExperimentSeriesTraceType;
@@ -717,9 +718,9 @@ function buildSeries({
     traceType === "area"
       ? toAreaMode(chartConfig.mode)
       : resolveSeriesMode(traceType, chartConfig.mode);
-  // A line through one point strokes nothing, so that point is drawn as a marker.
-  const isOnePoint = y.length === 1;
-  const seriesMode = isOnePoint && chosenMode === "lines" ? "lines+markers" : chosenMode;
+  // A line whose points all sit on one spot strokes nothing, so it is drawn as a marker.
+  const isOneSpot = sitsOnOneSpot(x, y);
+  const seriesMode = isOneSpot && chosenMode === "lines" ? "lines+markers" : chosenMode;
   const markerStyle = chartConfig.marker;
   let marker = isScatter
     ? buildMarker({ chartConfig, fallbackColor, markerSymbol, continuousColorValues, sizeContext })
