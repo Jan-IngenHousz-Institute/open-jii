@@ -216,6 +216,7 @@
     "noData": "No Data Available",
     "configuration": "Configuration Error",
     "invalidConfiguration": "Invalid chart configuration",
+    "missingColumn": "Column \"{{column}}\" no longer exists in this table",
     "heatmapSameColumnAxes": "X and Y use the same column. The chart needs two different columns to form a row × column grid.",
     "heatmapSingleAxisValue": "Each axis needs at least 2 distinct values. Picked column(s) have only one observed value.",
     "heatmapFlatZ": "All cell values are identical. The chart needs Z to vary across cells to render any colour.",
