@@ -65,6 +65,18 @@ export class StoreAggregation {
       this.rows.keepFirst(firstRows, page.limit + (page.offset ?? 0));
     }
 
+    // A window partitions and orders only by what the store holds, as its outputs read.
+    const windowColumns = (this.aggregation.functions ?? []).flatMap((item) => [
+      item.secondColumn,
+      item.partitionColumn,
+      item.orderColumn,
+    ]);
+    for (const name of windowColumns) {
+      if (name !== undefined) {
+        this.columnOf(inner, name);
+      }
+    }
+
     const names = inner.map(({ name }) => name);
     const dialect = new StoreQueryBuilder(names).over(inner);
     dialect.idOrder(idOrder);
@@ -85,12 +97,26 @@ export class StoreAggregation {
 
     const cells = outputs.flatMap((output) =>
       output.kind === "rows"
-        ? this.shownRows(inner, dialect, named)
+        ? this.shownRows(inner, dialect, named).map((cell) => ({ ...cell, source: cell.sql }))
         : this.outputColumns(output, inner).map((column) => ({
             column,
             sql: dialect.quoteName(column.name),
+            source: JSON.stringify(output),
           })),
     );
+    // The store answers one output named twice, but refuses two different outputs under one name.
+    const repeated = cells.find((cell, index) =>
+      cells
+        .slice(0, index)
+        .some(
+          (earlier) => earlier.column.name === cell.column.name && earlier.source !== cell.source,
+        ),
+    );
+    if (repeated !== undefined) {
+      throw new QueryBuilderInputError(
+        `The read names two of its columns '${repeated.column.name}'`,
+      );
+    }
     // The outer statement keeps the aggregate's order; under prefer_column_name_to_alias each text
     // conversion reads the inner column, not its own alias.
     const projection = cells.map(({ column, sql: source }) => this.cell(dialect, column, source));
@@ -320,6 +346,15 @@ export class StoreAggregation {
     const owner = inner.find(({ name: candidate }) => name.startsWith(`${candidate}.`));
     if (owner?.idOf === undefined) {
       throw new QueryBuilderInputError(`Unknown column '${name}'`);
+    }
+    const field = name.slice(owner.name.length + 1);
+    const isHeldField =
+      (owner.idOf === "contributor" && field === "id") ||
+      (owner.idOf === "device" && field === "serial_number");
+    if (!isHeldField) {
+      throw new QueryBuilderInputError(
+        `The store cannot read '${name}', a field of a contributor or a device it holds as an id`,
+      );
     }
     return { name, type: "STRING" };
   }

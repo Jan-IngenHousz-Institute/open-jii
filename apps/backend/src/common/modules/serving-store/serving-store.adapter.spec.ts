@@ -360,6 +360,61 @@ describe("ServingStoreAdapter", () => {
     expect(refused.error.code).toBe(STORE_QUERY_TOO_LARGE);
   });
 
+  it.each([
+    ["page", { limit: 10, offset: 0 }],
+    ["distinct read", { distinct: true, limit: 11 }],
+  ])(
+    "refuses a %s whose statement would pass the store's query size, before it reaches the store",
+    (_, read: Partial<StoreQueryParams>) => {
+      const containing = (length: number) =>
+        adapter.buildExperimentQuery({
+          tableName: "raw_data",
+          tableType: "static",
+          experimentId: "e1",
+          columns: ["device_name"],
+          ordering: { column: "device_name", direction: "ASC" },
+          ...read,
+          filters: [{ column: "device_name", operator: "contains", value: "x".repeat(length) }],
+        });
+
+      assertSuccess(containing(1_000));
+      const refused = containing(1_100_000);
+      assertFailure(refused);
+      expect(refused.error).toMatchObject({
+        code: "INVALID_QUERY_INPUT",
+        statusCode: 400,
+        message: "The read's statement passes the store's limit on a query's size",
+      });
+    },
+  );
+
+  it("refuses a read of device labels whose own statement would pass the store's query size, though its count fits", async () => {
+    const stream = vi.spyOn(client, "stream").mockResolvedValue(success({ complete: true }));
+    const containing = (length: number) =>
+      adapter.buildExperimentQuery({
+        tableName: "raw_data",
+        tableType: "static",
+        experimentId: "e1",
+        columns: ["device.serial_number"],
+        filters: [{ column: "device_name", operator: "contains", value: "x".repeat(length) }],
+      });
+    const empty = containing(0);
+    assertSuccess(empty);
+    const counted = `${adapter.countQuery(empty.value).sql} \nFORMAT JSONCompactEachRow`;
+
+    const fitting = containing(1_048_576 - Buffer.byteLength(counted));
+    assertSuccess(fitting);
+    const refused = await adapter.executeQuery(adapter.deviceLabelsQuery(fitting.value, 11, 0));
+
+    assertFailure(refused);
+    expect(refused.error).toMatchObject({
+      code: "INVALID_QUERY_INPUT",
+      statusCode: 400,
+      message: "The read's statement passes the store's limit on a query's size",
+    });
+    expect(stream).not.toHaveBeenCalled();
+  });
+
   it("sends the experiment setting with every read of a table and never with a read of views alone", async () => {
     const stream = vi.spyOn(client, "stream").mockResolvedValue(success({ complete: true }));
     const read: StoreQueryParams = {
