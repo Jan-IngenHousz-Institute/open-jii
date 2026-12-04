@@ -660,13 +660,60 @@ async function main() {
     check(
       "SDK refreshes the grant and rotates the refresh token",
       refreshed === "AUTHORIZED" &&
-        Boolean(renewed?.refresh_token) &&
-        renewed !== undefined &&
+        renewed?.refresh_token !== undefined &&
         renewed.refresh_token !== owner.tokens.refresh_token,
     );
     check(
       "The refreshed access token calls who_am_i",
       (await callWhoAmI(resource, renewed.access_token, modern)).user.id === ownerAccount.user.id,
+    );
+
+    begin("Find the seed account's app approval");
+    const consents = await send(`${issuer}/oauth2/get-consents`, {
+      headers: { Cookie: owner.cookie },
+    });
+    if (!consents.ok) throw new CheckFailure();
+    const approval = z
+      .array(z.object({ id: z.string(), clientId: z.string() }))
+      .parse(await consents.json())
+      .find((consent) => consent.clientId === clientId);
+    if (!approval) throw new CheckFailure();
+
+    begin("Disconnect the app");
+    const disconnected = await oauthPost(
+      web,
+      issuer,
+      "/oauth2/delete-consent",
+      {
+        id: approval.id,
+      },
+      owner.cookie,
+    );
+    check("The researcher disconnects the app", disconnected.ok, String(disconnected.status));
+    await disconnected.body?.cancel();
+
+    begin("Refresh after disconnection");
+    const refusedRefresh = await send(`${issuer}/oauth2/token`, {
+      method: "POST",
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: clientId,
+        refresh_token: renewed.refresh_token,
+      }),
+    });
+    check(
+      "The disconnected app cannot refresh",
+      refusedRefresh.status === 400 &&
+        z.object({ error: z.literal("invalid_grant") }).safeParse(await refusedRefresh.json())
+          .success,
+      String(refusedRefresh.status),
+    );
+
+    const stillReadable = await callWhoAmI(resource, renewed.access_token, modern);
+    check(
+      "The disconnected app can read the account and organizations until its access token expires",
+      stillReadable.user.id === ownerAccount.user.id &&
+        stillReadable.organizations.length === ownerAccount.organizations.length,
     );
   } finally {
     try {

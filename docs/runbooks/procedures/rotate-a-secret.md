@@ -93,8 +93,9 @@ each create a key at the same moment; both are published and both verify, so mor
 is not a reason to delete again. For what was issued before the rotation:
 
 - Refresh tokens keep working: an app's next refresh gets tokens signed with a new key.
-- Access tokens stop verifying once the old key leaves the key set. They last fifteen minutes, and
-  apps replace them with a refresh.
+- A running backend can keep accepting an access token signed by a removed key until the token
+  expires or its cached key set ages out, up to five minutes after the last successful key fetch
+  or up to ten minutes if refreshing that key set fails.
 - An app that asked for a token between the rollout and the deletion was refused. If it was
   refreshing, that refresh token is spent, and the researcher connects the app again. Their approval
   is kept, so they only sign in.
