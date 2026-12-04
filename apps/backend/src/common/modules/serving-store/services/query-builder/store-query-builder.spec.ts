@@ -1436,4 +1436,21 @@ describe("StoreQueryBuilder", () => {
       measurements().filter({ column: "timestamp", operator: "greater_than", value: 5 }).build(),
     ).toThrow(QueryBuilderInputError);
   });
+
+  // The store holds the measurement's payload as its JSON text, and custom metadata read whole as
+  // none, so both compare with text.
+  it("compares a payload the store holds as text, and custom metadata read whole, with a value", () => {
+    const sql = measurements()
+      .select(["id"])
+      .filter({ column: "data", operator: "equals", value: '{"a":1}' })
+      .filter({ column: "data", operator: "in", value: ['{"a":1}', '{"a":2}'] })
+      .filter({ column: "data", operator: "not_equals", value: "x" })
+      .filter({ column: "custom_metadata", operator: "equals", value: "x" })
+      .build();
+
+    expect(sql).toContain(`data = '{"a":1}'`);
+    expect(sql).toContain(`data IN ('{"a":1}', '{"a":2}')`);
+    expect(sql).toContain("data <> 'x'");
+    expect(sql).toContain("CAST(NULL AS Nullable(String)) = 'x'");
+  });
 });

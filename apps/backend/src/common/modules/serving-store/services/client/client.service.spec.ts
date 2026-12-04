@@ -231,6 +231,43 @@ describe("ServingStoreClientService", () => {
     expect(result.error.message).not.toContain("a-value-in-the-read");
   });
 
+  it("answers a sum or mean the store refused as Spark would as a bad request, without its statement", async () => {
+    answer = {
+      status: 500,
+      body: `Code: 395. DB::Exception: Value passed to 'throwIf' function is non-zero: CAST_INVALID_INPUT: text that holds no number cannot be read as a double: while executing ${STATEMENT}. (FUNCTION_THROW_IF_VALUE_IS_NON_ZERO) (version 25.8.33.6)`,
+    };
+
+    const result = await client.query(STATEMENT);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("INVALID_QUERY_INPUT");
+    expect(result.error.statusCode).toBe(400);
+    expect(result.error.message).not.toContain("a-value-in-the-read");
+  });
+
+  it.each([
+    ["CANNOT_READ_ARRAY_FROM_TEXT", "130. DB::Exception: Cannot read array from text"],
+    ["CANNOT_PARSE_INPUT_ASSERTION_FAILED", "27. DB::Exception: Cannot parse input"],
+    ["CANNOT_PARSE_QUOTED_STRING", "26. DB::Exception: Cannot parse quoted string"],
+    ["TYPE_MISMATCH", "53. DB::Exception: Cannot convert string to type Array(String)"],
+    ["INCORRECT_DATA", "117. DB::Exception: Cannot parse JSON object here"],
+  ])(
+    "answers a value compared with a list, a map or a payload that the store cannot read, %s, as a bad request",
+    async (type, failure) => {
+      answer = {
+        status: 500,
+        body: `Code: ${failure}: while executing ${STATEMENT}. (${type}) (version 25.8.33.6)`,
+      };
+
+      const result = await client.query(STATEMENT);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("INVALID_QUERY_INPUT");
+      expect(result.error.statusCode).toBe(400);
+      expect(result.error.message).not.toContain("a-value-in-the-read");
+    },
+  );
+
   it("names a read the store stopped at its time limit", async () => {
     answer = {
       status: 500,
