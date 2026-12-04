@@ -1,6 +1,7 @@
 import type { ClickHouseClient } from "@clickhouse/client";
 import { faker } from "@faker-js/faker";
 import type { INestApplication, ModuleMetadata, Type } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
 import type { AnyContractProcedure } from "@orpc/contract";
@@ -11,6 +12,7 @@ import type request from "supertest";
 import type { Response } from "supertest";
 import type { App } from "supertest/types";
 
+import { getPostHogServerClient } from "@repo/analytics/server";
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import { auth } from "@repo/auth/server";
 import type { DatabaseInstance } from "@repo/database";
@@ -55,6 +57,7 @@ import {
 } from "@repo/database";
 
 import { AppModule } from "../app.module";
+import { configureJsonBodyParser } from "../common/config/body-parser";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { ExperimentDataOutboxWorker } from "../experiments/application/services/experiment-data-outbox.worker";
 import { ExportRunReconcilerService } from "../experiments/application/services/export-run-reconciler.service";
@@ -87,6 +90,7 @@ type AdapterKey = keyof typeof ADAPTERS;
 
 export interface TestSetupOptions {
   mock?: Partial<Record<AdapterKey, boolean>>;
+  useProductionBodyParser?: boolean;
 }
 
 export type SuperTestResponse<T> = Omit<Response, "body"> & { body: T };
@@ -150,9 +154,12 @@ export class TestHarness {
 
       this._module = await moduleBuilder.compile();
 
-      this.app = this._module.createNestApplication<INestApplication<App>>({
+      const app = this._module.createNestApplication<NestExpressApplication>({
         logger: false,
+        ...(options.useProductionBodyParser ? { bodyParser: false } : {}),
       });
+      if (options.useProductionBodyParser) configureJsonBodyParser(app);
+      this.app = app;
 
       this._request = await requestsTo(this.app);
     }
@@ -402,6 +409,14 @@ export class TestHarness {
    */
   public get sessionLookup() {
     return vi.mocked(auth.api.getSession);
+  }
+
+  public setPostHogClient(client: ReturnType<typeof getPostHogServerClient>) {
+    vi.mocked(getPostHogServerClient).mockReturnValue(client);
+  }
+
+  public failNextSigningKeyLookup(error: Error) {
+    vi.spyOn(auth.api, "getJwks").mockRejectedValueOnce(error);
   }
 
   // HTTP request methods

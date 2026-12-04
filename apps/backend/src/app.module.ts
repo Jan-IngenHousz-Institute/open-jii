@@ -17,6 +17,7 @@ import { AuthorizationModule } from "./authorization/authorization.module";
 import analyticsConfig from "./common/config/analytics.config";
 import apiConfig from "./common/config/api.config";
 import awsConfig from "./common/config/aws.config";
+import { jsonOutsideMcp, urlencodedOutsideMcp } from "./common/config/body-parser";
 import corsConfig from "./common/config/cors.config";
 import databaseConfig from "./common/config/database.config";
 import databricksConfig from "./common/config/databricks.config";
@@ -85,7 +86,14 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     // The module would register AuthGuard globally as well, and each registration reads the session.
-    BetterAuthModule.forRoot({ auth, disableGlobalAuthGuard: true }),
+    BetterAuthModule.forRoot({
+      auth,
+      disableGlobalAuthGuard: true,
+      bodyParser: {
+        json: { type: jsonOutsideMcp },
+        urlencoded: { type: urlencodedOutsideMcp },
+      },
+    }),
     ORPCModule.forRootAsync({
       imports: [AnalyticsModule],
       inject: [OrpcErrorInterceptor],

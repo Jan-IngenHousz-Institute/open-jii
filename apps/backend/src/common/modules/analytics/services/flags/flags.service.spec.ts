@@ -533,41 +533,6 @@ describe("FlagsService", () => {
         await Promise.all(clients.splice(0).map((client) => client.shutdown(100)));
       });
 
-      it("opens MCP in dev and keeps it off in prod when the flag targets only dev", async () => {
-        const key = FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS;
-        const flagRequest = z.object({
-          distinct_id: z.string(),
-          person_properties: z.object({ environment: z.string() }),
-        });
-        const evaluations: z.infer<typeof flagRequest>[] = [];
-        mockGetPostHogServerClient = spyOnProtected(
-          testApp.module.get(FlagsService),
-          "getPostHogClient",
-        );
-        postHog((path, body) => {
-          expect(path).toBe("/flags/");
-          const input = flagRequest.parse(JSON.parse(z.string().parse(body)));
-          evaluations.push(input);
-          const enabled = input.person_properties.environment === "dev";
-          return Promise.resolve(
-            Response.json({ flags: { [key]: { key, enabled, variant: null } } }),
-          );
-        });
-
-        const environment = vi.spyOn(configService, "environment", "get").mockReturnValue("prod");
-        await testApp.post("/mcp").withoutAuth().expect(403);
-        await testApp.get("/.well-known/oauth-protected-resource/mcp").withoutAuth().expect(404);
-
-        environment.mockReturnValue("dev");
-        await testApp.post("/mcp").withoutAuth().expect(401);
-        await testApp.get("/.well-known/oauth-protected-resource/mcp").withoutAuth().expect(200);
-
-        expect(evaluations).toEqual([
-          { distinct_id: "openjii-backend", person_properties: { environment: "prod" } },
-          { distinct_id: "openjii-backend", person_properties: { environment: "dev" } },
-        ]);
-      });
-
       it("pauses every uncached flag once a flag request fails", async () => {
         const paths: string[] = [];
         postHog((path) => {
@@ -692,4 +657,63 @@ describe("FlagsService", () => {
       expect(typeof result).toBe("boolean");
     });
   });
+});
+
+describe("MCP environment rollout", () => {
+  it.each(["dev", "prod"] as const)(
+    "matches a dev-only flag when the backend runs in %s",
+    async (environment) => {
+      vi.stubEnv("ENVIRONMENT_PREFIX", environment);
+      const app = TestHarness.App;
+      const key = FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS;
+      const flagRequest = z.object({
+        distinct_id: z.string(),
+        person_properties: z.object({ environment: z.string() }),
+      });
+      const evaluations: z.infer<typeof flagRequest>[] = [];
+      const postHog = new PostHog("phc_test", {
+        host: "https://posthog.test",
+        featureFlagsRequestMaxRetries: 0,
+        fetch: (url, options) => {
+          expect(new URL(url).pathname).toBe("/flags/");
+          const evaluation = flagRequest.parse(JSON.parse(z.string().parse(options.body)));
+          evaluations.push(evaluation);
+          const enabled = evaluation.person_properties.environment === "dev";
+          return Promise.resolve(
+            Response.json({ flags: { [key]: { key, enabled, variant: null } } }),
+          );
+        },
+      });
+      app.setPostHogClient(postHog);
+
+      try {
+        await app.setup({ useProductionBodyParser: true });
+        const malformed = app.post("/mcp").withoutAuth().type("application/json").send("{");
+        if (environment === "dev") {
+          await malformed.expect(401);
+        } else {
+          await malformed
+            .expect(403, "External agent access is currently disabled")
+            .expect("Content-Type", /text\/plain/)
+            .expect("Cache-Control", "no-store");
+        }
+
+        for (const suffix of ["", "/mcp"]) {
+          await app
+            .get(`/.well-known/oauth-protected-resource${suffix}`)
+            .withoutAuth()
+            .expect(environment === "dev" ? 200 : 404)
+            .expect("Cache-Control", "no-store");
+        }
+        expect(evaluations).toEqual([
+          { distinct_id: "openjii-backend", person_properties: { environment } },
+        ]);
+      } finally {
+        await app.teardown();
+        app.setPostHogClient(null);
+        await postHog.shutdown(100);
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 });

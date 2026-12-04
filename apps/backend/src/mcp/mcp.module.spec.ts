@@ -1,16 +1,17 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { McpRegistry } from "@nestjs/mcp";
 import { connectMcpClient } from "@nestjs/mcp/testing";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { PostHog } from "posthog-node";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
+import { eq, jwks } from "@repo/database";
 import { checkToolRegistry } from "@repo/mcp/check-tool-registry";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { assertSuccess } from "../common/utils/fp-utils";
-import type { MockAnalyticsAdapter } from "../test/test-harness";
 import { TestHarness } from "../test/test-harness";
 import { DeleteUserUseCase } from "../users/application/use-cases/delete-user/delete-user";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-availability.middleware";
@@ -19,22 +20,31 @@ const app = TestHarness.App;
 const resourceMetadataPath = `${MCP_RESOURCE_METADATA_PATH}${MCP_PATH}`;
 
 let auth: typeof AuthServer.auth;
-let flags: MockAnalyticsAdapter;
+const flag = FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS;
+const postHog = new PostHog("phc_test", {
+  host: "https://posthog.test",
+  fetch: () =>
+    Promise.resolve(
+      Response.json({ flags: { [flag]: { key: flag, enabled: true, variant: null } } }),
+    ),
+  featureFlagsRequestMaxRetries: 0,
+});
 
 beforeAll(async () => {
   ({ auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server"));
-  await app.setup({ mock: { AnalyticsAdapter: true } });
-  flags = app.module.get<MockAnalyticsAdapter>(AnalyticsAdapter);
+  app.setPostHogClient(postHog);
+  await app.setup({ useProductionBodyParser: true });
 });
 
 beforeEach(async () => {
   await app.beforeEach();
   app.sessionLookup.mockClear();
-  flags.setFlag(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS, true);
 });
 
 afterAll(async () => {
   await app.teardown();
+  app.setPostHogClient(null);
+  await postHog.shutdown(100);
 });
 
 async function tokenFor(sub: string, extra: Record<string, unknown> = {}) {
@@ -82,13 +92,48 @@ async function expectChallenge(request: ReturnType<typeof listTools>) {
 describe("MCP HTTP endpoint", () => {
   it("publishes only the read scope at both resource discovery addresses", async () => {
     for (const path of [resourceMetadataPath, MCP_RESOURCE_METADATA_PATH]) {
-      const response = await app.get(path).expect(200);
+      const response = await app.get(path).expect(200).expect("Cache-Control", "no-store");
       expect(response.body).toMatchObject({
         resource: mcpResource,
         authorization_servers: [mcpIssuer],
         scopes_supported: [MCP_SCOPES.read],
       });
     }
+  });
+
+  it("reports an unavailable key source as a server error and verifies the same token after recovery", async () => {
+    const token = await tokenFor(crypto.randomUUID());
+    app.failNextSigningKeyLookup(new Error("Signing store offline"));
+
+    const unavailable = await listTools()
+      .set("Authorization", `Bearer ${token}`)
+      .expect(500)
+      .expect("Content-Type", /application\/json/);
+    expect(unavailable.get("WWW-Authenticate")).toBeUndefined();
+    expect(unavailable.body).toEqual({
+      error: "server_error",
+      error_description: "Internal Server Error",
+    });
+
+    await listTools().set("Authorization", `Bearer ${token}`).expect(200);
+  });
+
+  it("authenticates before parsing malformed MCP JSON", async () => {
+    await expectChallenge(app.post(MCP_PATH).type("application/json").send("{"));
+  });
+
+  it("uses the SDK limit for MCP and keeps the REST JSON parser", async () => {
+    const token = await tokenFor(crypto.randomUUID());
+    const body = `${" ".repeat(4 * 1024 * 1024)}{}`;
+    await app
+      .post(MCP_PATH)
+      .set("Authorization", `Bearer ${token}`)
+      .type("application/json")
+      .send(body)
+      .expect(413);
+
+    await app.post("/api/v1/experiments").type("application/json").send(body).expect(401);
+    await app.post("/api/v1/experiments").type("application/json").send("{").expect(400);
   });
 
   it("allows a query on the exact MCP path and refuses route aliases", async () => {
@@ -104,20 +149,6 @@ describe("MCP HTTP endpoint", () => {
     const token = await tokenFor(crypto.randomUUID());
     expectRs256(token);
     await listTools().set("Authorization", `Bearer ${token}`).expect(200);
-    expect(app.sessionLookup).not.toHaveBeenCalled();
-  });
-
-  it("refuses the endpoint and hides resource metadata when the flag is off", async () => {
-    flags.reset();
-    const token = await tokenFor(crypto.randomUUID());
-
-    await listTools()
-      .set("Authorization", `Bearer ${token}`)
-      .expect(403, "External agent access is currently disabled")
-      .expect("Content-Type", /text\/plain/)
-      .expect("Cache-Control", "no-store");
-    await app.get(resourceMetadataPath).expect(404);
-    await app.get(MCP_RESOURCE_METADATA_PATH).expect(404);
     expect(app.sessionLookup).not.toHaveBeenCalled();
   });
 
@@ -152,16 +183,44 @@ describe("MCP HTTP endpoint", () => {
       { sub: undefined },
       { sub: "" },
       { azp: "" },
+      { cnf: { jkt: Buffer.alloc(32, 1).toString("base64url") } },
     ]) {
       requests.push(
         listTools().set("Authorization", `Bearer ${await tokenFor(crypto.randomUUID(), claims)}`),
       );
     }
 
-    for (const request of requests) {
-      await request
-        .expect(401, missing.text)
-        .expect("WWW-Authenticate", missing.get("WWW-Authenticate") ?? "");
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    const kid = crypto.randomUUID();
+    await app.database.insert(jwks).values({
+      id: kid,
+      alg: "EdDSA",
+      crv: "Ed25519",
+      publicKey: JSON.stringify(publicKey.export({ format: "jwk" })),
+      privateKey: "",
+      createdAt: new Date(0),
+    });
+    try {
+      const published = await auth.api.getJwks();
+      expect(published.keys.some((key) => key.kid === kid && key.alg === "EdDSA")).toBe(true);
+      const alternateHeader = Buffer.from(JSON.stringify({ alg: "EdDSA", kid })).toString(
+        "base64url",
+      );
+      const signingInput = `${alternateHeader}.${payload}`;
+      const alternateSignature = sign(null, Buffer.from(signingInput), privateKey).toString(
+        "base64url",
+      );
+      requests.push(
+        listTools().set("Authorization", `Bearer ${signingInput}.${alternateSignature}`),
+      );
+
+      for (const request of requests) {
+        await request
+          .expect(401, missing.text)
+          .expect("WWW-Authenticate", missing.get("WWW-Authenticate") ?? "");
+      }
+    } finally {
+      await app.database.delete(jwks).where(eq(jwks.id, kid));
     }
     expect(app.sessionLookup).not.toHaveBeenCalled();
   });

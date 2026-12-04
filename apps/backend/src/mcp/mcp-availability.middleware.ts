@@ -31,10 +31,13 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
         allowStale: false,
       })
     ) {
-      if (
-        path === MCP_PATH &&
-        !isSingleBearerAuthorization(request.headersDistinct.authorization)
-      ) {
+      if (path !== MCP_PATH) {
+        // Keep resource metadata uncached when the adapter sets its response headers.
+        const setHeader = response.setHeader.bind(response) as Response["setHeader"];
+        response.setHeader = (name, value) =>
+          setHeader(name, name.toLowerCase() === "cache-control" ? "no-store" : value);
+        response.setHeader("Cache-Control", "no-store");
+      } else if (!isSingleBearerAuthorization(request.headersDistinct.authorization)) {
         // An impossible JWT sends every unusable credential through the same token refusal.
         request.headers.authorization = "Bearer -";
       }
