@@ -176,6 +176,11 @@ reload is the `measurements` one. Device pages read the store only once a reload
 for both, as `store.completed_reloads` records; the `device_events_reloaded` view returns a row from
 then on, and none before.
 
+A store whose `measurements` reload of `all` ran before the reload filled `device_firmware` needs
+that reload once more with the current bundle, although `store.completed_reloads` already lists it
+and device pages may already read the store. That run adds a `measurements` row with a later
+`completed_at`, at the same `version` when gold has not moved since.
+
 1. Note an experiment whose older rows the store holds without firmware. As the admin:
 
    ```sql
@@ -219,6 +224,10 @@ then on, and none before.
    For an experiment that has received no rows since the reload, the four counts match. If
    `with_version`, `with_firmware` or `with_battery` is lower on the store, its device pages would
    show those rows without them: reload `measurements` for that experiment and check again.
+   A count that stays lower after that reload comes from captures that arrived through two
+   clients. The store keeps the copy gold kept and takes silver's values for that copy's client
+   alone, while this query takes silver's newest copy from any client, so a further reload does not
+   change it.
 
 3. Start the device events sink. Silver's `clean_device_lifecycle_events` keeps a change feed only
    from the commit that switched it on. The sink starts at that version or a later one, so every
