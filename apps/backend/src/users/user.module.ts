@@ -5,7 +5,6 @@ import { DatabricksModule } from "../common/modules/databricks/databricks.module
 import { EmailAdapter } from "../common/modules/email/services/email.adapter";
 import { EmailModule } from "../common/modules/email/services/email.module";
 import { ExperimentModule } from "../experiments/experiment.module";
-import { McpCaller } from "../mcp/mcp-caller";
 import { NewsletterQueueModule } from "../newsletter/newsletter-queue.module";
 import { NotificationModule } from "../notifications/notification.module";
 import { AcceptPendingInvitationsUseCase } from "./application/use-cases/accept-pending-invitations/accept-pending-invitations";
@@ -28,7 +27,7 @@ import { SearchUsersUseCase } from "./application/use-cases/search-users/search-
 import { DATABRICKS_PORT } from "./core/ports/databricks.port";
 import { EMAIL_PORT } from "./core/ports/email.port";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
-import { UserRepository } from "./core/repositories/user.repository";
+import { UserRepositoryModule } from "./core/repositories/user-repository.module";
 import { AccountSecurityAuthHook } from "./presentation/hooks/account-security-auth.hook";
 import { AppConnectionAuthHook } from "./presentation/hooks/app-connection-auth.hook";
 import { SignInMethodsAuthHook } from "./presentation/hooks/sign-in-methods-auth.hook";
@@ -45,12 +44,12 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     EmailModule,
     NewsletterQueueModule,
     NotificationModule,
+    UserRepositoryModule,
     forwardRef(() => ExperimentModule),
   ],
   controllers: [UserController, InvitationController, WhatsNewController, OAuthMetadataController],
   providers: [
     // Repositories
-    UserRepository,
     InvitationRepository,
 
     // Ports
@@ -81,7 +80,6 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     CreateInvitationUseCase,
     GetInvitationsUseCase,
     RevokeInvitationUseCase,
-    McpCaller,
 
     // Auth hooks
     UserAuthHook,
@@ -90,8 +88,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     SignInMethodsAuthHook,
   ],
   exports: [
-    UserRepository,
-    McpCaller,
+    UserRepositoryModule,
     InvitationRepository,
     CreateInvitationUseCase,
     GetInvitationsUseCase,
