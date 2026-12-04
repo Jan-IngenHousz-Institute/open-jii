@@ -1,3 +1,6 @@
+import { Logger } from "@nestjs/common";
+import { inspect } from "node:util";
+
 import {
   and,
   createSecondaryDatabase,
@@ -58,6 +61,61 @@ describe("AcceptPendingInvitationsUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toBe(0);
+  });
+
+  // An email change calls this with the address the account just gave up.
+  it("names the address it was given in no log line, whatever it finds", async () => {
+    const address = "former.address@example.com";
+    const { experiment } = await testApp.createExperiment({
+      name: "Logged Address",
+      userId: testUserId,
+    });
+    vi.spyOn(emailPort, "sendInvitationEmail").mockResolvedValue(success(undefined));
+    assertSuccess(
+      await createUseCase.execute(
+        "experiment",
+        experiment.id,
+        address,
+        { tier: "viewer" },
+        testUserId,
+      ),
+    );
+    const newUserId = await testApp.createTestUser({ email: address });
+    const lines = [
+      vi.spyOn(Logger.prototype, "log"),
+      vi.spyOn(Logger.prototype, "warn"),
+      vi.spyOn(Logger.prototype, "error"),
+    ];
+
+    assertSuccess(await useCase.execute(newUserId, address));
+    assertSuccess(await useCase.execute(newUserId, "nobody@example.com"));
+
+    const logged = inspect(
+      lines.flatMap((spy) => spy.mock.calls),
+      { depth: 10 },
+    );
+    expect(logged).toContain("accept-pending-invitations");
+    expect(logged).not.toContain(address);
+    expect(logged).not.toContain("nobody@example.com");
+  });
+
+  it("logs a failed lookup by its kind, not its message, which quotes the address", async () => {
+    const address = "former.address@example.com";
+    vi.spyOn(invitationRepo, "findPendingByEmail").mockResolvedValue(
+      failure(AppError.internal(`Failed query: select … params: ${address},pending`)),
+    );
+    const logError = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
+    const result = await useCase.execute(testUserId, address);
+
+    assertFailure(result);
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: "Failed to find pending invitations",
+        failure: "INTERNAL_ERROR",
+      }),
+    );
+    expect(inspect(logError.mock.calls, { depth: 10 })).not.toContain(address);
   });
 
   it("should accept a single pending invitation and return count of 1", async () => {

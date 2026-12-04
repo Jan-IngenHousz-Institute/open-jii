@@ -280,5 +280,32 @@
     "signInAgain": "Sign in again",
     "lastSignInMethod": "You can't remove your only way to sign in.",
     "disconnectError": "Could not disconnect {{provider}}. Try again."
+  },
+  "changeEmail": {
+    "button": "Change email",
+    "title": "Change email address",
+    "description": "We'll send a six-digit code to the new address.",
+    "label": "New email address",
+    "help": "Your current address, {{email}}, keeps working until you enter the code.",
+    "cancel": "Cancel",
+    "sendCode": "Send code",
+    "invalidAddress": "Enter a valid email address.",
+    "sameAddress": "That is already your email address.",
+    "codeTitle": "Enter the code",
+    "codeDescription": "We sent a code to {{email}} if this address can be used.",
+    "codeLabel": "Six-digit code",
+    "resendPrompt": "Didn't get it?",
+    "resend": "Resend code",
+    "noCodeHint": "No code after a minute? Check the address for typos. It may also not be available.",
+    "back": "Back",
+    "confirm": "Confirm",
+    "errorWrongCode": "That code is not right. Check the latest email, or resend the code.",
+    "errorExpired": "That code has expired. Resend the code to get a new one.",
+    "errorTooManyCodes": "Too many wrong codes. Resend the code to get a new one.",
+    "errorTooManyRequests": "Too many attempts. Wait a minute and try again.",
+    "errorGeneric": "The address could not be changed. Try again, or use another address.",
+    "doneTitle": "Email address changed",
+    "doneBody": "Sign-in codes and openJII emails now go to {{email}}. Use it the next time you sign in. We told {{previousEmail}} about the change.",
+    "done": "Done"
   }
 }

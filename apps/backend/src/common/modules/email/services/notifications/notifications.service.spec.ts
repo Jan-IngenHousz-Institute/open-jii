@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { inspect } from "node:util";
 import type { MockInstance } from "vitest";
 
 import {
@@ -212,7 +213,7 @@ describe("NotificationsService", () => {
       });
 
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     /** A transport that fails the way nodemailer does: an `Error` carrying its `code`. */
@@ -241,10 +242,7 @@ describe("NotificationsService", () => {
 
       assertFailure(result);
       expect(result.error.code).toBe(ErrorCodes.EMAIL_RELAY_UNREACHABLE);
-      // The message is the one every failed send has always carried.
-      expect(result.error.message).toBe(
-        "Failed to send email: connect ECONNREFUSED 127.0.0.1:1025",
-      );
+      expect(result.error.message).toBe("Failed to send email: ECONNECTION");
     });
 
     it("does not call a relay that answered and refused the message unreachable", async () => {
@@ -316,7 +314,7 @@ describe("NotificationsService", () => {
       });
 
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: SMTP connection failed");
+      expect(result.error.message).toBe("Failed to send email: SMTP connection failed");
     });
   });
 
@@ -384,7 +382,7 @@ describe("NotificationsService", () => {
       });
 
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
   });
 
@@ -449,7 +447,7 @@ describe("NotificationsService", () => {
       );
 
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
   });
 
@@ -539,7 +537,7 @@ describe("NotificationsService", () => {
       const result = await service[method](input);
 
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
   });
 
@@ -623,7 +621,7 @@ describe("NotificationsService", () => {
       const result = await send();
 
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     it("sendDataExportReadyNotification keeps a format it has no label for", async () => {
@@ -860,7 +858,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     it("should handle email with pending addresses", async () => {
@@ -888,7 +886,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     it("should handle multiple failed addresses", async () => {
@@ -920,7 +918,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     it("should handle failed addresses with object format", async () => {
@@ -950,7 +948,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     it("should handle nodemailer transport creation errors", async () => {
@@ -970,7 +968,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: Failed to create transport");
+      expect(result.error.message).toBe("Failed to send email: Failed to create transport");
     });
 
     it("should handle email rendering errors", async () => {
@@ -993,9 +991,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain(
-        "Failed to send email: Failed to render email template",
-      );
+      expect(result.error.message).toBe("Failed to send email: Failed to render email template");
     });
 
     it("should handle sendMail errors", async () => {
@@ -1021,7 +1017,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: SMTP connection failed");
+      expect(result.error.message).toBe("Failed to send email: SMTP connection failed");
     });
 
     it("should handle missing rejected and pending properties gracefully", async () => {
@@ -1071,7 +1067,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: String error message");
+      expect(result.error.message).toBe("Failed to send email: String error message");
     });
   });
 
@@ -1155,7 +1151,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     it("should handle nodemailer transport creation errors", async () => {
@@ -1175,7 +1171,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: Failed to create transport");
+      expect(result.error.message).toBe("Failed to send email: Failed to create transport");
     });
 
     it("should handle email rendering errors", async () => {
@@ -1198,9 +1194,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain(
-        "Failed to send email: Failed to render email template",
-      );
+      expect(result.error.message).toBe("Failed to send email: Failed to render email template");
     });
 
     it("should handle sendMail errors", async () => {
@@ -1226,7 +1220,7 @@ describe("NotificationsService", () => {
       // Assert
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: SMTP connection failed");
+      expect(result.error.message).toBe("Failed to send email: SMTP connection failed");
     });
   });
 
@@ -1313,7 +1307,7 @@ describe("NotificationsService", () => {
 
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     it("should handle email with pending addresses", async () => {
@@ -1334,7 +1328,7 @@ describe("NotificationsService", () => {
 
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     it("should handle transport creation errors", async () => {
@@ -1351,7 +1345,7 @@ describe("NotificationsService", () => {
 
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: Failed to create transport");
+      expect(result.error.message).toBe("Failed to send email: Failed to create transport");
     });
 
     it("should handle email rendering errors", async () => {
@@ -1369,9 +1363,7 @@ describe("NotificationsService", () => {
 
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain(
-        "Failed to send email: Failed to render email template",
-      );
+      expect(result.error.message).toBe("Failed to send email: Failed to render email template");
     });
 
     it("should handle sendMail errors", async () => {
@@ -1389,7 +1381,7 @@ describe("NotificationsService", () => {
 
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: SMTP connection failed");
+      expect(result.error.message).toBe("Failed to send email: SMTP connection failed");
     });
   });
 
@@ -1445,7 +1437,7 @@ describe("NotificationsService", () => {
 
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     it("should handle email with pending addresses", async () => {
@@ -1465,7 +1457,7 @@ describe("NotificationsService", () => {
 
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
 
     it("should handle transport creation errors", async () => {
@@ -1481,7 +1473,7 @@ describe("NotificationsService", () => {
 
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: Failed to create transport");
+      expect(result.error.message).toBe("Failed to send email: Failed to create transport");
     });
 
     it("should handle email rendering errors", async () => {
@@ -1498,9 +1490,7 @@ describe("NotificationsService", () => {
 
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain(
-        "Failed to send email: Failed to render email template",
-      );
+      expect(result.error.message).toBe("Failed to send email: Failed to render email template");
     });
 
     it("should handle sendMail errors", async () => {
@@ -1517,7 +1507,7 @@ describe("NotificationsService", () => {
 
       expect(result.isSuccess()).toBe(false);
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: SMTP connection failed");
+      expect(result.error.message).toBe("Failed to send email: SMTP connection failed");
     });
   });
 
@@ -1579,7 +1569,7 @@ describe("NotificationsService", () => {
       );
 
       assertFailure(result);
-      expect(result.error.message).toContain("Failed to send email: SMTP connection failed");
+      expect(result.error.message).toBe("Failed to send email: SMTP connection failed");
     });
   });
 
@@ -1652,7 +1642,7 @@ describe("NotificationsService", () => {
       });
 
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
   });
 
@@ -1718,7 +1708,7 @@ describe("NotificationsService", () => {
       });
 
       assertFailure(result);
-      expect(result.error.message).toBe("Failed to send email: Email could not be sent");
+      expect(result.error.message).toBe("Failed to send email: EREJECTED");
     });
   });
 
@@ -1825,6 +1815,182 @@ describe("NotificationsService", () => {
           subject: "A new passkey was added to your openJII account",
         }),
       );
+    });
+  });
+
+  describe("sendEmailAddressChangedNotification", () => {
+    let mockRenderEmailAddressChangedNotificationEmail: MockInstance;
+    let mockSendMail: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      mockRenderEmailAddressChangedNotificationEmail = spyOnProtected(
+        service,
+        "renderEmailAddressChangedNotificationEmail",
+      ).mockResolvedValue({
+        html: MOCK_HTML_CONTENT,
+        text: MOCK_TEXT_CONTENT,
+      });
+      mockSendMail = vi.fn().mockReturnValue({
+        messageId: "test-message-id",
+        accepted: [MOCK_EMAIL],
+        rejected: [],
+        pending: [],
+      });
+      mockCreateTransport.mockReturnValue({ sendMail: mockSendMail });
+    });
+
+    it("renders the notice, naming no address, and sends it to the address given", async () => {
+      const result = await service.sendEmailAddressChangedNotification({ email: MOCK_EMAIL });
+
+      assertSuccess(result);
+      expect(mockRenderEmailAddressChangedNotificationEmail).toHaveBeenCalledExactlyOnceWith({
+        host: "localhost:3000",
+        baseUrl: "http://localhost:3000",
+      });
+      expect(mockSendMail).toHaveBeenCalledWith({
+        to: MOCK_EMAIL,
+        from: { name: "openJII", address: "noreply@localhost" },
+        subject: "The email address on your openJII account was changed",
+        html: MOCK_HTML_CONTENT,
+        text: MOCK_TEXT_CONTENT,
+      });
+    });
+
+    it("fails when the email cannot be sent", async () => {
+      mockSendMail.mockRejectedValue(new Error("SMTP down"));
+
+      const result = await service.sendEmailAddressChangedNotification({ email: MOCK_EMAIL });
+
+      assertFailure(result);
+    });
+
+    describe("what a failed send logs and answers", () => {
+      const RECIPIENT = "amara@knust.edu.gh";
+      let logError: MockInstance<Logger["error"]>;
+      let logWarn: MockInstance<Logger["warn"]>;
+
+      beforeEach(() => {
+        logError = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+        logWarn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      });
+
+      const failWith = async (error: unknown) => {
+        mockSendMail.mockRejectedValue(error);
+        const result = await service.sendEmailAddressChangedNotification({ email: RECIPIENT });
+        assertFailure(result);
+        return result.error;
+      };
+
+      // Messages and server replies included; JSON would drop an Error's message.
+      const everything = (returned: unknown) =>
+        inspect([logError.mock.calls, logWarn.mock.calls, returned], { depth: 10 });
+
+      it("describes a server's rejection by its fields alone", async () => {
+        const error = await failWith(
+          Object.assign(
+            new Error(`Can't send mail - all recipients were rejected: 550 5.1.1 <${RECIPIENT}>`),
+            {
+              code: "EENVELOPE",
+              command: "RCPT TO",
+              responseCode: 550,
+              response: `550 5.1.1 <${RECIPIENT}>: Recipient address rejected`,
+            },
+          ),
+        );
+
+        expect(error.message).toBe("Failed to send email: EENVELOPE (RCPT TO, 550)");
+        expect(logError).toHaveBeenCalledOnce();
+        expect(logError.mock.calls[0][0]).toStrictEqual({
+          msg: "Failed to send email address changed notification",
+          operation: "sendEmailAddressChangedNotification",
+          failure: "EENVELOPE",
+          command: "RCPT TO",
+          responseCode: 550,
+          errorCode: ErrorCodes.EMAIL_SEND_FAILED,
+        });
+        expect(everything(error)).not.toContain(RECIPIENT);
+      });
+
+      it("describes a connection error with only a code by that code", async () => {
+        const error = await failWith(
+          Object.assign(new Error(`Connection closed while sending to ${RECIPIENT}`), {
+            code: "ECONNECTION",
+          }),
+        );
+
+        expect(error.message).toBe("Failed to send email: ECONNECTION");
+        expect(logWarn.mock.calls[0][0]).toStrictEqual({
+          msg: "Failed to send email address changed notification",
+          operation: "sendEmailAddressChangedNotification",
+          failure: "ECONNECTION",
+        });
+        expect(everything(error)).not.toContain(RECIPIENT);
+      });
+
+      it("still answers an unreachable relay with its own error, as a warning", async () => {
+        const error = await failWith(
+          Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:1025"), {
+            code: "ECONNECTION",
+            command: "CONN",
+          }),
+        );
+
+        expect(error.code).toBe(ErrorCodes.EMAIL_RELAY_UNREACHABLE);
+        expect(error.message).toBe("Failed to send email: ECONNECTION (CONN)");
+        expect(logWarn).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ failure: "ECONNECTION", command: "CONN" }),
+        );
+        expect(logError).not.toHaveBeenCalled();
+      });
+
+      it("logs and answers the message of a failure from our own code", async () => {
+        mockRenderEmailAddressChangedNotificationEmail.mockRejectedValue(
+          new Error("Template email-address-changed failed to render"),
+        );
+
+        const result = await service.sendEmailAddressChangedNotification({ email: RECIPIENT });
+
+        assertFailure(result);
+        expect(result.error.message).toBe(
+          "Failed to send email: Template email-address-changed failed to render",
+        );
+        expect(logError).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            failure: "Error",
+            errorMessage: "Template email-address-changed failed to render",
+          }),
+        );
+        expect(mockSendMail).not.toHaveBeenCalled();
+      });
+
+      it("logs no message for an error the mail library raised without a code", async () => {
+        const closed = new Error(`Connection closed while sending to ${RECIPIENT}`);
+        closed.stack = [
+          `Error: ${closed.message}`,
+          "    at SMTPTransport.<anonymous> (/app/node_modules/nodemailer/dist/cjs/smtp-transport/index.js:326:29)",
+        ].join("\n");
+
+        const error = await failWith(closed);
+
+        expect(error.message).toBe("Failed to send email: Error");
+        expect(logError.mock.calls[0][0]).not.toHaveProperty("errorMessage");
+        expect(everything(error)).not.toContain(RECIPIENT);
+      });
+
+      it("logs no field of the wrong type", async () => {
+        const error = await failWith(
+          Object.assign(new Error(`rejected ${RECIPIENT}`), {
+            code: "EENVELOPE",
+            command: { line: `RCPT TO:<${RECIPIENT}>` },
+            responseCode: `550 <${RECIPIENT}>`,
+          }),
+        );
+
+        expect(error.message).toBe("Failed to send email: EENVELOPE");
+        expect(logError.mock.calls[0][0]).not.toHaveProperty("command");
+        expect(logError.mock.calls[0][0]).not.toHaveProperty("responseCode");
+        expect(everything(error)).not.toContain(RECIPIENT);
+      });
     });
   });
 

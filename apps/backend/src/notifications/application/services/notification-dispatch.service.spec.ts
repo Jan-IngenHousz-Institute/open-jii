@@ -1,8 +1,9 @@
 import { Logger } from "@nestjs/common";
+import { inspect } from "node:util";
 import type { MockInstance } from "vitest";
 
 import type { NotificationParams } from "@repo/api/domains/notification/notification.schema";
-import { createSecondaryDatabase, eq, notifications, sql } from "@repo/database";
+import { createSecondaryDatabase, eq, notifications, profiles, sql } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
 import { EmailAdapter } from "../../../common/modules/email/services/email.adapter";
@@ -105,6 +106,97 @@ describe("NotificationDispatchService", () => {
     });
     expect(row.params).toEqual({ experimentName: "Photosynthesis" });
     expect(await rowsFor(otherId)).toHaveLength(1);
+  });
+
+  const deleteAccount = (userId: string) =>
+    testApp.database
+      .update(profiles)
+      .set({ deletedAt: new Date() })
+      .where(eq(profiles.userId, userId));
+
+  describe("a recipient deactivated before the dispatch", () => {
+    const notice = {
+      type: "email_address_changed" as const,
+      actorId: null,
+      params: { previousEmail: "amara@knust.edu.gh", newEmail: "amara@wur.nl" },
+    };
+
+    beforeEach(async () => {
+      await testApp.database
+        .update(profiles)
+        .set({ activated: false })
+        .where(eq(profiles.userId, recipientId));
+    });
+
+    it("is still owed the email that goes to an address in its params", async () => {
+      const result = await dispatch.dispatch({ ...notice, recipientIds: [recipientId] });
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ created: 1, queued: 1 });
+      expect(await deliveriesFor(recipientId)).toHaveLength(1);
+    });
+
+    it("is owed no email of any other type", async () => {
+      const result = await dispatch.dispatch({
+        type: "experiment_join_request_received",
+        recipientIds: [recipientId],
+        actorId,
+        resource: experiment,
+        params: { experimentName: "Photosynthesis" },
+      });
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ created: 1, queued: 0 });
+      expect(await deliveriesFor(recipientId)).toEqual([]);
+    });
+
+    it("gets nothing at all once the account is deleted", async () => {
+      await deleteAccount(recipientId);
+
+      const result = await dispatch.dispatch({ ...notice, recipientIds: [recipientId] });
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ created: 0, queued: 0 });
+      expect(await rowsFor(recipientId)).toEqual([]);
+      expect(await deliveriesFor(recipientId)).toEqual([]);
+    });
+  });
+
+  it("writes nothing and queues nothing for a deleted account", async () => {
+    await deleteAccount(recipientId);
+
+    const result = await dispatch.dispatch({
+      type: "experiment_join_request_received",
+      recipientIds: [recipientId],
+      actorId,
+      resource: experiment,
+      params: { experimentName: "Photosynthesis" },
+    });
+
+    assertSuccess(result);
+    expect(result.value).toEqual({ created: 0, queued: 0 });
+    expect(await rowsFor(recipientId)).toEqual([]);
+    expect(await deliveriesFor(recipientId)).toEqual([]);
+  });
+
+  it("writes and queues for the living recipients of a list that holds a deleted one", async () => {
+    const deletedId = await testApp.createTestUser({ email: "gone@example.com" });
+    await deleteAccount(deletedId);
+
+    const result = await dispatch.dispatch({
+      type: "experiment_join_request_received",
+      recipientIds: [deletedId, recipientId],
+      actorId,
+      resource: experiment,
+      params: { experimentName: "Photosynthesis" },
+    });
+
+    assertSuccess(result);
+    expect(result.value).toEqual({ created: 1, queued: 1 });
+    expect(await rowsFor(recipientId)).toHaveLength(1);
+    expect(await deliveriesFor(recipientId)).toHaveLength(1);
+    expect(await rowsFor(deletedId)).toEqual([]);
+    expect(await deliveriesFor(deletedId)).toEqual([]);
   });
 
   it("drops the actor and duplicate recipient ids", async () => {
@@ -1011,6 +1103,7 @@ describe("NotificationDispatchService", () => {
 
     let sendApiKeyCreated: MockInstance<EmailAdapter["sendApiKeyCreatedNotification"]>;
     let sendPasskeyAdded: MockInstance<EmailAdapter["sendPasskeyAddedNotification"]>;
+    let sendEmailAddressChanged: MockInstance<EmailAdapter["sendEmailAddressChangedNotification"]>;
     let footerFor: MockInstance<NotificationUnsubscribeService["footerFor"]>;
 
     beforeEach(() => {
@@ -1021,6 +1114,9 @@ describe("NotificationDispatchService", () => {
         .mockResolvedValue(success(undefined));
       sendPasskeyAdded = vi
         .spyOn(emailAdapter, "sendPasskeyAddedNotification")
+        .mockResolvedValue(success(undefined));
+      sendEmailAddressChanged = vi
+        .spyOn(emailAdapter, "sendEmailAddressChangedNotification")
         .mockResolvedValue(success(undefined));
     });
 
@@ -1054,6 +1150,19 @@ describe("NotificationDispatchService", () => {
         expect(footerFor).not.toHaveBeenCalled();
       },
     );
+
+    it("sends the address change notice to the previous address, not the account's", async () => {
+      const result = await notificationEmail.send(
+        "email_address_changed",
+        accountContext({ previousEmail: "previous@example.com", newEmail: recipientEmail }),
+      );
+
+      assertSuccess(result);
+      expect(sendEmailAddressChanged).toHaveBeenCalledExactlyOnceWith({
+        email: "previous@example.com",
+      });
+      expect(footerFor).not.toHaveBeenCalled();
+    });
   });
 
   describe("the calibration email entries", () => {
@@ -1372,5 +1481,37 @@ describe("NotificationDispatchService", () => {
 
     assertFailure(result);
     expect(await deliveriesFor(recipientId)).toHaveLength(0);
+  });
+
+  it("logs a failed insert by its kind, not its message, which quotes the params", async () => {
+    const previousEmail = "amara@knust.edu.gh";
+    const newEmail = "amara@wur.nl";
+    vi.spyOn(repository, "insertMany").mockResolvedValue(
+      failure(
+        AppError.internal(
+          `Failed query: insert into "notifications" params: ${previousEmail},${newEmail}`,
+        ),
+      ),
+    );
+    const logError = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
+    const result = await dispatch.dispatch({
+      type: "email_address_changed",
+      recipientIds: [recipientId],
+      actorId: null,
+      params: { previousEmail, newEmail },
+    });
+
+    assertFailure(result);
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: "Failed to store notifications, nothing was written",
+        failure: "INTERNAL_ERROR",
+      }),
+    );
+    // Messages included, which JSON would drop from an Error.
+    const logged = inspect(logError.mock.calls, { depth: 10 });
+    expect(logged).not.toContain(previousEmail);
+    expect(logged).not.toContain(newEmail);
   });
 });

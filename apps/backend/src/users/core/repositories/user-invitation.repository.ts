@@ -8,6 +8,7 @@ import {
   profiles,
   experiments,
   resourceGrants,
+  sql,
   upsertGrant,
   users,
 } from "@repo/database";
@@ -134,6 +135,8 @@ export class InvitationRepository {
       const rows = await this.database
         .select({
           ...invitationColumns,
+          // The address it was sent to, though its invitee has since moved it to a new one.
+          email: sql<string>`coalesce(${invitations.invitedEmail}, ${invitations.email})`,
           inviterFirstName: profiles.firstName,
           inviterLastName: profiles.lastName,
           resourceName: experiments.name,

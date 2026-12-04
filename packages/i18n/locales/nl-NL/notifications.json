@@ -94,7 +94,8 @@
     "calibration_run_rejected": "{{actor}} heeft de {{definitionName}}-kalibratie van {{deviceName}} afgewezen",
     "api_key_created": "Er is een nieuwe API-sleutel aan je account toegevoegd: {{keyName}}",
     "passkey_added": "Er is een nieuwe passkey aan je account toegevoegd: {{passkeyName}}",
-    "passkey_added_unnamed": "Er is een nieuwe passkey aan je account toegevoegd"
+    "passkey_added_unnamed": "Er is een nieuwe passkey aan je account toegevoegd",
+    "email_address_changed": "Je e-mailadres is gewijzigd van {{previousEmail}} naar {{newEmail}}."
   },
   "preferences": {
     "title": "E-mailmeldingen",

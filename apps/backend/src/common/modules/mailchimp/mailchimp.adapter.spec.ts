@@ -463,6 +463,103 @@ describe("MailchimpAdapter", () => {
     });
   });
 
+  describe("moveSubscription", () => {
+    const NEW_EMAIL = "Person@New.example";
+    const newMemberUrl = `https://${SERVER_PREFIX}.api.mailchimp.com/3.0/lists/${AUDIENCE_ID}/members/${createHash("md5").update(NEW_EMAIL.toLowerCase()).digest("hex")}`;
+
+    /** Answers the status lookups, the old address's first and then the new one's. */
+    function withStatuses(axiosRef: MockAxiosRef, ...answers: unknown[]) {
+      for (const answer of answers) {
+        if (typeof answer === "string") {
+          axiosRef.get.mockResolvedValueOnce({ data: { status: answer } });
+        } else {
+          axiosRef.get.mockRejectedValueOnce(answer);
+        }
+      }
+    }
+
+    it("changes a subscribed contact's address in place when the new one is not a member", async () => {
+      const { adapter, axiosRef } = buildAdapter("group");
+      withStatuses(axiosRef, "subscribed", axiosError(404, { title: "Resource Not Found" }));
+
+      const result = await adapter.moveSubscription(EMAIL, NEW_EMAIL);
+
+      assertSuccess(result);
+      expect(axiosRef.get).toHaveBeenCalledWith(newMemberUrl, expect.anything());
+      expect(axiosRef.patch).toHaveBeenCalledExactlyOnceWith(
+        expectedMemberUrl,
+        { email_address: NEW_EMAIL },
+        expect.anything(),
+      );
+      expect(axiosRef.put).not.toHaveBeenCalled();
+    });
+
+    it.each(["subscribed", "pending", "unsubscribed"])(
+      "unsubscribes the old address and leaves a new one that is %s alone",
+      async (newStatus) => {
+        const { adapter, axiosRef } = buildAdapter("group");
+        withStatuses(axiosRef, "subscribed", newStatus);
+
+        const result = await adapter.moveSubscription(EMAIL, NEW_EMAIL);
+
+        assertSuccess(result);
+        expect(axiosRef.patch).toHaveBeenCalledExactlyOnceWith(
+          expectedMemberUrl,
+          { status: "unsubscribed" },
+          expect.anything(),
+        );
+        expect(axiosRef.put).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ["pending", "pending"],
+      ["unsubscribed", "unsubscribed"],
+      ["not a member", axiosError(404, { title: "Resource Not Found" })],
+    ])("does nothing when the old address is %s", async (_label, oldStatus) => {
+      const { adapter, axiosRef } = buildAdapter("group");
+      withStatuses(axiosRef, oldStatus, axiosError(404, { title: "Resource Not Found" }));
+
+      const result = await adapter.moveSubscription(EMAIL, NEW_EMAIL);
+
+      assertSuccess(result);
+      expect(axiosRef.get).toHaveBeenCalledTimes(1);
+      expect(axiosRef.patch).not.toHaveBeenCalled();
+      expect(axiosRef.put).not.toHaveBeenCalled();
+    });
+
+    it("succeeds without a call when Mailchimp is not configured", async () => {
+      const { adapter, axiosRef } = buildAdapter("group", false);
+
+      const result = await adapter.moveSubscription(EMAIL, NEW_EMAIL);
+
+      assertSuccess(result);
+      expect(axiosRef.get).not.toHaveBeenCalled();
+      expect(axiosRef.patch).not.toHaveBeenCalled();
+    });
+
+    it("fails when the move is refused", async () => {
+      const { adapter, axiosRef } = buildAdapter("group");
+      withStatuses(axiosRef, "subscribed", axiosError(404, { title: "Resource Not Found" }));
+      axiosRef.patch.mockRejectedValue(axiosError(400, { detail: "invalid" }));
+
+      const result = await adapter.moveSubscription(EMAIL, NEW_EMAIL);
+
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.MAILCHIMP_SUBSCRIBE_FAILED);
+    });
+
+    it("fails when a status cannot be read", async () => {
+      const { adapter, axiosRef } = buildAdapter("group");
+      withStatuses(axiosRef, "subscribed", axiosError(500, { detail: "boom" }));
+
+      const result = await adapter.moveSubscription(EMAIL, NEW_EMAIL);
+
+      assertFailure(result);
+      expect(axiosRef.patch).not.toHaveBeenCalled();
+    });
+  });
+
   describe("when Mailchimp is not configured", () => {
     it("returns failure from every operation without making any HTTP call", async () => {
       const { adapter, axiosRef } = buildAdapter("group", false);

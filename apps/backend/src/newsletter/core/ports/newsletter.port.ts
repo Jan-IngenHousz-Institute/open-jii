@@ -1,9 +1,10 @@
 import type { Result } from "../../../common/utils/fp-utils";
 
-/**
- * Injection token for the Newsletter port
- */
-export const NEWSLETTER_PORT = Symbol("NEWSLETTER_PORT");
+/** Injection token for reading a subscription. */
+export const NEWSLETTER_STATUS_PORT = Symbol("NEWSLETTER_STATUS_PORT");
+
+/** Injection token for changing one. Only the newsletter queue is given it. */
+export const NEWSLETTER_WRITE_PORT = Symbol("NEWSLETTER_WRITE_PORT");
 
 /**
  * Live subscription status of an address in the newsletter provider.
@@ -11,11 +12,22 @@ export const NEWSLETTER_PORT = Symbol("NEWSLETTER_PORT");
  */
 export type NewsletterStatus = "subscribed" | "pending" | "unsubscribed" | "none";
 
+/** Reads a subscription. Mailchimp is the source of truth for it. */
+export interface NewsletterStatusPort {
+  /** Whether this environment has a newsletter at all. */
+  isConfigured(): boolean;
+
+  /**
+   * Reads the live subscription status of the given address.
+   */
+  getStatus(email: string): Promise<Result<NewsletterStatus>>;
+}
+
 /**
- * Port interface for newsletter subscription operations. Mailchimp is the
- * source of truth; no subscription state is persisted locally.
+ * Changes a subscription. Every call goes through the newsletter queue, which runs the writes on
+ * an address one at a time and in the order they were asked for.
  */
-export interface NewsletterPort {
+export interface NewsletterWritePort {
   /**
    * Double opt-in path (anonymous footer). Upserts the member as `pending` so
    * the provider sends a confirmation email, and applies the Community group/tag.
@@ -37,12 +49,16 @@ export interface NewsletterPort {
   unsubscribe(email: string): Promise<Result<void>>;
 
   /**
-   * Reads the live subscription status of the given address.
-   */
-  getStatus(email: string): Promise<Result<NewsletterStatus>>;
-
-  /**
    * Permanently deletes the member (GDPR erasure).
    */
   deleteMember(email: string): Promise<Result<void>>;
+
+  /**
+   * Carries a subscription to an account's new address. Only a subscribed old address
+   * moves: in place when the new address is not a member, otherwise by unsubscribing the
+   * old one and leaving the new one's status as it is. An old address with no member by
+   * the time of the rename has nothing to move, so running a move twice is safe. Not
+   * configured is a success.
+   */
+  moveSubscription(fromEmail: string, toEmail: string): Promise<Result<void>>;
 }

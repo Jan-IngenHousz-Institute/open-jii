@@ -1,3 +1,4 @@
+import { HttpService } from "@nestjs/axios";
 import { ConfigModule } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
 
@@ -44,6 +45,20 @@ describe("MailchimpModule boot without configuration", () => {
 
     const config = moduleRef.get(MailchimpConfigService);
     expect(config.isConfigured).toBe(false);
+
+    await moduleRef.close();
+  });
+
+  it("gives up on a Mailchimp call that does not answer within 30 seconds", async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [mailchimpConfig] }),
+        MailchimpModule,
+      ],
+    }).compile();
+
+    const http = moduleRef.select(MailchimpModule).get(HttpService);
+    expect(http.axiosRef.defaults.timeout).toBe(30000);
 
     await moduleRef.close();
   });
