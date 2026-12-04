@@ -1,16 +1,20 @@
 import type { INestApplication } from "@nestjs/common";
-import { ConsoleLogger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { StatusCodes } from "http-status-codes";
+import { Logger, LoggerModule } from "nestjs-pino";
 import { deepStrictEqual, ok, strictEqual } from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { Server } from "node:http";
 import { createServer } from "node:http";
+import { hostname } from "node:os";
 import { resolve } from "node:path";
+import { PassThrough } from "node:stream";
 import request from "supertest";
 import { runnerImport } from "vite";
 import { z } from "zod";
 
+import { pinoConfig } from "@repo/analytics";
 import { AUTH_CLIENT_NETWORK_KEY_HEADER, sharedAuthOptions } from "@repo/auth/options";
 import { db, rateLimits, sessions, users } from "@repo/database";
 
@@ -19,22 +23,64 @@ import type * as AuthRegistration from "../src/common/modules/auth/auth.module";
 strictEqual(process.env.NODE_ENV, "production");
 strictEqual(process.env.TEST, undefined);
 
-class FixtureLogger extends ConsoleLogger {
-  readonly warnings: unknown[] = [];
-
-  override warn(message: unknown) {
-    this.warnings.push(message);
-  }
-}
-
-const logger = new FixtureLogger({ logLevels: [] });
+const logStream = new PassThrough();
+let logOutput = "";
+logStream.setEncoding("utf8").on("data", (chunk: string) => {
+  logOutput += chunk;
+});
 const { module } = await runnerImport<typeof AuthRegistration>(
   resolve(import.meta.dirname, "../src/common/modules/auth/auth.module.ts"),
 );
-const app = await NestFactory.create<INestApplication<Server>>(module.backendAuthModule, {
-  logger,
-  abortOnError: false,
+class FixtureModule {}
+const app = await NestFactory.create<INestApplication<Server>>(
+  {
+    module: FixtureModule,
+    imports: [
+      LoggerModule.forRoot({
+        pinoHttp: [
+          {
+            ...pinoConfig,
+            name: "backend",
+            autoLogging: false,
+            genReqId: (request) => {
+              const traceId = request.headers["x-amzn-trace-id"];
+              return typeof traceId === "string" ? traceId : randomUUID();
+            },
+          },
+          logStream,
+        ],
+      }),
+      module.backendAuthModule,
+    ],
+  },
+  { bufferLogs: true, abortOnError: false },
+);
+app.useLogger(app.get(Logger));
+
+const forwardedWarning = "Auth request has no resolvable forwarded viewer";
+const warningLine = z.strictObject({
+  level: z.literal(40),
+  time: z.number(),
+  pid: z.literal(process.pid),
+  hostname: z.literal(hostname()),
+  name: z.literal("backend"),
+  context: z.literal("AuthClientNetwork"),
+  msg: z.literal(forwardedWarning),
+  forwardedEntries: z.number(),
+  peerIsPrivate: z.literal(false),
 });
+
+function forwardedWarningLines() {
+  return logOutput.split("\n").filter((line) => line.includes(forwardedWarning));
+}
+
+function assertForwardedWarning(forwardedEntries: number) {
+  const lines = forwardedWarningLines();
+  strictEqual(lines.length, 1);
+  const warning = warningLine.parse(JSON.parse(lines[0]));
+  strictEqual(warning.forwardedEntries, forwardedEntries);
+}
+
 const sendCodePath = "/email-otp/send-verification-otp";
 const signInPath = "/sign-in/email-otp";
 const getSessionPath = `${sharedAuthOptions.basePath}/get-session`;
@@ -89,9 +135,10 @@ async function exerciseBudgets(
 
   await sendCode(`192.0.2.10, ${edge}`).expect(StatusCodes.OK);
   await sendCode(`::ffff:192.0.2.10, ${edge}`).expect(StatusCodes.OK);
-  deepStrictEqual(logger.warnings, []);
+  deepStrictEqual(forwardedWarningLines(), []);
 
   await sendCode().expect(StatusCodes.OK);
+  assertForwardedWarning(0);
   await sendCode(otherAddress).expect(StatusCodes.OK);
   await sendCode(`invalid, ${edge}`).expect(StatusCodes.OK);
   await sendCode(undefined, otherAddress).expect(StatusCodes.TOO_MANY_REQUESTS);
@@ -176,13 +223,7 @@ try {
     await exerciseBudgets(http, request(`http://[::1]:${address.port}`));
   }
 
-  deepStrictEqual(logger.warnings, [
-    {
-      msg: "Auth request has no resolvable forwarded viewer",
-      forwardedEntries: restart ? 1 : 0,
-      peerIsPrivate: false,
-    },
-  ]);
+  assertForwardedWarning(restart ? 1 : 0);
 
   deepStrictEqual(await db.select({ ipAddress: sessions.ipAddress }).from(sessions), [
     { ipAddress: "" },
@@ -202,5 +243,6 @@ try {
   ]);
 } finally {
   await app.close();
+  logStream.end();
   await db.$client.end();
 }
