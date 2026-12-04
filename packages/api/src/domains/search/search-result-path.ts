@@ -1,8 +1,5 @@
+import { experimentPath } from "../experiment/experiment-path.ts";
 import type { SearchResult } from "./search.schema.ts";
-
-export function experimentPath(id: string): string {
-  return `/platform/experiments/${id}`;
-}
 
 export function searchResultPath({ type, id, parent }: SearchResult): string | null {
   switch (type) {
