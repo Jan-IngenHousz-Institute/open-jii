@@ -159,7 +159,8 @@ keys, register passkeys, or change organization settings through auth routes.
 An app the researcher approves on the consent page gets its tokens from
 `POST /api/v1/auth/oauth2/token`. An authorization request that names the app's key is handled as a
 plain one, and a token request that carries a proof of the app's key is answered with a plain bearer
-token, as RFC 9449 section 5 allows; the sign-in server does not offer bound tokens.
+token, as RFC 9449 section 5 allows; the sign-in server does not offer bound tokens. An app whose
+metadata requires bound tokens is refused before the researcher is asked to approve it.
 
 ## One decision point
 
