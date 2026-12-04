@@ -1,18 +1,15 @@
 import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 
-import type { EmailConfigService } from "../common/modules/email/services/config/config.service";
-
-interface ReceivedMail {
+export interface ReceivedMail {
   to: string;
   raw: string;
 }
 
 export async function withNotificationSmtp(
-  config: EmailConfigService,
-  run: (received: ReceivedMail[]) => Promise<void>,
+  received: ReceivedMail[],
+  runSuite: () => Promise<void>,
 ): Promise<void> {
-  const received: ReceivedMail[] = [];
   const server = createServer((socket) => {
     let to = "";
     let data: string[] | undefined;
@@ -49,23 +46,26 @@ export async function withNotificationSmtp(
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject).listen(0, "127.0.0.1", resolve);
   });
-  const previousUrl = process.env.OPENJII_TEST_SMTP_URL;
-  const address = server.address();
-  if (!address || typeof address === "string") {
-    await server[Symbol.asyncDispose]();
-    throw new Error("Expected a TCP address for the SMTP receiver");
-  }
-  const url = `smtp://127.0.0.1:${address.port}`;
-  const configuredServer = vi.spyOn(config, "getServer").mockReturnValue(url);
-  process.env.OPENJII_TEST_SMTP_URL = url;
+  const previousEnv = {
+    EMAIL_SERVER: process.env.EMAIL_SERVER,
+    OPENJII_TEST_SMTP_URL: process.env.OPENJII_TEST_SMTP_URL,
+  };
   try {
-    await run(received);
+    const address = server.address();
+    if (!address || typeof address === "string") {
+      throw new Error("Expected a TCP address for the SMTP receiver");
+    }
+    const url = `smtp://127.0.0.1:${address.port}`;
+    process.env.EMAIL_SERVER = url;
+    process.env.OPENJII_TEST_SMTP_URL = url;
+    await runSuite();
   } finally {
-    configuredServer.mockRestore();
-    if (previousUrl === undefined) {
-      delete process.env.OPENJII_TEST_SMTP_URL;
-    } else {
-      process.env.OPENJII_TEST_SMTP_URL = previousUrl;
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
     }
     await server[Symbol.asyncDispose]();
   }
