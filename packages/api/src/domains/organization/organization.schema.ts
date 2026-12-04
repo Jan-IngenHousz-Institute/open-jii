@@ -162,7 +162,7 @@ const zOrganizationPerson = z.object({
 });
 
 export const zOrganizationMember = zOrganizationPerson.extend({
-  /** Stored verbatim: Better Auth may hold a comma-joined multi-role string. */
+  /** Stored role text, including comma-separated roles in legacy rows. */
   role: z.string(),
   joinedAt: z.string().datetime(),
 });

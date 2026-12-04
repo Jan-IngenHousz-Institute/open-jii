@@ -1044,10 +1044,7 @@ describe("UserRepository", () => {
     it("blocks on a 'member,owner' membership, which the matrix reads as ownership", async () => {
       const org = await testApp.createOrganization();
       const multiOwner = await testApp.createTestUser({ email: "multi-owner@example.com" });
-      // Better Auth stores multi-roles comma-separated, and `can()` accepts the row
-      // if any token grants — so this person owns the org as far as access goes. A
-      // blocker matching the role by string equality would let them delete and strip
-      // the macro of its only owner.
+      // The last-owner check must agree with the authorization matrix on legacy rows.
       await testApp.addOrganizationMember(org, multiOwner, "member,owner" as "owner");
       await testApp.createMacro({
         name: `Multi ${faker.string.uuid()}`,

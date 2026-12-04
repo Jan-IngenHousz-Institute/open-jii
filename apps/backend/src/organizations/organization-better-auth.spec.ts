@@ -153,18 +153,8 @@ const ONLY_OWNER = /cannot leave the organization as the only owner/i;
 const WITHOUT_AN_OWNER = /cannot leave the organization without an owner/i;
 const NOT_A_CANONICAL_ROLE = /Role must be exactly one of owner, admin, member/;
 
-/**
- * The role smugglers, in the four shapes Better Auth accepts and stores verbatim.
- * They are cast at the call site because the typed client already narrows `role` to
- * the canonical union — the guard under test is what protects the untyped callers
- * that narrowing cannot reach: raw HTTP, and any future server-side caller.
- */
-const SMUGGLED_OWNER_ROLES: [string | string[]][] = [
-  [" owner"],
-  ["owner "],
-  ["member, owner"],
-  [["member", " owner"]],
-];
+const PADDED_OWNER_ROLES = [" owner", "owner "];
+const MULTIPLE_ROLES = ["admin,member", "admin, member"];
 
 const asRole = <T>(role: string | string[]) => role as T;
 
@@ -269,7 +259,11 @@ describe("organization plugin configuration and protection hooks", () => {
 
   const invitationsOf = (organizationId: string) =>
     testApp.database
-      .select({ id: organizationInvitations.id })
+      .select({
+        id: organizationInvitations.id,
+        role: organizationInvitations.role,
+        status: organizationInvitations.status,
+      })
       .from(organizationInvitations)
       .where(eq(organizationInvitations.organizationId, organizationId));
 
@@ -834,14 +828,6 @@ describe("organization plugin configuration and protection hooks", () => {
   });
 
   describe("invitations", () => {
-    /**
-     * Better Auth's own `list-invitations` requires only *some* membership and then
-     * returns every invitee's address, role and expiry. openJII treats Invited as a
-     * management view, so the plugin re-authorizes that read — and its gating is the
-     * only thing that makes it a management view: the web client decides what to
-     * render, never what the endpoint will answer. `get-full-organization` carries
-     * the same rows and is narrowed to the same rule, below.
-     */
     describe("invitation visibility", () => {
       it("refuses a plain member the organization's pending invitations", async () => {
         const { member, org } = await orgWithPlainMember();
@@ -879,14 +865,41 @@ describe("organization plugin configuration and protection hooks", () => {
         ]);
       });
 
-      /**
-       * Better Auth resolves the target with `||`, so an *empty* `?organizationId=`
-       * is not a target at all — it falls through to the session's active
-       * organization, which `/organization/set-active` lets any member of that
-       * organization set. A gate coalescing on nullishness instead would keep the
-       * `""`, treat the call as naming nothing, and hand the fallback straight to
-       * Better Auth's own members-only check.
-       */
+      it("lists pending invitations for the roles each manager can grant", async () => {
+        const { owner, admin, org } = await orgWithAdmin();
+        const ownerInvite = await auth.api.createInvitation({
+          body: { email: "successor@example.com", role: "owner", organizationId: org.id },
+          headers: owner.headers,
+        });
+        const memberInvite = await auth.api.createInvitation({
+          body: { email: "newcomer@example.com", role: "member", organizationId: org.id },
+          headers: owner.headers,
+        });
+
+        for (const [caller, expectedIds] of [
+          [owner, [ownerInvite.id, memberInvite.id]],
+          [admin, [memberInvite.id]],
+        ] as const) {
+          const query = { organizationId: org.id };
+          const listed = await auth.api.listInvitations({ query, headers: caller.headers });
+          const full = await auth.api.getFullOrganization({ query, headers: caller.headers });
+
+          expect(listed.map(({ id }) => id).sort()).toEqual([...expectedIds].sort());
+          expect(full?.invitations.map(({ id }) => id).sort()).toEqual([...expectedIds].sort());
+        }
+
+        const rows = await invitationsOf(org.id);
+        expect(rows).toHaveLength(2);
+        expect(rows).toEqual(
+          expect.arrayContaining([
+            { id: ownerInvite.id, role: "owner", status: "pending" },
+            { id: memberInvite.id, role: "member", status: "pending" },
+          ]),
+        );
+      });
+
+      // Better Auth uses `||` to fall back from an empty `organizationId` to the
+      // session's active organization, so the hook checks the same organization as the endpoint.
       it("refuses a plain member an empty organizationId behind their active organization", async () => {
         const { member, org } = await orgWithPlainMember();
         const active = await auth.api.setActiveOrganization({
@@ -979,19 +992,12 @@ describe("organization plugin configuration and protection hooks", () => {
       expect(invitation).toMatchObject({ role, status: "pending" });
     });
 
-    /**
-     * Better Auth validates the requested roles after trimming but gates who may
-     * hand out the creator role on the raw string, so each of these slips past its
-     * check and is stored verbatim. Every reader in openJII trims, so the invitee
-     * would come out an owner that Better Auth's permission check and last-owner
-     * counters do not see.
-     */
-    it.each(SMUGGLED_OWNER_ROLES)(
-      "refuses an admin smuggling owner past the role check as %j",
+    it.each([...PADDED_OWNER_ROLES, "member, owner", ["member", " owner"]].map((role) => [role]))(
+      "refuses an admin inviting somebody with the owner role %j",
       async (role) => {
         const { admin, org } = await orgWithAdmin();
 
-        await expect(
+        const refusal = await refusalOf(
           auth.api.createInvitation({
             body: {
               email: "successor@example.com",
@@ -1000,73 +1006,142 @@ describe("organization plugin configuration and protection hooks", () => {
             },
             headers: admin.headers,
           }),
-        ).rejects.toThrow(NOT_A_CANONICAL_ROLE);
+        );
 
+        expect(refusal.statusCode).toBe(403);
+        expect(refusal.body?.code).toBe("YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE");
+        expect(refusal.body?.message).toBe("You are not allowed to invite a user with this role");
         expect(await invitationsOf(org.id)).toEqual([]);
       },
     );
 
-    it("still lets an admin invite a plain member", async () => {
+    it.each(MULTIPLE_ROLES)("refuses an invitation with multiple roles %j", async (role) => {
       const { admin, org } = await orgWithAdmin();
 
-      const invitation = await auth.api.createInvitation({
-        body: { email: "newcomer@example.com", role: "member", organizationId: org.id },
-        headers: admin.headers,
-      });
+      await expect(
+        auth.api.createInvitation({
+          body: {
+            email: "newcomer@example.com",
+            role: asRole<"member">(role),
+            organizationId: org.id,
+          },
+          headers: admin.headers,
+        }),
+      ).rejects.toThrow(NOT_A_CANONICAL_ROLE);
 
-      expect(invitation.role).toBe("member");
+      expect(await invitationsOf(org.id)).toEqual([]);
     });
 
-    it.each(SMUGGLED_OWNER_ROLES)(
-      "refuses to add a member with the non-canonical role %j",
+    it.each([" Owner ", "unknown"])(
+      "refuses an invitation with an unknown role %j",
+      async (role) => {
+        const { admin, org } = await orgWithAdmin();
+
+        const refusal = await refusalOf(
+          auth.api.createInvitation({
+            body: {
+              email: "newcomer@example.com",
+              role: asRole<"member">(role),
+              organizationId: org.id,
+            },
+            headers: admin.headers,
+          }),
+        );
+
+        expect(refusal.statusCode).toBe(400);
+        expect(refusal.body?.message).toContain(role.trim());
+        expect(await invitationsOf(org.id)).toEqual([]);
+      },
+    );
+
+    it.each(["member", " member "])(
+      "stores one canonical invitation role from %j",
+      async (role) => {
+        const { admin, org } = await orgWithAdmin();
+
+        const invitation = await auth.api.createInvitation({
+          body: {
+            email: "newcomer@example.com",
+            role: asRole<"member">(role),
+            organizationId: org.id,
+          },
+          headers: admin.headers,
+        });
+
+        expect(await invitationsOf(org.id)).toEqual([
+          { id: invitation.id, role: "member", status: "pending" },
+        ]);
+      },
+    );
+
+    it.each(PADDED_OWNER_ROLES)(
+      "stores a canonical role when adding a member with %j",
       async (role) => {
         const { org } = await orgWithAdmin();
         const newcomer = await signIn("newcomer");
 
-        // Better Auth's add-member endpoint has no role check whatsoever, so this
-        // is the only thing standing between a caller and an unreadable role row.
-        await expect(
-          auth.api.addMember({
-            body: {
-              userId: newcomer.userId,
-              organizationId: org.id,
-              role: asRole<"member">(role),
-            },
-          }),
-        ).rejects.toThrow(NOT_A_CANONICAL_ROLE);
+        const added = await auth.api.addMember({
+          body: { userId: newcomer.userId, organizationId: org.id, role: asRole<"member">(role) },
+        });
 
-        expect(
-          await testApp.database
-            .select({ userId: organizationMembers.userId })
-            .from(organizationMembers)
-            .where(
-              and(
-                eq(organizationMembers.organizationId, org.id),
-                eq(organizationMembers.userId, newcomer.userId),
-              ),
-            ),
-        ).toEqual([]);
+        const [stored] = await testApp.database
+          .select({ role: organizationMembers.role })
+          .from(organizationMembers)
+          .where(eq(organizationMembers.id, added.id));
+        expect(stored.role).toBe("owner");
       },
     );
 
-    /**
-     * Better Auth validates each token of a role update and would accept this one:
-     * every token is a real role. What it stores is the list, which every openJII
-     * reader splits but the roster renders verbatim.
-     */
-    it("refuses to re-role a member into a list of otherwise-valid roles", async () => {
+    it.each<[string | string[]]>([
+      ...MULTIPLE_ROLES.map((role): [string] => [role]),
+      ["member, owner"],
+      [["member", " owner"]],
+      ["unknown"],
+      [" Owner "],
+    ])("refuses to add a member with the non-canonical role %j", async (role) => {
+      const { org } = await orgWithAdmin();
+      const newcomer = await signIn("newcomer");
+
+      await expect(
+        auth.api.addMember({
+          body: {
+            userId: newcomer.userId,
+            organizationId: org.id,
+            role: asRole<"member">(role),
+          },
+        }),
+      ).rejects.toThrow(NOT_A_CANONICAL_ROLE);
+
+      expect(
+        await testApp.database
+          .select({ userId: organizationMembers.userId })
+          .from(organizationMembers)
+          .where(
+            and(
+              eq(organizationMembers.organizationId, org.id),
+              eq(organizationMembers.userId, newcomer.userId),
+            ),
+          ),
+      ).toEqual([]);
+    });
+
+    it.each([
+      ...MULTIPLE_ROLES.map((role) => [role, NOT_A_CANONICAL_ROLE] as const),
+      ["unknown", /ROLE_NOT_FOUND: unknown/],
+      [" Owner ", /ROLE_NOT_FOUND: Owner/],
+    ] as const)("refuses to re-role a member into %j", async (role, refusal) => {
       const { owner, org, adminMemberId } = await orgWithAdmin();
 
       await expect(
         auth.api.updateMemberRole({
           body: {
             memberId: adminMemberId,
-            role: asRole<"member">("admin,member"),
+            role: asRole<"member">(role),
             organizationId: org.id,
           },
           headers: owner.headers,
         }),
-      ).rejects.toThrow(NOT_A_CANONICAL_ROLE);
+      ).rejects.toThrow(refusal);
 
       const [stored] = await testApp.database
         .select({ role: organizationMembers.role })
@@ -1075,20 +1150,44 @@ describe("organization plugin configuration and protection hooks", () => {
       expect(stored.role).toBe("admin");
     });
 
-    it("still re-roles a member into one canonical role", async () => {
-      const { owner, org, adminMemberId } = await orgWithAdmin();
+    it("refuses to let an admin promote themselves to owner with a padded role", async () => {
+      const { admin, org, adminMemberId } = await orgWithAdmin();
 
-      await auth.api.updateMemberRole({
-        body: { memberId: adminMemberId, role: "member", organizationId: org.id },
-        headers: owner.headers,
-      });
+      await expect(
+        auth.api.updateMemberRole({
+          body: {
+            memberId: adminMemberId,
+            role: asRole<"member">(" owner "),
+            organizationId: org.id,
+          },
+          headers: admin.headers,
+        }),
+      ).rejects.toThrow(NOT_ALLOWED_TO_UPDATE_MEMBER);
 
       const [stored] = await testApp.database
         .select({ role: organizationMembers.role })
         .from(organizationMembers)
         .where(eq(organizationMembers.id, adminMemberId));
-      expect(stored.role).toBe("member");
+      expect(stored.role).toBe("admin");
     });
+
+    it.each(["member", " member "])(
+      "stores one canonical member role when updating with %j",
+      async (role) => {
+        const { owner, org, adminMemberId } = await orgWithAdmin();
+
+        await auth.api.updateMemberRole({
+          body: { memberId: adminMemberId, role: asRole<"member">(role), organizationId: org.id },
+          headers: owner.headers,
+        });
+
+        const [stored] = await testApp.database
+          .select({ role: organizationMembers.role })
+          .from(organizationMembers)
+          .where(eq(organizationMembers.id, adminMemberId));
+        expect(stored.role).toBe("member");
+      },
+    );
 
     /**
      * The two halves of the invitation: who is told, and who sends the email. Both
