@@ -12,6 +12,13 @@ const permissions = new Map([
   ["openid", null],
 ]);
 
+export function getOAuthPermissionKeys(scopes: Iterable<string>) {
+  const granted = new Set(scopes);
+  return [...permissions].flatMap(([scope, key]) =>
+    key !== null && granted.has(scope) ? [key] : [],
+  );
+}
+
 const approvalParameters = ["code", "state", "iss"];
 const declineParameters = ["error", "error_description", "error_uri", "state", "iss"];
 const responseParameters = new Set([...approvalParameters, ...declineParameters]);
@@ -84,9 +91,7 @@ export function getOAuthConsentRequest(searchParams: Record<string, SearchParamT
     clientId,
     expiresAt: expiry * 1_000,
     query: query.toString(),
-    permissionKeys: [...permissions].flatMap(([scope, key]) =>
-      key !== null && scopes.has(scope) ? [key] : [],
-    ),
+    permissionKeys: getOAuthPermissionKeys(scopes),
   };
 }
 

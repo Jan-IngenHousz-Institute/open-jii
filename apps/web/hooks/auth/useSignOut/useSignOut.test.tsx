@@ -15,6 +15,7 @@ import {
   createAccountInfo,
   createExperimentAccess,
   createLinkedAccount,
+  createOAuthApproval,
   createPasskey,
   createSearchResult,
 } from "@/test/factories";
@@ -22,6 +23,7 @@ import { render, fireEvent, screen, waitFor } from "@/test/test-utils";
 import { renderHook, createTestQueryClient } from "@/test/test-utils";
 import { useEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { connectedAppsKey } from "~/hooks/auth/connected-apps-query";
 import { ACCOUNT_INFO_KEY } from "~/hooks/auth/useAccountInfo/useAccountInfo";
 import { LINKED_ACCOUNTS_KEY } from "~/hooks/auth/useLinkedAccounts/useLinkedAccounts";
 import { PASSKEYS_KEY } from "~/hooks/auth/usePasskeys/usePasskeys";
@@ -148,6 +150,33 @@ describe("useSignOut", () => {
     expect(queryClient.getQueryData(LINKED_ACCOUNTS_KEY)).toBeUndefined();
     expect(queryClient.getQueryData(accountInfoKey)).toBeUndefined();
     expect(queryClient.getQueryData(PASSKEYS_KEY)).toBeUndefined();
+  });
+
+  it("cancels a connected-apps request and evicts the family's cached approvals on sign-out", async () => {
+    vi.mocked(authClient.signOut).mockResolvedValue({ data: { success: true }, error: null });
+    const queryClient = createTestQueryClient();
+    const cachedKey = connectedAppsKey("user-a");
+    const pendingKey = connectedAppsKey("user-b");
+    queryClient.setQueryData(cachedKey, [createOAuthApproval({ userId: "user-a" })]);
+    const started = Promise.withResolvers<AbortSignal>();
+    const reply = Promise.withResolvers<unknown[]>();
+    const pending = queryClient.fetchQuery({
+      queryKey: pendingKey,
+      queryFn: ({ signal }) => {
+        started.resolve(signal);
+        return reply.promise;
+      },
+    });
+    const cancelled = expect(pending).rejects.toMatchObject({ name: "Error" });
+    const signal = await started.promise;
+
+    const { result } = renderHook(() => useSignOut(), { queryClient });
+    await result.current.mutateAsync();
+    reply.resolve([]);
+    await cancelled;
+    expect(signal.aborted).toBe(true);
+    expect(queryClient.getQueryState(cachedKey)).toBeUndefined();
+    expect(queryClient.getQueryState(pendingKey)).toBeUndefined();
   });
 
   it("drops the resource detail and list caches, which carry no principal at all", async () => {

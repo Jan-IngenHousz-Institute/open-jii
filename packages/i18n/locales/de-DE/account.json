@@ -239,6 +239,20 @@
     "added": "Hinzugefügt",
     "onlyWayIn": "Dies ist Ihre einzige Möglichkeit, sich anzumelden. Fügen Sie zuerst einen weiteren Passkey hinzu oder verbinden Sie GitHub oder ORCID."
   },
+  "connectedApps": {
+    "title": "Verbundene Apps",
+    "loading": "Verbundene Apps werden geladen",
+    "empty": "Mit Ihrem Konto sind keine Apps verbunden.",
+    "connectedOn": "Verbunden am {{date}}",
+    "permissionsUnavailable": "Details zu den Berechtigungen sind nicht verfügbar.",
+    "loadError": "Ihre verbundenen Apps konnten nicht geladen werden.",
+    "disconnect": "Trennen",
+    "disconnectNamed": "{{name}} trennen, verbunden am {{date}}",
+    "disconnectTitle": "App trennen?",
+    "disconnectConfirm": "Sie haben <app/> am {{date}} verbunden. Die App verliert innerhalb von 15 Minuten den Zugriff auf Ihr Konto und muss Sie erneut um Erlaubnis bitten.",
+    "disconnecting": "Wird getrennt…",
+    "disconnectError": "Die App konnte nicht getrennt werden. Bitte versuchen Sie es erneut."
+  },
   "signInMethods": {
     "title": "So melden Sie sich an",
     "description": "So weisen Sie bei der Anmeldung bei openJII Ihre Identität nach.",

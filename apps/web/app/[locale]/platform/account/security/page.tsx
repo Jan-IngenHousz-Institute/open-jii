@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PasskeysCard } from "~/components/account-settings/passkeys/passkeys-card";
 import { ConnectResultBanner } from "~/components/account-settings/security/connect-result-banner";
+import { ConnectedAppsCard } from "~/components/account-settings/security/connected-apps-card";
 import { SignInMethodsCard } from "~/components/account-settings/security/sign-in-methods-card";
 
 import initTranslations from "@repo/i18n/server";
@@ -26,6 +27,7 @@ export default function SecurityPage() {
       </Suspense>
       <SignInMethodsCard />
       <PasskeysCard />
+      <ConnectedAppsCard />
     </div>
   );
 }
