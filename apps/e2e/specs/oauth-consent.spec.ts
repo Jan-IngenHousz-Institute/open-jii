@@ -24,7 +24,14 @@ test("approves or declines a named app and remembers approval", async ({ page, b
     await expect(page).toHaveURL(new RegExp(`/${locale}/oauth/consent\\?`));
     await expect(page.getByRole("heading", { name: `Connect ${appName}` })).toBeVisible();
     await expect(page.getByText(seedEmail, { exact: false })).toBeVisible();
-    await expect(page.getByText("Can read what you can open in openJII")).toBeVisible();
+    await expect(
+      page.getByText(
+        "Can read what you can open in openJII, including your name and email address",
+        {
+          exact: true,
+        },
+      ),
+    ).toBeVisible();
     await expect(page.getByText("Can make changes you approve")).toHaveCount(0);
     await page.getByRole("button", { name: "Approve" }).click();
     await page.waitForURL(`${redirectUri}?**`);
