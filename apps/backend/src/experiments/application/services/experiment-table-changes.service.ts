@@ -13,6 +13,15 @@ import type { ServingStorePort } from "../../core/ports/serving-store.port";
 import { ExperimentDataRepository } from "../../core/repositories/experiment-data.repository";
 
 export const CHECK_MS = 3_000;
+// A listing counts and hashes every row of the experiment, so a mark that keeps moving is listed
+// at most this often.
+export const LISTING_FLOOR_MS = 10_000;
+// A hung store fails a read only at the client's 35 s timeout, and the reads on a task share its
+// sockets, so a check gives the store this long for the mark, as a device page does.
+export const MARK_DEADLINE_MS = 5_000;
+// A count of a 42M-row experiment takes up to 3 s of the store; the listing also hashes every row,
+// and may follow a listing it joined.
+export const LISTING_DEADLINE_MS = 15_000;
 // The change check sees new rows, payload schemas and metadata sheets, not a delete or a flow edit,
 // so the listing is still read in full this often.
 export const FULL_LISTING_MS = 60_000;
@@ -43,7 +52,8 @@ interface Watch {
 /**
  * Follows the store's tables listing of each experiment someone listens to, with one check per
  * task however many listen, and tells every listener when it changes. A check reads the listing
- * only once the store's change mark moved, since the listing counts every row.
+ * only once the store's change mark moved, and no sooner than the floor after the last, since the
+ * listing counts every row.
  */
 @Injectable()
 export class ExperimentTableChangesService implements OnModuleDestroy {
@@ -270,13 +280,13 @@ export class ExperimentTableChangesService implements OnModuleDestroy {
       return;
     }
 
-    const listing = result.value;
-    if (listing === null) {
-      watch.timer = setTimeout(() => void this.check(experimentId, watch), CHECK_MS);
+    const checked = result.value;
+    if ("waitMs" in checked) {
+      watch.timer = setTimeout(() => void this.check(experimentId, watch), checked.waitMs);
       return;
     }
 
-    const tables = listing
+    const tables = checked
       .map((table) => this.versionOf(table))
       .sort((a, b) => a.identifier.localeCompare(b.identifier));
     const revision = JSON.stringify(tables);
@@ -292,30 +302,69 @@ export class ExperimentTableChangesService implements OnModuleDestroy {
     watch.timer = setTimeout(() => void this.check(experimentId, watch), CHECK_MS);
   }
 
-  /** The listing, or null when the store's change mark has not moved and no full read is due. */
+  /**
+   * The listing, or how long to wait before the next check: a check's interval while the store's
+   * change mark holds still and no full read is due, and the rest of the floor while it moves.
+   */
   private async movedListing(
     experimentId: string,
     watch: Watch,
-  ): Promise<Result<ExperimentTableMetadata[] | null>> {
-    const mark = await this.store.getExperimentChangeMark(experimentId, watch.markSince);
+  ): Promise<Result<ExperimentTableMetadata[] | { waitMs: number }>> {
+    const mark = await this.readWithin(MARK_DEADLINE_MS, (signal) =>
+      this.store.readUntil(signal, () =>
+        this.store.getExperimentChangeMark(experimentId, watch.markSince),
+      ),
+    );
     if (mark.isFailure()) {
       return mark;
     }
 
     const { revision, next } = mark.value;
-    const isFullListingDue = Date.now() - watch.listedAt >= FULL_LISTING_MS;
+    const sinceListed = Date.now() - watch.listedAt;
+    const isFullListingDue = sinceListed >= FULL_LISTING_MS;
     const hasMoved = revision !== watch.markRevision || isFullListingDue;
+    // The mark is left as it was, so the check at the floor's end still sees the move.
+    const isWithinFloor = sinceListed < LISTING_FLOOR_MS;
+    if (hasMoved && isWithinFloor) {
+      return success({ waitMs: LISTING_FLOOR_MS - sinceListed });
+    }
+
     // Each listing moves the mark's start up, so a watch counts only recent rows. The later start's
     // count, read with this one, is what the next mark is compared with, and the listing reads after.
     const counted = hasMoved ? next : mark.value;
     watch.markSince = counted.since;
     watch.markRevision = counted.revision;
     if (!hasMoved) {
-      return success(null);
+      return success({ waitMs: CHECK_MS });
     }
 
+    // Page reads share the listing's load, so it is left to run for them, only no longer waited on.
+    const listing = await this.readWithin(LISTING_DEADLINE_MS, () =>
+      this.experimentDataRepository.listTablesAfresh(experimentId, "store"),
+    );
+    // Counted from the listing's end, so a slow one still leaves the floor before the next.
     watch.listedAt = Date.now();
-    return this.experimentDataRepository.listTablesAfresh(experimentId, "store");
+    return listing;
+  }
+
+  /** The read's answer, or a failure once it passes its deadline, when its signal aborts. */
+  private async readWithin<T>(
+    deadlineMs: number,
+    read: (signal: AbortSignal) => Promise<Result<T>>,
+  ): Promise<Result<T>> {
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), deadlineMs);
+    const overdue = new Promise<Result<T>>((resolve) => {
+      deadline.signal.addEventListener("abort", () => {
+        resolve(failure(AppError.timeout(`The store did not answer within ${deadlineMs} ms`)));
+      });
+    });
+    try {
+      return await Promise.race([read(deadline.signal), overdue]);
+    } finally {
+      clearTimeout(timer);
+      deadline.abort();
+    }
   }
 
   private versionOf(table: ExperimentTableMetadata): ExperimentTableVersion {

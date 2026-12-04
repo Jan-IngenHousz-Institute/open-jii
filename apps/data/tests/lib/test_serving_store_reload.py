@@ -73,11 +73,11 @@ _FED = """
 """
 
 
-# Silver's firmware and battery, by capture and client.
+# Silver's version, firmware and battery, by capture and client.
 _NO_SILVER = """
     SELECT * FROM VALUES
-      ('e0', TIMESTAMP'2026-10-19 10:00:00', 0L, 'd0', 'c0', '0', 0.0D, TIMESTAMP'2026-10-19 10:00:01')
-    AS t(experiment_id, timestamp, id, device_id, client_id, device_version, device_battery,
+      ('e0', TIMESTAMP'2026-10-19 10:00:00', 0L, 'd0', 'c0', '0', '0.0', 0.0D, TIMESTAMP'2026-10-19 10:00:01')
+    AS t(experiment_id, timestamp, id, device_id, client_id, device_version, device_firmware, device_battery,
       processed_timestamp)
     WHERE false
 """
@@ -186,13 +186,13 @@ def test_a_key_gold_holds_twice_goes_in_as_the_copy_gold_processed_last(
 # experiment's measurement under that id.
 _SILVER_DEVICE_FIELDS = """
     SELECT experiment_id, TIMESTAMP'2026-10-19 10:00:00' AS timestamp, id, device_id, client_id,
-      device_version, device_battery, processed AS processed_timestamp
+      device_version, device_firmware, device_battery, processed AS processed_timestamp
     FROM VALUES
-      ('e1', 1L, 'd1', 'c1', '2', 90.0D, TIMESTAMP'2026-10-19 10:00:02'),
-      ('e1', 1L, 'd1', 'c1', '2', 90.0D, TIMESTAMP'2026-10-19 10:05:00'),
-      ('e1', 1L, 'd2', 'c2', '3', 15.0D, TIMESTAMP'2026-10-19 10:00:02'),
-      ('e2', 1L, 'd1', 'c1', '9', 1.0D, TIMESTAMP'2026-10-19 10:00:02')
-    AS t(experiment_id, id, device_id, client_id, device_version, device_battery, processed)
+      ('e1', 1L, 'd1', 'c1', '2', '2.300', 90.0D, TIMESTAMP'2026-10-19 10:00:02'),
+      ('e1', 1L, 'd1', 'c1', '2', '2.300', 90.0D, TIMESTAMP'2026-10-19 10:05:00'),
+      ('e1', 1L, 'd2', 'c2', '3', '3.100', 15.0D, TIMESTAMP'2026-10-19 10:00:02'),
+      ('e2', 1L, 'd1', 'c1', '9', '9.900', 1.0D, TIMESTAMP'2026-10-19 10:00:02')
+    AS t(experiment_id, id, device_id, client_id, device_version, device_firmware, device_battery, processed)
 """
 
 
@@ -200,8 +200,8 @@ _SILVER_DEVICE_FIELDS = """
     ("gold_fields", "expected"),
     [
         (
-            "CAST(NULL AS STRING) AS device_version, '2.345' AS device_firmware, CAST(NULL AS DOUBLE)",
-            [("c1", "2", "2.345", 90.0), ("c2", "3", "2.345", 15.0)],
+            "CAST(NULL AS STRING) AS device_version, CAST(NULL AS STRING) AS device_firmware, CAST(NULL AS DOUBLE)",
+            [("c1", "2", "2.300", 90.0), ("c2", "3", "3.100", 15.0)],
         ),
         (
             "'2' AS device_version, '2.345' AS device_firmware, 87.5D",
@@ -231,13 +231,45 @@ def test_a_reload_takes_firmware_and_battery_from_silver_where_gold_has_none(
     assert sorted(fields) == expected
 
 
+# Silver's two captures by d1, one on each firmware.
+_SILVER_FIRMWARES = """
+    SELECT 'e1' AS experiment_id, TIMESTAMP'2026-10-19 10:00:00' AS timestamp, id, 'd1' AS device_id,
+      'c1' AS client_id, '2' AS device_version, device_firmware, 90.0D AS device_battery,
+      TIMESTAMP'2026-10-19 10:00:02' AS processed_timestamp
+    FROM VALUES (1L, '2.345'), (2L, '2.346') AS t(id, device_firmware)
+"""
+
+
+def test_a_devices_older_captures_take_their_firmware_from_silver(spark: SparkSession) -> None:
+    writer = _Writer()
+    gold_has_none = "CAST(NULL AS STRING) AS device_version, CAST(NULL AS STRING) AS device_firmware, CAST(NULL AS DOUBLE)"
+    first = _GOLD_RAW_DATA.replace("{copies}", _FIRST_COPY).replace(
+        "'2' AS device_version, '2.345' AS device_firmware,\n      87.5D", gold_has_none
+    )
+    assert gold_has_none in first
+    second = first.replace("1L AS id", "2L AS id")
+    assert second != first
+
+    _SourceAt(spark, writer, f"{first} UNION ALL {second}", silver=_SILVER_FIRMWARES).reload(
+        MEASUREMENTS, "e1"
+    )
+
+    [sent] = writer.lines
+    # A line leaves out a null field.
+    assert sorted((line["id"], line.get("device_firmware")) for line in sent) == [(1, "2.345"), (2, "2.346")]
+
+
 # Silver holds c1's capture twice from one batch: one processing time, different fields.
 _SILVER_TIED = """
     SELECT experiment_id, TIMESTAMP'2026-10-19 10:00:00' AS timestamp, id, device_id, client_id,
-      device_version, device_battery, TIMESTAMP'2026-10-19 10:00:02' AS processed_timestamp
-    FROM VALUES {rows} AS t(experiment_id, id, device_id, client_id, device_version, device_battery)
+      device_version, device_firmware, device_battery, TIMESTAMP'2026-10-19 10:00:02' AS processed_timestamp
+    FROM VALUES {rows}
+    AS t(experiment_id, id, device_id, client_id, device_version, device_firmware, device_battery)
 """
-_TIED_ROWS = ("('e1', 1L, 'd1', 'c1', 'one', 43.0D)", "('e1', 1L, 'd1', 'c1', 'two', 82.0D)")
+_TIED_ROWS = (
+    "('e1', 1L, 'd1', 'c1', 'one', '1.000', 43.0D)",
+    "('e1', 1L, 'd1', 'c1', 'two', '2.000', 82.0D)",
+)
 
 
 @pytest.mark.parametrize("rows", [_TIED_ROWS, tuple(reversed(_TIED_ROWS))], ids=["in-order", "reversed"])
@@ -245,7 +277,7 @@ def test_silver_rows_that_tie_on_processing_time_fill_a_reload_alike_in_any_orde
     spark: SparkSession, rows: tuple[str, str]
 ) -> None:
     writer = _Writer()
-    gold_has_none = "CAST(NULL AS STRING) AS device_version, '2.345' AS device_firmware, CAST(NULL AS DOUBLE)"
+    gold_has_none = "CAST(NULL AS STRING) AS device_version, CAST(NULL AS STRING) AS device_firmware, CAST(NULL AS DOUBLE)"
     gold = _GOLD_RAW_DATA.replace("{copies}", _FIRST_COPY).replace(
         "'2' AS device_version, '2.345' AS device_firmware,\n      87.5D", gold_has_none
     )
@@ -255,11 +287,12 @@ def test_silver_rows_that_tie_on_processing_time_fill_a_reload_alike_in_any_orde
     _SourceAt(spark, writer, gold, silver=silver).reload(MEASUREMENTS, "e1")
 
     [sent] = writer.lines
-    assert [(line["device_version"], line["device_battery"]) for line in sent] == [_SILVER_TIE_KEPT]
+    fields = [(line["device_version"], line["device_firmware"], line["device_battery"]) for line in sent]
+    assert fields == [_SILVER_TIE_KEPT]
 
 
 # Which of the two tied silver rows the fill takes, by the hash of their fields.
-_SILVER_TIE_KEPT = ("two", 82.0)
+_SILVER_TIE_KEPT = ("two", "2.000", 82.0)
 
 
 # The deletes of a reloaded table's rows and schemas, apart from the ids pruned after them.
