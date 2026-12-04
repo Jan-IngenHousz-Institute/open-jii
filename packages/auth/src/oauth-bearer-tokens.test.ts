@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { bearerTokensOnly, withoutKeyBoundTokens } from "./oauth-bearer-tokens.ts";
+import {
+  bearerTokensOnly,
+  boundTokenRefusalUrl,
+  chosenClientId,
+  requiresBoundTokens,
+  withoutKeyBoundTokens,
+} from "./oauth-bearer-tokens.ts";
 
 const headers = { "content-type": "application/json", "cache-control": "public, max-age=15" };
 const authUrl = "http://localhost:3020/api/v1/auth";
@@ -154,5 +160,89 @@ describe("withoutKeyBoundTokens", () => {
     ["a JSON list", Response.json(["dpop_signing_alg_values_supported"], { headers })],
   ])("passes %s through untouched", async (_, original) => {
     expect(await withoutKeyBoundTokens(original)).toBe(original);
+  });
+});
+
+describe("chosenClientId", () => {
+  const oauthQuery = "client_id=research-app&scope=openid";
+
+  it.each([
+    [
+      "an authorization query",
+      { path: "/oauth2/authorize", method: "GET", query: { client_id: "research-app" } },
+    ],
+    [
+      "an authorization form",
+      { path: "/oauth2/authorize", method: "POST", body: { client_id: "research-app" } },
+    ],
+    [
+      "a consent answer",
+      { path: "/oauth2/consent", method: "POST", body: { accept: true, oauth_query: oauthQuery } },
+    ],
+    [
+      "an account choice",
+      {
+        path: "/oauth2/continue",
+        method: "POST",
+        body: { selected: true, oauth_query: oauthQuery },
+      },
+    ],
+  ])("reads the app from %s", (_, request) => {
+    expect(chosenClientId(request)).toBe("research-app");
+  });
+
+  it.each([
+    [
+      "a form value on a GET",
+      { path: "/oauth2/authorize", method: "GET", body: { client_id: "research-app" } },
+    ],
+    [
+      "a repeated client_id",
+      { path: "/oauth2/authorize", method: "GET", query: { client_id: ["a", "b"] } },
+    ],
+    [
+      "a consent answer without a signed query",
+      { path: "/oauth2/consent", method: "POST", body: { accept: true } },
+    ],
+    [
+      "another endpoint",
+      { path: "/oauth2/token", method: "POST", body: { client_id: "research-app" } },
+    ],
+  ])("reads no app from %s", (_, request) => {
+    expect(chosenClientId(request)).toBeUndefined();
+  });
+});
+
+describe("requiresBoundTokens", () => {
+  it.each([
+    ["a stored flag", { dpopBoundAccessTokens: true }],
+    ["metadata", { metadata: { dpop_bound_access_tokens: true } }],
+    ["metadata stored as text", { metadata: JSON.stringify({ dpop_bound_access_tokens: true }) }],
+  ])("recognizes an app that requires bound tokens through %s", (_, client) => {
+    expect(requiresBoundTokens(client)).toBe(true);
+  });
+
+  it.each([
+    ["no flag", {}],
+    [
+      "a false flag",
+      { dpopBoundAccessTokens: false, metadata: { dpop_bound_access_tokens: false } },
+    ],
+    ["metadata that is not JSON", { metadata: "{" }],
+    ["a flag that is not true", { metadata: { dpop_bound_access_tokens: "true" } }],
+  ])("accepts an app with %s", (_, client) => {
+    expect(requiresBoundTokens(client)).toBe(false);
+  });
+});
+
+describe("boundTokenRefusalUrl", () => {
+  it("points at the error page with the invalid client error", () => {
+    const url = new URL(boundTokenRefusalUrl(`${authUrl}/error`));
+
+    expect(`${url.origin}${url.pathname}`).toBe(`${authUrl}/error`);
+    expect(url.searchParams.get("error")).toBe("invalid_client");
+    expect(url.searchParams.get("error_description")).toBe(
+      "This server issues bearer tokens only, and the app's metadata requires bound tokens.",
+    );
   });
 });
