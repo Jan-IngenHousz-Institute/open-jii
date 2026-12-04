@@ -12,7 +12,6 @@ import type request from "supertest";
 import type { Response } from "supertest";
 import type { App } from "supertest/types";
 
-import { getPostHogServerClient } from "@repo/analytics/server";
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import { auth } from "@repo/auth/server";
 import type { DatabaseInstance } from "@repo/database";
@@ -409,14 +408,6 @@ export class TestHarness {
    */
   public get sessionLookup() {
     return vi.mocked(auth.api.getSession);
-  }
-
-  public setPostHogClient(client: ReturnType<typeof getPostHogServerClient>) {
-    vi.mocked(getPostHogServerClient).mockReturnValue(client);
-  }
-
-  public failNextSigningKeyLookup(error: Error) {
-    vi.spyOn(auth.api, "getJwks").mockRejectedValueOnce(error);
   }
 
   // HTTP request methods

@@ -1,9 +1,9 @@
 import { PostHog } from "posthog-node";
 import type { MockInstance } from "vitest";
-import { z } from "zod";
 
 import { FEATURE_FLAGS, FEATURE_FLAG_DEFAULTS } from "@repo/analytics";
 
+import { startPostHogFlagReceiver } from "../../../../../test/posthog-flag-receiver";
 import { TestHarness } from "../../../../../test/test-harness";
 import { AnalyticsConfigService } from "../config/config.service";
 import { FlagsService } from "./flags.service";
@@ -663,28 +663,14 @@ describe("MCP environment rollout", () => {
   it.each(["dev", "prod"] as const)(
     "matches a dev-only flag when the backend runs in %s",
     async (environment) => {
-      vi.stubEnv("ENVIRONMENT_PREFIX", environment);
       const app = TestHarness.App;
-      const key = FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS;
-      const flagRequest = z.object({
-        distinct_id: z.string(),
-        person_properties: z.object({ environment: z.string() }),
-      });
-      const evaluations: z.infer<typeof flagRequest>[] = [];
-      const postHog = new PostHog("phc_test", {
-        host: "https://posthog.test",
-        featureFlagsRequestMaxRetries: 0,
-        fetch: (url, options) => {
-          expect(new URL(url).pathname).toBe("/flags/");
-          const evaluation = flagRequest.parse(JSON.parse(z.string().parse(options.body)));
-          evaluations.push(evaluation);
-          const enabled = evaluation.person_properties.environment === "dev";
-          return Promise.resolve(
-            Response.json({ flags: { [key]: { key, enabled, variant: null } } }),
-          );
-        },
-      });
-      app.setPostHogClient(postHog);
+      const receiver = await startPostHogFlagReceiver(
+        FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS,
+        ({ person_properties }) => person_properties?.environment === "dev",
+      );
+      vi.stubEnv("ENVIRONMENT_PREFIX", environment);
+      vi.stubEnv("POSTHOG_KEY", "phc_test");
+      vi.stubEnv("POSTHOG_HOST", receiver.origin);
 
       try {
         await app.setup({ useProductionBodyParser: true });
@@ -705,14 +691,13 @@ describe("MCP environment rollout", () => {
             .expect(environment === "dev" ? 200 : 404)
             .expect("Cache-Control", "no-store");
         }
-        expect(evaluations).toEqual([
+        expect(receiver.evaluations).toEqual([
           { distinct_id: "openjii-backend", person_properties: { environment } },
         ]);
       } finally {
         await app.teardown();
-        app.setPostHogClient(null);
-        await postHog.shutdown(100);
         vi.unstubAllEnvs();
+        await receiver.close();
       }
     },
   );

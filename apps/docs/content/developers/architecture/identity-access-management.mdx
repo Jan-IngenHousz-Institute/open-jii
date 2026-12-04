@@ -91,8 +91,13 @@ at `/.well-known/oauth-protected-resource/mcp` to discover the Better Auth
 authorization server. The researcher signs in and approves access through openJII.
 
 The endpoint requires a Bearer access token with `openjii:read` and the MCP
-resource as its audience. The backend verifies the token against Better Auth's
-signing keys. The token lasts fifteen minutes. The `who_am_i` tool returns your
+resource as its audience. The backend checks the path and feature flag, then
+verifies the token against Better Auth's signing keys and checks its scope
+before reading the request body. If the backend cannot load the keys it needs,
+it returns a retryable HTTP 500. This error can continue for up to 30 seconds
+after the key store returns, while the backend waits to retry the key lookup.
+
+The token lasts fifteen minutes. The `who_am_i` tool returns your
 account ID, name and email. For each organization you belong to, it returns the
 organization's ID and name and your role.
 
