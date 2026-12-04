@@ -25,8 +25,7 @@ import {
 } from "@repo/ui/components/alert-dialog";
 import { Button } from "@repo/ui/components/button";
 import { Skeleton } from "@repo/ui/components/skeleton";
-
-import { runMutationWithToast } from "../passkeys/run-mutation-with-toast";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 async function requestDisconnect(id: string) {
   try {
@@ -45,56 +44,31 @@ async function requestDisconnect(id: string) {
 }
 
 function DisconnectAppDialog({
-  id,
   name,
   date,
-  userId,
+  pending,
+  onDisconnect,
   setTrigger,
   focusAfterRemoval,
 }: {
-  id: string;
   name: string;
   date: string;
-  userId: string;
+  pending: boolean;
+  onDisconnect: () => Promise<boolean>;
   setTrigger: RefCallback<HTMLButtonElement>;
   focusAfterRemoval: () => void;
 }) {
   const { t } = useTranslation("account");
   const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  const submitting = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const queryClient = useQueryClient();
+  const pendingInRow = pending && !open;
   const label = t("connectedApps.disconnectNamed", {
     name: `\u2068${name.replace(/\p{Bidi_Control}/gu, "")}\u2069`,
     date,
   });
 
   async function disconnect() {
-    if (submitting.current) return;
-    submitting.current = true;
-    setPending(true);
-    try {
-      await runMutationWithToast(async () => {
-        if (!navigator.onLine) throw new Error("Offline");
-        const options = connectedAppsOptions(userId);
-        const filters = { queryKey: options.queryKey, exact: true };
-        const gone = await requestDisconnect(id);
-        await queryClient.cancelQueries(filters);
-        if (gone) {
-          queryClient.setQueryData(options.queryKey, (apps) =>
-            apps?.filter((app) => app.id !== id),
-          );
-        } else if (queryClient.getQueryState(options.queryKey)) {
-          const apps = await queryClient.fetchQuery({ ...options, staleTime: 0 });
-          if (apps.some((app) => app.id === id)) throw new Error("The app is still connected");
-        }
-        setOpen(false);
-      }, t("connectedApps.disconnectError"));
-    } finally {
-      submitting.current = false;
-      setPending(false);
-    }
+    if (await onDisconnect()) setOpen(false);
   }
 
   return (
@@ -108,9 +82,10 @@ function DisconnectAppDialog({
           variant="ghost"
           size="sm"
           className="text-destructive"
-          aria-label={label}
+          aria-label={pendingInRow ? undefined : label}
+          disabled={pendingInRow}
         >
-          {t("connectedApps.disconnect")}
+          {pendingInRow ? t("connectedApps.disconnecting") : t("connectedApps.disconnect")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent
@@ -146,21 +121,77 @@ function DisconnectAppDialog({
 }
 
 export function ConnectedAppsCard() {
-  const { t } = useTranslation(["account", "common", "notifications"]);
-  const locale = useLocale();
   const session = useSession();
   const userId = session.error ? undefined : session.data?.user.id;
-  const checkingSession = session.isPending || session.isRefetching;
   const queryClient = useQueryClient();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const triggers = useRef(new Map<string, HTMLButtonElement>());
-  const apps = useQuery({
-    ...connectedAppsOptions(userId ?? ""),
-    enabled: Boolean(userId) && !checkingSession,
-  });
   useEffect(() => {
     clearConnectedAppsCache(queryClient, userId);
   }, [queryClient, userId]);
+
+  return (
+    <ConnectedAppsAccountCard
+      key={userId}
+      userId={userId}
+      checkingSession={session.isPending || session.isRefetching}
+      refetchSession={session.refetch}
+    />
+  );
+}
+
+function ConnectedAppsAccountCard({
+  userId,
+  checkingSession,
+  refetchSession,
+}: {
+  userId?: string;
+  checkingSession: boolean;
+  refetchSession: () => Promise<void>;
+}) {
+  const { t } = useTranslation(["account", "common", "notifications"]);
+  const locale = useLocale();
+  const queryClient = useQueryClient();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const triggers = useRef(new Map<string, HTMLButtonElement>());
+  const activeRemovals = useRef(new Set<string>());
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const options = connectedAppsOptions(userId ?? "");
+  const apps = useQuery({
+    ...options,
+    enabled: Boolean(userId) && !checkingSession,
+  });
+
+  useEffect(() => {
+    const active = activeRemovals.current;
+    return () => active.clear();
+  }, []);
+
+  async function disconnectApp(id: string) {
+    const active = activeRemovals.current;
+    if (active.has(id)) return false;
+    active.add(id);
+    setPendingIds(new Set(active));
+    try {
+      if (!navigator.onLine) throw new Error("Offline");
+      const gone = await requestDisconnect(id);
+      if (!active.has(id)) return false;
+      await queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
+      if (!active.has(id)) return false;
+      if (gone) {
+        queryClient.setQueryData(options.queryKey, (apps) => apps?.filter((app) => app.id !== id));
+      } else if (queryClient.getQueryState(options.queryKey)) {
+        const apps = await queryClient.fetchQuery({ ...options, staleTime: 0 });
+        if (apps.some((app) => app.id === id)) throw new Error("The app is still connected");
+      }
+      return active.has(id);
+    } catch {
+      if (active.has(id)) {
+        toast({ description: t("connectedApps.disconnectError"), variant: "destructive" });
+      }
+      return false;
+    } finally {
+      if (active.delete(id)) setPendingIds(new Set(active));
+    }
+  }
 
   return (
     <SettingsCard
@@ -185,7 +216,7 @@ export function ConnectedAppsCard() {
             variant="outline"
             size="sm"
             disabled={apps.isFetching}
-            onClick={() => void (userId ? apps.refetch() : session.refetch())}
+            onClick={() => void (userId ? apps.refetch() : refetchSession())}
           >
             {t("passkeys.retry")}
           </Button>
@@ -203,7 +234,7 @@ export function ConnectedAppsCard() {
             const permissionKeys = getOAuthPermissionKeys(app.scopes);
             return (
               <li
-                key={`${userId}:${app.id}`}
+                key={app.id}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-3 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-4 sm:px-4"
               >
                 <div className="bg-muted text-muted-foreground row-span-2 hidden size-10 items-center justify-center rounded-lg sm:flex">
@@ -219,10 +250,10 @@ export function ConnectedAppsCard() {
                 </div>
                 <div>
                   <DisconnectAppDialog
-                    id={app.id}
                     name={name}
                     date={date}
-                    userId={userId}
+                    pending={pendingIds.has(app.id)}
+                    onDisconnect={() => disconnectApp(app.id)}
                     setTrigger={(button) => {
                       if (button) triggers.current.set(app.id, button);
                       else triggers.current.delete(app.id);
