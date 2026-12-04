@@ -6,6 +6,10 @@ const keyBoundTokenField = "dpop_signing_alg_values_supported";
 
 const tokenPath = `${sharedAuthOptions.basePath}/oauth2/token`;
 
+const authorizePath = `${sharedAuthOptions.basePath}/oauth2/authorize`;
+
+const keyThumbprintParameter = "dpop_jkt";
+
 const providerDiscoveryPaths = new Set([
   `${sharedAuthOptions.basePath}/.well-known/oauth-authorization-server`,
   `${sharedAuthOptions.basePath}/.well-known/openid-configuration`,
@@ -37,6 +41,17 @@ export async function withoutKeyBoundTokens(response: Response) {
   });
 }
 
+async function withoutKeyThumbprint(request: Request) {
+  const url = new URL(request.url);
+  const form =
+    request.method === "POST" ? new URLSearchParams(await request.clone().text()) : undefined;
+  const parameters = form ?? url.searchParams;
+  if (!parameters.has(keyThumbprintParameter)) return undefined;
+  parameters.delete(keyThumbprintParameter);
+  const headers = new Headers([...request.headers].filter(([name]) => name !== "content-length"));
+  return new Request(url, { method: request.method, headers, body: form?.toString() });
+}
+
 export async function bearerTokensOnly(
   request: Request,
   providerAnswer: ProviderAnswer,
@@ -48,6 +63,10 @@ export async function bearerTokensOnly(
     const body = request.body ? await request.arrayBuffer() : undefined;
     return { request: new Request(request.url, { method: request.method, headers, body }) };
   }
+  if (path === authorizePath) {
+    const plain = await withoutKeyThumbprint(request);
+    return plain ? { request: plain } : undefined;
+  }
   if (!providerDiscoveryPaths.has(path)) return undefined;
   const handled = await providerAnswer(request);
   if (!handled || !("response" in handled)) {
@@ -56,8 +75,8 @@ export async function bearerTokensOnly(
   return { response: await withoutKeyBoundTokens(handled.response) };
 }
 
-// Keeps the server to bearer tokens: a token request's DPoP proof is dropped before the provider
-// reads it, and the provider's discovery documents do not offer key-bound tokens.
+// Keeps the server to bearer tokens: a token request's DPoP proof and an authorization request's
+// dpop_jkt are dropped before the provider reads them, and discovery offers no key-bound tokens.
 export function oauthBearerTokens() {
   return {
     id: "openjii-oauth-bearer-tokens",

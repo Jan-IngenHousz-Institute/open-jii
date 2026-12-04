@@ -44,6 +44,53 @@ describe("bearerTokensOnly", () => {
     expect(await bearerTokensOnly(request, notForwarded)).toBeUndefined();
   });
 
+  it("hands on an authorization request without dpop_jkt in its query", async () => {
+    const query = "client_id=research-app&response_type=code&scope=openid";
+    const handled = await bearerTokensOnly(
+      new Request(`${authUrl}/oauth2/authorize?${query}&dpop_jkt=${"a".repeat(43)}`, {
+        headers: { accept: "text/html" },
+      }),
+      notForwarded,
+    );
+    if (!handled || !("request" in handled)) throw new Error("The request was not handed on");
+
+    expect(handled.request.method).toBe("GET");
+    expect(handled.request.url).toBe(`${authUrl}/oauth2/authorize?${query}`);
+    expect(handled.request.headers.get("accept")).toBe("text/html");
+  });
+
+  it("hands on an authorization form without dpop_jkt", async () => {
+    const form = "client_id=research-app&response_type=code&scope=openid";
+    const handled = await bearerTokensOnly(
+      new Request(`${authUrl}/oauth2/authorize`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: `${form}&dpop_jkt=${"a".repeat(43)}`,
+      }),
+      notForwarded,
+    );
+    if (!handled || !("request" in handled)) throw new Error("The request was not handed on");
+
+    expect(handled.request.method).toBe("POST");
+    expect(handled.request.headers.get("content-type")).toBe("application/x-www-form-urlencoded");
+    expect(await handled.request.text()).toBe(form);
+  });
+
+  it.each([
+    ["GET", new Request(`${authUrl}/oauth2/authorize?client_id=research-app`)],
+    [
+      "POST",
+      new Request(`${authUrl}/oauth2/authorize`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: "client_id=research-app",
+      }),
+    ],
+  ])("leaves a %s authorization request without dpop_jkt as it is", async (_, request) => {
+    expect(await bearerTokensOnly(request, notForwarded)).toBeUndefined();
+    expect(request.bodyUsed).toBe(false);
+  });
+
   it.each(["oauth-authorization-server", "openid-configuration"])(
     "answers %s discovery with the provider's document without key-bound tokens",
     async (document) => {
