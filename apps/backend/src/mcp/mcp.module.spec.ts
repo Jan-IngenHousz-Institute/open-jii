@@ -5,6 +5,7 @@ import { connectMcpClient } from "@nestjs/mcp/testing";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
+import type { IncomingMessage } from "node:http";
 import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -185,9 +186,63 @@ describe("MCP HTTP endpoint", () => {
     },
   );
 
+  it.each(["2025-11-25", "2026-07-28"])(
+    "refuses an unauthorized %s get_experiment call before the body ends",
+    async (revision) => {
+      const userId = await app.createTestUser();
+      const { experiment } = await app.createExperiment({
+        name: "Public trial",
+        userId,
+        visibility: "public",
+      });
+      const name = TOOL_REGISTRY.get_experiment.name;
+      const body = JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name, arguments: { id: experiment.id } },
+      });
+      const url = new URL(MCP_PATH, await app.application.getUrl());
+
+      for (const [claims, status, code] of [
+        [{ exp: 1 }, 401, "invalid_token"],
+        [{ scope: "openid" }, 403, "insufficient_scope"],
+      ] as const) {
+        const token = await tokenFor(userId, claims);
+        const response = await new Promise<IncomingMessage>((resolve, reject) => {
+          const pending = request(
+            url,
+            {
+              method: "POST",
+              headers: {
+                Accept: "application/json, text/event-stream",
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+                "Transfer-Encoding": "chunked",
+                "MCP-Protocol-Version": revision,
+                "MCP-Method": "tools/call",
+                "MCP-Name": name,
+              },
+              signal: AbortSignal.timeout(2_000),
+              agent: false,
+            },
+            resolve,
+          );
+          pending.once("error", reject);
+          // Leave the transfer open so the tool cannot receive a parsed call.
+          pending.write(body);
+        });
+        response.resume();
+        expect(response.statusCode).toBe(status);
+        expect(response.headers["www-authenticate"]).toContain(`error="${code}"`);
+      }
+      expect(app.sessionLookup).not.toHaveBeenCalled();
+    },
+  );
+
   it("keeps the REST JSON parser and limit", async () => {
     const body = `${" ".repeat(10 * 1024 * 1024 - 2)}{}`;
-    const post = () => app.post("/api/v1/experiments").type("application/json");
+    const post = () => app.post("/api/v1/experiments").withoutAuth().type("application/json");
     await post().send("{").expect(400);
     await post().send(body).expect(401);
     await post().send(`${body} `).expect(413);
