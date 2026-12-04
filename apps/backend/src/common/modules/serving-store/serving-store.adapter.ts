@@ -88,8 +88,8 @@ export class ServingStoreAdapter
   private deviceEventsLoaded: { value: boolean; check: number; expiresAt: number } | null = null;
   // Numbers each check as it starts, since two can start in the same millisecond.
   private deviceEventsChecksStarted = 0;
-  // The signal of the device page request whose reads run inside `readUntil`.
-  private static readonly deviceRequest = new AsyncLocalStorage<AbortSignal>();
+  // The signal of the request whose reads run inside `readUntil`.
+  private static readonly request = new AsyncLocalStorage<AbortSignal>();
 
   constructor(private readonly client: ServingStoreClientService) {}
 
@@ -109,7 +109,7 @@ export class ServingStoreAdapter
 
     this.deviceEventsChecksStarted += 1;
     const check = this.deviceEventsChecksStarted;
-    const read = await this.deviceQuery("SELECT reloaded FROM device_events_reloaded");
+    const read = await this.boundQuery("SELECT reloaded FROM device_events_reloaded");
     if (read.isFailure()) {
       this.logger.warn({
         msg: "Device events check failed; device pages read from the warehouse",
@@ -134,11 +134,11 @@ export class ServingStoreAdapter
   }
 
   readUntil<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T> {
-    return ServingStoreAdapter.deviceRequest.run(signal, read);
+    return ServingStoreAdapter.request.run(signal, read);
   }
 
-  private deviceQuery(sql: string): Promise<Result<StoreResult>> {
-    return this.client.query(sql, {}, ServingStoreAdapter.deviceRequest.getStore());
+  private boundQuery(sql: string): Promise<Result<StoreResult>> {
+    return this.client.query(sql, {}, ServingStoreAdapter.request.getStore());
   }
 
   holdsTable(tableName: string): boolean {
@@ -273,10 +273,15 @@ export class ServingStoreAdapter
     ].join(", ")} FROM (${arrived})`;
 
     const rows: unknown[][] = [];
-    const read = await this.client.stream(sql, { [EXPERIMENT_SETTING]: experimentId }, (row) => {
-      rows.push(row);
-      return true;
-    });
+    const read = await this.client.stream(
+      sql,
+      { [EXPERIMENT_SETTING]: experimentId },
+      (row) => {
+        rows.push(row);
+        return true;
+      },
+      ServingStoreAdapter.request.getStore(),
+    );
     if (read.isFailure()) {
       return read;
     }
@@ -589,7 +594,7 @@ export class ServingStoreAdapter
   ): Promise<Result<{ lastDataAt: string | null }>> {
     const device = this.deviceArgument(thingName);
     const experiments = `experiments = ${this.experimentList(experimentIds)}`;
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       `SELECT last_data_at FROM device_last_activity(${device}, ${experiments})`,
     );
     if (result.isFailure()) {
@@ -604,7 +609,7 @@ export class ServingStoreAdapter
     thingName: string,
     window?: DeviceWindow,
   ): Promise<Result<string[]>> {
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT experiment_id",
         `FROM device_experiment_ids(${this.deviceWindowArguments(thingName, window ?? WHOLE_HISTORY)})`,
@@ -624,7 +629,7 @@ export class ServingStoreAdapter
     to: string,
     limit: number,
   ): Promise<Result<DeviceLifecycleEventRow[]>> {
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT event_type, event_timestamp, disconnect_reason, session_identifier",
         `FROM device_lifecycle_events(${this.deviceArgument(thingName)})`,
@@ -654,7 +659,7 @@ export class ServingStoreAdapter
     to: string,
     bucket: "hour" | "day",
   ): Promise<Result<DeviceThroughputRow[]>> {
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         `SELECT ${this.timeBucket(bucket)} AS bucket_start, experiment_id, count()`,
         `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
@@ -684,7 +689,7 @@ export class ServingStoreAdapter
     to: string,
     bucket: "hour" | "day",
   ): Promise<Result<DeviceBatteryRow[]>> {
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         `SELECT ${this.timeBucket(bucket)} AS bucket_start, avg(device_battery)`,
         `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
@@ -712,7 +717,7 @@ export class ServingStoreAdapter
     from: string,
     to: string,
   ): Promise<Result<DevicePayloadBreakdownRow[]>> {
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT device_version, protocol_id, workbook_version_id, workbook_run_id, count(),",
         "  count(latitude), count(device_battery)",
@@ -747,7 +752,7 @@ export class ServingStoreAdapter
     from: string,
     to: string,
   ): Promise<Result<DeviceMacroRow[]>> {
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT tupleElement(macro, 'id') AS macro_id, count()",
         `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
@@ -776,7 +781,7 @@ export class ServingStoreAdapter
     to: string,
     bucket: "hour" | "day",
   ): Promise<Result<DeviceFirmwareVersionRow[]>> {
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT device_version, min(timestamp) AS first_seen, max(timestamp), count()",
         `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
@@ -808,7 +813,7 @@ export class ServingStoreAdapter
     limit: number,
   ): Promise<Result<DeviceMeasurementRow[]>> {
     const builder = new StoreQueryBuilder();
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT timestamp, experiment_id, protocol_id, workbook_version_id, device_version,",
         "  device_battery, latitude, longitude, data",
