@@ -11,7 +11,7 @@ import { getApiKeyForSessionCheck } from "./api-key-session.ts";
 import { openJiiEmailOTP } from "./email-otp.ts";
 import { sendConfirmEmailOtpEmail } from "./email/confirmEmailOtpEmail.ts";
 import { sendOtpEmail } from "./email/otpEmail.ts";
-import { authSchema, sharedAuthOptions } from "./options.ts";
+import { AUTH_CLIENT_NETWORK_KEY_HEADER, authSchema, sharedAuthOptions } from "./options.ts";
 import { openJiiOrganization } from "./organization/plugin.ts";
 import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in.ts";
 import { orcidProvider } from "./providers/orcid.ts";
@@ -103,6 +103,10 @@ export const auth = betterAuth({
     },
   },
   advanced: {
+    ipAddress: {
+      ipAddressHeaders: [AUTH_CLIENT_NETWORK_KEY_HEADER],
+      ipv6Subnet: 128,
+    },
     cookiePrefix: `better-auth.${environmentPrefix}`,
     ...(cookieDomain
       ? {
@@ -115,6 +119,16 @@ export const auth = betterAuth({
     database: sharedAuthOptions.advanced.database,
   },
   plugins: [
+    {
+      id: "client-network-rate-limit",
+      onRequest(request) {
+        // Better Auth runs the rate limiter before request plugins and endpoint hooks.
+        if (!request.headers.has(AUTH_CLIENT_NETWORK_KEY_HEADER)) return Promise.resolve();
+        const headers = new Headers(request.headers);
+        headers.delete(AUTH_CLIENT_NETWORK_KEY_HEADER);
+        return Promise.resolve({ request: new Request(request, { headers }) });
+      },
+    },
     expo(), // Add Expo plugin for mobile app support
     openJiiEmailOTP({
       playReview: {
@@ -199,6 +213,11 @@ export const auth = betterAuth({
   // there is no "active organization" concept on the session — new resources
   // default to the creator's personal org (or an explicit organizationId).
   databaseHooks: {
+    session: {
+      create: {
+        before: () => Promise.resolve({ data: { ipAddress: "" } }),
+      },
+    },
     user: {
       create: {
         after: async (user) => {

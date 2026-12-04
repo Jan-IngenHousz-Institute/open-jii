@@ -1,8 +1,15 @@
+import { MODULE_METADATA } from "@nestjs/common/constants";
 import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
 
+import { AppModule } from "./app.module";
+import { backendAuthModule } from "./common/modules/auth/auth.module";
 import { TestHarness } from "./test/test-harness";
+
+it("imports the auth registration in AppModule", () => {
+  expect(Reflect.getMetadata(MODULE_METADATA.IMPORTS, AppModule)).toContain(backendAuthModule);
+});
 
 describe("AppModule", () => {
   const testApp = TestHarness.App;
