@@ -107,6 +107,7 @@ async function expectChallenge(request: ReturnType<typeof listTools>) {
   const response = await request.expect(401);
   const challenge = response.get("WWW-Authenticate");
   expect(challenge).toMatch(/^Bearer /);
+  expect(challenge).not.toMatch(/\bDPoP\b|\balgs\s*=/i);
   expect(challenge).toContain(`resource_metadata="${new URL(resourceMetadataPath, mcpResource)}"`);
   expect(challenge).toContain(`scope="${MCP_SCOPES.read}"`);
   expect(app.sessionLookup).not.toHaveBeenCalled();
@@ -125,14 +126,16 @@ function expectToolRefusal(
 }
 
 describe("MCP HTTP endpoint", () => {
-  it("publishes only the read scope at both resource discovery addresses", async () => {
+  it("publishes bearer header authentication and only the read scope at both discovery addresses", async () => {
     for (const path of [resourceMetadataPath, MCP_RESOURCE_METADATA_PATH]) {
       const response = await app.get(path).expect(200).expect("Cache-Control", "no-store");
       expect(response.body).toMatchObject({
         resource: mcpResource,
         authorization_servers: [mcpIssuer],
         scopes_supported: [MCP_SCOPES.read],
+        bearer_methods_supported: ["header"],
       });
+      expect(response.body).not.toHaveProperty("dpop_signing_alg_values_supported");
     }
   });
 
