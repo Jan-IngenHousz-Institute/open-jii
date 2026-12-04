@@ -1039,7 +1039,7 @@
       "read": "Darf lesen, was Sie in openJII öffnen können",
       "write": "Darf Änderungen vornehmen, die Sie genehmigen",
       "profile": "Darf Ihren Namen und, falls vorhanden, Ihr Profilbild sehen",
-      "offlineAccess": "Bleibt verbunden, bis Sie die Verbindung trennen",
+      "offlineAccess": "Bleibt auch nach Ihrer Abmeldung verbunden",
       "approve": "Genehmigen",
       "decline": "Ablehnen",
       "pending": "Die Anfrage wird beantwortet …",
