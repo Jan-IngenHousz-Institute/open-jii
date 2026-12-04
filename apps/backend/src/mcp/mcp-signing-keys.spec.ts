@@ -1,10 +1,11 @@
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
-import { createSecondaryDatabase, sql } from "@repo/database";
+import { createSecondaryDatabase, jwks, sql } from "@repo/database";
 
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
+import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
 import { MCP_PATH } from "./mcp-availability.middleware";
 
 describe("MCP signing keys", () => {
@@ -165,5 +166,57 @@ describe("MCP signing keys", () => {
 
       await expect.poll(async () => (await listTools(rotated)).status).toBe(200);
     });
+  }, 15_000);
+
+  it("keeps a newer outage when an older signing key read finally completes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let release!: () => void;
+    let acquired!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const held = new Promise<void>((resolve) => {
+      acquired = resolve;
+    });
+    let holdNextRead = false;
+    const verifier = new BetterAuthTokenVerifier(async () => {
+      const keys = await auth.api.getJwks();
+      if (holdNextRead) {
+        holdNextRead = false;
+        acquired();
+        await released;
+      }
+      return keys;
+    });
+
+    try {
+      const original = await issueToken();
+      expect(await verifier.verifyAccessToken(original)).not.toBeNull();
+      await withRotatedKey(original, async (intermediate, unavailable) => {
+        holdNextRead = true;
+        const older = expect(verifier.verifyAccessToken(intermediate)).rejects.toThrow(
+          "Could not load MCP signing keys",
+        );
+        await held;
+        await older;
+
+        vi.setSystemTime(Date.now() + 30_001);
+        await app.database.delete(jwks);
+        const current = await issueToken();
+        await app.database.execute(sql`ALTER TABLE public.jwks RENAME TO ${unavailable}`);
+        const outage = await verifier.verifyAccessToken(current).catch((error: unknown) => error);
+        expect(outage).toMatchObject({ message: "Could not load MCP signing keys" });
+
+        await app.database.execute(sql`ALTER TABLE public.${unavailable} RENAME TO jwks`);
+        release();
+        await expect
+          .poll(async () => Boolean(await verifier.verifyAccessToken(intermediate)))
+          .toBe(true);
+        await expect(verifier.verifyAccessToken(current)).rejects.toBe(outage);
+      });
+    } finally {
+      release();
+      vi.useRealTimers();
+    }
   }, 15_000);
 });

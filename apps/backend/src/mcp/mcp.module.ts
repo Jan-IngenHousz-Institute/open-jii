@@ -18,7 +18,9 @@ import {
 } from "./mcp-availability.middleware";
 
 @Module({
-  providers: [BetterAuthTokenVerifier],
+  providers: [
+    { provide: BetterAuthTokenVerifier, useFactory: () => new BetterAuthTokenVerifier() },
+  ],
   exports: [BetterAuthTokenVerifier],
 })
 class McpSigningModule {}

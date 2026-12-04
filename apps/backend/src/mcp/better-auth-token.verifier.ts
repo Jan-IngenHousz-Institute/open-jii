@@ -1,4 +1,3 @@
-import { Injectable } from "@nestjs/common";
 import type { McpTokenVerifier } from "@nestjs/mcp";
 import { isAPIError } from "better-auth/api";
 import { verifyBearerToken } from "better-auth/oauth2";
@@ -26,25 +25,38 @@ function readSigningHeader(token: string) {
   }
 }
 
-@Injectable()
 export class BetterAuthTokenVerifier implements McpTokenVerifier {
   private readonly jwksCacheKey = {};
-  private loadedKeyIds = new Set<string>();
-  private lookupFailure?: { error: Error; retryAt: number };
+  private lookupGeneration = 0;
+  private keyState: {
+    generation: number;
+    loadedKeyIds: ReadonlySet<string>;
+    failure?: { error: Error; retryAt: number };
+  } = { generation: 0, loadedKeyIds: new Set() };
+
+  constructor(private readonly readSigningKeys = () => auth.api.getJwks()) {}
 
   async verifyAccessToken(token: string): Promise<AuthInfo | null> {
     const header = readSigningHeader(token);
     if (!header) return null;
 
+    let lookupGeneration = this.lookupGeneration;
     let claims: Awaited<ReturnType<typeof verifyBearerToken>>;
     try {
       claims = await verifyBearerToken(token, {
         jwksFetch: async () => {
-          const keys = await auth.api.getJwks();
-          this.loadedKeyIds = new Set(
-            keys.keys.map(({ kid }) => kid).filter((kid) => typeof kid === "string"),
-          );
-          this.lookupFailure = undefined;
+          const generation = ++this.lookupGeneration;
+          lookupGeneration = generation;
+          const keys = await this.readSigningKeys();
+          // A timed-out key read can finish after a newer lookup.
+          if (generation >= this.keyState.generation) {
+            this.keyState = {
+              generation,
+              loadedKeyIds: new Set(
+                keys.keys.map(({ kid }) => kid).filter((kid) => typeof kid === "string"),
+              ),
+            };
+          }
           return keys;
         },
         jwksCacheKey: this.jwksCacheKey,
@@ -56,18 +68,25 @@ export class BetterAuthTokenVerifier implements McpTokenVerifier {
       });
     } catch (error) {
       if (isAPIError(error) && error.status === "UNAUTHORIZED") {
+        const { loadedKeyIds, failure } = this.keyState;
         if (
           header.kid &&
-          !this.loadedKeyIds.has(header.kid) &&
-          this.lookupFailure &&
-          Date.now() < this.lookupFailure.retryAt
+          !loadedKeyIds.has(header.kid) &&
+          failure &&
+          Date.now() < failure.retryAt
         ) {
-          throw this.lookupFailure.error;
+          throw failure.error;
         }
         return null;
       }
       const failure = new Error("Could not load MCP signing keys", { cause: error });
-      this.lookupFailure = { error: failure, retryAt: Date.now() + JWKS_REFETCH_COOLDOWN_MS };
+      if (lookupGeneration > this.keyState.generation) {
+        this.keyState = {
+          ...this.keyState,
+          generation: lookupGeneration,
+          failure: { error: failure, retryAt: Date.now() + JWKS_REFETCH_COOLDOWN_MS },
+        };
+      }
       throw failure;
     }
 
