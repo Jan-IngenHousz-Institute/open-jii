@@ -1,3 +1,7 @@
+import type { SearchIndexCommandInput } from "@aws-sdk/client-iot";
+import { IoTClient, SearchIndexCommand } from "@aws-sdk/client-iot";
+import { mockClient } from "aws-sdk-client-mock";
+
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
 import {
@@ -11,6 +15,8 @@ import { TestHarness } from "../../../../test/test-harness";
 import { IotDeviceGroupRepository } from "../../../core/repositories/iot-device-group.repository";
 import { CreateIotDeviceGroupUseCase } from "../create-iot-device-group/create-iot-device-group";
 import { GetIotDeviceGroupMonitoringUseCase } from "./get-iot-device-group-monitoring";
+
+const iotMock = mockClient(IoTClient);
 
 const WINDOW = {
   from: "2026-08-17T00:00:00.000Z",
@@ -31,6 +37,7 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
   });
 
   beforeEach(async () => {
+    iotMock.reset();
     await testApp.beforeEach();
     userId = await testApp.createTestUser({ name: "Fleet Owner" });
     useCase = testApp.module.get(GetIotDeviceGroupMonitoringUseCase);
@@ -46,6 +53,7 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
 
   afterAll(async () => {
     await testApp.teardown();
+    iotMock.restore();
   });
 
   async function seedGroupWithDevice() {
@@ -57,6 +65,83 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
     assertSuccess(added);
     return { groupId: created.value.id, device };
   }
+
+  function mockHealthyWarehouse() {
+    return [
+      vi.spyOn(databricksAdapter, "getDevicesLastActivity").mockResolvedValue(success(new Map())),
+      vi.spyOn(databricksAdapter, "getDevicesThroughput").mockResolvedValue(success([])),
+      vi.spyOn(databricksAdapter, "getDevicesLifecycleEvents").mockResolvedValue(success([])),
+      vi.spyOn(databricksAdapter, "getDevicesDataByExperiment").mockResolvedValue(success([])),
+      vi.spyOn(databricksAdapter, "getDevicesFirmware").mockResolvedValue(success([])),
+    ];
+  }
+
+  it("preserves connectivity for 23 members and reuses the snapshot until 30 seconds", async () => {
+    const createGroup = testApp.module.get(CreateIotDeviceGroupUseCase);
+    const created = await createGroup.execute({ name: "Large fleet" }, userId);
+    assertSuccess(created);
+    const devices: Awaited<ReturnType<typeof testApp.createIotDevice>>[] = [];
+    for (let index = 0; index < 23; index += 1) {
+      devices.push(
+        await testApp.createIotDevice({
+          createdBy: userId,
+          thingName: `fleet-${String(index)}`,
+        }),
+      );
+    }
+    const added = await groupRepository.addMembers(
+      created.value.id,
+      devices.map((device) => device.id),
+      userId,
+    );
+    assertSuccess(added);
+    iotMock.on(SearchIndexCommand).callsFake((input: SearchIndexCommandInput) => {
+      const names = Array.from(
+        (input.queryString ?? "").matchAll(/thingName:"([^"]+)"/g),
+        (match) => match[1],
+      );
+      if (names.length > 12) throw new Error("Fleet-index queries support at most 12 terms");
+      return {
+        things: names.map((thingName) => ({
+          thingName,
+          connectivity: { connected: true, timestamp: 0 },
+        })),
+      };
+    });
+    const warehouseReads = mockHealthyWarehouse();
+    const loadedAt = new Date(WINDOW.to).getTime();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(loadedAt);
+
+    const result = await useCase.execute(created.value.id, WINDOW);
+
+    assertSuccess(result);
+    expect(result.value.pipelineUnavailable).toBe(false);
+    expect(result.value.members).toHaveLength(devices.length);
+    expect(new Set(result.value.members.map((member) => member.deviceId))).toEqual(
+      new Set(devices.map((device) => device.id)),
+    );
+    for (const member of result.value.members) {
+      expect(member.connectivity).toEqual({ connected: true, lastSeenAt: null });
+    }
+    expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(2);
+    for (const read of warehouseReads) expect(read).toHaveBeenCalledTimes(1);
+
+    clock.mockReturnValue(loadedAt + 29_999);
+    const cached = await useCase.execute(created.value.id, WINDOW);
+
+    assertSuccess(cached);
+    expect(cached.value).toEqual(result.value);
+    expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(2);
+    for (const read of warehouseReads) expect(read).toHaveBeenCalledTimes(1);
+
+    clock.mockReturnValue(loadedAt + 30_000);
+    const refreshed = await useCase.execute(created.value.id, WINDOW);
+
+    assertSuccess(refreshed);
+    expect(refreshed.value).toEqual(result.value);
+    expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(4);
+    for (const read of warehouseReads) expect(read).toHaveBeenCalledTimes(2);
+  });
 
   it("joins fleet-index and warehouse facts onto each member by thing name", async () => {
     const { groupId, device } = await seedGroupWithDevice();
@@ -151,15 +236,8 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
 
   it("retries a failed fleet-index read and caches a successful sparse result", async () => {
     const { groupId } = await seedGroupWithDevice();
-    const connectivity = vi
-      .spyOn(awsAdapter, "searchThingsConnectivity")
-      .mockResolvedValueOnce(failure(AppError.internal("index down")))
-      .mockResolvedValue(success(new Map()));
-    vi.spyOn(databricksAdapter, "getDevicesLastActivity").mockResolvedValue(success(new Map()));
-    vi.spyOn(databricksAdapter, "getDevicesThroughput").mockResolvedValue(success([]));
-    vi.spyOn(databricksAdapter, "getDevicesLifecycleEvents").mockResolvedValue(success([]));
-    vi.spyOn(databricksAdapter, "getDevicesDataByExperiment").mockResolvedValue(success([]));
-    vi.spyOn(databricksAdapter, "getDevicesFirmware").mockResolvedValue(success([]));
+    iotMock.on(SearchIndexCommand).rejectsOnce(new Error("index down")).resolves({ things: [] });
+    const warehouseReads = mockHealthyWarehouse();
 
     const result = await useCase.execute(groupId, WINDOW);
 
@@ -172,7 +250,10 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
     assertSuccess(recovered);
     assertSuccess(cached);
     expect(cached.value).toEqual(recovered.value);
-    expect(connectivity).toHaveBeenCalledTimes(2);
+    expect(recovered.value.members[0].connectivity).toBeNull();
+    expect(recovered.value.pipelineUnavailable).toBe(false);
+    expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(2);
+    for (const read of warehouseReads) expect(read).toHaveBeenCalledTimes(2);
   });
 
   it("retries a failed warehouse lookup within the same window", async () => {

@@ -13,6 +13,7 @@ import {
   SearchIndexCommand,
   InvalidRequestException,
 } from "@aws-sdk/client-iot";
+import type { SearchIndexCommandInput } from "@aws-sdk/client-iot";
 import { mockClient } from "aws-sdk-client-mock";
 
 import { TestHarness } from "../../../../../test/test-harness";
@@ -390,6 +391,53 @@ describe("AwsIotService", () => {
   });
 
   describe("searchThingsConnectivity", () => {
+    const namesFromQuery = (queryString: string | undefined): string[] => {
+      if (!queryString) {
+        throw new Error("SearchIndex requires a query");
+      }
+
+      const terms = queryString.split(" OR ");
+      if (terms.length > 12) {
+        throw new Error("InvalidQueryException: queries support at most 12 terms");
+      }
+      if (queryString.length > 900) {
+        throw new Error("SearchIndex query exceeded the character budget");
+      }
+
+      return terms.map((term) => {
+        expect(term).toMatch(/^thingName:"[^"]+"$/);
+        return term.slice('thingName:"'.length, -1);
+      });
+    };
+
+    const indexedThing = (thingName: string) => ({
+      thingName,
+      connectivity: { connected: true, timestamp: 1000 },
+    });
+
+    const expectConnectivity = (
+      connectivity: Awaited<ReturnType<AwsIotService["searchThingsConnectivity"]>>,
+      thingNames: string[],
+    ) => {
+      assertSuccess(connectivity);
+      expect(connectivity.value).toEqual(
+        new Map(
+          thingNames.map((thingName) => [
+            thingName,
+            { thingName, connected: true, lastSeenAt: "1970-01-01T00:00:01.000Z" },
+          ]),
+        ),
+      );
+    };
+
+    it("returns an empty map without asking AWS for empty input", async () => {
+      const result = await service.searchThingsConnectivity([]);
+
+      assertSuccess(result);
+      expect(result.value).toEqual(new Map());
+      expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(0);
+    });
+
     it("maps indexed things to connectivity with an ISO last-seen", async () => {
       iotMock.on(SearchIndexCommand).resolves({
         things: [
@@ -441,20 +489,131 @@ describe("AwsIotService", () => {
       expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(2);
     });
 
-    it("chunks large fleets into multiple queries", async () => {
-      const thingNames = Array.from({ length: 120 }, (_, i) => `AMBYTE_${String(i)}`);
-      iotMock.on(SearchIndexCommand).resolves({ things: [] });
+    it.each([
+      { count: 12, searches: 1 },
+      { count: 13, searches: 2 },
+      { count: 23, searches: 2 },
+      { count: 120, searches: 10 },
+    ])(
+      "retrieves all $count short names in $searches valid searches",
+      async ({ count, searches }) => {
+        const thingNames = Array.from({ length: count }, (_, i) => `D${String(i)}`);
+        iotMock.on(SearchIndexCommand).callsFake((input: SearchIndexCommandInput) => ({
+          things: namesFromQuery(input.queryString).map(indexedThing),
+        }));
+
+        const result = await service.searchThingsConnectivity(thingNames);
+
+        expectConnectivity(result, thingNames);
+        const calls = iotMock.commandCalls(SearchIndexCommand);
+        expect(calls).toHaveLength(searches);
+        expect(calls.flatMap((call) => namesFromQuery(call.args[0].input.queryString))).toEqual(
+          thingNames,
+        );
+      },
+    );
+
+    it("splits long names by the character budget before reaching 12 terms", async () => {
+      const thingNames = Array.from(
+        { length: 13 },
+        (_, i) => `device-${String(i).padStart(3, "0")}-${"a".repeat(117)}`,
+      );
+      iotMock.on(SearchIndexCommand).callsFake((input: SearchIndexCommandInput) => ({
+        things: namesFromQuery(input.queryString).map(indexedThing),
+      }));
 
       const result = await service.searchThingsConnectivity(thingNames);
 
-      assertSuccess(result);
+      expectConnectivity(result, thingNames);
       const calls = iotMock.commandCalls(SearchIndexCommand);
-      expect(calls.length).toBeGreaterThanOrEqual(3);
+      expect(calls).toHaveLength(3);
       for (const call of calls) {
-        const query = call.args[0].input.queryString ?? "";
-        expect(query.length).toBeLessThanOrEqual(1000);
+        expect(namesFromQuery(call.args[0].input.queryString).length).toBeLessThan(12);
+      }
+      expect(calls.flatMap((call) => namesFromQuery(call.args[0].input.queryString))).toEqual(
+        thingNames,
+      );
+    });
+
+    it("quotes names containing colons and hyphens", async () => {
+      const thingNames = ["AMBYTE_E8:F6:0A:B1:1D:D4", "MULTISPEQ-123_abc"];
+      iotMock.on(SearchIndexCommand).callsFake((input: SearchIndexCommandInput) => ({
+        things: namesFromQuery(input.queryString).map(indexedThing),
+      }));
+
+      const result = await service.searchThingsConnectivity(thingNames);
+
+      expectConnectivity(result, thingNames);
+      expect(iotMock.commandCalls(SearchIndexCommand)[0].args[0].input.queryString).toBe(
+        'thingName:"AMBYTE_E8:F6:0A:B1:1D:D4" OR thingName:"MULTISPEQ-123_abc"',
+      );
+    });
+
+    it("starts batches in parallel and follows each batch's own pagination token", async () => {
+      const thingNames = Array.from({ length: 23 }, (_, i) => `D${String(i)}`);
+      let releaseFirstPages!: () => void;
+      const firstPages = new Promise<void>((resolve) => {
+        releaseFirstPages = resolve;
+      });
+      let startedBatches = 0;
+      iotMock.on(SearchIndexCommand).callsFake(async (input: SearchIndexCommandInput) => {
+        const names = namesFromQuery(input.queryString);
+        const token = `next-${names[0]}`;
+        if (input.nextToken === undefined) {
+          startedBatches += 1;
+          await firstPages;
+          return { things: [indexedThing(names[0])], nextToken: token };
+        }
+
+        expect(input.nextToken).toBe(token);
+        return { things: names.slice(1).map(indexedThing) };
+      });
+
+      const pending = service.searchThingsConnectivity(thingNames);
+      const initialBatchCount = startedBatches;
+      releaseFirstPages();
+      const result = await pending;
+
+      expect(initialBatchCount).toBe(2);
+      expectConnectivity(result, thingNames);
+      const calls = iotMock.commandCalls(SearchIndexCommand);
+      expect(calls).toHaveLength(4);
+      for (const firstPage of calls.filter((call) => call.args[0].input.nextToken === undefined)) {
+        const queryString = firstPage.args[0].input.queryString;
+        const names = namesFromQuery(queryString);
+        expect(calls.filter((call) => call.args[0].input.queryString === queryString)).toHaveLength(
+          2,
+        );
+        expect(
+          calls.find(
+            (call) =>
+              call.args[0].input.queryString === queryString &&
+              call.args[0].input.nextToken === `next-${names[0]}`,
+          ),
+        ).toBeDefined();
       }
     });
+
+    it.each(["D0", "D12"])(
+      "fails the whole lookup when the batch starting with %s rejects",
+      async (failedBatch) => {
+        const thingNames = Array.from({ length: 23 }, (_, i) => `D${String(i)}`);
+        iotMock.on(SearchIndexCommand).callsFake((input: SearchIndexCommandInput) => {
+          const names = namesFromQuery(input.queryString);
+          if (names[0] === failedBatch) {
+            throw new Error("batch unavailable");
+          }
+          return { things: names.map(indexedThing) };
+        });
+
+        const result = await service.searchThingsConnectivity(thingNames);
+
+        assertFailure(result);
+        expect(result.error.code).toBe(ErrorCodes.AWS_IOT_SEARCH_INDEX_FAILED);
+        expect(result.error.message).toContain("batch unavailable");
+        expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(2);
+      },
+    );
 
     it("maps an AWS failure to the search-index error code", async () => {
       iotMock.on(SearchIndexCommand).rejects(new Error("index not ready"));
