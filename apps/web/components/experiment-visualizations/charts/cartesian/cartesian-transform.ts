@@ -718,8 +718,11 @@ function buildSeries({
     traceType === "area"
       ? toAreaMode(chartConfig.mode)
       : resolveSeriesMode(traceType, chartConfig.mode);
+  const stackMode = chartConfig.stackMode ?? "none";
+  const isStackedArea = traceType === "area" && stackMode !== "none";
   // A line whose points all sit on one spot strokes nothing, so it is drawn as a marker.
-  const isOneSpot = sitsOnOneSpot(x, y);
+  // Stacking plots an empty reading at zero, so a stacked area is marked only when it has one row.
+  const isOneSpot = isStackedArea ? y.length === 1 : sitsOnOneSpot(x, y);
   const seriesMode = isOneSpot && chosenMode === "lines" ? "lines+markers" : chosenMode;
   const markerStyle = chartConfig.marker;
   let marker = isScatter
@@ -732,7 +735,6 @@ function buildSeries({
   }
 
   if (traceType === "area") {
-    const stackMode = chartConfig.stackMode ?? "none";
     // Per-axis so primary and secondary stack independently.
     const stackgroup = stackMode === "none" ? undefined : `stack-${axis}`;
     const groupnorm = stackMode === "percent" ? "percent" : "";

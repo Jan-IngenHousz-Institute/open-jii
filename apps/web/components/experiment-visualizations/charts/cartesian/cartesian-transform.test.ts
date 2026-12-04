@@ -470,6 +470,28 @@ describe("transformCartesianData", () => {
     expect(b?.y).toEqual([12, 15]);
   });
 
+  it.each([
+    { stackMode: "stacked", expected: "lines" },
+    { stackMode: "none", expected: "lines+markers" },
+  ] as const)(
+    "draws an area with one reading between gaps as $expected when stackMode is $stackMode",
+    ({ stackMode, expected }) => {
+      const rows = [
+        { x: 1, a: null, b: 10 },
+        { x: 2, a: 5, b: 10 },
+        { x: 3, a: null, b: 10 },
+      ];
+      const sources = [ds("x", "x"), ds("y", "a"), ds("y", "b")];
+      const result = transformCartesianData(
+        rows,
+        sources,
+        { stackMode },
+        { ...baseOptions, defaultTraceType: "area" },
+      );
+      expect(result.chartSeries.map((series) => series.mode)).toEqual([expected, "lines"]);
+    },
+  );
+
   it("keeps a line series out of the percent area stack on the same axis", () => {
     const sources: ExperimentDataSourceConfig[] = [
       ds("x", "x"),
