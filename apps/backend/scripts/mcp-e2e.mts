@@ -16,6 +16,11 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { z } from "zod";
 
+import {
+  zGetExperimentToolOutput,
+  zListExperimentsToolOutput,
+} from "@repo/api/domains/experiment/experiment.tools.schema";
+import { zSearchToolOutput } from "@repo/api/domains/search/search.tools.schema";
 import { zWhoAmIOutput } from "@repo/api/domains/user/user.tools.schema";
 import { MCP_SCOPES, defaultOAuthScopes } from "@repo/auth/mcp";
 import { assertLocalDatabase, readLatestSignInOtp } from "@repo/devkit/otp";
@@ -282,12 +287,13 @@ interface ToolRequest {
   body: string;
 }
 
-async function callWhoAmI(
+async function withMcpClient<T>(
   url: URL,
   token: string,
   revision: typeof legacy | typeof modern,
+  run: (client: Client) => Promise<T>,
   wire: ToolRequest[] = [],
-) {
+): Promise<T> {
   begin(`Connect the ${revision} MCP client`);
   const transport = new StreamableHTTPClientTransport(url, {
     requestInit: { headers: { Authorization: authorization(token) } },
@@ -310,16 +316,86 @@ async function callWhoAmI(
     if (revision === legacy && transport.protocolVersion !== legacy) {
       throw new CheckFailure(`Negotiate MCP ${legacy}`);
     }
-    begin("List MCP tools");
-    const { tools } = await client.listTools();
-    if (!tools.some((tool) => tool.name === whoAmI)) throw new CheckFailure("List who_am_i");
-    begin("Call who_am_i");
-    const result = await client.callTool({ name: whoAmI, arguments: {} });
-    if (result.isError) throw new CheckFailure();
-    return zWhoAmIOutput.parse(result.structuredContent);
+    return await run(client);
   } finally {
     await client.close();
   }
+}
+
+function callWhoAmI(
+  url: URL,
+  token: string,
+  revision: typeof legacy | typeof modern,
+  wire?: ToolRequest[],
+) {
+  return withMcpClient(
+    url,
+    token,
+    revision,
+    async (client) => {
+      begin("List MCP tools");
+      const { tools } = await client.listTools();
+      if (!tools.some((tool) => tool.name === whoAmI)) throw new CheckFailure("List who_am_i");
+      begin("Call who_am_i");
+      const result = await client.callTool({ name: whoAmI, arguments: {} });
+      if (result.isError) throw new CheckFailure();
+      return zWhoAmIOutput.parse(result.structuredContent);
+    },
+    wire,
+  );
+}
+
+async function checkExperimentTools(
+  client: Client,
+  web: URL,
+  email: string,
+  seesPrivateTrial: boolean,
+) {
+  begin(`Search experiments for ${email}`);
+  const publicTrial = "[Seed] Winter Wheat Phenotyping";
+  const privateTrial = "[Seed] Greenhouse Tomato Trial";
+  const search = await client.callTool({
+    name: TOOL_REGISTRY.search.name,
+    arguments: { query: "Winter Wheat Phenotyping" },
+  });
+  if (search.isError) throw new CheckFailure();
+  const match = zSearchToolOutput
+    .parse(search.structuredContent)
+    .results.find((item) => item.type === "experiment" && item.title === publicTrial);
+  check(
+    `Search finds the public trial for ${email}`,
+    match !== undefined && match.url === new URL(`/platform/experiments/${match.id}`, web).href,
+  );
+
+  begin(`List experiments for ${email}`);
+  const listed = await client.callTool({
+    name: TOOL_REGISTRY.list_experiments.name,
+    arguments: {},
+  });
+  if (listed.isError) throw new CheckFailure();
+  const page = zListExperimentsToolOutput.parse(listed.structuredContent);
+  check(
+    `List shows the expected experiment access for ${email}`,
+    page.page === 1 &&
+      page.items.some((item) => item.id === match.id && item.url === match.url) &&
+      page.items.some((item) => item.name === privateTrial) === seesPrivateTrial,
+  );
+
+  begin(`Read the public experiment for ${email}`);
+  const read = await client.callTool({
+    name: TOOL_REGISTRY.get_experiment.name,
+    arguments: { id: match.id },
+  });
+  if (read.isError) throw new CheckFailure();
+  const experiment = zGetExperimentToolOutput.parse(read.structuredContent);
+  check(
+    `Read returns the public experiment for ${email}`,
+    experiment.id === match.id &&
+      experiment.name === publicTrial &&
+      experiment.visibility === "public" &&
+      experiment.description !== null &&
+      experiment.url === match.url,
+  );
 }
 
 function post(url: URL, headers: HeadersInit = {}) {
@@ -660,6 +736,13 @@ async function main() {
       otherAccount.user.email === otherEmail &&
         otherAccount.user.id !== ownerAccount.user.id &&
         otherAccount.organizations.length > 0,
+    );
+
+    await withMcpClient(resource, token, legacy, (client) =>
+      checkExperimentTools(client, web, ownerEmail, true),
+    );
+    await withMcpClient(resource, other.tokens.access_token, modern, (client) =>
+      checkExperimentTools(client, web, otherEmail, false),
     );
 
     begin("Send the stripped 2026 request");

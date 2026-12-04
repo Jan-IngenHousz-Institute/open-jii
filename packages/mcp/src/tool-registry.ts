@@ -31,8 +31,11 @@ export interface ToolEntry<Name extends string = string> {
 }
 
 const WHO_AM_I = "who_am_i";
+const SEARCH = "search";
+const LIST_EXPERIMENTS = "list_experiments";
+const GET_EXPERIMENT = "get_experiment";
 
-export const TOOL_NAMES = [WHO_AM_I] as const;
+export const TOOL_NAMES = [WHO_AM_I, SEARCH, LIST_EXPERIMENTS, GET_EXPERIMENT] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 export const TOOL_REGISTRY = {
@@ -52,5 +55,56 @@ export const TOOL_REGISTRY = {
     area: "account",
     catalogueSection: "account",
     ticket: "OJD-2814",
+  },
+  [SEARCH]: {
+    name: SEARCH,
+    title: "Search openJII",
+    description:
+      "Searches the work you can open in openJII and returns ranked matches with their type, id, " +
+      "title, description and link. Use it when you know words from the work but do not know its id.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "search",
+    catalogueSection: "finding-work",
+    ticket: "OJD-2815",
+  },
+  [LIST_EXPERIMENTS]: {
+    name: LIST_EXPERIMENTS,
+    title: "List experiments",
+    description:
+      "Lists experiments you can open, one page at a time, with their names, status, visibility " +
+      "and links. Use it to browse experiments or find an id for get_experiment.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "experiments",
+    catalogueSection: "finding-work",
+    ticket: "OJD-2815",
+  },
+  [GET_EXPERIMENT]: {
+    name: GET_EXPERIMENT,
+    title: "Read an experiment",
+    description:
+      "Reads an experiment by id and returns its name, description, status, visibility, " +
+      "owning organization and link. Use it when you already know the experiment id.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "experiments",
+    catalogueSection: "reading-work",
+    ticket: "OJD-2815",
   },
 } satisfies { [Name in ToolName]: ToolEntry<Name> };

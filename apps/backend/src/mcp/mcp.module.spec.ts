@@ -1,4 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { ConfigService } from "@nestjs/config";
 import { McpRegistry } from "@nestjs/mcp";
 import { connectMcpClient } from "@nestjs/mcp/testing";
 import { generateKeyPairSync, sign } from "node:crypto";
@@ -7,13 +8,17 @@ import { request } from "node:http";
 import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
+import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
+import type { SearchResultType } from "@repo/api/domains/search/search.schema";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
-import { eq, jwks } from "@repo/database";
+import { eq, experimentDashboards, experimentVisualizations, jwks } from "@repo/database";
 import { checkToolRegistry } from "@repo/mcp/check-tool-registry";
-import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+import { TOOL_NAMES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+import type { ToolName } from "@repo/mcp/tool-registry";
 
 import { assertSuccess } from "../common/utils/fp-utils";
+import { GlobalSearchUseCase } from "../search/application/use-cases/global-search/global-search";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { DeleteUserUseCase } from "../users/application/use-cases/delete-user/delete-user";
@@ -23,14 +28,21 @@ const app = TestHarness.App;
 const resourceMetadataPath = `${MCP_RESOURCE_METADATA_PATH}${MCP_PATH}`;
 
 let auth: typeof AuthServer.auth;
+let webBaseUrl: string;
 let postHog: Awaited<ReturnType<typeof startPostHogFlagReceiver>>;
+const protocolEras = ["modern", "legacy"] as const;
+const calibrationEnabledEmail = "calibrations-enabled@example.com";
 
 beforeAll(async () => {
   ({ auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server"));
-  postHog = await startPostHogFlagReceiver(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS, () => true);
+  postHog = await startPostHogFlagReceiver(({ distinct_id }) => ({
+    [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: true,
+    [FEATURE_FLAGS.CALIBRATION]: distinct_id === calibrationEnabledEmail,
+  }));
   vi.stubEnv("POSTHOG_KEY", "phc_test");
   vi.stubEnv("POSTHOG_HOST", postHog.origin);
   await app.setup({ useProductionBodyParser: true });
+  webBaseUrl = app.module.get(ConfigService).getOrThrow<string>("email.baseUrl");
 });
 
 beforeEach(async () => {
@@ -84,6 +96,17 @@ async function expectChallenge(request: ReturnType<typeof listTools>) {
   expect(challenge).toContain(`scope="${MCP_SCOPES.read}"`);
   expect(app.sessionLookup).not.toHaveBeenCalled();
   return response;
+}
+
+function expectToolRefusal(
+  result: { isError?: boolean; content?: unknown; structuredContent?: unknown },
+  message: string | RegExp,
+  tool?: string,
+) {
+  const text: unknown = typeof message === "string" ? message : expect.stringMatching(message);
+  expect(result.isError, tool).toBe(true);
+  expect(result.content, tool).toEqual([{ type: "text", text }]);
+  expect(result.structuredContent, tool).toBeUndefined();
 }
 
 describe("MCP HTTP endpoint", () => {
@@ -274,13 +297,7 @@ describe("openJII tools", () => {
     const client = await connectMcpClient(app.application, { token });
     try {
       const result = await client.callTool(tool);
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([
-        {
-          type: "text",
-          text: "This tool needs an active openJII account.",
-        },
-      ]);
+      expectToolRefusal(result, "This tool needs an active openJII account.");
     } finally {
       await client.close();
     }
@@ -290,15 +307,47 @@ describe("openJII tools", () => {
     await expectRefusedAccount(await tokenFor(crypto.randomUUID()));
   });
 
-  it("refuses a token issued before the account was closed", async () => {
-    const userId = await app.createTestUser();
-    await app.personalOrganizationId(userId);
-    const token = await tokenFor(userId);
+  it.each(protocolEras)(
+    "refuses a closed account at every registered tool over %s",
+    async (era) => {
+      const userId = await app.createTestUser();
+      await app.personalOrganizationId(userId);
+      const token = await tokenFor(userId);
+      const owner = await app.createTestUser();
+      const { experiment } = await app.createExperiment({
+        name: "Public experiment for caller verification",
+        userId: owner,
+        visibility: "public",
+      });
+      const { experiment: privateExperiment } = await app.createExperiment({
+        name: "Private experiment for caller verification",
+        userId: owner,
+      });
+      const samples = {
+        who_am_i: {},
+        search: { query: "experiment" },
+        list_experiments: {},
+        get_experiment: { id: experiment.id },
+      } satisfies Record<ToolName, Record<string, unknown>>;
 
-    assertSuccess(await app.module.get(DeleteUserUseCase).execute(userId));
+      assertSuccess(await app.module.get(DeleteUserUseCase).execute(userId));
 
-    await expectRefusedAccount(token);
-  });
+      const client = await connectMcpClient(app.application, { token, era });
+      try {
+        for (const name of TOOL_NAMES) {
+          const result = await client.callTool({ name, arguments: samples[name] });
+          expectToolRefusal(result, "This tool needs an active openJII account.", name);
+        }
+        const denied = await client.callTool({
+          name: TOOL_REGISTRY.get_experiment.name,
+          arguments: { id: privateExperiment.id },
+        });
+        expectToolRefusal(denied, "You cannot read this experiment");
+      } finally {
+        await client.close();
+      }
+    },
+  );
 
   it("returns an empty organization list for a caller without a profile or memberships", async () => {
     const user = { name: "New Researcher", email: "new@example.com" };
@@ -376,7 +425,7 @@ describe("openJII tools", () => {
     }
   });
 
-  it.each(["modern", "legacy"] as const)(
+  it.each(protocolEras)(
     "matches the registry and returns the signed-in researcher over the %s protocol",
     async (era) => {
       const user = { name: "MCP Researcher", email: "researcher@example.com" };
@@ -416,4 +465,249 @@ describe("openJII tools", () => {
       }
     },
   );
+});
+
+describe.each(protocolEras)("search and experiment tools over %s", (era) => {
+  async function connect(userId: string) {
+    return connectMcpClient(app.application, { token: await tokenFor(userId), era });
+  }
+
+  it.each([true, false])(
+    "returns the caller's ranked search results with links when calibration access is %s",
+    async (includeCalibrations) => {
+      const userId = await app.createTestUser({
+        email: includeCalibrations ? calibrationEnabledEmail : "calibrations-disabled@example.com",
+      });
+      const otherId = await app.createTestUser();
+      const query = "photosynthesis";
+      const { experiment } = await app.createExperiment({
+        name: "Photosynthesis trial",
+        userId,
+        visibility: "public",
+      });
+      const { experiment: privateExperiment } = await app.createExperiment({
+        name: "Photosynthesis private trial",
+        userId: otherId,
+      });
+      const protocol = await app.createProtocol({
+        name: "Photosynthesis protocol",
+        createdBy: userId,
+      });
+      const macro = await app.createMacro({ name: "Photosynthesis macro", createdBy: userId });
+      const workbook = await app.createWorkbook({
+        name: "Photosynthesis workbook",
+        createdBy: userId,
+      });
+      const calibration = await app.createCalibrationDefinition({
+        name: "Photosynthesis bench calibration",
+        createdBy: userId,
+      });
+      const organizationId = await app.createOrganization("Photosynthesis Lab", {
+        visibility: "public",
+      });
+      const device = await app.createIotDevice({
+        name: "Photosynthesis sensor",
+        createdBy: userId,
+      });
+      const [dashboard] = await app.database
+        .insert(experimentDashboards)
+        .values({
+          experimentId: experiment.id,
+          name: "Photosynthesis dashboard",
+          createdBy: userId,
+        })
+        .returning();
+      const [visualization] = await app.database
+        .insert(experimentVisualizations)
+        .values({
+          experimentId: experiment.id,
+          name: "Photosynthesis chart",
+          createdBy: userId,
+          chartFamily: "basic",
+          chartType: "bar",
+          config: {},
+          dataConfig: {},
+        })
+        .returning();
+      const experimentPath = `/platform/experiments/${experiment.id}`;
+      const paths = {
+        experiment: experimentPath,
+        protocol: `/platform/protocols/${protocol.id}`,
+        macro: `/platform/macros/${macro.id}`,
+        workbook: `/platform/workbooks/${workbook.id}`,
+        calibration_definition: `/platform/calibrations/${calibration.id}`,
+        organization: `/platform/organizations/${organizationId}`,
+        device: `/platform/devices/${device.id}`,
+        dashboard: `${experimentPath}/dashboards/${dashboard.id}`,
+        visualization: `${experimentPath}/analysis/visualizations/${visualization.id}`,
+      } satisfies Record<SearchResultType, string>;
+      const client = await connect(userId);
+      try {
+        const useCase = app.module.get(GlobalSearchUseCase);
+        const expected = await useCase.execute(userId, query, 20, includeCalibrations);
+        assertSuccess(expected);
+        const result = await client.callTool({
+          name: TOOL_REGISTRY.search.name,
+          arguments: { query },
+        });
+        const types = Object.keys(paths).filter(
+          (type) => includeCalibrations || type !== "calibration_definition",
+        );
+        expect(expected.value.results.map(({ type }) => type).sort()).toEqual(types.sort());
+        expect(expected.value.results.map(({ id }) => id)).not.toContain(privateExperiment.id);
+        expect(result.isError).not.toBe(true);
+        expect(result.structuredContent).toEqual({
+          results: expected.value.results.map(({ type, id, title, subtitle, meta, parent }) => ({
+            type,
+            id,
+            title,
+            subtitle,
+            meta,
+            parent: parent ? { type: parent.type, id: parent.id, title: parent.title } : null,
+            url: new URL(paths[type], webBaseUrl).href,
+          })),
+        });
+      } finally {
+        await client.close();
+      }
+    },
+  );
+
+  it("pages only the experiments each researcher can open", async () => {
+    const userId = await app.createTestUser();
+    const otherId = await app.createTestUser();
+    const { experiment: firstPrivate } = await app.createExperiment({
+      name: "Private trial one",
+      userId,
+    });
+    const { experiment: secondPrivate } = await app.createExperiment({
+      name: "Private trial two",
+      userId,
+    });
+    const { experiment: publicExperiment } = await app.createExperiment({
+      name: "Public trial",
+      userId: otherId,
+      visibility: "public",
+    });
+    const client = await connect(userId);
+    const otherClient = await connect(otherId);
+    const name = TOOL_REGISTRY.list_experiments.name;
+    const items = [firstPrivate, secondPrivate, publicExperiment].map(
+      ({ id, name, status, visibility }) => ({
+        id,
+        name,
+        status,
+        visibility,
+        url: new URL(`/platform/experiments/${id}`, webBaseUrl).href,
+      }),
+    );
+
+    try {
+      const first = await client.callTool({ name, arguments: { page: 1, pageSize: 2 } });
+      const later = await client.callTool({ name, arguments: { page: 2, pageSize: 2 } });
+      const pastEnd = await client.callTool({ name, arguments: { page: 3, pageSize: 2 } });
+      const forOther = await otherClient.callTool({ name, arguments: {} });
+      const totals = { pageSize: 2, totalCount: 3, totalPages: 2 };
+      for (const result of [first, later, pastEnd, forOther]) expect(result.isError).not.toBe(true);
+      expect([
+        { ...totals, page: 1, items: [items[0], items[1]] },
+        { ...totals, page: 1, items: [items[1], items[0]] },
+      ]).toContainEqual(first.structuredContent);
+      expect(later.structuredContent).toEqual({ ...totals, page: 2, items: items.slice(2) });
+      expect(pastEnd.structuredContent).toEqual({ ...totals, page: 3, items: [] });
+      expect(forOther.structuredContent).toEqual({
+        page: 1,
+        pageSize: 20,
+        totalCount: 1,
+        totalPages: 1,
+        items: items.slice(2),
+      });
+
+      for (const pageSize of [51, "2"]) {
+        const refused = await client.callTool({ name, arguments: { pageSize } });
+        expect(refused.isError).toBe(true);
+      }
+    } finally {
+      await client.close();
+      await otherClient.close();
+    }
+  });
+
+  it("returns the experiment and the owner shown to an outside reader", async () => {
+    const ownerId = await app.createTestUser({ name: "Ada Researcher" });
+    const readerId = await app.createTestUser();
+    const orgName = "Canopy Lab";
+    const orgId = await app.createOrganization(orgName, { visibility: "private" });
+    await app.addOrganizationMember(orgId, ownerId, "owner");
+    const { experiment: orgExperiment } = await app.createExperiment({
+      name: "Organization trial",
+      description: "Public results from the lab",
+      status: "published",
+      userId: ownerId,
+      organizationId: orgId,
+      visibility: "public",
+    });
+    const { experiment: personalExperiment } = await app.createExperiment({
+      name: "Personal trial",
+      userId: ownerId,
+      visibility: "public",
+    });
+    const client = await connect(readerId);
+
+    try {
+      for (const [experiment, ownerName] of [
+        [orgExperiment, orgName],
+        [personalExperiment, null],
+      ] as const) {
+        const { id, name, description, status, visibility, organizationId } = experiment;
+        const result = await client.callTool({
+          name: TOOL_REGISTRY.get_experiment.name,
+          arguments: { id },
+        });
+        expect(result.isError).not.toBe(true);
+        expect(result.structuredContent).toEqual({
+          id,
+          name,
+          description,
+          status,
+          visibility,
+          owner: { id: organizationId, name: ownerName },
+          url: new URL(`/platform/experiments/${id}`, webBaseUrl).href,
+        });
+      }
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("refuses unreadable, missing and malformed experiment IDs", async () => {
+    const userId = await app.createTestUser();
+    const otherId = await app.createTestUser();
+    const { experiment } = await app.createExperiment({ name: "Private trial", userId: otherId });
+    const client = await connect(userId);
+    const name = TOOL_REGISTRY.get_experiment.name;
+
+    try {
+      const path = app.resolveOrpcPath(experimentContract.getExperiment, { id: experiment.id });
+      await app
+        .get(path)
+        .withAuth(userId)
+        .expect(403)
+        .expect(({ body }) => {
+          expect(body).toMatchObject({ message: "You cannot read this experiment" });
+        });
+
+      const denied = await client.callTool({ name, arguments: { id: experiment.id } });
+      expectToolRefusal(denied, "You cannot read this experiment");
+
+      const missingId = crypto.randomUUID();
+      const missing = await client.callTool({ name, arguments: { id: missingId } });
+      expectToolRefusal(missing, `experiment with ID ${missingId} not found`);
+
+      const malformed = await client.callTool({ name, arguments: { id: "invalid" } });
+      expectToolRefusal(malformed, /invalid.*(uuid|guid)/i);
+    } finally {
+      await client.close();
+    }
+  });
 });

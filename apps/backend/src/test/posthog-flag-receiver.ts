@@ -10,8 +10,7 @@ const zEvaluation = z.object({
 });
 
 export async function startPostHogFlagReceiver(
-  key: FeatureFlagKey,
-  isEnabled: (evaluation: z.infer<typeof zEvaluation>) => boolean,
+  evaluate: (evaluation: z.infer<typeof zEvaluation>) => Partial<Record<FeatureFlagKey, boolean>>,
 ) {
   const evaluations: z.infer<typeof zEvaluation>[] = [];
   async function receive(request: IncomingMessage, response: ServerResponse) {
@@ -26,11 +25,13 @@ export async function startPostHogFlagReceiver(
     }
     const evaluation = zEvaluation.parse(JSON.parse(body));
     evaluations.push(evaluation);
-    response.writeHead(200, { "Content-Type": "application/json" }).end(
-      JSON.stringify({
-        flags: { [key]: { key, enabled: isEnabled(evaluation), variant: null } },
-      }),
+    const flags = Object.fromEntries(
+      Object.entries(evaluate(evaluation)).map(([key, enabled]) => [
+        key,
+        { key, enabled, variant: null },
+      ]),
     );
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ flags }));
   }
 
   const server = createServer((request, response) => {

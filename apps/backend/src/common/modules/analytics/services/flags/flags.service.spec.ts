@@ -664,10 +664,9 @@ describe("MCP environment rollout", () => {
     "matches a dev-only flag when the backend runs in %s",
     async (environment) => {
       const app = TestHarness.App;
-      const receiver = await startPostHogFlagReceiver(
-        FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS,
-        ({ person_properties }) => person_properties?.environment === "dev",
-      );
+      const receiver = await startPostHogFlagReceiver(({ person_properties }) => ({
+        [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: person_properties?.environment === "dev",
+      }));
       vi.stubEnv("ENVIRONMENT_PREFIX", environment);
       vi.stubEnv("POSTHOG_KEY", "phc_test");
       vi.stubEnv("POSTHOG_HOST", receiver.origin);
