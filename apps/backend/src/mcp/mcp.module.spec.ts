@@ -2,7 +2,9 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { McpRegistry } from "@nestjs/mcp";
 import { connectMcpClient } from "@nestjs/mcp/testing";
 import { generateKeyPairSync, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { PostHog } from "posthog-node";
+import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
@@ -276,6 +278,33 @@ describe("openJII tools", () => {
       const result = await client.callTool(tool);
       expect(result.isError).not.toBe(true);
       expect(result.structuredContent).toEqual({ user: { id, ...user }, organizations: [] });
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("returns only the personal account fields named in the read permission", async () => {
+    const locale = new URL("../../../../packages/i18n/locales/en-US/common.json", import.meta.url);
+    const {
+      auth: {
+        consent: { read },
+      },
+    } = z
+      .object({ auth: z.object({ consent: z.object({ read: z.string() }) }) })
+      .parse(JSON.parse(readFileSync(locale, "utf8")));
+
+    const name = "Consent Researcher";
+    const email = "consent-reader@example.com";
+    const id = await app.createTestUser({ name, email });
+    const client = await connectMcpClient(app.application, {
+      token: await tokenFor(id, { scope: MCP_SCOPES.read }),
+    });
+    try {
+      const result = await client.callTool(tool);
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toEqual({ user: { id, name, email }, organizations: [] });
+      expect(read).toMatch(/\bname\b/);
+      expect(read).toMatch(/\bemail address\b/);
     } finally {
       await client.close();
     }
