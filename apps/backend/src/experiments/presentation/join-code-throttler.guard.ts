@@ -12,8 +12,8 @@ interface ThrottledRequest {
  * user id is the honest bucket: sharing an office IP must not make one participant's
  * scan exhaust everyone else's, and a rotating IP must not mint fresh buckets.
  *
- * The forwarded-for fallback is the newsletter guard's, for the window between the
- * guard running and a session being attached.
+ * Until a session is attached, the guard uses the second-to-last forwarded entry,
+ * a lone forwarded entry, or the request IP.
  */
 @Injectable()
 export class JoinCodeThrottlerGuard extends ThrottlerGuard {

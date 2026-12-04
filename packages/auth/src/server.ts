@@ -69,7 +69,6 @@ export const auth = betterAuth({
       : []),
   ],
   rateLimit: {
-    enabled: process.env.NODE_ENV === "production",
     window: 60, // 60 seconds
     max: 100, // 100 requests per window
     storage: "database", // Use database storage for production reliability
