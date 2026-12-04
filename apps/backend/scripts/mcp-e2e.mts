@@ -366,17 +366,36 @@ async function checkExperimentTools(
   );
 
   begin(`List experiments for ${email}`);
-  const listed = await client.callTool({
-    name: TOOL_REGISTRY.list_experiments.name,
-    arguments: {},
-  });
-  if (listed.isError) throw new CheckFailure();
-  const page = zListExperimentsToolOutput.parse(listed.structuredContent);
+  const pageSize = 2;
+  const listPage = async (page: number) => {
+    const listed = await client.callTool({
+      name: TOOL_REGISTRY.list_experiments.name,
+      arguments: { page, pageSize },
+    });
+    if (listed.isError) throw new CheckFailure();
+    const result = zListExperimentsToolOutput.parse(listed.structuredContent);
+    if (result.page !== page || result.pageSize !== pageSize) {
+      throw new CheckFailure("List returned a different page or page size");
+    }
+    return result;
+  };
+  const first = await listPage(1);
+  const items = [...first.items];
+  for (let page = 2; page <= first.totalPages; page++) {
+    const next = await listPage(page);
+    if (next.totalCount !== first.totalCount || next.totalPages !== first.totalPages) {
+      throw new CheckFailure("List totals changed between pages");
+    }
+    items.push(...next.items);
+  }
   check(
     `List shows the expected experiment access for ${email}`,
-    page.page === 1 &&
-      page.items.some((item) => item.id === match.id && item.url === match.url) &&
-      page.items.some((item) => item.name === privateTrial) === seesPrivateTrial,
+    first.totalPages === Math.ceil(first.totalCount / first.pageSize) &&
+      items.length === first.totalCount &&
+      new Set(items.map((item) => item.id)).size === items.length &&
+      items.some((item) => item.id === match.id && item.url === match.url) &&
+      items.some((item) => item.name === privateTrial) === seesPrivateTrial,
+    `${first.totalCount} experiments across ${first.totalPages} pages`,
   );
 
   begin(`Read the public experiment for ${email}`);
