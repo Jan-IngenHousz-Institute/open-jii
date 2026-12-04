@@ -62,6 +62,13 @@ function listTools(path = MCP_PATH) {
     .send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
 }
 
+function expectRs256(token: string) {
+  const [header] = token.split(".");
+  expect(JSON.parse(Buffer.from(header, "base64url").toString("utf8"))).toMatchObject({
+    alg: "RS256",
+  });
+}
+
 async function expectChallenge(request: ReturnType<typeof listTools>) {
   const response = await request.expect(401);
   const challenge = response.get("WWW-Authenticate");
@@ -93,6 +100,13 @@ describe("MCP HTTP endpoint", () => {
     expect(app.sessionLookup).not.toHaveBeenCalled();
   });
 
+  it("accepts an RS256 access token for this resource", async () => {
+    const token = await tokenFor(crypto.randomUUID());
+    expectRs256(token);
+    await listTools().set("Authorization", `Bearer ${token}`).expect(200);
+    expect(app.sessionLookup).not.toHaveBeenCalled();
+  });
+
   it("refuses the endpoint and hides resource metadata when the flag is off", async () => {
     flags.reset();
     const token = await tokenFor(crypto.randomUUID());
@@ -115,6 +129,7 @@ describe("MCP HTTP endpoint", () => {
 
   it("returns the same response for every unusable credential", async () => {
     const token = await tokenFor(crypto.randomUUID());
+    expectRs256(token);
     const [header, payload, signature] = token.split(".");
     const tampered = `${header}.${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
     const missing = await expectChallenge(listTools());
