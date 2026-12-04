@@ -18,7 +18,7 @@ describe("Auth client address rate limits", () => {
     await db.execute(sql`create schema ${schema}`);
     try {
       // The production fallback key is identical in every run, so each process gets its own tables.
-      for (const name of ["rate_limits", "users", "verifications"]) {
+      for (const name of ["rate_limits", "sessions", "users", "verifications"]) {
         const table = sql.identifier(name);
         await db.execute(sql`create table ${schema}.${table} (like public.${table} including all)`);
       }
