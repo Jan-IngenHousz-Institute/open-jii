@@ -1,5 +1,16 @@
+import { toNodeHandler } from "better-auth/node";
 import nock from "nock";
-import { createHash, createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
+import {
+  createHash,
+  createPublicKey,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  sign,
+  verify,
+} from "node:crypto";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { z } from "zod";
 
@@ -671,5 +682,109 @@ describe("OAuth authorization server", () => {
     }
     expect((await post("/oauth2/register", registration)).status).toBe(403);
     expect(await db.select().from(oauthClients)).toEqual([client]);
+  });
+});
+
+describe("OAuth token requests over HTTP", () => {
+  let server: Server;
+  let tokenUrl: string;
+  const bearerTokens = tokenResponse.extend({ token_type: z.string() });
+
+  beforeAll(async () => {
+    const handle = toNodeHandler(auth);
+    server = createServer((incoming, outgoing) => {
+      void handle(incoming, outgoing);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("The token server has no port");
+    tokenUrl = `http://127.0.0.1:${address.port}${auth.options.basePath}/oauth2/token`;
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  });
+
+  function dpopProof() {
+    const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const header = part({
+      typ: "dpop+jwt",
+      alg: "ES256",
+      jwk: publicKey.export({ format: "jwk" }),
+    });
+    const claims = part({
+      jti: randomUUID(),
+      htm: "POST",
+      htu: `${auth.options.baseURL}${auth.options.basePath}/oauth2/token`,
+      iat: Math.floor(Date.now() / 1_000),
+    });
+    const signature = sign("sha256", Buffer.from(`${header}.${claims}`), {
+      key: privateKey,
+      dsaEncoding: "ieee-p1363",
+    });
+    return `${header}.${claims}.${signature.toString("base64url")}`;
+  }
+
+  async function plainTokens(params: Record<string, string>, proof?: string) {
+    const response = await fetch(tokenUrl, {
+      method: "POST",
+      headers: proof ? { DPoP: proof } : {},
+      body: new URLSearchParams({ ...params, resource: mcpResource }),
+    });
+    expect(response.status).toBe(200);
+    const tokens = bearerTokens.parse(await response.json());
+    expect(tokens.token_type).toBe("Bearer");
+    expect(tokenPart(tokens.access_token, 1)).not.toHaveProperty("cnf");
+    return tokens;
+  }
+
+  async function expectNoBinding(clientId: string) {
+    const refresh = await db
+      .select({ confirmation: oauthRefreshTokens.confirmation })
+      .from(oauthRefreshTokens)
+      .where(eq(oauthRefreshTokens.clientId, clientId));
+    const access = await db
+      .select({ confirmation: oauthAccessTokens.confirmation })
+      .from(oauthAccessTokens)
+      .where(eq(oauthAccessTokens.clientId, clientId));
+    expect(refresh.length).toBeGreaterThan(0);
+    expect([...refresh, ...access].every(({ confirmation }) => confirmation === null)).toBe(true);
+  }
+
+  async function approvedCode() {
+    const { cookie } = await signIn();
+    const { clientId } = await seedClient();
+    await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+    const { location, verifier } = await authorize(clientId, cookie, { resource: mcpResource });
+    const code = await approve(location, cookie);
+    const exchangeParams = {
+      client_id: clientId,
+      grant_type: "authorization_code",
+      redirect_uri: redirectUri,
+      code,
+      code_verifier: verifier,
+    };
+    return { clientId, exchangeParams };
+  }
+
+  it("answers a code exchange and its refreshes with a DPoP proof as plain bearer requests", async () => {
+    const { clientId, exchangeParams } = await approvedCode();
+
+    const issued = await plainTokens(exchangeParams, dpopProof());
+    await expectNoBinding(clientId);
+    const refreshParams = { client_id: clientId, grant_type: "refresh_token" };
+    const refreshed = await plainTokens({ ...refreshParams, refresh_token: issued.refresh_token });
+    await plainTokens({ ...refreshParams, refresh_token: refreshed.refresh_token }, dpopProof());
+    await expectNoBinding(clientId);
+  });
+
+  it("answers a code exchange with a malformed DPoP proof as a plain bearer request", async () => {
+    const { clientId, exchangeParams } = await approvedCode();
+
+    await plainTokens(exchangeParams, "not-a-proof");
+    await expectNoBinding(clientId);
   });
 });
