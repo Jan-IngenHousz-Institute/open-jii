@@ -203,6 +203,11 @@ export const auth = betterAuth({
   // there is no "active organization" concept on the session — new resources
   // default to the creator's personal org (or an explicit organizationId).
   databaseHooks: {
+    session: {
+      create: {
+        before: () => Promise.resolve({ data: { ipAddress: "" } }),
+      },
+    },
     user: {
       create: {
         after: async (user) => {
