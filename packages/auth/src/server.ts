@@ -27,8 +27,8 @@ import {
   oauthScopes,
 } from "./mcp.ts";
 import { oauthAuthorizationScopes } from "./oauth-authorization-scopes.ts";
+import { oauthBearerTokens, withoutKeyBoundTokens } from "./oauth-bearer-tokens.ts";
 import { withOAuthConsentStorage } from "./oauth-consent-storage.ts";
-import { oauthDiscoveryDocuments, withoutKeyBoundTokens } from "./oauth-discovery.ts";
 import { authSchema, sharedAuthOptions } from "./options.ts";
 import { openJiiOrganization } from "./organization/plugin.ts";
 import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in.ts";
@@ -201,7 +201,7 @@ export const auth = betterAuth({
       jwks: { keyPairConfig: { alg: "RS256", modulusLength: 2048 } },
     }),
     oauthAuthorizationScopes(),
-    oauthDiscoveryDocuments(),
+    oauthBearerTokens(),
     mcp({
       resource: mcpResource,
       loginPage: oauthLoginPage,

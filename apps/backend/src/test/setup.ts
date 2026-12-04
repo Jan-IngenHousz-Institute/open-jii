@@ -38,6 +38,7 @@ vi.mock("@repo/auth/server", () => ({
   },
 }));
 
+// Allow real SMTP only to the loopback receiver opened by the spec.
 vi.mock("nodemailer", async (importOriginal) => {
   const { createTransport } = await importOriginal<typeof Nodemailer>();
   return {

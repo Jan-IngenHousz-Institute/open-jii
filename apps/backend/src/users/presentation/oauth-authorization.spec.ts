@@ -2,8 +2,19 @@ import { Test } from "@nestjs/testing";
 import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
 import type { BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
+import { toNodeHandler } from "better-auth/node";
 import nock from "nock";
-import { createHash, createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
+import {
+  createHash,
+  createPublicKey,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  sign,
+  verify,
+} from "node:crypto";
+import { createServer, request as httpRequest } from "node:http";
+import type { Server } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { z } from "zod";
 
@@ -28,9 +39,9 @@ import {
   verifications,
 } from "@repo/database";
 
-import { EmailConfigService } from "../../common/modules/email/services/config/config.service";
 import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
 import { queuedDeliveriesFor } from "../../test/notification-deliveries";
+import type { ReceivedMail } from "../../test/notification-smtp";
 import { withNotificationSmtp } from "../../test/notification-smtp";
 import { TestHarness } from "../../test/test-harness";
 import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
@@ -45,6 +56,7 @@ const webOrigin = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const redirectUri = "https://research-app.example/callback";
 const scopes = ["openid", "offline_access", MCP_SCOPES.read];
 const testApp = TestHarness.App;
+const received: ReceivedMail[] = [];
 const clientIds: string[] = [];
 
 const tokenResponse = z.object({
@@ -233,11 +245,14 @@ async function listConsents(cookie: string) {
   return consentsResponse.parse(await response.json());
 }
 
+aroundAll((runSuite) => withNotificationSmtp(received, runSuite));
+
 beforeAll(async () => {
   await testApp.setup();
 });
 
 beforeEach(async () => {
+  received.length = 0;
   await testApp.beforeEach();
 });
 
@@ -782,26 +797,23 @@ describe("app connection notices", () => {
     const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
     await expectQueuedEmails(other.userId);
 
-    const emailConfig = testApp.module.get(EmailConfigService);
-    await withNotificationSmtp(emailConfig, async (received) => {
-      const worker = testApp.module.get(NotificationOutboxWorker);
-      expect(await worker.drain()).toMatchObject({ sent: 1 });
-      expect(received).toHaveLength(1);
-      expect(received[0].to).toBe(owner.email);
-      const sent = [{ ...deliveries[0], status: "sent" }];
+    const worker = testApp.module.get(NotificationOutboxWorker);
+    expect(await worker.drain()).toMatchObject({ sent: 1 });
+    expect(received).toHaveLength(1);
+    expect(received[0].to).toBe(owner.email);
+    const sent = [{ ...deliveries[0], status: "sent" }];
 
-      const { location } = await authorize(app.clientId, owner.cookie);
-      expect(location.searchParams.get("code")).toBeTruthy();
-      expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
+    const { location } = await authorize(app.clientId, owner.cookie);
+    expect(location.searchParams.get("code")).toBeTruthy();
+    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
 
-      const repeat = await authorize(app.clientId, owner.cookie, { prompt: "consent" });
-      await approve(repeat.location, owner.cookie);
-      expect(await appNotices()).toEqual([notice]);
-      expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
-      await expectQueuedEmails(other.userId);
-      expect(await worker.drain()).toMatchObject({ sent: 0 });
-      expect(received).toHaveLength(1);
-    });
+    const repeat = await authorize(app.clientId, owner.cookie, { prompt: "consent" });
+    await approve(repeat.location, owner.cookie);
+    expect(await appNotices()).toEqual([notice]);
+    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
+    await expectQueuedEmails(other.userId);
+    expect(await worker.drain()).toMatchObject({ sent: 0 });
+    expect(received).toHaveLength(1);
   });
 
   it("notifies once when two requests observe the same stored approval", async () => {
@@ -1091,5 +1103,190 @@ describe("app connection notices", () => {
     } finally {
       await db.execute(sql`alter table notifications drop constraint test_app_notice_failure`);
     }
+  });
+});
+
+describe("OAuth token requests over HTTP", () => {
+  let server: Server;
+  let port: number;
+  const tokenPath = `${auth.options.basePath}/oauth2/token`;
+  const authorizePath = `${auth.options.basePath}/oauth2/authorize`;
+  const bearerTokens = tokenResponse.extend({ token_type: z.string() });
+
+  beforeAll(async () => {
+    const handle = toNodeHandler(auth);
+    server = createServer((incoming, outgoing) => {
+      void handle(incoming, outgoing);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("The token server has no port");
+    port = address.port;
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  });
+
+  function dpopProof() {
+    const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const header = part({
+      typ: "dpop+jwt",
+      alg: "ES256",
+      jwk: publicKey.export({ format: "jwk" }),
+    });
+    const claims = part({
+      jti: randomUUID(),
+      htm: "POST",
+      htu: `${auth.options.baseURL}${auth.options.basePath}/oauth2/token`,
+      iat: Math.floor(Date.now() / 1_000),
+    });
+    const signature = sign("sha256", Buffer.from(`${header}.${claims}`), {
+      key: privateKey,
+      dsaEncoding: "ieee-p1363",
+    });
+    return `${header}.${claims}.${signature.toString("base64url")}`;
+  }
+
+  function overHttp(method: string, path: string, headers: Record<string, string>, body?: string) {
+    const sent = body
+      ? { ...headers, "content-type": "application/x-www-form-urlencoded" }
+      : headers;
+    return new Promise<{ status: number; location?: string; text: string }>((resolve, reject) => {
+      const outgoing = httpRequest(
+        { host: "127.0.0.1", port, method, path, headers: sent },
+        (incoming) => {
+          let text = "";
+          incoming.setEncoding("utf8");
+          incoming.on("data", (chunk: string) => (text += chunk));
+          incoming.on("end", () =>
+            resolve({
+              status: incoming.statusCode ?? 0,
+              location: incoming.headers.location,
+              text,
+            }),
+          );
+        },
+      );
+      outgoing.on("error", reject);
+      outgoing.end(body);
+    });
+  }
+
+  async function plainTokens(params: Record<string, string>, proof?: string, path = tokenPath) {
+    const response = await overHttp(
+      "POST",
+      path,
+      proof ? { DPoP: proof } : {},
+      new URLSearchParams({ ...params, resource: mcpResource }).toString(),
+    );
+    expect(response.status, response.text).toBe(200);
+    const tokens = bearerTokens.parse(JSON.parse(response.text));
+    expect(tokens.token_type).toBe("Bearer");
+    expect(tokenPart(tokens.access_token, 1)).not.toHaveProperty("cnf");
+    return tokens;
+  }
+
+  async function expectNoBinding(clientId: string) {
+    const refresh = await db
+      .select({ confirmation: oauthRefreshTokens.confirmation })
+      .from(oauthRefreshTokens)
+      .where(eq(oauthRefreshTokens.clientId, clientId));
+    const access = await db
+      .select({ confirmation: oauthAccessTokens.confirmation })
+      .from(oauthAccessTokens)
+      .where(eq(oauthAccessTokens.clientId, clientId));
+    expect(refresh.length).toBeGreaterThan(0);
+    expect([...refresh, ...access].every(({ confirmation }) => confirmation === null)).toBe(true);
+  }
+
+  async function approvedCode() {
+    const { cookie } = await signIn();
+    const { clientId } = await seedClient();
+    await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+    const { location, verifier } = await authorize(clientId, cookie, { resource: mcpResource });
+    const code = await approve(location, cookie);
+    const exchangeParams = {
+      client_id: clientId,
+      grant_type: "authorization_code",
+      redirect_uri: redirectUri,
+      code,
+      code_verifier: verifier,
+    };
+    return { clientId, exchangeParams };
+  }
+
+  it("answers a code exchange and its refreshes with a DPoP proof as plain bearer requests", async () => {
+    const { clientId, exchangeParams } = await approvedCode();
+
+    const issued = await plainTokens(exchangeParams, dpopProof());
+    await expectNoBinding(clientId);
+    const refreshParams = { client_id: clientId, grant_type: "refresh_token" };
+    const refreshed = await plainTokens({ ...refreshParams, refresh_token: issued.refresh_token });
+    await plainTokens({ ...refreshParams, refresh_token: refreshed.refresh_token }, dpopProof());
+    await expectNoBinding(clientId);
+  });
+
+  it("answers a code exchange with a malformed DPoP proof as a plain bearer request", async () => {
+    const { clientId, exchangeParams } = await approvedCode();
+
+    await plainTokens(exchangeParams, "not-a-proof");
+    await expectNoBinding(clientId);
+  });
+
+  async function approvedCodeNamingAKey(path = authorizePath) {
+    const { cookie } = await signIn();
+    const { clientId } = await seedClient();
+    await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+    const { query, verifier } = authorizationParameters(clientId, { resource: mcpResource });
+    query.set("dpop_jkt", "a".repeat(43));
+    const authorized = await overHttp("GET", `${path}?${query}`, {
+      cookie,
+      origin: webOrigin,
+      accept: "text/html",
+      "sec-fetch-mode": "navigate",
+    });
+    expect(authorized.status).toBe(302);
+    const location = new URL(authorized.location ?? "");
+    expect(location.searchParams.has("dpop_jkt")).toBe(false);
+    const code = await approve(location, cookie);
+    const [stored] = await db
+      .select({ value: verifications.value })
+      .from(verifications)
+      .where(eq(verifications.identifier, hash(code)));
+    expect(stored.value).not.toContain("dpop_jkt");
+    const exchangeParams = {
+      client_id: clientId,
+      grant_type: "authorization_code",
+      redirect_uri: redirectUri,
+      code,
+      code_verifier: verifier,
+    };
+    return { clientId, exchangeParams };
+  }
+
+  it.each([
+    ["with a DPoP proof", dpopProof],
+    ["without a proof", () => undefined],
+  ])(
+    "handles an authorization request that names the app's key as a plain one, exchanged %s",
+    async (_, proof) => {
+      const { clientId, exchangeParams } = await approvedCodeNamingAKey();
+
+      await plainTokens(exchangeParams, proof());
+      await expectNoBinding(clientId);
+    },
+  );
+
+  it("handles the authorize and token paths the router reaches through dot segments", async () => {
+    const { clientId, exchangeParams } = await approvedCodeNamingAKey(
+      `${auth.options.basePath}/oauth2/./authorize`,
+    );
+
+    await plainTokens(exchangeParams, dpopProof(), `${auth.options.basePath}/oauth2/x/../token`);
+    await expectNoBinding(clientId);
   });
 });
