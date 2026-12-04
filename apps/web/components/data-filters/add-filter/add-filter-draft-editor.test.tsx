@@ -1,5 +1,5 @@
 import { server } from "@/test/msw/server";
-import { renderWithForm, screen, userEvent } from "@/test/test-utils";
+import { renderWithForm, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -21,6 +21,7 @@ function mountDistinct() {
 }
 
 interface RenderOptions {
+  column?: ExperimentDataColumn;
   draft?: ExperimentDataFilter;
   onBack?: () => void;
   onCancel?: () => void;
@@ -28,6 +29,7 @@ interface RenderOptions {
 }
 
 function renderEditor({
+  column = stringColumn,
   draft = { column: "label", operator: "equals", value: "hello" },
   onBack = vi.fn(),
   onCancel = vi.fn(),
@@ -36,7 +38,7 @@ function renderEditor({
   return renderWithForm<ExperimentDataFilter>(
     () => (
       <AddFilterDraftEditor
-        column={stringColumn}
+        column={column}
         experimentId="exp-1"
         tableName="raw_data"
         onBack={onBack}
@@ -53,6 +55,46 @@ describe("AddFilterDraftEditor", () => {
     mountDistinct();
     renderEditor();
     expect(screen.getByRole("button", { name: /label/ })).toBeInTheDocument();
+  });
+
+  it("preserves selected values when switching from in to not in", async () => {
+    mountDistinct();
+    const user = userEvent.setup();
+    const { form } = renderEditor({
+      draft: { column: "label", operator: "in", value: ["Recovery", "Control"] },
+    });
+
+    const operator = screen.getAllByRole("combobox")[0];
+    expect(operator).toHaveTextContent("in");
+    await user.click(operator);
+    await user.click(screen.getByRole("option", { name: "dataFilters.operatorNotIn" }));
+
+    expect(form.getValues()).toEqual({
+      column: "label",
+      operator: "not_in",
+      value: ["Recovery", "Control"],
+    });
+  });
+
+  it("warns about the ignored token and allows the exclusion after switching to not in", async () => {
+    const user = userEvent.setup();
+    const { form } = renderEditor({
+      column: { name: "dose", type_name: "DOUBLE", type_text: "DOUBLE" },
+      draft: { column: "dose", operator: "in", value: [2, "bad"] },
+    });
+    const apply = screen.getByRole("button", { name: "dataFilters.apply" });
+    await waitFor(() => expect(apply).toBeEnabled());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox"));
+    await user.click(screen.getByRole("option", { name: "dataFilters.operatorNotIn" }));
+
+    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    expect(form.getValues("value")).toEqual([2, "bad"]);
+    expect(input).toHaveValue("2, bad");
+    expect(input).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredNonNumbers");
+    expect(apply).toBeEnabled();
   });
 
   it("disables apply when the draft has an empty value", async () => {

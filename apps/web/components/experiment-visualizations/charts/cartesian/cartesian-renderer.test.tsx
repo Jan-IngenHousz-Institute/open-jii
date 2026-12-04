@@ -328,6 +328,52 @@ describe("CartesianRenderer", () => {
     expect(screen.getByText("errors.noData")).toBeInTheDocument();
   });
 
+  it("names a configured column the table no longer holds, rather than a failed read", async () => {
+    server.mount(contract.experiments.getExperimentTables, {
+      body: [createExperimentTable({ identifier: "readings", totalRows: 6 })],
+    });
+    server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [{ name: "time", type_name: "TIMESTAMP", type_text: "TIMESTAMP" }] },
+    });
+    server.mount(contract.experiments.queryExperimentData, { status: 400 });
+
+    render(
+      <CartesianRenderer visualization={buildViz()} experimentId="exp-1" defaultTraceType="line" />,
+    );
+
+    expect(await screen.findByText("errors.missingColumn:load")).toBeInTheDocument();
+    expect(screen.getByText("errors.configuration")).toBeInTheDocument();
+    expect(screen.queryByText("errors.failedToLoadData")).not.toBeInTheDocument();
+  });
+
+  it("draws a chart whose read succeeds, though the column list lacks one of its columns", async () => {
+    server.mount(contract.experiments.getExperimentTables, {
+      body: [createExperimentTable({ identifier: "readings", totalRows: 6 })],
+    });
+    server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [{ name: "time", type_name: "TIMESTAMP", type_text: "TIMESTAMP" }] },
+    });
+    server.mount(contract.experiments.queryExperimentData, {
+      body: [
+        createExperimentDataTable({
+          data: {
+            columns: [],
+            rows: [{ time: "2026-09-25T00:00:00.000Z", load: "5" }],
+            totalRows: 1,
+            truncated: false,
+          },
+        }),
+      ],
+    });
+
+    render(
+      <CartesianRenderer visualization={buildViz()} experimentId="exp-1" defaultTraceType="line" />,
+    );
+
+    await waitFor(() => expect(renderedProps().data[0]?.y).toEqual([5]));
+    expect(screen.queryByText("errors.missingColumn:load")).not.toBeInTheDocument();
+  });
+
   it("renders the chart frame with rows + both axes configured", () => {
     const rows = [
       { time: 1, load: 10 },
@@ -498,6 +544,115 @@ describe("CartesianRenderer", () => {
 
       await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(4));
       expect(reads.calls.every((call) => readOf(call).aggregation !== undefined)).toBe(true);
+    });
+
+    it("marks the one row of a large table a line chart's filters match", async () => {
+      mountTable(80_000);
+      const at = "2026-09-25T00:00:00.000Z";
+      server.mount(contract.experiments.queryExperimentData, {
+        body: (call: SpyCall) => {
+          const aggregation = JSON.stringify(readOf(call).aggregation ?? "");
+          const rows = aggregation.includes("widthBucket")
+            ? [{ x_from: at, x_to: at, y0_low: "5", y0_high: "5", rows: "1" }]
+            : aggregation.includes("x_from")
+              ? [{ x_from: at, x_to: at }]
+              : [{ time: at, load: "5" }];
+          return [
+            createExperimentDataTable({
+              data: { columns: [], rows, totalRows: rows.length, truncated: false },
+            }),
+          ];
+        },
+      });
+
+      render(
+        <CartesianRenderer
+          visualization={buildViz()}
+          experimentId="exp-1"
+          defaultTraceType="line"
+        />,
+      );
+
+      await waitFor(() => expect(renderedProps().data[0]?.y).toEqual([5]));
+      expect(renderedProps().data[0]?.mode).toContain("markers");
+    });
+
+    it("shows the empty state when no row of a large table matches", async () => {
+      mountTable(80_000);
+      server.mount(contract.experiments.queryExperimentData, {
+        body: [
+          createExperimentDataTable({
+            data: {
+              columns: [],
+              rows: [{ x_from: null, x_to: null }],
+              totalRows: 1,
+              truncated: false,
+            },
+          }),
+        ],
+      });
+
+      render(
+        <CartesianRenderer
+          visualization={buildViz()}
+          experimentId="exp-1"
+          defaultTraceType="line"
+        />,
+      );
+
+      expect(await screen.findByText("errors.noData")).toBeInTheDocument();
+    });
+
+    it("shows the empty state, not an earlier drawing, once new filters match no row", async () => {
+      mountTable(80_000);
+      const matchesNothing: ExperimentDataFilter = {
+        column: "load",
+        operator: "equals",
+        value: "none",
+      };
+      server.mount(contract.experiments.queryExperimentData, {
+        body: (call: SpyCall) =>
+          readOf(call).filters?.some((filter) => filter.value === "none")
+            ? [
+                createExperimentDataTable({
+                  data: {
+                    columns: [],
+                    rows: [{ x_from: null, x_to: null }],
+                    totalRows: 1,
+                    truncated: false,
+                  },
+                }),
+              ]
+            : answer(call),
+      });
+      const { rerender } = render(
+        <CartesianRenderer
+          visualization={buildViz()}
+          experimentId="exp-1"
+          defaultTraceType="line"
+        />,
+      );
+      await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(4));
+      await userEvent.click(screen.getByRole("button", { name: "charts.showAllPoints" }));
+      await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(1));
+      await userEvent.click(screen.getByRole("button", { name: "charts.drawAtResolution" }));
+      await waitFor(() => expect(renderedProps().data[0]?.x).toHaveLength(4));
+
+      const filtered = buildViz({
+        dataConfig: {
+          tableName: "readings",
+          dataSources: [
+            { tableName: "readings", columnName: "time", role: "x" },
+            { tableName: "readings", columnName: "load", role: "y" },
+          ],
+          filters: [matchesNothing],
+        },
+      });
+      rerender(
+        <CartesianRenderer visualization={filtered} experimentId="exp-1" defaultTraceType="line" />,
+      );
+
+      expect(await screen.findByText("errors.noData")).toBeInTheDocument();
     });
 
     it("says part of a screen-resolution drawing is missing, without counting rows", async () => {

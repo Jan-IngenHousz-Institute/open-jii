@@ -15,6 +15,7 @@ import { storeMigrationStatements, storeRefreshedViews } from "../../../test/sto
 import { STORE_READER_ACCESS, STORE_READER_PROFILE } from "../../../test/store-reader";
 import { AppError, assertFailure, assertSuccess, failure, success } from "../../utils/fp-utils";
 import type { Result } from "../../utils/fp-utils";
+import { buildFilterCondition } from "../databricks/services/query-builder/expressions/filter";
 import type { FilterCondition } from "../databricks/services/query-builder/query-builder.types";
 import { VariantSchema } from "../databricks/services/query-builder/schema/variant-schema";
 import { ServingStoreClientService } from "./services/client/client.service";
@@ -1776,8 +1777,8 @@ describe("ServingStoreAdapter against a store", () => {
     expect(data.rows).toEqual([["1.5E-4", "1.2345678E7"]]);
   });
 
-  it("sorts a page by a payload read whole as numbers", async () => {
-    const values = [2.5, 10, 1.5];
+  it("sorts and filters ids by a payload read whole as numbers", async () => {
+    const values = [2, 3, 1.5, null];
     await admin.insert({
       table: "macro_results",
       values: values.map((value, index) => ({
@@ -1786,7 +1787,7 @@ describe("ServingStoreAdapter against a store", () => {
         raw_id: 40 + index,
         timestamp: "2026-09-14 16:56:31.972123",
         macro_id: "mac3",
-        macro_output: { _value: value },
+        macro_output: value === null ? null : { _value: value },
         macro_output_text: String(value),
         questions_data: {},
         annotations: [],
@@ -1796,17 +1797,205 @@ describe("ServingStoreAdapter against a store", () => {
       format: "JSONEachRow",
     });
 
-    const data = await rowsOf({
+    const query = {
       tableName: "mac3",
       tableType: "macro",
       experimentId: "whole",
       variants: [{ columnName: "macro_output", schema: "DOUBLE", suffix: "output" }],
       columns: ["id"],
-      ordering: { column: "macro_output", direction: "ASC" },
       limit: 10,
-    });
+    } satisfies Parameters<typeof rowsOf>[0];
 
-    expect(data.rows).toEqual([["42"], ["40"], ["41"]]);
+    const sorted = await rowsOf({
+      ...query,
+      ordering: { column: "macro_output", direction: "ASC" },
+    });
+    expect(sorted.rows.filter(([id]) => id !== "43")).toEqual([["42"], ["40"], ["41"]]);
+
+    const filtered = await rowsOf({
+      ...query,
+      ordering: { column: "id" },
+      filters: [{ column: "macro_output", operator: "not_in", value: [2] }],
+    });
+    expect(filtered.rows).toEqual([["41"], ["42"], ["43"]]);
+  });
+
+  it.each([
+    {
+      tableType: "upload",
+      columnName: "uploaded_data",
+      suffix: "upload",
+      table: "uploads",
+      key: "upload_table_id",
+    },
+    {
+      tableType: "macro",
+      columnName: "macro_output",
+      suffix: "output",
+      table: "macro_results",
+      key: "macro_id",
+    },
+  ] as const)(
+    "excludes exact decimals from $tableType payloads in pages and charts",
+    async ({ tableType, columnName, suffix, table, key }) => {
+      const experimentId = `decimal-${tableType}`;
+      const tableName = "dose-read";
+      const payloads = [
+        {
+          json: { "dose.ml": 2.8, tiny: 1e-7, precise: 1 },
+          text: '{"dose.ml":2.8,"tiny":1e-7,"precise":1}',
+        },
+        {
+          json: { "dose.ml": 2.83, tiny: 2e-7, precise: 1 },
+          text: '{"dose.ml":2.83,"tiny":2e-7,"precise":1.00000000000000000000000000000000001}',
+        },
+        { json: {}, text: "{}" },
+        { json: { "dose.ml": 2.8, tiny: 1e-7, precise: 1 }, text: null },
+      ];
+      await admin.insert({
+        table,
+        values: payloads.map(({ json, text }, index) => ({
+          experiment_id: experimentId,
+          id: index + 1,
+          [key]: tableName,
+          ...(tableType === "upload"
+            ? { uploaded_at: "2026-09-14 16:56:31" }
+            : { raw_id: index + 1, timestamp: "2026-09-14 16:56:31" }),
+          [columnName]: json,
+          [`${columnName}_text`]: text,
+          _commit_version: 1,
+          _commit_timestamp: "2026-09-14 17:07:00",
+        })),
+        format: "JSONEachRow",
+      });
+
+      for (const isChartRead of [false, true]) {
+        for (const [column, value] of [
+          ["dose.ml", 2.8],
+          ["tiny", "1e-7"],
+          ["precise", 1],
+        ] as const) {
+          const { rows } = await rowsOf({
+            experimentId,
+            tableName,
+            tableType,
+            variants: [
+              {
+                columnName,
+                schema:
+                  "OBJECT<`dose.ml`: DECIMAL(3,2), tiny: DECIMAL(7,7), precise: DECIMAL(38,35)>",
+                suffix,
+              },
+            ],
+            columns: ["id"],
+            filters: [{ column, operator: "not_in", value: [value] }],
+            ordering: { column: "id" },
+            isChartRead,
+          });
+          expect(rows).toEqual([["2"], ["3"]]);
+        }
+      }
+    },
+  );
+
+  it.each([
+    {
+      type: "BOOLEAN",
+      storeType: "Bool",
+      rows: "(1, true), (2, false), (3, NULL)",
+      tokens: [1],
+      expected: [[2], [3]],
+    },
+    {
+      type: "BOOLEAN",
+      storeType: "Bool",
+      rows: "(1, true), (2, false), (3, NULL)",
+      tokens: [" FALSE ", "unknown"],
+      expected: [[1], [3]],
+    },
+    {
+      type: "DOUBLE",
+      storeType: "Float64",
+      rows: "(1, '0.0'), (2, '-0.0'), (3, '0.1'), (4, NULL)",
+      tokens: [0],
+      expected: [[3], [4]],
+    },
+    {
+      type: "DOUBLE",
+      storeType: "Float64",
+      rows: "(1, '0.6923076923076923'), (2, '0.6923076923076924'), (3, NULL)",
+      tokens: [0.6923076923076923],
+      expected: [[2], [3]],
+    },
+    {
+      type: "BIGINT",
+      storeType: "Int64",
+      rows: "(1, 9007199254740991), (2, 9007199254740992), (3, NULL)",
+      tokens: [Number.MAX_SAFE_INTEGER, "9007199254740993"],
+      expected: [[2], [3]],
+    },
+    {
+      type: "DECIMAL(20,18)",
+      storeType: "Decimal(20,18)",
+      rows: "(1, '1'), (2, '1.0000000000000001'), (3, NULL)",
+      tokens: ["1.0000000000000001"],
+      expected: [[1], [2], [3]],
+    },
+    {
+      type: "FLOAT",
+      storeType: "Float32",
+      rows: "(1, '0.0'), (2, '16777216'), (3, '0.1'), (4, NULL)",
+      tokens: ["1e-50", 16777217, "0.1"],
+      expected: [[1], [2], [4]],
+    },
+    {
+      type: "DECIMAL(38,35)",
+      storeType: "Decimal(38,35)",
+      rows: "(1, '1'), (2, '1.00000000000000000000000000000000001'), (3, NULL)",
+      tokens: [1],
+      expected: [[2], [3]],
+    },
+  ])(
+    "returns the expected rows for $type excluding $tokens",
+    async ({ type, storeType, rows, tokens, expected }) => {
+      const builder = new StoreQueryBuilder().read(
+        { ...MEASUREMENTS_TABLE, columns: [{ name: "dose", type, expression: "dose" }] },
+        EXPERIMENT,
+      );
+      const condition = buildFilterCondition(
+        { column: "dose", operator: "not_in", value: tokens },
+        builder,
+      );
+      const result = await client.query(
+        `SELECT id FROM values('id Int32, dose Nullable(${storeType})', ${rows})
+       WHERE ${condition} ORDER BY id`,
+      );
+
+      assertSuccess(result);
+      expect(result.value.rows).toEqual(expected);
+    },
+  );
+
+  it("excludes a scale-20 decimal while keeping its zero neighbour", async () => {
+    const builder = new StoreQueryBuilder().read(
+      {
+        ...MEASUREMENTS_TABLE,
+        columns: [{ name: "dose", type: "DECIMAL(24,20)", expression: "dose" }],
+      },
+      EXPERIMENT,
+    );
+    const condition = buildFilterCondition(
+      { column: "dose", operator: "not_in", value: ["1e-20"] },
+      builder,
+    );
+    const result = await client.query(
+      `SELECT id FROM values('id Int32, dose Nullable(Decimal(24,20))',
+        (1, '0'), (2, '0.00000000000000000001'), (3, NULL))
+      WHERE ${condition} ORDER BY id`,
+    );
+
+    assertSuccess(result);
+    expect(result.value.rows).toEqual([[1], [3]]);
   });
 
   it("reads a payload that is no object whole", async () => {
@@ -1892,6 +2081,25 @@ describe("ServingStoreAdapter against a store", () => {
 
     assertSuccess(result);
     expect(result.value.rows).toEqual([["Contributor-AC2F1B"]]);
+  });
+
+  it("only excludes matched built-in BIGINT values when other tokens cannot cast", async () => {
+    const builder = new StoreQueryBuilder().read(MEASUREMENTS_TABLE, EXPERIMENT);
+    async function readIds(operator: FilterCondition["operator"], value: FilterCondition["value"]) {
+      const condition = buildFilterCondition({ column: "id", operator, value }, builder);
+      const result = await client.query(
+        `SELECT toString(id) FROM values('id Nullable(Int64)', 1, 2, 3, NULL) WHERE ${condition} ORDER BY id ASC NULLS LAST`,
+      );
+      assertSuccess(result);
+      return result.value.rows;
+    }
+
+    for (const token of ["bad", "1d", "Infinity", "1e400"]) {
+      expect(await readIds("not_in", [2, token])).toEqual([["1"], ["3"], [null]]);
+    }
+    expect(await readIds("not_in", ["bad"])).toEqual([["1"], ["2"], ["3"], [null]]);
+    expect(await readIds("in", [2])).toEqual([["2"]]);
+    expect(await readIds("not_equals", 2)).toEqual([["1"], ["3"]]);
   });
 
   it("sorts text answers by the number they hold, then text, then empty ones, as the warehouse does", async () => {
@@ -2017,6 +2225,26 @@ describe("ServingStoreAdapter against a store", () => {
       ]);
       expect(await ids([{ column: "plot", operator: "equals", value: "007" }])).toHaveLength(8);
     });
+
+    it.each(["bad", "1d", "Infinity", "1e400"])(
+      "keeps nulls and unlisted numbers when a not-in list contains %s",
+      async (token) => {
+        const { rows } = await rowsOf({
+          ...read,
+          columns: ["id", "height"],
+          filters: [{ column: "height", operator: "not_in", value: [10, token] }],
+          ordering: { column: "id" },
+        });
+
+        expect(rows).toEqual([
+          ["200", "20.0"],
+          ["202", null],
+          ["203", null],
+          ["206", "1000.0"],
+          ["207", "51.986383"],
+        ]);
+      },
+    );
 
     it("reads an answer of no finite number as Spark does, not as no value", async () => {
       const unbounded: [string, string][] = [
@@ -2321,6 +2549,10 @@ describe("ServingStoreAdapter against a store", () => {
       ["2"],
     ]);
     expect(await ids([{ column: "plot", operator: "in", value: [text] }])).toEqual([["1"], ["2"]]);
+    expect(await ids([{ column: "plot", operator: "not_in", value: [text, "bad"] }])).toEqual([
+      ["1"],
+      ["2"],
+    ]);
   });
 
   it("sorts a double field with NaN above every number, its distinct values too", async () => {
@@ -2871,6 +3103,120 @@ describe("ServingStoreAdapter against a store", () => {
         ["52", "29667.680253587514", "2", "dry"],
       ]);
       expect(found).toEqual([["52"]]);
+    });
+
+    it("compares the original decimal in a sheet with nested keys and honours null and missing fields", async () => {
+      const experimentId = "nested-decimals";
+      const field = "dose.2\\";
+      const key = JSON.stringify(field);
+      const older = "2026-09-01 08:00:00";
+      const newer = "2026-09-02 08:00:00";
+
+      await admin.insert({
+        table: "measurements",
+        values: [1, 2, 3, 4, 5].map((id) => ({
+          ...reading(id, String(id), null),
+          experiment_id: experimentId,
+        })),
+        format: "JSONEachRow",
+      });
+      const neighbour = "1.00000000000000000000000000000000001";
+      const nested = `"sibling":{${key}:1},"note":${JSON.stringify(`Example "${field}": 1.2`)}`;
+      const fields = [
+        [1, `{${nested},${key}:1}`],
+        [2, `{${nested}, ${key}: ${neighbour}}`],
+        [3, `{${nested}}`],
+        [4, `{${nested},${key}:null}`],
+        [5, `{${nested}}`],
+      ] as const;
+      await admin.insert({
+        table: "metadata_rows",
+        values: [
+          ...fields.map(([id, fields]) => ({
+            ...sheetRow("s-new", newer, "plot", String(id), {}),
+            fields,
+            experiment_id: experimentId,
+          })),
+          ...[4, 5].map((id) => ({
+            ...sheetRow("s-old", older, "plot", String(id), { [field]: 1 }),
+            experiment_id: experimentId,
+          })),
+        ],
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "metadata_sheets",
+        values: [
+          sheet("s-old", older, "plot", `OBJECT<\`${field}\`: DECIMAL(38,35)>`),
+          sheet(
+            "s-new",
+            newer,
+            "plot",
+            `OBJECT<\`${field}\`: DECIMAL(38,35), sibling: OBJECT<\`${field}\`: BIGINT>, note: STRING>`,
+          ),
+        ].map((value) => ({ ...value, experiment_id: experimentId })),
+        format: "JSONEachRow",
+      });
+
+      const rows = (filter: FilterCondition) =>
+        page({ columns: ["id"], ordering: { column: "id" }, filters: [filter] }, experimentId);
+      expect(await rows({ column: field, operator: "not_in", value: [1] })).toEqual([
+        ["2"],
+        ["3"],
+        ["4"],
+      ]);
+    });
+
+    it("ignores an escaped sibling key when excluding a flat sheet decimal", async () => {
+      const experimentId = "escaped-metadata-decimals";
+      const sibling = 'A"dose';
+      const created = "2026-09-01 08:00:00";
+      const fields = [
+        { [sibling]: 2.5, dose: 1.25 },
+        { [sibling]: 1.25, dose: 2.5 },
+        { [sibling]: 1.25 },
+      ];
+      await admin.insert({
+        table: "measurements",
+        values: fields.map((_, index) => ({
+          ...reading(index + 1, String(index + 1), null),
+          experiment_id: experimentId,
+        })),
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "metadata_rows",
+        values: fields.map((fields, index) => ({
+          ...sheetRow("s-escaped", created, "plot", String(index + 1), fields),
+          experiment_id: experimentId,
+        })),
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "metadata_sheets",
+        values: [
+          {
+            ...sheet(
+              "s-escaped",
+              created,
+              "plot",
+              'OBJECT<`A"dose`: DECIMAL(3,2), dose: DECIMAL(3,2)>',
+            ),
+            experiment_id: experimentId,
+          },
+        ],
+        format: "JSONEachRow",
+      });
+
+      const rows = await page(
+        {
+          columns: ["id"],
+          ordering: { column: "id" },
+          filters: [{ column: "dose", operator: "not_in", value: [1.25] }],
+        },
+        experimentId,
+      );
+      expect(rows).toEqual([["2"], ["3"]]);
     });
 
     it("reads only a row's own keys, never a key nested in one of its values", async () => {

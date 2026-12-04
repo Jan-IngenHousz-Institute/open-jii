@@ -23,6 +23,7 @@ import {
 import { parentColumnName } from "../filter-column-path";
 import {
   defaultValueForOperator,
+  filterOperatorLabel,
   operatorValueShape,
   operatorsForColumn,
 } from "../filter-operators";
@@ -109,7 +110,7 @@ export function FilterChip({
           <SelectContent>
             {operators.map((o) => (
               <SelectItem key={o.value} value={o.value}>
-                {o.label}
+                {filterOperatorLabel(o.value, t, o.label)}
               </SelectItem>
             ))}
           </SelectContent>

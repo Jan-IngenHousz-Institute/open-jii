@@ -7,6 +7,7 @@ import { extractAmbytePower, hasUsableBattery } from "@repo/api/transforms/ambyt
 import type {
   ExperimentAsOfJoin,
   ExperimentTableMetadata,
+  ExperimentViewColumn,
 } from "../../../experiments/core/models/experiment-data.model";
 import { DatabricksPort as ExperimentDatabricksPort } from "../../../experiments/core/ports/databricks.port";
 import type {
@@ -1094,7 +1095,7 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
   async getExperimentTableColumns(
     tableType: "static" | "macro" | "upload",
     tableName: string,
-  ): Promise<Result<string[]>> {
+  ): Promise<Result<ExperimentViewColumn[]>> {
     const tableResult = this.experimentTable(tableType, tableName);
     if (tableResult.isFailure()) {
       return tableResult;
@@ -1109,9 +1110,12 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
     }
 
     // Partition and detail sections follow the columns, after a blank or `#` row.
-    const names = described.value.rows.map(([name]) => name ?? "");
-    const sectionEnd = names.findIndex((name) => name === "" || name.startsWith("#"));
-    return success(sectionEnd === -1 ? names : names.slice(0, sectionEnd));
+    const columns = described.value.rows.map(([name, type]) => ({
+      name: name ?? "",
+      type: type ?? "",
+    }));
+    const sectionEnd = columns.findIndex(({ name }) => name === "" || name.startsWith("#"));
+    return success(sectionEnd === -1 ? columns : columns.slice(0, sectionEnd));
   }
 
   private experimentScope(

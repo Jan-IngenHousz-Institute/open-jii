@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { Logger } from "@nestjs/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import { StatusCodes } from "http-status-codes";
 import type { MockInstance } from "vitest";
@@ -12,7 +13,7 @@ import type {
   IotDeviceList,
   IotDevicePaginatedList,
 } from "@repo/api/domains/iot/iot.schema";
-import { experimentDevices } from "@repo/database";
+import { experimentDevices, sql } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
@@ -626,6 +627,49 @@ describe("IotDeviceController", () => {
         .withAuth(stranger)
         .query(RANGE)
         .expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("answers a drifted schema as a server fault, logging the statement without its parameters", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId });
+      const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
+      // The access check does not read this column; the device lookup does.
+      await testApp.database.execute(
+        sql`ALTER TABLE iot_devices RENAME COLUMN thing_name TO thing_name_drifted`,
+      );
+      try {
+        const response = await testApp
+          .get(
+            testApp.resolveOrpcPath(contract.iot.getDeviceFirmwareHistory, {
+              deviceId: device.id,
+            }),
+          )
+          .withAuth(userId)
+          .query(RANGE)
+          .expect(StatusCodes.INTERNAL_SERVER_ERROR);
+
+        expect(response.body).toMatchObject({
+          message: "The database could not complete the request",
+          data: { code: "REPOSITORY_ERROR" },
+        });
+        expect(JSON.stringify(response.body)).not.toMatch(
+          new RegExp(`select|iot_devices|thing_name|${device.id}`, "i"),
+        );
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            errorCode: "REPOSITORY_ERROR",
+            databaseCode: "42703",
+            databaseMessage: 'column "thing_name" does not exist',
+          }),
+        );
+        const logged = JSON.stringify(errorSpy.mock.calls);
+        expect(logged).toContain('select \\"id\\", \\"thing_name\\"');
+        expect(logged).not.toContain(device.id);
+      } finally {
+        await testApp.database.execute(
+          sql`ALTER TABLE iot_devices RENAME COLUMN thing_name_drifted TO thing_name`,
+        );
+      }
     });
   });
 

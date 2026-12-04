@@ -154,7 +154,14 @@ describe("A read by POST", () => {
       ]),
     );
     vi.spyOn(databricks, "getExperimentTableColumns").mockResolvedValue(
-      success(["id", "timestamp", "device_name", "macro_id", "macro_output", "questions_data"]),
+      success([
+        { name: "id", type: "BIGINT" },
+        { name: "timestamp", type: "TIMESTAMP" },
+        { name: "device_name", type: "STRING" },
+        { name: "macro_id", type: "STRING" },
+        { name: "macro_output", type: "VARIANT" },
+        { name: "questions_data", type: "VARIANT" },
+      ]),
     );
     const aliases = [
       "timestamp_bucket",
