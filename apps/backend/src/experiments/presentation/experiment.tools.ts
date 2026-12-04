@@ -4,13 +4,13 @@ import { Tool } from "@nestjs/mcp";
 import type { McpContext } from "@nestjs/mcp";
 import type { z } from "zod";
 
+import { experimentPath } from "@repo/api/domains/experiment/experiment-path";
 import {
   zGetExperimentToolInput,
   zGetExperimentToolOutput,
   zListExperimentsToolInput,
   zListExperimentsToolOutput,
 } from "@repo/api/domains/experiment/experiment.tools.schema";
-import { experimentPath } from "@repo/api/domains/search/search-result-path";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -68,11 +68,12 @@ export class ExperimentTools {
     return zGetExperimentToolOutput.parse({
       ...experiment,
       owner: { id: experiment.organizationId, name: experiment.organizationName ?? null },
-      url: this.linkToExperiment(experiment.id),
+      url: this.linkToExperiment(experiment.id, experiment.status === "archived"),
     });
   }
 
-  private linkToExperiment(id: string) {
-    return new URL(experimentPath(id), this.config.getOrThrow<string>("email.baseUrl")).href;
+  private linkToExperiment(id: string, archived = false) {
+    return new URL(experimentPath(id, archived), this.config.getOrThrow<string>("email.baseUrl"))
+      .href;
   }
 }

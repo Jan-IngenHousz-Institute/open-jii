@@ -652,12 +652,20 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
       userId: ownerId,
       visibility: "public",
     });
+    const { experiment: archivedExperiment } = await app.createExperiment({
+      name: "Archived organization trial",
+      status: "archived",
+      userId: ownerId,
+      organizationId: orgId,
+      visibility: "public",
+    });
     const client = await connect(readerId);
 
     try {
-      for (const [experiment, ownerName] of [
-        [orgExperiment, orgName],
-        [personalExperiment, null],
+      for (const [experiment, ownerName, segment] of [
+        [orgExperiment, orgName, "experiments"],
+        [personalExperiment, null, "experiments"],
+        [archivedExperiment, orgName, "experiments-archive"],
       ] as const) {
         const { id, name, description, status, visibility, organizationId } = experiment;
         const result = await client.callTool({
@@ -672,7 +680,7 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
           status,
           visibility,
           owner: { id: organizationId, name: ownerName },
-          url: new URL(`/platform/experiments/${id}`, webBaseUrl).href,
+          url: new URL(`/platform/${segment}/${id}`, webBaseUrl).href,
         });
       }
     } finally {
