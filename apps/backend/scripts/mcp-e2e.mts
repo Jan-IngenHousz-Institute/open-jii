@@ -26,6 +26,8 @@ import { MCP_SCOPES, defaultOAuthScopes } from "@repo/auth/mcp";
 import { assertLocalDatabase, readLatestSignInOtp } from "@repo/devkit/otp";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
+import { createDpopProofSigner } from "./dpop-proof.mts";
+
 const redirect = new URL("/mcp-check/callback", "http://127.0.0.1:8976");
 const legacy = "2025-11-25";
 const modern = "2026-07-28";
@@ -549,7 +551,7 @@ async function main() {
       scope === MCP_SCOPES.read,
     String(challenge.status),
   );
-  await challenge.arrayBuffer();
+  const challengeBody = await challenge.text();
 
   begin("Discover the authorization server");
   const { authorizationServerMetadata, resourceMetadata } = await discoverOAuthServerInfo(
@@ -593,7 +595,13 @@ async function main() {
     });
     await db.insert(oauthClientResources).values({ clientId, resourceId: resource.href });
 
-    const connect = async (email: string, omitScope = false) => {
+    const connect = async (
+      email: string,
+      {
+        omitScope = false,
+        proof,
+      }: { omitScope?: boolean; proof?: ReturnType<typeof createDpopProofSigner> } = {},
+    ) => {
       begin(`Start OAuth authorization for ${email}`);
       const credentials = new CheckClientCredentials(clientId);
       const options = { serverUrl: resource, resourceMetadataUrl, scope, fetchFn: sendOAuth };
@@ -614,11 +622,31 @@ async function main() {
         omitScope,
       );
       begin(`Exchange the authorization code for ${email}`);
-      const result = await auth(credentials, { ...options, authorizationCode: code, iss });
+      let proofSent = false;
+      const result = await auth(credentials, {
+        ...options,
+        authorizationCode: code,
+        iss,
+        fetchFn: async (input, init) => {
+          const request = new Request(input, init);
+          if (
+            proof &&
+            request.method === "POST" &&
+            request.url === authorizationServerMetadata?.token_endpoint
+          ) {
+            request.headers.set("DPoP", proof(request.url));
+            proofSent = true;
+          }
+          return sendOAuth(request);
+        },
+      });
       const tokens = credentials.tokens();
       check(
         `SDK exchanges the code and gets a refresh token for ${email}`,
-        result === "AUTHORIZED" && Boolean(tokens?.refresh_token) && tokens !== undefined,
+        result === "AUTHORIZED" &&
+          Boolean(tokens?.refresh_token) &&
+          tokens !== undefined &&
+          (!proof || (proofSent && tokens.token_type === "Bearer")),
       );
       const claims = jwtClaims.parse(
         JSON.parse(Buffer.from(tokens.access_token.split(".")[1] ?? "", "base64url").toString()),
@@ -638,9 +666,23 @@ async function main() {
 
     const ownerEmail = "seed@openjii.local";
     const otherEmail = "newcomer@openjii.local";
-    const owner = await connect(ownerEmail);
-    const other = await connect(otherEmail, true);
+    const proof = createDpopProofSigner();
+    const owner = await connect(ownerEmail, { proof });
+    const other = await connect(otherEmail, { omitScope: true });
     const token = owner.tokens.access_token;
+    begin("Refuse the DPoP authorization scheme at MCP");
+    const refusedProof = await post(resource, {
+      Authorization: `DPoP ${token}`,
+      DPoP: proof(resource, token),
+    });
+    check(
+      "DPoP authorization receives the same challenge as no credential",
+      refusedProof.status === challenge.status &&
+        refusedProof.headers.get("WWW-Authenticate") ===
+          challenge.headers.get("WWW-Authenticate") &&
+        (await refusedProof.text()) === challengeBody,
+      String(refusedProof.status),
+    );
     await expectStatus("Cookie alone", () => post(resource, { Cookie: owner.cookie }), 401);
     begin("Create the local API key");
     const apiKeyResponse = await oauthPost(
