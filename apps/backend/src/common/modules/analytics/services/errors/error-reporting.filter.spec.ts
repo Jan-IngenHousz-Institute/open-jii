@@ -84,4 +84,14 @@ describe("ErrorReportingFilter", () => {
     expect(reporter.reports).toEqual([]);
     expect(respond).toHaveBeenCalled();
   });
+
+  it("rethrows the original error for an MCP tool call", () => {
+    const error = new HttpException("No access to this resource", 403);
+    const host = new ExecutionContextHost([{}, {}]);
+    host.setType("mcp");
+
+    expect(() => filter.catch(error, host)).toThrow(error);
+    expect(reporter.reports).toEqual([]);
+    expect(respond).not.toHaveBeenCalled();
+  });
 });

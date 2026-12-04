@@ -33,6 +33,11 @@ with the next token, or one per request when several arrive at once, and publish
 psql "$DATABASE_URL" -c 'DELETE FROM jwks;'
 ```
 
+If the endpoint cannot load a token's signing key, it returns a retryable HTTP 500.
+That token can still receive the same error for up to 30 seconds after the key store
+returns, while the endpoint waits to retry the lookup. Tokens the endpoint can
+identify as expired or invalid receive a 401 challenge.
+
 ### Scripts
 
 ```bash
@@ -53,6 +58,31 @@ pnpm --filter backend docker:up
 pnpm --filter backend docker:logs
 pnpm --filter backend docker:down
 ```
+
+### Check the MCP endpoint
+
+The endpoint checks the route and feature flag, then authenticates the bearer
+credential and checks its scope before reading the body. An unusable credential
+gets a 401 challenge. The SDK reads authenticated request bodies up to 4 MiB.
+
+Start two local backend processes on different ports with the same seeded Postgres
+database, auth secret, and canonical `NEXT_PUBLIC_API_URL`. Start the web app with
+that API address. For the enabled check, point `POSTHOG_HOST` at a local stub and
+use a test `POSTHOG_KEY` other than the example's `phc_0000`. Have the stub return
+an enabled `flags["external-agent-access"]` for the backend's `ENVIRONMENT_PREFIX`.
+The example sets it to `dev`. The backend uses `local` when the variable is unset.
+
+Export `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_BASE_URL`, and `MCP_SECOND_ORIGIN` for
+the three running processes. Set `DATABASE_URL` and `AUTH_SECRET` to match the
+local backend. Use a throwaway database. The check adds a temporary OAuth client
+and uses one-time email codes for the seed accounts.
+
+```bash
+pnpm --filter backend mcp:check
+```
+
+For the disabled case, restart the primary backend with the example
+`POSTHOG_KEY` and run `pnpm --filter backend mcp:check --flag-off`.
 
 ## Documentation
 

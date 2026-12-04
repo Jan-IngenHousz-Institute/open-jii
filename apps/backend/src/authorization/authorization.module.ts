@@ -1,5 +1,7 @@
 import { Global, Module } from "@nestjs/common";
 
+import { McpCaller } from "../mcp/mcp-caller";
+import { UserRepositoryModule } from "../users/core/repositories/user-repository.module";
 import { AuthorizationService } from "./authorization.service";
 import { CanAccessGuard } from "./can-access.guard";
 import { CanCreateInOrgGuard } from "./can-create-in-org.guard";
@@ -12,7 +14,20 @@ import { EmailVisibilityService } from "./email-visibility.service";
  */
 @Global()
 @Module({
-  providers: [AuthorizationService, CanAccessGuard, CanCreateInOrgGuard, EmailVisibilityService],
-  exports: [AuthorizationService, CanAccessGuard, CanCreateInOrgGuard, EmailVisibilityService],
+  imports: [UserRepositoryModule],
+  providers: [
+    AuthorizationService,
+    CanAccessGuard,
+    CanCreateInOrgGuard,
+    EmailVisibilityService,
+    McpCaller,
+  ],
+  exports: [
+    AuthorizationService,
+    CanAccessGuard,
+    CanCreateInOrgGuard,
+    EmailVisibilityService,
+    McpCaller,
+  ],
 })
 export class AuthorizationModule {}
