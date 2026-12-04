@@ -671,7 +671,11 @@ export class ServingStoreAdapter
   ): Promise<Result<DeviceBatteryRow[]>> {
     const result = await this.deviceQuery(
       [
-        `SELECT ${this.timeBucket(bucket)} AS bucket_start, avg(device_battery)`,
+        "WITH if(isFinite(device_battery), device_battery, NULL) AS battery",
+        `SELECT ${this.timeBucket(bucket)} AS bucket_start, avgOrNull(battery),`,
+        "  count(), count(battery), max(timestamp),",
+        "  tupleElement(argMax(tuple(battery), tuple(timestamp, isNotNull(battery), ifNull(battery, 0))), 1),",
+        "  maxOrNullIf(timestamp, isNotNull(battery))",
         `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
         `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
         "GROUP BY bucket_start",
@@ -683,10 +687,25 @@ export class ServingStoreAdapter
     }
 
     return success(
-      result.value.rows.map(([bucketStart, averageBattery]) => ({
-        bucketStart: CellValues.text(bucketStart, "TIMESTAMP"),
-        averageBattery: CellValues.numberOrNull(averageBattery),
-      })),
+      result.value.rows.map(
+        ([
+          bucketStart,
+          averageBattery,
+          samples,
+          reported,
+          latestAt,
+          latestBattery,
+          lastReportedAt,
+        ]) => ({
+          bucketStart: CellValues.text(bucketStart, "TIMESTAMP"),
+          averageBattery: CellValues.numberOrNull(averageBattery),
+          sampleCount: Number(samples),
+          reportedCount: Number(reported),
+          latestAt: CellValues.text(latestAt, "TIMESTAMP"),
+          latestBattery: CellValues.numberOrNull(latestBattery),
+          lastReportedAt: CellValues.text(lastReportedAt, "TIMESTAMP"),
+        }),
+      ),
     );
   }
 

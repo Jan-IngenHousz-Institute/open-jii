@@ -743,7 +743,9 @@ describe("IotDeviceController", () => {
     };
 
     const mockWarehouse = () => {
-      vi.spyOn(databricksAdapter, "getDeviceExperimentIds").mockResolvedValue(success([]));
+      const claims = vi
+        .spyOn(databricksAdapter, "getDeviceExperimentIds")
+        .mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceLifecycleEvents").mockResolvedValue(
         success([
           {
@@ -764,10 +766,14 @@ describe("IotDeviceController", () => {
         success([{ bucketStart: "2026-08-13T01:00:00.000Z", experimentId: null, count: 12 }]),
       );
       vi.spyOn(databricksAdapter, "getDeviceBatterySeries").mockResolvedValue(success([]));
+      const power = vi
+        .spyOn(databricksAdapter, "getDevicePower")
+        .mockResolvedValue(success({ latest: null, lastValidBattery: null }));
       vi.spyOn(databricksAdapter, "getDevicePayloadBreakdown").mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceMacroBreakdown").mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceFirmwareHistory").mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceRecentMeasurements").mockResolvedValue(success([]));
+      return { claims, power };
     };
 
     it("returns the full dashboard payload for one range (200)", async () => {
@@ -790,6 +796,41 @@ describe("IotDeviceController", () => {
       expect(response.body.truncated).toBe(false);
     });
 
+    it("charges authorization and warehouse claim discovery to the power deadline", async () => {
+      const { claims, power } = mockWarehouse();
+      const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
+      const path = testApp.resolveOrpcPath(contract.iot.getDeviceMonitoring, {
+        deviceId: device.id,
+      });
+
+      let now = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      const authz = testApp.module.get(AuthorizationService);
+      vi.spyOn(authz, "can").mockImplementation(() => {
+        now += 6_000;
+        return Promise.resolve({
+          allow: true,
+          reason: "org-role",
+          organizationId: device.organizationId,
+        });
+      });
+      claims.mockImplementation(() => {
+        now += 20_000;
+        return Promise.resolve(success([]));
+      });
+
+      await testApp.get(path).withAuth(userId).query(RANGE).expect(StatusCodes.OK);
+
+      expect(now).toBe(26_000);
+      expect(power).toHaveBeenCalledExactlyOnceWith(
+        device.thingName,
+        [],
+        RANGE.from,
+        RANGE.to,
+        55_000,
+      );
+    });
+
     it("fails loudly when the warehouse is down, the dashboard owns the error state (500)", async () => {
       vi.spyOn(databricksAdapter, "getDeviceExperimentIds").mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceLifecycleEvents").mockResolvedValue(
@@ -797,6 +838,9 @@ describe("IotDeviceController", () => {
       );
       vi.spyOn(databricksAdapter, "getDeviceThroughput").mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceBatterySeries").mockResolvedValue(success([]));
+      vi.spyOn(databricksAdapter, "getDevicePower").mockResolvedValue(
+        success({ latest: null, lastValidBattery: null }),
+      );
       vi.spyOn(databricksAdapter, "getDevicePayloadBreakdown").mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceMacroBreakdown").mockResolvedValue(success([]));
       vi.spyOn(databricksAdapter, "getDeviceFirmwareHistory").mockResolvedValue(success([]));
@@ -1009,28 +1053,37 @@ describe("IotDeviceController", () => {
           .query(query)
           .expect(StatusCodes.OK);
 
-        const statements = warehouseQuery.mock.calls.map(([, statement]) => statement);
+        const reads = warehouseQuery.mock.calls;
         const sourceTable = (statement: string) =>
           /\bFROM\s+([\w.]+)/.exec(statement)?.[1]?.split(".").at(-1) ?? "";
         const isDiscovery = (statement: string) => statement.startsWith("SELECT DISTINCT");
         // Sessions come from the device's own connection events, which no experiment owns.
         const deviceTables = ["clean_device_lifecycle_events"];
         const measurementTables = ["clean_data"];
-        for (const statement of statements) {
+        for (const [, statement] of reads) {
           expect([...deviceTables, ...measurementTables]).toContain(sourceTable(statement));
         }
 
-        const measurementReads = statements.filter(
-          (statement) =>
+        const measurementReads = reads.filter(
+          ([, statement]) =>
             !isDiscovery(statement) && measurementTables.includes(sourceTable(statement)),
         );
         expect(measurementReads).not.toHaveLength(0);
-        for (const statement of measurementReads) {
-          expect(statement).toContain(
-            `(experiment_id IS NULL OR experiment_id IN ('${bound.id}'))`,
-          );
+        for (const [, statement, parameters] of measurementReads) {
+          expect(statement).not.toContain(hidden.id);
+          if (parameters) {
+            expect(statement).toContain(
+              "(experiment_id IS NULL OR experiment_id IN (:experiment0))",
+            );
+            expect(parameters.filter(({ name }) => name.startsWith("experiment"))).toEqual([
+              { name: "experiment0", value: bound.id, type: "STRING" },
+            ]);
+          } else {
+            expect(statement).toContain(
+              `(experiment_id IS NULL OR experiment_id IN ('${bound.id}'))`,
+            );
+          }
         }
-        expect(statements.filter((statement) => statement.includes(hidden.id))).toEqual([]);
       },
     );
   });

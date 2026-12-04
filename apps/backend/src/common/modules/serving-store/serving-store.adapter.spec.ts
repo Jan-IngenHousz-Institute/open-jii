@@ -3,11 +3,13 @@ import type { ClickHouseClient } from "@clickhouse/client";
 import { Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createHash } from "crypto";
+import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 import { PAGE_BYTE_LIMIT } from "../../../experiments/core/models/experiment-data.model";
 import { STORE_QUERY_TOO_LARGE } from "../../../experiments/core/ports/serving-store.port";
 import type { StoreQueryParams } from "../../../experiments/core/ports/serving-store.port";
+import { dataFixture } from "../../../test/data-fixtures.ts";
 import { emptyStore, storeSetting, testStoreAdmin } from "../../../test/store-admin";
 import { storeMigrationStatements, storeRefreshedViews } from "../../../test/store-migrations";
 import { STORE_READER_ACCESS, STORE_READER_PROFILE } from "../../../test/store-reader";
@@ -3670,7 +3672,7 @@ describe("ServingStoreAdapter against a store", () => {
       expect(result.value).toHaveLength(2);
     });
 
-    it("averages the battery per hour, null where none was reported", async () => {
+    it("summarizes reported battery per hour, null where none was reported", async () => {
       const result = await adapter.getDeviceBatterySeries(
         "dev-1",
         [first, second],
@@ -3681,11 +3683,78 @@ describe("ServingStoreAdapter against a store", () => {
 
       assertSuccess(result);
       expect(result.value).toEqual([
-        { bucketStart: "2026-10-19T10:00:00.000Z", averageBattery: 80 },
-        { bucketStart: "2026-10-19T11:00:00.000Z", averageBattery: 71 },
-        { bucketStart: "2026-10-19T12:00:00.000Z", averageBattery: null },
-        { bucketStart: "2026-10-19T13:00:00.000Z", averageBattery: 60.75 },
+        {
+          bucketStart: "2026-10-19T10:00:00.000Z",
+          averageBattery: 80,
+          sampleCount: 1,
+          reportedCount: 1,
+          latestAt: "2026-10-19T10:05:00.250Z",
+          latestBattery: 80,
+          lastReportedAt: "2026-10-19T10:05:00.250Z",
+        },
+        {
+          bucketStart: "2026-10-19T11:00:00.000Z",
+          averageBattery: 71,
+          sampleCount: 1,
+          reportedCount: 1,
+          latestAt: "2026-10-19T11:10:00.000Z",
+          latestBattery: 71,
+          lastReportedAt: "2026-10-19T11:10:00.000Z",
+        },
+        {
+          bucketStart: "2026-10-19T12:00:00.000Z",
+          averageBattery: null,
+          sampleCount: 1,
+          reportedCount: 0,
+          latestAt: "2026-10-19T12:10:00.000Z",
+          latestBattery: null,
+          lastReportedAt: null,
+        },
+        {
+          bucketStart: "2026-10-19T13:00:00.000Z",
+          averageBattery: 60.75,
+          sampleCount: 2,
+          reportedCount: 2,
+          latestAt: "2026-10-19T13:30:00.000Z",
+          latestBattery: 61,
+          lastReportedAt: "2026-10-19T13:30:00.000Z",
+        },
       ]);
+    });
+
+    it("reports battery coverage from the surviving captures", async () => {
+      const { rows, latest, counts } = z
+        .object({
+          rows: z.array(z.tuple([z.number(), z.string(), z.string(), z.number().nullable()])),
+          latest: z.array(z.number().nullable()),
+          counts: z.array(z.tuple([z.number(), z.number()])),
+        })
+        .parse(JSON.parse(readFileSync(dataFixture("device-battery-ties.json"), "utf-8")));
+      await admin.insert({
+        table: "measurements",
+        values: rows.map(([id, timestamp, processedTimestamp, battery], index) =>
+          measurement(id, first, "battery-ties", timestamp, {
+            processed_timestamp: processedTimestamp,
+            device_battery: battery,
+            _commit_version: index + 1,
+          }),
+        ),
+        format: "JSONEachRow",
+      });
+
+      const result = await adapter.getDeviceBatterySeries(
+        "battery-ties",
+        [first],
+        from,
+        to,
+        "hour",
+      );
+
+      assertSuccess(result);
+      expect(result.value.map(({ latestBattery }) => latestBattery)).toEqual(latest);
+      expect(
+        result.value.map(({ sampleCount, reportedCount }) => [sampleCount, reportedCount]),
+      ).toEqual(counts);
     });
 
     it("groups the payload profile and counts what each group carries", async () => {
@@ -3839,7 +3908,7 @@ describe("ServingStoreAdapter against a store", () => {
       assertSuccess(battery);
       assertSuccess(newest);
       assertSuccess(none);
-      expect(battery.value).toEqual([
+      expect(battery.value).toMatchObject([
         { bucketStart: "2026-10-19T10:00:00.000Z", averageBattery: 80 },
         { bucketStart: "2026-10-19T12:00:00.000Z", averageBattery: null },
       ]);

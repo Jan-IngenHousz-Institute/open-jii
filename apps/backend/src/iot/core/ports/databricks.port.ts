@@ -1,3 +1,5 @@
+import type { DevicePower } from "@repo/api/domains/iot/device-power.schema";
+
 import type { Result } from "../../../common/utils/fp-utils";
 import type { DeviceReads } from "./device-reads.port";
 
@@ -119,4 +121,11 @@ export interface DatabricksPort extends DeviceReads {
     to: string,
     bucket: "hour" | "day",
   ): Promise<Result<ExperimentDeviceSeriesRow[]>>;
+  getDevicePower(
+    thingName: string,
+    experimentIds: string[],
+    from: string,
+    to: string,
+    deadlineAt: number,
+  ): Promise<Result<DevicePower>>;
 }
