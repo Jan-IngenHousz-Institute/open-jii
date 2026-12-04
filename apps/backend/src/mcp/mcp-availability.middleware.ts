@@ -1,18 +1,39 @@
-import { Injectable } from "@nestjs/common";
+import {
+  bearerAuthChallengeResponse,
+  getOAuthProtectedResourceMetadataUrl,
+  OAuthError,
+  OAuthErrorCode,
+  verifyBearerToken,
+} from "@modelcontextprotocol/server";
+import { Injectable, Logger } from "@nestjs/common";
 import type { NestMiddleware } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
+import { MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
 
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
+import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
 import { isSingleBearerAuthorization } from "./mcp-authorization-header";
 
 export const MCP_PATH = "/mcp";
 export const MCP_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource";
+export const MCP_READ_SCOPES = [MCP_SCOPES.read];
+
+const resource = new URL(mcpResource);
+const challengeOptions = {
+  requiredScopes: MCP_READ_SCOPES,
+  resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource),
+};
 
 @Injectable()
 export class McpAvailabilityMiddleware implements NestMiddleware {
-  constructor(private readonly analytics: AnalyticsAdapter) {}
+  private readonly logger = new Logger(McpAvailabilityMiddleware.name);
+
+  constructor(
+    private readonly analytics: AnalyticsAdapter,
+    private readonly verifier: BetterAuthTokenVerifier,
+  ) {}
 
   async use(request: Request, response: Response, next: NextFunction): Promise<void> {
     // The API edge matches the literal path, while Express also matches case and slash variants.
@@ -26,30 +47,53 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
       return;
     }
 
-    if (
-      await this.analytics.isEnvironmentFeatureFlagEnabled(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS, {
-        allowStale: false,
-      })
-    ) {
-      if (path !== MCP_PATH) {
-        // Keep resource metadata uncached when the adapter sets its response headers.
-        const setHeader = response.setHeader.bind(response) as Response["setHeader"];
-        response.setHeader = (name, value) =>
-          setHeader(name, name.toLowerCase() === "cache-control" ? "no-store" : value);
-        response.setHeader("Cache-Control", "no-store");
-      } else if (!isSingleBearerAuthorization(request.headersDistinct.authorization)) {
-        // An impossible JWT sends every unusable credential through the same token refusal.
-        request.headers.authorization = "Bearer -";
+    const enabled = await this.analytics.isEnvironmentFeatureFlagEnabled(
+      FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS,
+      { allowStale: false },
+    );
+    if (!enabled) {
+      response.set("Cache-Control", "no-store");
+      if (path === MCP_PATH) {
+        response.status(403).type("text/plain").send("External agent access is currently disabled");
+      } else {
+        response.sendStatus(404);
       }
+      return;
+    }
+
+    if (path !== MCP_PATH) {
+      // Keep resource metadata uncached when the adapter sets its response headers.
+      const setHeader = response.setHeader.bind(response) as Response["setHeader"];
+      response.setHeader = (name, value) =>
+        setHeader(name, name.toLowerCase() === "cache-control" ? "no-store" : value);
+      response.setHeader("Cache-Control", "no-store");
       next();
       return;
     }
 
-    response.set("Cache-Control", "no-store");
-    if (path === MCP_PATH) {
-      response.status(403).type("text/plain").send("External agent access is currently disabled");
+    try {
+      if (!isSingleBearerAuthorization(request.headersDistinct.authorization)) {
+        throw new OAuthError(OAuthErrorCode.InvalidToken, "Invalid token");
+      }
+      await verifyBearerToken(request.headers.authorization, {
+        ...challengeOptions,
+        expectedResource: resource,
+        verifier: {
+          verifyAccessToken: async (token) => {
+            const info = await this.verifier.verifyAccessToken(token);
+            if (!info) throw new OAuthError(OAuthErrorCode.InvalidToken, "Invalid token");
+            return info;
+          },
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof OAuthError)) this.logger.error("MCP token verification failed", error);
+      const refusal = bearerAuthChallengeResponse(error, challengeOptions);
+      refusal.headers.forEach((value, name) => response.setHeader(name, value));
+      response.setHeader("Connection", "close");
+      response.status(refusal.status).end(await refusal.text());
       return;
     }
-    response.sendStatus(404);
+    next();
   }
 }

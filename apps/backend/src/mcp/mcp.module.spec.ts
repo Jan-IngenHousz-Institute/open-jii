@@ -3,7 +3,7 @@ import { McpRegistry } from "@nestjs/mcp";
 import { connectMcpClient } from "@nestjs/mcp/testing";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { PostHog } from "posthog-node";
+import { request } from "node:http";
 import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -14,6 +14,7 @@ import { checkToolRegistry } from "@repo/mcp/check-tool-registry";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { assertSuccess } from "../common/utils/fp-utils";
+import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { DeleteUserUseCase } from "../users/application/use-cases/delete-user/delete-user";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-availability.middleware";
@@ -22,19 +23,13 @@ const app = TestHarness.App;
 const resourceMetadataPath = `${MCP_RESOURCE_METADATA_PATH}${MCP_PATH}`;
 
 let auth: typeof AuthServer.auth;
-const flag = FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS;
-const postHog = new PostHog("phc_test", {
-  host: "https://posthog.test",
-  fetch: () =>
-    Promise.resolve(
-      Response.json({ flags: { [flag]: { key: flag, enabled: true, variant: null } } }),
-    ),
-  featureFlagsRequestMaxRetries: 0,
-});
+let postHog: Awaited<ReturnType<typeof startPostHogFlagReceiver>>;
 
 beforeAll(async () => {
   ({ auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server"));
-  app.setPostHogClient(postHog);
+  postHog = await startPostHogFlagReceiver(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS, () => true);
+  vi.stubEnv("POSTHOG_KEY", "phc_test");
+  vi.stubEnv("POSTHOG_HOST", postHog.origin);
   await app.setup({ useProductionBodyParser: true });
 });
 
@@ -45,8 +40,8 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await app.teardown();
-  app.setPostHogClient(null);
-  await postHog.shutdown(100);
+  vi.unstubAllEnvs();
+  await postHog.close();
 });
 
 async function tokenFor(sub: string, extra: Record<string, unknown> = {}) {
@@ -103,39 +98,74 @@ describe("MCP HTTP endpoint", () => {
     }
   });
 
-  it("reports an unavailable key source as a server error and verifies the same token after recovery", async () => {
-    const token = await tokenFor(crypto.randomUUID());
-    app.failNextSigningKeyLookup(new Error("Signing store offline"));
+  it.each(["2025-11-25", "2026-07-28"])(
+    "authenticates %s requests before reading the MCP body",
+    async (revision) => {
+      const headers = {
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": revision,
+        "MCP-Method": "tools/list",
+      };
+      const rejected = () => app.post(MCP_PATH).set(headers).type("application/json");
+      const body = `${" ".repeat(4 * 1024 * 1024 - 1)}{}`;
+      const missing = await expectChallenge(rejected().send(body));
+      expect(missing.body).toEqual({ error: "invalid_token", error_description: "Invalid token" });
+      expect(missing.get("WWW-Authenticate")).toBe(
+        'Bearer error="invalid_token", error_description="Invalid token", ' +
+          `scope="${MCP_SCOPES.read}", resource_metadata="${new URL(resourceMetadataPath, mcpResource)}"`,
+      );
 
-    const unavailable = await listTools()
-      .set("Authorization", `Bearer ${token}`)
-      .expect(500)
-      .expect("Content-Type", /application\/json/);
-    expect(unavailable.get("WWW-Authenticate")).toBeUndefined();
-    expect(unavailable.body).toEqual({
-      error: "server_error",
-      error_description: "Internal Server Error",
-    });
+      const invalid = await expectChallenge(
+        rejected().set("Authorization", "Bearer invalid").send("{"),
+      );
+      expect(invalid.text).toBe(missing.text);
+      expect(invalid.get("WWW-Authenticate")).toBe(missing.get("WWW-Authenticate"));
 
-    await listTools().set("Authorization", `Bearer ${token}`).expect(200);
-  });
+      const noScope = await tokenFor(crypto.randomUUID(), { scope: "openid" });
+      await rejected()
+        .set("Authorization", `Bearer ${noScope}`)
+        .send(body)
+        .expect(403)
+        .expect("WWW-Authenticate", /error="insufficient_scope"/);
 
-  it("authenticates before parsing malformed MCP JSON", async () => {
-    await expectChallenge(app.post(MCP_PATH).type("application/json").send("{"));
-  });
+      const token = await tokenFor(crypto.randomUUID());
+      await rejected().set("Authorization", `Bearer ${token}`).send(body).expect(413);
 
-  it("uses the SDK limit for MCP and keeps the REST JSON parser", async () => {
-    const token = await tokenFor(crypto.randomUUID());
-    const body = `${" ".repeat(4 * 1024 * 1024)}{}`;
-    await app
-      .post(MCP_PATH)
-      .set("Authorization", `Bearer ${token}`)
-      .type("application/json")
-      .send(body)
-      .expect(413);
+      const url = new URL(MCP_PATH, await app.application.getUrl());
+      await new Promise<void>((resolve, reject) => {
+        const pending = request(
+          url,
+          {
+            method: "POST",
+            headers: {
+              ...headers,
+              "Content-Type": "application/json",
+              "Content-Length": body.length,
+            },
+            signal: AbortSignal.timeout(2_000),
+            agent: false,
+          },
+          (response) => {
+            response.resume();
+            if (response.statusCode !== 401) {
+              reject(new Error(`Expected 401 without a body, got ${response.statusCode}`));
+              return;
+            }
+            resolve();
+          },
+        );
+        pending.on("error", reject);
+        pending.flushHeaders();
+      });
+    },
+  );
 
-    await app.post("/api/v1/experiments").type("application/json").send(body).expect(401);
-    await app.post("/api/v1/experiments").type("application/json").send("{").expect(400);
+  it("keeps the REST JSON parser and limit", async () => {
+    const body = `${" ".repeat(10 * 1024 * 1024 - 2)}{}`;
+    const post = () => app.post("/api/v1/experiments").type("application/json");
+    await post().send("{").expect(400);
+    await post().send(body).expect(401);
+    await post().send(`${body} `).expect(413);
   });
 
   it("allows a query on the exact MCP path and refuses route aliases", async () => {

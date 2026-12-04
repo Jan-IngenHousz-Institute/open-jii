@@ -8,9 +8,13 @@ import { auth } from "@repo/auth/server";
 
 type AuthInfo = NonNullable<Awaited<ReturnType<McpTokenVerifier["verifyAccessToken"]>>>;
 
+// Mirrors JWKS_REFETCH_COOLDOWN_MS in @better-auth/core/dist/oauth2/verify.mjs.
+const JWKS_REFETCH_COOLDOWN_MS = 30_000;
+
 @Injectable()
 export class BetterAuthTokenVerifier implements McpTokenVerifier {
   private readonly jwksCacheKey = {};
+  private lookupFailure?: { error: Error; retryAt: number };
 
   async verifyAccessToken(token: string): Promise<AuthInfo | null> {
     let claims: Awaited<ReturnType<typeof verifyBearerToken>>;
@@ -18,16 +22,25 @@ export class BetterAuthTokenVerifier implements McpTokenVerifier {
       claims = await verifyBearerToken(token, {
         jwksFetch: async () => {
           try {
-            return await auth.api.getJwks();
-          } catch (error) {
-            throw new Error("Could not load MCP signing keys", { cause: error });
+            const keys = await auth.api.getJwks();
+            this.lookupFailure = undefined;
+            return keys;
+          } catch (cause) {
+            const error = new Error("Could not load MCP signing keys", { cause });
+            this.lookupFailure = { error, retryAt: Date.now() + JWKS_REFETCH_COOLDOWN_MS };
+            throw error;
           }
         },
         jwksCacheKey: this.jwksCacheKey,
         verifyOptions: { issuer: mcpIssuer, audience: mcpResource, algorithms: ["RS256"] },
       });
     } catch (error) {
-      if (isAPIError(error) && error.status === "UNAUTHORIZED") return null;
+      if (isAPIError(error) && error.status === "UNAUTHORIZED") {
+        if (this.lookupFailure && Date.now() < this.lookupFailure.retryAt) {
+          throw this.lookupFailure.error;
+        }
+        return null;
+      }
       throw error;
     }
 
