@@ -9,7 +9,7 @@ import { db, sql } from "@repo/database";
 const run = promisify(execFile);
 
 describe("Auth client address rate limits", () => {
-  it("persists only verified viewers and the fallback in a production process", async () => {
+  it("persists viewer pseudonyms and the fallback across production processes", async () => {
     const namespace = `auth_rate_limit_${randomUUID().replaceAll("-", "")}`;
     const schema = sql.identifier(namespace);
     const databaseUrl = new URL(process.env.DATABASE_URL ?? "");
@@ -28,15 +28,16 @@ describe("Auth client address rate limits", () => {
         DATABASE_URL: databaseUrl.href,
         DOTENV_CONFIG_PATH: devNull,
         NODE_ENV: "production",
+        AUTH_SECRET: "rate-limit-fixture-only-a9352cf8640de1",
         AUTH_EMAIL_SERVER: undefined,
+        BETTER_AUTH_SECRETS: undefined,
         BETTER_AUTH_TELEMETRY: "0",
       };
       delete env.TEST;
-      await run(process.execPath, [resolve(import.meta.dirname, "auth-rate-limit.fixture.mts")], {
-        cwd: resolve(import.meta.dirname, "../.."),
-        env,
-        timeout: 20_000,
-      });
+      const fixture = resolve(import.meta.dirname, "../../test/auth-rate-limit.fixture.mts");
+      const options = { cwd: resolve(import.meta.dirname, "../.."), env, timeout: 12_000 };
+      await run(process.execPath, [fixture], options);
+      await run(process.execPath, [fixture, "reuse-budgets"], options);
     } finally {
       await db.execute(sql`drop schema ${schema} cascade`);
     }

@@ -8,7 +8,7 @@ import type { BetterAuthOptions } from "better-auth";
 
 import * as schema from "@repo/database/schema";
 
-export const AUTH_CLIENT_ADDRESS_HEADER = "x-openjii-resolved-client-address";
+export const AUTH_CLIENT_KEY_HEADER = "x-openjii-auth-client-key";
 
 export const authSchema = {
   user: schema.users,
