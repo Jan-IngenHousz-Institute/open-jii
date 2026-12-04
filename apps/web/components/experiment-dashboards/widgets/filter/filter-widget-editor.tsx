@@ -8,6 +8,7 @@ import type { ExperimentFilterWidget } from "@repo/api/domains/experiment/dashbo
 import type { ExperimentDataFilterValue } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { useTranslation } from "@repo/i18n";
 
+import { operatorValueShape } from "../../../data-filters/filter-operators";
 import { FilterValueInput } from "../../../data-filters/value-input";
 import { useDashboardFilterWidget } from "../../dashboard-filters-context";
 import type { DashboardFormValues } from "../../dashboard-form-shell";
@@ -31,9 +32,14 @@ export function FilterWidgetEditor({ widget, experimentId, widgetIndex }: Filter
   const issueId = useId();
 
   const handleChange = (next: ExperimentDataFilterValue) => {
+    const isEmptyList =
+      operator &&
+      operatorValueShape(operator) === "array" &&
+      Array.isArray(next) &&
+      next.length === 0;
     form.setValue(
       `widgets.${widgetIndex}.config`,
-      { ...widget.config, defaultValue: next },
+      { ...widget.config, defaultValue: isEmptyList ? undefined : next },
       { shouldDirty: true },
     );
   };
