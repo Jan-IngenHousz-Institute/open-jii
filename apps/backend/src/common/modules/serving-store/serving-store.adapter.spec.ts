@@ -4056,6 +4056,194 @@ describe("ServingStoreAdapter against a store", () => {
     });
   });
 
+  describe("an experiment's device reads", () => {
+    const experiment = "devices-tab";
+    const from = "2026-11-01T00:00:00.000Z";
+    const to = "2026-11-02T23:59:59.000Z";
+
+    const measurement = (
+      id: number,
+      experimentId: string,
+      deviceId: string,
+      clientId: string,
+      timestamp: string,
+      fields: Record<string, unknown>,
+    ) => ({
+      experiment_id: experimentId,
+      id,
+      device_id: deviceId,
+      client_id: clientId,
+      timestamp,
+      questions_data: {},
+      annotations: [],
+      macros: [],
+      _commit_version: 1,
+      _commit_timestamp: "2026-11-03 09:00:00",
+      ...fields,
+    });
+
+    // sensor-a runs fw-1, where its newer capture has no processing time, then fw-2, and has a later
+    // row in another experiment. sensor-b sent capture 5 through tab-3 and again through tab-2, and
+    // has a row before the window.
+    const alpha = { device_name: "Alpha", device_version: "1.0" };
+    const beta = { device_name: "Beta", device_version: "2.0", device_firmware: "fw-1" };
+    const replacedCopy = measurement(5, experiment, "sensor-b", "tab-3", "2026-11-01 15:00:00", {
+      ...beta,
+      device_battery: 40,
+      processed_timestamp: "2026-11-01 16:00:00",
+    });
+    const tabMeasurements = [
+      measurement(1, experiment, "sensor-a", "tab-1", "2026-11-01 10:00:00", {
+        ...alpha,
+        device_firmware: "fw-1",
+        device_battery: 90,
+        processed_timestamp: "2026-11-01 11:00:00",
+      }),
+      measurement(2, experiment, "sensor-a", "tab-1", "2026-11-01 12:00:00", {
+        ...alpha,
+        device_firmware: "fw-1",
+        device_battery: 85,
+        processed_timestamp: null,
+      }),
+      measurement(3, experiment, "sensor-a", "tab-1", "2026-11-02 09:00:00", {
+        device_name: "Alpha renamed",
+        device_version: "1.1",
+        device_firmware: "fw-2",
+        device_battery: 70,
+        processed_timestamp: "2026-11-02 10:00:00",
+      }),
+      measurement(4, experiment, "sensor-b", "tab-2", "2026-11-01 13:00:00", {
+        ...beta,
+        device_battery: 50,
+        processed_timestamp: "2026-11-01 14:00:00",
+      }),
+      replacedCopy,
+      measurement(7, experiment, "sensor-b", "tab-2", "2026-10-01 08:00:00", {
+        ...beta,
+        device_battery: 99,
+        processed_timestamp: "2026-10-01 09:00:00",
+      }),
+      measurement(6, "devices-tab-other", "sensor-a", "tab-1", "2026-11-05 08:00:00", alpha),
+    ];
+
+    beforeAll(async () => {
+      await admin.insert({ table: "measurements", values: tabMeasurements, format: "JSONEachRow" });
+      await admin.insert({
+        table: "measurements",
+        values: [{ ...replacedCopy, client_id: "tab-2", device_battery: 45, _commit_version: 2 }],
+        format: "JSONEachRow",
+      });
+      // As the writer settles a capture sent again: every client's row but the kept one is replaced.
+      await admin.insert({
+        table: "measurements_by_device",
+        values: [
+          {
+            client_id: "tab-3",
+            timestamp: replacedCopy.timestamp,
+            id: replacedCopy.id,
+            experiment_id: experiment,
+            device_id: replacedCopy.device_id,
+            _commit_version: 1,
+            is_replaced: 1,
+            _settle_version: String(BigInt(Date.now() + 60_000) * 1_000_000n),
+          },
+        ],
+        format: "JSONEachRow",
+      });
+    });
+
+    it("lists the experiment's publishers in the window, newest first, each capture once", async () => {
+      const [all, capped] = await Promise.all([
+        adapter.getExperimentPublishers(experiment, from, to, 10),
+        adapter.getExperimentPublishers(experiment, from, to, 1),
+      ]);
+
+      assertSuccess(all);
+      assertSuccess(capped);
+      expect(all.value).toEqual([
+        { clientId: "tab-1", count: 3, lastDataAt: "2026-11-02T09:00:00.000Z" },
+        { clientId: "tab-2", count: 2, lastDataAt: "2026-11-01T15:00:00.000Z" },
+      ]);
+      expect(capped.value).toEqual(all.value.slice(0, 1));
+    });
+
+    it("reads each device and firmware's newest row over the whole experiment, a row never processed oldest", async () => {
+      const [all, capped] = await Promise.all([
+        adapter.getExperimentDeviceStats(experiment, 10),
+        adapter.getExperimentDeviceStats(experiment, 1),
+      ]);
+
+      assertSuccess(all);
+      assertSuccess(capped);
+      expect(all.value).toEqual([
+        {
+          clientId: "tab-1",
+          deviceName: "Alpha renamed",
+          firmware: "fw-2",
+          version: "1.1",
+          battery: 70,
+          totalMeasurements: 1,
+          lastReportedAt: "2026-11-02T10:00:00.000Z",
+        },
+        {
+          clientId: "tab-2",
+          deviceName: "Beta",
+          firmware: "fw-1",
+          version: "2.0",
+          battery: 45,
+          totalMeasurements: 3,
+          lastReportedAt: "2026-11-01T16:00:00.000Z",
+        },
+        {
+          clientId: "tab-1",
+          deviceName: "Alpha",
+          firmware: "fw-1",
+          version: "1.0",
+          battery: 90,
+          totalMeasurements: 2,
+          lastReportedAt: "2026-11-01T11:00:00.000Z",
+        },
+      ]);
+      expect(capped.value).toEqual(all.value.slice(0, 1));
+    });
+
+    it("counts one publisher's captures in the experiment per hour or day, none for a replaced copy", async () => {
+      const [hours, days, replaced] = await Promise.all([
+        adapter.getExperimentDeviceSeries(experiment, "tab-1", from, to, "hour"),
+        adapter.getExperimentDeviceSeries(experiment, "tab-2", from, to, "day"),
+        adapter.getExperimentDeviceSeries(experiment, "tab-3", from, to, "day"),
+      ]);
+
+      assertSuccess(hours);
+      assertSuccess(days);
+      assertSuccess(replaced);
+      expect(hours.value).toEqual([
+        { bucketStart: "2026-11-01T10:00:00.000Z", count: 1 },
+        { bucketStart: "2026-11-01T12:00:00.000Z", count: 1 },
+        { bucketStart: "2026-11-02T09:00:00.000Z", count: 1 },
+      ]);
+      expect(days.value).toEqual([{ bucketStart: "2026-11-01T00:00:00.000Z", count: 2 }]);
+      expect(replaced.value).toEqual([]);
+    });
+
+    it("dates each named device's last data across every experiment, and none from a replaced copy", async () => {
+      const [named, none] = await Promise.all([
+        adapter.getDevicesLastActivity(["tab-1", "tab-2", "tab-3", "tab-9"]),
+        adapter.getDevicesLastActivity([]),
+      ]);
+
+      assertSuccess(named);
+      assertSuccess(none);
+      expect(named.value).toEqual(
+        new Map([
+          ["tab-1", "2026-11-05T08:00:00.000Z"],
+          ["tab-2", "2026-11-01T15:00:00.000Z"],
+        ]),
+      );
+      expect(none.value).toEqual(new Map());
+    });
+  });
+
   describe("a chart's rows read from the table", () => {
     const CHARTED = "chart-rows";
     const BLANKED = "chart-rows-blank";

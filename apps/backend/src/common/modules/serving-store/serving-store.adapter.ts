@@ -26,6 +26,9 @@ import type {
   DevicePayloadBreakdownRow,
   DeviceThroughputRow,
   DeviceWindow,
+  ExperimentDeviceSeriesRow,
+  ExperimentDeviceStatsRow,
+  ExperimentPublisherRow,
 } from "../../../iot/core/ports/device-reads.port";
 import type { ServingStorePort as IotServingStorePort } from "../../../iot/core/ports/serving-store.port";
 import { MetricsTable } from "../../../metrics/core/models/metrics-table.model";
@@ -572,7 +575,7 @@ export class ServingStoreAdapter
     thingName: string,
     experimentIds: string[],
   ): Promise<Result<{ lastDataAt: string | null }>> {
-    const device = this.deviceArgument(thingName);
+    const device = this.devicesArgument([thingName]);
     const experiments = `experiments = ${this.experimentList(experimentIds)}`;
     const result = await this.deviceQuery(
       `SELECT last_data_at FROM device_last_activity(${device}, ${experiments})`,
@@ -592,7 +595,7 @@ export class ServingStoreAdapter
     const result = await this.deviceQuery(
       [
         "SELECT experiment_id",
-        `FROM device_experiment_ids(${this.deviceWindowArguments(thingName, window ?? WHOLE_HISTORY)})`,
+        `FROM device_experiment_ids(${this.devicesWindowArguments([thingName], window ?? WHOLE_HISTORY)})`,
         "ORDER BY experiment_id",
       ].join("\n"),
     );
@@ -612,7 +615,7 @@ export class ServingStoreAdapter
     const result = await this.deviceQuery(
       [
         "SELECT event_type, event_timestamp, disconnect_reason, session_identifier",
-        `FROM device_lifecycle_events(${this.deviceArgument(thingName)})`,
+        `FROM device_lifecycle_events(${this.devicesArgument([thingName])})`,
         `WHERE ${this.window("event_timestamp", from, to)}`,
         "ORDER BY event_timestamp ASC",
         `LIMIT ${limit}`,
@@ -642,7 +645,7 @@ export class ServingStoreAdapter
     const result = await this.deviceQuery(
       [
         `SELECT ${this.timeBucket(bucket)} AS bucket_start, experiment_id, count()`,
-        `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
+        `FROM device_measurements(${this.devicesWindowArguments([thingName], { from, to })})`,
         `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
         "GROUP BY bucket_start, experiment_id",
         "ORDER BY bucket_start ASC",
@@ -672,7 +675,7 @@ export class ServingStoreAdapter
     const result = await this.deviceQuery(
       [
         `SELECT ${this.timeBucket(bucket)} AS bucket_start, avg(device_battery)`,
-        `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
+        `FROM device_measurements(${this.devicesWindowArguments([thingName], { from, to })})`,
         `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
         "GROUP BY bucket_start",
         "ORDER BY bucket_start ASC",
@@ -701,7 +704,7 @@ export class ServingStoreAdapter
       [
         "SELECT device_version, protocol_id, workbook_version_id, workbook_run_id, count(),",
         "  count(latitude), count(device_battery)",
-        `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
+        `FROM device_measurements(${this.devicesWindowArguments([thingName], { from, to })})`,
         `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
         "GROUP BY device_version, protocol_id, workbook_version_id, workbook_run_id",
       ].join("\n"),
@@ -735,7 +738,7 @@ export class ServingStoreAdapter
     const result = await this.deviceQuery(
       [
         "SELECT tupleElement(macro, 'id') AS macro_id, count()",
-        `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
+        `FROM device_measurements(${this.devicesWindowArguments([thingName], { from, to })})`,
         "ARRAY JOIN macros AS macro",
         `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
         "GROUP BY macro_id",
@@ -764,7 +767,7 @@ export class ServingStoreAdapter
     const result = await this.deviceQuery(
       [
         "SELECT device_version, min(timestamp) AS first_seen, max(timestamp), count()",
-        `FROM device_measurements(${this.deviceWindowArguments(thingName, { from, to })})`,
+        `FROM device_measurements(${this.devicesWindowArguments([thingName], { from, to })})`,
         `WHERE ${this.window("timestamp", from, to)} AND ${this.experimentRows(experimentIds)}`,
         `GROUP BY ${this.timeBucket(bucket)}, device_version`,
         "ORDER BY first_seen ASC",
@@ -835,6 +838,135 @@ export class ServingStoreAdapter
           sample: CellValues.textOrNull(sample),
         }),
       ),
+    );
+  }
+
+  /** Each device's last data in every experiment, as gold's device_last_activity dates it. */
+  async getDevicesLastActivity(thingNames: string[]): Promise<Result<Map<string, string | null>>> {
+    if (thingNames.length === 0) {
+      return success(new Map());
+    }
+    const result = await this.deviceQuery(
+      [
+        "SELECT client_id, max(timestamp)",
+        `FROM device_measurements(${this.devicesWindowArguments(thingNames, WHOLE_HISTORY)})`,
+        "GROUP BY client_id",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      new Map(
+        result.value.rows.map(([clientId, lastDataAt]) => [
+          String(clientId),
+          CellValues.text(lastDataAt, "TIMESTAMP"),
+        ]),
+      ),
+    );
+  }
+
+  /** Newest publishers first, so a hit ceiling sheds the ones that went quiet earliest. */
+  async getExperimentPublishers(
+    experimentId: string,
+    from: string,
+    to: string,
+    limit: number,
+  ): Promise<Result<ExperimentPublisherRow[]>> {
+    const result = await this.deviceQuery(
+      [
+        "SELECT client_id, count(), max(timestamp) AS last_data_at",
+        `FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
+        `WHERE ${this.window("timestamp", from, to)}`,
+        "GROUP BY client_id",
+        "ORDER BY last_data_at DESC",
+        `LIMIT ${limit}`,
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([clientId, count, lastDataAt]) => ({
+        clientId: CellValues.textOrNull(clientId),
+        count: Number(count),
+        lastDataAt: CellValues.text(lastDataAt, "TIMESTAMP"),
+      })),
+    );
+  }
+
+  /**
+   * The warehouse's device table for one experiment: per device and firmware, the fields of the row
+   * processed last, then captured last, a null processing time lowest, as Spark's max_by orders.
+   */
+  async getExperimentDeviceStats(
+    experimentId: string,
+    limit: number,
+  ): Promise<Result<ExperimentDeviceStatsRow[]>> {
+    const result = await this.deviceQuery(
+      [
+        "SELECT newest.1, newest.2, device_firmware, newest.3, newest.4, captures,",
+        "  newest.5 AS last_reported_at",
+        "FROM (",
+        // One argMax for all the fields, since each compares its key on every row of the experiment.
+        "  SELECT device_firmware, count() AS captures, argMax(",
+        "    (client_id, device_name, device_version, device_battery, processed_timestamp),",
+        "    (processed_timestamp, timestamp, id)",
+        "  ) AS newest",
+        `  FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
+        "  GROUP BY device_id, device_firmware",
+        ")",
+        "ORDER BY last_reported_at DESC",
+        `LIMIT ${limit}`,
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(
+        ([clientId, deviceName, firmware, version, battery, captures, lastReportedAt]) => ({
+          clientId: CellValues.textOrNull(clientId),
+          deviceName: CellValues.textOrNull(deviceName),
+          firmware: CellValues.textOrNull(firmware),
+          version: CellValues.textOrNull(version),
+          battery: CellValues.numberOrNull(battery),
+          totalMeasurements: Number(captures),
+          lastReportedAt: CellValues.text(lastReportedAt, "TIMESTAMP"),
+        }),
+      ),
+    );
+  }
+
+  async getExperimentDeviceSeries(
+    experimentId: string,
+    clientId: string,
+    from: string,
+    to: string,
+    bucket: "hour" | "day",
+  ): Promise<Result<ExperimentDeviceSeriesRow[]>> {
+    const client = new StoreQueryBuilder().escapeValue(clientId);
+    const result = await this.deviceQuery(
+      [
+        `SELECT ${this.timeBucket(bucket)} AS bucket_start, count()`,
+        `FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
+        `WHERE client_id = ${client} AND ${this.window("timestamp", from, to)}`,
+        "GROUP BY bucket_start",
+        "ORDER BY bucket_start ASC",
+      ].join("\n"),
+    );
+    if (result.isFailure()) {
+      return result;
+    }
+
+    return success(
+      result.value.rows.map(([bucketStart, count]) => ({
+        bucketStart: CellValues.text(bucketStart, "TIMESTAMP"),
+        count: Number(count),
+      })),
     );
   }
 
@@ -1122,13 +1254,14 @@ export class ServingStoreAdapter
     return `experiment = ${new StoreQueryBuilder().escapeValue(experimentId)}`;
   }
 
-  private deviceArgument(clientId: string): string {
-    return `devices = [${new StoreQueryBuilder().escapeValue(clientId)}]`;
+  private devicesArgument(clientIds: string[]): string {
+    const builder = new StoreQueryBuilder();
+    return `devices = [${clientIds.map((id) => builder.escapeValue(id)).join(", ")}]`;
   }
 
-  /** A device view looks the device's rows up in the window before it reads them. */
-  private deviceWindowArguments(clientId: string, { from, to }: DeviceWindow): string {
-    return `${this.deviceArgument(clientId)}, from = ${this.time(from)}, to = ${this.time(to)}`;
+  /** A device view looks the devices' rows up in the window before it reads them. */
+  private devicesWindowArguments(clientIds: string[], { from, to }: DeviceWindow): string {
+    return `${this.devicesArgument(clientIds)}, from = ${this.time(from)}, to = ${this.time(to)}`;
   }
 
   /** The store keeps no row without an experiment, so the given experiments bound a read. */
