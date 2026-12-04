@@ -389,15 +389,14 @@ export class ServingStoreAdapter
   }
 
   /**
-   * A statement writes the ids it reads by, such as flagged rows or every registered device, and a
-   * flagged read or a chart also sends its count, which wraps it, so both must fit the store's limit
-   * on a statement's text. Only the store reads by flags, so a flagged read past it is refused; a
-   * chart past it fails with a code its reader answers from the warehouse.
+   * A statement writes the ids it reads by, such as flagged rows or every registered device, and
+   * the values its filters compare with, and a read may also send its count, which wraps it, so
+   * both must fit the store's limit on a statement's text. Only the store reads by flags, so a
+   * flagged read past it is refused; a chart past it fails with a code its reader answers from the
+   * warehouse; any other read past it is refused.
    */
   private withinQuerySize(params: StoreQueryParams, query: StoreQuery): Result<StoreQuery> {
-    const isMeasured = params.flagged !== undefined || params.isChartRead === true;
-    const isTooLarge = isMeasured && !this.client.fitsQuerySize(this.countQuery(query).sql);
-    if (!isTooLarge) {
+    if (this.client.fitsQuerySize(this.countQuery(query).sql)) {
       return success(query);
     }
     if (params.flagged !== undefined) {
@@ -408,11 +407,21 @@ export class ServingStoreAdapter
         ),
       );
     }
-    return failure(
-      AppError.internal(
-        "The chart's statement passes the store's limit on a query's size",
-        STORE_QUERY_TOO_LARGE,
-      ),
+    if (params.isChartRead === true) {
+      return failure(
+        AppError.internal(
+          "The chart's statement passes the store's limit on a query's size",
+          STORE_QUERY_TOO_LARGE,
+        ),
+      );
+    }
+    return failure(this.statementTooLarge());
+  }
+
+  private statementTooLarge(): AppError {
+    return AppError.badRequest(
+      "The read's statement passes the store's limit on a query's size",
+      "INVALID_QUERY_INPUT",
     );
   }
 
@@ -456,6 +465,7 @@ export class ServingStoreAdapter
         column: join.matchColumn,
         time: join.secondaryTimeColumn,
         columns: builder.secondaryColumnsRead(params, join),
+        filters: params.filters,
       }),
     );
   }
@@ -493,6 +503,12 @@ export class ServingStoreAdapter
    * also be refused once filled.
    */
   async executeQuery(query: StoreQuery): Promise<Result<SchemaData>> {
+    // A built read was measured by its count; a statement wrapping it, such as its device labels,
+    // may be longer.
+    if (!this.client.fitsQuerySize(query.sql)) {
+      return failure(this.statementTooLarge());
+    }
+
     const rows: (string | null)[][] = [];
     const size = new PageBytes();
     const read = await this.client.stream(query.sql, this.settingsOf(query), (row) => {

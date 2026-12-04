@@ -7,6 +7,7 @@ import { orpc } from "@/lib/orpc";
 import {
   createExperimentAccess,
   createExperimentDashboard,
+  createFilterWidget,
   createRichTextWidget,
   createSession,
   createUseSessionResult,
@@ -34,12 +35,14 @@ import { zUpdateExperimentDashboardBody } from "@repo/api/domains/experiment/das
 import { authClient, useSession } from "@repo/auth/client";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { DashboardFiltersProvider } from "./dashboard-filters-context";
 import { DashboardFormShell } from "./dashboard-form-shell";
 import type { DashboardFormValues } from "./dashboard-form-shell";
 import { useDashboardMode } from "./dashboard-mode-context";
 import { useDashboardCopySave } from "./editor/context/dashboard-copy-save-context";
 import { useDashboardEditor } from "./editor/context/dashboard-editor-context";
 import { getPendingDashboardCloseSave } from "./editor/hooks/use-dashboard-autosave";
+import { FilterWidgetEditor } from "./widgets/filter/filter-widget-editor";
 
 // Replace the heavy layout body with a probe that pulls form state out of
 // context. This isolates form-shell's responsibility: setting defaults and
@@ -80,6 +83,80 @@ afterEach(() => {
 });
 
 describe("DashboardFormShell", () => {
+  it("autosaves an all-invalid exclusion with no default and clears its draft on reload", async () => {
+    const widget = createFilterWidget({
+      config: { tableName: "raw_data", column: "dose", operator: "not_in", defaultValue: [2] },
+    });
+    let dashboard = createExperimentDashboard({ widgets: [widget] });
+    const experimentId = dashboard.experimentId;
+    server.mount(contract.experiments.getExperimentDashboard, { body: () => dashboard });
+    server.mount(contract.experiments.getExperimentAccess, {
+      body: createExperimentAccess({
+        experiment: { id: experimentId, status: "active" },
+        isAdmin: true,
+      }),
+    });
+    server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [{ name: "dose", type_name: "DOUBLE", type_text: "DOUBLE" }] },
+    });
+    const patch = server.mount(contract.experiments.updateExperimentDashboard, {
+      body: (call: SpyCall) => {
+        const update = zUpdateExperimentDashboardBody.parse(call.body);
+        dashboard = { ...dashboard, widgets: update.widgets ?? dashboard.widgets };
+        return dashboard;
+      },
+    });
+
+    function FilterEditor() {
+      const { control } = useFormContext<DashboardFormValues>();
+      const current = useWatch({ control, name: "widgets.0" });
+      if (current.type !== "filter") return null;
+      return (
+        <DashboardFiltersProvider widgets={[current]}>
+          <FilterWidgetEditor widget={current} experimentId={experimentId} widgetIndex={0} />
+        </DashboardFiltersProvider>
+      );
+    }
+
+    function DashboardRoute() {
+      const { data, isLoading, error } = useExperimentDashboard(dashboard.id, experimentId);
+      return (
+        <DashboardFormShell
+          experimentId={experimentId}
+          dashboardId={dashboard.id}
+          dashboard={data}
+          isLoading={isLoading}
+          error={error}
+          initialMode="edit"
+        >
+          <FilterEditor />
+        </DashboardFormShell>
+      );
+    }
+
+    const user = userEvent.setup();
+    const first = render(<DashboardRoute />);
+    await waitFor(() => expect(screen.getByTestId("probe-mode")).toHaveTextContent("edit"));
+    const input = await screen.findByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    expect(input).toHaveValue("2");
+    await user.clear(input);
+    await user.paste("bad");
+    expect(await screen.findByText("dataFilters.ignoredNonNumbers")).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(dashboard.widgets[0]?.config).not.toHaveProperty("defaultValue");
+    });
+    expect(patch.body).toMatchObject({ widgets: [{ id: widget.id }] });
+    expect(input).toHaveValue("bad");
+
+    first.unmount();
+    render(<DashboardRoute />);
+    expect(await screen.findByPlaceholderText("dataFilters.placeholderCommaSeparated")).toHaveValue(
+      "",
+    );
+    expect(screen.queryByText("dataFilters.ignoredNonNumbers")).not.toBeInTheDocument();
+  });
+
   it.each(["stale", "published"] as const)(
     "enables chart duplication for a %s experiment admin",
     async (status) => {
