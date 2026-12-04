@@ -106,7 +106,9 @@ describe("App consent", () => {
     expect(screen.getByText(`openJII account: ${email}`)).toBeVisible();
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(1);
-    expect(items[0]).toHaveTextContent("Can read what you can open in openJII");
+    expect(items[0]).toHaveTextContent(
+      "Can read what you can open in openJII, including your name and email address",
+    );
 
     const user = userEvent.setup();
     await user.tab();
@@ -171,7 +173,7 @@ describe("App consent", () => {
     [
       "offline_access openjii:write profile openid openjii:read",
       [
-        "Can read what you can open in openJII",
+        "Can read what you can open in openJII, including your name and email address",
         "Can make changes you approve",
         "Can see your name and, if you have one, your profile picture",
         "Stays connected after you sign out",

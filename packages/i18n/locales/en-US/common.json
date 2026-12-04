@@ -1036,7 +1036,7 @@
     "consent": {
       "title": "Connect {{app}}",
       "account": "openJII account: {{email}}",
-      "read": "Can read what you can open in openJII",
+      "read": "Can read what you can open in openJII, including your name and email address",
       "write": "Can make changes you approve",
       "profile": "Can see your name and, if you have one, your profile picture",
       "offlineAccess": "Stays connected after you sign out",

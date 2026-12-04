@@ -1,4 +1,6 @@
 import { config } from "dotenv";
+import type * as Nodemailer from "nodemailer";
+import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { resolve } from "path";
 
 import type * as AnalyticsServer from "@repo/analytics/server";
@@ -37,10 +39,19 @@ vi.mock("@repo/auth/server", () => ({
   },
 }));
 
-// Mock nodemailer to prevent actual email sending
-vi.mock("nodemailer", () => ({
-  createTransport: vi.fn(),
-}));
+vi.mock("nodemailer", async (importOriginal) => {
+  const { createTransport } = await importOriginal<typeof Nodemailer>();
+  return {
+    createTransport: vi.fn((options?: SMTPTransport.Options) => {
+      if (
+        options?.url?.startsWith("smtp://127.0.0.1:") &&
+        options.url === process.env.OPENJII_TEST_SMTP_URL
+      ) {
+        return createTransport(options);
+      }
+    }),
+  };
+});
 
 // Mock email template rendering
 vi.mock("@repo/transactional/render/access-granted-notification", () => ({
