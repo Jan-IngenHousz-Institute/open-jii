@@ -456,6 +456,7 @@ export class ServingStoreAdapter
         column: join.matchColumn,
         time: join.secondaryTimeColumn,
         columns: builder.secondaryColumnsRead(params, join),
+        filters: params.filters,
       }),
     );
   }

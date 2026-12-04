@@ -1483,6 +1483,9 @@
     "renamedExportName": "In exportierten Dateien heißt es {{key}}."
   },
   "dataFilters": {
+    "operatorNotIn": "nicht in",
+    "ignoredNonNumbers": "Werte, die keine Zahlen sind, wurden ignoriert ({{values}}).",
+    "ignoredPreciseNumbers": "Werte, die für einen exakten Vergleich zu genau sind, wurden ignoriert ({{values}}).",
     "placeholderSubstring": "Teilstring",
     "placeholderValue": "Wert",
     "placeholderCommaSeparated": "Wert1, Wert2, …",

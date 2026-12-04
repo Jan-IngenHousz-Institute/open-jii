@@ -214,6 +214,7 @@
     "noData": "Geen gegevens beschikbaar",
     "configuration": "Configuratiefout",
     "invalidConfiguration": "Ongeldige grafiekconfiguratie",
+    "missingColumn": "Kolom \"{{column}}\" bestaat niet meer in deze tabel",
     "heatmapSameColumnAxes": "X en Y gebruiken dezelfde kolom. De grafiek heeft twee verschillende kolommen nodig om een rij × kolom-raster te vormen.",
     "heatmapSingleAxisValue": "Elke as heeft minstens 2 verschillende waarden nodig. De geselecteerde kolom(men) heeft slechts één waargenomen waarde.",
     "heatmapFlatZ": "Alle celwaarden zijn identiek. De grafiek heeft variërende Z-waarden tussen cellen nodig om kleur weer te geven.",

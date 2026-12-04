@@ -214,6 +214,7 @@
     "noData": "Keine Daten verfügbar",
     "configuration": "Konfigurationsfehler",
     "invalidConfiguration": "Ungültige Diagrammkonfiguration",
+    "missingColumn": "Spalte \"{{column}}\" existiert in dieser Tabelle nicht mehr",
     "heatmapSameColumnAxes": "X und Y verwenden dieselbe Spalte. Das Diagramm benötigt zwei verschiedene Spalten, um ein Zeilen × Spalten-Gitter zu bilden.",
     "heatmapSingleAxisValue": "Jede Achse benötigt mindestens 2 unterschiedliche Werte. Die ausgewählte(n) Spalte(n) haben nur einen beobachteten Wert.",
     "heatmapFlatZ": "Alle Zellwerte sind identisch. Das Diagramm benötigt variierende Z-Werte zwischen Zellen, um Farbe darzustellen.",
