@@ -14,7 +14,7 @@ import type { Server } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { z } from "zod";
 
-import { mcpIssuer, mcpResource, MCP_SCOPES } from "@repo/auth/mcp";
+import { mcpIssuer, mcpResource, MCP_SCOPES, oauthLoginPage } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import {
   and,
@@ -912,44 +912,58 @@ describe("OAuth token requests over HTTP", () => {
     expect(JSON.parse(again.text)).toMatchObject({ error: "invalid_grant" });
   });
 
-  const boundTokenRefusal =
-    "This server issues bearer tokens only, and the app's metadata requires bound tokens.";
+  const boundTokenRefusal = {
+    error: "invalid_client",
+    error_description:
+      "This server issues bearer tokens only, and the app's metadata requires bound tokens.",
+  };
+  const navigation = { origin: webOrigin, accept: "text/html", "sec-fetch-mode": "navigate" };
 
-  function publishMetadata(origin: string, document: Record<string, unknown>) {
+  function publishMetadata(
+    origin: string,
+    document: Record<string, unknown>,
+    status = 200,
+  ): { clientId: string; fetches: () => number } {
     const clientId = `${origin}/oauth/client.json`;
     clientIds.push(clientId);
+    let fetches = 0;
     nock(origin)
+      .persist()
       .get("/oauth/client.json")
-      .reply(200, {
-        client_id: clientId,
-        client_name: "Research app",
-        redirect_uris: [redirectUri],
-        token_endpoint_auth_method: "none",
-        grant_types: ["authorization_code", "refresh_token"],
-        response_types: ["code"],
-        ...document,
+      .reply(() => {
+        fetches += 1;
+        return [
+          status,
+          {
+            client_id: clientId,
+            client_name: "Research app",
+            redirect_uris: [redirectUri],
+            token_endpoint_auth_method: "none",
+            grant_types: ["authorization_code", "refresh_token"],
+            response_types: ["code"],
+            ...document,
+          },
+        ];
       });
-    return clientId;
+    return { clientId, fetches: () => fetches };
   }
 
   async function authorizeOverHttp(clientId: string, cookie: string) {
     const { query, verifier } = authorizationParameters(clientId, { resource: mcpResource });
-    const answer = await overHttp("GET", `${authorizePath}?${query}`, {
-      cookie,
-      origin: webOrigin,
-      accept: "text/html",
-      "sec-fetch-mode": "navigate",
-    });
-    expect(answer.status).toBe(302);
+    const answer = await overHttp("GET", `${authorizePath}?${query}`, { cookie, ...navigation });
+    return { answer, verifier };
+  }
+
+  async function redirectedTo(clientId: string, cookie: string) {
+    const { answer, verifier } = await authorizeOverHttp(clientId, cookie);
+    expect(answer.status, answer.text).toBe(302);
     return { location: new URL(answer.location ?? ""), verifier };
   }
 
-  function expectRefusalPage(location: URL) {
-    expect(`${location.origin}${location.pathname}`).toBe(
-      `${auth.options.baseURL}${auth.options.basePath}/error`,
-    );
-    expect(location.searchParams.get("error")).toBe("invalid_client");
-    expect(location.searchParams.get("error_description")).toBe(boundTokenRefusal);
+  function expectRefusal(answer: { status: number; location?: string; text: string }) {
+    expect(answer.status, answer.text).toBe(400);
+    expect(answer.location).toBeUndefined();
+    expect(JSON.parse(answer.text)).toEqual(boundTokenRefusal);
   }
 
   async function issuedCodes(clientId: string) {
@@ -959,27 +973,35 @@ describe("OAuth token requests over HTTP", () => {
       .where(like(verifications.value, `%"client_id":"${clientId}"%`));
   }
 
-  it("refuses an app whose metadata requires bound tokens before the researcher approves it", async () => {
-    const { cookie } = await signIn();
-    const clientId = publishMetadata("https://8.8.4.21", { dpop_bound_access_tokens: true });
-
-    const { location } = await authorizeOverHttp(clientId, cookie);
-    expectRefusalPage(location);
-    expect(await issuedCodes(clientId)).toEqual([]);
-    const [stored] = await db
+  async function storedFlag(clientId: string) {
+    return db
       .select({ dpopBoundAccessTokens: oauthClients.dpopBoundAccessTokens })
       .from(oauthClients)
       .where(eq(oauthClients.clientId, clientId));
-    expect(stored).toEqual({ dpopBoundAccessTokens: true });
+  }
+
+  it("refuses a first-contact app whose metadata requires bound tokens after one metadata fetch", async () => {
+    const { cookie } = await signIn();
+    const { clientId, fetches } = publishMetadata("https://8.8.4.21", {
+      dpop_bound_access_tokens: true,
+    });
+
+    expectRefusal((await authorizeOverHttp(clientId, cookie)).answer);
+    expect(fetches()).toBe(1);
+    expect(await issuedCodes(clientId)).toEqual([]);
+    expect(await storedFlag(clientId)).toEqual([{ dpopBoundAccessTokens: true }]);
   });
 
-  it("connects an app whose metadata does not require bound tokens", async () => {
+  it("connects an app whose metadata does not require bound tokens after one metadata fetch", async () => {
     const { cookie } = await signIn();
-    const clientId = publishMetadata("https://8.8.4.22", { dpop_bound_access_tokens: false });
+    const { clientId, fetches } = publishMetadata("https://8.8.4.22", {
+      dpop_bound_access_tokens: false,
+    });
 
-    const { location, verifier } = await authorizeOverHttp(clientId, cookie);
+    const { location, verifier } = await redirectedTo(clientId, cookie);
     expect(location.pathname).toBe("/oauth/consent");
     const code = await approve(location, cookie);
+    expect(fetches()).toBe(1);
     await plainTokens({
       client_id: clientId,
       grant_type: "authorization_code",
@@ -990,27 +1012,136 @@ describe("OAuth token requests over HTTP", () => {
     await expectNoBinding(clientId, ["refresh"]);
   });
 
-  it("refuses a stored app that requires bound tokens before consent and at consent", async () => {
+  it("answers an app whose metadata document is missing as an invalid client", async () => {
+    const { cookie } = await signIn();
+    const { clientId, fetches } = publishMetadata("https://8.8.4.24", {}, 404);
+
+    const { answer } = await authorizeOverHttp(clientId, cookie);
+    expect(answer.status, answer.text).toBe(400);
+    expect(JSON.parse(answer.text)).toMatchObject({ error: "invalid_client" });
+    expect(fetches()).toBe(1);
+    expect(await storedFlag(clientId)).toEqual([]);
+  });
+
+  it("refuses an approved app whose refreshed metadata requires bound tokens without sending its code", async () => {
+    const { cookie, userId } = await signIn();
+    const { clientId, fetches } = publishMetadata("https://8.8.4.23", {
+      dpop_bound_access_tokens: true,
+    });
+    await seedClient({ clientId, clientDiscoveryId: "cimd", dpopBoundAccessTokens: false });
+    await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+    const now = new Date();
+    await db.insert(oauthConsents).values({
+      clientId,
+      userId,
+      scopes,
+      resources: [mcpResource],
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const { answer } = await authorizeOverHttp(clientId, cookie);
+    expectRefusal(answer);
+    expect(answer.text).not.toContain("code");
+    expect(fetches()).toBe(1);
+    expect(await storedFlag(clientId)).toEqual([{ dpopBoundAccessTokens: true }]);
+  });
+
+  it("refuses a stored app that requires bound tokens at authorize, consent and account choice", async () => {
     const { cookie } = await signIn();
     const required = await seedClient({ dpopBoundAccessTokens: true });
-    expectRefusalPage((await authorizeOverHttp(required.clientId, cookie)).location);
+    expectRefusal((await authorizeOverHttp(required.clientId, cookie)).answer);
 
     const { clientId } = await seedClient();
     await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
-    const { location } = await authorizeOverHttp(clientId, cookie);
+    const { location } = await redirectedTo(clientId, cookie);
     expect(location.pathname).toBe("/oauth/consent");
     await db
       .update(oauthClients)
       .set({ dpopBoundAccessTokens: true })
       .where(eq(oauthClients.clientId, clientId));
-    const answer = await overHttp(
-      "POST",
-      `${auth.options.basePath}/oauth2/consent`,
-      { cookie, origin: webOrigin, accept: "application/json", "content-type": "application/json" },
-      JSON.stringify({ accept: true, oauth_query: location.search.slice(1) }),
+    const signed = location.search.slice(1);
+    const answers = {
+      origin: webOrigin,
+      accept: "application/json",
+      "content-type": "application/json",
+    };
+    expectRefusal(
+      await overHttp(
+        "POST",
+        `${auth.options.basePath}/oauth2/consent`,
+        { cookie, ...answers },
+        JSON.stringify({ accept: true, oauth_query: signed }),
+      ),
     );
-    expect(answer.status).toBe(200);
-    expectRefusalPage(new URL(redirectResponse.parse(JSON.parse(answer.text)).url));
+    expectRefusal(
+      await overHttp(
+        "POST",
+        `${auth.options.basePath}/oauth2/continue`,
+        { cookie, ...answers },
+        JSON.stringify({ selected: true, oauth_query: signed }),
+      ),
+    );
     expect(await issuedCodes(clientId)).toEqual([]);
   });
+
+  it.each(["consent", "continue"])(
+    "neither fetches nor stores an app named in an unsigned %s request",
+    async (endpoint) => {
+      const { cookie } = await signIn();
+      const { clientId, fetches } = publishMetadata("https://8.8.4.25", {
+        dpop_bound_access_tokens: true,
+      });
+      const { query } = authorizationParameters(clientId, { resource: mcpResource });
+      query.set("sig", "forged");
+
+      const answer = await overHttp(
+        "POST",
+        `${auth.options.basePath}/oauth2/${endpoint}`,
+        {
+          cookie,
+          origin: webOrigin,
+          accept: "application/json",
+          "content-type": "application/json",
+        },
+        JSON.stringify({ accept: true, selected: true, oauth_query: query.toString() }),
+      );
+      expect(answer.status, answer.text).toBe(400);
+      expect(JSON.parse(answer.text)).toMatchObject({ error: "invalid_signature" });
+      expect(fetches()).toBe(0);
+      expect(await storedFlag(clientId)).toEqual([]);
+    },
+  );
+
+  it.each(["GET", "POST"])(
+    "refuses an app whose flag turns on while the researcher signs in, after a %s authorization",
+    async (method) => {
+      const { clientId } = await seedClient();
+      await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+      const { query } = authorizationParameters(clientId, { resource: mcpResource });
+      const started =
+        method === "GET"
+          ? await overHttp("GET", `${authorizePath}?${query}`, navigation)
+          : await overHttp("POST", authorizePath, navigation, query.toString());
+      expect(started.status, started.text).toBe(302);
+      const login = new URL(started.location ?? "");
+      expect(`${login.origin}${login.pathname}`).toBe(oauthLoginPage);
+
+      await db
+        .update(oauthClients)
+        .set({ dpopBoundAccessTokens: true })
+        .where(eq(oauthClients.clientId, clientId));
+      const email = `${randomUUID()}@example.com`;
+      await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+      const { otp } = await auth.api.getVerificationOTP({ query: { email, type: "sign-in" } });
+      const resumed = await overHttp(
+        "POST",
+        `${auth.options.basePath}/sign-in/email-otp`,
+        { origin: webOrigin, accept: "application/json", "content-type": "application/json" },
+        JSON.stringify({ email, otp, oauth_query: login.search.slice(1) }),
+      );
+      expectRefusal(resumed);
+      expect(await issuedCodes(clientId)).toEqual([]);
+    },
+  );
 });
