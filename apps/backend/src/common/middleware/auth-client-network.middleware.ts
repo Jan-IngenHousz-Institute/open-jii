@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { AUTH_CLIENT_KEY_HEADER } from "@repo/auth/options";
+import { AUTH_CLIENT_NETWORK_KEY_HEADER } from "@repo/auth/options";
 import { auth } from "@repo/auth/server";
 
 import { resolveForwardedClientAddress } from "../utils/forwarded-client-address";
@@ -18,23 +18,23 @@ function clientNetwork(address: string): string {
   return [...leading, ...zeros, ...trailing].slice(0, 4).join(":");
 }
 
-function makeClientKey(address: string, secret: string): string {
+function makeClientNetworkKey(address: string, secret: string): string {
   const key = createHmac("sha256", secret).update("openjii/auth/rate-limit/v1").digest();
   const digest = createHmac("sha256", key).update(clientNetwork(address)).digest("hex");
   // Better Auth accepts an IP literal, so encode 120 bits in the IPv6 unique local range.
   return `fd${digest.slice(0, 30)}`.replace(/.{4}(?=.)/g, "$&:");
 }
 
-export async function setAuthClientKey(
+export async function setAuthClientNetworkKey(
   request: IncomingMessage,
   _response: ServerResponse,
   next: () => void | Promise<void>,
 ): Promise<void> {
-  delete request.headers[AUTH_CLIENT_KEY_HEADER];
+  delete request.headers[AUTH_CLIENT_NETWORK_KEY_HEADER];
   const address = resolveForwardedClientAddress(request.headers["x-forwarded-for"]);
   if (address) {
     const { secret } = await auth.$context;
-    request.headers[AUTH_CLIENT_KEY_HEADER] = makeClientKey(address, secret);
+    request.headers[AUTH_CLIENT_NETWORK_KEY_HEADER] = makeClientNetworkKey(address, secret);
   }
   return next();
 }

@@ -18,7 +18,7 @@ describe("Auth client network rate limits", () => {
     await db.execute(sql`create schema ${schema}`);
     try {
       // Each test run has its own tables, shared by its two production processes.
-      for (const name of ["rate_limits", "sessions", "users", "verifications"]) {
+      for (const name of ["api_keys", "rate_limits", "sessions", "users", "verifications"]) {
         const table = sql.identifier(name);
         await db.execute(sql`create table ${schema}.${table} (like public.${table} including all)`);
       }
