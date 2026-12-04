@@ -49,6 +49,8 @@ export interface ZoomReadInput {
 export interface ZoomRead {
   /** Rows to draw in place of the chart's own read, once the first answer is in. */
   rows: Record<string, unknown>[] | undefined;
+  /** The extent found no x value to draw at, so no rows will come. */
+  hasNoRange: boolean;
   /** How many table rows the drawing stands for. */
   total: number | undefined;
   isBucketed: boolean;
@@ -94,7 +96,13 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   const extentRow = extent.data?.[0]?.data?.rows[0];
   const fullRange = extentRow ? rangeOf(extentRow.x_from, extentRow.x_to) : undefined;
   const window = input.window ?? fullRange;
-  const windowFilters = window ? [...(filters ?? []), windowFilter(xColumn, scale, window)] : [];
+  const hasNoRange = extent.isSuccess && window === undefined;
+  // Unzoomed, the extent's lower bound alone keeps rows with no x out; its millisecond upper bound
+  // would cut finer timestamps at the top.
+  const xFilter = input.window
+    ? windowFilter(xColumn, scale, input.window)
+    : fullRange && extentFilter(xColumn, scale, fullRange[0]);
+  const windowFilters = xFilter ? [...(filters ?? []), xFilter] : [];
 
   const bucketInput = (chunk: SeriesChunk) => ({
     params: { id: experimentId },
@@ -145,6 +153,7 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   // While a new window's counts are loading, the previous window's stand in for the drawing, but
   // they say nothing about how many rows the new window holds.
   const fitsOneRead = !buckets.isPlaceholderData && total !== undefined && total <= BUCKETED_ROWS;
+  const readsWindow = enabled && fitsOneRead;
 
   const windowRead = useExperimentVisualizationData(
     experimentId,
@@ -155,7 +164,7 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
       orderBy: xColumn,
       orderDirection: "ASC",
     },
-    enabled && fitsOneRead,
+    readsWindow,
   );
 
   const drawnBuckets = useMemo(
@@ -166,12 +175,15 @@ export function useZoomRead(input: ZoomReadInput): ZoomRead {
   const windowRows = fitsOneRead ? windowRead.data?.rows : undefined;
   const isBucketed = windowRows === undefined && drawnBuckets !== undefined;
   return {
-    rows: windowRows ?? drawnBuckets,
+    // A disabled bucket read still hands back the previous drawing as its placeholder.
+    rows: hasNoRange ? undefined : (windowRows ?? drawnBuckets),
+    hasNoRange,
     total,
     isBucketed,
     isPartial: isBucketed && buckets.data?.[0]?.data?.truncated === true,
     truncation: isBucketed ? undefined : truncationOf(windowRead.data),
-    error: extent.error ?? buckets.error ?? windowRead.error,
+    // A disabled read still reports the cached failure of whichever read shares its key.
+    error: extent.error ?? buckets.error ?? (readsWindow ? windowRead.error : null),
   };
 }
 
@@ -184,7 +196,7 @@ function filtersParam(
 function rangeOf(from: unknown, to: unknown): AxisRange | undefined {
   const start = axisPosition(typeof from === "string" || typeof from === "number" ? from : null);
   const end = axisPosition(typeof to === "string" || typeof to === "number" ? to : null);
-  return Number.isFinite(start) && Number.isFinite(end) && start < end ? [start, end] : undefined;
+  return Number.isFinite(start) && Number.isFinite(end) && start <= end ? [start, end] : undefined;
 }
 
 function windowFilter(
@@ -195,6 +207,11 @@ function windowFilter(
   const value =
     scale === "time" ? [new Date(from).toISOString(), new Date(to).toISOString()] : [from, to];
   return { column: xColumn, operator: "between", value };
+}
+
+function extentFilter(xColumn: string, scale: AxisScale, from: number): ExperimentDataFilter {
+  const value = scale === "time" ? new Date(from).toISOString() : from;
+  return { column: xColumn, operator: "greater_than_or_equal", value };
 }
 
 function seriesChunks(yColumns: string[]): SeriesChunk[] {
@@ -250,11 +267,14 @@ function bucketAggregation(
   splitColumns: string[],
   [from, to]: AxisRange,
 ): ExperimentDataAggregation {
+  // A window of one x value is one bucket at any width, and the API takes only positive widths.
+  const width = to > from ? (to - from) / WINDOW_BUCKETS : 1;
+
   return {
     groupBy: [
       {
         column: xColumn,
-        widthBucket: { origin: from, width: (to - from) / WINDOW_BUCKETS, scale },
+        widthBucket: { origin: from, width, scale },
       },
       ...splitColumns.map((column) => ({ column })),
     ],
