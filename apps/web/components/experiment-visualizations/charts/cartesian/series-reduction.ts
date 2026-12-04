@@ -56,13 +56,26 @@ export function rangeEdgePosition(value: unknown): number {
   return isZoneless ? Date.parse(`${value.replace(" ", "T")}Z`) : Date.parse(value);
 }
 
-/** Whether a line's points all sit on one spot, where it strokes nothing and only a marker shows. */
+/**
+ * Whether a line's points all sit on one spot, where it strokes nothing and only a marker shows.
+ * Points with no x or no y draw nothing, so they are passed over.
+ */
 export function sitsOnOneSpot(x: CartesianSeries["x"], y: CartesianSeries["y"]): boolean {
   const spotOf = (value: CartesianSeries["x"][number]) =>
     value instanceof Date ? value.getTime() : value;
-  const firstX = spotOf(x[0] ?? null);
+  const isMissing = (value: string | number | null) => value === null || Number.isNaN(value);
+  const isGap = (index: number) => isMissing(y[index]) || isMissing(spotOf(x[index]));
 
-  return y.length > 0 && y.every((value, index) => value === y[0] && spotOf(x[index]) === firstX);
+  const first = y.findIndex((_, index) => !isGap(index));
+  if (first === -1) {
+    return false;
+  }
+
+  const firstX = spotOf(x[first]);
+  const firstY = y[first];
+  return y.every(
+    (value, index) => isGap(index) || (value === firstY && spotOf(x[index]) === firstX),
+  );
 }
 
 /**
@@ -107,7 +120,7 @@ export function reduceSeries(
 
   // A line whose points sit on one spot is drawn by its marker alone, so it keeps it.
   const hasDroppableMarkers = (one: CartesianSeries) =>
-    isLine(one) && one.mode === "lines+markers" && !sitsOnOneSpot(one.x, one.y);
+    isLine(one) && one.mode === "lines+markers" && one.y.length > 1 && !sitsOnOneSpot(one.x, one.y);
 
   const isThinned = reduced.some((one, index) => one !== series[index]);
   const isDroppingMarkers =
