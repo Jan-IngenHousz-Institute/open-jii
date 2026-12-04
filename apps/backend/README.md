@@ -33,6 +33,10 @@ with the next token, or one per request when several arrive at once, and publish
 psql "$DATABASE_URL" -c 'DELETE FROM jwks;'
 ```
 
+If the endpoint cannot load the keys it needs, it returns a retryable HTTP 500.
+After the key store returns, the endpoint can still return that error for up to
+30 seconds while it waits to retry the key lookup.
+
 ### Scripts
 
 ```bash
@@ -55,6 +59,10 @@ pnpm --filter backend docker:down
 ```
 
 ### Check the MCP endpoint
+
+The endpoint checks the route and feature flag, then authenticates the bearer
+credential and checks its scope before reading the body. An unusable credential
+gets a 401 challenge. The SDK reads authenticated request bodies up to 4 MiB.
 
 Start two local backend processes on different ports with the same seeded Postgres
 database, auth secret, and canonical `NEXT_PUBLIC_API_URL`. Start the web app with

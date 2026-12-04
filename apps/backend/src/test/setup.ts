@@ -3,7 +3,6 @@ import type * as Nodemailer from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { resolve } from "path";
 
-import type * as AnalyticsServer from "@repo/analytics/server";
 import type * as AuthServer from "@repo/auth/server";
 
 // Setup environment variables for tests FIRST before any other imports
@@ -120,12 +119,4 @@ vi.mock("@repo/transactional/render/data-upload-failed-notification", () => ({
 
 vi.mock("@repo/transactional/render/data-upload-partly-completed-notification", () => ({
   renderDataUploadPartlyCompletedNotification: vi.fn(),
-}));
-
-// Mock analytics server
-vi.mock("@repo/analytics/server", async (importOriginal) => ({
-  ...(await importOriginal<typeof AnalyticsServer>()),
-  initializePostHogServer: vi.fn(),
-  getPostHogServerClient: vi.fn(() => null),
-  shutdownPostHog: vi.fn(),
 }));
