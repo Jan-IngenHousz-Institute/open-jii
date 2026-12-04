@@ -1,10 +1,39 @@
+import { Logger } from "@nestjs/common";
 import { createHmac } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { BlockList } from "node:net";
 
 import { AUTH_CLIENT_NETWORK_KEY_HEADER } from "@repo/auth/options";
 import { auth } from "@repo/auth/server";
 
-import { resolveForwardedClientAddress } from "../utils/forwarded-client-address";
+import {
+  normalizeClientAddress,
+  resolveForwardedClientAddress,
+  splitForwardedChain,
+} from "../utils/forwarded-client-address";
+
+const logger = new Logger("AuthClientNetwork");
+const privateNetworks = new BlockList();
+privateNetworks.addSubnet("10.0.0.0", 8, "ipv4");
+privateNetworks.addSubnet("172.16.0.0", 12, "ipv4");
+privateNetworks.addSubnet("192.168.0.0", 16, "ipv4");
+privateNetworks.addSubnet("fc00::", 7, "ipv6");
+let warnedAboutForwardedChain = false;
+
+function connectionPeer(request: IncomingMessage): string | undefined {
+  const peer = normalizeClientAddress(request.socket.remoteAddress);
+  if (!warnedAboutForwardedChain) {
+    warnedAboutForwardedChain = true;
+    logger.warn({
+      msg: "Auth request has no resolvable forwarded viewer",
+      forwardedEntries: splitForwardedChain(request.headers["x-forwarded-for"]).length,
+      peerIsPrivate: peer
+        ? privateNetworks.check(peer, peer.includes(":") ? "ipv6" : "ipv4")
+        : null,
+    });
+  }
+  return peer;
+}
 
 function clientNetwork(address: string): string {
   if (!address.includes(":")) return address;
@@ -31,7 +60,8 @@ export async function setAuthClientNetworkKey(
   next: () => void | Promise<void>,
 ): Promise<void> {
   delete request.headers[AUTH_CLIENT_NETWORK_KEY_HEADER];
-  const address = resolveForwardedClientAddress(request.headers["x-forwarded-for"]);
+  const address =
+    resolveForwardedClientAddress(request.headers["x-forwarded-for"]) ?? connectionPeer(request);
   if (address) {
     const { secret } = await auth.$context;
     request.headers[AUTH_CLIENT_NETWORK_KEY_HEADER] = makeClientNetworkKey(address, secret);

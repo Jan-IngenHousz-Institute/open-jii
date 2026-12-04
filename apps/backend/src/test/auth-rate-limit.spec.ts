@@ -9,7 +9,7 @@ import { db, sql } from "@repo/database";
 const run = promisify(execFile);
 
 describe("Auth client network rate limits", () => {
-  it("persists viewer pseudonyms and the fallback across production processes", async () => {
+  it("persists viewer and connection peer pseudonyms across production processes", async () => {
     const namespace = `auth_rate_limit_${randomUUID().replaceAll("-", "")}`;
     const schema = sql.identifier(namespace);
     const databaseUrl = new URL(process.env.DATABASE_URL ?? "");
