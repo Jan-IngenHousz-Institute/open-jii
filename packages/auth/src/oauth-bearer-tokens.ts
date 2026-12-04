@@ -1,4 +1,6 @@
+import { getOAuthProviderApi } from "@better-auth/oauth-provider";
 import type { BetterAuthPlugin } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 
 import { sharedAuthOptions } from "./options.ts";
 
@@ -14,6 +16,57 @@ const providerDiscoveryPaths = new Set([
   `${sharedAuthOptions.basePath}/.well-known/oauth-authorization-server`,
   `${sharedAuthOptions.basePath}/.well-known/openid-configuration`,
 ]);
+
+const clientChoicePaths = new Set(["/oauth2/authorize", "/oauth2/consent", "/oauth2/continue"]);
+
+const boundTokenRefusal =
+  "This server issues bearer tokens only, and the app's metadata requires bound tokens.";
+
+interface ClientChoiceRequest {
+  path?: string;
+  method?: string;
+  query?: unknown;
+  body?: unknown;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function chosenClientId({ path, method, query, body }: ClientChoiceRequest) {
+  if (path === "/oauth2/authorize") {
+    const parameters = method === "POST" ? body : query;
+    return isRecord(parameters) && typeof parameters.client_id === "string"
+      ? parameters.client_id
+      : undefined;
+  }
+  if (!path || !clientChoicePaths.has(path) || !isRecord(body)) return undefined;
+  if (typeof body.oauth_query !== "string") return undefined;
+  return new URLSearchParams(body.oauth_query).get("client_id") ?? undefined;
+}
+
+export function requiresBoundTokens(client: {
+  dpopBoundAccessTokens?: unknown;
+  metadata?: unknown;
+}) {
+  if (client.dpopBoundAccessTokens === true) return true;
+  let metadata = client.metadata;
+  if (typeof metadata === "string") {
+    try {
+      metadata = JSON.parse(metadata);
+    } catch {
+      return false;
+    }
+  }
+  return isRecord(metadata) && metadata.dpop_bound_access_tokens === true;
+}
+
+export function boundTokenRefusalUrl(errorPage: string) {
+  const url = new URL(errorPage);
+  url.searchParams.set("error", "invalid_client");
+  url.searchParams.set("error_description", boundTokenRefusal);
+  return url.toString();
+}
 
 type ProviderAnswer = (
   request: Request,
@@ -76,7 +129,8 @@ export async function bearerTokensOnly(
 }
 
 // Keeps the server to bearer tokens: a token request's DPoP proof and an authorization request's
-// dpop_jkt are dropped before the provider reads them, and discovery offers no key-bound tokens.
+// dpop_jkt are dropped before the provider reads them, discovery offers no key-bound tokens, and an
+// app whose metadata requires bound tokens is refused before the researcher is asked to approve it.
 export function oauthBearerTokens() {
   return {
     id: "openjii-oauth-bearer-tokens",
@@ -84,5 +138,32 @@ export function oauthBearerTokens() {
       bearerTokensOnly(request, async (forwarded) =>
         ctx.getPlugin("oauth-provider")?.onRequest(forwarded, ctx),
       ),
+    hooks: {
+      before: [
+        {
+          matcher: (ctx) => clientChoicePaths.has(ctx.path ?? ""),
+          handler: createAuthMiddleware(async (ctx) => {
+            const clientId = chosenClientId(ctx);
+            const provider = ctx.context.getPlugin("oauth-provider");
+            if (!clientId || !provider) return;
+            let client;
+            try {
+              client = await getOAuthProviderApi(ctx, provider.options).getClient(clientId);
+            } catch {
+              return;
+            }
+            if (!client || !requiresBoundTokens(client)) return;
+            const url = boundTokenRefusalUrl(
+              ctx.context.options.onAPIError?.errorURL ?? `${ctx.context.baseURL}/error`,
+            );
+            const fromFetch = ctx.request?.headers.get("sec-fetch-mode") === "cors";
+            if (fromFetch || ctx.headers?.get("accept")?.includes("application/json")) {
+              return ctx.json({ redirect: true, url });
+            }
+            throw ctx.redirect(url);
+          }),
+        },
+      ],
+    },
   } satisfies BetterAuthPlugin;
 }
