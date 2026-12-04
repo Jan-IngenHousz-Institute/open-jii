@@ -33,9 +33,10 @@ with the next token, or one per request when several arrive at once, and publish
 psql "$DATABASE_URL" -c 'DELETE FROM jwks;'
 ```
 
-If the endpoint cannot load the keys it needs, it returns a retryable HTTP 500.
-After the key store returns, the endpoint can still return that error for up to
-30 seconds while it waits to retry the key lookup.
+If the endpoint cannot load a token's signing key, it returns a retryable HTTP 500.
+That token can still receive the same error for up to 30 seconds after the key store
+returns, while the endpoint waits to retry the lookup. Tokens the endpoint can
+identify as expired or invalid receive a 401 challenge.
 
 ### Scripts
 
