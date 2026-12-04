@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
 
+import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
 import type {
   IotDeviceGroup,
@@ -10,16 +11,21 @@ import type {
   IotDeviceGroupMonitoring,
 } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 
+import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { AwsAdapter } from "../../common/modules/aws/aws.adapter";
 import { DatabricksAdapter } from "../../common/modules/databricks/databricks.adapter";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
+import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
+import { DeviceDataSourceService } from "../application/services/device-data-source.service";
 import { GetIotDeviceGroupMonitoringUseCase } from "../application/use-cases/get-iot-device-group-monitoring/get-iot-device-group-monitoring";
 import { IssueIotDeviceGroupCredentialsUseCase } from "../application/use-cases/issue-iot-device-group-credentials/issue-iot-device-group-credentials";
 import { OnboardIotDeviceGroupUseCase } from "../application/use-cases/onboard-iot-device-group/onboard-iot-device-group";
 import { RevokeIotDeviceGroupCredentialsUseCase } from "../application/use-cases/revoke-iot-device-group-credentials/revoke-iot-device-group-credentials";
 import { RotateIotDeviceGroupCredentialsUseCase } from "../application/use-cases/rotate-iot-device-group-credentials/rotate-iot-device-group-credentials";
+import { IOT_SERVING_STORE_PORT } from "../core/ports/serving-store.port";
+import type { ServingStorePort } from "../core/ports/serving-store.port";
 
 const MONITORING_RANGE = {
   from: "2026-08-17T00:00:00.000Z",
@@ -616,6 +622,54 @@ describe("IotDeviceGroupController", () => {
         .withAuth(userId)
         .query(MONITORING_RANGE)
         .expect(StatusCodes.INTERNAL_SERVER_ERROR);
+    });
+
+    it("reads the group's facts from the store once the session user's store flag is on", async () => {
+      const group = await createGroup();
+      const device = await testApp.createIotDevice({ createdBy: userId, name: "Gateway" });
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.addIotDeviceGroupMembers, { groupId: group.id }))
+        .withAuth(userId)
+        .send({ deviceIds: [device.id] })
+        .expect(StatusCodes.OK);
+      const analyticsAdapter: MockAnalyticsAdapter = testApp.module.get(AnalyticsAdapter);
+      analyticsAdapter.setFlag(FEATURE_FLAGS.STORE_EXPERIMENT_READS, true);
+      const servingStore: ServingStorePort = testApp.module.get(IOT_SERVING_STORE_PORT);
+      vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
+      vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
+      const sourceFor = vi.spyOn(testApp.module.get(DeviceDataSourceService), "sourceFor");
+      vi.spyOn(testApp.module.get(AwsAdapter), "searchThingsConnectivity").mockResolvedValue(
+        success(new Map()),
+      );
+      const store = vi
+        .spyOn(servingStore, "getDevicesThroughput")
+        .mockResolvedValue(
+          success([
+            { bucketStart: "2026-08-17T10:00:00.000Z", clientId: device.thingName, count: 4 },
+          ]),
+        );
+      vi.spyOn(servingStore, "getDevicesLastActivity").mockResolvedValue(success(new Map()));
+      vi.spyOn(servingStore, "getDevicesLifecycleEvents").mockResolvedValue(success([]));
+      vi.spyOn(servingStore, "getDevicesDataByExperiment").mockResolvedValue(success([]));
+      vi.spyOn(servingStore, "getDevicesFirmware").mockResolvedValue(success([]));
+      const warehouse = vi.spyOn(testApp.module.get(DatabricksAdapter), "getDevicesThroughput");
+
+      const response: SuperTestResponse<IotDeviceGroupMonitoring> = await testApp
+        .get(
+          testApp.resolveOrpcPath(contract.iot.getIotDeviceGroupMonitoring, {
+            groupId: group.id,
+          }),
+        )
+        .withAuth(userId)
+        .query(MONITORING_RANGE)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.throughput).toEqual([
+        { bucketStart: "2026-08-17T10:00:00.000Z", deviceId: device.id, count: 4 },
+      ]);
+      expect(sourceFor).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: userId }));
+      expect(store).toHaveBeenCalledOnce();
+      expect(warehouse).not.toHaveBeenCalled();
     });
 
     it("rejects a window wider than 31 days (400)", async () => {

@@ -4242,6 +4242,139 @@ describe("ServingStoreAdapter against a store", () => {
       );
       expect(none.value).toEqual(new Map());
     });
+
+    describe("over named devices", () => {
+      const devices = ["tab-1", "tab-2", "tab-3"];
+      const byBucketAndClient = (rows: { bucketStart: string | null; clientId: string | null }[]) =>
+        rows.toSorted((a, b) =>
+          `${a.bucketStart}${a.clientId}`.localeCompare(`${b.bucketStart}${b.clientId}`),
+        );
+
+      beforeAll(async () => {
+        const events = [
+          ["tab-1", "connected", "2026-11-01 09:00:00", "s1", null],
+          ["tab-1", "disconnected", "2026-11-01 18:00:00", "s1", "CONNECTION_LOST"],
+          ["tab-2", "connected", "2026-11-01 12:30:00", "s7", null],
+          ["tab-1", "connected", "2026-11-03 08:00:00", "s2", null],
+          ["tab-9", "connected", "2026-11-01 10:00:00", "s9", null],
+        ].map(
+          ([client_id, event_type, event_timestamp, session_identifier, disconnect_reason]) => ({
+            client_id,
+            event_type,
+            event_timestamp,
+            session_identifier,
+            disconnect_reason,
+            _commit_version: 1,
+            _commit_timestamp: "2026-11-03 09:00:00",
+          }),
+        );
+        await admin.insert({ table: "device_events", values: events, format: "JSONEachRow" });
+      });
+
+      it("counts each device's rows per bucket, none for a replaced copy, up to the limit", async () => {
+        const [all, capped] = await Promise.all([
+          adapter.getDevicesThroughput(devices, from, to, "day", 10),
+          adapter.getDevicesThroughput(devices, from, to, "day", 1),
+        ]);
+
+        assertSuccess(all);
+        assertSuccess(capped);
+        expect(byBucketAndClient(all.value)).toEqual([
+          { bucketStart: "2026-11-01T00:00:00.000Z", clientId: "tab-1", count: 2 },
+          { bucketStart: "2026-11-01T00:00:00.000Z", clientId: "tab-2", count: 2 },
+          { bucketStart: "2026-11-02T00:00:00.000Z", clientId: "tab-1", count: 1 },
+        ]);
+        expect(capped.value).toHaveLength(1);
+        expect(capped.value[0].bucketStart).toBe("2026-11-01T00:00:00.000Z");
+      });
+
+      it("counts the devices' rows per bucket and experiment, in every experiment", async () => {
+        const result = await adapter.getDevicesDataByExperiment(
+          devices,
+          "2026-10-30T00:00:00.000Z",
+          "2026-11-06T00:00:00.000Z",
+          "day",
+          10,
+        );
+
+        assertSuccess(result);
+        expect(result.value).toEqual([
+          { bucketStart: "2026-11-01T00:00:00.000Z", experimentId: experiment, count: 4 },
+          { bucketStart: "2026-11-02T00:00:00.000Z", experimentId: experiment, count: 1 },
+          { bucketStart: "2026-11-05T00:00:00.000Z", experimentId: "devices-tab-other", count: 1 },
+        ]);
+      });
+
+      it("reads each device's versions in the window, newest sighting first, up to the limit", async () => {
+        const [all, capped] = await Promise.all([
+          adapter.getDevicesFirmware(devices, from, to, 10),
+          adapter.getDevicesFirmware(devices, from, to, 2),
+        ]);
+
+        assertSuccess(all);
+        assertSuccess(capped);
+        expect(all.value).toEqual([
+          { clientId: "tab-1", version: "1.1", lastSeen: "2026-11-02T09:00:00.000Z" },
+          { clientId: "tab-2", version: "2.0", lastSeen: "2026-11-01T15:00:00.000Z" },
+          { clientId: "tab-1", version: "1.0", lastSeen: "2026-11-01T12:00:00.000Z" },
+        ]);
+        expect(capped.value).toEqual(all.value.slice(0, 2));
+      });
+
+      it("reads the devices' events in the window, newest first, up to the limit", async () => {
+        const [all, capped] = await Promise.all([
+          adapter.getDevicesLifecycleEvents(devices, from, to, 10),
+          adapter.getDevicesLifecycleEvents(devices, from, to, 2),
+        ]);
+
+        assertSuccess(all);
+        assertSuccess(capped);
+        expect(all.value).toEqual([
+          {
+            clientId: "tab-1",
+            eventType: "disconnected",
+            eventTimestamp: "2026-11-01T18:00:00.000Z",
+            disconnectReason: "CONNECTION_LOST",
+          },
+          {
+            clientId: "tab-2",
+            eventType: "connected",
+            eventTimestamp: "2026-11-01T12:30:00.000Z",
+            disconnectReason: null,
+          },
+          {
+            clientId: "tab-1",
+            eventType: "connected",
+            eventTimestamp: "2026-11-01T09:00:00.000Z",
+            disconnectReason: null,
+          },
+        ]);
+        expect(capped.value).toEqual(all.value.slice(0, 2));
+      });
+
+      it("reads nothing for no devices", async () => {
+        const reads = await Promise.all([
+          adapter.getDevicesThroughput([], from, to, "day", 10),
+          adapter.getDevicesDataByExperiment([], from, to, "day", 10),
+          adapter.getDevicesFirmware([], from, to, 10),
+          adapter.getDevicesLifecycleEvents([], from, to, 10),
+        ]);
+
+        expect(reads).toEqual([success([]), success([]), success([]), success([])]);
+      });
+
+      it("fails a read whose device list passes the store's statement limit as the store's failure", async () => {
+        const many = Array.from(
+          { length: 30_000 },
+          (_, index) => `${"thing-".padEnd(36, "x")}${index}`,
+        );
+
+        const result = await adapter.getDevicesThroughput(many, from, to, "day", 10);
+
+        assertFailure(result);
+        expect(adapter.isStoreFailure(result.error)).toBe(true);
+      });
+    });
   });
 
   describe("a chart's rows read from the table", () => {

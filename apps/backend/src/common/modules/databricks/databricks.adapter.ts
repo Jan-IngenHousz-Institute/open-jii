@@ -15,12 +15,6 @@ import type {
 import type { DatabricksPort as HealthDatabricksPort } from "../../../health/core/ports/databricks.port";
 import type { DeviceLifecycleEventRow } from "../../../iot/core/models/device-lifecycle-event.model";
 import type {
-  GroupExperimentRow,
-  GroupFirmwareRow,
-  GroupLifecycleEventRow,
-  GroupThroughputRow,
-} from "../../../iot/core/ports/databricks.port";
-import type {
   DeviceBatteryRow,
   DeviceFirmwareVersionRow,
   DeviceMacroRow,
@@ -31,6 +25,10 @@ import type {
   ExperimentDeviceSeriesRow,
   ExperimentDeviceStatsRow,
   ExperimentPublisherRow,
+  GroupExperimentRow,
+  GroupFirmwareRow,
+  GroupLifecycleEventRow,
+  GroupThroughputRow,
   MonitoringReadOptions,
 } from "../../../iot/core/ports/device-reads.port";
 import { MetricsTable } from "../../../metrics/core/models/metrics-table.model";
