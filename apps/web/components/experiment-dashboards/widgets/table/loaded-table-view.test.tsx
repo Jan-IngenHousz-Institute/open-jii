@@ -191,6 +191,41 @@ describe("LoadedTableView", () => {
     ]);
   });
 
+  it("reads the selected columns again once the filters change after a rejected read", async () => {
+    server.mount(contract.experiments.getExperimentTables, {
+      body: [createExperimentTable({ identifier: "raw_data" })],
+    });
+    const rejected = server.mount(contract.experiments.queryExperimentData, {
+      status: 400,
+      body: { message: "The read compares a column with a value the store cannot read" },
+    });
+    const { rerender } = render(
+      <LoadedTableView
+        tableName="raw_data"
+        pageSize={25}
+        experimentId="exp-1"
+        selectedColumns={["value"]}
+        widgetFilters={[{ column: "macros", operator: "equals", value: "[" }]}
+      />,
+    );
+    await waitFor(() => expect(rejected.calls).toHaveLength(2));
+
+    const answered = mountDataAndTables({ tableName: "raw_data", rows: [{ id: "r1", value: 7 }] });
+    rerender(
+      <LoadedTableView
+        tableName="raw_data"
+        pageSize={25}
+        experimentId="exp-1"
+        selectedColumns={["value"]}
+        widgetFilters={[{ column: "macros", operator: "equals", value: "[]" }]}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText("7")).toBeInTheDocument());
+
+    expect(rejected.calls.map((call) => readOf(call).columns)).toEqual(["value,id", undefined]);
+    expect(answered.calls.map((call) => readOf(call).columns)).toEqual(["value,id"]);
+  });
+
   it("survives a re-render while data is still loading (no autoReset loop)", async () => {
     server.mount(contract.experiments.getExperimentTables, {
       body: [createExperimentTable({ identifier: "raw_data" })],

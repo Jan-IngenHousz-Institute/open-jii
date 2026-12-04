@@ -70,8 +70,10 @@ export function LoadedTableView({
 
   // Reading only the shown columns spares the warehouse extracting every payload field. A column
   // the table no longer has fails that read, and from then on the widget reads every column rather
-  // than paying for the failure again on each page.
-  const [isProjectionRejected, setIsProjectionRejected] = useState(false);
+  // than paying for the failure again on each page. A filter the API cannot read fails the same
+  // way, so new filters get the shown columns again.
+  const [rejectedFiltersKey, setRejectedFiltersKey] = useState<string | null>(null);
+  const isProjectionRejected = rejectedFiltersKey === filtersKey;
   const readColumns = isProjectionRejected
     ? undefined
     : readColumnsFor(selectedColumns, sortColumn, tableMeta?.errorColumn);
@@ -91,7 +93,7 @@ export function LoadedTableView({
 
   const isRejectingProjection = readColumns !== undefined && isBadRequest(error);
   if (isRejectingProjection) {
-    setIsProjectionRejected(true);
+    setRejectedFiltersKey(filtersKey);
   }
 
   // Stable ref: while loading `tableRows` is undefined, and a fresh `[]` each
