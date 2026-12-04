@@ -11,7 +11,7 @@ import { getApiKeyForSessionCheck } from "./api-key-session.ts";
 import { openJiiEmailOTP } from "./email-otp.ts";
 import { sendConfirmEmailOtpEmail } from "./email/confirmEmailOtpEmail.ts";
 import { sendOtpEmail } from "./email/otpEmail.ts";
-import { AUTH_CLIENT_ADDRESS_HEADER, authSchema, sharedAuthOptions } from "./options.ts";
+import { AUTH_CLIENT_KEY_HEADER, authSchema, sharedAuthOptions } from "./options.ts";
 import { openJiiOrganization } from "./organization/plugin.ts";
 import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in.ts";
 import { orcidProvider } from "./providers/orcid.ts";
@@ -104,7 +104,7 @@ export const auth = betterAuth({
   },
   advanced: {
     ipAddress: {
-      ipAddressHeaders: [AUTH_CLIENT_ADDRESS_HEADER],
+      ipAddressHeaders: [AUTH_CLIENT_KEY_HEADER],
       ipv6Subnet: 128,
     },
     cookiePrefix: `better-auth.${environmentPrefix}`,

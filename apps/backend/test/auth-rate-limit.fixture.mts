@@ -5,16 +5,16 @@ import { resolve } from "node:path";
 import request from "supertest";
 import { runnerImport } from "vite";
 
-import { AUTH_CLIENT_ADDRESS_HEADER, sharedAuthOptions } from "@repo/auth/options";
+import { AUTH_CLIENT_KEY_HEADER, sharedAuthOptions } from "@repo/auth/options";
 import { db, rateLimits, sessions, users } from "@repo/database";
 
-import type * as AuthRegistration from "../common/modules/auth/auth.module";
+import type * as AuthRegistration from "../src/common/modules/auth/auth.module";
 
 strictEqual(process.env.NODE_ENV, "production");
 strictEqual(process.env.TEST, undefined);
 
 const { module } = await runnerImport<typeof AuthRegistration>(
-  resolve(import.meta.dirname, "../common/modules/auth/auth.module.ts"),
+  resolve(import.meta.dirname, "../src/common/modules/auth/auth.module.ts"),
 );
 const app = await NestFactory.create(module.backendAuthModule, {
   logger: false,
@@ -22,10 +22,13 @@ const app = await NestFactory.create(module.backendAuthModule, {
 });
 const sendCodePath = "/email-otp/send-verification-otp";
 const signInPath = "/sign-in/email-otp";
+const viewerA = "2001:db8::a";
+const viewerAOnSameNetwork = "2001:0DB8:0000:0000:fe00::2";
+const viewerB = "2001:db8:0:1::b";
+const edge = "203.0.113.1";
+const viewerAChain = `${viewerA}, ${edge}`;
 
-try {
-  await app.listen(0, "127.0.0.1");
-  const http = request(await app.getUrl());
+async function exerciseBudgets(http: ReturnType<typeof request>) {
   let sequence = 0;
 
   function sendCode(
@@ -35,23 +38,19 @@ try {
   ) {
     const req = http.post(`${sharedAuthOptions.basePath}${sendCodePath}`);
     if (forwardedFor) req.set("X-Forwarded-For", forwardedFor);
-    if (internalAddress) req.set(AUTH_CLIENT_ADDRESS_HEADER, internalAddress);
+    if (internalAddress) req.set(AUTH_CLIENT_KEY_HEADER, internalAddress);
     return req.send({ email, type: "sign-in" });
   }
 
-  const viewerA = "2001:db8::a";
-  const viewerB = "2001:db8::b";
-  const edge = "203.0.113.1";
   const otherAddress = "192.0.2.77";
-  const viewerAChain = `${viewerA}, ${edge}`;
   const viewerBChain = `${viewerB}, ${edge}`;
+  const sameNetworkChain = `${viewerAOnSameNetwork}, ${edge}`;
 
   const viewerAEmail = "auth-rate-limit-viewer-a@example.com";
   await sendCode(viewerAChain, undefined, viewerAEmail).expect(StatusCodes.OK);
-  for (let attempt = 1; attempt < 3; attempt++) {
-    await sendCode(viewerAChain).expect(StatusCodes.OK);
-  }
-  await sendCode(viewerAChain).expect(StatusCodes.TOO_MANY_REQUESTS);
+  await sendCode(viewerAChain).expect(StatusCodes.OK);
+  await sendCode(sameNetworkChain).expect(StatusCodes.OK);
+  await sendCode(sameNetworkChain).expect(StatusCodes.TOO_MANY_REQUESTS);
   await sendCode(`${otherAddress}, ${viewerAChain}`).expect(StatusCodes.TOO_MANY_REQUESTS);
   await sendCode(viewerAChain, otherAddress).expect(StatusCodes.TOO_MANY_REQUESTS);
 
@@ -59,6 +58,9 @@ try {
     await sendCode(`${viewerA}, ${viewerBChain}`, viewerA).expect(StatusCodes.OK);
   }
   await sendCode(viewerBChain).expect(StatusCodes.TOO_MANY_REQUESTS);
+
+  await sendCode(`192.0.2.10, ${edge}`).expect(StatusCodes.OK);
+  await sendCode(`::ffff:192.0.2.10, ${edge}`).expect(StatusCodes.OK);
 
   await sendCode().expect(StatusCodes.OK);
   await sendCode(otherAddress).expect(StatusCodes.OK);
@@ -78,6 +80,21 @@ try {
     .set("X-Forwarded-For", viewerAChain)
     .send({ email: viewerAEmail, otp })
     .expect(StatusCodes.OK);
+}
+
+try {
+  await app.listen(0, "127.0.0.1");
+  const http = request(await app.getUrl());
+  if (process.argv[2] === "reuse-budgets") {
+    await http
+      .post(`${sharedAuthOptions.basePath}${sendCodePath}`)
+      .set("X-Forwarded-For", viewerAChain)
+      .send({ email: "auth-rate-limit-restart@example.com", type: "sign-in" })
+      .expect(StatusCodes.TOO_MANY_REQUESTS);
+  } else {
+    await exerciseBudgets(http);
+  }
+
   deepStrictEqual(await db.select({ ipAddress: sessions.ipAddress }).from(sessions), [
     { ipAddress: "" },
   ]);
@@ -87,9 +104,10 @@ try {
     .from(rateLimits)
     .orderBy(rateLimits.key);
   deepStrictEqual(rows, [
-    { key: `2001:0db8:0000:0000:0000:0000:0000:000a|${sendCodePath}`, count: 3 },
-    { key: `2001:0db8:0000:0000:0000:0000:0000:000a|${signInPath}`, count: 1 },
-    { key: `2001:0db8:0000:0000:0000:0000:0000:000b|${sendCodePath}`, count: 3 },
+    { key: `fdcd:c9b6:c82f:18f4:e5d6:eaee:2848:386a|${sendCodePath}`, count: 3 },
+    { key: `fdd2:85fd:3c34:22b0:628b:515a:50cb:5cce|${sendCodePath}`, count: 2 },
+    { key: `fdf7:7af3:2619:efb0:fc9f:0120:027c:791b|${sendCodePath}`, count: 3 },
+    { key: `fdf7:7af3:2619:efb0:fc9f:0120:027c:791b|${signInPath}`, count: 1 },
     { key: `no-trusted-ip|${sendCodePath}`, count: 3 },
   ]);
 } finally {
