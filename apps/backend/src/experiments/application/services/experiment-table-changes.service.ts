@@ -338,11 +338,13 @@ export class ExperimentTableChangesService implements OnModuleDestroy {
       return success({ waitMs: CHECK_MS });
     }
 
-    watch.listedAt = Date.now();
     // Page reads share the listing's load, so it is left to run for them, only no longer waited on.
-    return this.readWithin(LISTING_DEADLINE_MS, () =>
+    const listing = await this.readWithin(LISTING_DEADLINE_MS, () =>
       this.experimentDataRepository.listTablesAfresh(experimentId, "store"),
     );
+    // Counted from the listing's end, so a slow one still leaves the floor before the next.
+    watch.listedAt = Date.now();
+    return listing;
   }
 
   /** The read's answer, or a failure once it passes its deadline, when its signal aborts. */

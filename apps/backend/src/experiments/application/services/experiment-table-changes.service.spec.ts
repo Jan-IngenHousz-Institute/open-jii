@@ -244,6 +244,33 @@ describe("ExperimentTableChangesService", () => {
       stopAll();
     });
 
+    it("counts the floor from the end of a listing that took a while", async () => {
+      const { listTablesAfresh, getExperimentChangeMark, listen, stopAll } = setup();
+      const store = storeWithClock(getExperimentChangeMark);
+      const slowListingMs = 8_000;
+      const listings: { startedAt: number; endedAt: number }[] = [];
+      listTablesAfresh.mockImplementation(async () => {
+        const startedAt = Date.now();
+        await new Promise((resolve) => setTimeout(resolve, slowListingMs));
+        listings.push({ startedAt, endedAt: Date.now() });
+        return success([RAW]);
+      });
+      const first = listen().events.next();
+
+      for (let check = 0; check < 20; check++) {
+        store.arrivals += 1;
+        await vi.advanceTimersByTimeAsync(CHECK_MS);
+      }
+      await first;
+
+      const waits = listings
+        .slice(1)
+        .map(({ startedAt }, index) => startedAt - listings[index].endedAt);
+      expect(listings).toHaveLength(3);
+      expect(waits).toEqual([LISTING_FLOOR_MS, LISTING_FLOOR_MS]);
+      stopAll();
+    });
+
     it("sends a row seen within the floor once the floor ends, reading no mark in between", async () => {
       const { listTablesAfresh, getExperimentChangeMark, listen, stopAll } = setup();
       const store = storeWithClock(getExperimentChangeMark);
