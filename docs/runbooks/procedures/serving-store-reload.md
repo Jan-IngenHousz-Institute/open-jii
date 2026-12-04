@@ -125,8 +125,10 @@ The cluster takes a few minutes to start. Each table's result is one line of the
 A migration that adds a column the feed fills leaves the column empty on every row the store
 already holds, and on every row the feed writes until its pipelines run the new code. Reads that
 depend on it show those rows wrong without an error: after 0009, a macro or upload row without its
-payload text shows every payload cell empty, while filters and sorts on those fields still run. Go
-in this order, and compare the read paths or widen a store flag only at the end:
+payload text shows every payload cell empty, while filters and sorts on those fields still run.
+Decimal `not_in` filters on those pre-0009 rows compare at double precision until a reload restores the
+original payload text. Go in this order, and compare the read paths or widen a store flag only at
+the end:
 
 1. Apply the store migrations with the backend deploy.
 2. Deploy the data bundle, and update `Centrum-DLT-Pipeline-<ENV>` and
