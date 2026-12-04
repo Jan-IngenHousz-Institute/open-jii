@@ -46,7 +46,8 @@ export function FilterChipBar({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {value.map((filter, i) => {
-        const col = columnByName.get(parentColumnName(filter.column));
+        const col =
+          columnByName.get(filter.column) ?? columnByName.get(parentColumnName(filter.column));
         return (
           <FilterChip
             key={keys[i] ?? i}

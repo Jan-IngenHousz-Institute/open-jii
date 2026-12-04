@@ -3460,7 +3460,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "JSON-encoded array of filter conditions applied as a WHERE clause, at most 100, each in list at most 1000 values"
+              "description": "JSON-encoded array of filter conditions applied as a WHERE clause. A read accepts at most 100 filters and 1000 values per list. not_in supports numeric, STRING, and BOOLEAN columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded."
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -3765,7 +3765,8 @@
                             "less_than_or_equal",
                             "between",
                             "contains",
-                            "in"
+                            "in",
+                            "not_in"
                           ],
                           "type": "string"
                         },
@@ -3779,7 +3780,7 @@
                         "value"
                       ]
                     },
-                    "description": "Filter conditions applied as a WHERE clause, at most 100, each in list at most 1000 values"
+                    "description": "Filter conditions applied as a WHERE clause. A read accepts at most 100 filters and 1000 values per list. not_in supports numeric, STRING, and BOOLEAN columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded."
                   },
                   "join": {
                     "type": "object",
@@ -10187,7 +10188,8 @@
                                               "less_than_or_equal",
                                               "between",
                                               "contains",
-                                              "in"
+                                              "in",
+                                              "not_in"
                                             ],
                                             "type": "string"
                                           },
@@ -10272,7 +10274,8 @@
                                         "less_than_or_equal",
                                         "between",
                                         "contains",
-                                        "in"
+                                        "in",
+                                        "not_in"
                                       ],
                                       "type": "string"
                                     },
@@ -10630,7 +10633,8 @@
                                           "less_than_or_equal",
                                           "between",
                                           "contains",
-                                          "in"
+                                          "in",
+                                          "not_in"
                                         ],
                                         "type": "string"
                                       },
@@ -10715,7 +10719,8 @@
                                     "less_than_or_equal",
                                     "between",
                                     "contains",
-                                    "in"
+                                    "in",
+                                    "not_in"
                                   ],
                                   "type": "string"
                                 },
@@ -11049,7 +11054,8 @@
                                             "less_than_or_equal",
                                             "between",
                                             "contains",
-                                            "in"
+                                            "in",
+                                            "not_in"
                                           ],
                                           "type": "string"
                                         },
@@ -11134,7 +11140,8 @@
                                       "less_than_or_equal",
                                       "between",
                                       "contains",
-                                      "in"
+                                      "in",
+                                      "not_in"
                                     ],
                                     "type": "string"
                                   },
@@ -11519,7 +11526,8 @@
                                             "less_than_or_equal",
                                             "between",
                                             "contains",
-                                            "in"
+                                            "in",
+                                            "not_in"
                                           ],
                                           "type": "string"
                                         },
@@ -11604,7 +11612,8 @@
                                       "less_than_or_equal",
                                       "between",
                                       "contains",
-                                      "in"
+                                      "in",
+                                      "not_in"
                                     ],
                                     "type": "string"
                                   },
@@ -11971,7 +11980,8 @@
                                           "less_than_or_equal",
                                           "between",
                                           "contains",
-                                          "in"
+                                          "in",
+                                          "not_in"
                                         ],
                                         "type": "string"
                                       },
@@ -12056,7 +12066,8 @@
                                     "less_than_or_equal",
                                     "between",
                                     "contains",
-                                    "in"
+                                    "in",
+                                    "not_in"
                                   ],
                                   "type": "string"
                                 },
@@ -12387,7 +12398,8 @@
                                             "less_than_or_equal",
                                             "between",
                                             "contains",
-                                            "in"
+                                            "in",
+                                            "not_in"
                                           ],
                                           "type": "string"
                                         },
@@ -12472,7 +12484,8 @@
                                       "less_than_or_equal",
                                       "between",
                                       "contains",
-                                      "in"
+                                      "in",
+                                      "not_in"
                                     ],
                                     "type": "string"
                                   },
@@ -12887,7 +12900,8 @@
                                     "less_than_or_equal",
                                     "between",
                                     "contains",
-                                    "in"
+                                    "in",
+                                    "not_in"
                                   ],
                                   "type": "string"
                                 },
@@ -13296,7 +13310,8 @@
                                 "less_than_or_equal",
                                 "between",
                                 "contains",
-                                "in"
+                                "in",
+                                "not_in"
                               ],
                               "type": "string"
                             },
@@ -13683,7 +13698,8 @@
                                   "less_than_or_equal",
                                   "between",
                                   "contains",
-                                  "in"
+                                  "in",
+                                  "not_in"
                                 ],
                                 "type": "string"
                               },
@@ -14119,7 +14135,8 @@
                                   "less_than_or_equal",
                                   "between",
                                   "contains",
-                                  "in"
+                                  "in",
+                                  "not_in"
                                 ],
                                 "type": "string"
                               },
@@ -14537,7 +14554,8 @@
                                 "less_than_or_equal",
                                 "between",
                                 "contains",
-                                "in"
+                                "in",
+                                "not_in"
                               ],
                               "type": "string"
                             },
@@ -14924,7 +14942,8 @@
                                   "less_than_or_equal",
                                   "between",
                                   "contains",
-                                  "in"
+                                  "in",
+                                  "not_in"
                                 ],
                                 "type": "string"
                               },
@@ -16949,105 +16968,6 @@
                     "uploadUrl",
                     "key",
                     "expiresAt"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/iot/devices/registry": {
-      "post": {
-        "operationId": "iot.getDeviceRegistry",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "thingNames": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 500,
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "thingNames"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "devices": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "thingName": {
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "serialNumber": {
-                            "type": "string"
-                          },
-                          "deviceType": {
-                            "enum": [
-                              "multispeq",
-                              "ambyte",
-                              "minipar",
-                              "generic",
-                              "ambit",
-                              "mobile"
-                            ],
-                            "type": "string"
-                          },
-                          "status": {
-                            "enum": [
-                              "registered",
-                              "active",
-                              "revoked",
-                              "retired"
-                            ],
-                            "type": "string"
-                          },
-                          "createdBy": {
-                            "type": "string",
-                            "format": "uuid"
-                          }
-                        },
-                        "required": [
-                          "thingName",
-                          "id",
-                          "serialNumber",
-                          "deviceType",
-                          "status",
-                          "createdBy"
-                        ]
-                      }
-                    },
-                    "success": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "devices",
-                    "success"
                   ]
                 }
               }
@@ -39514,89 +39434,6 @@
                   "required": [
                     "resources",
                     "organizations"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/users/metadata": {
-      "post": {
-        "operationId": "users.getUserMetadata",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "userIds": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 500,
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "userIds"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "users": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "userId": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "firstName": {
-                            "type": "string"
-                          },
-                          "lastName": {
-                            "type": "string"
-                          },
-                          "avatarUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "userId",
-                          "firstName",
-                          "lastName",
-                          "avatarUrl"
-                        ]
-                      }
-                    },
-                    "success": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "users",
-                    "success"
                   ]
                 }
               }

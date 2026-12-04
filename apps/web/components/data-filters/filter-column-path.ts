@@ -16,3 +16,14 @@ export function parentColumnName(filterColumn: string): string {
   const dot = filterColumn.indexOf(".");
   return dot === -1 ? filterColumn : filterColumn.slice(0, dot);
 }
+
+export function filterColumnMetadata(
+  columns: ExperimentDataColumn[],
+  filterColumn: string,
+): ExperimentDataColumn | undefined {
+  return (
+    columns.find((column) => column.name === filterColumn) ??
+    columns.find((column) => filterColumnPathFor(column) === filterColumn) ??
+    columns.find((column) => column.name === parentColumnName(filterColumn))
+  );
+}
