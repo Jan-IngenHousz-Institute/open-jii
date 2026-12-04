@@ -28,6 +28,7 @@ import {
 } from "./mcp.ts";
 import { oauthAuthorizationScopes } from "./oauth-authorization-scopes.ts";
 import { withOAuthConsentStorage } from "./oauth-consent-storage.ts";
+import { oauthDiscoveryDocuments, withoutKeyBoundTokens } from "./oauth-discovery.ts";
 import { authSchema, sharedAuthOptions } from "./options.ts";
 import { openJiiOrganization } from "./organization/plugin.ts";
 import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in.ts";
@@ -200,6 +201,7 @@ export const auth = betterAuth({
       jwks: { keyPairConfig: { alg: "RS256", modulusLength: 2048 } },
     }),
     oauthAuthorizationScopes(),
+    oauthDiscoveryDocuments(),
     mcp({
       resource: mcpResource,
       loginPage: oauthLoginPage,
@@ -267,5 +269,9 @@ export type Auth = typeof auth;
 
 // The issuer has a path, so RFC 8414 puts these documents at the origin's root, outside the
 // base path Better Auth is mounted on; the backend serves them from there.
-export const oauthAuthorizationServerMetadata = oauthProviderAuthServerMetadata(auth);
-export const oauthOpenIdConfigurationMetadata = oauthProviderOpenIdConfigMetadata(auth);
+const authorizationServerDocument = oauthProviderAuthServerMetadata(auth);
+const openIdConfigurationDocument = oauthProviderOpenIdConfigMetadata(auth);
+export const oauthAuthorizationServerMetadata = async (request: Request) =>
+  withoutKeyBoundTokens(await authorizationServerDocument(request));
+export const oauthOpenIdConfigurationMetadata = async (request: Request) =>
+  withoutKeyBoundTokens(await openIdConfigurationDocument(request));
