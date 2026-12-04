@@ -1,5 +1,5 @@
-import { getOAuthProviderApi } from "@better-auth/oauth-provider";
-import type { BetterAuthPlugin } from "better-auth";
+import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
+import type { BetterAuthPlugin, DBAdapter } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 
 import { sharedAuthOptions } from "./options.ts";
@@ -17,38 +17,46 @@ const providerDiscoveryPaths = new Set([
   `${sharedAuthOptions.basePath}/.well-known/openid-configuration`,
 ]);
 
-const clientChoicePaths = new Set(["/oauth2/authorize", "/oauth2/consent", "/oauth2/continue"]);
+const authorizeRoute = "/oauth2/authorize";
 
-const boundTokenRefusal =
-  "This server issues bearer tokens only, and the app's metadata requires bound tokens.";
+const clientChoicePaths = new Set([authorizeRoute, "/oauth2/consent", "/oauth2/continue"]);
 
 interface ClientChoiceRequest {
   path?: string;
-  method?: string;
   query?: unknown;
   body?: unknown;
+}
+
+interface StoredClientLookup {
+  verifySignedQuery: (query: string) => Promise<boolean>;
+  findClient: (clientId: string) => Promise<unknown>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function chosenClientId({ path, method, query, body }: ClientChoiceRequest) {
-  if (path === "/oauth2/authorize") {
-    const parameters = method === "POST" ? body : query;
-    return isRecord(parameters) && typeof parameters.client_id === "string"
-      ? parameters.client_id
-      : undefined;
-  }
-  if (!path || !clientChoicePaths.has(path) || !isRecord(body)) return undefined;
-  if (typeof body.oauth_query !== "string") return undefined;
-  return new URLSearchParams(body.oauth_query).get("client_id") ?? undefined;
+function clientIdIn(parameters: unknown) {
+  return isRecord(parameters) && typeof parameters.client_id === "string"
+    ? [parameters.client_id]
+    : [];
 }
 
-export function requiresBoundTokens(client: {
-  dpopBoundAccessTokens?: unknown;
-  metadata?: unknown;
-}) {
+// An authorization request is read from both places: the provider takes a form on POST, but
+// resumes a request after sign-in from the query of the sign-in POST.
+export async function chosenClientIds(
+  { path, query, body }: ClientChoiceRequest,
+  verifySignedQuery: StoredClientLookup["verifySignedQuery"],
+) {
+  if (path === authorizeRoute) return [...new Set([...clientIdIn(query), ...clientIdIn(body)])];
+  if (!path || !clientChoicePaths.has(path) || !isRecord(body)) return [];
+  const signed = body.oauth_query;
+  if (typeof signed !== "string" || !(await verifySignedQuery(signed))) return [];
+  return clientIdIn(Object.fromEntries(new URLSearchParams(signed)));
+}
+
+export function requiresBoundTokens(client: unknown) {
+  if (!isRecord(client)) return false;
   if (client.dpopBoundAccessTokens === true) return true;
   let metadata = client.metadata;
   if (typeof metadata === "string") {
@@ -61,11 +69,40 @@ export function requiresBoundTokens(client: {
   return isRecord(metadata) && metadata.dpop_bound_access_tokens === true;
 }
 
-export function boundTokenRefusalUrl(errorPage: string) {
-  const url = new URL(errorPage);
-  url.searchParams.set("error", "invalid_client");
-  url.searchParams.set("error_description", boundTokenRefusal);
-  return url.toString();
+export async function namesBoundTokenClient(
+  request: ClientChoiceRequest,
+  { verifySignedQuery, findClient }: StoredClientLookup,
+) {
+  const clientIds = await chosenClientIds(request, verifySignedQuery);
+  const stored = await Promise.all(clientIds.map(findClient));
+  return stored.some(requiresBoundTokens);
+}
+
+// Success leaves the provider as a signed page address or a code; an error it decided on itself
+// is a status of 400 or more, or a redirect that carries `error` and neither of those.
+export function isProviderError(answer: unknown) {
+  if (!isRecord(answer)) return false;
+  if (typeof answer.statusCode === "number" && answer.statusCode >= 400) return true;
+  const target =
+    answer.redirect === true
+      ? answer.url
+      : answer.headers instanceof Headers
+        ? answer.headers.get("location")
+        : undefined;
+  if (typeof target !== "string" || !URL.canParse(target)) return false;
+  const parameters = new URL(target).searchParams;
+  return parameters.has("error") && !parameters.has("code") && !parameters.has("sig");
+}
+
+export function boundTokenRefusal() {
+  return Response.json(
+    {
+      error: "invalid_client",
+      error_description:
+        "This server issues bearer tokens only, and the app's metadata requires bound tokens.",
+    },
+    { status: 400 },
+  );
 }
 
 type ProviderAnswer = (
@@ -128,9 +165,18 @@ export async function bearerTokensOnly(
   return { response: await withoutKeyBoundTokens(handled.response) };
 }
 
+const storedClients = (ctx: {
+  context: { secret: string; adapter: DBAdapter };
+}): StoredClientLookup => ({
+  verifySignedQuery: (query) => verifyOAuthQueryParams(query, ctx.context.secret),
+  findClient: (value) =>
+    ctx.context.adapter.findOne({ model: "oauthClient", where: [{ field: "clientId", value }] }),
+});
+
 // Keeps the server to bearer tokens: a token request's DPoP proof and an authorization request's
 // dpop_jkt are dropped before the provider reads them, discovery offers no key-bound tokens, and an
-// app whose metadata requires bound tokens is refused before the researcher is asked to approve it.
+// app whose stored record requires bound tokens is refused. Only stored records are read: the
+// provider registers a first-contact app itself, so authorize checks again once it has.
 export function oauthBearerTokens() {
   return {
     id: "openjii-oauth-bearer-tokens",
@@ -142,25 +188,22 @@ export function oauthBearerTokens() {
       before: [
         {
           matcher: (ctx) => clientChoicePaths.has(ctx.path ?? ""),
+          handler: createAuthMiddleware(async (ctx) =>
+            (await namesBoundTokenClient(ctx, storedClients(ctx)))
+              ? boundTokenRefusal()
+              : undefined,
+          ),
+        },
+      ],
+      after: [
+        {
+          matcher: (ctx) => ctx.path === authorizeRoute,
           handler: createAuthMiddleware(async (ctx) => {
-            const clientId = chosenClientId(ctx);
-            const provider = ctx.context.getPlugin("oauth-provider");
-            if (!clientId || !provider) return;
-            let client;
-            try {
-              client = await getOAuthProviderApi(ctx, provider.options).getClient(clientId);
-            } catch {
-              return;
-            }
-            if (!client || !requiresBoundTokens(client)) return;
-            const url = boundTokenRefusalUrl(
-              ctx.context.options.onAPIError?.errorURL ?? `${ctx.context.baseURL}/error`,
-            );
-            const fromFetch = ctx.request?.headers.get("sec-fetch-mode") === "cors";
-            if (fromFetch || ctx.headers?.get("accept")?.includes("application/json")) {
-              return ctx.json({ redirect: true, url });
-            }
-            throw ctx.redirect(url);
+            if (isProviderError(ctx.context.returned)) return;
+            if (!(await namesBoundTokenClient(ctx, storedClients(ctx)))) return;
+            // The answer being replaced may be a redirect whose address carries a code.
+            ctx.context.responseHeaders?.delete("location");
+            return boundTokenRefusal();
           }),
         },
       ],
