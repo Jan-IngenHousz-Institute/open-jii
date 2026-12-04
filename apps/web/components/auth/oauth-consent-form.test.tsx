@@ -167,14 +167,14 @@ describe("App consent", () => {
   it.each([
     ["openid", []],
     ["openid profile", ["Can see your name and, if you have one, your profile picture"]],
-    ["openid offline_access", ["Stays connected until you disconnect it"]],
+    ["openid offline_access", ["Stays connected after you sign out"]],
     [
       "offline_access openjii:write profile openid openjii:read",
       [
         "Can read what you can open in openJII",
         "Can make changes you approve",
         "Can see your name and, if you have one, your profile picture",
-        "Stays connected until you disconnect it",
+        "Stays connected after you sign out",
       ],
     ],
   ])("shows only the requested permissions in order for %s", async (scope, permissions) => {

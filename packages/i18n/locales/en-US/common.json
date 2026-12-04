@@ -1039,7 +1039,7 @@
       "read": "Can read what you can open in openJII",
       "write": "Can make changes you approve",
       "profile": "Can see your name and, if you have one, your profile picture",
-      "offlineAccess": "Stays connected until you disconnect it",
+      "offlineAccess": "Stays connected after you sign out",
       "approve": "Approve",
       "decline": "Decline",
       "pending": "Responding to the request…",

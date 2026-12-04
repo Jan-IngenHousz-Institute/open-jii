@@ -1039,7 +1039,7 @@
       "read": "Kan lezen wat u in openJII kunt openen",
       "write": "Kan wijzigingen doorvoeren die u goedkeurt",
       "profile": "Kan uw naam en, als u er een hebt, uw profielfoto zien",
-      "offlineAccess": "Blijft verbonden totdat u de verbinding verbreekt",
+      "offlineAccess": "Blijft verbonden nadat je uitlogt",
       "approve": "Goedkeuren",
       "decline": "Weigeren",
       "pending": "Het verzoek wordt beantwoord …",
