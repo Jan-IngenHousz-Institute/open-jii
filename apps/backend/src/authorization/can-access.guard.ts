@@ -15,6 +15,7 @@ import { z } from "zod";
 import type { ResourceAction } from "@repo/auth/access";
 import type { ResourceType } from "@repo/database";
 
+import { McpCaller } from "../mcp/mcp-caller";
 import { AuthorizationService } from "./authorization.service";
 
 /** Reflector metadata key holding the `@CanAccess` requirement for a route. */
@@ -61,6 +62,7 @@ export class CanAccessGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly authz: AuthorizationService,
+    private readonly caller: McpCaller,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -75,10 +77,7 @@ export class CanAccessGuard implements CanActivate {
 
     if (context.getType<string>() === "mcp") {
       const mcp = McpExecutionContext.create(context);
-      const userId = mcp.getAuthInfo()?.extra?.userId;
-      if (typeof userId !== "string") {
-        throw new ForbiddenException("Unauthorized");
-      }
+      const { id: userId } = await this.caller.resolve(mcp.getContext());
       const input = asRecord(mcp.getInput<unknown>());
       await this.decide(userId, meta, input?.[meta.param ?? "id"]);
       return true;

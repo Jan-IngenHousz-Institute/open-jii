@@ -1,9 +1,17 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import type { ExecutionContext } from "@nestjs/common";
-import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import type { Reflector } from "@nestjs/core";
 import { ExecutionContextHost } from "@nestjs/core/helpers/execution-context-host";
 
+import { success } from "../common/utils/fp-utils";
+import { McpCaller } from "../mcp/mcp-caller";
+import type { UserRepository } from "../users/core/repositories/user.repository";
 import type { AuthorizationService } from "./authorization.service";
 import type { CanAccessMetadata } from "./can-access.guard";
 import { CanAccessGuard } from "./can-access.guard";
@@ -11,6 +19,7 @@ import { CanAccessGuard } from "./can-access.guard";
 describe("CanAccessGuard", () => {
   let reflector: Reflector;
   let authorizationService: AuthorizationService;
+  let users: UserRepository;
   let guard: CanAccessGuard;
 
   beforeEach(() => {
@@ -20,7 +29,10 @@ describe("CanAccessGuard", () => {
     authorizationService = {
       can: vi.fn(),
     } as unknown as AuthorizationService;
-    guard = new CanAccessGuard(reflector, authorizationService);
+    users = {
+      findOpenAccount: vi.fn(),
+    } as unknown as UserRepository;
+    guard = new CanAccessGuard(reflector, authorizationService, new McpCaller(users));
   });
 
   function setMetadata(metadata: CanAccessMetadata | undefined) {
@@ -132,6 +144,12 @@ describe("CanAccessGuard", () => {
   });
 
   describe("MCP tools", () => {
+    function openAccount(id: string) {
+      vi.mocked(users.findOpenAccount).mockResolvedValue(
+        success({ id, name: "Researcher", email: "researcher@example.com" }),
+      );
+    }
+
     function toolContext(input: object, userId?: string): ExecutionContextHost {
       const context = new ExecutionContextHost([
         input,
@@ -144,6 +162,7 @@ describe("CanAccessGuard", () => {
     it("uses the verified token caller and the named tool argument", async () => {
       const userId = crypto.randomUUID();
       const experimentId = crypto.randomUUID();
+      openAccount(userId);
       setMetadata({ resource: "experiment", action: "read", param: "experimentId" });
       vi.mocked(authorizationService.can).mockResolvedValue({
         allow: true,
@@ -165,15 +184,30 @@ describe("CanAccessGuard", () => {
       setMetadata({ resource: "experiment", action: "read" });
       await expect(
         guard.canActivate(toolContext({ id: crypto.randomUUID(), userId: crypto.randomUUID() })),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(UnauthorizedException);
+      expect(users.findOpenAccount).not.toHaveBeenCalled();
+      expect(authorizationService.can).not.toHaveBeenCalled();
+    });
+
+    it("refuses a closed account before checking the resource argument or access", async () => {
+      const userId = crypto.randomUUID();
+      setMetadata({ resource: "experiment", action: "read" });
+      vi.mocked(users.findOpenAccount).mockResolvedValue(success(null));
+      await expect(guard.canActivate(toolContext({ id: "invalid" }, userId))).rejects.toMatchObject(
+        {
+          status: 401,
+          message: "This tool needs an active openJII account.",
+        },
+      );
+      expect(users.findOpenAccount).toHaveBeenCalledWith(userId);
       expect(authorizationService.can).not.toHaveBeenCalled();
     });
 
     it("rejects a missing tool argument before consulting authorization", async () => {
+      const userId = crypto.randomUUID();
+      openAccount(userId);
       setMetadata({ resource: "experiment", action: "read" });
-      await expect(guard.canActivate(toolContext({}, crypto.randomUUID()))).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(guard.canActivate(toolContext({}, userId))).rejects.toThrow(BadRequestException);
       expect(authorizationService.can).not.toHaveBeenCalled();
     });
   });
