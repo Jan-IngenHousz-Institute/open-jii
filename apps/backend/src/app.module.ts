@@ -6,12 +6,11 @@ import { ScheduleModule } from "@nestjs/schedule";
 import { ThrottlerModule } from "@nestjs/throttler";
 import { ORPCError, ORPCModule } from "@orpc/nest";
 import { experimental_RethrowHandlerPlugin as RethrowHandlerPlugin } from "@orpc/server/plugins";
-import { AuthGuard, AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
+import { AuthGuard } from "@thallesp/nestjs-better-auth";
 import { randomUUID } from "crypto";
 import { LoggerModule } from "nestjs-pino";
 
 import { pinoConfig } from "@repo/analytics";
-import { auth } from "@repo/auth/server";
 
 import { AuthorizationModule } from "./authorization/authorization.module";
 import analyticsConfig from "./common/config/analytics.config";
@@ -27,12 +26,12 @@ import mailchimpConfig from "./common/config/mailchimp.config";
 import notificationConfig from "./common/config/notification.config";
 import servingStoreConfig from "./common/config/serving-store.config";
 import { DatabaseModule } from "./common/database/database.module";
-import { setAuthClientAddress } from "./common/middleware/auth-client-address.middleware";
 import { CompressionMiddleware } from "./common/middleware/compression.middleware";
 import { AnalyticsModule } from "./common/modules/analytics/analytics.module";
 import { ErrorContextInterceptor } from "./common/modules/analytics/services/errors/error-context.interceptor";
 import { ErrorReportingFilter } from "./common/modules/analytics/services/errors/error-reporting.filter";
 import { OrpcErrorInterceptor } from "./common/modules/analytics/services/errors/orpc-error.interceptor";
+import { backendAuthModule } from "./common/modules/auth/auth.module";
 import { ExperimentModule } from "./experiments/experiment.module";
 import { HealthModule } from "./health/health.module";
 import { IotModule } from "./iot/iot.module";
@@ -83,12 +82,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     }),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
-    // The module would register AuthGuard globally as well, and each registration reads the session.
-    BetterAuthModule.forRoot({
-      auth,
-      disableGlobalAuthGuard: true,
-      middleware: setAuthClientAddress,
-    }),
+    backendAuthModule,
     ORPCModule.forRootAsync({
       imports: [AnalyticsModule],
       inject: [OrpcErrorInterceptor],
