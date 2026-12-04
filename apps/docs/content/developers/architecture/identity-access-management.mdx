@@ -93,9 +93,11 @@ authorization server. The researcher signs in and approves access through openJI
 The endpoint requires a Bearer access token with `openjii:read` and the MCP
 resource as its audience. The backend checks the path and feature flag, then
 verifies the token against Better Auth's signing keys and checks its scope
-before reading the request body. If the backend cannot load the keys it needs,
-it returns a retryable HTTP 500. This error can continue for up to 30 seconds
-after the key store returns, while the backend waits to retry the key lookup.
+before reading the request body. If the backend cannot load a token's signing
+key, it returns a retryable HTTP 500. That token can still receive the same error
+for up to 30 seconds after the key store returns, while the backend waits to retry
+the lookup. Tokens the backend can identify as expired or invalid receive a 401
+challenge.
 
 The token lasts fifteen minutes. The `who_am_i` tool returns your
 account ID, name and email. For each organization you belong to, it returns the
