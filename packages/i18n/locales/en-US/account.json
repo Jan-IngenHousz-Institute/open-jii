@@ -247,9 +247,9 @@
     "permissionsUnavailable": "Permission details are unavailable.",
     "loadError": "Could not load your connected apps.",
     "disconnect": "Disconnect",
-    "disconnectNamed": "Disconnect {{name}}",
+    "disconnectNamed": "Disconnect {{name}}, connected on {{date}}",
     "disconnectTitle": "Disconnect app?",
-    "disconnectConfirm": "{{name}} will lose access to your account within 15 minutes. It will need to ask to connect again.",
+    "disconnectConfirm": "You connected <app/> on {{date}}. This app will lose access to your account within 15 minutes. It will need to ask to connect again.",
     "disconnecting": "Disconnecting…",
     "disconnectError": "Could not disconnect the app. Please try again."
   },

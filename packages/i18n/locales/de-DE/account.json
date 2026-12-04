@@ -247,9 +247,9 @@
     "permissionsUnavailable": "Details zu den Berechtigungen sind nicht verfügbar.",
     "loadError": "Ihre verbundenen Apps konnten nicht geladen werden.",
     "disconnect": "Trennen",
-    "disconnectNamed": "{{name}} trennen",
+    "disconnectNamed": "{{name}} trennen, verbunden am {{date}}",
     "disconnectTitle": "App trennen?",
-    "disconnectConfirm": "{{name}} verliert innerhalb von 15 Minuten den Zugriff auf Ihr Konto. Die App muss Sie erneut um Erlaubnis bitten, um sich wieder zu verbinden.",
+    "disconnectConfirm": "Sie haben <app/> am {{date}} verbunden. Die App verliert innerhalb von 15 Minuten den Zugriff auf Ihr Konto und muss Sie erneut um Erlaubnis bitten.",
     "disconnecting": "Wird getrennt…",
     "disconnectError": "Die App konnte nicht getrennt werden. Bitte versuchen Sie es erneut."
   },

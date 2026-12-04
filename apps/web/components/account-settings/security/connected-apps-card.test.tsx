@@ -1,11 +1,22 @@
 import { createOAuthApproval, createSession } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import {
+  act,
+  createTestQueryClient,
+  render,
+  renderHook,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "@/test/test-utils";
 import { http, HttpResponse } from "msw";
 import { I18nextProvider } from "react-i18next";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { env } from "~/env";
+import type { connectedAppsKey as getConnectedAppsKey } from "~/hooks/auth/connected-apps-query";
 
+import type { useSession as useAuthSession } from "@repo/auth/client";
 import { createInstance } from "@repo/i18n/client";
 import deAccount from "@repo/i18n/locales/de-DE/account.json";
 import deCommon from "@repo/i18n/locales/de-DE/common.json";
@@ -17,6 +28,7 @@ import nlAccount from "@repo/i18n/locales/nl-NL/account.json";
 import nlCommon from "@repo/i18n/locales/nl-NL/common.json";
 import nlNotifications from "@repo/i18n/locales/nl-NL/notifications.json";
 import { Toaster } from "@repo/ui/components/toaster";
+import { useToast } from "@repo/ui/hooks/use-toast";
 
 import type { ConnectedAppsCard as ConnectedAppsCardComponent } from "./connected-apps-card";
 
@@ -36,8 +48,12 @@ const fieldApp = "Field Data Collector";
 const empty = "No apps are connected to your account.";
 
 let ConnectedAppsCard: typeof ConnectedAppsCardComponent;
+let connectedAppsKey: typeof getConnectedAppsKey;
+let useSession: typeof useAuthSession;
 
 beforeAll(async () => {
+  ({ useSession } = await import("@repo/auth/client"));
+  ({ connectedAppsKey } = await import("~/hooks/auth/connected-apps-query"));
   ({ ConnectedAppsCard } = await import("./connected-apps-card"));
   await i18n.init({
     lng: "en-US",
@@ -51,19 +67,26 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  const { result, unmount } = renderHook(() => useToast());
+  act(() => result.current.dismiss());
+  unmount();
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
 });
 
-function showCard(translations = i18n) {
-  return render(
-    <I18nextProvider i18n={translations}>
-      <ConnectedAppsCard />
-      <Toaster />
-    </I18nextProvider>,
-  );
+function showCard(translations = i18n, queryClient = createTestQueryClient()) {
+  return {
+    ...render(
+      <I18nextProvider i18n={translations}>
+        <ConnectedAppsCard />
+        <Toaster />
+      </I18nextProvider>,
+      { queryClient },
+    ),
+    queryClient,
+  };
 }
 
-function mountApps(...apps: [ReturnType<typeof createOAuthApproval>, string][]) {
+function mountApps(...apps: [ReturnType<typeof createOAuthApproval>, string | null][]) {
   const names = new Map(apps.map(([approval, name]) => [approval.clientId, name]));
   server.use(
     http.get(approvalsUrl, () => HttpResponse.json(apps.map(([approval]) => approval))),
@@ -76,8 +99,16 @@ function mountApps(...apps: [ReturnType<typeof createOAuthApproval>, string][]) 
   );
 }
 
-async function openDisconnect(user: ReturnType<typeof userEvent.setup>, name = notebook) {
-  await user.click(await screen.findByRole("button", { name: `Disconnect ${name}` }));
+function disconnectLabel(name: string, date = "Jul 1, 2026") {
+  return `Disconnect \u2068${name}\u2069, connected on ${date}`;
+}
+
+async function openDisconnect(
+  user: ReturnType<typeof userEvent.setup>,
+  name = notebook,
+  date?: string,
+) {
+  await user.click(await screen.findByRole("button", { name: disconnectLabel(name, date) }));
   return within(screen.getByRole("alertdialog", { name: "Disconnect app?" }));
 }
 
@@ -109,15 +140,27 @@ it("lists an app with its maker's name, connection date and every permission des
 
   expect(await screen.findByText(notebook)).toBeVisible();
   expect(screen.getByText("Connected on Jul 1, 2026")).toBeVisible();
-  expect(screen.getByText(common.auth.consent.read)).toBeVisible();
+  expect(
+    screen.getByText(
+      "Can read what you can open in openJII, including your name and email address",
+    ),
+  ).toBeVisible();
   expect(screen.getByText(common.auth.consent.write)).toBeVisible();
   expect(screen.getByText(common.auth.consent.profile)).toBeVisible();
   expect(screen.getByText(common.auth.consent.offlineAccess)).toBeVisible();
 });
 
 it.each([
-  ["de-DE", "Verbunden am 1. Juli 2026", deCommon.auth.consent.read],
-  ["nl-NL", "Gekoppeld op 1 jul 2026", nlCommon.auth.consent.read],
+  [
+    "de-DE",
+    "Verbunden am 1. Juli 2026",
+    "Darf lesen, was Sie in openJII öffnen können, einschließlich Ihres Namens und Ihrer E-Mail-Adresse",
+  ],
+  [
+    "nl-NL",
+    "Gekoppeld op 1 jul 2026",
+    "Kan lezen wat je in openJII kunt openen, inclusief je naam en e-mailadres",
+  ],
 ])("formats the connection date and permissions in %s", async (locale, date, permission) => {
   const translations = i18n.cloneInstance();
   await translations.changeLanguage(locale);
@@ -137,8 +180,8 @@ it("keeps each app's permissions on its own row and uses plain copy when no perm
   showCard();
 
   const card = within(screen.getByTestId("connected-apps-card"));
-  const notebookAction = await card.findByRole("button", { name: `Disconnect ${notebook}` });
-  const fieldAction = card.getByRole("button", { name: `Disconnect ${fieldApp}` });
+  const notebookAction = await card.findByRole("button", { name: disconnectLabel(notebook) });
+  const fieldAction = card.getByRole("button", { name: disconnectLabel(fieldApp) });
   expect(notebookAction.closest("li")).toHaveTextContent(common.auth.consent.read);
   expect(fieldAction.closest("li")).toHaveTextContent("Permission details are unavailable.");
   expect(fieldAction.closest("li")).not.toHaveTextContent(common.auth.consent.read);
@@ -158,7 +201,7 @@ it("uses the unnamed app label if one name request fails and displays the other 
   );
   showCard();
 
-  expect(await screen.findByRole("button", { name: "Disconnect An app" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: disconnectLabel("An app") })).toBeVisible();
   expect(screen.getByText(notebook)).toBeVisible();
   expect(screen.queryByText(unavailable.clientId)).not.toBeInTheDocument();
 });
@@ -182,7 +225,9 @@ it("lets the researcher cancel the confirmation without disconnecting the app", 
   showCard();
 
   const dialog = await openDisconnect(user);
-  expect(dialog.getByText(/Research Notebook will lose access/)).toBeVisible();
+  expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
+    /You connected Research Notebook on Jul 1, 2026/,
+  );
   await user.click(dialog.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(screen.getByText(notebook)).toBeVisible();
@@ -210,11 +255,17 @@ it.each([200, 404])(
     expect(await dialog.findByRole("button", { name: "Disconnecting…" })).toBeDisabled();
     expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
     await waitFor(() => expect(submitted).toHaveBeenCalledExactlyOnceWith({ id: approval.id }));
-    response.resolve(new HttpResponse(null, { status }));
+    response.resolve(
+      status === 404
+        ? HttpResponse.json({ error: "not_found", error_description: "no consent" }, { status })
+        : new HttpResponse(null, { status }),
+    );
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.queryByText(notebook)).not.toBeInTheDocument();
-    expect(screen.getByText(fieldApp)).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: disconnectLabel(fieldApp) })).toHaveFocus(),
+    );
   },
 );
 
@@ -230,4 +281,222 @@ it("reports a failed disconnect and keeps the app", async () => {
   expect(dialog.getByRole("button", { name: "Disconnect" })).toBeEnabled();
   await user.click(dialog.getByRole("button", { name: "Cancel" }));
   expect(screen.getByText(notebook)).toBeVisible();
+});
+
+it("shows the details fallback when an app was only approved for sign-in", async () => {
+  mountApps([createOAuthApproval({ scopes: ["openid"] }), notebook]);
+  showCard();
+
+  expect(await screen.findByText("Permission details are unavailable.")).toBeVisible();
+  expect(screen.queryByText(common.auth.consent.read)).not.toBeInTheDocument();
+});
+
+it.each([notebook, null])("distinguishes rows named %s by the connection date", async (name) => {
+  mountApps(
+    [createOAuthApproval(), name],
+    [createOAuthApproval({ createdAt: new Date("2026-07-04T12:00:00Z") }), name],
+  );
+  const user = userEvent.setup();
+  showCard();
+  const displayed = name ?? "An app";
+
+  expect(await screen.findByRole("button", { name: disconnectLabel(displayed) })).toBeVisible();
+  await openDisconnect(user, displayed, "Jul 4, 2026");
+  expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
+    expect.stringContaining(`You connected ${displayed} on Jul 4, 2026`),
+  );
+});
+
+it("isolates a right-to-left name in the row, the accessible button name and the dialog", async () => {
+  const name = "دفتر البحث";
+  mountApps([createOAuthApproval(), name]);
+  const user = userEvent.setup();
+  showCard();
+
+  expect((await screen.findByText(name)).tagName).toBe("BDI");
+  await openDisconnect(user, name);
+  const dialog = screen.getByRole("alertdialog");
+  expect(within(dialog).getByText(name).tagName).toBe("BDI");
+  expect(dialog).toHaveAccessibleDescription(expect.stringContaining(`${name} on Jul 1, 2026`));
+});
+
+it("focuses the card heading after removing the last row", async () => {
+  mountApps([createOAuthApproval(), notebook]);
+  server.use(http.post(disconnectUrl, () => new HttpResponse(null, { status: 200 })));
+  const user = userEvent.setup();
+  showCard();
+
+  const dialog = await openDisconnect(user);
+  await user.click(dialog.getByRole("button", { name: "Disconnect" }));
+  expect(await screen.findByText(empty)).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { name: "Connected apps" })).toHaveFocus(),
+  );
+});
+
+it("sends one removal for two activations before the button can rerender", async () => {
+  mountApps([createOAuthApproval(), notebook]);
+  const response = Promise.withResolvers<Response>();
+  const submitted = vi.fn();
+  server.use(
+    http.post(disconnectUrl, () => {
+      submitted();
+      return response.promise;
+    }),
+  );
+  const user = userEvent.setup();
+  showCard();
+
+  const dialog = await openDisconnect(user);
+  const confirm = dialog.getByRole("button", { name: "Disconnect" });
+  act(() => {
+    confirm.click();
+    confirm.click();
+  });
+  expect(await dialog.findByRole("button", { name: "Disconnecting…" })).toBeDisabled();
+  await waitFor(() => expect(submitted).toHaveBeenCalledOnce());
+  response.resolve(new HttpResponse(null, { status: 200 }));
+  expect(await screen.findByText(empty)).toBeVisible();
+  expect(submitted).toHaveBeenCalledOnce();
+});
+
+it("refetches after a route 404 and keeps showing the app if it still exists", async () => {
+  const approval = createOAuthApproval();
+  mountApps([approval, notebook]);
+  const list = vi.fn(() => HttpResponse.json([approval]));
+  server.use(
+    http.get(approvalsUrl, list),
+    http.post(disconnectUrl, () =>
+      HttpResponse.json({ message: "Route missing" }, { status: 404 }),
+    ),
+  );
+  const user = userEvent.setup();
+  showCard();
+
+  const dialog = await openDisconnect(user);
+  await user.click(dialog.getByRole("button", { name: "Disconnect" }));
+  expect(await screen.findByText("Could not disconnect the app. Please try again.")).toBeVisible();
+  expect(dialog.getByRole("button", { name: "Disconnect" })).toBeEnabled();
+  expect(list).toHaveBeenCalledTimes(2);
+  await user.click(dialog.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByText(notebook)).toBeVisible();
+});
+
+it("refetches after an interrupted request and removes the row if the server already did", async () => {
+  mountApps([createOAuthApproval(), notebook]);
+  server.use(
+    http.post(disconnectUrl, () => {
+      mountApps();
+      return HttpResponse.error();
+    }),
+  );
+  const user = userEvent.setup();
+  showCard();
+
+  const dialog = await openDisconnect(user);
+  await user.click(dialog.getByRole("button", { name: "Disconnect" }));
+  expect(await screen.findByText(empty)).toBeVisible();
+  expect(
+    screen.queryByText("Could not disconnect the app. Please try again."),
+  ).not.toBeInTheDocument();
+});
+
+it("cancels a list read that overlapped the removal and never restores the old row", async () => {
+  const approval = createOAuthApproval();
+  mountApps([approval, notebook]);
+  const removal = Promise.withResolvers<Response>();
+  const oldList = Promise.withResolvers<Response>();
+  const requestStarted = Promise.withResolvers<Request>();
+  server.use(http.post(disconnectUrl, () => removal.promise));
+  const user = userEvent.setup();
+  const { queryClient } = showCard();
+
+  const dialog = await openDisconnect(user);
+  await user.click(dialog.getByRole("button", { name: "Disconnect" }));
+  expect(dialog.getByRole("button", { name: "Disconnecting…" })).toBeDisabled();
+  server.use(
+    http.get(approvalsUrl, ({ request }) => {
+      requestStarted.resolve(request);
+      return oldList.promise;
+    }),
+  );
+  const refetch = queryClient.refetchQueries({ queryKey: connectedAppsKey(approval.userId) });
+  const request = await requestStarted.promise;
+  removal.resolve(new HttpResponse(null, { status: 200 }));
+
+  expect(await screen.findByText(empty)).toBeVisible();
+  expect(request.signal.aborted).toBe(true);
+  oldList.resolve(HttpResponse.json([approval]));
+  await refetch;
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+});
+
+it("rejects foreign approvals before name lookup and drops old data when another tab signs in", async () => {
+  const alice = createSession({ user: { id: "alice", email: "alice@example.test" } });
+  const bob = createSession({
+    user: { id: "bob", email: "bob@example.test" },
+    session: { id: "session-bob" },
+  });
+  const aliceApproval = createOAuthApproval({ userId: alice.user.id });
+  const bobApproval = createOAuthApproval({ userId: bob.user.id });
+  const aliceKey = connectedAppsKey(alice.user.id);
+  const bobKey = connectedAppsKey(bob.user.id);
+  const sessionReply = Promise.withResolvers<Response>();
+  const flipStarted = Promise.withResolvers<void>();
+  const delayedList = Promise.withResolvers<Response>();
+  const oldReadStarted = Promise.withResolvers<Request>();
+  let switching = false;
+  const lookedUp = vi.fn<(id: string | null) => void>();
+  server.use(
+    http.get(`${authUrl}/get-session`, () => {
+      if (!switching) return HttpResponse.json(alice);
+      flipStarted.resolve();
+      return sessionReply.promise;
+    }),
+    http.get(approvalsUrl, () => HttpResponse.json([switching ? bobApproval : aliceApproval])),
+    http.get(namesUrl, ({ request }) => {
+      const id = new URL(request.url).searchParams.get("client_id");
+      lookedUp(id);
+      return HttpResponse.json({
+        client_name: id === aliceApproval.clientId ? notebook : fieldApp,
+      });
+    }),
+  );
+  const session = renderHook(() => useSession());
+  await act(() => session.result.current.refetch());
+  const { queryClient } = showCard();
+  const user = userEvent.setup();
+  await openDisconnect(user);
+
+  switching = true;
+  await act(() => queryClient.refetchQueries({ queryKey: aliceKey }));
+  const card = within(screen.getByTestId("connected-apps-card"));
+  expect(await card.findByRole("alert")).toBeVisible();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(card.queryByText(notebook)).not.toBeInTheDocument();
+  expect(card.queryByText(fieldApp)).not.toBeInTheDocument();
+  expect(lookedUp).not.toHaveBeenCalledWith(bobApproval.clientId);
+
+  server.use(
+    http.get(approvalsUrl, ({ request }) => {
+      oldReadStarted.resolve(request);
+      return delayedList.promise;
+    }),
+  );
+  const lateRead = queryClient.refetchQueries({ queryKey: aliceKey });
+  const oldRequest = await oldReadStarted.promise;
+  act(() => {
+    void session.result.current.refetch();
+  });
+  await flipStarted.promise;
+  expect(card.getByRole("status")).toHaveTextContent("Loading connected apps");
+  server.use(http.get(approvalsUrl, () => HttpResponse.json([bobApproval])));
+  sessionReply.resolve(HttpResponse.json(bob));
+  expect(await card.findByText(fieldApp)).toBeVisible();
+  expect(oldRequest.signal.aborted).toBe(true);
+  delayedList.resolve(HttpResponse.json([aliceApproval]));
+  await lateRead;
+  expect(card.queryByText(notebook)).not.toBeInTheDocument();
+  expect(queryClient.getQueryState(aliceKey)).toBeUndefined();
+  expect(queryClient.getQueryData(bobKey)).toMatchObject([{ id: bobApproval.id }]);
 });
