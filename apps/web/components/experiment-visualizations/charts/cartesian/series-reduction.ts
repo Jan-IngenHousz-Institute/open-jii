@@ -96,13 +96,15 @@ export function reduceSeries(
     return picked.length === xs.length ? one : pickPoints(one, picked);
   });
 
+  // A line of one point is drawn by its marker alone, so it keeps it.
+  const hasDroppableMarkers = (one: CartesianSeries) =>
+    isLine(one) && one.mode === "lines+markers" && one.y.length > 1;
+
   const isThinned = reduced.some((one, index) => one !== series[index]);
-  const hasMarkedLines = reduced.some((one) => isLine(one) && one.mode === "lines+markers");
-  const isDroppingMarkers = hasMarkedLines && visibleLinePoints > MARKER_POINT_LIMIT;
+  const isDroppingMarkers =
+    reduced.some(hasDroppableMarkers) && visibleLinePoints > MARKER_POINT_LIMIT;
   const drawn = isDroppingMarkers
-    ? reduced.map((one) =>
-        isLine(one) && one.mode === "lines+markers" ? { ...one, mode: "lines" as const } : one,
-      )
+    ? reduced.map((one) => (hasDroppableMarkers(one) ? { ...one, mode: "lines" as const } : one))
     : reduced;
 
   return { series: drawn, isReduced: isThinned || isDroppingMarkers };

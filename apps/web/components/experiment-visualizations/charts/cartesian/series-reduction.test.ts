@@ -117,6 +117,24 @@ describe("reduceSeries", () => {
     expect(isReduced).toBe(false);
   });
 
+  it("keeps the marker of a one-point line beside lines too long to mark, and reports no reduction", () => {
+    const x = Array.from({ length: MARKER_POINT_LIMIT + 1 }, (_, i) => i);
+    const series = [
+      lineSeries({ x: [3], y: [5], mode: "lines+markers", error_y: undefined }),
+      lineSeries({ x, y: x, mode: "lines", error_y: undefined }),
+    ];
+
+    const { series: reduced, isReduced } = reduceSeries(
+      series,
+      positionsOf(series),
+      () => undefined,
+    );
+
+    expect(reduced[0].mode).toBe("lines+markers");
+    expect(reduced[0].y).toEqual([5]);
+    expect(isReduced).toBe(false);
+  });
+
   it("leaves a scatter's markers alone however many there are", () => {
     const x = Array.from({ length: MARKER_POINT_LIMIT * 3 }, (_, i) => i);
     const series = [

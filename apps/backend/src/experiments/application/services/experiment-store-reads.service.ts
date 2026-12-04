@@ -16,6 +16,7 @@ import type {
   ExperimentQuerySource,
   ExperimentTableMetadata,
   ExperimentTableType,
+  ExperimentViewColumn,
   FlaggedRows,
 } from "../../core/models/experiment-data.model";
 import { PageBytes } from "../../core/models/page-bytes.model";
@@ -94,12 +95,15 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     return this.numberAnswers.typed(experimentId, withCustomMetadata.value);
   }
 
-  viewColumns(tableType: ExperimentTableType, identifier: string): Promise<Result<string[]>> {
+  viewColumns(
+    tableType: ExperimentTableType,
+    identifier: string,
+  ): Promise<Result<ExperimentViewColumn[]>> {
     const columns = this.store.getExperimentTableColumns(tableType, identifier);
     if (columns.isFailure()) {
       return Promise.resolve(columns);
     }
-    return Promise.resolve(success(columns.value.map(({ name }) => name)));
+    return Promise.resolve(success(columns.value.map(({ name, type }) => ({ name, type }))));
   }
 
   async buildQuery(params: ExperimentQueryParams): Promise<Result<TableQuery>> {

@@ -21,6 +21,7 @@ import {
 
 import {
   defaultValueForOperator,
+  filterOperatorLabel,
   operatorValueShape,
   operatorsForColumn,
 } from "../filter-operators";
@@ -79,7 +80,7 @@ export function AddFilterDraftEditor({
         <SelectContent>
           {operatorsForColumn(column).map((opt) => (
             <SelectItem key={opt.value} value={opt.value}>
-              {opt.label}
+              {filterOperatorLabel(opt.value, t, opt.label)}
             </SelectItem>
           ))}
         </SelectContent>
