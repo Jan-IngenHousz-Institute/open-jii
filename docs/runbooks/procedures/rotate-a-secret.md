@@ -85,11 +85,14 @@ DELETE FROM jwks;
 ```
 
 The next token the backend issues creates a new RS256 key with the new value, and the published key
-set then holds only that key. Check it after an app has asked for a token:
-`SELECT alg, created_at FROM jwks;` returns one `RS256` row created after the deletion. For what was
-issued before the rotation:
+set then holds only keys created after the deletion. Check it after an app has asked for a token:
+every row `SELECT alg, created_at FROM jwks;` returns is `RS256` and was created after the deletion,
+the key that was there before is gone, and a token issued since then verifies against the key set
+published at `/api/v1/auth/jwks`. There may be more than one new row, because two backend tasks can
+each create a key at the same moment; both are published and both verify, so more than one new key
+is not a reason to delete again. For what was issued before the rotation:
 
-- Refresh tokens keep working: an app's next refresh gets tokens signed with the new key.
+- Refresh tokens keep working: an app's next refresh gets tokens signed with a new key.
 - Access tokens stop verifying once the old key leaves the key set. They last fifteen minutes, and
   apps replace them with a refresh.
 - An app that asked for a token between the rollout and the deletion was refused. If it was
