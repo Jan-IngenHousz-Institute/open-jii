@@ -7,7 +7,6 @@ import { IotModule } from "../iot/iot.module";
 import { MacroModule } from "../macros/macro.module";
 import { OrganizationModule } from "../organizations/organization.module";
 import { ProtocolModule } from "../protocols/protocol.module";
-import { UserModule } from "../users/user.module";
 import { WorkbookModule } from "../workbooks/workbook.module";
 import { GlobalSearchUseCase } from "./application/use-cases/global-search/global-search";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
@@ -24,7 +23,6 @@ import { SearchTools } from "./presentation/search.tools";
     WorkbookModule,
     IotModule,
     OrganizationModule,
-    UserModule,
   ],
   controllers: [SearchController],
   providers: [

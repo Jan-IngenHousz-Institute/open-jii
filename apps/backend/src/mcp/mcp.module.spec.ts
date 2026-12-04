@@ -389,17 +389,38 @@ describe("openJII tools", () => {
 
       assertSuccess(await app.module.get(DeleteUserUseCase).execute(userId));
 
-      const client = await connectMcpClient(app.application, { token, era });
+      const resource = new URL(MCP_PATH, await app.application.getUrl());
+      const statuses: number[] = [];
+      const transport = new StreamableHTTPClientTransport(resource, {
+        requestInit: { headers: { Authorization: `Bearer ${token}` } },
+        fetch: async (input, init) => {
+          const outgoing = new Request(input, init);
+          const isToolCall =
+            outgoing.method === "POST" &&
+            (await outgoing.clone().text()).includes('"method":"tools/call"');
+          const response = await fetch(outgoing);
+          if (isToolCall) statuses.push(response.status);
+          return response;
+        },
+      });
+      const client = new Client(
+        { name: "openjii-closed-account-spec", version: "1.0" },
+        { versionNegotiation: { mode: era === "modern" ? { pin: "2026-07-28" } : "legacy" } },
+      );
+      const expectClosed = async (name: ToolName, args: Record<string, unknown>) => {
+        const result = await client.callTool({ name, arguments: args });
+        expectToolRefusal(result, "This tool needs an active openJII account.", name);
+      };
+
       try {
+        await client.connect(transport);
         for (const name of TOOL_NAMES) {
-          const result = await client.callTool({ name, arguments: samples[name] });
-          expectToolRefusal(result, "This tool needs an active openJII account.", name);
+          await expectClosed(name, samples[name]);
         }
-        const denied = await client.callTool({
-          name: TOOL_REGISTRY.get_experiment.name,
-          arguments: { id: privateExperiment.id },
-        });
-        expectToolRefusal(denied, "You cannot read this experiment");
+        for (const id of [privateExperiment.id, crypto.randomUUID(), "invalid"]) {
+          await expectClosed(TOOL_REGISTRY.get_experiment.name, { id });
+        }
+        expect(statuses).toEqual(Array<number>(TOOL_NAMES.length + 3).fill(200));
       } finally {
         await client.close();
       }
