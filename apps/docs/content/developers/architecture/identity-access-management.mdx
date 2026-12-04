@@ -96,10 +96,18 @@ signing keys. The token lasts fifteen minutes. The `who_am_i` tool returns your
 account ID, name and email. For each organization you belong to, it returns the
 organization's ID and name and your role.
 
+- `search` returns the same ranked matches as web search for your account, with
+  each item's type, ID, title, subtitle, context and link.
+- `list_experiments` returns a page of experiments you can open, with their IDs,
+  names, statuses, visibility and links.
+- `get_experiment` reads one experiment by ID and returns its name, description,
+  status, visibility, owning organization and link. Personal workspace names
+  are left out, as on the experiment page.
+
 After you disconnect an app, it cannot refresh its access token. A token the
-app already holds can still call `who_am_i` for up to fifteen minutes after
-disconnection, until that token expires. Closing your account stops the tool
-from returning your account or organizations immediately.
+app already holds can still call the tools for up to fifteen minutes after
+disconnection, until that token expires. Closing your account stops the tools
+from returning information for your account immediately.
 
 The `external-agent-access` feature flag controls the route and its resource
 metadata. It starts disabled, with its first rollout condition set to the dev
