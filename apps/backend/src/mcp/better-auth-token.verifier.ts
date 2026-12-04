@@ -28,11 +28,11 @@ function readSigningHeader(token: string) {
 export class BetterAuthTokenVerifier implements McpTokenVerifier {
   private readonly jwksCacheKey = {};
   private lookupGeneration = 0;
-  private keyState: {
+  private cachedKeys = { startedAt: 0, ids: new Set<string>() };
+  private lookupState: {
     generation: number;
-    loadedKeyIds: ReadonlySet<string>;
     failure?: { error: Error; retryAt: number };
-  } = { generation: 0, loadedKeyIds: new Set() };
+  } = { generation: 0 };
 
   constructor(private readonly readSigningKeys = () => auth.api.getJwks()) {}
 
@@ -45,17 +45,21 @@ export class BetterAuthTokenVerifier implements McpTokenVerifier {
     try {
       claims = await verifyBearerToken(token, {
         jwksFetch: async () => {
+          const startedAt = Date.now();
           const generation = ++this.lookupGeneration;
           lookupGeneration = generation;
           const keys = await this.readSigningKeys();
-          // A timed-out key read can finish after a newer lookup.
-          if (generation >= this.keyState.generation) {
-            this.keyState = {
-              generation,
-              loadedKeyIds: new Set(
+          // Better Auth replaces cached keys by fetch start time.
+          if (startedAt >= this.cachedKeys.startedAt) {
+            this.cachedKeys = {
+              startedAt,
+              ids: new Set(
                 keys.keys.map(({ kid }) => kid).filter((kid) => typeof kid === "string"),
               ),
             };
+          }
+          if (generation >= this.lookupState.generation) {
+            this.lookupState = { generation };
           }
           return keys;
         },
@@ -68,10 +72,10 @@ export class BetterAuthTokenVerifier implements McpTokenVerifier {
       });
     } catch (error) {
       if (isAPIError(error) && error.status === "UNAUTHORIZED") {
-        const { loadedKeyIds, failure } = this.keyState;
+        const { failure } = this.lookupState;
         if (
           header.kid &&
-          !loadedKeyIds.has(header.kid) &&
+          !this.cachedKeys.ids.has(header.kid) &&
           failure &&
           Date.now() < failure.retryAt
         ) {
@@ -80,9 +84,8 @@ export class BetterAuthTokenVerifier implements McpTokenVerifier {
         return null;
       }
       const failure = new Error("Could not load MCP signing keys", { cause: error });
-      if (lookupGeneration > this.keyState.generation) {
-        this.keyState = {
-          ...this.keyState,
+      if (lookupGeneration > this.lookupState.generation) {
+        this.lookupState = {
           generation: lookupGeneration,
           failure: { error: failure, retryAt: Date.now() + JWKS_REFETCH_COOLDOWN_MS },
         };
