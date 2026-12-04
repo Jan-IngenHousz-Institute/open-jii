@@ -427,6 +427,43 @@ _TYPED_PLOTS = (
     '{"_id": "r3", "plot": 7, "soil": null}]}'
 )
 
+
+def test_decimal_exclusion_ignores_an_escaped_sibling_key(spark: SparkSession) -> None:
+    session = spark.newSession()
+    session.conf.set("spark.sql.ansi.enabled", "true")
+    sheet = {
+        "identifierColumnId": "sample",
+        "experimentQuestionId": "column:device_id",
+        "rows": [
+            {"_id": "1", "sample": "1", 'A"dose': 2.5, "dose": 1.25},
+            {"_id": "2", "sample": "2", 'A"dose': 1.25, "dose": 2.5},
+            {"_id": "3", "sample": "3", 'A"dose': 1.25},
+        ],
+    }
+    changes = session.createDataFrame([(json.dumps(sheet),)], ["doc"]).selectExpr(
+        "'e1' AS experiment_id",
+        "'s1' AS metadata_id",
+        "parse_json(doc) AS metadata",
+        "TIMESTAMP'2026-09-01 08:00:00' AS created_at",
+        "'insert' AS _change_type",
+        "1L AS _commit_version",
+        "TIMESTAMP'2026-09-02 10:00:00' AS _commit_timestamp",
+    )
+    rows = METADATA_ROWS.lines(changes).select(
+        F.from_json("line", "identifier STRING, fields STRING").alias("row")
+    )
+    kept = (
+        rows.selectExpr(
+            "cast(row.identifier AS INT) AS id",
+            """try_variant_get(parse_json(row.fields), '$["dose"]', 'DECIMAL(3,2)') AS dose""",
+        )
+        .where("dose NOT IN (CAST('1.25' AS DECIMAL(3,2))) OR dose IS NULL")
+        .orderBy("id")
+    )
+
+    assert [row.id for row in kept.collect()] == [2, 3]
+
+
 _SHEET_SCHEMA_CHANGES = f"""
     SELECT experiment_id, metadata_id, parse_json(doc) AS metadata, 'u1' AS created_by,
       TIMESTAMP'2026-09-01 08:00:00' AS created_at, TIMESTAMP'2026-09-01 08:00:00' AS updated_at,

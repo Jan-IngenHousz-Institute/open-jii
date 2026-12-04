@@ -713,10 +713,13 @@ function buildSeries({
   const traceType = effectiveSeriesTraceType(source.traceType, seriesOrdinal, defaultTraceType);
   const orientation = traceType === "bar" ? (horizontalBars ? "h" : "v") : undefined;
   const isScatter = traceType === "scatter";
-  const seriesMode =
+  const chosenMode =
     traceType === "area"
       ? toAreaMode(chartConfig.mode)
       : resolveSeriesMode(traceType, chartConfig.mode);
+  // A line through one point strokes nothing, so that point is drawn as a marker.
+  const isOnePoint = y.length === 1;
+  const seriesMode = isOnePoint && chosenMode === "lines" ? "lines+markers" : chosenMode;
   const markerStyle = chartConfig.marker;
   let marker = isScatter
     ? buildMarker({ chartConfig, fallbackColor, markerSymbol, continuousColorValues, sizeContext })
