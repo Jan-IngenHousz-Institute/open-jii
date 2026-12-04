@@ -9,7 +9,7 @@ import {
   sign,
   verify,
 } from "node:crypto";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import type { Server } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { z } from "zod";
@@ -687,7 +687,9 @@ describe("OAuth authorization server", () => {
 
 describe("OAuth token requests over HTTP", () => {
   let server: Server;
-  let tokenUrl: string;
+  let port: number;
+  const tokenPath = `${auth.options.basePath}/oauth2/token`;
+  const authorizePath = `${auth.options.basePath}/oauth2/authorize`;
   const bearerTokens = tokenResponse.extend({ token_type: z.string() });
 
   beforeAll(async () => {
@@ -698,7 +700,7 @@ describe("OAuth token requests over HTTP", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("The token server has no port");
-    tokenUrl = `http://127.0.0.1:${address.port}${auth.options.basePath}/oauth2/token`;
+    port = address.port;
   });
 
   afterAll(async () => {
@@ -728,14 +730,40 @@ describe("OAuth token requests over HTTP", () => {
     return `${header}.${claims}.${signature.toString("base64url")}`;
   }
 
-  async function plainTokens(params: Record<string, string>, proof?: string) {
-    const response = await fetch(tokenUrl, {
-      method: "POST",
-      headers: proof ? { DPoP: proof } : {},
-      body: new URLSearchParams({ ...params, resource: mcpResource }),
+  function overHttp(method: string, path: string, headers: Record<string, string>, body?: string) {
+    const sent = body
+      ? { ...headers, "content-type": "application/x-www-form-urlencoded" }
+      : headers;
+    return new Promise<{ status: number; location?: string; text: string }>((resolve, reject) => {
+      const outgoing = httpRequest(
+        { host: "127.0.0.1", port, method, path, headers: sent },
+        (incoming) => {
+          let text = "";
+          incoming.setEncoding("utf8");
+          incoming.on("data", (chunk: string) => (text += chunk));
+          incoming.on("end", () =>
+            resolve({
+              status: incoming.statusCode ?? 0,
+              location: incoming.headers.location,
+              text,
+            }),
+          );
+        },
+      );
+      outgoing.on("error", reject);
+      outgoing.end(body);
     });
-    expect(response.status).toBe(200);
-    const tokens = bearerTokens.parse(await response.json());
+  }
+
+  async function plainTokens(params: Record<string, string>, proof?: string, path = tokenPath) {
+    const response = await overHttp(
+      "POST",
+      path,
+      proof ? { DPoP: proof } : {},
+      new URLSearchParams({ ...params, resource: mcpResource }).toString(),
+    );
+    expect(response.status, response.text).toBe(200);
+    const tokens = bearerTokens.parse(JSON.parse(response.text));
     expect(tokens.token_type).toBe("Bearer");
     expect(tokenPart(tokens.access_token, 1)).not.toHaveProperty("cnf");
     return tokens;
@@ -785,6 +813,59 @@ describe("OAuth token requests over HTTP", () => {
     const { clientId, exchangeParams } = await approvedCode();
 
     await plainTokens(exchangeParams, "not-a-proof");
+    await expectNoBinding(clientId);
+  });
+
+  async function approvedCodeNamingAKey(path = authorizePath) {
+    const { cookie } = await signIn();
+    const { clientId } = await seedClient();
+    await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+    const { query, verifier } = authorizationParameters(clientId, { resource: mcpResource });
+    query.set("dpop_jkt", "a".repeat(43));
+    const authorized = await overHttp("GET", `${path}?${query}`, {
+      cookie,
+      origin: webOrigin,
+      accept: "text/html",
+      "sec-fetch-mode": "navigate",
+    });
+    expect(authorized.status).toBe(302);
+    const location = new URL(authorized.location ?? "");
+    expect(location.searchParams.has("dpop_jkt")).toBe(false);
+    const code = await approve(location, cookie);
+    const [stored] = await db
+      .select({ value: verifications.value })
+      .from(verifications)
+      .where(eq(verifications.identifier, hash(code)));
+    expect(stored.value).not.toContain("dpop_jkt");
+    const exchangeParams = {
+      client_id: clientId,
+      grant_type: "authorization_code",
+      redirect_uri: redirectUri,
+      code,
+      code_verifier: verifier,
+    };
+    return { clientId, exchangeParams };
+  }
+
+  it.each([
+    ["with a DPoP proof", dpopProof],
+    ["without a proof", () => undefined],
+  ])(
+    "handles an authorization request that names the app's key as a plain one, exchanged %s",
+    async (_, proof) => {
+      const { clientId, exchangeParams } = await approvedCodeNamingAKey();
+
+      await plainTokens(exchangeParams, proof());
+      await expectNoBinding(clientId);
+    },
+  );
+
+  it("handles the authorize and token paths the router reaches through dot segments", async () => {
+    const { clientId, exchangeParams } = await approvedCodeNamingAKey(
+      `${auth.options.basePath}/oauth2/./authorize`,
+    );
+
+    await plainTokens(exchangeParams, dpopProof(), `${auth.options.basePath}/oauth2/x/../token`);
     await expectNoBinding(clientId);
   });
 });
