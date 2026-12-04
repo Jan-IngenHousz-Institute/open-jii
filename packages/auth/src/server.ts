@@ -1,9 +1,17 @@
 import { apiKey } from "@better-auth/api-key";
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { expo } from "@better-auth/expo";
+import { mcp } from "@better-auth/mcp";
+import {
+  oauthProviderAuthServerMetadata,
+  oauthProviderOpenIdConfigMetadata,
+} from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
+import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { genericOAuth, lastLoginMethod } from "better-auth/plugins";
+import { genericOAuth, jwt, lastLoginMethod } from "better-auth/plugins";
 
 import { db, ensurePersonalOrganization } from "@repo/database";
 
@@ -11,6 +19,16 @@ import { getApiKeyForSessionCheck } from "./api-key-session.ts";
 import { openJiiEmailOTP } from "./email-otp.ts";
 import { sendConfirmEmailOtpEmail } from "./email/confirmEmailOtpEmail.ts";
 import { sendOtpEmail } from "./email/otpEmail.ts";
+import {
+  defaultOAuthScopes,
+  mcpResource,
+  oauthConsentPage,
+  oauthLoginPage,
+  oauthScopes,
+} from "./mcp.ts";
+import { oauthAuthorizationScopes } from "./oauth-authorization-scopes.ts";
+import { oauthBearerTokens, withoutKeyBoundTokens } from "./oauth-bearer-tokens.ts";
+import { withOAuthConsentStorage } from "./oauth-consent-storage.ts";
 import { authSchema, sharedAuthOptions } from "./options.ts";
 import { openJiiOrganization } from "./organization/plugin.ts";
 import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in.ts";
@@ -49,12 +67,15 @@ export const auth = betterAuth({
     level: "info",
     disabled: false,
   },
-  database: drizzleAdapter(db, {
-    provider: "pg",
-    schema: authSchema,
-  }),
+  database: (options: BetterAuthOptions) =>
+    withOAuthConsentStorage(
+      drizzleAdapter(db, { provider: "pg", schema: authSchema })(options),
+      db,
+    ),
   secret: process.env.AUTH_SECRET,
   baseURL: apiUrl, // Points to the backend where auth runs
+  // The jwt plugin's own session-to-JWT endpoint; the OAuth provider issues tokens instead.
+  disabledPaths: ["/token", "/oauth2/update-consent"],
   trustedOrigins: [
     clientUrl,
     "openjii://", // Primary mobile scheme
@@ -174,6 +195,35 @@ export const auth = betterAuth({
       rpName: "openJII",
       origin: clientUrl,
     }),
+    jwt({
+      disableSettingJwtHeader: true,
+      // OpenID Connect Discovery requires RS256 among the ID token signing algorithms.
+      jwks: { keyPairConfig: { alg: "RS256", modulusLength: 2048 } },
+    }),
+    oauthAuthorizationScopes(),
+    oauthBearerTokens(),
+    mcp({
+      resource: mcpResource,
+      loginPage: oauthLoginPage,
+      consentPage: oauthConsentPage,
+      scopes: oauthScopes,
+      grantTypes: ["authorization_code", "refresh_token"],
+      accessTokenExpiresIn: 15 * 60,
+      storeTokens: "hashed",
+      storeClientSecret: "hashed",
+      refreshTokenReuseInterval: 0,
+      allowDynamicClientRegistration: false,
+      allowUnauthenticatedClientRegistration: false,
+      allowClientKeyRotation: false,
+      clientPrivileges: () => false,
+      resourcePrivileges: () => false,
+      clientRegistrationDefaultScopes: defaultOAuthScopes,
+      clientRegistrationAllowedScopes: oauthScopes,
+    }),
+    cimd({
+      fetchClientMetadataResource,
+      metadataProfile: "mcp-2026-07-28",
+    }),
     lastLoginMethod({
       customResolveMethod: (ctx) => {
         if (ctx.path.startsWith("/callback/")) return ctx.path.split("/callback/")[1];
@@ -216,3 +266,12 @@ export const auth = betterAuth({
 });
 
 export type Auth = typeof auth;
+
+// The issuer has a path, so RFC 8414 puts these documents at the origin's root, outside the
+// base path Better Auth is mounted on; the backend serves them from there.
+const authorizationServerDocument = oauthProviderAuthServerMetadata(auth);
+const openIdConfigurationDocument = oauthProviderOpenIdConfigMetadata(auth);
+export const oauthAuthorizationServerMetadata = async (request: Request) =>
+  withoutKeyBoundTokens(await authorizationServerDocument(request));
+export const oauthOpenIdConfigurationMetadata = async (request: Request) =>
+  withoutKeyBoundTokens(await openIdConfigurationDocument(request));

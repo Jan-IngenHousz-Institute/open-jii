@@ -337,6 +337,8 @@ catalogs:
       version: 4.1.12
 
 overrides:
+  '@better-auth/core': 1.7.29
+  '@better-auth/oauth-provider': 1.7.29
   react: 19.2.3
   react-dom: 19.2.3
   '@types/react': 19.2.14
@@ -1621,9 +1623,18 @@ importers:
       '@better-auth/api-key':
         specifier: 1.7.29
         version: 1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))
+      '@better-auth/cimd':
+        specifier: 1.7.29
+        version: 1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/oauth-provider@1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7)))(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))
       '@better-auth/expo':
         specifier: 1.7.29
         version: 1.7.29(patch_hash=dd46c0e400dc480a53548f5d2a48926b37231924f009faa652f1bf03ca074a69)(cf840daa6c3030f6e0d6759caacdcccf)
+      '@better-auth/mcp':
+        specifier: 1.7.29
+        version: 1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))
+      '@better-auth/oauth-provider':
+        specifier: 1.7.29
+        version: 1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))
       '@better-auth/passkey':
         specifier: 1.7.29
         version: 1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))(nanostores@1.4.0)
@@ -3064,8 +3075,16 @@ packages:
   '@better-auth/api-key@1.7.29':
     resolution: {integrity: sha512-Bp05fupTRBuncuTRX6JrR9Tz0oT4pSpgRR9MN61KOZZlWiXD+dbs441mEfmOZ7m+ZY46N0AncU27+sufzvqu7g==}
     peerDependencies:
-      '@better-auth/core': ^1.7.29
+      '@better-auth/core': 1.7.29
       '@better-auth/utils': ^0.4.2 || ^0.5.0
+      better-auth: ^1.7.29
+      better-call: ~1.4.5
+
+  '@better-auth/cimd@1.7.29':
+    resolution: {integrity: sha512-kQueKroaIksWq5mWmBVomLB18Lq/tzgVMqQgJZn84IaIN6L+BNiFfdt1qUZtcUsFnY0Fu3V0i8TQ0TtFF9gWig==}
+    peerDependencies:
+      '@better-auth/core': 1.7.29
+      '@better-auth/oauth-provider': 1.7.29
       better-auth: ^1.7.29
       better-call: ~1.4.5
 
@@ -3086,7 +3105,7 @@ packages:
   '@better-auth/drizzle-adapter@1.7.29':
     resolution: {integrity: sha512-CiIWG+ahxEhVAKgOVHoclzPFrDEGJhTOPk/CvHRCnFS/06bVdk/bTXFd4U5NUfjeXnaA5W2A4A2+zOMCR9walg==}
     peerDependencies:
-      '@better-auth/core': ^1.7.29
+      '@better-auth/core': 1.7.29
       '@better-auth/utils': ^0.4.2 || ^0.5.0
       drizzle-orm: ^0.45.2 || >=1.0.0-rc.1 <2.0.0
     peerDependenciesMeta:
@@ -3096,7 +3115,7 @@ packages:
   '@better-auth/expo@1.7.29':
     resolution: {integrity: sha512-gDVDRtc9RPVCrjvjjKsBDpicZqpYS53ys6+H8/e/n4nJFK63mXGjqttpt583tMuJ+TIj5K6XbzSDX1ribh06Qg==}
     peerDependencies:
-      '@better-auth/core': ^1.7.29
+      '@better-auth/core': 1.7.29
       better-auth: ^1.7.29
       better-call: ~1.4.5
       expo-constants: '>=17.0.0'
@@ -3119,33 +3138,49 @@ packages:
   '@better-auth/kysely-adapter@1.7.29':
     resolution: {integrity: sha512-jPYkt84dAvsVTyBSEQ8o7hyYnpXxhvsa53AP8sRzvxC1M9BrBWFr+2YQposy+4SgfcPVJCbwlLhTl8YN8pAGqg==}
     peerDependencies:
-      '@better-auth/core': ^1.7.29
+      '@better-auth/core': 1.7.29
       '@better-auth/utils': ^0.4.2 || ^0.5.0
       kysely: ^0.28.17 || ^0.29.0
     peerDependenciesMeta:
       kysely:
         optional: true
 
+  '@better-auth/mcp@1.7.29':
+    resolution: {integrity: sha512-rAdYzC0u0Jmp4nfLYNJVD8zsmB1H+Y4cRW+lypbxlirD/yR6srh7s/Ydwq07pb6rOYd8s20oHPTyaeO32yl4Jg==}
+    peerDependencies:
+      '@better-auth/core': 1.7.29
+      better-auth: ^1.7.29
+      better-call: ~1.4.5
+
   '@better-auth/memory-adapter@1.7.29':
     resolution: {integrity: sha512-uMqyezB5wNuB+E0MjDQwh8XxnJgrYB3kw4eDIWCeFDhxwEI/Vxop8Qz8MIu31BN21ivP01FAwuuTvegmRVRjuQ==}
     peerDependencies:
-      '@better-auth/core': ^1.7.29
+      '@better-auth/core': 1.7.29
       '@better-auth/utils': ^0.4.2 || ^0.5.0
 
   '@better-auth/mongo-adapter@1.7.29':
     resolution: {integrity: sha512-oTxEGVpqkGT1maS49+5l66+w1Ly9Qxe0rR1hZxM+j6csgBR/9jhhB4L+9MTUp7HensdFsFrahs8YJZ0AF4DSjw==}
     peerDependencies:
-      '@better-auth/core': ^1.7.29
+      '@better-auth/core': 1.7.29
       '@better-auth/utils': ^0.4.2 || ^0.5.0
       mongodb: ^6.0.0 || ^7.0.0
     peerDependenciesMeta:
       mongodb:
         optional: true
 
+  '@better-auth/oauth-provider@1.7.29':
+    resolution: {integrity: sha512-uY+jUZ+0uKclgaqH0TWbb9/h/O0Pa1S+h6gGH6NFMwF0yVard8kSjAPJcm6px4ox0OHRS215wPX1XBt4oxyjkA==}
+    peerDependencies:
+      '@better-auth/core': 1.7.29
+      '@better-auth/utils': ^0.4.2 || ^0.5.0
+      '@better-fetch/fetch': 1.3.3
+      better-auth: ^1.7.29
+      better-call: ~1.4.5
+
   '@better-auth/passkey@1.7.29':
     resolution: {integrity: sha512-KEXLrEWik83dji9hdWoMlRIZIyZ6mDK19Mh2leZte4ClcymWk+fyMgd4uZZvwn/QMlFqX5ZUykj4rUCp8/1N4w==}
     peerDependencies:
-      '@better-auth/core': ^1.7.29
+      '@better-auth/core': 1.7.29
       '@better-auth/utils': ^0.4.2 || ^0.5.0
       '@better-fetch/fetch': 1.3.3
       better-auth: ^1.7.29
@@ -3155,7 +3190,7 @@ packages:
   '@better-auth/prisma-adapter@1.7.29':
     resolution: {integrity: sha512-0hslQE28c8CF3p1hIf1D/vVBQOm8DO40JLPV4uGLXSZlB1wqmuLOBOZ7wbPiw2NHggJm8WBRbO1WJ9JYL7ROYQ==}
     peerDependencies:
-      '@better-auth/core': ^1.7.29
+      '@better-auth/core': 1.7.29
       '@better-auth/utils': ^0.4.2 || ^0.5.0
       '@prisma/client': ^5.0.0 || ^6.0.0 || ^7.0.0
       prisma: ^5.0.0 || ^6.0.0 || ^7.0.0
@@ -3168,7 +3203,7 @@ packages:
   '@better-auth/telemetry@1.7.29':
     resolution: {integrity: sha512-0XVUsU6Gr+v0QaF6VK9Lu+EOn/fMLCWR/YvCXSZvoqimn7+8WDXNdJcfREXCIaLTnDDmS8a+lFNNzBVQt+3r2w==}
     peerDependencies:
-      '@better-auth/core': ^1.7.29
+      '@better-auth/core': 1.7.29
       '@better-auth/utils': ^0.4.2 || ^0.5.0
       '@better-fetch/fetch': 1.3.3
 
@@ -17685,6 +17720,13 @@ snapshots:
       better-call: 1.4.6(zod@4.6.7)
       zod: 4.6.7
 
+  '@better-auth/cimd@1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/oauth-provider@1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7)))(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))':
+    dependencies:
+      '@better-auth/core': 1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0)
+      '@better-auth/oauth-provider': 1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))
+      better-auth: 1.7.29(58b2ea720dd66016973d3e1e4f74353b)
+      better-call: 1.4.6(zod@4.6.7)
+
   '@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0)':
     dependencies:
       '@better-auth/utils': 0.5.1
@@ -17732,6 +17774,17 @@ snapshots:
     optionalDependencies:
       kysely: 0.28.17
 
+  '@better-auth/mcp@1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))':
+    dependencies:
+      '@better-auth/core': 1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0)
+      '@better-auth/oauth-provider': 1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))
+      better-auth: 1.7.29(58b2ea720dd66016973d3e1e4f74353b)
+      better-call: 1.4.6(zod@4.6.7)
+      jose: 6.2.3
+    transitivePeerDependencies:
+      - '@better-auth/utils'
+      - '@better-fetch/fetch'
+
   '@better-auth/memory-adapter@1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)':
     dependencies:
       '@better-auth/core': 1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0)
@@ -17741,6 +17794,16 @@ snapshots:
     dependencies:
       '@better-auth/core': 1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0)
       '@better-auth/utils': 0.5.1
+
+  '@better-auth/oauth-provider@1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))':
+    dependencies:
+      '@better-auth/core': 1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0)
+      '@better-auth/utils': 0.5.1
+      '@better-fetch/fetch': 1.3.3
+      better-auth: 1.7.29(58b2ea720dd66016973d3e1e4f74353b)
+      better-call: 1.4.6(zod@4.6.7)
+      jose: 6.2.3
+      zod: 4.6.7
 
   '@better-auth/passkey@1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.4.0))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(58b2ea720dd66016973d3e1e4f74353b))(better-call@1.4.6(zod@4.6.7))(nanostores@1.4.0)':
     dependencies:

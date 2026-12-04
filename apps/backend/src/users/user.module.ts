@@ -31,6 +31,7 @@ import { UserRepository } from "./core/repositories/user.repository";
 import { AccountSecurityAuthHook } from "./presentation/hooks/account-security-auth.hook";
 import { SignInMethodsAuthHook } from "./presentation/hooks/sign-in-methods-auth.hook";
 import { UserAuthHook } from "./presentation/hooks/user-auth.hook";
+import { OAuthMetadataController } from "./presentation/oauth-metadata.controller";
 import { InvitationController } from "./presentation/user-invitation.controller";
 // Controllers
 import { UserController } from "./presentation/user.controller";
@@ -44,7 +45,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     NotificationModule,
     forwardRef(() => ExperimentModule),
   ],
-  controllers: [UserController, InvitationController, WhatsNewController],
+  controllers: [UserController, InvitationController, WhatsNewController, OAuthMetadataController],
   providers: [
     // Repositories
     UserRepository,

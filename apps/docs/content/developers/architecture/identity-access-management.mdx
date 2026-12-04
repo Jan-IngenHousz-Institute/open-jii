@@ -114,6 +114,16 @@ keys, register passkeys, or change organization settings through auth routes.
   immediately if it leaks.
 </Callout>
 
+### Apps connected with OAuth
+
+An app the researcher approves on the consent page gets its tokens from
+`POST /api/v1/auth/oauth2/token`. An authorization request that names the app's key is handled as a
+plain one, and a token request that carries a proof of the app's key is answered with a plain bearer
+token, as RFC 9449 section 5 allows; the sign-in server does not offer bound tokens. An app whose
+metadata requires bound tokens gets a 400 `invalid_client` answer at the step where the researcher
+would sign in, approve it or choose an account. An app the researcher approved before its metadata
+required bound tokens still receives a code, and its token request is refused.
+
 ## One decision point
 
 `AuthorizationService.can(userId, request)` in
