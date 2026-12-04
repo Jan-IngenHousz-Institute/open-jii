@@ -26,6 +26,7 @@ import {
   db,
   eq,
   inArray,
+  like,
   notifications,
   notificationPreferences,
   oauthAccessTokens,
@@ -1152,9 +1153,10 @@ describe("OAuth token requests over HTTP", () => {
   }
 
   function overHttp(method: string, path: string, headers: Record<string, string>, body?: string) {
-    const sent = body
-      ? { ...headers, "content-type": "application/x-www-form-urlencoded" }
-      : headers;
+    const sent =
+      body && !("content-type" in headers)
+        ? { ...headers, "content-type": "application/x-www-form-urlencoded" }
+        : headers;
     return new Promise<{ status: number; location?: string; text: string }>((resolve, reject) => {
       const outgoing = httpRequest(
         { host: "127.0.0.1", port, method, path, headers: sent },
@@ -1176,38 +1178,62 @@ describe("OAuth token requests over HTTP", () => {
     });
   }
 
-  async function plainTokens(params: Record<string, string>, proof?: string, path = tokenPath) {
+  async function plainTokens(
+    params: Record<string, string>,
+    proof?: string,
+    path = tokenPath,
+    resource: string | null = mcpResource,
+  ) {
     const response = await overHttp(
       "POST",
       path,
       proof ? { DPoP: proof } : {},
-      new URLSearchParams({ ...params, resource: mcpResource }).toString(),
+      new URLSearchParams({ ...params, ...(resource ? { resource } : {}) }).toString(),
     );
     expect(response.status, response.text).toBe(200);
     const tokens = bearerTokens.parse(JSON.parse(response.text));
     expect(tokens.token_type).toBe("Bearer");
-    expect(tokenPart(tokens.access_token, 1)).not.toHaveProperty("cnf");
+    if (tokens.access_token.split(".").length === 3) {
+      expect(tokenPart(tokens.access_token, 1)).not.toHaveProperty("cnf");
+    }
     return tokens;
   }
 
-  async function expectNoBinding(clientId: string) {
-    const refresh = await db
-      .select({ confirmation: oauthRefreshTokens.confirmation })
-      .from(oauthRefreshTokens)
-      .where(eq(oauthRefreshTokens.clientId, clientId));
-    const access = await db
-      .select({ confirmation: oauthAccessTokens.confirmation })
-      .from(oauthAccessTokens)
-      .where(eq(oauthAccessTokens.clientId, clientId));
-    expect(refresh.length).toBeGreaterThan(0);
-    expect([...refresh, ...access].every(({ confirmation }) => confirmation === null)).toBe(true);
+  async function storedTokenBindings(clientId: string) {
+    return {
+      access: await db
+        .select({ confirmation: oauthAccessTokens.confirmation })
+        .from(oauthAccessTokens)
+        .where(eq(oauthAccessTokens.clientId, clientId)),
+      refresh: await db
+        .select({ confirmation: oauthRefreshTokens.confirmation })
+        .from(oauthRefreshTokens)
+        .where(eq(oauthRefreshTokens.clientId, clientId)),
+    };
   }
 
-  async function approvedCode() {
+  async function expectNoBinding(clientId: string, kinds: ("access" | "refresh")[]) {
+    const stored = await storedTokenBindings(clientId);
+    for (const kind of kinds) {
+      expect(stored[kind].length, `${kind} token rows`).toBeGreaterThan(0);
+      expect(
+        stored[kind].every(({ confirmation }) => confirmation === null),
+        kind,
+      ).toBe(true);
+    }
+  }
+
+  async function approvedCode({ withResource = true } = {}) {
     const { cookie } = await signIn();
     const { clientId } = await seedClient();
-    await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
-    const { location, verifier } = await authorize(clientId, cookie, { resource: mcpResource });
+    if (withResource) {
+      await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+    }
+    const { location, verifier } = await authorize(
+      clientId,
+      cookie,
+      withResource ? { resource: mcpResource } : {},
+    );
     const code = await approve(location, cookie);
     const exchangeParams = {
       client_id: clientId,
@@ -1223,18 +1249,18 @@ describe("OAuth token requests over HTTP", () => {
     const { clientId, exchangeParams } = await approvedCode();
 
     const issued = await plainTokens(exchangeParams, dpopProof());
-    await expectNoBinding(clientId);
+    await expectNoBinding(clientId, ["refresh"]);
     const refreshParams = { client_id: clientId, grant_type: "refresh_token" };
     const refreshed = await plainTokens({ ...refreshParams, refresh_token: issued.refresh_token });
     await plainTokens({ ...refreshParams, refresh_token: refreshed.refresh_token }, dpopProof());
-    await expectNoBinding(clientId);
+    await expectNoBinding(clientId, ["refresh"]);
   });
 
   it("answers a code exchange with a malformed DPoP proof as a plain bearer request", async () => {
     const { clientId, exchangeParams } = await approvedCode();
 
     await plainTokens(exchangeParams, "not-a-proof");
-    await expectNoBinding(clientId);
+    await expectNoBinding(clientId, ["refresh"]);
   });
 
   async function approvedCodeNamingAKey(path = authorizePath) {
@@ -1277,7 +1303,7 @@ describe("OAuth token requests over HTTP", () => {
       const { clientId, exchangeParams } = await approvedCodeNamingAKey();
 
       await plainTokens(exchangeParams, proof());
-      await expectNoBinding(clientId);
+      await expectNoBinding(clientId, ["refresh"]);
     },
   );
 
@@ -1287,6 +1313,125 @@ describe("OAuth token requests over HTTP", () => {
     );
 
     await plainTokens(exchangeParams, dpopProof(), `${auth.options.basePath}/oauth2/x/../token`);
-    await expectNoBinding(clientId);
+    await expectNoBinding(clientId, ["refresh"]);
+  });
+
+  it("binds neither stored token of a code exchanged with a DPoP proof and no resource", async () => {
+    const { clientId, exchangeParams } = await approvedCode({ withResource: false });
+
+    await plainTokens(exchangeParams, dpopProof(), tokenPath, null);
+    const stored = await storedTokenBindings(clientId);
+    expect(stored).toEqual({ access: [{ confirmation: null }], refresh: [{ confirmation: null }] });
+
+    const again = await overHttp(
+      "POST",
+      tokenPath,
+      { DPoP: dpopProof() },
+      new URLSearchParams(exchangeParams).toString(),
+    );
+    expect(again.status).toBe(400);
+    expect(JSON.parse(again.text)).toMatchObject({ error: "invalid_grant" });
+  });
+
+  const boundTokenRefusal =
+    "This server issues bearer tokens only, and the app's metadata requires bound tokens.";
+
+  function publishMetadata(origin: string, document: Record<string, unknown>) {
+    const clientId = `${origin}/oauth/client.json`;
+    clientIds.push(clientId);
+    nock(origin)
+      .get("/oauth/client.json")
+      .reply(200, {
+        client_id: clientId,
+        client_name: "Research app",
+        redirect_uris: [redirectUri],
+        token_endpoint_auth_method: "none",
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+        ...document,
+      });
+    return clientId;
+  }
+
+  async function authorizeOverHttp(clientId: string, cookie: string) {
+    const { query, verifier } = authorizationParameters(clientId, { resource: mcpResource });
+    const answer = await overHttp("GET", `${authorizePath}?${query}`, {
+      cookie,
+      origin: webOrigin,
+      accept: "text/html",
+      "sec-fetch-mode": "navigate",
+    });
+    expect(answer.status).toBe(302);
+    return { location: new URL(answer.location ?? ""), verifier };
+  }
+
+  function expectRefusalPage(location: URL) {
+    expect(`${location.origin}${location.pathname}`).toBe(
+      `${auth.options.baseURL}${auth.options.basePath}/error`,
+    );
+    expect(location.searchParams.get("error")).toBe("invalid_client");
+    expect(location.searchParams.get("error_description")).toBe(boundTokenRefusal);
+  }
+
+  async function issuedCodes(clientId: string) {
+    return db
+      .select({ id: verifications.id })
+      .from(verifications)
+      .where(like(verifications.value, `%"client_id":"${clientId}"%`));
+  }
+
+  it("refuses an app whose metadata requires bound tokens before the researcher approves it", async () => {
+    const { cookie } = await signIn();
+    const clientId = publishMetadata("https://8.8.4.21", { dpop_bound_access_tokens: true });
+
+    const { location } = await authorizeOverHttp(clientId, cookie);
+    expectRefusalPage(location);
+    expect(await issuedCodes(clientId)).toEqual([]);
+    const [stored] = await db
+      .select({ dpopBoundAccessTokens: oauthClients.dpopBoundAccessTokens })
+      .from(oauthClients)
+      .where(eq(oauthClients.clientId, clientId));
+    expect(stored).toEqual({ dpopBoundAccessTokens: true });
+  });
+
+  it("connects an app whose metadata does not require bound tokens", async () => {
+    const { cookie } = await signIn();
+    const clientId = publishMetadata("https://8.8.4.22", { dpop_bound_access_tokens: false });
+
+    const { location, verifier } = await authorizeOverHttp(clientId, cookie);
+    expect(location.pathname).toBe("/oauth/consent");
+    const code = await approve(location, cookie);
+    await plainTokens({
+      client_id: clientId,
+      grant_type: "authorization_code",
+      redirect_uri: redirectUri,
+      code,
+      code_verifier: verifier,
+    });
+    await expectNoBinding(clientId, ["refresh"]);
+  });
+
+  it("refuses a stored app that requires bound tokens before consent and at consent", async () => {
+    const { cookie } = await signIn();
+    const required = await seedClient({ dpopBoundAccessTokens: true });
+    expectRefusalPage((await authorizeOverHttp(required.clientId, cookie)).location);
+
+    const { clientId } = await seedClient();
+    await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+    const { location } = await authorizeOverHttp(clientId, cookie);
+    expect(location.pathname).toBe("/oauth/consent");
+    await db
+      .update(oauthClients)
+      .set({ dpopBoundAccessTokens: true })
+      .where(eq(oauthClients.clientId, clientId));
+    const answer = await overHttp(
+      "POST",
+      `${auth.options.basePath}/oauth2/consent`,
+      { cookie, origin: webOrigin, accept: "application/json", "content-type": "application/json" },
+      JSON.stringify({ accept: true, oauth_query: location.search.slice(1) }),
+    );
+    expect(answer.status).toBe(200);
+    expectRefusalPage(new URL(redirectResponse.parse(JSON.parse(answer.text)).url));
+    expect(await issuedCodes(clientId)).toEqual([]);
   });
 });
