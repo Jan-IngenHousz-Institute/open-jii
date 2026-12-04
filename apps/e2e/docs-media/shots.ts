@@ -121,7 +121,9 @@ async function showConnectedApps(page: Page, confirm = false): Promise<void> {
 
     await page.goto(account);
     await page.getByRole("tab", { name: "Security" }).click();
-    const button = page.getByRole("button", { name: `Disconnect ${appName}` });
+    const button = page.getByRole("button", {
+      name: /Disconnect .*Research Notebook.*connected on/,
+    });
     await button.scrollIntoViewIfNeeded();
     if (confirm) {
       await button.click();

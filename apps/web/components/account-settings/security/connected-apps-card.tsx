@@ -1,16 +1,18 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Loader2, Plug } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { RefCallback } from "react";
 import { SettingsCard } from "~/components/shared/settings-card";
-import { unwrapAuthResult } from "~/hooks/organization/auth-organization-result";
+import { clearConnectedAppsCache, connectedAppsOptions } from "~/hooks/auth/connected-apps-query";
 import { useLocale } from "~/hooks/useLocale";
 import { getOAuthPermissionKeys } from "~/lib/oauth-consent";
 import { formatShortDate } from "~/util/date";
 
 import { authClient, useSession } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
+import { Trans } from "@repo/i18n/client";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -26,80 +28,116 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 
 import { runMutationWithToast } from "../passkeys/run-mutation-with-toast";
 
-async function loadAppName(clientId: string) {
+async function requestDisconnect(id: string) {
   try {
-    const response = await authClient.oauth2.publicClient({ query: { client_id: clientId } });
-    const name = response.data?.client_name?.trim();
-    return name === "" ? undefined : name;
+    const { error } = await authClient.oauth2.deleteConsent({ id });
+    return (
+      !error ||
+      (error.status === 404 &&
+        "error" in error &&
+        error.error === "not_found" &&
+        "error_description" in error &&
+        error.error_description === "no consent")
+    );
   } catch {
-    return undefined;
+    return false;
   }
 }
 
-async function listConnectedApps() {
-  const approvals = unwrapAuthResult(await authClient.oauth2.getConsents()) ?? [];
-  return Promise.all(
-    approvals.map(async ({ id, clientId, scopes, createdAt }) => ({
-      id,
-      scopes,
-      createdAt,
-      name: await loadAppName(clientId),
-    })),
-  );
-}
-
-const connectedAppsKey = (userId?: string) => ["auth", "connected-apps", userId] as const;
-
-function DisconnectAppDialog({ id, name, userId }: { id: string; name: string; userId?: string }) {
+function DisconnectAppDialog({
+  id,
+  name,
+  date,
+  userId,
+  setTrigger,
+  focusAfterRemoval,
+}: {
+  id: string;
+  name: string;
+  date: string;
+  userId: string;
+  setTrigger: RefCallback<HTMLButtonElement>;
+  focusAfterRemoval: () => void;
+}) {
   const { t } = useTranslation("account");
   const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const submitting = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const queryClient = useQueryClient();
-  const disconnect = useMutation({
-    mutationFn: () =>
-      runMutationWithToast(async () => {
-        const response = await authClient.oauth2.deleteConsent({ id });
-        if (response.error?.status !== 404) unwrapAuthResult(response);
-        const queryKey = connectedAppsKey(userId);
-        await queryClient.cancelQueries({ queryKey });
-        queryClient.setQueryData<Awaited<ReturnType<typeof listConnectedApps>>>(queryKey, (apps) =>
-          apps?.filter((app) => app.id !== id),
-        );
-        setOpen(false);
-      }, t("connectedApps.disconnectError")),
+  const label = t("connectedApps.disconnectNamed", {
+    name: `\u2068${name.replace(/\p{Bidi_Control}/gu, "")}\u2069`,
+    date,
   });
 
+  async function disconnect() {
+    if (submitting.current) return;
+    submitting.current = true;
+    setPending(true);
+    try {
+      await runMutationWithToast(async () => {
+        if (!navigator.onLine) throw new Error("Offline");
+        const options = connectedAppsOptions(userId);
+        const filters = { queryKey: options.queryKey, exact: true };
+        const gone = await requestDisconnect(id);
+        await queryClient.cancelQueries(filters);
+        if (gone) {
+          queryClient.setQueryData(options.queryKey, (apps) =>
+            apps?.filter((app) => app.id !== id),
+          );
+        } else if (queryClient.getQueryState(options.queryKey)) {
+          const apps = await queryClient.fetchQuery({ ...options, staleTime: 0 });
+          if (apps.some((app) => app.id === id)) throw new Error("The app is still connected");
+        }
+        setOpen(false);
+      }, t("connectedApps.disconnectError"));
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
+  }
+
   return (
-    <AlertDialog open={open} onOpenChange={disconnect.isPending ? undefined : setOpen}>
+    <AlertDialog open={open} onOpenChange={pending ? undefined : setOpen}>
       <AlertDialogTrigger asChild>
         <Button
+          ref={(button) => {
+            trigger.current = button;
+            setTrigger(button);
+          }}
           variant="ghost"
           size="sm"
           className="text-destructive"
-          aria-label={t("connectedApps.disconnectNamed", { name })}
+          aria-label={label}
         >
           {t("connectedApps.disconnect")}
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent className="wrap-anywhere">
+      <AlertDialogContent
+        className="wrap-anywhere"
+        onCloseAutoFocus={(event) => {
+          if (!trigger.current?.isConnected) {
+            event.preventDefault();
+            focusAfterRemoval();
+          }
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{t("connectedApps.disconnectTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("connectedApps.disconnectConfirm", { name })}
+            <Trans
+              t={t}
+              i18nKey="connectedApps.disconnectConfirm"
+              values={{ date }}
+              components={{ app: <bdi>{name}</bdi> }}
+            />
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={disconnect.isPending}>
-            {t("passkeys.cancel")}
-          </AlertDialogCancel>
-          <Button
-            variant="destructive"
-            onClick={() => disconnect.mutate()}
-            disabled={disconnect.isPending}
-          >
-            {disconnect.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            {disconnect.isPending
-              ? t("connectedApps.disconnecting")
-              : t("connectedApps.disconnect")}
+          <AlertDialogCancel disabled={pending}>{t("passkeys.cancel")}</AlertDialogCancel>
+          <Button variant="destructive" onClick={() => void disconnect()} disabled={pending}>
+            {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
+            {pending ? t("connectedApps.disconnecting") : t("connectedApps.disconnect")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -111,22 +149,35 @@ export function ConnectedAppsCard() {
   const { t } = useTranslation(["account", "common", "notifications"]);
   const locale = useLocale();
   const session = useSession();
-  const userId = session.data?.user.id;
+  const userId = session.error ? undefined : session.data?.user.id;
+  const checkingSession = session.isPending || session.isRefetching;
+  const queryClient = useQueryClient();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const triggers = useRef(new Map<string, HTMLButtonElement>());
   const apps = useQuery({
-    queryKey: connectedAppsKey(userId),
-    queryFn: listConnectedApps,
-    enabled: Boolean(userId),
+    ...connectedAppsOptions(userId ?? ""),
+    enabled: Boolean(userId) && !checkingSession,
   });
+  useEffect(() => {
+    clearConnectedAppsCache(queryClient, userId);
+  }, [queryClient, userId]);
 
   return (
-    <SettingsCard title={t("connectedApps.title")} data-testid="connected-apps-card">
-      {session.isPending || apps.isLoading ? (
+    <SettingsCard
+      title={
+        <h2 ref={heading} tabIndex={-1}>
+          {t("connectedApps.title")}
+        </h2>
+      }
+      data-testid="connected-apps-card"
+    >
+      {checkingSession || (apps.isPending && Boolean(userId)) ? (
         <div className="space-y-2" role="status">
           <span className="sr-only">{t("connectedApps.loading")}</span>
           <Skeleton className="h-14 w-full" />
           <Skeleton className="h-14 w-full" />
         </div>
-      ) : !userId || (apps.isError && !apps.data) ? (
+      ) : !userId || apps.isError ? (
         <div className="text-muted-foreground flex flex-col items-center gap-3 py-8 text-sm">
           <CircleAlert className="text-destructive size-8" aria-hidden />
           <p role="alert">{t("connectedApps.loadError")}</p>
@@ -146,27 +197,43 @@ export function ConnectedAppsCard() {
         </div>
       ) : (
         <ul role="list" className="divide-y rounded-lg border">
-          {apps.data.map((app) => {
+          {apps.data.map((app, index, rows) => {
             const name = app.name ?? t("notifications:unnamedApp");
+            const date = formatShortDate(app.createdAt, locale);
             const permissionKeys = getOAuthPermissionKeys(app.scopes);
             return (
               <li
-                key={app.id}
+                key={`${userId}:${app.id}`}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-3 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-4 sm:px-4"
               >
                 <div className="bg-muted text-muted-foreground row-span-2 hidden size-10 items-center justify-center rounded-lg sm:flex">
                   <Plug className="size-5" aria-hidden />
                 </div>
                 <div className="wrap-anywhere">
-                  <p className="text-sm font-medium">{name}</p>
+                  <p className="text-sm font-medium">
+                    <bdi>{name}</bdi>
+                  </p>
                   <p className="text-muted-foreground mt-0.5 text-xs">
-                    {t("connectedApps.connectedOn", {
-                      date: formatShortDate(app.createdAt, locale),
-                    })}
+                    {t("connectedApps.connectedOn", { date })}
                   </p>
                 </div>
                 <div>
-                  <DisconnectAppDialog id={app.id} name={name} userId={userId} />
+                  <DisconnectAppDialog
+                    id={app.id}
+                    name={name}
+                    date={date}
+                    userId={userId}
+                    setTrigger={(button) => {
+                      if (button) triggers.current.set(app.id, button);
+                      else triggers.current.delete(app.id);
+                    }}
+                    focusAfterRemoval={() => {
+                      const neighbor =
+                        rows.at(index + 1) ?? (index > 0 ? rows.at(index - 1) : undefined);
+                      const target = neighbor ? triggers.current.get(neighbor.id) : undefined;
+                      (target ?? heading.current)?.focus();
+                    }}
+                  />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
                   {permissionKeys.length ? (

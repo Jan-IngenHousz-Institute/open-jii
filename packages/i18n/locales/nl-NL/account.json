@@ -247,9 +247,9 @@
     "permissionsUnavailable": "De details van de toegangsrechten zijn niet beschikbaar.",
     "loadError": "Je gekoppelde apps konden niet worden geladen.",
     "disconnect": "Ontkoppelen",
-    "disconnectNamed": "{{name}} ontkoppelen",
+    "disconnectNamed": "{{name}} ontkoppelen, gekoppeld op {{date}}",
     "disconnectTitle": "App ontkoppelen?",
-    "disconnectConfirm": "{{name}} verliest binnen 15 minuten toegang tot je account. De app moet je opnieuw om toestemming vragen om verbinding te maken.",
+    "disconnectConfirm": "Je hebt <app/> op {{date}} gekoppeld. De app verliest binnen 15 minuten toegang tot je account en moet je opnieuw om toestemming vragen.",
     "disconnecting": "Bezig met ontkoppelen…",
     "disconnectError": "De app kon niet worden ontkoppeld. Probeer het opnieuw."
   },

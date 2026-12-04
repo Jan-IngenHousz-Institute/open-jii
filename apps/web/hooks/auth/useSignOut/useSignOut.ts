@@ -6,6 +6,7 @@ import { allResourceCacheFamilies } from "@/hooks/sharing/resource-cache-keys";
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { revalidateAuth } from "~/app/actions/revalidate";
+import { clearConnectedAppsCache } from "~/hooks/auth/connected-apps-query";
 import { ACCOUNT_INFO_KEY } from "~/hooks/auth/useAccountInfo/useAccountInfo";
 import { API_KEYS_KEY } from "~/hooks/auth/useApiKeys/useApiKeys";
 import { LINKED_ACCOUNTS_KEY } from "~/hooks/auth/useLinkedAccounts/useLinkedAccounts";
@@ -26,6 +27,7 @@ export function useSignOut() {
       await authClient.signOut();
     },
     onSuccess: async () => {
+      clearConnectedAppsCache(queryClient);
       // Clear session cache
       queryClient.setQueryData(["auth", "session"], null);
       // Stale is enough for the next session; refetching now could only be refused.

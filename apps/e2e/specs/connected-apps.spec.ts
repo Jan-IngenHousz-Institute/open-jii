@@ -8,8 +8,10 @@ const fieldApp = "Field Data Collector";
 const fieldResource = new URL("/brapi/v2", issuer).href;
 const readScope = "openid openjii:read";
 const fullScope = `${readScope} profile offline_access openjii:write`;
+const readPermission =
+  "Can read what you can open in openJII, including your name and email address";
 const permissions = [
-  "Can read what you can open in openJII",
+  readPermission,
   "Can make changes you approve",
   "Can see your name and, if you have one, your profile picture",
   "Stays connected after you sign out",
@@ -82,9 +84,10 @@ test("lists approved apps and disconnects one until the researcher approves it a
         await page.goto(`/${locale}/platform/account`);
         await page.getByRole("tab", { name: "Security" }).click();
         const card = page.getByTestId("connected-apps-card");
-        const disconnect = card.getByRole("button", { name: `Disconnect ${appName}` });
+        const disconnectName = /Disconnect .*Research Notebook.*connected on/;
+        const disconnect = card.getByRole("button", { name: disconnectName });
         const appRow = card.getByRole("listitem").filter({
-          has: page.getByRole("button", { name: `Disconnect ${appName}` }),
+          has: page.getByRole("button", { name: disconnectName }),
         });
         await expect(appRow.getByText(appName, { exact: true })).toBeVisible();
         const day = new Intl.DateTimeFormat(locale, {
@@ -97,12 +100,16 @@ test("lists approved apps and disconnects one until the researcher approves it a
         for (const permission of permissions) {
           await expect(appRow.getByText(permission, { exact: true })).toBeVisible();
         }
-        const fieldDisconnect = card.getByRole("button", { name: `Disconnect ${fieldApp}` });
+        const fieldDisconnect = card.getByRole("button", {
+          name: /Disconnect .*Field Data Collector.*connected on/,
+        });
         await expect(fieldDisconnect).toBeVisible();
 
         await disconnect.click();
         const dialog = page.getByRole("alertdialog", { name: "Disconnect app?" });
-        await expect(dialog.getByText(appName, { exact: false })).toBeVisible();
+        await expect(dialog).toHaveAccessibleDescription(
+          new RegExp(`You connected ${appName} on ${day}`),
+        );
         await dialog.getByRole("button", { name: "Cancel" }).click();
         await expect(disconnect).toBeVisible();
 
@@ -131,4 +138,74 @@ test("lists approved apps and disconnects one until the researcher approves it a
       { name: fieldApp, resourceUrl: fieldResource },
     );
   });
+});
+
+test("wraps the name and read permission at 390 px and never queues an offline disconnect", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("Missing browser base URL");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const redirectUri = new URL(`/${locale}/login`, baseURL).href;
+  await page.route(`${redirectUri}**`, (route) => route.fulfill({ body: "App callback" }));
+  const name = "FieldNotebook".repeat(12);
+  const actionName = /Disconnect .*FieldNotebook.*connected on/;
+  let removals = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url() === `${issuer}/oauth2/delete-consent`) {
+      removals++;
+    }
+  });
+
+  await withOAuthApp(
+    redirectUri,
+    async (clientId) => {
+      await approve(page, name, redirectUri, authorization(clientId, redirectUri, readScope));
+      await page.goto(`/${locale}/platform/account`);
+      await page.getByRole("button", { name: "General", exact: true }).click();
+      await page.getByRole("tab", { name: "Security" }).click();
+      const card = page.getByTestId("connected-apps-card");
+      for (const label of [name, readPermission]) {
+        const text = card.getByText(label, { exact: true });
+        await expect(text).toBeVisible();
+        const wrap = await text.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const lines = [...range.getClientRects()];
+          return {
+            rows: new Set(lines.map((line) => line.top)).size,
+            end: Math.max(...lines.map((line) => line.right)),
+            viewport: window.innerWidth,
+          };
+        });
+        expect(wrap.rows).toBeGreaterThan(1);
+        expect(wrap.end).toBeLessThanOrEqual(wrap.viewport);
+      }
+
+      const disconnect = card.getByRole("button", { name: actionName });
+      await disconnect.click();
+      const dialog = page.getByRole("alertdialog", { name: "Disconnect app?" });
+      const confirm = dialog.getByRole("button", { name: "Disconnect", exact: true });
+      await context.setOffline(true);
+      try {
+        await confirm.click();
+        await expect(
+          page.getByText("Could not disconnect the app. Please try again.", { exact: true }),
+        ).toBeVisible();
+        await dialog.getByRole("button", { name: "Cancel" }).click();
+      } finally {
+        await context.setOffline(false);
+      }
+
+      await expect(disconnect).toBeVisible();
+      expect(removals).toBe(0);
+      await disconnect.click();
+      await confirm.click();
+      await expect(card.getByText("No apps are connected to your account.")).toBeVisible();
+      expect(removals).toBe(1);
+      await expect(card.getByRole("heading", { name: "Connected apps" })).toBeFocused();
+    },
+    { name },
+  );
 });
