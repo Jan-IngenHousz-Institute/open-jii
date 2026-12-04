@@ -7,15 +7,13 @@ import { ThrottlerModule } from "@nestjs/throttler";
 import { ORPCError, ORPCModule } from "@orpc/nest";
 import { experimental_RethrowHandlerPlugin as RethrowHandlerPlugin } from "@orpc/server/plugins";
 import { AuthGuard } from "@thallesp/nestjs-better-auth";
-import { randomUUID } from "crypto";
 import { LoggerModule } from "nestjs-pino";
-
-import { pinoConfig } from "@repo/analytics";
 
 import { AuthorizationModule } from "./authorization/authorization.module";
 import analyticsConfig from "./common/config/analytics.config";
 import apiConfig from "./common/config/api.config";
 import awsConfig from "./common/config/aws.config";
+import { backendPinoHttpOptions } from "./common/config/backend-logger";
 import corsConfig from "./common/config/cors.config";
 import databaseConfig from "./common/config/database.config";
 import databricksConfig from "./common/config/databricks.config";
@@ -67,19 +65,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
         corsConfig,
       ],
     }),
-    LoggerModule.forRoot({
-      pinoHttp: {
-        ...pinoConfig,
-        name: "backend",
-        autoLogging: false,
-        // The load balancer's trace id when there is one, so a request is one id across tasks, its
-        // log lines and its error report.
-        genReqId: (request) => {
-          const traceId = request.headers["x-amzn-trace-id"];
-          return typeof traceId === "string" ? traceId : randomUUID();
-        },
-      },
-    }),
+    LoggerModule.forRoot({ pinoHttp: backendPinoHttpOptions }),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     backendAuthModule,

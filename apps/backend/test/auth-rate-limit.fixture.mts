@@ -3,7 +3,6 @@ import { NestFactory } from "@nestjs/core";
 import { StatusCodes } from "http-status-codes";
 import { Logger, LoggerModule } from "nestjs-pino";
 import { deepStrictEqual, ok, strictEqual } from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { Server } from "node:http";
 import { createServer } from "node:http";
@@ -14,10 +13,10 @@ import request from "supertest";
 import { runnerImport } from "vite";
 import { z } from "zod";
 
-import { pinoConfig } from "@repo/analytics";
 import { AUTH_CLIENT_NETWORK_KEY_HEADER, sharedAuthOptions } from "@repo/auth/options";
 import { db, rateLimits, sessions, users } from "@repo/database";
 
+import type * as BackendLogger from "../src/common/config/backend-logger";
 import type * as AuthRegistration from "../src/common/modules/auth/auth.module";
 
 strictEqual(process.env.NODE_ENV, "production");
@@ -31,25 +30,17 @@ logStream.setEncoding("utf8").on("data", (chunk: string) => {
 const { module } = await runnerImport<typeof AuthRegistration>(
   resolve(import.meta.dirname, "../src/common/modules/auth/auth.module.ts"),
 );
+const {
+  module: { backendPinoHttpOptions },
+} = await runnerImport<typeof BackendLogger>(
+  resolve(import.meta.dirname, "../src/common/config/backend-logger.ts"),
+);
 class FixtureModule {}
 const app = await NestFactory.create<INestApplication<Server>>(
   {
     module: FixtureModule,
     imports: [
-      LoggerModule.forRoot({
-        pinoHttp: [
-          {
-            ...pinoConfig,
-            name: "backend",
-            autoLogging: false,
-            genReqId: (request) => {
-              const traceId = request.headers["x-amzn-trace-id"];
-              return typeof traceId === "string" ? traceId : randomUUID();
-            },
-          },
-          logStream,
-        ],
-      }),
+      LoggerModule.forRoot({ pinoHttp: [backendPinoHttpOptions, logStream] }),
       module.backendAuthModule,
     ],
   },
