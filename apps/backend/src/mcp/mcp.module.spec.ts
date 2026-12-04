@@ -101,12 +101,11 @@ async function expectChallenge(request: ReturnType<typeof listTools>) {
 
 function expectToolRefusal(
   result: { isError?: boolean; content?: unknown; structuredContent?: unknown },
-  message: string | RegExp,
+  message: string,
   tool?: string,
 ) {
-  const text: unknown = typeof message === "string" ? message : expect.stringMatching(message);
   expect(result.isError, tool).toBe(true);
-  expect(result.content, tool).toEqual([{ type: "text", text }]);
+  expect(result.content, tool).toEqual([{ type: "text", text: message }]);
   expect(result.structuredContent, tool).toBeUndefined();
 }
 
@@ -456,6 +455,12 @@ describe("openJII tools", () => {
           differences: [],
           duplicateServedNames: [],
         });
+        expect(
+          tools.find(({ name }) => name === TOOL_REGISTRY.get_experiment.name)?.inputSchema,
+        ).toMatchObject({
+          properties: { id: { type: "string", format: "uuid" } },
+          required: ["id"],
+        });
         const result = await client.callTool(tool);
         expect(result.isError).not.toBe(true);
         expect(result.structuredContent).toEqual({
@@ -584,7 +589,7 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
       userId,
     });
     const { experiment: secondPrivate } = await app.createExperiment({
-      name: "Private trial two",
+      name: "Quinoa trial",
       userId,
     });
     const { experiment: publicExperiment } = await app.createExperiment({
@@ -626,6 +631,23 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
         items: items.slice(2),
       });
 
+      const related = await client.callTool({ name, arguments: { scope: "related" } });
+      expect(related.isError).not.toBe(true);
+      expect([
+        { page: 1, pageSize: 20, totalCount: 2, totalPages: 1, items: [items[0], items[1]] },
+        { page: 1, pageSize: 20, totalCount: 2, totalPages: 1, items: [items[1], items[0]] },
+      ]).toContainEqual(related.structuredContent);
+
+      const matching = await client.callTool({ name, arguments: { search: "Quinoa" } });
+      expect(matching.isError).not.toBe(true);
+      expect(matching.structuredContent).toEqual({
+        page: 1,
+        pageSize: 20,
+        totalCount: 1,
+        totalPages: 1,
+        items: [items[1]],
+      });
+
       for (const pageSize of [51, "2"]) {
         const refused = await client.callTool({ name, arguments: { pageSize } });
         expect(refused.isError).toBe(true);
@@ -633,6 +655,59 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
     } finally {
       await client.close();
       await otherClient.close();
+    }
+  });
+
+  it("excludes archived experiments from both list scopes and reads them by ID", async () => {
+    const userId = await app.createTestUser();
+    const { experiment: active } = await app.createExperiment({
+      name: "Current trial",
+      status: "active",
+      userId,
+    });
+    const { experiment: archived } = await app.createExperiment({
+      name: "Archived trial",
+      status: "archived",
+      userId,
+    });
+    const client = await connect(userId);
+
+    try {
+      for (const scope of ["all", "related"]) {
+        const listed = await client.callTool({
+          name: TOOL_REGISTRY.list_experiments.name,
+          arguments: { scope },
+        });
+        expect(listed.isError).not.toBe(true);
+        expect(listed.structuredContent).toEqual({
+          page: 1,
+          pageSize: 20,
+          totalCount: 1,
+          totalPages: 1,
+          items: [
+            {
+              id: active.id,
+              name: active.name,
+              status: active.status,
+              visibility: active.visibility,
+              url: new URL(`/platform/experiments/${active.id}`, webBaseUrl).href,
+            },
+          ],
+        });
+      }
+
+      const result = await client.callTool({
+        name: TOOL_REGISTRY.get_experiment.name,
+        arguments: { id: archived.id },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toMatchObject({
+        id: archived.id,
+        status: "archived",
+        url: new URL(`/platform/experiments-archive/${archived.id}`, webBaseUrl).href,
+      });
+    } finally {
+      await client.close();
     }
   });
 
@@ -691,32 +766,34 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
     }
   });
 
-  it("refuses unreadable, missing and malformed experiment IDs", async () => {
+  it("matches the REST refusal for private, missing and malformed experiment IDs", async () => {
     const userId = await app.createTestUser();
     const otherId = await app.createTestUser();
-    const { experiment } = await app.createExperiment({ name: "Private trial", userId: otherId });
+    const { experiment: active } = await app.createExperiment({
+      name: "Private trial",
+      userId: otherId,
+    });
+    const { experiment: archived } = await app.createExperiment({
+      name: "Archived private trial",
+      status: "archived",
+      userId: otherId,
+    });
     const client = await connect(userId);
     const name = TOOL_REGISTRY.get_experiment.name;
 
     try {
-      const path = app.resolveOrpcPath(experimentContract.getExperiment, { id: experiment.id });
-      await app
-        .get(path)
-        .withAuth(userId)
-        .expect(403)
-        .expect(({ body }) => {
-          expect(body).toMatchObject({ message: "You cannot read this experiment" });
-        });
-
-      const denied = await client.callTool({ name, arguments: { id: experiment.id } });
-      expectToolRefusal(denied, "You cannot read this experiment");
-
-      const missingId = crypto.randomUUID();
-      const missing = await client.callTool({ name, arguments: { id: missingId } });
-      expectToolRefusal(missing, `experiment with ID ${missingId} not found`);
-
-      const malformed = await client.callTool({ name, arguments: { id: "invalid" } });
-      expectToolRefusal(malformed, /invalid.*(uuid|guid)/i);
+      for (const [id, status] of [
+        [active.id, 403],
+        [archived.id, 403],
+        [crypto.randomUUID(), 404],
+        ["invalid", 400],
+      ] as const) {
+        const path = app.resolveOrpcPath(experimentContract.getExperiment, { id });
+        const response = await app.get(path).withAuth(userId).expect(status);
+        const { message } = z.object({ message: z.string().min(1) }).parse(response.body);
+        const result = await client.callTool({ name, arguments: { id } });
+        expectToolRefusal(result, message, `REST ${status} for ${id}`);
+      }
     } finally {
       await client.close();
     }

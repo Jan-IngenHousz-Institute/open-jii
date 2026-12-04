@@ -60,8 +60,10 @@ export const TOOL_REGISTRY = {
     name: SEARCH,
     title: "Search openJII",
     description:
-      "Searches the work you can open in openJII and returns ranked matches with their type, id, " +
-      "title, description and link. Use it when you know words from the work but do not know its id.",
+      "Runs openJII search for your account and returns ranked matches with their type, id, title, " +
+      "subtitle (a short summary line or, for a device, its serial number), type-specific details " +
+      "and parent experiment when available, and a link. Use it when you know words from the work " +
+      "but do not know its id.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,
@@ -77,8 +79,9 @@ export const TOOL_REGISTRY = {
     name: LIST_EXPERIMENTS,
     title: "List experiments",
     description:
-      "Lists experiments you can open, one page at a time, with their names, status, visibility " +
-      "and links. Use it to browse experiments or find an id for get_experiment.",
+      "Lists experiments you can open, one page at a time, with their ids, names, status, " +
+      "visibility and links. Archived experiments are excluded. Use it to browse experiments " +
+      "or find an id for get_experiment.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,
