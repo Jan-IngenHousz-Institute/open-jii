@@ -107,6 +107,30 @@ async function assertNoSecretVisible(page: Page): Promise<void> {
   }
 }
 
+async function showConnectedApps(page: Page, confirm = false): Promise<void> {
+  const account = page.url();
+  const callback = new URL("/oauth-fixture-callback", account).href;
+  await page.route(`${callback}**`, (route) => route.fulfill({ body: "App callback" }));
+
+  await withOAuthApp(callback, async (clientId) => {
+    const request = authorization(clientId, callback, "openid offline_access openjii:read");
+    await page.goto(request.url);
+    await page.getByRole("heading", { name: `Connect ${appName}` }).waitFor();
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL(`${callback}?**`);
+
+    await page.goto(account);
+    await page.getByRole("tab", { name: "Security" }).click();
+    const button = page.getByRole("button", { name: `Disconnect ${appName}` });
+    await button.scrollIntoViewIfNeeded();
+    if (confirm) {
+      await button.click();
+      await page.getByRole("alertdialog", { name: "Disconnect app?" }).waitFor();
+    }
+    await assertNoSecretVisible(page);
+  });
+}
+
 const privacyCaptureEmail = process.env.E2E_PRIVACY_CAPTURE_EMAIL;
 const privacyExperimentName =
   process.env.E2E_PRIVACY_CAPTURE_EXPERIMENT ?? "Access Showcase Experiment";
@@ -667,6 +691,22 @@ export const SHOTS: readonly Shot[] = [
       }
     },
     scope: "Passkeys listed on the Security tab after one has been registered",
+  },
+  {
+    slug: "connected-apps",
+    publish: "img/guide/web/account-security/connected-apps.webp",
+    frame: "desktop",
+    route: "/platform/account",
+    prepare: showConnectedApps,
+    scope: "Connected apps on the Security tab with an app's permissions and connection date",
+  },
+  {
+    slug: "connected-apps-disconnect",
+    publish: "img/guide/web/account-security/connected-apps-disconnect.webp",
+    frame: "desktop",
+    route: "/platform/account",
+    prepare: (page) => showConnectedApps(page, true),
+    scope: "Confirmation before disconnecting an app from your account",
   },
   {
     slug: "api-keys-table",
