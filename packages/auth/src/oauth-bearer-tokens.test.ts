@@ -1,9 +1,12 @@
+import { APIError } from "better-auth/api";
 import { describe, expect, it } from "vitest";
 
 import {
   bearerTokensOnly,
-  boundTokenRefusalUrl,
-  chosenClientId,
+  boundTokenRefusal,
+  chosenClientIds,
+  isProviderError,
+  namesBoundTokenClient,
   requiresBoundTokens,
   withoutKeyBoundTokens,
 } from "./oauth-bearer-tokens.ts";
@@ -163,53 +166,85 @@ describe("withoutKeyBoundTokens", () => {
   });
 });
 
-describe("chosenClientId", () => {
-  const oauthQuery = "client_id=research-app&scope=openid";
+const signedQuery = "client_id=research-app&scope=openid&exp=1&sig=signature";
 
+const verified = (query: string) => Promise.resolve(query === signedQuery);
+
+function notVerified(): never {
+  throw new Error("The signed query was checked");
+}
+
+describe("chosenClientIds", () => {
   it.each([
+    ["an authorization query", { path: "/oauth2/authorize", query: { client_id: "research-app" } }],
+    ["an authorization form", { path: "/oauth2/authorize", body: { client_id: "research-app" } }],
     [
-      "an authorization query",
-      { path: "/oauth2/authorize", method: "GET", query: { client_id: "research-app" } },
-    ],
-    [
-      "an authorization form",
-      { path: "/oauth2/authorize", method: "POST", body: { client_id: "research-app" } },
-    ],
-    [
-      "a consent answer",
-      { path: "/oauth2/consent", method: "POST", body: { accept: true, oauth_query: oauthQuery } },
-    ],
-    [
-      "an account choice",
+      "an authorization resumed after sign-in",
       {
-        path: "/oauth2/continue",
-        method: "POST",
-        body: { selected: true, oauth_query: oauthQuery },
+        path: "/oauth2/authorize",
+        query: { client_id: "research-app" },
+        body: { email: "researcher@example.org", oauth_query: "client_id=other-app" },
       },
     ],
-  ])("reads the app from %s", (_, request) => {
-    expect(chosenClientId(request)).toBe("research-app");
+    [
+      "a query and a form naming the same app",
+      {
+        path: "/oauth2/authorize",
+        query: { client_id: "research-app" },
+        body: { client_id: "research-app" },
+      },
+    ],
+  ])("reads the app from %s", async (_, request) => {
+    expect(await chosenClientIds(request, notVerified)).toEqual(["research-app"]);
+  });
+
+  it("reads both apps when the query and the form name different ones", async () => {
+    const request = {
+      path: "/oauth2/authorize",
+      query: { client_id: "query-app" },
+      body: { client_id: "form-app" },
+    };
+
+    expect(await chosenClientIds(request, notVerified)).toEqual(["query-app", "form-app"]);
   });
 
   it.each([
     [
-      "a form value on a GET",
-      { path: "/oauth2/authorize", method: "GET", body: { client_id: "research-app" } },
+      "a consent answer",
+      { path: "/oauth2/consent", body: { accept: true, oauth_query: signedQuery } },
     ],
     [
-      "a repeated client_id",
-      { path: "/oauth2/authorize", method: "GET", query: { client_id: ["a", "b"] } },
+      "an account choice",
+      { path: "/oauth2/continue", body: { selected: true, oauth_query: signedQuery } },
     ],
+  ])("reads the app from the verified signed query of %s", async (_, request) => {
+    expect(await chosenClientIds(request, verified)).toEqual(["research-app"]);
+  });
+
+  it.each([
+    ["a signed query that does not verify", "client_id=research-app&sig=forged", verified],
+    [
+      "a verified signed query without an app",
+      "scope=openid&sig=signature",
+      () => Promise.resolve(true),
+    ],
+  ])("reads no app from %s", async (_, oauthQuery, verify) => {
+    const request = { path: "/oauth2/consent", body: { accept: true, oauth_query: oauthQuery } };
+
+    expect(await chosenClientIds(request, verify)).toEqual([]);
+  });
+
+  it.each([
+    ["a repeated client_id", { path: "/oauth2/authorize", query: { client_id: ["a", "b"] } }],
     [
       "a consent answer without a signed query",
-      { path: "/oauth2/consent", method: "POST", body: { accept: true } },
+      { path: "/oauth2/consent", body: { accept: true } },
     ],
-    [
-      "another endpoint",
-      { path: "/oauth2/token", method: "POST", body: { client_id: "research-app" } },
-    ],
-  ])("reads no app from %s", (_, request) => {
-    expect(chosenClientId(request)).toBeUndefined();
+    ["a consent answer without a body", { path: "/oauth2/consent" }],
+    ["another endpoint", { path: "/oauth2/token", body: { client_id: "research-app" } }],
+    ["a request without a path", { body: { client_id: "research-app" } }],
+  ])("reads no app from %s without checking a signature", async (_, request) => {
+    expect(await chosenClientIds(request, notVerified)).toEqual([]);
   });
 });
 
@@ -223,6 +258,7 @@ describe("requiresBoundTokens", () => {
   });
 
   it.each([
+    ["no stored record", null],
     ["no flag", {}],
     [
       "a false flag",
@@ -230,19 +266,98 @@ describe("requiresBoundTokens", () => {
     ],
     ["metadata that is not JSON", { metadata: "{" }],
     ["a flag that is not true", { metadata: { dpop_bound_access_tokens: "true" } }],
-  ])("accepts an app with %s", (_, client) => {
+  ])("accepts %s", (_, client) => {
     expect(requiresBoundTokens(client)).toBe(false);
   });
 });
 
-describe("boundTokenRefusalUrl", () => {
-  it("points at the error page with the invalid client error", () => {
-    const url = new URL(boundTokenRefusalUrl(`${authUrl}/error`));
+describe("namesBoundTokenClient", () => {
+  const stored = new Map<string, unknown>([
+    ["bound-app", { clientId: "bound-app", metadata: { dpop_bound_access_tokens: true } }],
+    ["bearer-app", { clientId: "bearer-app", dpopBoundAccessTokens: false }],
+  ]);
+  const findClient = (clientId: string) => Promise.resolve(stored.get(clientId) ?? null);
 
-    expect(`${url.origin}${url.pathname}`).toBe(`${authUrl}/error`);
-    expect(url.searchParams.get("error")).toBe("invalid_client");
-    expect(url.searchParams.get("error_description")).toBe(
-      "This server issues bearer tokens only, and the app's metadata requires bound tokens.",
-    );
+  it.each([
+    ["names a stored app that requires bound tokens", { client_id: "bound-app" }, {}, true],
+    ["names a stored app that does not", { client_id: "bearer-app" }, {}, false],
+    ["names an app with no stored record", { client_id: "unknown-app" }, {}, false],
+    [
+      "names a bound-token app in its form beside a bearer app in its query",
+      { client_id: "bearer-app" },
+      { client_id: "bound-app" },
+      true,
+    ],
+  ])("answers whether an authorization request %s", async (_, query, body, expected) => {
+    const request = { path: "/oauth2/authorize", query, body };
+
+    expect(
+      await namesBoundTokenClient(request, { verifySignedQuery: notVerified, findClient }),
+    ).toBe(expected);
+  });
+
+  it("looks up no app for a consent answer whose signed query does not verify", async () => {
+    const request = {
+      path: "/oauth2/consent",
+      body: { accept: true, oauth_query: "client_id=bound-app&sig=forged" },
+    };
+    const notLookedUp = (): never => {
+      throw new Error("The app was looked up");
+    };
+
+    expect(
+      await namesBoundTokenClient(request, {
+        verifySignedQuery: () => Promise.resolve(false),
+        findClient: notLookedUp,
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("isProviderError", () => {
+  const appRedirect = "https://app.example.org/callback";
+  const errorPage = `${authUrl}/error?error=invalid_client&error_description=client+not+found`;
+  const signedPage =
+    "http://localhost:3000/en/oauth/consent?client_id=research-app&error=x&exp=1&sig=signature";
+
+  function redirectTo(location: string) {
+    return new APIError("FOUND", undefined, new Headers({ location }));
+  }
+
+  it.each([
+    ["a thrown error", new APIError("BAD_REQUEST", { error: "invalid_client" })],
+    ["a redirect to the error page", redirectTo(errorPage)],
+    ["an error sent back to the app", redirectTo(`${appRedirect}?error=access_denied&state=s`)],
+    [
+      "an error sent back to the app as JSON",
+      { redirect: true, url: `${appRedirect}?error=invalid_scope&state=s` },
+    ],
+  ])("recognizes %s", (_, answer) => {
+    expect(isProviderError(answer)).toBe(true);
+  });
+
+  it.each([
+    ["a redirect with a code", redirectTo(`${appRedirect}?code=abc&state=s`)],
+    ["a code sent as JSON", { redirect: true, url: `${appRedirect}?code=abc&error=x` }],
+    ["a signed page that carries an error parameter", redirectTo(signedPage)],
+    ["a redirect without an address", new APIError("FOUND")],
+    ["an address that does not parse", { redirect: true, url: "not a url" }],
+    ["no answer", undefined],
+  ])("does not take %s for an error", (_, answer) => {
+    expect(isProviderError(answer)).toBe(false);
+  });
+});
+
+describe("boundTokenRefusal", () => {
+  it("answers 400 with the invalid client error and the reason", async () => {
+    const response = boundTokenRefusal();
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      error: "invalid_client",
+      error_description:
+        "This server issues bearer tokens only, and the app's metadata requires bound tokens.",
+    });
   });
 });
