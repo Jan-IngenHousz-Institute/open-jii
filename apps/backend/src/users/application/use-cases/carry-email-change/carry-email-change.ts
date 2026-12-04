@@ -1,10 +1,9 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { failureKind } from "../../../../common/utils/failure-kind";
 import type { Result } from "../../../../common/utils/fp-utils";
-import { NEWSLETTER_PORT } from "../../../../newsletter/core/ports/newsletter.port";
-import type { NewsletterPort } from "../../../../newsletter/core/ports/newsletter.port";
+import { NewsletterQueueWorker } from "../../../../newsletter/application/services/newsletter-queue.worker";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
 import { UserRepository } from "../../../core/repositories/user.repository";
 
@@ -18,8 +17,9 @@ export interface EmailChange {
  * Carries what waits for an account's old address over to its new one and tells the old
  * address, only while the account holds the new one: of two changes confirmed together, the
  * one whose address lost carries nothing. Changing the address does not make a new account,
- * so each step runs whatever became of the one before it. The newsletter waits on a provider
- * that can be slow, so the request does not wait for it.
+ * so each step runs whatever became of the one before it. The newsletter move was written with
+ * the change itself; it is started here and runs on a provider that can be slow, so the request
+ * does not wait for it.
  */
 @Injectable()
 export class CarryEmailChangeUseCase {
@@ -33,11 +33,13 @@ export class CarryEmailChangeUseCase {
 
   constructor(
     private readonly userRepository: UserRepository,
-    @Inject(NEWSLETTER_PORT) private readonly newsletter: NewsletterPort,
+    private readonly newsletterQueue: NewsletterQueueWorker,
     private readonly notifications: NotificationDispatchService,
   ) {}
 
   async execute({ userId, previousEmail, newEmail }: EmailChange): Promise<void> {
+    this.newsletterQueue.nudge();
+
     const held = await this.moveInvitations(userId, previousEmail, newEmail);
     if (held === false) {
       this.logger.warn({
@@ -55,9 +57,6 @@ export class CarryEmailChangeUseCase {
         actorId: null,
         params: { previousEmail, newEmail },
       }),
-    );
-    void this.step("move-newsletter-subscription", userId, () =>
-      this.newsletter.moveSubscription(previousEmail, newEmail),
     );
   }
 

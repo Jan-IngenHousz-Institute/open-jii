@@ -8,6 +8,7 @@ import { MailchimpAdapter } from "../../common/modules/mailchimp/mailchimp.adapt
 import { AppError, failure, success } from "../../common/utils/fp-utils";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { TestHarness } from "../../test/test-harness";
+import { NewsletterQueueWorker } from "../application/services/newsletter-queue.worker";
 
 // The mocked Better Auth session always resolves to this email.
 const SESSION_EMAIL = "test@example.com";
@@ -120,6 +121,9 @@ describe("NewsletterController", () => {
         .update(users)
         .set({ email: CURRENT_EMAIL })
         .where(eq(users.id, userId));
+      // The change owes the newsletter a move, which its carry starts; it has run by now.
+      vi.spyOn(mailchimp, "moveSubscription").mockResolvedValue(success(undefined));
+      await testApp.module.get(NewsletterQueueWorker).drain();
     });
 
     it("reads the status of the account's current address", async () => {

@@ -13,7 +13,6 @@ import {
   ilike,
   inArray,
   deviceGroups,
-  desc,
   gt,
   iotDevices,
   macros,
@@ -271,48 +270,6 @@ export class UserRepository {
           ),
         ),
     );
-  }
-
-  /**
-   * The address the account changed from within the last `withinSeconds`, read from its latest
-   * email-change notice, or null. Null as well when an open account holds that address now:
-   * it is someone else's then.
-   */
-  async findRecentPreviousEmail(
-    userId: string,
-    withinSeconds: number,
-  ): Promise<Result<string | null>> {
-    return tryCatch(async () => {
-      const notices = await this.database
-        .select({ params: notifications.params })
-        .from(notifications)
-        .where(
-          and(
-            eq(notifications.recipientId, userId),
-            eq(notifications.type, "email_address_changed"),
-            gt(
-              notifications.createdAt,
-              sql`(now() AT TIME ZONE 'UTC') - make_interval(secs => ${withinSeconds})`,
-            ),
-          ),
-        )
-        .orderBy(desc(notifications.createdAt))
-        .limit(1);
-      const previousEmail = notices.length > 0 ? notices[0].params.previousEmail : undefined;
-      if (!previousEmail) {
-        return null;
-      }
-
-      const holders = await this.database
-        .select({ id: users.id })
-        .from(users)
-        .leftJoin(profiles, eq(profiles.userId, users.id))
-        .where(
-          and(sql`lower(${users.email}) = lower(${previousEmail})`, isNull(profiles.deletedAt)),
-        )
-        .limit(1);
-      return holders.length > 0 ? null : previousEmail;
-    });
   }
 
   /**

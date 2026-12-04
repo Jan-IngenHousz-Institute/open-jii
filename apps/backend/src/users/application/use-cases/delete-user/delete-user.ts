@@ -4,11 +4,9 @@ import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { success, Result, failure, AppError } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
-import type { NewsletterPort } from "../../../../newsletter/core/ports/newsletter.port";
-import {
-  NEWSLETTER_PORT,
-  SUBSCRIPTION_MOVE_MAX_SECONDS,
-} from "../../../../newsletter/core/ports/newsletter.port";
+import { NewsletterQueueWorker } from "../../../../newsletter/application/services/newsletter-queue.worker";
+import { NewsletterOperationRepository } from "../../../../newsletter/core/repositories/newsletter-operation.repository";
+import { lockUserAccount } from "../../../../sharing/core/resource-staffing";
 import { UserDto } from "../../../core/models/user.model";
 import type { DatabricksPort } from "../../../core/ports/databricks.port";
 import { DATABRICKS_PORT } from "../../../core/ports/databricks.port";
@@ -25,9 +23,10 @@ export class DeleteUserUseCase {
   constructor(
     private readonly userRepository: UserRepository,
     @Inject(DATABRICKS_PORT) private readonly databricksPort: DatabricksPort,
-    @Inject(NEWSLETTER_PORT) private readonly newsletterPort: NewsletterPort,
     private readonly outboxRepository: ExperimentDataOutboxRepository,
     private readonly outboxWorker: ExperimentDataOutboxWorker,
+    private readonly newsletterOperations: NewsletterOperationRepository,
+    private readonly newsletterQueue: NewsletterQueueWorker,
   ) {}
 
   async execute(id: string): Promise<Result<void>> {
@@ -82,15 +81,6 @@ export class DeleteUserUseCase {
           return failure(AppError.forbidden(SOLE_RESOURCE_ADMIN_MESSAGE));
         }
 
-        // Read before the deletion, which removes the notice it comes from.
-        const previousEmail = await this.userRepository.findRecentPreviousEmail(
-          id,
-          SUBSCRIPTION_MOVE_MAX_SECONDS,
-        );
-        if (previousEmail.isFailure()) {
-          return previousEmail;
-        }
-
         // Soft delete
         this.logger.log({
           msg: "Soft-deleting user",
@@ -98,10 +88,15 @@ export class DeleteUserUseCase {
           userId: id,
         });
         const deleteResult = await this.userRepository.transaction(async (tx) => {
+          // Read before the address is scrubbed, under the deletion's own lock on the account.
+          await lockUserAccount(tx, id, "update");
+          const address = await this.newsletterOperations.addressOf(tx, id);
           await this.userRepository.delete(tx, id);
           await this.outboxRepository.owe(tx, [
             { recordType: "contributor", recordId: id, experimentId: null },
           ]);
+          // Last, so its locks on the addresses come after every other lock the deletion takes.
+          return this.newsletterOperations.writeErasure(tx, id, address);
         });
 
         if (deleteResult.isFailure()) {
@@ -109,6 +104,9 @@ export class DeleteUserUseCase {
         }
 
         this.outboxWorker.nudge();
+        // The erasures are retried until Mailchimp confirms them; a failure stays as a row
+        // with its address rather than as a log line nobody can act on.
+        this.newsletterQueue.nudge();
 
         this.logger.log({
           msg: "User soft-deleted successfully",
@@ -117,52 +115,8 @@ export class DeleteUserUseCase {
           status: "success",
         });
 
-        // Erase the newsletter member only after the local transaction has completed. This is
-        // deliberately best-effort: a provider outage must not leave the account half-deleted or
-        // prevent the local GDPR deletion from completing. A recent email change may still be
-        // moving the member from the previous address to this one, so the previous address goes
-        // first: gone before the move's rename, the member cannot reappear at the current one.
-        for (const email of [previousEmail.value, user.email]) {
-          if (email !== null) await this.eraseNewsletterMember(id, email);
-        }
-
-        this.logger.log({
-          msg: "User deletion completed",
-          operation: "deleteUser",
-          userId: id,
-          status: "success",
-        });
-
         return success(undefined);
       });
     });
-  }
-
-  private async eraseNewsletterMember(userId: string, email: string): Promise<void> {
-    try {
-      const newsletterDeleteResult = await this.newsletterPort.deleteMember(email);
-
-      if (newsletterDeleteResult.isFailure()) {
-        this.logger.error({
-          msg: "Account deleted, but newsletter member erasure is incomplete",
-          errorCode: newsletterDeleteResult.error.code,
-          operation: "deleteUserNewsletterErasure",
-          userId,
-          error: newsletterDeleteResult.error.message,
-          gdprErasureComplete: false,
-          requiresManualIntervention: true,
-        });
-      }
-    } catch (error) {
-      this.logger.error({
-        msg: "Account deleted, but newsletter member erasure threw unexpectedly",
-        errorCode: ErrorCodes.MAILCHIMP_DELETE_FAILED,
-        operation: "deleteUserNewsletterErasure",
-        userId,
-        error: error instanceof Error ? error.message : String(error),
-        gdprErasureComplete: false,
-        requiresManualIntervention: true,
-      });
-    }
   }
 }

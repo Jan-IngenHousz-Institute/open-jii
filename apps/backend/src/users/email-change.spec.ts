@@ -12,6 +12,7 @@ import {
   db,
   eq,
   invitations,
+  newsletterOperations,
   notifications,
   organizationInvitations,
   organizationMembers,
@@ -25,11 +26,13 @@ import {
 import { EmailAdapter } from "../common/modules/email/services/email.adapter";
 import { MailchimpAdapter } from "../common/modules/mailchimp/mailchimp.adapter";
 import { AppError, failure, success } from "../common/utils/fp-utils";
+import { NewsletterQueueWorker } from "../newsletter/application/services/newsletter-queue.worker";
 import { NotificationDispatchService } from "../notifications/application/services/notification-dispatch.service";
 import { NotificationOutboxWorker } from "../notifications/application/services/notification-outbox.worker";
 import { NotificationRepository } from "../notifications/core/repositories/notification.repository";
 import { TestHarness } from "../test/test-harness";
 import { CarryEmailChangeUseCase } from "./application/use-cases/carry-email-change/carry-email-change";
+import { DeleteUserUseCase } from "./application/use-cases/delete-user/delete-user";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
 import { UserRepository } from "./core/repositories/user.repository";
 import { UserAuthHook } from "./presentation/hooks/user-auth.hook";
@@ -204,6 +207,7 @@ describe("changing the address of an account that has one", () => {
       .from(organizationInvitations)
       .where(eq(organizationInvitations.id, invitation.id));
     expect(moved).toMatchObject({ email: NEW_EMAIL, invitedEmail: OLD_EMAIL, status: "pending" });
+    await testApp.module.get(NewsletterQueueWorker).drain();
     expect(moveSubscription).toHaveBeenCalledExactlyOnceWith(OLD_EMAIL, NEW_EMAIL);
 
     expect(await noticesFor(userId)).toEqual([
@@ -298,8 +302,51 @@ describe("changing the address of an account that has one", () => {
     expect(changed.status).toBe(200);
     expect(seen).toEqual([{ session: ORCID_ID, newSession: NEW_EMAIL }]);
     expect(carry).not.toHaveBeenCalled();
+    await testApp.module.get(NewsletterQueueWorker).drain();
     expect(moveSubscription).not.toHaveBeenCalled();
     expect(await noticesFor(userId)).toEqual([]);
+  });
+
+  it("refuses a confirm the account's deletion overtook, and leaves nothing of the change behind", async () => {
+    const { userId, headers } = await signIn(OLD_EMAIL);
+    // The deletion commits after the route has found the account by its old address, and
+    // before it writes the new one.
+    const overtaken = buildAuth(testApp.module.get(UserAuthHook), db, async () => {
+      const deleted = await testApp.module.get(DeleteUserUseCase).execute(userId);
+      expect(deleted.isSuccess()).toBe(true);
+    });
+    const requested = await auth.api.requestEmailChangeEmailOTP({
+      body: { newEmail: NEW_EMAIL },
+      headers,
+      asResponse: true,
+    });
+    expect(requested.status).toBe(200);
+    const sent = sendEmail.mock.calls.at(-1)?.[0];
+
+    // Through the handler a browser reaches, which answers what the route throws.
+    const changed = await overtaken.handler(
+      new Request(`http://localhost:3020/api/v1/auth${CHANGE_PATH}`, {
+        method: "POST",
+        headers: {
+          cookie: headers.get("cookie") ?? "",
+          origin: "http://localhost:3020",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ newEmail: NEW_EMAIL, otp: sent?.otp ?? "" }),
+      }),
+    );
+
+    expect(changed.status).toBe(500);
+    const [account] = await db
+      .select({ email: users.email, emailVerified: users.emailVerified })
+      .from(users)
+      .where(eq(users.id, userId));
+    expect(account).toEqual({ email: `deleted-${userId}@example.com`, emailVerified: false });
+    expect(
+      (await db.select().from(newsletterOperations)).map(({ kind, address }) => [kind, address]),
+    ).toEqual([["erase", OLD_EMAIL]]);
+    expect(await noticesFor(userId)).toEqual([]);
+    expect(carry).not.toHaveBeenCalled();
   });
 
   it("creates no notice and moves no subscription for an account deleted before its carry", async () => {

@@ -6,8 +6,12 @@ import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import { newsletterContract } from "@repo/api/domains/newsletter/newsletter.contract";
 
 import { ClientIpThrottlerGuard } from "../../common/guards/client-ip-throttler.guard";
-import { NEWSLETTER_PORT } from "../core/ports/newsletter.port";
-import type { NewsletterPort } from "../core/ports/newsletter.port";
+import { ErrorCodes } from "../../common/utils/error-codes";
+import { failureKind } from "../../common/utils/failure-kind";
+import { NewsletterRequestService } from "../application/services/newsletter-request.service";
+import { NEWSLETTER_STATUS_PORT } from "../core/ports/newsletter.port";
+import type { NewsletterStatusPort } from "../core/ports/newsletter.port";
+import { NewsletterOperationRepository } from "../core/repositories/newsletter-operation.repository";
 
 /**
  * Public, unauthenticated newsletter subscribe endpoint. Rate-limited per IP
@@ -21,27 +25,45 @@ import type { NewsletterPort } from "../core/ports/newsletter.port";
 export class NewsletterSubscribeController {
   private readonly logger = new Logger(NewsletterSubscribeController.name);
 
-  constructor(@Inject(NEWSLETTER_PORT) private readonly newsletter: NewsletterPort) {}
+  constructor(
+    @Inject(NEWSLETTER_STATUS_PORT) private readonly newsletter: NewsletterStatusPort,
+    private readonly operations: NewsletterOperationRepository,
+    private readonly requests: NewsletterRequestService,
+  ) {}
 
   @Implement(newsletterContract.subscribe)
   subscribe() {
     return implement(newsletterContract.subscribe).handler(async ({ input }) => {
-      // Enumeration-safe: every outcome (failure, or an unexpected throw from
-      // the port) yields the same generic response so membership never leaks.
+      // Enumeration-safe: every outcome (failure, or an unexpected throw) yields the
+      // same generic response so membership never leaks. The sign-up queues behind a
+      // move out of the same address; a given-up one is logged by the queue.
       try {
-        const result = await this.newsletter.subscribePending(input.email);
-        if (result.isFailure()) {
+        if (!this.newsletter.isConfigured()) {
           this.logger.warn({
             msg: "Newsletter subscribe failed; returning generic response",
             operation: "subscribe",
-            errorCode: result.error.code,
+            errorCode: ErrorCodes.MAILCHIMP_NOT_CONFIGURED,
+          });
+          return { success: true as const };
+        }
+        const written = await this.operations.writeSignUp(input.email);
+        if (written.isFailure()) {
+          this.logger.warn({
+            msg: "Newsletter subscribe failed; returning generic response",
+            operation: "subscribe",
+            errorCode: written.error.code,
+          });
+        } else if (!(await this.requests.signUp(written.value))) {
+          this.logger.warn({
+            msg: "Newsletter subscribe did not finish in time; returning generic response",
+            operation: "subscribe",
           });
         }
       } catch (error) {
         this.logger.error({
           msg: "Newsletter subscribe threw; returning generic response",
           operation: "subscribe",
-          error: error instanceof Error ? error.message : String(error),
+          failure: failureKind(error),
         });
       }
       return { success: true as const };

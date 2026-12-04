@@ -502,8 +502,8 @@
     {
       "idx": 71,
       "version": "7",
-      "when": 1796289837014,
-      "tag": "0071_invitation_invited_email",
+      "when": 1796400500563,
+      "tag": "0071_invited_email_and_newsletter_operations",
       "breakpoints": true
     }
   ]

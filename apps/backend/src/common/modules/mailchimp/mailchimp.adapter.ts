@@ -4,8 +4,9 @@ import { isAxiosError } from "axios";
 import { createHash } from "crypto";
 
 import type {
-  NewsletterPort,
   NewsletterStatus,
+  NewsletterStatusPort,
+  NewsletterWritePort,
 } from "../../../newsletter/core/ports/newsletter.port";
 import { getAxiosErrorMessage } from "../../utils/axios-error";
 import { ErrorCodes } from "../../utils/error-codes";
@@ -21,13 +22,17 @@ interface MailchimpMemberResponse {
 const UNSUBSCRIBED_STATES = new Set(["unsubscribed", "cleaned", "transactional", "archived"]);
 
 @Injectable()
-export class MailchimpAdapter implements NewsletterPort {
+export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePort {
   private readonly logger = new Logger(MailchimpAdapter.name);
 
   constructor(
     private readonly config: MailchimpConfigService,
     private readonly httpService: HttpService,
   ) {}
+
+  isConfigured(): boolean {
+    return this.config.isConfigured;
+  }
 
   async subscribePending(email: string): Promise<Result<void>> {
     if (!this.config.isConfigured) {
@@ -192,6 +197,9 @@ export class MailchimpAdapter implements NewsletterPort {
       );
       return success(undefined);
     } catch (error) {
+      if (this.isStatus(error, 404)) {
+        return success(undefined);
+      }
       return this.toFailure(error, ErrorCodes.MAILCHIMP_SUBSCRIBE_FAILED, "moveSubscription");
     }
   }
@@ -323,8 +331,14 @@ export class MailchimpAdapter implements NewsletterPort {
       error: getAxiosErrorMessage(error),
     });
     // Preserve the operation-specific domain error code so callers/clients can
-    // branch on it, while keeping the mapped HTTP status/message/details.
+    // branch on it, while keeping the mapped HTTP status/message/details. What
+    // Mailchimp answered rides along: the mapping turns a 429 into a 400, and the
+    // queue retries the one and not the other, and a call that got no answer at all
+    // tells the queue Mailchimp may be down.
     const mapped = apiErrorMapper(error, "Mailchimp");
-    return failure(new AppError(mapped.message, errorCode, mapped.statusCode, mapped.details));
+    const answered = isAxiosError(error)
+      ? { reached: error.response !== undefined, httpStatus: error.response?.status }
+      : mapped.details;
+    return failure(new AppError(mapped.message, errorCode, mapped.statusCode, answered));
   }
 }
