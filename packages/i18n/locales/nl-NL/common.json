@@ -1036,9 +1036,9 @@
     "consent": {
       "title": "{{app}} verbinden",
       "account": "openJII-account: {{email}}",
-      "read": "Kan lezen wat u in openJII kunt openen",
-      "write": "Kan wijzigingen doorvoeren die u goedkeurt",
-      "profile": "Kan uw naam en, als u er een hebt, uw profielfoto zien",
+      "read": "Kan lezen wat je in openJII kunt openen",
+      "write": "Kan wijzigingen doorvoeren die je goedkeurt",
+      "profile": "Kan je naam en, als je er een hebt, je profielfoto zien",
       "offlineAccess": "Blijft verbonden nadat je uitlogt",
       "approve": "Goedkeuren",
       "decline": "Weigeren",
@@ -1047,11 +1047,11 @@
       "invalidRequest": "Dit verzoek ontbreekt, is ongeldig of is verlopen. Start een nieuwe verbinding vanuit de app.",
       "expiredRequest": "Dit verzoek is verlopen. Start een nieuwe verbinding vanuit de app.",
       "appUnavailable": "openJII kon de gegevens van deze app niet laden. Start een nieuwe verbinding vanuit de app.",
-      "accountChanged": "U bent nu met een ander account ingelogd of uitgelogd. Start een nieuwe verbinding vanuit de app.",
-      "submitFailed": "openJII kon uw antwoord niet bevestigen. Ga terug naar de app om de verbinding te controleren.",
+      "accountChanged": "Je bent nu met een ander account ingelogd of je bent uitgelogd. Start een nieuwe verbinding vanuit de app.",
+      "submitFailed": "openJII kon je antwoord niet bevestigen. Ga terug naar de app om de verbinding te controleren.",
       "approved": "App goedgekeurd",
       "declined": "App geweigerd",
-      "returnToApp": "U kunt terug naar de app."
+      "returnToApp": "Je kunt terug naar de app."
     }
   },
   "registration": {
