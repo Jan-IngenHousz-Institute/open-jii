@@ -755,38 +755,62 @@ describe("OAuth token requests over HTTP", () => {
     });
   }
 
-  async function plainTokens(params: Record<string, string>, proof?: string, path = tokenPath) {
+  async function plainTokens(
+    params: Record<string, string>,
+    proof?: string,
+    path = tokenPath,
+    resource: string | null = mcpResource,
+  ) {
     const response = await overHttp(
       "POST",
       path,
       proof ? { DPoP: proof } : {},
-      new URLSearchParams({ ...params, resource: mcpResource }).toString(),
+      new URLSearchParams({ ...params, ...(resource ? { resource } : {}) }).toString(),
     );
     expect(response.status, response.text).toBe(200);
     const tokens = bearerTokens.parse(JSON.parse(response.text));
     expect(tokens.token_type).toBe("Bearer");
-    expect(tokenPart(tokens.access_token, 1)).not.toHaveProperty("cnf");
+    if (tokens.access_token.split(".").length === 3) {
+      expect(tokenPart(tokens.access_token, 1)).not.toHaveProperty("cnf");
+    }
     return tokens;
   }
 
-  async function expectNoBinding(clientId: string) {
-    const refresh = await db
-      .select({ confirmation: oauthRefreshTokens.confirmation })
-      .from(oauthRefreshTokens)
-      .where(eq(oauthRefreshTokens.clientId, clientId));
-    const access = await db
-      .select({ confirmation: oauthAccessTokens.confirmation })
-      .from(oauthAccessTokens)
-      .where(eq(oauthAccessTokens.clientId, clientId));
-    expect(refresh.length).toBeGreaterThan(0);
-    expect([...refresh, ...access].every(({ confirmation }) => confirmation === null)).toBe(true);
+  async function storedTokenBindings(clientId: string) {
+    return {
+      access: await db
+        .select({ confirmation: oauthAccessTokens.confirmation })
+        .from(oauthAccessTokens)
+        .where(eq(oauthAccessTokens.clientId, clientId)),
+      refresh: await db
+        .select({ confirmation: oauthRefreshTokens.confirmation })
+        .from(oauthRefreshTokens)
+        .where(eq(oauthRefreshTokens.clientId, clientId)),
+    };
   }
 
-  async function approvedCode() {
+  async function expectNoBinding(clientId: string, kinds: ("access" | "refresh")[]) {
+    const stored = await storedTokenBindings(clientId);
+    for (const kind of kinds) {
+      expect(stored[kind].length, `${kind} token rows`).toBeGreaterThan(0);
+      expect(
+        stored[kind].every(({ confirmation }) => confirmation === null),
+        kind,
+      ).toBe(true);
+    }
+  }
+
+  async function approvedCode({ withResource = true } = {}) {
     const { cookie } = await signIn();
     const { clientId } = await seedClient();
-    await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
-    const { location, verifier } = await authorize(clientId, cookie, { resource: mcpResource });
+    if (withResource) {
+      await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+    }
+    const { location, verifier } = await authorize(
+      clientId,
+      cookie,
+      withResource ? { resource: mcpResource } : {},
+    );
     const code = await approve(location, cookie);
     const exchangeParams = {
       client_id: clientId,
@@ -802,18 +826,18 @@ describe("OAuth token requests over HTTP", () => {
     const { clientId, exchangeParams } = await approvedCode();
 
     const issued = await plainTokens(exchangeParams, dpopProof());
-    await expectNoBinding(clientId);
+    await expectNoBinding(clientId, ["refresh"]);
     const refreshParams = { client_id: clientId, grant_type: "refresh_token" };
     const refreshed = await plainTokens({ ...refreshParams, refresh_token: issued.refresh_token });
     await plainTokens({ ...refreshParams, refresh_token: refreshed.refresh_token }, dpopProof());
-    await expectNoBinding(clientId);
+    await expectNoBinding(clientId, ["refresh"]);
   });
 
   it("answers a code exchange with a malformed DPoP proof as a plain bearer request", async () => {
     const { clientId, exchangeParams } = await approvedCode();
 
     await plainTokens(exchangeParams, "not-a-proof");
-    await expectNoBinding(clientId);
+    await expectNoBinding(clientId, ["refresh"]);
   });
 
   async function approvedCodeNamingAKey(path = authorizePath) {
@@ -856,7 +880,7 @@ describe("OAuth token requests over HTTP", () => {
       const { clientId, exchangeParams } = await approvedCodeNamingAKey();
 
       await plainTokens(exchangeParams, proof());
-      await expectNoBinding(clientId);
+      await expectNoBinding(clientId, ["refresh"]);
     },
   );
 
@@ -866,6 +890,23 @@ describe("OAuth token requests over HTTP", () => {
     );
 
     await plainTokens(exchangeParams, dpopProof(), `${auth.options.basePath}/oauth2/x/../token`);
-    await expectNoBinding(clientId);
+    await expectNoBinding(clientId, ["refresh"]);
+  });
+
+  it("binds neither stored token of a code exchanged with a DPoP proof and no resource", async () => {
+    const { clientId, exchangeParams } = await approvedCode({ withResource: false });
+
+    await plainTokens(exchangeParams, dpopProof(), tokenPath, null);
+    const stored = await storedTokenBindings(clientId);
+    expect(stored).toEqual({ access: [{ confirmation: null }], refresh: [{ confirmation: null }] });
+
+    const again = await overHttp(
+      "POST",
+      tokenPath,
+      { DPoP: dpopProof() },
+      new URLSearchParams(exchangeParams).toString(),
+    );
+    expect(again.status).toBe(400);
+    expect(JSON.parse(again.text)).toMatchObject({ error: "invalid_grant" });
   });
 });
