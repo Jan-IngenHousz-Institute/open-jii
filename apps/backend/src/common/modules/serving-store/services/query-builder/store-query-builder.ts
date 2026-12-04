@@ -4,10 +4,21 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataFlagged } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isNumericType } from "@repo/api/transforms/column-type-utils";
+import {
+  filterDecimalType,
+  isSinglePrecisionFilterType,
+} from "@repo/api/transforms/numeric-filter-token";
 
 import type { StoreMetadataSheet } from "../../../../../experiments/core/ports/serving-store.port";
 import type { NamedOutput } from "../../../databricks/services/query-builder/expressions/aggregation";
 import { deviceLabel } from "../../../databricks/services/query-builder/expressions/device-label";
+import {
+  booleanExclusionLiterals,
+  excludeList,
+  exclusionKind,
+  fixedPointLiteral,
+  numericExclusionValues,
+} from "../../../databricks/services/query-builder/expressions/filter";
 import { numericStringOrdering } from "../../../databricks/services/query-builder/expressions/numeric-string-order";
 import type { NumericStringKeys } from "../../../databricks/services/query-builder/expressions/numeric-string-order";
 import { buildWindowSpec } from "../../../databricks/services/query-builder/expressions/window";
@@ -50,7 +61,7 @@ export interface FirstRows {
 /** The second table of an as-of read, one row per key and time. */
 export interface StoreAsOfSecondary {
   sql: string;
-  columns: StoreOutputColumn[];
+  columns: (StoreOutputColumn & { decimalFilterAlias?: string })[];
   readsTable: boolean;
 }
 
@@ -96,6 +107,7 @@ const ASOF_KEY = "__asof_key";
 const ASOF_TIME = "__asof_time";
 const ASOF_FOUND = "__asof_found";
 const ASOF_LABEL = "__asof_label_";
+const ASOF_DECIMAL_FILTER = "__asof_decimal_filter_";
 
 /**
  * Reads one experiment table from the store's views in the warehouse's shape: the view's columns
@@ -118,6 +130,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   /** The table a chart reads with FINAL, which an alias must come before. */
   private finalTable?: string;
   /** An as-of read's second table, joined beside the rows every statement reads. */
+  private matchedDecimalFilters = new Map<string, string>();
   private asOfJoin?: string;
   /** The columns its ON clause reads of these rows, which every statement that joins it reads. */
   private asOfColumns: string[] = [];
@@ -443,6 +456,25 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     throw new QueryBuilderInputError(`The store cannot read '${column}'`);
   }
 
+  override filterColumnExpression(filter: FilterCondition): string {
+    const { column, operator } = filter;
+    if (operator !== "not_in") return this.columnExpression(column);
+
+    const exact = this.matchedDecimalFilters.get(column) ?? this.decimalFieldPredicate(column);
+    if (exact !== undefined) return exact;
+
+    const whole = this.flattenedFields().has(column) ? undefined : this.wholeVariant(column);
+    if (whole) {
+      const decimal = SparkDecimal.of(this.variantCastType(whole.schema));
+      const text = this.payloadTexts[column];
+      if (text && decimal) {
+        return this.payloadDecimal(text, text, `${column}._value`, decimal);
+      }
+      return this.wholeColumn(whole);
+    }
+    return this.columnExpression(column);
+  }
+
   /** A literal of the column's own type: the store compares no text with a number, and reads a
    *  time only in its own format. Text compared with a payload's number reads as Spark casts it,
    *  so text that holds no number matches no row, as on the warehouse; a number listed with that
@@ -488,6 +520,38 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       return `toDecimal256(${this.escapeValue(text)}, ${fraction.length})`;
     }
     return this.escapeScalarValue(value);
+  }
+
+  exclusionCondition(columnSql: string, column: string, values: (string | number)[]): string {
+    const whole = this.flattenedFields().has(column) ? undefined : this.wholeVariant(column);
+    const type = (whole ? this.variantCastType(whole.schema) : this.typeOf(column))
+      .toUpperCase()
+      .replaceAll(" ", "");
+    const kind = exclusionKind(type, column);
+    if (kind === "boolean") return excludeList(columnSql, booleanExclusionLiterals(values));
+    if (kind === "text") {
+      return excludeList(
+        columnSql,
+        values.map((value) => this.escapeValue(String(value))),
+      );
+    }
+
+    const decimal = filterDecimalType(type);
+    const singlePrecision = isSinglePrecisionFilterType(type);
+    const literals = numericExclusionValues(type, values).map(({ value, mantissa, scale }) => {
+      if (decimal) {
+        const text = this.escapeValue(fixedPointLiteral(mantissa, scale));
+        return `toDecimal256(${text}, ${decimal.scale})`;
+      }
+      if (singlePrecision) return `toFloat32(${this.escapeValue(String(value))})`;
+      return this.escapeScalarValue(value);
+    });
+    const normalized = singlePrecision
+      ? `toFloat32(toFloat32OrNull(toString(${columnSql})) + 0)`
+      : type === "DOUBLE"
+        ? `(${columnSql} + 0)`
+        : columnSql;
+    return excludeList(normalized, literals);
   }
 
   /** Spark compares a payload's integer or decimal with text as two doubles, so text past 2^53
@@ -1041,19 +1105,33 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     column: string;
     time: string;
     columns: { name: string; alias: string }[];
+    filters?: FilterCondition[];
   }): StoreAsOfSecondary {
     const key = this.matchKey(match.column);
     const at = this.instantOf(this.columnExpression(match.time));
-    const values = match.columns.map(({ name, alias }) => {
+    const predicateColumns = new Set(
+      match.filters?.filter(({ operator }) => operator === "not_in").map(({ column }) => column),
+    );
+    const values = match.columns.map(({ name, alias }, index) => {
       const { type, idOf } = this.outputColumn(name);
-      return { name, column: { name: alias, type, idOf } };
+      const decimalFilter = predicateColumns.has(alias)
+        ? this.decimalFieldPredicate(name)
+        : undefined;
+      const decimalFilterAlias =
+        decimalFilter === undefined ? undefined : `${ASOF_DECIMAL_FILTER}${index}`;
+      return { name, decimalFilter, column: { name: alias, type, idOf, decimalFilterAlias } };
     });
 
     const projection = [
       `${key} AS ${ASOF_KEY}`,
       `${at} AS ${ASOF_TIME}`,
       `1 AS ${ASOF_FOUND}`,
-      ...values.flatMap(({ name, column }) => this.secondaryValuesOf(name, column)),
+      ...values.flatMap(({ name, column, decimalFilter }) => [
+        ...this.secondaryValuesOf(name, column),
+        ...(decimalFilter === undefined
+          ? []
+          : [`${decimalFilter} AS ${column.decimalFilterAlias}`]),
+      ]),
     ];
     const where = [...this.whereConditions, `${key} IS NOT NULL`, `${at} IS NOT NULL`];
     const isMetadataRead = this.readsMetadata([
@@ -1094,8 +1172,9 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     this.joinsTable = secondary.readsTable;
     this.columns = [
       ...this.columns,
-      ...secondary.columns.map(({ name, type, idOf }) => {
+      ...secondary.columns.map(({ name, type, idOf, decimalFilterAlias }) => {
         const matched = (sql: string) => `if(${isRecent}, ${ASOF_SECONDARY}.${sql}, NULL)`;
+        if (decimalFilterAlias) this.matchedDecimalFilters.set(name, matched(decimalFilterAlias));
         if (idOf !== "device") {
           return { name, type, idOf, expression: matched(this.quoteName(name)) };
         }
@@ -1481,23 +1560,27 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   }
 
   /**
-   * A field's JSON text in the newest sheet whose matched row holds it, null ones included. It is
-   * copied as written, since a parsed number passes through a double, which loses digits a sheet's
-   * decimals keep. simpleJSON copies it so, and reads a row holding an integer past 64 bits, which
-   * JSONHas cannot parse; but it finds a key at any depth. Only a row's top-level keys count, as
-   * the warehouse reads a sheet's fields, so a sheet whose rows can hold objects, as an object or a
-   * mix of kinds in its schema says, is read with JSONHas and JSONExtractRaw. A sheet whose schema
-   * lacks the field is not asked, so a page of many wide sheets stays within the store's query
-   * size.
+   * A field's text from the newest sheet with that top-level key, even when its value is null.
+   * simpleJSON copies digits as written and can read past 64-bit integers. For sheets with
+   * objects or escaped keys, it can pick the wrong field. Decimal exclusions in those sheets
+   * quote the numbers before the full JSON parser reads them.
    */
-  private metadataText(name: string): string {
+  private metadataText(name: string, exactDecimal = false): string {
     const key = this.escapeValue(name);
     const newestFirst = this.matchedSheets()
       .filter(({ fields }) => fields.has(name))
       .reverse();
-    const branches = newestFirst.flatMap(({ alias, nestsObjects }) => {
+    const branches = newestFirst.flatMap(({ alias, fields, nestsObjects }) => {
+      const text = `${alias}_fields`;
+      if (
+        exactDecimal &&
+        (nestsObjects || [...fields].some((field) => JSON.stringify(field) !== `"${field}"`))
+      ) {
+        const json = this.jsonWithQuotedNumbers(text);
+        return [`JSONHas(${json}, ${key})`, `JSONExtractString(${json}, ${key})`];
+      }
       const json = nestsObjects ? "JSON" : "simpleJSON";
-      return [`${json}Has(${alias}_fields, ${key})`, `${json}ExtractRaw(${alias}_fields, ${key})`];
+      return [`${json}Has(${text}, ${key})`, `${json}ExtractRaw(${text}, ${key})`];
     });
     return branches.length === 0
       ? "CAST(NULL AS Nullable(String))"
@@ -1513,9 +1596,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
         ...this.textSource(field.column, field.field.name),
       };
     }
-    const whole = this.variantColumns.find(
-      ({ column, schema }) => column === name && !VariantSchema.isObject(schema),
-    );
+    const whole = this.wholeVariant(name);
     if (whole !== undefined) {
       return {
         name,
@@ -1555,10 +1636,14 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     if (field !== undefined) {
       return field;
     }
-    const whole = this.variantColumns.find(
+    const whole = this.wholeVariant(name);
+    return whole === undefined ? this.columnExpression(name) : this.wholeColumn(whole);
+  }
+
+  private wholeVariant(name: string): FlattenedSource | undefined {
+    return this.variantColumns.find(
       ({ column, schema }) => column === name && !VariantSchema.isObject(schema),
     );
-    return whole === undefined ? this.columnExpression(name) : this.wholeColumn(whole);
   }
 
   /** Spark sorts nulls first going up and last going down; the store puts them last both ways. */
@@ -1742,11 +1827,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     return this.typedValue(path, object, type);
   }
 
-  /**
-   * A page shows a JSON payload's cells from its text, since the JSON column reprints numbers and
-   * keeps no null key; filters and sorts read the JSON column. A distinct read keeps to the JSON
-   * column too, as distinct texts are not distinct values.
-   */
+  /** Pages show the payload's original text. Charts, sorts and distinct reads use the stored value. */
   private textSource(column: string, key?: string): Pick<StoreOutputColumn, "text"> {
     const text = this.payloadTexts[column];
     const readsText = text !== undefined && !this.isDistinct && !this.plotsValues;
@@ -1767,6 +1848,47 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       ].join(", ");
     }
     return this.typedValue(`${source}._value`, `${source}.^_value`, type);
+  }
+
+  private decimalFieldPredicate(name: string): string | undefined {
+    const resolved = this.flattenedFields().get(name);
+    if (!resolved) return undefined;
+    const { column, field } = resolved;
+    const decimal = SparkDecimal.of(this.variantCastType(field.type));
+    if (!decimal) return undefined;
+
+    if (column === CUSTOM_METADATA) {
+      return this.decimalValue(this.metadataText(field.name, true), decimal);
+    }
+    const text = this.payloadTexts[column];
+    if (!text) return undefined;
+    const json = this.jsonWithQuotedNumbers(text);
+    const raw = `JSONExtractString(${json}, ${this.escapeValue(field.name)})`;
+    const path = `${column}.${this.subcolumn(field.name)}`;
+    return this.payloadDecimal(text, raw, path, decimal);
+  }
+
+  /** Quote numbers before ClickHouse parses them. Match whole strings first to preserve keys and
+   *  escapes, and let the JSON parser resolve the top-level field. */
+  private jsonWithQuotedNumbers(text: string): string {
+    const tokens = String.raw`("(?:[^"\\]|\\.)*"|[^"0-9-]+)|(-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)`;
+    const groups = `extractAllGroupsVertical(ifNull(${text}, ''), ${this.escapeValue(tokens)})`;
+    return `arrayStringConcat(arrayMap(token -> if(empty(token[2]), token[1], concat('"', token[2], '"')), ${groups}))`;
+  }
+
+  /** Without 0009's payload text, only the stored JSON number is available. */
+  private payloadDecimal(
+    text: string,
+    rawValue: string,
+    path: string,
+    decimal: SparkDecimal,
+  ): string {
+    return this.decimalValue(`if(isNull(${text}), toString(${path}), ${rawValue})`, decimal);
+  }
+
+  private decimalValue(sql: string, { precision, scale }: SparkDecimal): string {
+    const storeType = `Decimal(${precision}, ${scale})`;
+    return `accurateCastOrNull(${sql}, ${this.escapeValue(storeType)})`;
   }
 
   /** An object that holds no paths was null or empty, and reads as null. */
@@ -1799,10 +1921,9 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
    *  object, an array or a mix of kinds shows as its JSON. A mix keeps an explicit null as `null`,
    *  as `try_variant_get` shows it, where a typed value reads it as none. */
   private metadataValue(text: string, type: string): string {
-    const decimal = VariantSchema.decimalOf(type);
-    if (decimal !== null) {
-      const storeType = `Decimal(${decimal.precision}, ${decimal.scale})`;
-      return `accurateCastOrNull(${text}, ${this.escapeValue(storeType)})`;
+    const decimal = SparkDecimal.of(type);
+    if (decimal) {
+      return this.decimalValue(text, decimal);
     }
     if (type === "DOUBLE") {
       return this.textAsDouble(text);

@@ -43,6 +43,10 @@ type ExperimentQuery = Parameters<DatabricksPort["buildExperimentQuery"]>[0];
 
 const WAREHOUSE: ExperimentDataSource = "warehouse";
 
+function viewColumns(names: string[]) {
+  return names.map((name) => ({ name, type: name === "id" ? "bigint" : "string" }));
+}
+
 describe("ExperimentDataRepository", () => {
   const testApp = TestHarness.App;
   let repository: ExperimentDataRepository;
@@ -72,7 +76,9 @@ describe("ExperimentDataRepository", () => {
     databricksPort = testApp.module.get(DATABRICKS_PORT);
     // Table metadata is cached per experiment; the fixtures reuse it.
     await testApp.module.get<Cache>(CACHE_MANAGER).clear();
-    vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(success(VIEW_COLUMNS));
+    vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
+      success(viewColumns(VIEW_COLUMNS)),
+    );
   });
 
   afterEach(() => {
@@ -102,7 +108,7 @@ describe("ExperimentDataRepository", () => {
         ]),
       );
       vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
-        success([...VIEW_COLUMNS, "client_id"]),
+        success(viewColumns([...VIEW_COLUMNS, "client_id"])),
       );
       const build = vi
         .spyOn(databricksPort, "buildExperimentQuery")
@@ -215,6 +221,90 @@ describe("ExperimentDataRepository", () => {
         limit: 5,
         offset: 0,
       });
+    });
+
+    it("compiles warehouse exclusions with the column type from the existing view description", async () => {
+      vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(
+        success([
+          {
+            identifier: "raw_data",
+            tableType: "static",
+            displayName: null,
+            rowCount: 1,
+            latestRowAt: null,
+            schemaRevision: null,
+            macroSchema: null,
+            questionsSchema: null,
+            customMetadataSchema: null,
+          },
+        ]),
+      );
+      const build = vi
+        .spyOn(databricksPort, "buildExperimentQuery")
+        .mockReturnValue(success("SELECT id"));
+      const execute = vi
+        .spyOn(databricksPort, "executeSqlQuery")
+        .mockResolvedValue(success({ columns: [], rows: [], totalRows: 0, truncated: false }));
+      const result = await repository.getTableData({
+        ...baseParams,
+        columns: ["id"],
+        filters: [{ column: "id", operator: "not_in", value: [2, "1d"] }],
+      });
+
+      assertSuccess(result);
+      expect(build).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filters: [{ column: "id", columnType: "bigint", operator: "not_in", value: [2, "1d"] }],
+        }),
+      );
+      expect(execute).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["reading.dose", "DOUBLE"],
+      ["reading.missing", undefined],
+      ["absent.dose", undefined],
+      ["absent", undefined],
+    ])("compiles a warehouse exclusion on %s with the type %s", async (column, columnType) => {
+      vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
+        success([
+          ...viewColumns(VIEW_COLUMNS),
+          { name: "reading", type: "STRUCT<dose: DOUBLE, label: STRING>" },
+        ]),
+      );
+      vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(
+        success([
+          {
+            identifier: "raw_data",
+            tableType: "static",
+            displayName: null,
+            rowCount: 1,
+            latestRowAt: null,
+            schemaRevision: null,
+            macroSchema: null,
+            questionsSchema: null,
+            customMetadataSchema: null,
+          },
+        ]),
+      );
+      const build = vi
+        .spyOn(databricksPort, "buildExperimentQuery")
+        .mockReturnValue(success("SELECT id"));
+      vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(
+        success({ columns: [], rows: [], totalRows: 0, truncated: false }),
+      );
+      const exclusion = { column, operator: "not_in" as const, value: [2] };
+
+      const result = await repository.getTableData({
+        ...baseParams,
+        columns: ["id"],
+        filters: [exclusion],
+      });
+
+      assertSuccess(result);
+      expect(build).toHaveBeenCalledWith(
+        expect.objectContaining({ filters: [{ ...exclusion, columnType }] }),
+      );
     });
 
     it("logs one read summary with the warehouse phases split out", async () => {
@@ -1251,7 +1341,7 @@ describe("ExperimentDataRepository", () => {
         ]),
       );
       vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
-        success(["id", "device", "macro_id", "macro_output", "questions_data"]),
+        success(viewColumns(["id", "device", "macro_id", "macro_output", "questions_data"])),
       );
       vi.spyOn(databricksPort, "buildExperimentQuery").mockReturnValue(success("SELECT 1"));
       vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(
@@ -2404,7 +2494,7 @@ describe("ExperimentDataRepository", () => {
         ]),
       );
       vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
-        success(["id", "device", "macro_id", "macro_output", "questions_data"]),
+        success(viewColumns(["id", "device", "macro_id", "macro_output", "questions_data"])),
       );
       vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(
         success({
@@ -2804,6 +2894,33 @@ describe("ExperimentDataRepository", () => {
       expect(query?.join?.secondary.tableName).toBe("weather");
       expect(query?.join?.secondary.tableType).toBe("upload");
       expect(query?.join?.primaryColumns).toEqual(baseColumns.map((c) => c.name));
+    });
+
+    it("passes the type of a matched column for exclusion", async () => {
+      vi.mocked(databricksPort.executeSqlQuery).mockResolvedValue(
+        success({
+          columns: [...baseColumns, column("dose", "DECIMAL(38,35)")],
+          rows: [],
+          totalRows: 0,
+          truncated: false,
+        }),
+      );
+      const exclusion = { column: "second__dose", operator: "not_in" as const, value: [1] };
+      const result = await repository.getTableData({
+        source: WAREHOUSE,
+        experimentId,
+        experiment: mockExperiment,
+        tableName: "raw_data",
+        columns: ["id"],
+        join,
+        filters: [exclusion],
+      });
+      assertSuccess(result);
+      expect(databricksPort.buildExperimentQuery).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filters: [{ ...exclusion, columnType: "DECIMAL(38,35)" }],
+        }),
+      );
     });
 
     it("pseudonymizes secondary contributor filters and ordering", async () => {
@@ -4143,7 +4260,7 @@ describe("ExperimentDataRepository", () => {
     it("reads the phone's from the warehouse's own column and later ones from Postgres", async () => {
       vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(success([table]));
       vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
-        success(["id", "annotations", "payload_annotations"]),
+        success(viewColumns(["id", "annotations", "payload_annotations"])),
       );
       vi.spyOn(databricksPort, "buildExperimentQuery").mockReturnValue(success("SELECT 1"));
       vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(
@@ -4182,7 +4299,7 @@ describe("ExperimentDataRepository", () => {
     it("reads distinct annotations without the phone's column, which nothing merges there", async () => {
       vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(success([table]));
       vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
-        success(["id", "annotations", "payload_annotations"]),
+        success(viewColumns(["id", "annotations", "payload_annotations"])),
       );
       const build = vi
         .spyOn(databricksPort, "buildExperimentQuery")
@@ -4316,7 +4433,9 @@ describe("ExperimentDataRepository", () => {
     /** The warehouse answering every statement of a read with these columns and rows. */
     function warehouseAnswers(columns: string[], rows: (string | null)[][], tables = [table]) {
       vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(success(tables));
-      vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(success(columns));
+      vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
+        success(viewColumns(columns)),
+      );
       vi.spyOn(databricksPort, "buildExperimentQuery").mockReturnValue(success("SELECT 1"));
       vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(
         success({
@@ -4442,7 +4561,7 @@ describe("ExperimentDataRepository", () => {
     it("shows a pseudonym for later annotations' authors on a warehouse read of an anonymised experiment", async () => {
       vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(success([table]));
       vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
-        success(["id", "annotations", "payload_annotations"]),
+        success(viewColumns(["id", "annotations", "payload_annotations"])),
       );
       vi.spyOn(databricksPort, "buildExperimentQuery").mockReturnValue(success("SELECT 1"));
       vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(
