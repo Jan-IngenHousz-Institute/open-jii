@@ -1,13 +1,20 @@
 import { faker } from "@faker-js/faker";
+import { MODULE_METADATA } from "@nestjs/common/constants";
 import { BaseExceptionFilter } from "@nestjs/core";
 import { APIError } from "better-auth/api";
 import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
 
+import { AppModule } from "./app.module";
 import { ErrorReporterService } from "./common/modules/analytics/services/errors/error-reporter.service";
+import { backendAuthModule } from "./common/modules/auth/auth.module";
 import { TestHarness } from "./test/test-harness";
 import { ListRecentlyOpenedUseCase } from "./visits/application/use-cases/list-recently-opened/list-recently-opened";
+
+it("imports the auth registration in AppModule", () => {
+  expect(Reflect.getMetadata(MODULE_METADATA.IMPORTS, AppModule)).toContain(backendAuthModule);
+});
 
 describe("AppModule", () => {
   const testApp = TestHarness.App;
