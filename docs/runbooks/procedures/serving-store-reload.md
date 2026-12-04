@@ -224,10 +224,12 @@ and device pages may already read the store. That run adds a `measurements` row 
    For an experiment that has received no rows since the reload, the four counts match. If
    `with_version`, `with_firmware` or `with_battery` is lower on the store, its device pages would
    show those rows without them: reload `measurements` for that experiment and check again.
-   A count that stays lower after that reload comes from captures that arrived through two
-   clients. The store keeps the copy gold kept and takes silver's values for that copy's client
+   A count that stays a little lower after that reload can come from captures that arrived through
+   two clients. The store keeps the copy gold kept and takes silver's values for that copy's client
    alone, while this query takes silver's newest copy from any client, so a further reload does not
-   change it.
+   change that remainder. A `with_firmware` gap about as large as step 1's `without_firmware` is not
+   that case: the reload ran without the firmware fill, so check which bundle the job ran and reload
+   again.
 
 3. Start the device events sink. Silver's `clean_device_lifecycle_events` keeps a change feed only
    from the commit that switched it on. The sink starts at that version or a later one, so every
