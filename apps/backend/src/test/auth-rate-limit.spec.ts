@@ -8,7 +8,7 @@ import { db, sql } from "@repo/database";
 
 const run = promisify(execFile);
 
-describe("Auth client address rate limits", () => {
+describe("Auth client network rate limits", () => {
   it("persists viewer pseudonyms and the fallback across production processes", async () => {
     const namespace = `auth_rate_limit_${randomUUID().replaceAll("-", "")}`;
     const schema = sql.identifier(namespace);
@@ -17,7 +17,7 @@ describe("Auth client address rate limits", () => {
 
     await db.execute(sql`create schema ${schema}`);
     try {
-      // The production fallback key is identical in every run, so each process gets its own tables.
+      // Each test run has its own tables, shared by its two production processes.
       for (const name of ["rate_limits", "sessions", "users", "verifications"]) {
         const table = sql.identifier(name);
         await db.execute(sql`create table ${schema}.${table} (like public.${table} including all)`);
