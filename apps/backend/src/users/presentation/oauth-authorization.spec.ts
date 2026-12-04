@@ -1,23 +1,18 @@
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Test } from "@nestjs/testing";
 import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
 import type { BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { toNodeHandler } from "better-auth/node";
 import nock from "nock";
-import {
-  createHash,
-  createPublicKey,
-  generateKeyPairSync,
-  randomBytes,
-  randomUUID,
-  sign,
-  verify,
-} from "node:crypto";
+import { createHash, createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
 import { createServer, request as httpRequest } from "node:http";
 import type { Server } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { z } from "zod";
 
+import { FEATURE_FLAGS } from "@repo/analytics";
+import { zWhoAmIOutput } from "@repo/api/domains/user/user.tools.schema";
 import { mcpIssuer, mcpResource, MCP_SCOPES } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import {
@@ -38,11 +33,15 @@ import {
   sql,
   verifications,
 } from "@repo/database";
+import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
+import { createDpopProofSigner } from "../../../scripts/dpop-proof.mts";
+import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
 import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
 import { queuedDeliveriesFor } from "../../test/notification-deliveries";
 import type { ReceivedMail } from "../../test/notification-smtp";
 import { withNotificationSmtp } from "../../test/notification-smtp";
+import { startPostHogFlagReceiver } from "../../test/posthog-flag-receiver";
 import { TestHarness } from "../../test/test-harness";
 import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
 import { NotifyAppConnectionUseCase } from "../application/use-cases/notify-app-connection/notify-app-connection";
@@ -56,6 +55,7 @@ const webOrigin = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const redirectUri = "https://research-app.example/callback";
 const scopes = ["openid", "offline_access", MCP_SCOPES.read];
 const testApp = TestHarness.App;
+let postHog: Awaited<ReturnType<typeof startPostHogFlagReceiver>>;
 const received: ReceivedMail[] = [];
 const clientIds: string[] = [];
 
@@ -248,7 +248,10 @@ async function listConsents(cookie: string) {
 aroundAll((runSuite) => withNotificationSmtp(received, runSuite));
 
 beforeAll(async () => {
-  await testApp.setup();
+  postHog = await startPostHogFlagReceiver(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS, () => true);
+  vi.stubEnv("POSTHOG_KEY", "phc_test");
+  vi.stubEnv("POSTHOG_HOST", postHog.origin);
+  await testApp.setup({ useProductionBodyParser: true });
 });
 
 beforeEach(async () => {
@@ -266,6 +269,8 @@ afterAll(async () => {
   try {
     await testApp.teardown();
   } finally {
+    vi.unstubAllEnvs();
+    await postHog.close();
     nock.enableNetConnect();
   }
 });
@@ -1110,6 +1115,7 @@ describe("OAuth token requests over HTTP", () => {
   let server: Server;
   let port: number;
   const tokenPath = `${auth.options.basePath}/oauth2/token`;
+  const tokenUrl = new URL(tokenPath, auth.options.baseURL);
   const authorizePath = `${auth.options.basePath}/oauth2/authorize`;
   const bearerTokens = tokenResponse.extend({ token_type: z.string() });
 
@@ -1130,26 +1136,7 @@ describe("OAuth token requests over HTTP", () => {
     );
   });
 
-  function dpopProof() {
-    const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-    const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-    const header = part({
-      typ: "dpop+jwt",
-      alg: "ES256",
-      jwk: publicKey.export({ format: "jwk" }),
-    });
-    const claims = part({
-      jti: randomUUID(),
-      htm: "POST",
-      htu: `${auth.options.baseURL}${auth.options.basePath}/oauth2/token`,
-      iat: Math.floor(Date.now() / 1_000),
-    });
-    const signature = sign("sha256", Buffer.from(`${header}.${claims}`), {
-      key: privateKey,
-      dsaEncoding: "ieee-p1363",
-    });
-    return `${header}.${claims}.${signature.toString("base64url")}`;
-  }
+  const dpopProof = () => createDpopProofSigner()(tokenUrl);
 
   function overHttp(method: string, path: string, headers: Record<string, string>, body?: string) {
     const sent = body
@@ -1180,7 +1167,7 @@ describe("OAuth token requests over HTTP", () => {
     const response = await overHttp(
       "POST",
       path,
-      proof ? { DPoP: proof } : {},
+      { Host: tokenUrl.host, ...(proof ? { DPoP: proof } : {}) },
       new URLSearchParams({ ...params, resource: mcpResource }).toString(),
     );
     expect(response.status, response.text).toBe(200);
@@ -1204,7 +1191,7 @@ describe("OAuth token requests over HTTP", () => {
   }
 
   async function approvedCode() {
-    const { cookie } = await signIn();
+    const { cookie, userId, email } = await signIn();
     const { clientId } = await seedClient();
     await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
     const { location, verifier } = await authorize(clientId, cookie, { resource: mcpResource });
@@ -1216,8 +1203,66 @@ describe("OAuth token requests over HTTP", () => {
       code,
       code_verifier: verifier,
     };
-    return { clientId, exchangeParams };
+    return { clientId, exchangeParams, userId, email };
   }
+
+  it("serves who_am_i with a bearer token issued to a proof-carrying exchange", async () => {
+    const { exchangeParams, userId, email } = await approvedCode();
+    const proof = createDpopProofSigner();
+    const { access_token: token } = await plainTokens(exchangeParams, proof(tokenUrl));
+    const resource = new URL(MCP_PATH, await testApp.application.getUrl());
+    const name = TOOL_REGISTRY.who_am_i.name;
+
+    for (const revision of ["2025-11-25", "2026-07-28"] as const) {
+      let toolStatus: number | undefined;
+      const transport = new StreamableHTTPClientTransport(resource, {
+        requestInit: { headers: { Authorization: `Bearer ${token}` } },
+        fetch: async (input, init) => {
+          const outgoing = new Request(input, init);
+          const isToolCall =
+            outgoing.method === "POST" &&
+            (await outgoing.clone().text()).includes('"method":"tools/call"');
+          const response = await fetch(outgoing);
+          if (isToolCall) toolStatus = response.status;
+          return response;
+        },
+      });
+      const client = new Client(
+        { name: "openjii-oauth-spec", version: "1.0" },
+        { versionNegotiation: { mode: revision === "2025-11-25" ? "legacy" : { pin: revision } } },
+      );
+      try {
+        await client.connect(transport);
+        expect(transport.protocolVersion).toBe(revision);
+        const result = await client.callTool({ name, arguments: {} });
+        expect(toolStatus).toBe(200);
+        expect(result.isError).not.toBe(true);
+        expect(zWhoAmIOutput.parse(result.structuredContent).user).toMatchObject({
+          id: userId,
+          email,
+        });
+      } finally {
+        await client.close();
+      }
+
+      const postTool = () =>
+        testApp
+          .post(MCP_PATH)
+          .set("Accept", "application/json, text/event-stream")
+          .set("MCP-Protocol-Version", revision)
+          .set("MCP-Method", "tools/call")
+          .set("MCP-Name", name)
+          .send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: {} } });
+      const missing = await postTool().expect(401);
+      const challenge = missing.get("WWW-Authenticate") ?? "";
+      expect(challenge).toMatch(/^Bearer /);
+      await postTool()
+        .set("Authorization", `DPoP ${token}`)
+        .set("DPoP", proof(resource, token))
+        .expect(401, missing.text)
+        .expect("WWW-Authenticate", challenge);
+    }
+  });
 
   it("answers a code exchange and its refreshes with a DPoP proof as plain bearer requests", async () => {
     const { clientId, exchangeParams } = await approvedCode();
