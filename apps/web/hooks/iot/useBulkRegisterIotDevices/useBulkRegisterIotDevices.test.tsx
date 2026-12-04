@@ -1,4 +1,4 @@
-import { createIotDevice } from "@/test/factories";
+import { createRegisteredIotDevice } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
 import { describe, it, expect, vi } from "vitest";
@@ -18,8 +18,8 @@ const body: BulkRegisterIotDevicesBody = {
 
 const resultBody: BulkRegisterIotDevicesResult = {
   devices: [
-    { serialNumber: "E8:F6:0A:B1:1D:D4", device: createIotDevice(), error: null },
-    { serialNumber: "E8:F6:0A:B1:1D:D5", device: createIotDevice(), error: null },
+    { serialNumber: "E8:F6:0A:B1:1D:D4", device: createRegisteredIotDevice(), error: null },
+    { serialNumber: "E8:F6:0A:B1:1D:D5", device: createRegisteredIotDevice(), error: null },
   ],
   groupId: null,
   groupError: null,

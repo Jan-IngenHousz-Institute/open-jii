@@ -42,6 +42,15 @@ describe("DeleteIotDeviceUseCase", () => {
     userId = await testApp.createTestUser({ name: "Owner" });
     useCase = testApp.module.get(DeleteIotDeviceUseCase);
     awsAdapter = testApp.module.get(AwsAdapter);
+    vi.spyOn(awsAdapter, "describeThing").mockImplementation((name) =>
+      Promise.resolve(
+        success({
+          thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${name}`,
+          attributes: {},
+          version: 1,
+        }),
+      ),
+    );
     repo = testApp.module.get(IotDeviceRepository);
     deleteThingSpy = vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
     vi.spyOn(awsAdapter, "listThingPrincipals").mockResolvedValue(success([]));
@@ -62,8 +71,28 @@ describe("DeleteIotDeviceUseCase", () => {
     const result = await useCase.execute(device.id, userId);
 
     assertSuccess(result);
-    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName);
+    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName, 1);
 
+    const rows = await testApp.database
+      .select()
+      .from(iotDevices)
+      .where(eq(iotDevices.id, device.id));
+    expect(rows).toHaveLength(0);
+  });
+
+  it("deletes a device registered by connection without calling AWS (decision 2)", async () => {
+    const listSpy = vi.spyOn(awsAdapter, "listThingPrincipals");
+    const device = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "co2dot",
+      thingArn: null,
+    });
+
+    const result = await useCase.execute(device.id, userId);
+
+    assertSuccess(result);
+    expect(listSpy).not.toHaveBeenCalled();
+    expect(deleteThingSpy).not.toHaveBeenCalled();
     const rows = await testApp.database
       .select()
       .from(iotDevices)
@@ -96,7 +125,7 @@ describe("DeleteIotDeviceUseCase", () => {
       device.thingName,
       "arn:aws:iot:eu-central-1:000000000000:cert/cert-live",
     );
-    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName);
+    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName, 1);
   });
 
   it("returns 404 for a missing device", async () => {
@@ -107,7 +136,7 @@ describe("DeleteIotDeviceUseCase", () => {
   });
 
   it("propagates a repository lookup failure", async () => {
-    vi.spyOn(repo, "findById").mockResolvedValue(failure(AppError.internal("db unavailable")));
+    vi.spyOn(repo, "findByIdForUpdate").mockRejectedValue(AppError.internal("db unavailable"));
 
     const result = await useCase.execute(faker.string.uuid(), userId);
 
@@ -172,7 +201,7 @@ describe("DeleteIotDeviceUseCase", () => {
 
     assertSuccess(result);
     expect(detachSpy).toHaveBeenCalledWith(device.thingName, "eu-central-1:cognito-identity-1");
-    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName);
+    expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName, 1);
   });
 
   it("propagates the failure when listing thing principals fails", async () => {

@@ -8,6 +8,12 @@ export interface CreatedThing {
   thingArn: string;
 }
 
+export interface DescribedThing {
+  thingArn: string;
+  attributes: Partial<Record<string, string>>;
+  version: number;
+}
+
 export interface CertificateResult {
   certificateId: string;
   certificateArn: string;

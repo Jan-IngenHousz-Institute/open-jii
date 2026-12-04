@@ -1,5 +1,7 @@
 import { Injectable, Inject } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 
+import { canonicalDeviceSerial } from "@repo/api/domains/iot/device-identity";
 import type { IotDeviceFilterQuery, IotDeviceRung } from "@repo/api/domains/iot/iot.schema";
 import {
   and,
@@ -9,8 +11,11 @@ import {
   eq,
   inArray,
   iotDevices,
+  iotThingCleanupClaims,
   getTableColumns,
   isNull,
+  gt,
+  lte,
   ilike,
   or,
   sql,
@@ -19,7 +24,8 @@ import {
 } from "@repo/database";
 import type { DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
 
-import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import { ErrorCodes } from "../../../common/utils/error-codes.ts";
+import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
 import { escapeLike, ftsMatch, searchScore, tsQuery } from "../../../common/utils/fts";
 import {
   accessibleResourceCondition,
@@ -43,6 +49,24 @@ export function deviceRungSql() {
     else ${status}::text end`;
 }
 
+const THING_LEASE_MS = 2 * 60_000;
+// CreateThing followed by group attachment can spend two AWS request deadlines.
+const THING_AWS_BUDGET_MS = 25_000;
+
+export type ThingOperation = "provisioning" | "deleting" | "retiring";
+
+export interface ThingClaim {
+  device: IotDeviceDto;
+  token: string;
+}
+
+export function thingOperationInProgress() {
+  return AppError.conflict(
+    "A device operation is in progress. Try again shortly.",
+    ErrorCodes.IOT_DEVICE_OPERATION_IN_PROGRESS,
+  );
+}
+
 @Injectable()
 export class IotDeviceRepository {
   constructor(
@@ -53,9 +77,18 @@ export class IotDeviceRepository {
   private buildListing({ userId, search, status, family, sort }: DeviceListingParams) {
     const term = search?.trim();
     const like = term ? `%${escapeLike(term)}%` : undefined;
+    const canonical = term ? canonicalDeviceSerial(term) : undefined;
     const where = and(
       this.visibleCondition(userId),
-      like ? or(ilike(iotDevices.name, like), ilike(iotDevices.serialNumber, like)) : undefined,
+      like
+        ? or(
+            ilike(iotDevices.name, like),
+            ilike(iotDevices.serialNumber, like),
+            canonical !== undefined && canonical !== term
+              ? eq(iotDevices.serialNumber, canonical)
+              : undefined,
+          )
+        : undefined,
       family?.length ? inArray(iotDevices.deviceType, family) : undefined,
       status?.length ? inArray(deviceRungSql(), status) : undefined,
     );
@@ -144,7 +177,12 @@ export class IotDeviceRepository {
 
     const [device] = await tx
       .insert(iotDevices)
-      .values({ ...createIotDeviceDto, createdBy: userId, organizationId })
+      .values({
+        ...createIotDeviceDto,
+        serialNumber: canonicalDeviceSerial(createIotDeviceDto.serialNumber),
+        createdBy: userId,
+        organizationId,
+      })
       .returning(deviceColumns);
 
     // A plain org `member` may register a device but is read-only, so without a
@@ -224,6 +262,7 @@ export class IotDeviceRepository {
             or(
               ftsMatch(iotDevices.searchVector, name, query),
               ilike(iotDevices.serialNumber, `%${escapeLike(query)}%`),
+              eq(iotDevices.serialNumber, canonicalDeviceSerial(query)),
             ),
           ),
         )
@@ -258,14 +297,187 @@ export class IotDeviceRepository {
   // Loads a device without owner-scoping. Authorization is enforced upstream by
   // the @CanAccess guard (org role / grant / public), so org-based access works.
   async findById(deviceId: string): Promise<Result<IotDeviceDto | null>> {
-    return tryCatch(async () => {
-      const results = await this.database
-        .select(deviceColumns)
+    return tryCatch(async () => (await this.deviceById(this.database, deviceId))[0] ?? null);
+  }
+
+  async findByIdForUpdate(tx: Transaction, deviceId: string): Promise<IotDeviceDto | null> {
+    const devices = await this.deviceById(tx, deviceId).for("update");
+    return devices.length === 0 ? null : devices[0];
+  }
+
+  async claimThingOperation(
+    tx: Transaction,
+    device: IotDeviceDto,
+    operation: ThingOperation,
+  ): Promise<ThingClaim> {
+    await this.lockThingName(tx, device.thingName);
+    const cleanup = await tx
+      .select({ token: iotThingCleanupClaims.token })
+      .from(iotThingCleanupClaims)
+      .where(
+        and(
+          eq(iotThingCleanupClaims.thingName, device.thingName),
+          gt(iotThingCleanupClaims.expiresAt, sql`clock_timestamp()`),
+        ),
+      );
+    if (cleanup.length > 0) {
+      throw thingOperationInProgress();
+    }
+
+    if (
+      operation !== "deleting" &&
+      (device.thingLifecycle === "deleting" || device.thingLifecycle === "delete_pending")
+    ) {
+      throw thingOperationInProgress();
+    }
+
+    const token = randomUUID();
+    const claimed = await tx
+      .update(iotDevices)
+      .set({
+        thingClaimToken: token,
+        thingClaimExpiresAt: sql`clock_timestamp() + ${THING_LEASE_MS} * interval '1 millisecond'`,
+        thingLifecycle:
+          operation === "deleting" || (operation === "provisioning" && !device.thingArn)
+            ? operation
+            : device.thingLifecycle,
+      })
+      .where(
+        and(
+          eq(iotDevices.id, device.id),
+          or(
+            isNull(iotDevices.thingClaimExpiresAt),
+            lte(iotDevices.thingClaimExpiresAt, sql`clock_timestamp()`),
+          ),
+        ),
+      )
+      .returning({ id: iotDevices.id });
+    if (claimed.length === 0) throw thingOperationInProgress();
+    return { device, token };
+  }
+
+  private async lockThingName(tx: Transaction, thingName: string): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended('iot-thing:' || ${thingName}, 0))`,
+    );
+  }
+
+  async claimLateThingCleanup(device: IotDeviceDto): Promise<Result<string | null>> {
+    return this.transaction(async (tx) => {
+      await this.lockThingName(tx, device.thingName);
+      const devices = await tx
+        .select({
+          id: iotDevices.id,
+          status: iotDevices.status,
+          thingArn: iotDevices.thingArn,
+          thingLifecycle: iotDevices.thingLifecycle,
+          claimIsLive: sql<boolean>`${iotDevices.thingClaimExpiresAt} > clock_timestamp()`,
+        })
         .from(iotDevices)
-        .where(eq(iotDevices.id, deviceId))
-        .limit(1);
-      return results.length === 0 ? null : results[0];
+        .where(eq(iotDevices.thingName, device.thingName));
+      const current = devices.at(0);
+      if (current?.id === device.id) {
+        // A new claim on the same row can adopt the idempotently created Thing.
+        if (
+          current.thingLifecycle !== "deleting" &&
+          current.thingLifecycle !== "delete_pending" &&
+          (current.status !== "retired" || current.thingArn)
+        )
+          return null;
+      } else if (current?.claimIsLive) {
+        return null;
+      }
+
+      const token = randomUUID();
+      const expiresAt = sql`clock_timestamp() + ${THING_LEASE_MS} * interval '1 millisecond'`;
+      const claimed = await tx
+        .insert(iotThingCleanupClaims)
+        .values({ thingName: device.thingName, token, expiresAt })
+        .onConflictDoUpdate({
+          target: iotThingCleanupClaims.thingName,
+          set: { token, expiresAt },
+          setWhere: lte(iotThingCleanupClaims.expiresAt, sql`clock_timestamp()`),
+        })
+        .returning({ token: iotThingCleanupClaims.token });
+      return claimed.at(0)?.token ?? null;
     });
+  }
+
+  async requireLateThingCleanup(thingName: string, token: string): Promise<void> {
+    const claims = await this.database
+      .select({ token: iotThingCleanupClaims.token })
+      .from(iotThingCleanupClaims)
+      .where(
+        and(
+          eq(iotThingCleanupClaims.thingName, thingName),
+          eq(iotThingCleanupClaims.token, token),
+          gt(
+            iotThingCleanupClaims.expiresAt,
+            sql`clock_timestamp() + ${THING_AWS_BUDGET_MS} * interval '1 millisecond'`,
+          ),
+        ),
+      );
+    if (claims.length === 0) throw thingOperationInProgress();
+  }
+
+  async releaseLateThingCleanup(thingName: string, token: string): Promise<void> {
+    await this.database
+      .delete(iotThingCleanupClaims)
+      .where(
+        and(eq(iotThingCleanupClaims.thingName, thingName), eq(iotThingCleanupClaims.token, token)),
+      );
+  }
+
+  private liveClaim(claim: ThingClaim, budgetMs = 0) {
+    return and(
+      eq(iotDevices.id, claim.device.id),
+      eq(iotDevices.thingClaimToken, claim.token),
+      gt(
+        iotDevices.thingClaimExpiresAt,
+        sql`clock_timestamp() + ${budgetMs} * interval '1 millisecond'`,
+      ),
+    );
+  }
+
+  async requireThingClaim(claim: ThingClaim): Promise<void> {
+    const rows = await this.database
+      .select({ id: iotDevices.id })
+      .from(iotDevices)
+      .where(this.liveClaim(claim, THING_AWS_BUDGET_MS));
+    if (rows.length === 0) throw thingOperationInProgress();
+  }
+
+  async finishThingOperation(
+    tx: Transaction,
+    claim: ThingClaim,
+    patch: UpdateIotDeviceDto,
+  ): Promise<IotDeviceDto> {
+    const devices = await tx
+      .update(iotDevices)
+      .set({ ...patch, thingClaimToken: null, thingClaimExpiresAt: null })
+      .where(this.liveClaim(claim))
+      .returning(deviceColumns);
+    const device = devices.at(0);
+    if (!device) throw thingOperationInProgress();
+    return device;
+  }
+
+  async releaseThingOperation(
+    claim: ThingClaim,
+    thingLifecycle: IotDeviceDto["thingLifecycle"],
+  ): Promise<Result<boolean>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .update(iotDevices)
+        .set({ thingLifecycle, thingClaimToken: null, thingClaimExpiresAt: null })
+        .where(and(eq(iotDevices.id, claim.device.id), eq(iotDevices.thingClaimToken, claim.token)))
+        .returning({ id: iotDevices.id });
+      return rows.length > 0;
+    });
+  }
+
+  private deviceById(db: DbOrTx, deviceId: string) {
+    return db.select(deviceColumns).from(iotDevices).where(eq(iotDevices.id, deviceId)).limit(1);
   }
 
   async findBySerialNumber(serialNumber: string): Promise<Result<IotDeviceDto | null>> {
@@ -273,7 +485,7 @@ export class IotDeviceRepository {
       const results = await this.database
         .select(deviceColumns)
         .from(iotDevices)
-        .where(eq(iotDevices.serialNumber, serialNumber))
+        .where(eq(iotDevices.serialNumber, canonicalDeviceSerial(serialNumber)))
         .limit(1);
       return results.length === 0 ? null : results[0];
     });
@@ -309,6 +521,55 @@ export class IotDeviceRepository {
     });
   }
 
+  async saveCertificate(
+    tx: Transaction,
+    deviceId: string,
+    certificate: { certificateId: string; certificateArn: string },
+    expected?: Pick<IotDeviceDto, "certificateId" | "status">,
+  ): Promise<IotDeviceDto | null> {
+    const { certificateId, certificateArn } = certificate;
+    return this.updateCertificate(
+      tx,
+      deviceId,
+      { certificateId, certificateArn, status: "active" },
+      expected,
+    );
+  }
+
+  async revokeCertificate(
+    tx: Transaction,
+    device: Pick<IotDeviceDto, "id" | "certificateId" | "status">,
+  ): Promise<IotDeviceDto | null> {
+    return this.updateCertificate(
+      tx,
+      device.id,
+      { certificateId: null, certificateArn: null, status: "revoked" },
+      device,
+    );
+  }
+
+  private async updateCertificate(
+    tx: Transaction,
+    deviceId: string,
+    patch: Pick<UpdateIotDeviceDto, "certificateId" | "certificateArn" | "status">,
+    expected?: Pick<IotDeviceDto, "certificateId" | "status">,
+  ): Promise<IotDeviceDto | null> {
+    const device = await this.findByIdForUpdate(tx, deviceId);
+    if (!device) {
+      return null;
+    }
+    if (
+      (device.thingClaimExpiresAt && device.thingClaimExpiresAt.getTime() > Date.now()) ||
+      device.thingLifecycle === "deleting" ||
+      device.thingLifecycle === "delete_pending" ||
+      (expected &&
+        (device.certificateId !== expected.certificateId || device.status !== expected.status))
+    ) {
+      throw thingOperationInProgress();
+    }
+    return this.update(tx, deviceId, patch);
+  }
+
   async update(
     tx: DbOrTx,
     deviceId: string,
@@ -326,11 +587,16 @@ export class IotDeviceRepository {
    * Grants are polymorphic (no FK cascade), so they need cleaning by hand. Run it inside
    * `transaction`, or a failure here strips access while the API reports failure.
    */
-  async delete(tx: DbOrTx, deviceId: string): Promise<IotDeviceDto[]> {
+  async delete(tx: DbOrTx, deviceId: string, claim?: ThingClaim): Promise<IotDeviceDto[]> {
     await lockStaffedResource(tx, "device", deviceId, "update");
 
     await deleteResourceGrants(tx, "device", deviceId);
 
-    return tx.delete(iotDevices).where(eq(iotDevices.id, deviceId)).returning(deviceColumns);
+    const removed = await tx
+      .delete(iotDevices)
+      .where(claim ? this.liveClaim(claim) : eq(iotDevices.id, deviceId))
+      .returning(deviceColumns);
+    if (claim && removed.length === 0) throw thingOperationInProgress();
+    return removed;
   }
 }

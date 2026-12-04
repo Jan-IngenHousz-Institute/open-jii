@@ -2,6 +2,7 @@ import {
   IoTClient,
   CreateThingCommand,
   DeleteThingCommand,
+  DescribeThingCommand,
   AddThingToThingGroupCommand,
   CreateKeysAndCertificateCommand,
   AttachThingPrincipalCommand,
@@ -21,6 +22,7 @@ import { AwsConfigService } from "../config/config.service";
 import type {
   CreateThingInput,
   CreatedThing,
+  DescribedThing,
   CertificateResult,
   CertificateStatus,
   ThingConnectivity,
@@ -41,10 +43,21 @@ export class AwsIotService {
   private cachedDataEndpoint: string | null = null;
 
   constructor(private readonly awsConfig: AwsConfigService) {
-    this.iotClient = new IoTClient({ region: this.awsConfig.region });
+    this.iotClient = new IoTClient({
+      region: this.awsConfig.region,
+      maxAttempts: 1,
+      requestHandler: {
+        connectionTimeout: 3_000,
+        requestTimeout: 8_000,
+        throwOnRequestTimeout: true,
+      },
+    });
   }
 
-  async createThing(input: CreateThingInput): Promise<Result<CreatedThing>> {
+  async createThing(
+    input: CreateThingInput,
+    beforeGrouping?: () => Promise<void>,
+  ): Promise<Result<CreatedThing>> {
     return tryCatch(
       async () => {
         const response = await this.iotClient.send(
@@ -53,6 +66,7 @@ export class AwsIotService {
             thingTypeName: this.awsConfig.deviceThingTypeName,
             attributePayload: { attributes: input.attributes },
           }),
+          { abortSignal: AbortSignal.timeout(10_000) },
         );
 
         if (!response.thingName || !response.thingArn) {
@@ -62,23 +76,50 @@ export class AwsIotService {
           );
         }
 
+        await beforeGrouping?.();
         await this.iotClient.send(
           new AddThingToThingGroupCommand({
             thingName: response.thingName,
             thingGroupName: this.awsConfig.deviceThingGroupName,
           }),
+          { abortSignal: AbortSignal.timeout(10_000) },
         );
 
         return { thingName: response.thingName, thingArn: response.thingArn };
       },
-      (error) => this.mapError(error, ErrorCodes.AWS_IOT_CREATE_THING_FAILED),
+      (error) =>
+        error instanceof Error && error.name === "ResourceAlreadyExistsException"
+          ? AppError.conflict(
+              "An AWS Thing with this name already exists",
+              ErrorCodes.AWS_IOT_THING_ALREADY_EXISTS,
+            )
+          : this.mapError(error, ErrorCodes.AWS_IOT_CREATE_THING_FAILED),
     );
   }
 
-  async deleteThing(thingName: string): Promise<Result<void>> {
+  async describeThing(thingName: string): Promise<Result<DescribedThing | null>> {
+    const result = await tryCatch(
+      async () => {
+        const { thingArn, attributes, version } = await this.iotClient.send(
+          new DescribeThingCommand({ thingName }),
+          { abortSignal: AbortSignal.timeout(10_000) },
+        );
+        if (!thingArn || version === undefined) {
+          throw AppError.internal("AWS IoT DescribeThing returned an incomplete response");
+        }
+        return { thingArn, attributes: attributes ?? {}, version };
+      },
+      (error) => this.mapError(error, ErrorCodes.AWS_IOT_DESCRIBE_THING_FAILED),
+    );
+    return result.isFailure() && result.error.statusCode === 404 ? success(null) : result;
+  }
+
+  async deleteThing(thingName: string, expectedVersion?: number): Promise<Result<void>> {
     return tryCatch(
       async () => {
-        await this.iotClient.send(new DeleteThingCommand({ thingName }));
+        await this.iotClient.send(new DeleteThingCommand({ thingName, expectedVersion }), {
+          abortSignal: AbortSignal.timeout(10_000),
+        });
       },
       (error) => this.mapError(error, ErrorCodes.AWS_IOT_DELETE_THING_FAILED),
     );
@@ -113,7 +154,9 @@ export class AwsIotService {
   async attachThingPrincipal(thingName: string, principal: string): Promise<Result<void>> {
     return tryCatch(
       async () => {
-        await this.iotClient.send(new AttachThingPrincipalCommand({ thingName, principal }));
+        await this.iotClient.send(new AttachThingPrincipalCommand({ thingName, principal }), {
+          abortSignal: AbortSignal.timeout(10_000),
+        });
       },
       (error) => this.mapError(error, ErrorCodes.AWS_IOT_ATTACH_PRINCIPAL_FAILED),
     );
@@ -122,7 +165,9 @@ export class AwsIotService {
   async detachThingPrincipal(thingName: string, principal: string): Promise<Result<void>> {
     return tryCatch(
       async () => {
-        await this.iotClient.send(new DetachThingPrincipalCommand({ thingName, principal }));
+        await this.iotClient.send(new DetachThingPrincipalCommand({ thingName, principal }), {
+          abortSignal: AbortSignal.timeout(10_000),
+        });
       },
       (error) => this.mapError(error, ErrorCodes.AWS_IOT_ATTACH_PRINCIPAL_FAILED),
     );
@@ -137,6 +182,7 @@ export class AwsIotService {
         do {
           const response = await this.iotClient.send(
             new ListThingPrincipalsCommand({ thingName, nextToken }),
+            { abortSignal: AbortSignal.timeout(10_000) },
           );
           principals.push(...(response.principals ?? []));
           nextToken = response.nextToken;
@@ -290,6 +336,7 @@ export class AwsIotService {
       async () => {
         await this.iotClient.send(
           new UpdateCertificateCommand({ certificateId, newStatus: status }),
+          { abortSignal: AbortSignal.timeout(10_000) },
         );
       },
       (error) => this.mapError(error, ErrorCodes.AWS_IOT_UPDATE_CERT_FAILED),
@@ -302,6 +349,18 @@ export class AwsIotService {
     }
 
     const message = error instanceof Error ? error.message : "Unknown error";
+
+    if (
+      error instanceof Error &&
+      error.name === "ResourceNotFoundException" &&
+      (code === ErrorCodes.AWS_IOT_LIST_PRINCIPALS_FAILED ||
+        code === ErrorCodes.AWS_IOT_DELETE_THING_FAILED ||
+        code === ErrorCodes.AWS_IOT_DESCRIBE_THING_FAILED ||
+        code === ErrorCodes.AWS_IOT_UPDATE_CERT_FAILED ||
+        code === ErrorCodes.AWS_IOT_ATTACH_PRINCIPAL_FAILED)
+    ) {
+      return AppError.notFound(message, code);
+    }
 
     // AWS rejecting the request's content is the caller's error, not an
     // outage. ValidationException covers attribute payloads,

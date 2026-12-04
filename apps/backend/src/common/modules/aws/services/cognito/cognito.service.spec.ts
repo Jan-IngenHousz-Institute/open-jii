@@ -103,6 +103,29 @@ describe("CognitoService", () => {
       expect(result.error.message).toBe("AWS SDK error");
     });
 
+    it("aborts an unresponsive identity request within the Thing lease", async () => {
+      cognitoMock.on(GetOpenIdTokenForDeveloperIdentityCommand).callsFake(async () => {
+        const [call] = cognitoMock.commandCalls(GetOpenIdTokenForDeveloperIdentityCommand);
+        const [, options]: unknown[] = call.args;
+        const signal =
+          options && typeof options === "object" && "abortSignal" in options
+            ? options.abortSignal
+            : null;
+        if (!(signal instanceof AbortSignal)) throw new Error("Missing request deadline");
+        await new Promise<never>((_, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("Identity request timed out")), {
+            once: true,
+          });
+        });
+      });
+
+      const result = await service.getOpenIdToken("test-user-123");
+
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.AWS_COGNITO_TOKEN_FAILED);
+      expect(result.error.message).toBe("Identity request timed out");
+    }, 15_000);
+
     it("should handle non-Error thrown values", async () => {
       const userId = "test-user-123";
 

@@ -1,4 +1,4 @@
-import { createIotDeviceGroup, createIotDevice } from "@/test/factories";
+import { createIotDeviceGroup, createIotDevice, createRegisteredIotDevice } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { fireEvent, render, screen } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +9,7 @@ import { contract } from "@repo/api/contract";
 import { BulkRegisterIotDevicesDialog } from "./bulk-register-iot-devices-dialog";
 
 function successRow(serialNumber: string) {
-  return { serialNumber, device: createIotDevice({ serialNumber }), error: null };
+  return { serialNumber, device: createRegisteredIotDevice({ serialNumber }), error: null };
 }
 
 function mountBase(existing: ReturnType<typeof createIotDevice>[] = []) {
@@ -53,7 +53,7 @@ describe("BulkRegisterIotDevicesDialog", () => {
 
   it("classifies registry collisions up front and keeps them out of the submit", async () => {
     const user = userEvent.setup();
-    mountBase([createIotDevice({ serialNumber: "S-1" })]);
+    mountBase([createIotDevice({ serialNumber: "58cf79123456" })]);
     const bulk = server.mount(contract.iot.bulkRegisterIotDevices, {
       body: { devices: [successRow("S-2")], groupId: null, groupError: null },
     });
@@ -61,7 +61,7 @@ describe("BulkRegisterIotDevicesDialog", () => {
     render(<BulkRegisterIotDevicesDialog open onOpenChange={vi.fn()} />);
 
     await pickFamily(user);
-    await user.type(serialsInput(), "S-1{enter}S-2");
+    await user.type(serialsInput(), "58:CF:79:12:34:56{enter}S-2");
 
     // Pre-flight: the collision is a visible row state, not a later 409.
     expect(await screen.findByText("iot.devices.bulkDialog.status.registered")).toBeInTheDocument();

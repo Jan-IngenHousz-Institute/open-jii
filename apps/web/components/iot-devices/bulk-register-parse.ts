@@ -1,3 +1,4 @@
+import { canonicalDeviceSerial } from "@repo/api/domains/iot/device-identity";
 import { zRegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
 
 const zSerialNumber = zRegisterIotDeviceBody.shape.serialNumber;
@@ -34,6 +35,7 @@ export interface BulkBatch {
 export function parseBulkBatch(text: string, registeredSerials: Set<string>): BulkBatch {
   const rows: BulkRow[] = [];
   const seen = new Set<string>();
+  const registeredKeys = new Set(Array.from(registeredSerials, canonicalDeviceSerial));
   let overLineLimit = false;
 
   for (const rawLine of text.split("\n")) {
@@ -48,9 +50,9 @@ export function parseBulkBatch(text: string, registeredSerials: Set<string>): Bu
     const serialNumber = (separatorAt === -1 ? line : line.slice(0, separatorAt)).trim();
     const name = separatorAt === -1 ? undefined : line.slice(separatorAt + 1).trim();
 
-    const status = classifyRow(serialNumber, seen, registeredSerials);
+    const status = classifyRow(serialNumber, seen, registeredKeys);
     if (status !== "invalid") {
-      seen.add(serialNumber);
+      seen.add(canonicalDeviceSerial(serialNumber));
     }
 
     rows.push(name ? { line, serialNumber, name, status } : { line, serialNumber, status });
@@ -88,10 +90,11 @@ function classifyRow(
   if (!zSerialNumber.safeParse(serialNumber).success) {
     return "invalid";
   }
-  if (seen.has(serialNumber)) {
+  const key = canonicalDeviceSerial(serialNumber);
+  if (seen.has(key)) {
     return "duplicate";
   }
-  if (registeredSerials.has(serialNumber)) {
+  if (registeredSerials.has(key)) {
     return "registered";
   }
   return "ready";

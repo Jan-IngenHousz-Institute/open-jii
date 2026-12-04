@@ -23,6 +23,7 @@ import { AwsIotService } from "./services/iot/iot.service";
 import type {
   CreateThingInput,
   CreatedThing,
+  DescribedThing,
   CertificateResult,
   CertificateStatus,
   ThingConnectivity,
@@ -189,12 +190,19 @@ export class AwsAdapter implements IotAwsPort, LambdaPort, HealthAwsPort, Notifi
   /**
    * Register an AWS IoT Thing for a device (no certificate attached).
    */
-  async createThing(input: CreateThingInput): Promise<Result<CreatedThing>> {
-    return this.awsIotService.createThing(input);
+  async createThing(
+    input: CreateThingInput,
+    beforeGrouping?: () => Promise<void>,
+  ): Promise<Result<CreatedThing>> {
+    return this.awsIotService.createThing(input, beforeGrouping);
   }
 
-  async deleteThing(thingName: string): Promise<Result<void>> {
-    return this.awsIotService.deleteThing(thingName);
+  async describeThing(thingName: string): Promise<Result<DescribedThing | null>> {
+    return this.awsIotService.describeThing(thingName);
+  }
+
+  async deleteThing(thingName: string, expectedVersion?: number): Promise<Result<void>> {
+    return this.awsIotService.deleteThing(thingName, expectedVersion);
   }
 
   /**

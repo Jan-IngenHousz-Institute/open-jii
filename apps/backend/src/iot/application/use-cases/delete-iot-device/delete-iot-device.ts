@@ -1,21 +1,23 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 
-import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
+import type { Transaction } from "@repo/database";
+
+import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
 import { ResourceDeletedNotifier } from "../../../../notifications/application/services/resource-deleted-notifier";
 import { SharingRepository } from "../../../../sharing/core/repositories/sharing.repository";
-import { AWS_PORT } from "../../../core/ports/aws.port";
-import type { AwsPort } from "../../../core/ports/aws.port";
-import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+import type { IotDeviceDto } from "../../../core/models/iot-device.model.ts";
+import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository.ts";
+import type { ThingClaim } from "../../../core/repositories/iot-device.repository.ts";
+import { DeviceThingService } from "../../services/device-thing.ts";
 
 @Injectable()
 export class DeleteIotDeviceUseCase {
   private readonly logger = new Logger(DeleteIotDeviceUseCase.name);
 
   constructor(
-    @Inject(AWS_PORT)
-    private readonly awsPort: AwsPort,
+    private readonly things: DeviceThingService,
     private readonly deviceRepository: IotDeviceRepository,
     private readonly sharingRepository: SharingRepository,
     private readonly deletionNotifier: ResourceDeletedNotifier,
@@ -31,54 +33,22 @@ export class DeleteIotDeviceUseCase {
       userId,
     });
 
-    const deviceResult = await this.deviceRepository.findById(deviceId);
-    if (deviceResult.isFailure()) {
-      return failure(deviceResult.error);
-    }
-    const device = deviceResult.value;
-    if (!device) {
-      return failure(AppError.notFound(`IotDevice with ID ${deviceId} not found`));
-    }
-
-    // A live cert must not survive a deleted device.
-    if (device.certificateId) {
-      const revokeResult = await this.awsPort.setCertificateStatus(device.certificateId, "REVOKED");
-      if (revokeResult.isFailure()) {
-        return failure(revokeResult.error);
-      }
-    }
-
-    // DeleteThing fails while ANY principal is attached: certificates on X.509
-    // devices, Cognito identities on mobile devices. Detach whatever is there.
-    const principalsResult = await this.awsPort.listThingPrincipals(device.thingName);
-    if (principalsResult.isFailure()) {
-      return failure(principalsResult.error);
-    }
-    for (const principal of principalsResult.value) {
-      const detachResult = await this.awsPort.detachThingPrincipal(device.thingName, principal);
-      if (detachResult.isFailure()) {
-        return failure(detachResult.error);
-      }
-    }
-
-    const deleteThingResult = await this.awsPort.deleteThing(device.thingName);
-    if (deleteThingResult.isFailure()) {
-      return failure(deleteThingResult.error);
-    }
-
     const members = await this.sharingRepository.listMemberIds("device", deviceId);
     const name = await this.sharingRepository.findResourceName("device", deviceId);
 
-    const deleteResult = await this.deviceRepository.transaction(async (tx) => {
-      const deleted = await this.deviceRepository.delete(tx, deviceId);
-      if (deleted.length > 0) {
-        await this.outboxRepository.owe(tx, [
-          { recordType: "device", recordId: deviceId, experimentId: null },
-        ]);
-      }
-      return deleted;
-    });
+    const claimed = await this.things.claim(deviceId, "deleting");
+    if (claimed.isFailure()) return failure(claimed.error);
+
+    const claim = claimed.value;
+    const cleaned = await this.things.cleanUp(claim, true);
+    if (cleaned.isFailure()) {
+      await this.things.release(claim, "delete_pending");
+      return failure(cleaned.error);
+    }
+
+    const deleteResult = await this.deviceRepository.transaction((tx) => this.deleteRow(tx, claim));
     if (deleteResult.isFailure()) {
+      await this.things.release(claim, "delete_pending");
       return failure(deleteResult.error);
     }
 
@@ -94,5 +64,16 @@ export class DeleteIotDeviceUseCase {
     }
 
     return success(undefined);
+  }
+
+  private async deleteRow(tx: Transaction, claim: ThingClaim): Promise<IotDeviceDto[]> {
+    const deviceId = claim.device.id;
+    const deleted = await this.deviceRepository.delete(tx, deviceId, claim);
+    if (deleted.length > 0) {
+      await this.outboxRepository.owe(tx, [
+        { recordType: "device", recordId: deviceId, experimentId: null },
+      ]);
+    }
+    return deleted;
   }
 }

@@ -85,7 +85,9 @@ describe("useIotDeviceList", () => {
   it("refreshes the paged list after registering and retiring a device", async () => {
     const spy = server.mount(contract.iot.listIotDevices, { body: page });
     const device = createIotDevice();
-    server.mount(contract.iot.registerIotDevice, { body: device });
+    server.mount(contract.iot.registerIotDevice, {
+      body: { ...device, provisioningStatus: "provisioned" },
+    });
     server.mount(contract.iot.retireIotDevice, { body: { ...device, status: "retired" } });
     const { result } = renderHook(() => ({
       list: useIotDeviceList(),

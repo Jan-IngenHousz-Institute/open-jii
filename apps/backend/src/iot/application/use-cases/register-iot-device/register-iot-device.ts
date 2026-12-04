@@ -1,5 +1,6 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 
+import { canonicalDeviceSerial } from "@repo/api/domains/iot/device-identity";
 import type { RegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
@@ -7,17 +8,20 @@ import { AppError, Result, failure, success } from "../../../../common/utils/fp-
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
 import { IotDeviceDto } from "../../../core/models/iot-device.model";
-import { AWS_PORT } from "../../../core/ports/aws.port";
-import type { AwsPort } from "../../../core/ports/aws.port";
+import { buildThingName, MAX_THING_NAME_LENGTH } from "../../../core/models/thing-name";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+import { DeviceThingService } from "../../services/device-thing.ts";
+
+export type RegisteredIotDeviceDto = IotDeviceDto & {
+  provisioningStatus: "provisioned" | "pending";
+};
 
 @Injectable()
 export class RegisterIotDeviceUseCase {
   private readonly logger = new Logger(RegisterIotDeviceUseCase.name);
 
   constructor(
-    @Inject(AWS_PORT)
-    private readonly awsPort: AwsPort,
+    private readonly deviceThingService: DeviceThingService,
     private readonly deviceRepository: IotDeviceRepository,
     private readonly outboxRepository: ExperimentDataOutboxRepository,
     private readonly outboxWorker: ExperimentDataOutboxWorker,
@@ -27,7 +31,7 @@ export class RegisterIotDeviceUseCase {
     body: RegisterIotDeviceBody,
     userId: string,
     targetOrganizationId?: string | null,
-  ): Promise<Result<IotDeviceDto>> {
+  ): Promise<Result<RegisteredIotDeviceDto>> {
     this.logger.log({
       msg: "Registering device",
       operation: "registerIotDevice",
@@ -35,7 +39,13 @@ export class RegisterIotDeviceUseCase {
       serialNumber: body.serialNumber,
     });
 
-    const existing = await this.deviceRepository.findBySerialNumber(body.serialNumber);
+    const serialNumber = canonicalDeviceSerial(body.serialNumber);
+    const thingName = buildThingName(body.deviceType, serialNumber);
+    if (thingName.length > MAX_THING_NAME_LENGTH) {
+      return failure(AppError.badRequest("The derived AWS Thing name exceeds 128 characters"));
+    }
+
+    const existing = await this.deviceRepository.findBySerialNumber(serialNumber);
     if (existing.isFailure()) {
       return failure(existing.error);
     }
@@ -48,26 +58,13 @@ export class RegisterIotDeviceUseCase {
       );
     }
 
-    const thingName = this.buildThingName(body.deviceType, body.serialNumber);
-    const thingResult = await this.awsPort.createThing({
-      thingName,
-      attributes: {
-        deviceType: body.deviceType,
-        serialNumber: body.serialNumber,
-      },
-    });
-    if (thingResult.isFailure()) {
-      return failure(thingResult.error);
-    }
-
-    const thing = thingResult.value;
     const createResult = await this.deviceRepository.transaction(async (tx) => {
       const device = await this.deviceRepository.create(
         tx,
         {
-          thingName: thing.thingName,
-          thingArn: thing.thingArn,
-          serialNumber: body.serialNumber,
+          thingName,
+          thingArn: null,
+          serialNumber,
           name: body.name ?? null,
           deviceType: body.deviceType,
         },
@@ -81,19 +78,19 @@ export class RegisterIotDeviceUseCase {
     });
 
     if (createResult.isFailure()) {
-      // Roll back the Thing so AWS does not keep an orphan when the row cannot be persisted.
-      await this.awsPort.deleteThing(thing.thingName);
       return failure(createResult.error);
     }
 
     this.outboxWorker.nudge();
-    return success(createResult.value);
-  }
-
-  // AWS IoT thing names allow [a-zA-Z0-9:_-]; sanitise so MAC-style serials are safe.
-  private buildThingName(deviceType: string, serialNumber: string): string {
-    const safeType = deviceType.replace(/[^a-zA-Z0-9:_-]/g, "-");
-    const safeSerial = serialNumber.replace(/[^a-zA-Z0-9:_-]/g, "-");
-    return `${safeType}_${safeSerial}`;
+    const provisioned = await this.deviceThingService.ensureThing(createResult.value);
+    if (provisioned.isFailure()) {
+      this.logger.warn({
+        msg: "Device registered with AWS Thing provisioning pending",
+        deviceId: createResult.value.id,
+        errorCode: provisioned.error.code,
+      });
+      return success({ ...createResult.value, provisioningStatus: "pending" });
+    }
+    return success({ ...provisioned.value, provisioningStatus: "provisioned" });
   }
 }
