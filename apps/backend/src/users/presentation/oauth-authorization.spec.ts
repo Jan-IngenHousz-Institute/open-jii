@@ -40,9 +40,10 @@ import {
   verifications,
 } from "@repo/database";
 
-import { NotificationsService } from "../../common/modules/email/services/notifications/notifications.service";
+import { EmailConfigService } from "../../common/modules/email/services/config/config.service";
 import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
-import { queuedDeliveriesFor, withNotificationTransport } from "../../test/notification-deliveries";
+import { queuedDeliveriesFor } from "../../test/notification-deliveries";
+import { withNotificationSmtp } from "../../test/notification-smtp";
 import { TestHarness } from "../../test/test-harness";
 import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
 import { NotifyAppConnectionUseCase } from "../application/use-cases/notify-app-connection/notify-app-connection";
@@ -1331,12 +1332,12 @@ describe("app connection notices", () => {
     const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
     await expectQueuedEmails(other.userId);
 
-    const mail = testApp.module.get(NotificationsService);
-    await withNotificationTransport(mail, owner.email, async (sendMail) => {
+    const emailConfig = testApp.module.get(EmailConfigService);
+    await withNotificationSmtp(emailConfig, async (received) => {
       const worker = testApp.module.get(NotificationOutboxWorker);
       expect(await worker.drain()).toMatchObject({ sent: 1 });
-      expect(sendMail).toHaveBeenCalledOnce();
-      expect(sendMail.mock.calls[0][0].to).toBe(owner.email);
+      expect(received).toHaveLength(1);
+      expect(received[0].to).toBe(owner.email);
       const sent = [{ ...deliveries[0], status: "sent" }];
 
       const { location } = await authorize(app.clientId, owner.cookie);
@@ -1349,7 +1350,7 @@ describe("app connection notices", () => {
       expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
       await expectQueuedEmails(other.userId);
       expect(await worker.drain()).toMatchObject({ sent: 0 });
-      expect(sendMail).toHaveBeenCalledOnce();
+      expect(received).toHaveLength(1);
     });
   });
 

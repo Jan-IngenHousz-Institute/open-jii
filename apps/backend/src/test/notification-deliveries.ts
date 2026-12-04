@@ -1,10 +1,6 @@
-import type { SendMailOptions } from "nodemailer";
-import type { Mock } from "vitest";
-
 import { eq, notificationDeliveries, notifications } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
-import type { NotificationsService } from "../common/modules/email/services/notifications/notifications.service";
 import type { ClaimedDelivery } from "../notifications/core/models/notification-delivery.model";
 
 export interface QueuedDelivery {
@@ -41,28 +37,4 @@ export function claimedRow(value: ClaimedDelivery | null): ClaimedDelivery {
     throw new Error("expected a row to be claimed, got none");
   }
   return value;
-}
-
-export async function withNotificationTransport(
-  service: NotificationsService,
-  recipientEmail: string,
-  run: (sendMail: Mock<(message: SendMailOptions) => Promise<unknown>>) => Promise<void>,
-): Promise<void> {
-  const sendMail = vi.fn<(message: SendMailOptions) => Promise<unknown>>().mockResolvedValue({
-    messageId: "test-message-id",
-    accepted: [recipientEmail],
-    rejected: [],
-    pending: [],
-  });
-  const transport = vi
-    .spyOn(
-      service as unknown as { createMailTransport: () => { sendMail: typeof sendMail } },
-      "createMailTransport",
-    )
-    .mockReturnValue({ sendMail });
-  try {
-    await run(sendMail);
-  } finally {
-    transport.mockRestore();
-  }
 }
