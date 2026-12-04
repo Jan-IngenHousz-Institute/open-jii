@@ -17,7 +17,9 @@ describe("MCP signing keys", () => {
 
   beforeAll(async () => {
     ({ auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server"));
-    postHog = await startPostHogFlagReceiver(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS, () => true);
+    postHog = await startPostHogFlagReceiver(() => ({
+      [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: true,
+    }));
     vi.stubEnv("POSTHOG_KEY", "phc_test");
     vi.stubEnv("POSTHOG_HOST", postHog.origin);
   });
