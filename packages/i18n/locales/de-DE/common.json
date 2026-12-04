@@ -1039,7 +1039,7 @@
       "read": "Darf lesen, was Sie in openJII öffnen können",
       "write": "Darf Änderungen vornehmen, die Sie genehmigen",
       "profile": "Darf Ihren Namen und, falls vorhanden, Ihr Profilbild sehen",
-      "offlineAccess": "Bleibt verbunden, bis Sie die Verbindung trennen",
+      "offlineAccess": "Bleibt auch nach Ihrer Abmeldung verbunden",
       "approve": "Genehmigen",
       "decline": "Ablehnen",
       "pending": "Die Anfrage wird beantwortet …",
@@ -1483,6 +1483,9 @@
     "renamedExportName": "In exportierten Dateien heißt es {{key}}."
   },
   "dataFilters": {
+    "operatorNotIn": "nicht in",
+    "ignoredNonNumbers": "Werte, die keine Zahlen sind, wurden ignoriert ({{values}}).",
+    "ignoredPreciseNumbers": "Werte, die für einen exakten Vergleich zu genau sind, wurden ignoriert ({{values}}).",
     "placeholderSubstring": "Teilstring",
     "placeholderValue": "Wert",
     "placeholderCommaSeparated": "Wert1, Wert2, …",

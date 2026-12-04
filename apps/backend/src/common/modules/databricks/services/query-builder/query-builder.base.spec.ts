@@ -2,6 +2,7 @@ import { dataFixture } from "../../../../../test/data-fixtures";
 import { assertSuccess } from "../../../../utils/fp-utils";
 import { SqlQueryBuilder, VariantQueryBuilder } from "./query-builder.base";
 import { QueryBuilderService } from "./query-builder.service";
+import { QueryBuilderInputError } from "./query-builder.types";
 
 describe("QueryBuilder Base", () => {
   describe("SqlQueryBuilder", () => {
@@ -9,6 +10,18 @@ describe("QueryBuilder Base", () => {
 
     beforeEach(() => {
       builder = new SqlQueryBuilder();
+    });
+
+    it.each([
+      ["macros", "ARRAY<STRUCT<id: STRING>>"],
+      ["payload", "VARIANT"],
+      ["date", "DATE"],
+      ["timestamp", "TIMESTAMP"],
+      ["code", "CHAR"],
+    ])("rejects exclusion on %s", (column, columnType) => {
+      expect(() =>
+        builder.filter({ column, columnType, operator: "not_in", value: ["x"] }),
+      ).toThrow(QueryBuilderInputError);
     });
 
     it("should build simple select * from table", () => {

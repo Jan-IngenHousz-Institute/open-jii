@@ -24,6 +24,7 @@ import type {
 } from "../../../common/modules/databricks/services/query-builder/query-builder.types";
 import type { FlattenedField } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
 import { FlattenedFields } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
+import { VariantSchema } from "../../../common/modules/databricks/services/query-builder/schema/variant-schema";
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import { ErrorCodes } from "../../../common/utils/error-codes";
 import { Result, success, failure, AppError, tryCatch } from "../../../common/utils/fp-utils";
@@ -44,6 +45,7 @@ import type {
   ExperimentQueryParams,
   ExperimentTableMetadata,
   ExperimentTableType,
+  ExperimentViewColumn,
   FlaggedRows,
   SchemaDataDto,
   TableDataDto,
@@ -135,6 +137,7 @@ interface TableShape {
   exceptColumns: string[];
   reservedColumns: string[];
   baseColumns?: string[];
+  baseColumnTypes: ReadonlyMap<string, string>;
   /**
    * The column a read's phone annotations come from: the store's own annotations, the warehouse
    * view's payload_annotations, or none, as on an upload table. Annotations added later come from Postgres.
@@ -762,6 +765,25 @@ export class ExperimentDataRepository {
     return column === undefined ? undefined : { column, field: name.slice(dot + 1) };
   }
 
+  private warehouseFilterColumnType(shape: TableShape, column: string): string | undefined {
+    const name = column.toLowerCase();
+    const typeOf = (candidate: string) =>
+      shape.columns?.find(({ name }) => name.toLowerCase() === candidate)?.type_text ??
+      shape.baseColumnTypes.get(candidate);
+
+    const type = typeOf(name);
+    if (type !== undefined) return type;
+
+    const dot = name.lastIndexOf(".");
+    if (dot === -1) return undefined;
+    const field = name.slice(dot + 1);
+    const parentType = this.warehouseFilterColumnType(shape, name.slice(0, dot));
+    return parentType === undefined
+      ? undefined
+      : VariantSchema.topLevelFields(parentType).find(({ name }) => name.toLowerCase() === field)
+          ?.type;
+  }
+
   private anonymizedRefusal(name: string): Result<never> {
     return failure(
       AppError.badRequest(
@@ -878,14 +900,15 @@ export class ExperimentDataRepository {
       return viewColumnsResult;
     }
 
-    const deviceClientIdAvailable = viewColumnsResult.value.includes("client_id");
+    const baseColumns = viewColumnsResult.value.map(({ name }) => name);
+    const deviceClientIdAvailable = baseColumns.includes("client_id");
     if (!deviceClientIdAvailable && exceptColumns.includes("client_id")) {
       exceptColumns.splice(exceptColumns.indexOf("client_id"), 1);
     }
     const hidden = new Set<string>([...config.variantColumns, ...exceptColumns]);
     // The store has no column of the phone's annotations, but holds its name as the warehouse view
     // does, so a payload field named like it reads under the same name from either.
-    const named = new Set(viewColumnsResult.value);
+    const named = new Set(baseColumns);
     const phoneColumn = config.phoneAnnotationsColumn;
     if (source === "store" && phoneColumn !== undefined) {
       named.add(phoneColumn);
@@ -898,7 +921,10 @@ export class ExperimentDataRepository {
       variants,
       exceptColumns,
       reservedColumns,
-      baseColumns: viewColumnsResult.value,
+      baseColumns,
+      baseColumnTypes: new Map(
+        viewColumnsResult.value.map(({ name, type }) => [name.toLowerCase(), type]),
+      ),
       phoneAnnotationsFrom,
     });
   }
@@ -934,12 +960,12 @@ export class ExperimentDataRepository {
     source: ExperimentDataSource,
     tableType: ExperimentTableType,
     identifier: string,
-  ): Promise<Result<string[]>> {
+  ): Promise<Result<ExperimentViewColumn[]>> {
     // Macro and upload tables each read one shared view; every static table has its own.
     const view = tableType === "static" ? `static:${identifier}` : tableType;
     return tryCatch(async () => {
       const columns = await this.schemaCache.tryCache(
-        `view-columns:${source}:${view}`,
+        `view-column-types:${source}:${view}`,
         async () => {
           const result = await this.dataSource.readsFor(source).viewColumns(tableType, identifier);
           if (result.isFailure()) {
@@ -1197,6 +1223,18 @@ export class ExperimentDataRepository {
       };
     }
 
+    const effectiveFilters =
+      shape.source === "warehouse"
+        ? filters?.map((filter) =>
+            filter.operator === "not_in"
+              ? {
+                  ...filter,
+                  columnType: this.warehouseFilterColumnType(shape, filter.column),
+                }
+              : filter,
+          )
+        : filters;
+
     return this.reads(shape).buildQuery({
       join: shape.join,
       tableName: metadata.identifier,
@@ -1207,7 +1245,7 @@ export class ExperimentDataRepository {
       reservedColumns: reservedColumns.length > 0 ? reservedColumns : undefined,
       baseColumns: shape.baseColumns,
       exceptColumns: exceptColumns.length > 0 ? exceptColumns : undefined,
-      filters,
+      filters: effectiveFilters,
       aggregation: effectiveAggregation,
       distinct,
       ordering: effectiveOrdering,

@@ -92,6 +92,16 @@ test("the permission lines match the profile and connection granted to the app",
     await sql`update users set name = 'Seed User', image = ${picture} where id = ${user.id}`;
 
     try {
+      await withOAuthApp(redirectUri, async (clientId) => {
+        const request = authorization(clientId, redirectUri, "openid email");
+        const response = await page.request.get(request.url, { maxRedirects: 0 });
+        expect(response.status()).toBe(302);
+        const returned = new URL(response.headers().location);
+        expect(returned.origin + returned.pathname).toBe(redirectUri);
+        expect(returned.searchParams.get("error")).toBe("invalid_scope");
+        expect(returned.searchParams.has("code")).toBe(false);
+      });
+
       const cases = [
         { scope: "openid", lines: [], profile: {}, refresh: false },
         {
@@ -101,17 +111,17 @@ test("the permission lines match the profile and connection granted to the app",
           refresh: false,
         },
         {
-          scope: "openid offline_access",
-          lines: ["Stays connected until you disconnect it"],
-          profile: {},
-          refresh: true,
-        },
-        {
           scope: "openid profile",
           lines: ["Can see your name and, if you have one, your profile picture"],
           profile: { name: "Seed User", given_name: "Seed", family_name: "User" },
           refresh: false,
           withoutPicture: true,
+        },
+        {
+          scope: "openid offline_access",
+          lines: ["Stays connected after you sign out"],
+          profile: {},
+          refresh: true,
         },
       ];
 
@@ -151,27 +161,44 @@ test("the permission lines match the profile and connection granted to the app",
             ) {
               throw new Error("Token exchange is missing an access token");
             }
-            if (refresh) expect(tokens).toHaveProperty("refresh_token", expect.any(String));
-            else expect(tokens).not.toHaveProperty("refresh_token");
-
             const info = await fetch(`${issuer}/oauth2/userinfo`, {
               headers: { authorization: `Bearer ${tokens.access_token}` },
             });
             expect(info.status).toBe(200);
             expect(await info.json()).toStrictEqual({ sub: user.id, ...profile });
+
+            if (!refresh) {
+              expect(tokens).not.toHaveProperty("refresh_token");
+              return;
+            }
+            if (!("refresh_token" in tokens) || typeof tokens.refresh_token !== "string") {
+              throw new Error("Token exchange is missing a refresh token");
+            }
+            const signOut = await page.request.post(`${issuer}/sign-out`, {
+              headers: { origin: baseURL },
+            });
+            expect(signOut.status()).toBe(200);
+            const session = await page.request.get(`${issuer}/get-session`);
+            expect(session.status()).toBe(200);
+            expect(await session.json()).toBeNull();
+
+            const renewed = await fetch(`${issuer}/oauth2/token`, {
+              method: "POST",
+              body: new URLSearchParams({
+                grant_type: "refresh_token",
+                client_id: clientId,
+                refresh_token: tokens.refresh_token,
+                resource,
+              }),
+            });
+            expect(renewed.status).toBe(200);
+            expect(await renewed.json()).toMatchObject({
+              access_token: expect.any(String),
+              refresh_token: expect.any(String),
+            });
           });
         });
       }
-
-      await withOAuthApp(redirectUri, async (clientId) => {
-        const request = authorization(clientId, redirectUri, "openid email");
-        const response = await page.request.get(request.url, { maxRedirects: 0 });
-        expect(response.status()).toBe(302);
-        const returned = new URL(response.headers().location);
-        expect(returned.origin + returned.pathname).toBe(redirectUri);
-        expect(returned.searchParams.get("error")).toBe("invalid_scope");
-        expect(returned.searchParams.has("code")).toBe(false);
-      });
     } finally {
       await sql`update users set name = ${user.name}, image = ${user.image} where id = ${user.id}`;
     }

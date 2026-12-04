@@ -21,7 +21,7 @@ beforeAll(async () => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function openLogin(request?: "active" | "expired") {
+function openLogin(request?: "active" | "expired", path = "/en-US/login") {
   const signedQuery = new URLSearchParams();
   if (request) {
     const expiry = Math.floor(Date.now() / 1000) + (request === "active" ? 60 : -60);
@@ -30,7 +30,7 @@ function openLogin(request?: "active" | "expired") {
     for (const name of ["client_id", "exp", "ba_param"]) signedQuery.append("ba_param", name);
     signedQuery.set("sig", "signed");
   }
-  const location = new URL("https://openjii.example/en-US/login");
+  const location = new URL(path, "https://openjii.example");
   location.search = signedQuery.toString();
   location.searchParams.set("callbackUrl", "/platform");
   vi.stubGlobal("window", { location });
@@ -110,6 +110,89 @@ it.each(["github", "orcid"])(
     expect(webAuth.didFollowAppRedirect(result.data)).toBe(false);
   },
 );
+
+const consentQuery = "exp=1900000000&ba_param=exp&ba_param=ba_param&sig=example%2B+signature";
+
+it.each([
+  [
+    "/de-DE/login",
+    "https://openjii.example/oauth/consent",
+    "https://openjii.example/de-DE/oauth/consent",
+  ],
+  [
+    "/en-US/login",
+    "https://openjii.example/oauth/consent",
+    "https://openjii.example/en-US/oauth/consent",
+  ],
+  ["/login", "https://openjii.example/oauth/consent", "https://openjii.example/oauth/consent"],
+  [
+    "/de-DE/login",
+    "https://notebook.example/oauth/consent",
+    "https://notebook.example/oauth/consent",
+  ],
+  ["/de-DE/login", "https://openjii.example/return", "https://openjii.example/return"],
+  [
+    "/de-DE/login",
+    "https://openjii.example/en-US/oauth/consent",
+    "https://openjii.example/en-US/oauth/consent",
+  ],
+])("follows a credential redirect from %s to %s", async (login, target, expected) => {
+  const { location } = openLogin("active", login);
+  const { customFetchImpl } = respondWith({ redirect: true, url: `${target}?${consentQuery}` });
+
+  await webAuth.authClient.signIn.emailOtp({ ...credentials, fetchOptions: { customFetchImpl } });
+
+  expect(location.href).toBe(`${expected}?${consentQuery}`);
+});
+
+it.each(["code=issued", "error=access_denied"])(
+  "follows a same-origin app callback as returned with %s",
+  async (answer) => {
+    const { location } = openLogin("active", "/de-DE/login");
+    const url = `https://openjii.example/oauth/consent?${consentQuery}&${answer}`;
+    const { customFetchImpl } = respondWith({ redirect: true, url });
+
+    await webAuth.authClient.signIn.emailOtp({ ...credentials, fetchOptions: { customFetchImpl } });
+
+    expect(location.href).toBe(url);
+  },
+);
+
+it("follows an unsigned consent address as returned", async () => {
+  const { location } = openLogin("active", "/de-DE/login");
+  const url = "https://openjii.example/oauth/consent";
+  const { customFetchImpl } = respondWith({ redirect: true, url });
+
+  await webAuth.authClient.signIn.emailOtp({ ...credentials, fetchOptions: { customFetchImpl } });
+
+  expect(location.href).toBe(url);
+});
+
+it("continues a passkey sign-in to consent in the language of the login page", async () => {
+  const { location } = openLogin("active", "/de-DE/login");
+  const { customFetchImpl } = respondWith({
+    redirect: true,
+    url: `https://openjii.example/oauth/consent?${consentQuery}`,
+  });
+
+  await webAuth.authClient.$fetch("/passkey/verify-authentication", {
+    method: "POST",
+    body: { response: { id: "passkey", type: "public-key" } },
+    customFetchImpl,
+  });
+
+  expect(location.href).toBe(`https://openjii.example/de-DE/oauth/consent?${consentQuery}`);
+});
+
+it.each(["github", "orcid"])("follows the %s start response as returned", async (provider) => {
+  const { location } = openLogin("active", "/de-DE/login");
+  const url = `https://openjii.example/oauth/consent?${consentQuery}`;
+  const { customFetchImpl } = respondWith({ redirect: true, url });
+
+  await webAuth.authClient.signIn.social({ provider, fetchOptions: { customFetchImpl } });
+
+  expect(location.href).toBe(url);
+});
 
 it("sends an email code without including the signed request", async () => {
   openLogin("active");

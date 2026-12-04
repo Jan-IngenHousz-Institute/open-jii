@@ -165,7 +165,9 @@ vi.mock("@repo/i18n", () => ({
                           ].join(":")
                         : key === "editor.inspector.openChartCopyNamed"
                           ? `${key}:${String(options?.name)}`
-                          : key,
+                          : key === "errors.missingColumn"
+                            ? `${key}:${String(options?.column)}`
+                            : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",

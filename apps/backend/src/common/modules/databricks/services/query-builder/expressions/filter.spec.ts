@@ -107,10 +107,10 @@ describe("buildFilterCondition", () => {
     ).toThrow(/does not accept array values/);
   });
 
-  it("rejects an empty `in` list (would emit invalid SQL)", () => {
-    expect(() =>
-      buildFilterCondition({ column: "id", operator: "in", value: [] }, builder),
-    ).toThrow(/non-empty array/);
+  it.each(["in", "not_in"] as const)("rejects an empty `%s` list", (operator) => {
+    expect(() => buildFilterCondition({ column: "id", operator, value: [] }, builder)).toThrow(
+      /non-empty array/,
+    );
   });
 
   it("rejects a `between` value that isn't a 2-element array", () => {
