@@ -97,8 +97,9 @@ export const TOOL_REGISTRY = {
     name: GET_EXPERIMENT,
     title: "Read an experiment",
     description:
-      "Reads an experiment by id and returns its name, description, status, visibility, " +
-      "owning organization and link. Use it when you already know the experiment id.",
+      "Reads an experiment by id, including an archived one you can open, and returns its name, " +
+      "description, status, visibility, owning organization and link. Use it when you already " +
+      "know the experiment id.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,
