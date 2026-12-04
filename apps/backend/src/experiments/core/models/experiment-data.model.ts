@@ -20,6 +20,11 @@ export const VARIANT_COLUMN_SUFFIX: Record<VariantColumn, string> = {
 
 export type ExperimentTableType = "static" | "macro" | "upload";
 
+export interface ExperimentViewColumn {
+  name: string;
+  type: string;
+}
+
 /** Where a read of experiment data goes: the warehouse's views, or the serving store. */
 export type ExperimentDataSource = "warehouse" | "store";
 

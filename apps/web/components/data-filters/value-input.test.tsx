@@ -1,9 +1,11 @@
 import { server } from "@/test/msw/server";
-import { render, screen } from "@/test/test-utils";
+import { render, screen, userEvent } from "@/test/test-utils";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type { ExperimentDataFilterValue } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { FilterValueInput } from "./value-input";
 
@@ -59,12 +61,12 @@ describe("FilterValueInput", () => {
     expect(screen.getByPlaceholderText("dataFilters.rangeTo")).toBeInTheDocument();
   });
 
-  it("uses the categorical multi-select for in operator on a categorical column", () => {
+  it.each(["in", "not_in"] as const)("uses the categorical multi-select for %s", (operator) => {
     mountDistinct();
     render(
       <FilterValueInput
         column={stringColumn}
-        operator="in"
+        operator={operator}
         value={[]}
         onChange={vi.fn()}
         experimentId="exp-1"
@@ -74,20 +76,125 @@ describe("FilterValueInput", () => {
     expect(screen.getByRole("combobox")).toHaveTextContent("dataFilters.pickValues");
   });
 
-  it("falls back to comma-separated input for in operator on numeric columns", () => {
+  it.each(["in", "not_in"] as const)(
+    "accepts a list typed one character at a time for numeric %s",
+    async (operator) => {
+      function ControlledInput() {
+        const [value, setValue] = useState<ExperimentDataFilterValue>([]);
+        return (
+          <>
+            <FilterValueInput
+              column={numericColumn}
+              operator={operator}
+              value={value}
+              onChange={setValue}
+              experimentId="exp-1"
+              tableName="raw_data"
+            />
+            <output>{JSON.stringify(value)}</output>
+          </>
+        );
+      }
+
+      const user = userEvent.setup();
+      render(<ControlledInput />);
+      await user.type(screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated"), "1, 2");
+      expect(screen.getByRole("status")).toHaveTextContent("[1,2]");
+    },
+  );
+
+  it.each([
+    ["in", "DOUBLE", 0.6923076923076923],
+    ["not_in", "DOUBLE", 0.6923076923076923],
+    ["in", "BIGINT", Number.MAX_SAFE_INTEGER],
+    ["not_in", "BIGINT", Number.MAX_SAFE_INTEGER],
+  ] as const)("accepts %s on a %s column with value %s", async (operator, type, value) => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
     render(
       <FilterValueInput
-        column={numericColumn}
-        operator="in"
+        column={{ name: "value", type_name: type, type_text: type }}
+        operator={operator}
         value={[]}
-        onChange={vi.fn()}
+        onChange={onChange}
         experimentId="exp-1"
         tableName="raw_data"
       />,
     );
-    expect(
-      screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated"),
-    ).toBeInTheDocument();
+    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    await user.click(input);
+    const text = String(value);
+    await user.paste(text);
+    expect(input).toHaveValue(text);
+    expect(onChange).toHaveBeenLastCalledWith([value]);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("ignores BIGINT exclusion tokens beyond the safe integer range", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <FilterValueInput
+        column={{ name: "id", type_name: "BIGINT", type_text: "BIGINT" }}
+        operator="not_in"
+        value={[]}
+        onChange={onChange}
+        experimentId="exp-1"
+        tableName="raw_data"
+      />,
+    );
+    await user.click(screen.getByRole("textbox"));
+    await user.paste("9007199254740991, 9007199254740992, 9007199254740993");
+    expect(onChange).toHaveBeenLastCalledWith([Number.MAX_SAFE_INTEGER]);
+    expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredPreciseNumbers");
+  });
+
+  it("ignores exclusion decimals that would otherwise round to a different value", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <FilterValueInput
+        column={{ name: "dose", type_name: "DECIMAL", type_text: "DECIMAL(20,18)" }}
+        operator="not_in"
+        value={[]}
+        onChange={onChange}
+        experimentId="exp-1"
+        tableName="raw_data"
+      />,
+    );
+    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    await user.click(input);
+    await user.paste("1.0000000000000001, 2.8300000000000001");
+    expect(input).toHaveValue("1.0000000000000001, 2.8300000000000001");
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredPreciseNumbers");
+
+    await user.clear(input);
+    await user.paste("1, 2.5, -3e1");
+    expect(onChange).toHaveBeenLastCalledWith([1, 2.5, -30]);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("warns when an exclusion token exceeds the column's decimal scale", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <FilterValueInput
+        column={{ name: "dose", type_name: "DECIMAL", type_text: "DECIMAL(4,2)" }}
+        operator="not_in"
+        value={[]}
+        onChange={onChange}
+        experimentId="exp-1"
+        tableName="raw_data"
+      />,
+    );
+
+    const input = screen.getByPlaceholderText("dataFilters.placeholderCommaSeparated");
+    await user.click(input);
+    await user.paste("2.83, 2.835");
+    expect(input).toHaveValue("2.83, 2.835");
+    expect(onChange).toHaveBeenLastCalledWith([2.83]);
+    expect(screen.getByRole("status")).toHaveTextContent("dataFilters.ignoredPreciseNumbers");
   });
 
   it("renders the date-time picker for temporal scalar operators", () => {

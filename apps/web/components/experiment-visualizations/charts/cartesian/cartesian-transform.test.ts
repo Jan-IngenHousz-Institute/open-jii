@@ -50,6 +50,24 @@ describe("transformCartesianData", () => {
     expect(result.chartSeries[0].y).toEqual([1, 2]);
   });
 
+  it.each([
+    { traceType: "line" as const, rows: [{ x: 1, v: 5 }], mode: "lines+markers" },
+    { traceType: "area" as const, rows: [{ x: 1, v: 5 }], mode: "lines+markers" },
+    {
+      traceType: "line" as const,
+      rows: [
+        { x: 1, v: 5 },
+        { x: 2, v: 6 },
+      ],
+      mode: "lines",
+    },
+  ])("draws a $traceType series of $rows.length point(s) as $mode", ({ traceType, rows, mode }) => {
+    const sources = [ds("x", "x"), ds("y", "v")];
+    const options = { ...baseOptions, defaultTraceType: traceType };
+    const result = transformCartesianData(rows, sources, baseConfig, options);
+    expect(result.chartSeries[0].mode).toBe(mode);
+  });
+
   it("emits one trace per Y series without color split", () => {
     const rows = [
       { x: 1, a: 10, b: 100 },

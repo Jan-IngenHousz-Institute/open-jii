@@ -15,9 +15,15 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 
-import { filterColumnPathFor, parentColumnName } from "../../../../data-filters/filter-column-path";
+import {
+  filterColumnMetadata,
+  filterColumnPathFor,
+  parentColumnName,
+} from "../../../../data-filters/filter-column-path";
 import {
   defaultOperatorForColumn,
+  filterOperatorLabel,
+  operatorValueShape,
   operatorsForColumn,
 } from "../../../../data-filters/filter-operators";
 import type { DashboardFormValues } from "../../../dashboard-form-shell";
@@ -35,18 +41,21 @@ interface FilterDataStripProps {
 // operator); spills into "More" once the row runs out of width.
 export function FilterDataStrip({ widget, widgetIndex, experimentId }: FilterDataStripProps) {
   const { t } = useTranslation("experimentDashboards");
+  const { t: tCommon } = useTranslation("common");
   const form = useFormContext<DashboardFormValues>();
 
   const tableName = widget.config.tableName;
   const columnName = widget.config.column;
   const operator = widget.config.operator;
-  const pickedColumnName = columnName ? parentColumnName(columnName) : undefined;
 
   const { tables, isLoading: isLoadingTables } = useExperimentTables(experimentId);
   const tableList = tables ?? [];
   const { columns, isLoading: isLoadingColumns } = useColumnMetadata(experimentId, tableName);
-  const pickedColumn = columns.find((c) => c.name === pickedColumnName);
+  const pickedColumn = columnName ? filterColumnMetadata(columns, columnName) : undefined;
+  const pickedColumnName =
+    pickedColumn?.name ?? (columnName ? parentColumnName(columnName) : undefined);
   const operatorOptions = operatorsForColumn(pickedColumn);
+  const selectedOperator = operatorOptions.find((option) => option.value === operator);
 
   const setConfig = (next: Partial<ExperimentFilterWidget["config"]>) => {
     form.setValue(
@@ -77,7 +86,14 @@ export function FilterDataStrip({ widget, widgetIndex, experimentId }: FilterDat
   const handleOperatorChange = (value: string) => {
     const picked = operatorOptions.find((op) => op.value === value);
     if (picked) {
-      setConfig({ operator: picked.value, defaultValue: undefined });
+      const keepList =
+        operator !== undefined &&
+        operatorValueShape(operator) === "array" &&
+        operatorValueShape(picked.value) === "array";
+      setConfig({
+        operator: picked.value,
+        defaultValue: keepList ? widget.config.defaultValue : undefined,
+      });
     }
   };
 
@@ -155,7 +171,10 @@ export function FilterDataStrip({ widget, widgetIndex, experimentId }: FilterDat
             node: (
               <StripPopoverControl
                 label={t("editor.filterConfig.pickOperator")}
-                summary={operatorOptions.find((o) => o.value === operator)?.label}
+                summary={
+                  selectedOperator &&
+                  filterOperatorLabel(selectedOperator.value, tCommon, selectedOperator.label)
+                }
                 icon={FilterIcon}
               >
                 <Select value={operator ?? ""} onValueChange={handleOperatorChange}>
@@ -165,7 +184,7 @@ export function FilterDataStrip({ widget, widgetIndex, experimentId }: FilterDat
                   <SelectContent>
                     {operatorOptions.map((op) => (
                       <SelectItem key={op.value} value={op.value}>
-                        {op.label}
+                        {filterOperatorLabel(op.value, tCommon, op.label)}
                       </SelectItem>
                     ))}
                   </SelectContent>

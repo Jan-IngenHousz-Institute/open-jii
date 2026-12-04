@@ -1465,6 +1465,9 @@
     "renamedExportName": "Exported files call it {{key}}."
   },
   "dataFilters": {
+    "operatorNotIn": "not in",
+    "ignoredNonNumbers": "Ignored values that aren't numbers ({{values}}).",
+    "ignoredPreciseNumbers": "Ignored values that are too precise to compare exactly ({{values}}).",
     "placeholderSubstring": "Substring",
     "placeholderValue": "Value",
     "placeholderCommaSeparated": "value1, value2, …",

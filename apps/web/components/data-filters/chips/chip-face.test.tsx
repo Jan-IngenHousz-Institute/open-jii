@@ -94,6 +94,18 @@ describe("FilterChipFace", () => {
     expect(screen.getByText("abc")).toBeInTheDocument();
   });
 
+  it("shows the translated not-in label and its selected values on the chip", () => {
+    const filter: ExperimentDataFilter = {
+      column: "label",
+      operator: "not_in",
+      value: ["Recovery", "Control"],
+    };
+    render(<FilterChipFace filter={filter} column={stringColumn} onRemove={vi.fn()} />);
+
+    expect(screen.getByText("dataFilters.operatorNotIn")).toBeInTheDocument();
+    expect(screen.getByText("Recovery, Control")).toBeInTheDocument();
+  });
+
   it("falls back to the operator value when no label is defined for the column kind", () => {
     const filter: ExperimentDataFilter = { column: "value", operator: "greater_than", value: 5 };
     render(<FilterChipFace filter={filter} column={numericColumn} onRemove={vi.fn()} />);
