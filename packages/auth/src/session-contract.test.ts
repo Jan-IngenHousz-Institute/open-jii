@@ -7,6 +7,8 @@ import { z } from "zod";
 
 import type * as Database from "@repo/database";
 
+import { AUTH_CLIENT_NETWORK_KEY_HEADER } from "./options.ts";
+
 const ADR = "apps/docs/content/developers/design-decisions/first-party-session-contract-adr.mdx";
 
 // This test is the contract sibling apps such as openJII Lab sign in against, so each failure says what they rely on.
@@ -398,6 +400,39 @@ describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
       expect(response.status, signedOut).toBe(200);
       expect(await response.json(), signedOut).toBeNull();
     }
+  });
+
+  it("keeps client network keys out of stored and API-key sessions", async () => {
+    const auth = await configuredServer();
+    const networkKey = "fd12:3456:789a:bcde:f012:3456:789a:bcde";
+    await auth.api.sendVerificationOTP({ body: { email: EMAIL, type: "sign-in" } });
+    const { otp } = await auth.api.getVerificationOTP({ query: { email: EMAIL, type: "sign-in" } });
+    const signIn = await auth.handler(
+      new Request(`${AUTH_URL}/sign-in/email-otp`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          [AUTH_CLIENT_NETWORK_KEY_HEADER]: networkKey,
+        },
+        body: JSON.stringify({ email: EMAIL, otp }),
+      }),
+    );
+    expect(signIn.status).toBe(200);
+    expect(tables.session).toEqual([expect.objectContaining({ ipAddress: "" })]);
+
+    const { key } = await auth.api.createApiKey({
+      body: { name: "Session contract", userId: String(tables.user[0].id) },
+    });
+    const response = await auth.handler(
+      new Request(`${AUTH_URL}${SESSION_QUERY}`, {
+        headers: { "x-api-key": key, [AUTH_CLIENT_NETWORK_KEY_HEADER]: networkKey },
+      }),
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      session: { ipAddress: "127.0.0.1" },
+      user: { id: tables.user[0].id },
+    });
   });
 
   it("returns the documented fields from the session token alone", async () => {
