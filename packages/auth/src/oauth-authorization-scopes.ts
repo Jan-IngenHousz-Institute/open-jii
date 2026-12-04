@@ -3,8 +3,27 @@ import { createAuthMiddleware } from "better-auth/api";
 
 import { defaultOAuthScopes } from "./mcp.ts";
 
+const defaultScope = defaultOAuthScopes.join(" ");
+
+interface AuthorizationRequest {
+  method: string;
+  query?: unknown;
+  body?: unknown;
+}
+
+export function defaultScopeContext({ method, query, body }: AuthorizationRequest) {
+  const isForm = method === "POST";
+  const source = isForm ? body : query;
+  const parameters = source && typeof source === "object" ? source : {};
+  const needsDefaults =
+    !("scope" in parameters) ||
+    (typeof parameters.scope === "string" && parameters.scope.trim() === "");
+  if (!needsDefaults) return undefined;
+  const withDefaults = { ...parameters, scope: defaultScope };
+  return isForm ? { body: withDefaults } : { query: withDefaults };
+}
+
 export function oauthAuthorizationScopes() {
-  const scope = defaultOAuthScopes.join(" ");
   return {
     id: "openjii-oauth-authorization-scopes",
     hooks: {
@@ -12,18 +31,8 @@ export function oauthAuthorizationScopes() {
         {
           matcher: (ctx) => ctx.path === "/oauth2/authorize",
           handler: createAuthMiddleware((ctx) => {
-            const isForm = ctx.method === "POST";
-            const source: unknown = isForm ? ctx.body : ctx.query;
-            const parameters = source && typeof source === "object" ? source : {};
-            const needsDefaults =
-              !("scope" in parameters) ||
-              (typeof parameters.scope === "string" && parameters.scope.trim() === "");
-            const withDefaults = { ...parameters, scope };
-            return Promise.resolve(
-              needsDefaults
-                ? { context: isForm ? { body: withDefaults } : { query: withDefaults } }
-                : undefined,
-            );
+            const context = defaultScopeContext(ctx);
+            return Promise.resolve(context ? { context } : undefined);
           }),
         },
       ],
