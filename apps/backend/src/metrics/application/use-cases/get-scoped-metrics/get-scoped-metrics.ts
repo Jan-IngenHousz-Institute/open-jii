@@ -43,6 +43,10 @@ const RECOUNT_FLOOR_MS = 30_000;
 // A delete moves no change mark, so figures this old are counted again when asked.
 const RECOUNT_DUE_MS = 60_000;
 
+// A hung store fails a read only at the client's 35 s timeout, so an overview gives the store this
+// long for the mark, as a device page does.
+const CHANGE_MARK_DEADLINE_MS = 5_000;
+
 /**
  * One shared key per source: the inputs are scope-independent, so per-caller
  * keys would multiply identical platform-wide reads and accumulate without
@@ -263,7 +267,7 @@ export class GetScopedMetricsUseCase {
 
     const isRecountDue = activity === null || Date.now() - activity.countedAt >= RECOUNT_DUE_MS;
     if (!isRecountDue) {
-      const mark = await this.store.getExperimentChangeMark(experimentId, activity.mark.since);
+      const mark = await this.changeMark(experimentId, activity.mark.since);
       if (mark.isFailure()) {
         // What was counted last still stands while the store cannot say what arrived since.
         this.logger.warn({
@@ -312,7 +316,7 @@ export class GetScopedMetricsUseCase {
   }
 
   private async loadExperimentActivity(experimentId: string): Promise<ExperimentActivity | null> {
-    const mark = await this.store.getExperimentChangeMark(experimentId, null);
+    const mark = await this.changeMark(experimentId, null);
     if (mark.isFailure()) {
       this.warnStoreUnavailable(experimentId);
       return null;
@@ -334,6 +338,35 @@ export class GetScopedMetricsUseCase {
       windows: windows.isSuccess() ? windows.value : null,
       countedAt: Date.now(),
     };
+  }
+
+  /** The mark, or a failure once it passes its deadline, when the store's read is stopped. */
+  private async changeMark(
+    experimentId: string,
+    since: string | null,
+  ): Promise<Result<ChangeMarkRow>> {
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), CHANGE_MARK_DEADLINE_MS);
+    const overdue = new Promise<Result<ChangeMarkRow>>((resolve) => {
+      deadline.signal.addEventListener("abort", () => {
+        resolve(
+          failure(
+            AppError.timeout(`The store did not answer within ${CHANGE_MARK_DEADLINE_MS} ms`),
+          ),
+        );
+      });
+    });
+    try {
+      return await Promise.race([
+        this.store.readUntil(deadline.signal, () =>
+          this.store.getExperimentChangeMark(experimentId, since),
+        ),
+        overdue,
+      ]);
+    } finally {
+      clearTimeout(timer);
+      deadline.abort();
+    }
   }
 
   private warnStoreUnavailable(experimentId: string): void {

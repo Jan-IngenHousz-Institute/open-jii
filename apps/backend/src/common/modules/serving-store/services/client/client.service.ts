@@ -42,6 +42,19 @@ export class ServingStoreClientService implements OnModuleDestroy {
   private static readonly FORMAT = "JSONCompactEachRow";
 
   /**
+   * A read's throwIf, which fails it as Spark's ANSI mode does, and the store's failures to read a
+   * value compared with a list, a map or a payload as that column's type.
+   */
+  private static readonly REFUSED_VALUES = new Set<string | undefined>([
+    "FUNCTION_THROW_IF_VALUE_IS_NON_ZERO",
+    "CANNOT_READ_ARRAY_FROM_TEXT",
+    "CANNOT_PARSE_INPUT_ASSERTION_FAILED",
+    "CANNOT_PARSE_QUOTED_STRING",
+    "TYPE_MISMATCH",
+    "INCORRECT_DATA",
+  ]);
+
+  /**
    * Every failure a read can end in, under the code it carries. A read fails only through this
    * table, so the codes `isStoreFailure` knows are the codes a read produces.
    */
@@ -56,6 +69,11 @@ export class ServingStoreClientService implements OnModuleDestroy {
       AppError.internal("The read needs more memory than the store allows one query", code),
     [ErrorCodes.PAGE_TOO_LARGE]: (code: string) =>
       AppError.badRequest(PAGE_TOO_LARGE_MESSAGE, code),
+    INVALID_QUERY_INPUT: (code: string) =>
+      AppError.badRequest(
+        "The read compares a column with a value the store cannot read as its type, takes text that holds no number as a number, or a sum or mean passes the range of its type",
+        code,
+      ),
     // ClickHouse's message repeats the statement, which holds the ids a page sorts and filters by;
     // it stays in the log, and the caller learns only that the read failed.
     [ErrorCodes.SERVING_STORE_QUERY_FAILED]: (code: string) =>
@@ -232,6 +250,12 @@ export class ServingStoreClientService implements OnModuleDestroy {
       error instanceof ClickHouseError && error.type === "MEMORY_LIMIT_EXCEEDED";
     if (isMemoryLimit) {
       return "STORE_MEMORY_LIMIT";
+    }
+
+    const isRefusedValue =
+      error instanceof ClickHouseError && ServingStoreClientService.REFUSED_VALUES.has(error.type);
+    if (isRefusedValue) {
+      return "INVALID_QUERY_INPUT";
     }
 
     return ErrorCodes.SERVING_STORE_QUERY_FAILED;
