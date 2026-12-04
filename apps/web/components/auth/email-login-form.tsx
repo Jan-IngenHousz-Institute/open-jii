@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { getAuthCallback } from "~/lib/auth-callback";
+import { getAuthCallback, getExpiredOAuthReturn, navigateFromAuth } from "~/lib/auth-callback";
+import { getOAuthErrorReturn } from "~/lib/oauth-redirect";
 
-import { cancelPasskeyCeremony } from "@repo/auth/client";
+import { cancelPasskeyCeremony, didFollowAppRedirect } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -80,8 +81,18 @@ export function EmailLoginForm({
         if (!supported || cancelled) return;
         signInPasskeyMutation
           .mutateAsync({ autoFill: true })
-          .then(() => router.push(getAuthCallback(callbackUrl)))
-          .catch(() => undefined);
+          .then((data) => {
+            if (!didFollowAppRedirect(data)) {
+              navigateFromAuth(
+                getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl),
+                router,
+              );
+            }
+          })
+          .catch((error: unknown) => {
+            const destination = getOAuthErrorReturn(locale, error);
+            if (destination) navigateFromAuth(destination, router);
+          });
       })
       .catch(() => undefined);
     return () => {
@@ -147,20 +158,28 @@ export function EmailLoginForm({
       const result = await verifyEmailMutation.mutateAsync({ email, code: data.code });
 
       if (result.error) {
+        const destination = getOAuthErrorReturn(locale, result.error);
+        if (destination) {
+          navigateFromAuth(destination, router);
+          return;
+        }
         otpForm.setError("code", { message: errorMessage });
         return;
       }
 
-      const user = result.data.user as { registered?: boolean } | undefined;
-      const isRegistered = user?.registered;
+      if (didFollowAppRedirect(result.data)) return;
+
+      const isRegistered = result.data.user.registered;
+      const destination =
+        getExpiredOAuthReturn(locale) ?? (callbackUrl ? getAuthCallback(callbackUrl) : undefined);
 
       if (!isRegistered) {
-        const registerUrl = callbackUrl
-          ? `/${locale}/register?callbackUrl=${encodeURIComponent(getAuthCallback(callbackUrl))}`
+        const registerUrl = destination
+          ? `/${locale}/register?callbackUrl=${encodeURIComponent(destination)}`
           : `/${locale}/register`;
-        router.push(registerUrl);
+        navigateFromAuth(registerUrl, router);
       } else {
-        router.push(getAuthCallback(callbackUrl));
+        navigateFromAuth(destination ?? getAuthCallback(undefined), router);
       }
     } catch {
       otpForm.setError("code", { message: errorMessage });

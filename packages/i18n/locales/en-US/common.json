@@ -1032,7 +1032,27 @@
     "checkEmail": "Check your email for a verification code",
     "loginWith-passkey": "Sign in with a passkey",
     "lastUsed": "Last used",
-    "passkeyError": "Passkey sign-in failed. Please try again."
+    "passkeyError": "Passkey sign-in failed. Please try again.",
+    "consent": {
+      "title": "Connect {{app}}",
+      "account": "openJII account: {{email}}",
+      "read": "Can read what you can open in openJII, including your name and email address",
+      "write": "Can make changes you approve",
+      "profile": "Can see your name and, if you have one, your profile picture",
+      "offlineAccess": "Stays connected after you sign out",
+      "approve": "Approve",
+      "decline": "Decline",
+      "pending": "Responding to the request…",
+      "errorTitle": "Could not connect the app",
+      "invalidRequest": "This request is missing, invalid, or expired. Start a new connection from the app.",
+      "expiredRequest": "This request has expired. Start a new connection from the app.",
+      "appUnavailable": "openJII could not load information about this app. Start a new connection from the app.",
+      "accountChanged": "You are now signed in as someone else or signed out. Start a new connection from the app.",
+      "submitFailed": "openJII could not confirm your response. Return to the app to check the connection.",
+      "approved": "App approved",
+      "declined": "App declined",
+      "returnToApp": "You can return to the app."
+    }
   },
   "registration": {
     "title": "Registration",
