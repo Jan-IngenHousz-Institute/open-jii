@@ -23,10 +23,33 @@ const baseURL = `${BACKEND_URL}/api/v1/auth`;
 const basePath = new URL(baseURL).pathname;
 const credentialPaths = new Set(["/sign-in/email-otp", "/passkey/verify-authentication"]);
 
+function isSignedOAuthQuery(query: URLSearchParams) {
+  return query.has("sig") && query.getAll("ba_param").includes("exp");
+}
+
 function getOAuthRequest() {
   if (typeof window === "undefined") return;
   const query = new URLSearchParams(window.location.search);
-  return query.has("sig") && query.getAll("ba_param").includes("exp") ? query : undefined;
+  return isSignedOAuthQuery(query) ? query : undefined;
+}
+
+function localizeConsentRedirect(destination: string, login: URL) {
+  const locale = /^\/([a-z]{2}-[A-Z]{2})\/login\/?$/.exec(login.pathname)?.[1];
+  if (!locale || !URL.canParse(destination, login)) return destination;
+
+  const target = new URL(destination, login);
+  if (
+    target.origin !== login.origin ||
+    target.pathname !== "/oauth/consent" ||
+    !isSignedOAuthQuery(target.searchParams) ||
+    target.searchParams.has("code") ||
+    target.searchParams.has("error")
+  ) {
+    return destination;
+  }
+
+  target.pathname = `/${locale}${target.pathname}`;
+  return target.href;
 }
 
 function isExpired(query: URLSearchParams) {
@@ -76,7 +99,9 @@ export const authClient = createAuthClient({
         const path = new URL(request.url).pathname.slice(basePath.length);
         const isCredentialResponse = credentialPaths.has(path);
         if (isCredentialResponse && !sentOAuthRequest(request.body)) return;
-        window.location.href = url;
+        window.location.href = isCredentialResponse
+          ? localizeConsentRedirect(url, new URL(window.location.href))
+          : url;
         if (isCredentialResponse && typeof data === "object" && data !== null) {
           followedAppRedirects.add(data);
         }
