@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 
-function normalizeAddress(value: string): string | undefined {
-  if (value.includes("%")) return undefined;
+export function normalizeClientAddress(value: string | undefined): string | undefined {
+  if (!value || value.includes("%")) return undefined;
   const family = isIP(value);
   if (family === 4) return value;
   if (family !== 6) return undefined;
@@ -15,18 +15,20 @@ function normalizeAddress(value: string): string | undefined {
   return [high >> 8, high & 255, low >> 8, low & 255].join(".");
 }
 
+export function splitForwardedChain(header: string | string[] | undefined): string[] {
+  const raw = Array.isArray(header) ? header.join(",") : header;
+  return raw?.trim() ? raw.split(",") : [];
+}
+
 export function resolveForwardedClientAddress(
   header: string | string[] | undefined,
   { allowSingleHop = false } = {},
 ): string | undefined {
-  const raw = Array.isArray(header) ? header.join(",") : header;
-  if (!raw) return undefined;
-
   // CloudFront appends the viewer and the load balancer appends the edge, in that order.
-  const chain = raw.split(",");
-  const edge = normalizeAddress(chain.pop()?.trim() ?? "");
+  const chain = splitForwardedChain(header);
+  const edge = normalizeClientAddress(chain.pop()?.trim());
   const viewer = chain.pop()?.trim();
   if (!edge) return undefined;
   if (viewer === undefined) return allowSingleHop ? edge : undefined;
-  return normalizeAddress(viewer);
+  return normalizeClientAddress(viewer);
 }

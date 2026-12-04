@@ -1,6 +1,11 @@
+import type { INestApplication } from "@nestjs/common";
+import { ConsoleLogger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { StatusCodes } from "http-status-codes";
 import { deepStrictEqual, ok, strictEqual } from "node:assert/strict";
+import { once } from "node:events";
+import type { Server } from "node:http";
+import { createServer } from "node:http";
 import { resolve } from "node:path";
 import request from "supertest";
 import { runnerImport } from "vite";
@@ -14,11 +19,20 @@ import type * as AuthRegistration from "../src/common/modules/auth/auth.module";
 strictEqual(process.env.NODE_ENV, "production");
 strictEqual(process.env.TEST, undefined);
 
+class FixtureLogger extends ConsoleLogger {
+  readonly warnings: unknown[] = [];
+
+  override warn(message: unknown) {
+    this.warnings.push(message);
+  }
+}
+
+const logger = new FixtureLogger({ logLevels: [] });
 const { module } = await runnerImport<typeof AuthRegistration>(
   resolve(import.meta.dirname, "../src/common/modules/auth/auth.module.ts"),
 );
-const app = await NestFactory.create(module.backendAuthModule, {
-  logger: false,
+const app = await NestFactory.create<INestApplication<Server>>(module.backendAuthModule, {
+  logger,
   abortOnError: false,
 });
 const sendCodePath = "/email-otp/send-verification-otp";
@@ -35,20 +49,27 @@ const edge = "203.0.113.1";
 const viewerAChain = `${viewerA}, ${edge}`;
 const viewerANetworkKey = "fdf7:7af3:2619:efb0:fc9f:0120:027c:791b";
 
-async function exerciseBudgets(http: ReturnType<typeof request>) {
+async function exerciseBudgets(
+  http: ReturnType<typeof request>,
+  ipv6Http: ReturnType<typeof request>,
+) {
   let sequence = 0;
 
-  function sendCode(
-    forwardedFor?: string,
-    internalAddress?: string,
-    email = `auth-rate-limit-spec-${++sequence}@example.com`,
-  ) {
-    const req = http.post(`${sharedAuthOptions.basePath}${sendCodePath}`);
-    if (forwardedFor) req.set("X-Forwarded-For", forwardedFor);
-    if (internalAddress) req.set(AUTH_CLIENT_NETWORK_KEY_HEADER, internalAddress);
-    return req.send({ email, type: "sign-in" });
+  function sendCodeFrom(client: ReturnType<typeof request>) {
+    return (
+      forwardedFor?: string,
+      internalAddress?: string,
+      email = `auth-rate-limit-spec-${++sequence}@example.com`,
+    ) => {
+      const req = client.post(`${sharedAuthOptions.basePath}${sendCodePath}`);
+      if (forwardedFor) req.set("X-Forwarded-For", forwardedFor);
+      if (internalAddress) req.set(AUTH_CLIENT_NETWORK_KEY_HEADER, internalAddress);
+      return req.send({ email, type: "sign-in" });
+    };
   }
 
+  const sendCode = sendCodeFrom(http);
+  const sendCodeFromIpv6 = sendCodeFrom(ipv6Http);
   const otherAddress = "192.0.2.77";
   const viewerBChain = `${viewerB}, ${edge}`;
   const sameNetworkChain = `${viewerAOnSameNetwork}, ${edge}`;
@@ -68,11 +89,19 @@ async function exerciseBudgets(http: ReturnType<typeof request>) {
 
   await sendCode(`192.0.2.10, ${edge}`).expect(StatusCodes.OK);
   await sendCode(`::ffff:192.0.2.10, ${edge}`).expect(StatusCodes.OK);
+  deepStrictEqual(logger.warnings, []);
 
   await sendCode().expect(StatusCodes.OK);
   await sendCode(otherAddress).expect(StatusCodes.OK);
   await sendCode(`invalid, ${edge}`).expect(StatusCodes.OK);
   await sendCode(undefined, otherAddress).expect(StatusCodes.TOO_MANY_REQUESTS);
+
+  await sendCodeFromIpv6().expect(StatusCodes.OK);
+  await sendCodeFromIpv6(otherAddress).expect(StatusCodes.OK);
+  await sendCodeFromIpv6(`invalid, ${edge}`).expect(StatusCodes.OK);
+  await sendCodeFromIpv6().expect(StatusCodes.TOO_MANY_REQUESTS);
+  await sendCode(viewerAChain).expect(StatusCodes.TOO_MANY_REQUESTS);
+  await sendCode(`192.0.2.10, ${edge}`).expect(StatusCodes.OK);
 
   const [viewer] = await db
     .insert(users)
@@ -122,15 +151,38 @@ async function exerciseBudgets(http: ReturnType<typeof request>) {
 try {
   await app.listen(0, "127.0.0.1");
   const http = request(await app.getUrl());
-  if (process.argv[2] === "reuse-budgets") {
+  const restart = process.argv[2] === "reuse-budgets";
+  if (restart) {
     await http
       .post(`${sharedAuthOptions.basePath}${sendCodePath}`)
       .set("X-Forwarded-For", viewerAChain)
       .send({ email: "auth-rate-limit-restart@example.com", type: "sign-in" })
       .expect(StatusCodes.TOO_MANY_REQUESTS);
+    await http
+      .post(`${sharedAuthOptions.basePath}${sendCodePath}`)
+      .set("X-Forwarded-For", "192.0.2.77")
+      .send({ email: "auth-rate-limit-restart-peer@example.com", type: "sign-in" })
+      .expect(StatusCodes.TOO_MANY_REQUESTS);
   } else {
-    await exerciseBudgets(http);
+    const primaryServer = app.getHttpServer();
+    // Both loopback listeners serve the same Nest app with their real socket peers.
+    await using ipv6Server = createServer((req, res) => {
+      primaryServer.emit("request", req, res);
+    });
+    ipv6Server.listen(0, "::1");
+    await once(ipv6Server, "listening");
+    const address = ipv6Server.address();
+    ok(address && typeof address !== "string");
+    await exerciseBudgets(http, request(`http://[::1]:${address.port}`));
   }
+
+  deepStrictEqual(logger.warnings, [
+    {
+      msg: "Auth request has no resolvable forwarded viewer",
+      forwardedEntries: restart ? 1 : 0,
+      peerIsPrivate: false,
+    },
+  ]);
 
   deepStrictEqual(await db.select({ ipAddress: sessions.ipAddress }).from(sessions), [
     { ipAddress: "" },
@@ -141,11 +193,12 @@ try {
     .from(rateLimits)
     .orderBy(rateLimits.key);
   deepStrictEqual(rows, [
+    { key: `fd6b:fea8:203a:609b:ca78:7e60:a7ee:16f7|${sendCodePath}`, count: 3 },
     { key: `fdcd:c9b6:c82f:18f4:e5d6:eaee:2848:386a|${sendCodePath}`, count: 3 },
-    { key: `fdd2:85fd:3c34:22b0:628b:515a:50cb:5cce|${sendCodePath}`, count: 2 },
+    { key: `fdd2:85fd:3c34:22b0:628b:515a:50cb:5cce|${sendCodePath}`, count: 3 },
+    { key: `fdf6:3b58:6ddf:942e:ebbc:eb70:1b2a:9223|${sendCodePath}`, count: 3 },
     { key: `${viewerANetworkKey}|${sendCodePath}`, count: 3 },
     { key: `${viewerANetworkKey}|${signInPath}`, count: 1 },
-    { key: `no-trusted-ip|${sendCodePath}`, count: 3 },
   ]);
 } finally {
   await app.close();
