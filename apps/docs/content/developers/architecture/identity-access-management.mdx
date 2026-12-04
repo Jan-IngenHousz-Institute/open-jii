@@ -92,8 +92,9 @@ authorization server. The researcher signs in and approves access through openJI
 
 The endpoint requires a Bearer access token with `openjii:read` and the MCP
 resource as its audience. The backend verifies the token against Better Auth's
-signing keys. The token lasts fifteen minutes. The `who_am_i` tool uses the
-same account and organization reads as the REST API.
+signing keys. The token lasts fifteen minutes. The `who_am_i` tool returns your
+account ID, name and email. For each organization you belong to, it returns the
+organization's ID and name and your role.
 
 The `external-agent-access` feature flag controls the route and its resource
 metadata. It starts disabled, with its first rollout condition set to the dev

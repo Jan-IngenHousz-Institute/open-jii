@@ -21,9 +21,6 @@ import { MCP_SCOPES, defaultOAuthScopes } from "@repo/auth/mcp";
 import { assertLocalDatabase, readLatestSignInOtp } from "@repo/devkit/otp";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-const api = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020");
-const web = new URL(process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000");
-const resource = new URL("/mcp", api);
 const redirect = new URL("/mcp-check/callback", "http://127.0.0.1:8976");
 const legacy = "2025-11-25";
 const modern = "2026-07-28";
@@ -56,7 +53,9 @@ function check(label: string, passed: boolean, detail?: string): asserts passed 
   console.log(`PASS ${label}${detail ? ` (${detail})` : ""}`);
 }
 
-function allowLocalOrigin(url: URL) {
+function readLocalAddress(setting: string, value: string) {
+  const url = URL.parse(value);
+  if (!url) throw new CheckFailure(`${stage}: ${setting} is malformed`);
   if (
     url.username ||
     url.password ||
@@ -66,6 +65,7 @@ function allowLocalOrigin(url: URL) {
     throw new CheckFailure("The maintained sign-in check requires a local stack");
   }
   allowedOrigins.add(url.origin);
+  return url;
 }
 
 function assertAllowedOrigin(url: URL) {
@@ -96,7 +96,7 @@ async function sendOAuth(input: string | URL | Request, init?: RequestInit): Pro
   const request = new Request(input, init);
   const response = await send(request);
   if (request.method === "POST") {
-    // The SDK can log token exchange errors before it returns control to this script.
+    // Keep token-exchange diagnostics to the stage and HTTP status.
     if (!response.ok) throw new CheckFailure();
     const body: unknown = await response
       .clone()
@@ -107,7 +107,7 @@ async function sendOAuth(input: string | URL | Request, init?: RequestInit): Pro
   return response;
 }
 
-async function visitWebPage(url: URL, path: string, label: string, cookie?: string) {
+async function visitWebPage(web: URL, url: URL, path: string, label: string, cookie?: string) {
   begin(label);
   for (let hop = 0; hop <= 5; hop++) {
     if (url.origin !== web.origin) throw new CheckFailure();
@@ -126,7 +126,7 @@ async function visitWebPage(url: URL, path: string, label: string, cookie?: stri
   throw new CheckFailure(`${label}: redirect limit reached`);
 }
 
-function oauthPost(issuer: string, path: string, body: object, cookie?: string) {
+function oauthPost(web: URL, issuer: string, path: string, body: object, cookie?: string) {
   return send(`${issuer}${path}`, {
     method: "POST",
     headers: {
@@ -195,6 +195,7 @@ class CheckClientCredentials implements OAuthClientProvider {
 
 async function signInAndApprove(
   credentials: CheckClientCredentials,
+  { api, web }: { api: URL; web: URL },
   issuer: string,
   email: string,
   databaseUrl: string,
@@ -216,10 +217,10 @@ async function signInAndApprove(
     login?.origin === web.origin && login.pathname === "/login",
     String(authorize.status),
   );
-  await visitWebPage(login, "/login", `Web app serves the sign-in page for ${email}`);
+  await visitWebPage(web, login, "/login", `Web app serves the sign-in page for ${email}`);
 
   begin(`Send a sign-in code for ${email}`);
-  const sent = await oauthPost(issuer, "/email-otp/send-verification-otp", {
+  const sent = await oauthPost(web, issuer, "/email-otp/send-verification-otp", {
     email,
     type: "sign-in",
   });
@@ -227,7 +228,7 @@ async function signInAndApprove(
   begin(`Read the local sign-in code for ${email}`);
   const otp = await readLatestSignInOtp(databaseUrl, email, authSecret);
   begin(`Sign in with the email code for ${email}`);
-  const signedIn = await oauthPost(issuer, "/sign-in/email-otp", {
+  const signedIn = await oauthPost(web, issuer, "/sign-in/email-otp", {
     email,
     otp,
     oauth_query: login.search.slice(1),
@@ -243,6 +244,7 @@ async function signInAndApprove(
     Boolean(cookie) && consent.origin === web.origin && consent.pathname === "/oauth/consent",
   );
   await visitWebPage(
+    web,
     consent,
     "/oauth/consent",
     `Web app serves the consent page for ${email}`,
@@ -251,6 +253,7 @@ async function signInAndApprove(
 
   begin(`Approve the OAuth request for ${email}`);
   const approved = await oauthPost(
+    web,
     issuer,
     "/oauth2/consent",
     {
@@ -317,7 +320,7 @@ async function callWhoAmI(
   }
 }
 
-function post(url = resource, headers: HeadersInit = {}) {
+function post(url: URL, headers: HeadersInit = {}) {
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Content-Type", "application/json");
   requestHeaders.set("Accept", "application/json, text/event-stream");
@@ -325,7 +328,7 @@ function post(url = resource, headers: HeadersInit = {}) {
   return send(url, { method: "POST", headers: requestHeaders, body: JSON.stringify(toolCall) });
 }
 
-function rawPost(body: string, token: string, firstDataEvent = false) {
+function rawPost(resource: URL, body: string, token: string, firstDataEvent = false) {
   assertAllowedOrigin(resource);
   const request = resource.protocol === "https:" ? httpsRequest : httpRequest;
   const start = performance.now();
@@ -388,9 +391,9 @@ async function expectStatus(label: string, request: () => Promise<Response>, sta
   }
 }
 
-async function deleteLocalKey(issuer: string, id: string, cookie: string) {
+async function deleteLocalKey(web: URL, issuer: string, id: string, cookie: string) {
   begin("Delete the local API key");
-  const deleted = await oauthPost(issuer, "/api-key/delete", { keyId: id }, cookie);
+  const deleted = await oauthPost(web, issuer, "/api-key/delete", { keyId: id }, cookie);
   if (!deleted.ok) throw new CheckFailure();
   z.object({ success: z.literal(true) }).parse(await deleted.json());
 
@@ -404,11 +407,18 @@ async function deleteLocalKey(issuer: string, id: string, cookie: string) {
 }
 
 async function main() {
-  allowLocalOrigin(api);
-  allowLocalOrigin(web);
+  const api = readLocalAddress(
+    "NEXT_PUBLIC_API_URL",
+    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020",
+  );
+  const web = readLocalAddress(
+    "NEXT_PUBLIC_BASE_URL",
+    process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000",
+  );
+  const resource = new URL("/mcp", api);
   if (process.argv.includes("--flag-off")) {
     begin("Check the disabled MCP route");
-    const disabled = await post();
+    const disabled = await post(resource);
     check(
       "Flag off refuses requests with plain text",
       disabled.status === 403 &&
@@ -428,13 +438,12 @@ async function main() {
 
   const secondOrigin = process.env.MCP_SECOND_ORIGIN;
   if (!secondOrigin) throw new CheckFailure("MCP_SECOND_ORIGIN must name the second backend");
-  const second = new URL("/mcp", secondOrigin);
-  allowLocalOrigin(second);
+  const second = new URL("/mcp", readLocalAddress("MCP_SECOND_ORIGIN", secondOrigin));
   if (second.origin === resource.origin)
     throw new CheckFailure("MCP_SECOND_ORIGIN must be distinct");
 
   begin("Request the Bearer challenge");
-  const challenge = await post();
+  const challenge = await post(resource);
   const { resourceMetadataUrl, scope } = extractWWWAuthenticateParams(challenge);
   check(
     "No token receives the read-only Bearer challenge",
@@ -502,6 +511,7 @@ async function main() {
       }
       const { code, iss, cookie } = await signInAndApprove(
         credentials,
+        { api, web },
         issuer,
         email,
         databaseUrl,
@@ -539,6 +549,7 @@ async function main() {
     await expectStatus("Cookie alone", () => post(resource, { Cookie: owner.cookie }), 401);
     begin("Create the local API key");
     const apiKeyResponse = await oauthPost(
+      web,
       issuer,
       "/api-key/create",
       { name: "Local MCP check" },
@@ -551,7 +562,7 @@ async function main() {
     try {
       await expectStatus("API key alone", () => post(resource, { "x-api-key": key }), 401);
     } finally {
-      await deleteLocalKey(issuer, id, owner.cookie);
+      await deleteLocalKey(web, issuer, id, owner.cookie);
     }
     const [header, payload, signature] = token.split(".");
     const tampered = `${header}.${payload}.${signature?.[0] === "A" ? "B" : "A"}${signature?.slice(1)}`;
@@ -610,21 +621,21 @@ async function main() {
     );
 
     begin("Send the stripped 2026 request");
-    const strippedModern = await rawPost(modernCall.body, token);
+    const strippedModern = await rawPost(resource, modernCall.body, token);
     check(
       "2026 request without the MCP and Accept headers",
       strippedModern.status === 400,
       String(strippedModern.status),
     );
     begin("Send the stripped 2025 request");
-    const strippedLegacy = await rawPost(JSON.stringify(toolCall), token);
+    const strippedLegacy = await rawPost(resource, JSON.stringify(toolCall), token);
     check(
       "2025 request without the MCP and Accept headers",
       strippedLegacy.status === 406,
       String(strippedLegacy.status),
     );
     begin("Read the first complete 2025 SSE data event");
-    const legacyStream = await rawPost(JSON.stringify(toolCall), token, true);
+    const legacyStream = await rawPost(resource, JSON.stringify(toolCall), token, true);
     check(
       "2025 SSE first data event arrives within 60 seconds",
       legacyStream.status === 200 &&
