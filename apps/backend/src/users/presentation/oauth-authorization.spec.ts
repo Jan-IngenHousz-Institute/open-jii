@@ -40,7 +40,9 @@ import {
   verifications,
 } from "@repo/database";
 
-import { queuedDeliveriesFor } from "../../test/notification-deliveries";
+import { NotificationsService } from "../../common/modules/email/services/notifications/notifications.service";
+import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
+import { queuedDeliveriesFor, withNotificationTransport } from "../../test/notification-deliveries";
 import { TestHarness } from "../../test/test-harness";
 import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
 import { NotifyAppConnectionUseCase } from "../application/use-cases/notify-app-connection/notify-app-connection";
@@ -121,7 +123,7 @@ async function signIn() {
     .getSetCookie()
     .map((entry) => entry.split(";", 1)[0])
     .join("; ");
-  return { cookie, userId: response.user.id };
+  return { cookie, userId: response.user.id, email };
 }
 
 async function seedClient(overrides: Partial<typeof oauthClients.$inferInsert> = {}) {
@@ -1305,7 +1307,7 @@ describe("app connection notices", () => {
     return deliveries;
   }
 
-  it("notifies only the researcher who connects an app and stays quiet when they sign in again", async () => {
+  it("emails only the researcher who connects an app and stays quiet on repeat approval", async () => {
     const owner = await signInResearcher();
     const other = await signInResearcher();
     const app = await seedClient({ name: appName });
@@ -1329,15 +1331,26 @@ describe("app connection notices", () => {
     const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
     await expectQueuedEmails(other.userId);
 
-    const { location } = await authorize(app.clientId, owner.cookie);
-    expect(location.searchParams.get("code")).toBeTruthy();
-    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(deliveries);
+    const mail = testApp.module.get(NotificationsService);
+    await withNotificationTransport(mail, owner.email, async (sendMail) => {
+      const worker = testApp.module.get(NotificationOutboxWorker);
+      expect(await worker.drain()).toMatchObject({ sent: 1 });
+      expect(sendMail).toHaveBeenCalledOnce();
+      expect(sendMail.mock.calls[0][0].to).toBe(owner.email);
+      const sent = [{ ...deliveries[0], status: "sent" }];
 
-    const repeat = await authorize(app.clientId, owner.cookie, { prompt: "consent" });
-    await approve(repeat.location, owner.cookie);
-    expect(await appNotices()).toEqual([notice]);
-    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(deliveries);
-    await expectQueuedEmails(other.userId);
+      const { location } = await authorize(app.clientId, owner.cookie);
+      expect(location.searchParams.get("code")).toBeTruthy();
+      expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
+
+      const repeat = await authorize(app.clientId, owner.cookie, { prompt: "consent" });
+      await approve(repeat.location, owner.cookie);
+      expect(await appNotices()).toEqual([notice]);
+      expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
+      await expectQueuedEmails(other.userId);
+      expect(await worker.drain()).toMatchObject({ sent: 0 });
+      expect(sendMail).toHaveBeenCalledOnce();
+    });
   });
 
   it("notifies once when two requests observe the same stored approval", async () => {
