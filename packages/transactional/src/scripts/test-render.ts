@@ -2,10 +2,12 @@
  * Renders all emails and writes the HTML output to dist/email-previews/.
  */
 import { mkdirSync, writeFileSync } from "fs";
+import assert from "node:assert/strict";
 import { join } from "path";
 
 import { renderAccessGrantedNotification } from "../render/access-granted-notification.ts";
 import { renderApiKeyCreatedNotification } from "../render/api-key-created-notification.ts";
+import { renderAppConnectionNotification } from "../render/app-connection-notification.ts";
 import { renderCalibrationRunApprovedNotification } from "../render/calibration-run-approved-notification.ts";
 import { renderCalibrationRunAwaitingApprovalNotification } from "../render/calibration-run-awaiting-approval-notification.ts";
 import { renderCalibrationRunRejectedNotification } from "../render/calibration-run-rejected-notification.ts";
@@ -167,6 +169,39 @@ async function main(): Promise<void> {
       securityUrl: `${baseUrl}/en-US/platform/account/security`,
     }),
   );
+
+  const app = {
+    host,
+    baseUrl,
+    appName: "Research Notebook",
+    securityUrl: `${baseUrl}/en-US/platform/account/security`,
+  };
+  const connected = await renderAppConnectionNotification({
+    ...app,
+    type: "app_connected",
+    connectedAt: "2026-12-02T09:30:00.000Z",
+    readAccess: "true",
+    writeAccess: "true",
+  });
+  write("app-connected", { ...connected, preview: connected.subject });
+  const disconnected = await renderAppConnectionNotification({ ...app, type: "app_disconnected" });
+  write("app-disconnected", { ...disconnected, preview: disconnected.subject });
+
+  for (const [fixture, appName] of [
+    ["unbroken", "W".repeat(160)],
+    ["multi-word", "Research Notebook ".repeat(9).trim()],
+    ["field", "Research Notebook for crop trials Field"],
+    ["lab", "Research Notebook for crop trials Lab"],
+  ] as const) {
+    const message = await renderAppConnectionNotification({
+      ...app,
+      appName,
+      type: "app_disconnected",
+    });
+    assert.ok(message.html.includes(appName));
+    assert.ok(message.text.replace(/\s+/g, " ").includes(appName));
+    write(`app-disconnected-${fixture}-name`, { ...message, preview: message.subject });
+  }
 
   write(
     "calibration-run-approved",

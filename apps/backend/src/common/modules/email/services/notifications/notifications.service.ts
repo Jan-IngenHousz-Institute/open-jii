@@ -6,6 +6,8 @@ import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.sche
 import type { EmailUnsubscribe } from "@repo/transactional/components/email-layout";
 import { renderAccessGrantedNotification } from "@repo/transactional/render/access-granted-notification";
 import { renderApiKeyCreatedNotification } from "@repo/transactional/render/api-key-created-notification";
+import type { AppConnectionNotificationDetails } from "@repo/transactional/render/app-connection-notification";
+import { renderAppConnectionNotification } from "@repo/transactional/render/app-connection-notification";
 import { renderCalibrationRunApprovedNotification } from "@repo/transactional/render/calibration-run-approved-notification";
 import { renderCalibrationRunAwaitingApprovalNotification } from "@repo/transactional/render/calibration-run-awaiting-approval-notification";
 import { renderCalibrationRunRejectedNotification } from "@repo/transactional/render/calibration-run-rejected-notification";
@@ -880,6 +882,39 @@ export class NotificationsService {
         this.sendFailure(error, {
           msg: "Failed to send passkey added notification",
           operation: "sendPasskeyAddedNotification",
+          error,
+        }),
+    );
+  }
+
+  async sendAppConnectionNotification(input: AppConnectionNotificationDetails & { email: string }) {
+    const { email, ...details } = input;
+
+    return await tryCatch(
+      async () => {
+        const baseUrl = this.emailConfigService.getBaseUrl();
+        const { host } = new URL(baseUrl);
+        const { href: securityUrl } = new URL("/platform/account/security", baseUrl);
+        const rendered = await renderAppConnectionNotification({
+          ...details,
+          host,
+          baseUrl,
+          securityUrl,
+        });
+
+        await this.dispatch({ to: email, ...rendered });
+        this.logger.log({
+          msg: "App connection notification sent",
+          operation: "sendAppConnectionNotification",
+          type: details.type,
+          status: "success",
+        });
+      },
+      (error) =>
+        this.sendFailure(error, {
+          msg: "Failed to send app connection notification",
+          operation: "sendAppConnectionNotification",
+          type: details.type,
           error,
         }),
     );

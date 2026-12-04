@@ -300,6 +300,18 @@ const NOTIFICATION_EMAILS: { [T in NotificationType]?: EmailSender<T> } = {
     email.sendApiKeyCreatedNotification({ keyName: params.keyName, email: recipientEmail }),
   passkey_added: (email, { params, recipientEmail }) =>
     email.sendPasskeyAddedNotification({ passkeyName: params.passkeyName, email: recipientEmail }),
+  app_connected: (email, { params, recipientEmail }) =>
+    email.sendAppConnectionNotification({
+      type: "app_connected",
+      ...params,
+      email: recipientEmail,
+    }),
+  app_disconnected: (email, { params, recipientEmail }) =>
+    email.sendAppConnectionNotification({
+      type: "app_disconnected",
+      ...params,
+      email: recipientEmail,
+    }),
 };
 
 /** Turns a stored notification into the email its type sends. */

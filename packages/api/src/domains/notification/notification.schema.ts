@@ -57,6 +57,8 @@ export const zNotificationType = z.enum([
   "data_upload_failed",
   "api_key_created",
   "passkey_added",
+  "app_connected",
+  "app_disconnected",
 ]);
 
 export type NotificationType = z.infer<typeof zNotificationType>;
@@ -70,6 +72,8 @@ export type NotificationResourceType = z.infer<typeof zNotificationResourceType>
  */
 export type NotificationChannelPolicy = "never" | "preference" | "always";
 
+type NotificationParam = z.ZodString | z.ZodLiteral<"true">;
+
 interface NotificationTypeDefinition {
   category: NotificationCategory;
   channels: Record<NotificationChannel, NotificationChannelPolicy>;
@@ -77,7 +81,7 @@ interface NotificationTypeDefinition {
    * The display values a producer must capture when the event happens. Optional
    * values are for what the event may not carry, such as a requester's message.
    */
-  params: z.ZodObject<Record<string, z.ZodString | z.ZodOptional<z.ZodString>>>;
+  params: z.ZodObject<Record<string, NotificationParam | z.ZodOptional<NotificationParam>>>;
 }
 
 const experiment = z.object({ experimentName: z.string() });
@@ -256,6 +260,21 @@ export const NOTIFICATION_TYPES = {
     category: "account_security",
     channels: { email: "always" },
     params: z.object({ passkeyName: z.string().optional() }),
+  },
+  app_connected: {
+    category: "account_security",
+    channels: { email: "always" },
+    params: z.object({
+      appName: z.string().optional(),
+      readAccess: z.literal("true").optional(),
+      writeAccess: z.literal("true").optional(),
+      connectedAt: z.string().datetime(),
+    }),
+  },
+  app_disconnected: {
+    category: "account_security",
+    channels: { email: "always" },
+    params: z.object({ appName: z.string().optional() }),
   },
 } satisfies Record<NotificationType, NotificationTypeDefinition>;
 
