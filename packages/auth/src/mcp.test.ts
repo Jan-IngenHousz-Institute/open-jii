@@ -6,6 +6,8 @@ describe("oauthAddresses", () => {
   it.each([
     ["https://api.openjii.org", "https://openjii.org"],
     ["https://api.openjii.org/", "https://openjii.org/"],
+    ["https://api.openjii.org///", "https://openjii.org///"],
+    [`https://api.openjii.org${"/".repeat(100_000)}`, `https://openjii.org${"/".repeat(100_000)}`],
   ])("builds the OAuth addresses for %s and %s", (apiUrl, webUrl) => {
     expect(oauthAddresses(apiUrl, webUrl)).toEqual({
       issuer: "https://api.openjii.org/api/v1/auth",

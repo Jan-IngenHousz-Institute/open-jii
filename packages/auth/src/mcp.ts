@@ -1,9 +1,15 @@
 import { sharedAuthOptions } from "./options.ts";
 
+// Trimmed the way Better Auth trims its baseURL, so the issuer matches the one it signs with.
+function withoutTrailingSlashes(url: string) {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
+}
+
 export function oauthAddresses(apiUrl = "http://localhost:3020", webUrl = "http://localhost:3000") {
-  // Both trimmed the way Better Auth trims its baseURL, so the issuer matches the one it signs with.
-  const apiOrigin = apiUrl.replace(/\/+$/, "");
-  const webOrigin = webUrl.replace(/\/+$/, "");
+  const apiOrigin = withoutTrailingSlashes(apiUrl);
+  const webOrigin = withoutTrailingSlashes(webUrl);
   return {
     issuer: `${apiOrigin}${sharedAuthOptions.basePath}`,
     resource: `${apiOrigin}/mcp`,
