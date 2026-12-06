@@ -4,13 +4,17 @@ import type { Socket } from "node:net";
 
 import { AUTH_CLIENT_NETWORK_KEY_HEADER } from "@repo/auth/options";
 
-import { setAuthClientNetworkKey } from "./auth-client-network.middleware";
-
 // Other backend specs may have loaded the middleware with the shared auth mock.
 vi.hoisted(() => vi.resetModules());
 vi.unmock("@repo/auth/server");
 
-async function applyMiddleware(headers: IncomingHttpHeaders, remoteAddress?: string) {
+async function applyMiddleware(
+  headers: IncomingHttpHeaders,
+  remoteAddress?: string,
+  { firstRequest = false } = {},
+) {
+  if (firstRequest) vi.resetModules();
+  const { setAuthClientNetworkKey } = await import("./auth-client-network.middleware");
   const socket = fromPartial<Socket>({ remoteAddress });
   let continued = false;
   await setAuthClientNetworkKey(fromPartial({ headers, socket }), fromPartial({}), () => {
@@ -43,7 +47,7 @@ describe("setAuthClientNetworkKey", () => {
   it("uses the peer's key for a missing, single-entry or malformed forwarded chain", async () => {
     const peer = "10.0.0.1";
     const key = await keyFor(peer);
-    expect(await applyMiddleware({}, peer)).toBe(key);
+    expect(await applyMiddleware({}, peer, { firstRequest: true })).toBe(key);
     expect(await applyMiddleware({ "x-forwarded-for": "192.0.2.1" }, `::ffff:${peer}`)).toBe(key);
     expect(await applyMiddleware({ "x-forwarded-for": "invalid, 203.0.113.1" }, peer)).toBe(key);
     expect(await applyMiddleware({}, "10.0.0.2")).toBe(await keyFor("10.0.0.2"));
@@ -51,7 +55,8 @@ describe("setAuthClientNetworkKey", () => {
   });
 
   it("groups IPv6 peers by /64", async () => {
-    expect(await applyMiddleware({}, "fd00:0:0:1::1")).toBe(await keyFor("fd00:0:0:1::2"));
+    const key = await applyMiddleware({}, "fd00:0:0:1::1", { firstRequest: true });
+    expect(key).toBe(await keyFor("fd00:0:0:1::2"));
     expect(await applyMiddleware({}, "fd00:0:0:2::1")).not.toBe(await keyFor("fd00:0:0:1::2"));
   });
 
