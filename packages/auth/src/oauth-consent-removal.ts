@@ -11,7 +11,7 @@ const authorizationCodeOwner = z.object({
   query: z.object({ client_id: z.string() }),
 });
 
-function readCodeOwner(value: string) {
+export function readCodeOwner(value: string) {
   try {
     const parsed: unknown = JSON.parse(value);
     return authorizationCodeOwner.safeParse(parsed).data;

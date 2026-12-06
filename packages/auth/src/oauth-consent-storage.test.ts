@@ -1,154 +1,205 @@
-import { memoryAdapter } from "better-auth/adapters/memory";
-import { describe, expect, it, vi } from "vitest";
+import { createHash, randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
 
-import type { DatabaseInstance, SQL, Transaction } from "@repo/database";
-import { db, oauthConsents, verifications } from "@repo/database";
+import {
+  db,
+  eq,
+  inArray,
+  oauthClients,
+  oauthConsents,
+  profiles,
+  users,
+  verifications,
+} from "@repo/database";
 
-import { withOAuthConsentStorage } from "./oauth-consent-storage.ts";
+import { auth } from "./server.ts";
 
-const consentModel = {
-  id: "consents",
-  schema: {
-    oauthConsent: {
-      fields: { clientId: { type: "string" }, userId: { type: "string" } },
+const { adapter } = await auth.$context;
+
+const inTenMinutes = () => new Date(Date.now() + 10 * 60 * 1_000);
+
+async function seedUser() {
+  const [user] = await db
+    .insert(users)
+    .values({ name: "Researcher", email: `${randomUUID()}@example.com` })
+    .returning({ id: users.id });
+  return user.id;
+}
+
+async function seedClient() {
+  const clientId = randomUUID();
+  await db.insert(oauthClients).values({
+    clientId,
+    redirectUris: ["https://research-app.example/callback"],
+    tokenEndpointAuthMethod: "none",
+  });
+  return clientId;
+}
+
+async function seedApproval(clientId: string, userId: string | null) {
+  const now = new Date();
+  const [approval] = await db
+    .insert(oauthConsents)
+    .values({
+      clientId,
+      userId,
+      referenceId: userId ? null : randomUUID(),
+      scopes: ["openid"],
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning({ id: oauthConsents.id });
+  return approval.id;
+}
+
+function codeValue(userId: string, clientId: string) {
+  return JSON.stringify({ type: "authorization_code", userId, query: { client_id: clientId } });
+}
+
+function codeIdentifier() {
+  return createHash("sha256").update(randomUUID()).digest("base64url");
+}
+
+async function seedCode(userId: string, clientId: string) {
+  const [code] = await db
+    .insert(verifications)
+    .values({
+      identifier: codeIdentifier(),
+      value: codeValue(userId, clientId),
+      expiresAt: inTenMinutes(),
+    })
+    .returning({ id: verifications.id });
+  return code.id;
+}
+
+function storedCodes(ids: string[]) {
+  return db
+    .select({ id: verifications.id })
+    .from(verifications)
+    .where(inArray(verifications.id, ids));
+}
+
+function approvalsOf(userId: string) {
+  return db
+    .select({ clientId: oauthConsents.clientId })
+    .from(oauthConsents)
+    .where(eq(oauthConsents.userId, userId));
+}
+
+function createApproval(clientId: string, userId: string) {
+  const now = new Date();
+  return adapter.create({
+    model: "oauthConsent",
+    data: { clientId, userId, scopes: ["openid"], createdAt: now, updatedAt: now },
+  });
+}
+
+function createCode(clientId: string, userId: string) {
+  return adapter.create({
+    model: "verification",
+    data: {
+      identifier: codeIdentifier(),
+      value: codeValue(userId, clientId),
+      expiresAt: inTenMinutes(),
     },
-  },
-} as const;
-
-const unusedDatabase = {
-  transaction: () => Promise.reject(new Error("The database handles only approvals by id.")),
-} as unknown as DatabaseInstance;
-
-function storage(database = unusedDatabase) {
-  const tables: Record<string, Record<string, unknown>[]> = {
-    oauthConsent: [
-      { id: "consent-1", clientId: "app", userId: "user-1" },
-      { id: "consent-2", clientId: "other-app", userId: "user-1" },
-    ],
-    verification: [{ id: "verification-1", identifier: "auth-state:1", value: "{}" }],
-  };
-  const adapter = withOAuthConsentStorage(
-    memoryAdapter(tables)({ plugins: [consentModel] }),
-    database,
-  );
-  return { adapter, tables };
+  });
 }
-
-type ConsentOwner = Pick<typeof oauthConsents.$inferSelect, "userId" | "clientId">;
-type Verification = Pick<typeof verifications.$inferSelect, "id" | "value">;
-
-const owner = { userId: "user-1", clientId: "app" };
-
-function code(id: string, userId: string, clientId: string): Verification {
-  return {
-    id,
-    value: JSON.stringify({ type: "authorization_code", userId, query: { client_id: clientId } }),
-  };
-}
-
-function consentTransaction(removed: ConsentOwner[], candidates: Verification[] = []) {
-  const findCodes = vi.fn<() => Promise<Verification[]>>().mockResolvedValue(candidates);
-  const deleteCodes = vi.fn<(ids: unknown[]) => Promise<void>>().mockResolvedValue(undefined);
-  const tx = {
-    delete: (table: typeof oauthConsents | typeof verifications) => {
-      if (table === oauthConsents) {
-        return { where: () => ({ returning: () => Promise.resolve(removed) }) };
-      }
-      return {
-        where: (condition: SQL) =>
-          deleteCodes(db.delete(verifications).where(condition).toSQL().params),
-      };
-    },
-    select: () => ({ from: () => ({ where: findCodes }) }),
-  };
-  const database = {
-    transaction: (run: (transaction: Transaction) => Promise<void>) =>
-      run(tx as unknown as Transaction),
-  } as unknown as DatabaseInstance;
-
-  return { ...storage(database), findCodes, deleteCodes };
-}
-
-const deleteApproval = { model: "oauthConsent", where: [{ field: "id", value: "consent-1" }] };
 
 describe("withOAuthConsentStorage", () => {
   it("passes deletes of other records to the adapter", async () => {
-    const { adapter, tables } = storage();
-    await adapter.delete({
-      model: "verification",
-      where: [{ field: "id", value: "verification-1" }],
-    });
+    const userId = await seedUser();
+    const clientId = await seedClient();
+    await seedApproval(clientId, userId);
+    const code = await seedCode(userId, clientId);
+    const other = await seedCode(userId, clientId);
+
+    await adapter.delete({ model: "verification", where: [{ field: "id", value: other }] });
     await adapter.delete({
       model: "oauthConsent",
-      where: [{ field: "clientId", value: "other-app" }],
+      where: [{ field: "clientId", value: clientId }],
     });
 
-    expect(tables.verification).toEqual([]);
-    expect(tables.oauthConsent.map(({ id }) => id)).toEqual(["consent-1"]);
+    expect(await storedCodes([code, other])).toEqual([{ id: code }]);
+    expect(await approvalsOf(userId)).toEqual([]);
   });
 
-  it("keeps every other adapter operation", async () => {
-    const { adapter } = storage();
-    await adapter.create({
-      model: "oauthConsent",
-      data: { clientId: "third-app", userId: "user-2" },
-    });
+  it("removes an approval by id with only its user's unused codes for that app", async () => {
+    const userId = await seedUser();
+    const otherUser = await seedUser();
+    const clientId = await seedClient();
+    const otherApp = await seedClient();
+    const approval = await seedApproval(clientId, userId);
+    await seedApproval(otherApp, userId);
+    const removed = [await seedCode(userId, clientId), await seedCode(userId, clientId)];
+    const kept = [await seedCode(userId, otherApp), await seedCode(otherUser, clientId)];
 
-    expect(
-      await adapter.findMany({
-        model: "oauthConsent",
-        where: [{ field: "userId", value: "user-2" }],
-      }),
-    ).toEqual([expect.objectContaining({ clientId: "third-app", userId: "user-2" })]);
-  });
+    await adapter.delete({ model: "oauthConsent", where: [{ field: "id", value: approval }] });
 
-  it("removes an approval by id in the database, not through the adapter", async () => {
-    const { adapter, tables } = storage();
-
-    await expect(adapter.delete(deleteApproval)).rejects.toThrow(
-      "The database handles only approvals by id.",
-    );
-    expect(tables.oauthConsent).toHaveLength(2);
+    expect(await approvalsOf(userId)).toEqual([{ clientId: otherApp }]);
+    expect(await storedCodes(removed)).toEqual([]);
+    expect(await storedCodes(kept)).toHaveLength(kept.length);
   });
 
   it.each([
-    { reason: "the approval is missing", removed: [] },
-    { reason: "the approval has no user", removed: [{ ...owner, userId: null }] },
-  ])("leaves authorization codes alone when $reason", async ({ removed }) => {
-    const { adapter, findCodes, deleteCodes } = consentTransaction(removed);
+    { reason: "is already gone", userless: false },
+    { reason: "has no user", userless: true },
+  ])("leaves codes alone when the removed approval $reason", async ({ userless }) => {
+    const userId = await seedUser();
+    const clientId = await seedClient();
+    const approval = userless ? await seedApproval(clientId, null) : randomUUID();
+    const code = await seedCode(userId, clientId);
 
-    await expect(adapter.delete(deleteApproval)).resolves.toBeUndefined();
+    await adapter.delete({ model: "oauthConsent", where: [{ field: "id", value: approval }] });
 
-    expect(findCodes).not.toHaveBeenCalled();
-    expect(deleteCodes).not.toHaveBeenCalled();
+    expect(await storedCodes([code])).toEqual([{ id: code }]);
   });
 
-  it("deletes only codes for the removed approval's user and app", async () => {
-    const { adapter, deleteCodes } = consentTransaction(
-      [owner],
-      [
-        code("first", owner.userId, owner.clientId),
-        code("other-app", owner.userId, "other-app"),
-        code("other-user", "user-2", owner.clientId),
-        { id: "other-verification", value: JSON.stringify({ type: "sign-in" }) },
-        code("second", owner.userId, owner.clientId),
-      ],
-    );
+  it("stores an approval for an open account and refuses one for a closed account", async () => {
+    const userId = await seedUser();
+    const closedUser = await seedUser();
+    const clientId = await seedClient();
+    await db.insert(profiles).values({
+      userId: closedUser,
+      firstName: "Closed",
+      lastName: "Account",
+      deletedAt: new Date(),
+    });
 
-    await adapter.delete(deleteApproval);
+    await createApproval(clientId, userId);
+    await expect(createApproval(clientId, closedUser)).rejects.toMatchObject({
+      statusCode: 403,
+      body: { error: "access_denied" },
+    });
 
-    expect(deleteCodes).toHaveBeenCalledExactlyOnceWith(["first", "second"]);
+    expect(await approvalsOf(userId)).toEqual([{ clientId }]);
+    expect(await approvalsOf(closedUser)).toEqual([]);
   });
 
-  it("leaves other verifications in place when no code matches the removed approval", async () => {
-    const { adapter, findCodes, deleteCodes } = consentTransaction(
-      [owner],
-      [code("other-user", "user-2", owner.clientId)],
-    );
+  it("stores a code only for an app the user has approved", async () => {
+    const userId = await seedUser();
+    const approvedApp = await seedClient();
+    const otherApp = await seedClient();
+    await seedApproval(approvedApp, userId);
 
-    await adapter.delete(deleteApproval);
+    expect(await createCode(approvedApp, userId)).toMatchObject({
+      value: codeValue(userId, approvedApp),
+    });
+    expect(await createCode(otherApp, userId)).toBeNull();
+  });
 
-    expect(findCodes).toHaveBeenCalledOnce();
-    expect(deleteCodes).not.toHaveBeenCalled();
+  it("stores other verifications through the adapter", async () => {
+    const identifier = `sign-in-otp-${randomUUID()}`;
+
+    await adapter.create({
+      model: "verification",
+      data: { identifier, value: "123456", expiresAt: inTenMinutes() },
+    });
+
+    expect(
+      await db
+        .select({ value: verifications.value })
+        .from(verifications)
+        .where(eq(verifications.identifier, identifier)),
+    ).toEqual([{ value: "123456" }]);
   });
 });

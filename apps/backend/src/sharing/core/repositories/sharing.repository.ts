@@ -40,6 +40,8 @@ import {
   upsertGrant,
   users,
   deleteGranteeGrant,
+  isLivingUser,
+  lockUserAccount,
   workbooks,
 } from "@repo/database";
 import type {
@@ -73,14 +75,12 @@ import {
   findResourceAdminIds,
   findResourceMemberIds,
   findStaffedResource,
-  isLivingUser,
   livingOrgAdminIdsSql,
   livingOrgOwnerIdsSql,
   livingOrgPlainMemberIdsSql,
   lockAndFindBlockingResources,
   lockOrgOwnerships,
   lockStaffedResource,
-  lockUserAccount,
   seedCreatorControl,
   STAFFED_RESOURCE_TABLES,
 } from "../resource-staffing";
