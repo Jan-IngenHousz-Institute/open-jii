@@ -817,7 +817,7 @@ describe("app connection notices", () => {
     expect(received).toHaveLength(1);
   });
 
-  it("notifies once when two requests observe the same stored approval", async () => {
+  it("notifies once when overlapping approvals save the same permission upgrade", async () => {
     const owner = await signInResearcher();
     const approvedScopes = [...scopes, MCP_SCOPES.write];
     const app = await seedClient({ name: appName, scopes: approvedScopes });
@@ -827,43 +827,62 @@ describe("app connection notices", () => {
     const requestUpgrade = () =>
       authorize(app.clientId, owner.cookie, { scope: approvedScopes.join(" ") });
     const [first, second] = await Promise.all([requestUpgrade(), requestUpgrade()]);
+    const [{ id }] = await listConsents(owner.cookie);
+    const savedApproval = () =>
+      db
+        .select({ updatedAt: oauthConsents.updatedAt })
+        .from(oauthConsents)
+        .where(eq(oauthConsents.id, id));
     const before = hooks.before;
-    let release!: () => void;
-    const ready = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const holdApproval = () => {
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return { pending, release };
+    };
+    const gates = [holdApproval(), holdApproval()];
     let captured = 0;
     hooks.before = createAuthMiddleware(async (ctx) => {
       await before?.(ctx);
       if (ctx.path === "/oauth2/consent") {
-        captured += 1;
-        await ready;
+        await gates.at(captured++)?.pending;
       }
     });
-    vi.setSystemTime(Date.now());
-    const updates = Promise.allSettled([
-      approve(first.location, owner.cookie),
-      approve(second.location, owner.cookie),
-    ]);
+    const updates = [approve(first.location, owner.cookie), approve(second.location, owner.cookie)];
+    const settled = Promise.allSettled(updates);
+    let firstSavedAt: Date;
     try {
       await expect.poll(() => captured).toBe(2);
+      gates[0].release();
+      await Promise.race(updates);
+      [{ updatedAt: firstSavedAt }] = await savedApproval();
+      // Approval timestamps have one-second resolution.
+      await expect
+        .poll(Date.now, { timeout: 2_000 })
+        .toBeGreaterThanOrEqual(firstSavedAt.getTime() + 1_000);
+      gates[1].release();
+      await Promise.all(updates);
+      const [{ updatedAt: secondSavedAt }] = await savedApproval();
+      expect(secondSavedAt.getTime()).toBeGreaterThan(firstSavedAt.getTime());
     } finally {
-      release();
-      await updates;
+      for (const gate of gates) gate.release();
+      await settled;
       hooks.before = before;
-      vi.useRealTimers();
     }
-    expect((await updates).map(({ status }) => status)).toEqual(["fulfilled", "fulfilled"]);
 
     const notices = await appNotices();
     expect(notices).toHaveLength(2);
     expect(notices).toContainEqual(priorNotices[0]);
-    const upgrade = notices.find(({ params }) => params.writeAccess === "true");
-    const connectedAt = z.iso.datetime().parse(upgrade?.params.connectedAt);
     expect(notices).toContainEqual({
       recipientId: owner.userId,
       type: "app_connected",
-      params: { appName, readAccess: "true", writeAccess: "true", connectedAt },
+      params: {
+        appName,
+        readAccess: "true",
+        writeAccess: "true",
+        connectedAt: firstSavedAt.toISOString(),
+      },
     });
     await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
   });
@@ -933,8 +952,8 @@ describe("app connection notices", () => {
     const firstApprovalTime = Date.now();
     vi.setSystemTime(firstApprovalTime);
     try {
+      await approveWith(scopes);
       await approveWith(approvedScopes);
-      vi.setSystemTime(firstApprovalTime + 1_000);
       await approveWith(scopes);
       const [{ id }] = await listConsents(owner.cookie);
       const [saved] = await db
@@ -942,17 +961,17 @@ describe("app connection notices", () => {
         .from(oauthConsents)
         .where(eq(oauthConsents.id, id));
       expect(saved.scopes).toEqual(scopes);
-      expect(await appNotices()).toHaveLength(1);
+      expect(await appNotices()).toHaveLength(2);
 
-      vi.setSystemTime(firstApprovalTime + 2_000);
+      vi.setSystemTime(firstApprovalTime + 1_000);
       await approveWith(approvedScopes);
     } finally {
       vi.useRealTimers();
     }
     const notices = await appNotices();
-    expect(notices).toHaveLength(2);
-    expect(notices.map(({ params }) => params.writeAccess)).toEqual(["true", "true"]);
-    await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
+    expect(notices).toHaveLength(3);
+    expect(notices.filter(({ params }) => params.writeAccess === "true")).toHaveLength(2);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected", "app_connected");
   });
 
   it("notifies again when the researcher reconnects the app", async () => {
