@@ -4,6 +4,7 @@ import type {
   ExperimentQueryParams,
   ExperimentTableMetadata,
   ExperimentTableType,
+  ExperimentViewColumn,
 } from "../models/experiment-data.model";
 import type { StoreQueryColumn } from "./serving-store.port";
 
@@ -35,7 +36,10 @@ export interface ExperimentTableReads {
 
   tablesMetadata(experimentId: string): Promise<Result<ExperimentTableMetadata[]>>;
 
-  viewColumns(tableType: ExperimentTableType, identifier: string): Promise<Result<string[]>>;
+  viewColumns(
+    tableType: ExperimentTableType,
+    identifier: string,
+  ): Promise<Result<ExperimentViewColumn[]>>;
 
   buildQuery(params: ExperimentQueryParams): Promise<Result<TableQuery>>;
 

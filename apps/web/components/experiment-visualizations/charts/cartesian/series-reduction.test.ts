@@ -7,6 +7,7 @@ import {
   MARKER_POINT_LIMIT,
   REDUCTION_BUCKETS,
   reduceSeries,
+  sitsOnOneSpot,
 } from "./series-reduction";
 
 const LENGTH = 4 * REDUCTION_BUCKETS * 3;
@@ -117,6 +118,53 @@ describe("reduceSeries", () => {
     expect(isReduced).toBe(false);
   });
 
+  it("keeps the marker of a one-point line beside lines too long to mark, and reports no reduction", () => {
+    const x = Array.from({ length: MARKER_POINT_LIMIT + 1 }, (_, i) => i);
+    const series = [
+      lineSeries({ x: [3], y: [5], mode: "lines+markers", error_y: undefined }),
+      lineSeries({ x, y: x, mode: "lines", error_y: undefined }),
+    ];
+
+    const { series: reduced, isReduced } = reduceSeries(
+      series,
+      positionsOf(series),
+      () => undefined,
+    );
+
+    expect(reduced[0].mode).toBe("lines+markers");
+    expect(reduced[0].y).toEqual([5]);
+    expect(isReduced).toBe(false);
+  });
+
+  it("keeps the markers of a line whose points share one spot beside lines too long to mark", () => {
+    const x = Array.from({ length: MARKER_POINT_LIMIT + 1 }, (_, i) => i);
+    const series = [
+      lineSeries({ x: [3, 3], y: [5, 5], mode: "lines+markers", error_y: undefined }),
+      lineSeries({ x, y: x, mode: "lines", error_y: undefined }),
+    ];
+
+    const { series: reduced, isReduced } = reduceSeries(
+      series,
+      positionsOf(series),
+      () => undefined,
+    );
+
+    expect(reduced[0].mode).toBe("lines+markers");
+    expect(isReduced).toBe(false);
+  });
+
+  it("reports no reduction for an empty line styled with markers beside lines too long to mark", () => {
+    const x = Array.from({ length: MARKER_POINT_LIMIT + 1 }, (_, i) => i);
+    const series = [
+      lineSeries({ x: [], y: [], mode: "lines+markers", error_y: undefined }),
+      lineSeries({ x, y: x, mode: "lines", error_y: undefined }),
+    ];
+
+    const { isReduced } = reduceSeries(series, positionsOf(series), () => undefined);
+
+    expect(isReduced).toBe(false);
+  });
+
   it("leaves a scatter's markers alone however many there are", () => {
     const x = Array.from({ length: MARKER_POINT_LIMIT * 3 }, (_, i) => i);
     const series = [
@@ -136,5 +184,21 @@ describe("reduceSeries", () => {
   it("reads a numeric string, as the API sends every cell, as a number rather than a date", () => {
     expect(axisPosition("12.5")).toBe(12.5);
     expect(axisPosition("-3")).toBe(-3);
+  });
+});
+
+describe("sitsOnOneSpot", () => {
+  it.each([
+    { x: [3], y: [5], expected: true },
+    { x: [3, 3], y: [5, 5], expected: true },
+    { x: [3, 3, 3], y: [5, null, 5], expected: true },
+    { x: [3, null, 3], y: [5, 5, 5], expected: true },
+    { x: [3, 3], y: [5, Number.NaN], expected: true },
+    { x: [3, 3], y: [5, 6], expected: false },
+    { x: [3, 4], y: [5, 5], expected: false },
+    { x: [3], y: [null], expected: false },
+    { x: [], y: [], expected: false },
+  ])("is $expected for x $x and y $y", ({ x, y, expected }) => {
+    expect(sitsOnOneSpot(x, y)).toBe(expected);
   });
 });

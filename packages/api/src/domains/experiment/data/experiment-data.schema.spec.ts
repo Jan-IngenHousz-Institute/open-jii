@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { parseNumericExclusionToken } from "../../../transforms/numeric-filter-token.ts";
 import {
   DISTINCT_VALUES_MAX_LIMIT,
   MAX_CHART_FILTERS,
@@ -76,6 +77,7 @@ describe("Data filter primitives & distinct values", () => {
         "between",
         "contains",
         "in",
+        "not_in",
       ]) {
         expect(zExperimentDataFilterOperator.parse(op)).toBe(op);
       }
@@ -113,13 +115,16 @@ describe("Data filter primitives & distinct values", () => {
       ).toBe(false);
     });
 
-    it("'in' requires an array; accepts an array", () => {
-      expect(zExperimentDataFilter.safeParse({ ...base, operator: "in", value: "x" }).success).toBe(
-        false,
-      );
-      expect(
-        zExperimentDataFilter.safeParse({ ...base, operator: "in", value: ["a", "b"] }).success,
-      ).toBe(true);
+    it.each(["in", "not_in"])("'%s' requires a non-empty array", (operator) => {
+      for (const value of ["x", [], [null]]) {
+        expect(zExperimentDataFilter.safeParse({ ...base, operator, value }).success).toBe(false);
+      }
+      for (const value of [
+        ["a", "b"],
+        [1, 2],
+      ]) {
+        expect(zExperimentDataFilter.safeParse({ ...base, operator, value }).success).toBe(true);
+      }
     });
 
     it("'between' requires a same-typed 2-tuple", () => {
@@ -337,6 +342,25 @@ describe("data queries & tables", () => {
     });
     expect(d3.orderBy).toBe("timestamp");
     expect(d3.orderDirection).toBe("DESC");
+  });
+
+  it("preserves exact exclusion tokens supplied as JSON strings in a GET filter", () => {
+    const params = new URLSearchParams();
+    params.set("tableName", "raw_data");
+    params.set(
+      "filters",
+      '[{"column":"id","operator":"not_in","value":[1.0000000000000001,"1.0000000000000001"]}]',
+    );
+    const query = zExperimentDataQuery.parse(
+      Object.fromEntries(new URLSearchParams(params.toString())),
+    );
+    const value = query.filters?.[0]?.value;
+    expect(value).toEqual([1, "1.0000000000000001"]);
+    if (!Array.isArray(value)) throw new Error("Expected an exclusion list");
+    expect(value.map((item) => parseNumericExclusionToken(item, "BIGINT").kind)).toEqual([
+      "number",
+      "precision",
+    ]);
   });
 
   it("zExperimentDataQuery allows pageSize up to 1000, rejects above", () => {

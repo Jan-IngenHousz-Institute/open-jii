@@ -4,7 +4,14 @@ import { apiKeys, eq } from "@repo/database";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import type { AccessDecision } from "../../../../authorization/authorization.service";
-import { assertFailure, assertSuccess, success } from "../../../../common/utils/fp-utils";
+import { ServingStoreClientService } from "../../../../common/modules/serving-store/services/client/client.service";
+import {
+  AppError,
+  assertFailure,
+  assertSuccess,
+  failure,
+  success,
+} from "../../../../common/utils/fp-utils";
 import type { Result } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
 import { UserRepository } from "../../../../users/core/repositories/user.repository";
@@ -15,7 +22,10 @@ import type {
 import { SERVING_STORE_PORT } from "../../../core/ports/serving-store.port";
 import type { ServingStorePort } from "../../../core/ports/serving-store.port";
 import { ExperimentDataRepository } from "../../../core/repositories/experiment-data.repository";
-import { ExperimentTableChangesService } from "../../services/experiment-table-changes.service";
+import {
+  ExperimentTableChangesService,
+  LISTING_DEADLINE_MS,
+} from "../../services/experiment-table-changes.service";
 import { ACCESS_CHECK_MS, WatchExperimentTablesUseCase } from "./watch-experiment-tables";
 import type { StreamSignIn } from "./watch-experiment-tables";
 
@@ -276,6 +286,70 @@ describe("WatchExperimentTablesUseCase", () => {
       value: { type: "changed", tables: [{ identifier: "raw_data", totalRows: 11 }] },
     });
   });
+
+  it.each([
+    {
+      read: "the tables listing",
+      list: (repository: ExperimentDataRepository, experimentId: string) =>
+        repository.listedTablesMetadata(experimentId, "store"),
+    },
+    {
+      read: "a cold data read",
+      list: (repository: ExperimentDataRepository, experimentId: string) =>
+        repository.tablesMetadata(experimentId, "store"),
+    },
+  ])(
+    "should leave $read the listing it shares with a watch that stopped waiting for it",
+    async ({ list }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+      const { experiment } = await testApp.createExperiment({
+        name: "Slow store",
+        userId: testUserId,
+      });
+      const client = testApp.module.get(ServingStoreClientService);
+      const since = "2026-12-03 09:00:00.000000";
+      vi.spyOn(client, "stream").mockImplementation((_sql, _settings, take) => {
+        take([since, "1:x", since, "1:x", "0", "0:0"]);
+        return Promise.resolve(success({ complete: true }));
+      });
+      // The tables and schemas, then the sheets, each take this long, so the listing passes the
+      // watch's deadline unless the store is told to stop.
+      const answerMs = 9_000;
+      const query = vi.spyOn(client, "query").mockImplementation((sql, _settings, signal) => {
+        const rows = sql.includes("UNION ALL")
+          ? [["static", "raw_data", null, "5", since, "123"]]
+          : [];
+        return new Promise((resolve) => {
+          const answer = setTimeout(() => resolve(success({ rows })), answerMs);
+          signal?.addEventListener("abort", () => {
+            clearTimeout(answer);
+            resolve(failure(AppError.timeout("cancelled", "STORE_CANCELLED")));
+          });
+        });
+      });
+      const repository = testApp.module.get(ExperimentDataRepository);
+
+      const opened = useCase.execute(
+        experiment.id,
+        testUserId,
+        "store",
+        sessionOf(testUserId),
+        request.signal,
+      );
+      assertSuccess(opened);
+      const sent = opened.value.next();
+      await vi.waitFor(() => expect(query).toHaveBeenCalled());
+      const page = list(repository, experiment.id);
+      await vi.advanceTimersByTimeAsync(LISTING_DEADLINE_MS);
+      expect(await sent).toEqual({ value: undefined, done: true });
+      await vi.advanceTimersByTimeAsync(2 * answerMs - LISTING_DEADLINE_MS);
+
+      const pageListing = await page;
+      assertSuccess(pageListing);
+      expect(pageListing.value[0].rowCount).toBe(5);
+      expect(query.mock.calls.map((call) => call[2])).toEqual([undefined, undefined, undefined]);
+    },
+  );
 
   describe("rechecking access", () => {
     /** Opens streams without starting them, and gives back the access check each would ask. */

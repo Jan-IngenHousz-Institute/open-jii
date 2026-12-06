@@ -270,7 +270,7 @@ describe("DashboardSharedReadsProvider", () => {
     expect(result.current.c).toBeUndefined();
   });
 
-  it("carries a filter widget's value into the plan and re-plans when it changes", () => {
+  it("carries a not-in filter widget into both charts' plan and re-plans when it changes", () => {
     const a = viz("a", "macro", [
       ["x", "timestamp"],
       ["y", "f0"],
@@ -283,8 +283,8 @@ describe("DashboardSharedReadsProvider", () => {
       config: {
         tableName: "macro",
         column: "device_id",
-        operator: "equals",
-        defaultValue: "dev-1",
+        operator: "not_in",
+        defaultValue: ["dev-1"],
       },
     });
     const { wrapper } = setup([a, b], [...widgetsFor([a, b]), filter]);
@@ -301,19 +301,19 @@ describe("DashboardSharedReadsProvider", () => {
     const before = result.current.a;
     expect(before).toEqual(
       expect.objectContaining({
-        filters: [{ column: "device_id", operator: "equals", value: "dev-1" }],
+        filters: [{ column: "device_id", operator: "not_in", value: ["dev-1"] }],
       }),
     );
     expect(result.current.b).toBe(before);
 
     act(() => {
-      result.current.widget.setValue("dev-2");
+      result.current.widget.setValue(["dev-2"]);
     });
 
     expect(result.current.a).not.toBe(before);
     expect(result.current.a).toEqual(
       expect.objectContaining({
-        filters: [{ column: "device_id", operator: "equals", value: "dev-2" }],
+        filters: [{ column: "device_id", operator: "not_in", value: ["dev-2"] }],
       }),
     );
   });

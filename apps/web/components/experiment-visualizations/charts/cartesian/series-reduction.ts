@@ -57,6 +57,28 @@ export function rangeEdgePosition(value: unknown): number {
 }
 
 /**
+ * Whether a line's points all sit on one spot, where it strokes nothing and only a marker shows.
+ * Points with no x or no y draw nothing, so they are passed over.
+ */
+export function sitsOnOneSpot(x: CartesianSeries["x"], y: CartesianSeries["y"]): boolean {
+  const spotOf = (value: CartesianSeries["x"][number]) =>
+    value instanceof Date ? value.getTime() : value;
+  const isMissing = (value: string | number | null) => value === null || Number.isNaN(value);
+  const isGap = (index: number) => isMissing(y[index]) || isMissing(spotOf(x[index]));
+
+  const first = y.findIndex((_, index) => !isGap(index));
+  if (first === -1) {
+    return false;
+  }
+
+  const firstX = spotOf(x[first]);
+  const firstY = y[first];
+  return y.every(
+    (value, index) => isGap(index) || (value === firstY && spotOf(x[index]) === firstX),
+  );
+}
+
+/**
  * Line and area series thinned to what the visible range can show, with every per-point array kept
  * in step. The chart's lines share one bucket budget, so ten lines draw no more than one would. Their
  * markers come from the chart's style, never per point, so only data arrays need thinning, and they
@@ -96,13 +118,15 @@ export function reduceSeries(
     return picked.length === xs.length ? one : pickPoints(one, picked);
   });
 
+  // A line whose points sit on one spot is drawn by its marker alone, so it keeps it.
+  const hasDroppableMarkers = (one: CartesianSeries) =>
+    isLine(one) && one.mode === "lines+markers" && one.y.length > 1 && !sitsOnOneSpot(one.x, one.y);
+
   const isThinned = reduced.some((one, index) => one !== series[index]);
-  const hasMarkedLines = reduced.some((one) => isLine(one) && one.mode === "lines+markers");
-  const isDroppingMarkers = hasMarkedLines && visibleLinePoints > MARKER_POINT_LIMIT;
+  const isDroppingMarkers =
+    reduced.some(hasDroppableMarkers) && visibleLinePoints > MARKER_POINT_LIMIT;
   const drawn = isDroppingMarkers
-    ? reduced.map((one) =>
-        isLine(one) && one.mode === "lines+markers" ? { ...one, mode: "lines" as const } : one,
-      )
+    ? reduced.map((one) => (hasDroppableMarkers(one) ? { ...one, mode: "lines" as const } : one))
     : reduced;
 
   return { series: drawn, isReduced: isThinned || isDroppingMarkers };

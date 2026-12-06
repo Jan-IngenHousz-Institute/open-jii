@@ -7,13 +7,15 @@ import { useCallback, useMemo, useState } from "react";
 
 import type { ExperimentSeriesTraceType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { supportsSlopedReferenceLines } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import { useTranslation } from "@repo/i18n";
 import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
 import { useChartAxisPreviewPublisher } from "../../workspace/context/chart-axis-preview-context";
 import { narrowChartConfig } from "../chart-config";
-import { ChartFrame } from "../chart-frame";
+import { ChartConfigError, ChartFrame } from "../chart-frame";
 import type { ChartResolution } from "../chart-resolution-notice";
+import { readColumnsOf } from "../data/data-sources";
 import { useAxisRanges } from "../hooks/use-axis-ranges";
 import { useChartData } from "../hooks/use-chart-data";
 import { useZoomRead } from "../hooks/use-zoom-read";
@@ -34,6 +36,8 @@ interface CartesianRendererProps extends ChartRendererProps {
 // Above this many markers or error bars SVG starts to jank and WebGL earns its context.
 const WEBGL_POINT_MARK_THRESHOLD = 5000;
 
+const NO_ROWS: Record<string, unknown>[] = [];
+
 const NO_ZOOM_READ: ZoomReadPlan = {
   xColumn: "",
   scale: "number",
@@ -50,6 +54,7 @@ export function CartesianRenderer({
   supportsContinuousColor = false,
   supportsSize = false,
 }: CartesianRendererProps) {
+  const { t } = useTranslation("experimentVisualizations");
   const dataSources = visualization.dataConfig.dataSources;
   const xColumn = dataSources.find((ds) => ds.role === "x")?.columnName;
 
@@ -122,11 +127,16 @@ export function CartesianRenderer({
     window: ranges.x,
     enabled: isZoomReadable,
   });
-  const drawnRows = isZoomReadable && zoomRead.rows ? zoomRead.rows : rows;
+  // The bucket path never runs the chart's own read, whose disabled query can still hand back an
+  // earlier filter's rows as its placeholder.
+  const ownRows = isBucketPath ? NO_ROWS : rows;
+  const drawnRows = isZoomReadable && zoomRead.rows ? zoomRead.rows : ownRows;
 
   const isLoading =
     isAwaitingDecision ||
-    (isBucketPath ? zoomRead.rows === undefined && !zoomRead.error : chartData.isLoading);
+    (isBucketPath
+      ? zoomRead.rows === undefined && !zoomRead.error && !zoomRead.hasNoRange
+      : chartData.isLoading);
   const error = isBucketPath ? zoomRead.error : chartData.error;
 
   // KEEP IN SYNC with field reads in `transformCartesianData` and its helpers.
@@ -221,6 +231,18 @@ export function CartesianRenderer({
     }),
     [chartConfig, useIndexForX, isLargeChart, supportsSloped],
   );
+
+  // Until the table's columns are in, every configured column would read as missing. The column
+  // list is cached apart from the read and can lag it, so it only explains a read that failed.
+  const hasColumns = columns.length > 0;
+  const isReadFailed = Boolean(error);
+  const missingColumn =
+    hasColumns && isReadFailed
+      ? readColumnsOf(dataSources).find((name) => !columns.some((column) => column.name === name))
+      : undefined;
+  if (missingColumn !== undefined) {
+    return <ChartConfigError message={t("errors.missingColumn", { column: missingColumn })} />;
+  }
 
   return (
     <ChartFrame
