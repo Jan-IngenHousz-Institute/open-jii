@@ -25,6 +25,7 @@ import { AppError, failure, success } from "../../common/utils/fp-utils";
 import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
+import { DeviceDataSourceService } from "../application/services/device-data-source.service";
 import { GetDeviceObservedExperimentsUseCase } from "../application/use-cases/get-device-observed-experiments/get-device-observed-experiments";
 import { GetIotDeviceFirmwareHistoryUseCase } from "../application/use-cases/get-iot-device-firmware-history/get-iot-device-firmware-history";
 import { ListIotDevicesUseCase } from "../application/use-cases/list-iot-devices/list-iot-devices";
@@ -732,6 +733,30 @@ describe("IotDeviceController", () => {
       const path = testApp.resolveOrpcPath(contract.iot.getIotFleetMonitoring, {});
 
       await testApp.get(path).query(RANGE).expect(StatusCodes.UNAUTHORIZED);
+    });
+
+    it("reads the fleet facts from the store once the session user's store flag is on", async () => {
+      const analyticsAdapter: MockAnalyticsAdapter = testApp.module.get(AnalyticsAdapter);
+      analyticsAdapter.setFlag(FEATURE_FLAGS.STORE_EXPERIMENT_READS, true);
+      const servingStore: ServingStorePort = testApp.module.get(IOT_SERVING_STORE_PORT);
+      vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
+      vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
+      const sourceFor = vi.spyOn(testApp.module.get(DeviceDataSourceService), "sourceFor");
+      const store = vi.spyOn(servingStore, "getDevicesThroughput").mockResolvedValue(success([]));
+      vi.spyOn(servingStore, "getDevicesLastActivity").mockResolvedValue(success(new Map()));
+      vi.spyOn(servingStore, "getDevicesLifecycleEvents").mockResolvedValue(success([]));
+      const warehouse = vi.spyOn(databricksAdapter, "getDevicesThroughput");
+      await testApp.createIotDevice({ createdBy: userId });
+
+      await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getIotFleetMonitoring, {}))
+        .withAuth(userId)
+        .query(RANGE)
+        .expect(StatusCodes.OK);
+
+      expect(sourceFor).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: userId }));
+      expect(store).toHaveBeenCalledOnce();
+      expect(warehouse).not.toHaveBeenCalled();
     });
   });
 
