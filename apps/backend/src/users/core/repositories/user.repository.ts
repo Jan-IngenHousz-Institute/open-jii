@@ -45,6 +45,8 @@ import {
   personalOrgName,
   deleteGranteeGrants,
   resourceGrants,
+  isLivingUser,
+  lockUserAccount,
   workbooks,
 } from "@repo/database";
 import type { AnyColumn, DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
@@ -63,8 +65,6 @@ import {
   findBlockingResources,
   lockAndFindBlockingOrganizations,
   lockAndFindBlockingResources,
-  isLivingUser,
-  lockUserAccount,
 } from "../../../sharing/core/resource-staffing";
 import type { BlockingResourceKey } from "../../../sharing/core/resource-staffing";
 import {
