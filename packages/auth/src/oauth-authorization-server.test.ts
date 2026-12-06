@@ -1,8 +1,9 @@
+import { runWithRequestState } from "@better-auth/core/context";
 import { toNodeHandler } from "better-auth/node";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer, request as httpRequest } from "node:http";
 import type { Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Transaction } from "@repo/database";
 import {
@@ -20,6 +21,8 @@ import {
 } from "@repo/database";
 
 import { defaultOAuthScopes, mcpResource, MCP_SCOPES } from "./mcp.ts";
+import type { OAuthApprovalWrite } from "./oauth-approval-write.ts";
+import { readOAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { removeAuthorizationCodes } from "./oauth-consent-storage.ts";
 import { auth } from "./server.ts";
 
@@ -27,6 +30,7 @@ const basePath = auth.options.basePath;
 const webOrigin = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const redirectUri = "https://research-app.example/callback";
 const scopes = ["openid", "offline_access", MCP_SCOPES.read];
+const readAndWrite = [...scopes, MCP_SCOPES.write];
 const navigation = { origin: webOrigin, accept: "text/html", "sec-fetch-mode": "navigate" };
 const answers = {
   origin: webOrigin,
@@ -47,11 +51,19 @@ interface Answer {
 
 let server: Server;
 let port: number;
+let serverPid: number;
+const approvalWrites = new Map<string, OAuthApprovalWrite | undefined>();
 
 beforeAll(async () => {
+  serverPid = await backendPid(db);
   const handle = toNodeHandler(auth);
+  // Each request gets its own request state, which Better Auth's endpoints then share.
   server = createServer((incoming, outgoing) => {
-    void handle(incoming, outgoing);
+    void runWithRequestState(new WeakMap(), async () => {
+      await handle(incoming, outgoing);
+      const id = incoming.headers["x-test-request"];
+      if (typeof id === "string") approvalWrites.set(id, await readOAuthApprovalWrite());
+    });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -123,7 +135,12 @@ async function seedClient(overrides: Partial<typeof oauthClients.$inferInsert> =
   return client.clientId;
 }
 
-function authorize(clientId: string, cookie: string, scope: string | null = scopes.join(" ")) {
+function authorize(
+  clientId: string,
+  cookie: string,
+  scope: string | null = scopes.join(" "),
+  extra: Record<string, string> = {},
+) {
   const query = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
@@ -133,21 +150,47 @@ function authorize(clientId: string, cookie: string, scope: string | null = scop
     code_challenge_method: "S256",
     state: randomUUID(),
     resource: mcpResource,
+    ...extra,
   });
   return overHttp("GET", `/oauth2/authorize?${query}`, { cookie, ...navigation });
 }
 
-async function consentPage(clientId: string, cookie: string, scope?: string | null) {
-  const answer = await authorize(clientId, cookie, scope);
+async function consentPage(
+  clientId: string,
+  cookie: string,
+  scope?: string | null,
+  extra?: Record<string, string>,
+) {
+  const answer = await authorize(clientId, cookie, scope, extra);
   expect(answer.status, answer.text).toBe(302);
   const location = new URL(answer.location ?? "");
   expect(location.pathname).toBe("/oauth/consent");
   return location;
 }
 
-function choose(endpoint: "consent" | "continue", location: URL, cookie: string) {
+function choose(endpoint: "consent" | "continue", location: URL, cookie: string, request = "") {
   const body = { accept: true, selected: true, oauth_query: location.search.slice(1) };
-  return overHttp("POST", `/oauth2/${endpoint}`, { cookie, ...answers }, JSON.stringify(body));
+  const headers = { cookie, ...answers, ...(request ? { "x-test-request": request } : {}) };
+  return overHttp("POST", `/oauth2/${endpoint}`, headers, JSON.stringify(body));
+}
+
+async function approvalWriteOf(request: string) {
+  await vi.waitFor(() => expect(approvalWrites.has(request)).toBe(true));
+  return approvalWrites.get(request);
+}
+
+async function approveFor(clientId: string, cookie: string, scope: string[] | null) {
+  const location = await consentPage(clientId, cookie, scope?.join(" ") ?? null);
+  const approved = await choose("consent", location, cookie);
+  expect(approved.status, approved.text).toBe(200);
+}
+
+function expectServerError(answer: Answer) {
+  expect(answer.status, answer.text).toBe(302);
+  const location = new URL(answer.location ?? "");
+  expect(`${location.origin}${location.pathname}`).toBe(redirectUri);
+  expect(location.searchParams.get("error")).toBe("server_error");
+  expect(location.searchParams.has("code")).toBe(false);
 }
 
 function issuedCodes(clientId: string) {
@@ -161,21 +204,19 @@ function approvals(userId: string) {
   return db.select().from(oauthConsents).where(eq(oauthConsents.userId, userId));
 }
 
-async function transactionId(database: Transaction) {
-  const [{ xid }] = await database.execute<{ xid: string }>(
-    sql`select pg_current_xact_id()::text as xid`,
-  );
-  return xid;
+async function backendPid(database: Pick<Transaction, "execute">) {
+  const [{ pid }] = await database.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+  return pid;
 }
 
-// Resolves once a statement waits on the given transaction's row locks, or the request answers
+// Resolves once the auth server's connection waits on the holder's locks, or the request answers
 // without waiting.
-async function waitForLockWaiter(xid: string, answered: () => boolean) {
+async function waitForLockWaiter(holder: number, answered: () => boolean) {
   const watcher = createSecondaryDatabase();
   try {
     while (!answered()) {
       const waiting = await watcher.database.execute(
-        sql`select 1 from pg_locks where locktype = 'transactionid' and not granted and transactionid::text = ${xid}`,
+        sql`select 1 from pg_stat_activity where pid = ${serverPid} and ${holder} = any(pg_blocking_pids(pid))`,
       );
       if (waiting.length) return;
       await new Promise((resolve) => setTimeout(resolve, 25));
@@ -187,19 +228,19 @@ async function waitForLockWaiter(xid: string, answered: () => boolean) {
 
 // Holds a transaction open on a second connection until the request under test waits on it.
 async function whileHeld(
-  hold: (tx: Transaction) => Promise<void>,
+  hold: (tx: Transaction) => Promise<unknown>,
   send: () => Promise<Answer>,
-  finish: (tx: Transaction) => Promise<void>,
+  finish: (tx: Transaction) => Promise<unknown> = () => Promise.resolve(),
 ) {
   const other = createSecondaryDatabase();
   try {
     let answer: Promise<Answer> | undefined;
     await other.database.transaction(async (tx) => {
       await hold(tx);
-      const xid = await transactionId(tx);
+      const holder = await backendPid(tx);
       let answered = false;
       answer = send().finally(() => (answered = true));
-      await waitForLockWaiter(xid, () => answered);
+      await waitForLockWaiter(holder, () => answered);
       await finish(tx);
     });
     if (!answer) throw new Error("The request was never sent");
@@ -277,7 +318,7 @@ describe("OAuth authorization server over HTTP", () => {
     const location = await consentPage(clientId, cookie);
 
     const answer = await whileHeld(
-      (tx) => lockUserAccount(tx, userId, "update").then(() => undefined),
+      (tx) => lockUserAccount(tx, userId, "update"),
       () => choose("consent", location, cookie),
       async (tx) => {
         const deletedAt = new Date();
@@ -298,23 +339,157 @@ describe("OAuth authorization server over HTTP", () => {
   it("answers the app with an OAuth error when its approval is removed while a code is issued", async () => {
     const { cookie, userId } = await signIn();
     const clientId = await seedClient();
-    const approved = await choose("consent", await consentPage(clientId, cookie), cookie);
-    expect(approved.status, approved.text).toBe(200);
+    await approveFor(clientId, cookie, scopes);
     const [approval] = await approvals(userId);
 
     const answer = await whileHeld(
-      async (tx) => {
-        await tx.delete(oauthConsents).where(eq(oauthConsents.id, approval.id));
-      },
+      (tx) => tx.delete(oauthConsents).where(eq(oauthConsents.id, approval.id)),
       () => authorize(clientId, cookie),
       (tx) => removeAuthorizationCodes(tx, userId, clientId),
     );
 
+    expectServerError(answer);
+    expect(await issuedCodes(clientId)).toEqual([]);
+  });
+
+  it("refuses a code when the app is disconnected and approved again for less before the code is stored", async () => {
+    const { cookie, userId } = await signIn();
+    const clientId = await seedClient({ scopes: readAndWrite });
+    await approveFor(clientId, cookie, readAndWrite);
+    const [approval] = await approvals(userId);
+
+    // The provider reads the approval without a lock; the code write waits on the table lock.
+    const answer = await whileHeld(
+      (tx) => tx.execute(sql`lock table oauth_consents in exclusive mode`),
+      () => authorize(clientId, cookie, readAndWrite.join(" ")),
+      async (tx) => {
+        await tx.delete(oauthConsents).where(eq(oauthConsents.id, approval.id));
+        await removeAuthorizationCodes(tx, userId, clientId);
+        await tx.insert(oauthConsents).values({ ...approval, id: undefined, scopes });
+      },
+    );
+
+    expectServerError(answer);
+    expect((await approvals(userId)).map((entry) => entry.scopes)).toEqual([scopes]);
+    expect(await issuedCodes(clientId)).toEqual([]);
+  });
+
+  it("refuses a code when the approval is narrowed in place while the code is stored", async () => {
+    const { cookie, userId } = await signIn();
+    const clientId = await seedClient({ scopes: readAndWrite });
+    await approveFor(clientId, cookie, readAndWrite);
+    const [approval] = await approvals(userId);
+    const before = await issuedCodes(clientId);
+
+    const answer = await whileHeld(
+      (tx) => tx.update(oauthConsents).set({ scopes }).where(eq(oauthConsents.id, approval.id)),
+      () => authorize(clientId, cookie, readAndWrite.join(" ")),
+    );
+
+    expectServerError(answer);
+    expect((await approvals(userId)).map((entry) => entry.scopes)).toEqual([scopes]);
+    expect(await issuedCodes(clientId)).toEqual(before);
+  });
+
+  it("issues a code for an authorization with no scope once the default scopes are approved", async () => {
+    const { cookie } = await signIn();
+    const clientId = await seedClient();
+    await approveFor(clientId, cookie, null);
+
+    const answer = await authorize(clientId, cookie, null);
+
     expect(answer.status, answer.text).toBe(302);
     const location = new URL(answer.location ?? "");
     expect(`${location.origin}${location.pathname}`).toBe(redirectUri);
-    expect(location.searchParams.get("error")).toBe("server_error");
-    expect(location.searchParams.has("code")).toBe(false);
-    expect(await issuedCodes(clientId)).toEqual([]);
+    expect(location.searchParams.get("code")).toBeTruthy();
+  });
+});
+
+describe("the approval write reports what it changed to the request that made it", () => {
+  async function approve(
+    clientId: string,
+    cookie: string,
+    scope: string[],
+    extra?: Record<string, string>,
+  ) {
+    const request = randomUUID();
+    const location = await consentPage(clientId, cookie, scope.join(" "), extra);
+    const answer = await choose("consent", location, cookie, request);
+    expect(answer.status, answer.text).toBe(200);
+    return approvalWriteOf(request);
+  }
+
+  it("reports a first approval with no scopes before it", async () => {
+    const { cookie, userId } = await signIn();
+    const clientId = await seedClient();
+
+    const write = await approve(clientId, cookie, scopes);
+
+    const [approval] = await approvals(userId);
+    expect(write?.writeId).toMatch(/^\d+$/);
+    expect(write).toEqual({
+      writeId: write?.writeId,
+      approvalId: approval.id,
+      userId,
+      clientId,
+      scopesBefore: [],
+      scopesAfter: scopes,
+      savedAt: approval.updatedAt,
+    });
+  });
+
+  it("reports an upgrade with the narrower scopes before it", async () => {
+    const { cookie, userId } = await signIn();
+    const clientId = await seedClient({ scopes: readAndWrite });
+    const first = await approve(clientId, cookie, scopes);
+
+    const upgrade = await approve(clientId, cookie, readAndWrite);
+
+    const [approval] = await approvals(userId);
+    expect(upgrade).toMatchObject({
+      approvalId: approval.id,
+      scopesBefore: scopes,
+      scopesAfter: readAndWrite,
+      savedAt: approval.updatedAt,
+    });
+    expect(upgrade?.writeId).not.toBe(first?.writeId);
+  });
+
+  it("reports a re-approval that changes no scope with equal scopes before and after", async () => {
+    const { cookie } = await signIn();
+    const clientId = await seedClient();
+    await approve(clientId, cookie, scopes);
+
+    const again = await approve(clientId, cookie, scopes, { prompt: "consent" });
+
+    expect(again).toMatchObject({ scopesBefore: scopes, scopesAfter: scopes });
+  });
+
+  it("gives each of two overlapping requests only its own write", async () => {
+    const { cookie, userId } = await signIn();
+    const clientId = await seedClient({ scopes: readAndWrite });
+    await approve(clientId, cookie, scopes);
+    const [approval] = await approvals(userId);
+    const upgradePage = await consentPage(clientId, cookie, readAndWrite.join(" "));
+    const narrowPage = await consentPage(clientId, cookie, scopes.join(" "), { prompt: "consent" });
+    let narrowing: Promise<Answer> | undefined;
+
+    const upgrading = await whileHeld(
+      (tx) =>
+        tx.select().from(oauthConsents).where(eq(oauthConsents.id, approval.id)).for("update"),
+      () => choose("consent", upgradePage, cookie, "upgrade"),
+      () => {
+        narrowing = choose("consent", narrowPage, cookie, "narrow");
+        return Promise.resolve();
+      },
+    );
+    expect(upgrading.status, upgrading.text).toBe(200);
+    expect((await narrowing)?.status).toBe(200);
+
+    const upgrade = await approvalWriteOf("upgrade");
+    const narrow = await approvalWriteOf("narrow");
+    expect(upgrade).toMatchObject({ scopesBefore: scopes, scopesAfter: readAndWrite });
+    expect(narrow).toMatchObject({ scopesBefore: readAndWrite, scopesAfter: scopes });
+    expect(narrow?.writeId).not.toBe(upgrade?.writeId);
   });
 });

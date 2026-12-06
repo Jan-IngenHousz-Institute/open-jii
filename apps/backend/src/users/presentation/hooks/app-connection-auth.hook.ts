@@ -5,18 +5,18 @@ import { getSessionFromCtx } from "better-auth/api";
 import { z } from "zod";
 
 import { MCP_SCOPES } from "@repo/auth/mcp";
+import { readOAuthApprovalWrite } from "@repo/auth/oauth-approval-write";
 import type { DatabaseInstance } from "@repo/database";
-import { and, eq, oauthClients, oauthConsents, sql } from "@repo/database";
+import { and, eq, oauthClients, oauthConsents } from "@repo/database";
 
 import { NotifyAppConnectionUseCase } from "../../application/use-cases/notify-app-connection/notify-app-connection";
 
-const approval = z.object({ accept: z.literal(true), oauth_query: z.string() });
 const removal = z.object({ id: z.string() });
 const appPermissions = [MCP_SCOPES.read, MCP_SCOPES.write];
 const appNameSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const maxAppNameGraphemes = 200;
 
-function displayAppName(name: string | null): string | undefined {
+function displayAppName(name: string | null | undefined): string | undefined {
   const trimmed = name?.trim();
   if (!trimmed) return;
 
@@ -29,50 +29,23 @@ function displayAppName(name: string | null): string | undefined {
   return trimmed;
 }
 
-interface ApprovalSnapshot {
-  id: string;
-  scopes: string[];
-  updatedAt: Date;
-  transactionId: string;
+interface AppRemoval {
+  userId: string;
+  consentId: string;
+  appName?: string;
 }
-
-type ConnectionChange =
-  | { type: "app_connected"; userId: string; clientId: string; previous?: ApprovalSnapshot }
-  | { type: "app_disconnected"; userId: string; consentId: string; appName?: string };
 
 @Hook()
 @Injectable()
 export class AppConnectionAuthHook {
   private readonly logger = new Logger(AppConnectionAuthHook.name);
   // Better Auth shares its request context between the before and after hooks.
-  private readonly changes = new WeakMap<AuthHookContext["context"], ConnectionChange>();
+  private readonly removals = new WeakMap<AuthHookContext["context"], AppRemoval>();
 
   constructor(
     @Inject("DATABASE") private readonly database: DatabaseInstance,
     private readonly notifyAppConnection: NotifyAppConnectionUseCase,
   ) {}
-
-  @BeforeHook("/oauth2/consent")
-  async captureApproval(ctx: AuthHookContext) {
-    try {
-      const body = approval.safeParse(ctx.body).data;
-      if (!body) return;
-      const clientId = new URLSearchParams(body.oauth_query).get("client_id");
-      if (!clientId) return;
-      const session = await getSessionFromCtx(ctx);
-      if (!session) return;
-
-      const userId = session.user.id;
-      this.changes.set(ctx.context, {
-        type: "app_connected",
-        userId,
-        clientId,
-        previous: await this.findApproval(userId, clientId),
-      });
-    } catch (error) {
-      this.logFailure("app_connected", error);
-    }
-  }
 
   @BeforeHook("/oauth2/delete-consent")
   async captureRemoval(ctx: AuthHookContext) {
@@ -91,8 +64,7 @@ export class AppConnectionAuthHook {
       const saved = approvals.at(0);
       if (!saved) return;
 
-      this.changes.set(ctx.context, {
-        type: "app_disconnected",
+      this.removals.set(ctx.context, {
         userId,
         consentId: saved.consentId,
         appName: displayAppName(saved.appName),
@@ -105,35 +77,28 @@ export class AppConnectionAuthHook {
   @AfterHook("/oauth2/consent")
   async notifyAppConnected(ctx: AuthHookContext) {
     try {
-      const change = this.changes.get(ctx.context);
-      if (change?.type !== "app_connected") return;
-      if ((await getSessionFromCtx(ctx))?.user.id !== change.userId) return;
+      const write = await readOAuthApprovalWrite();
+      if (!write) return;
+      if ((await getSessionFromCtx(ctx))?.user.id !== write.userId) return;
 
-      const saved = await this.findApproval(change.userId, change.clientId);
-      if (!saved) return;
-      const permissions = appPermissions.filter((scope) => saved.scopes.includes(scope));
-      const previous = change.previous?.id === saved.id ? change.previous : undefined;
-      if (previous && !permissions.some((scope) => !previous.scopes.includes(scope))) {
-        return;
-      }
-
-      const connectedAt = saved.updatedAt.toISOString();
-      // The timestamp disambiguates transaction IDs after wraparound.
-      const priorVersion = previous
-        ? `${previous.updatedAt.toISOString()}:${previous.transactionId}`
-        : "first";
+      const permissions = appPermissions.filter((scope) => write.scopesAfter.includes(scope));
+      if (!permissions.some((scope) => !write.scopesBefore.includes(scope))) return;
+      const apps = await this.database
+        .select({ name: oauthClients.name })
+        .from(oauthClients)
+        .where(eq(oauthClients.clientId, write.clientId));
       await this.notifyAppConnection.execute(
-        change.userId,
+        write.userId,
         {
-          type: change.type,
+          type: "app_connected",
           params: {
-            appName: displayAppName(saved.appName),
+            appName: displayAppName(apps.at(0)?.name),
             readAccess: permissions.includes(MCP_SCOPES.read) ? "true" : undefined,
             writeAccess: permissions.includes(MCP_SCOPES.write) ? "true" : undefined,
-            connectedAt,
+            connectedAt: write.savedAt.toISOString(),
           },
         },
-        `app-connected:${saved.id}:${permissions.join(",")}:${priorVersion}`,
+        `app-connected:${write.approvalId}:${write.writeId}`,
       );
     } catch (error) {
       this.logFailure("app_connected", error);
@@ -143,8 +108,8 @@ export class AppConnectionAuthHook {
   @AfterHook("/oauth2/delete-consent")
   async notifyAppDisconnected(ctx: AuthHookContext) {
     try {
-      const change = this.changes.get(ctx.context);
-      if (change?.type !== "app_disconnected") return;
+      const change = this.removals.get(ctx.context);
+      if (!change) return;
       if ((await getSessionFromCtx(ctx))?.user.id !== change.userId) return;
 
       const remaining = await this.database
@@ -157,7 +122,7 @@ export class AppConnectionAuthHook {
 
       await this.notifyAppConnection.execute(
         change.userId,
-        { type: change.type, params: { appName: change.appName } },
+        { type: "app_disconnected", params: { appName: change.appName } },
         `app-disconnected:${change.consentId}`,
       );
     } catch (error) {
@@ -165,22 +130,7 @@ export class AppConnectionAuthHook {
     }
   }
 
-  private async findApproval(userId: string, clientId: string) {
-    const approvals = await this.database
-      .select({
-        id: oauthConsents.id,
-        scopes: oauthConsents.scopes,
-        updatedAt: oauthConsents.updatedAt,
-        transactionId: sql<string>`${oauthConsents}.xmin::text`,
-        appName: oauthClients.name,
-      })
-      .from(oauthConsents)
-      .leftJoin(oauthClients, eq(oauthConsents.clientId, oauthClients.clientId))
-      .where(and(eq(oauthConsents.clientId, clientId), eq(oauthConsents.userId, userId)));
-    return approvals.at(0);
-  }
-
-  private logFailure(type: ConnectionChange["type"], error: unknown) {
+  private logFailure(type: "app_connected" | "app_disconnected", error: unknown) {
     this.logger.warn({
       msg: "Failed to notify the owner about an app connection change",
       operation: "notify-app-connection",
