@@ -774,6 +774,14 @@ describe("app connection notices", () => {
     return deliveries;
   }
 
+  function holdRequest() {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { pending, release };
+  }
+
   it("emails only the researcher who connects an app and stays quiet on repeat approval", async () => {
     const owner = await signInResearcher();
     const other = await signInResearcher();
@@ -834,26 +842,19 @@ describe("app connection notices", () => {
         .from(oauthConsents)
         .where(eq(oauthConsents.id, id));
     const before = hooks.before;
-    const holdApproval = () => {
-      let release!: () => void;
-      const pending = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      return { pending, release };
-    };
-    const gates = [holdApproval(), holdApproval()];
-    let captured = 0;
+    const gates = [holdRequest(), holdRequest()];
+    let arrived = 0;
     hooks.before = createAuthMiddleware(async (ctx) => {
       await before?.(ctx);
       if (ctx.path === "/oauth2/consent") {
-        await gates.at(captured++)?.pending;
+        await gates.at(arrived++)?.pending;
       }
     });
     const updates = [approve(first.location, owner.cookie), approve(second.location, owner.cookie)];
     const settled = Promise.allSettled(updates);
     let firstSavedAt: Date;
     try {
-      await expect.poll(() => captured).toBe(2);
+      await expect.poll(() => arrived).toBe(2);
       gates[0].release();
       await Promise.race(updates);
       [{ updatedAt: firstSavedAt }] = await savedApproval();
@@ -883,6 +884,131 @@ describe("app connection notices", () => {
         writeAccess: "true",
         connectedAt: firstSavedAt.toISOString(),
       },
+    });
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
+  });
+
+  it("notifies for each overlapping approval that grants a permission again", async () => {
+    const owner = await signInResearcher();
+    const approvedScopes = [...scopes, MCP_SCOPES.write];
+    const app = await seedClient({ name: appName, scopes: approvedScopes });
+    const requestApproval = (requestedScopes: string[]) =>
+      authorize(app.clientId, owner.cookie, {
+        scope: requestedScopes.join(" "),
+        prompt: "consent",
+      });
+    await approve((await requestApproval(scopes)).location, owner.cookie);
+    const [{ id }] = await listConsents(owner.cookie);
+    const savedApproval = async () => {
+      const [saved] = await db
+        .select({ scopes: oauthConsents.scopes, updatedAt: oauthConsents.updatedAt })
+        .from(oauthConsents)
+        .where(eq(oauthConsents.id, id));
+      return saved;
+    };
+
+    const [first, second] = await Promise.all([
+      requestApproval(approvedScopes),
+      requestApproval(approvedScopes),
+    ]);
+    const before = hooks.before;
+    let arrived = false;
+    const gate = holdRequest();
+    hooks.before = createAuthMiddleware(async (ctx) => {
+      await before?.(ctx);
+      if (ctx.path === "/oauth2/consent" && !arrived) {
+        arrived = true;
+        await gate.pending;
+      }
+    });
+    const secondUpgrade = approve(second.location, owner.cookie);
+    const settled = Promise.allSettled([secondUpgrade]);
+    try {
+      await expect.poll(() => arrived).toBe(true);
+      await approve(first.location, owner.cookie);
+      const firstSaved = await savedApproval();
+      expect(firstSaved.scopes).toEqual(approvedScopes);
+
+      await approve((await requestApproval(scopes)).location, owner.cookie);
+      expect((await savedApproval()).scopes).toEqual(scopes);
+      await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
+
+      await expect
+        .poll(Date.now, { timeout: 2_000 })
+        .toBeGreaterThanOrEqual(firstSaved.updatedAt.getTime() + 1_000);
+      gate.release();
+      await secondUpgrade;
+      const secondSaved = await savedApproval();
+      expect(secondSaved.scopes).toEqual(approvedScopes);
+      expect(secondSaved.updatedAt.getTime()).toBeGreaterThan(firstSaved.updatedAt.getTime());
+    } finally {
+      gate.release();
+      await settled;
+      hooks.before = before;
+    }
+
+    const notices = await appNotices();
+    const deliveries = await queuedDeliveriesFor(db, owner.userId);
+    expect({ notices: notices.length, emails: deliveries.length }).toEqual({
+      notices: 3,
+      emails: 3,
+    });
+    expect(notices.filter(({ params }) => params.writeAccess === "true")).toHaveLength(2);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected", "app_connected");
+  });
+
+  it("uses the committed upgrade when its notice runs after a later approval", async () => {
+    const owner = await signInResearcher();
+    const approvedScopes = [...scopes, MCP_SCOPES.write];
+    const app = await seedClient({ name: appName, scopes: approvedScopes });
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const [{ id }] = await listConsents(owner.cookie);
+    const { location } = await authorize(app.clientId, owner.cookie, {
+      scope: approvedScopes.join(" "),
+    });
+
+    const after = hooks.after;
+    const gate = holdRequest();
+    let arrived = false;
+    hooks.after = createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/oauth2/consent" && !arrived) {
+        arrived = true;
+        await gate.pending;
+      }
+      await after?.(ctx);
+    });
+    const upgrade = approve(location, owner.cookie);
+    const settled = Promise.allSettled([upgrade]);
+    let connectedAt: string;
+    try {
+      await expect.poll(() => arrived).toBe(true);
+      const [saved] = await db.select().from(oauthConsents).where(eq(oauthConsents.id, id));
+      expect(saved.scopes).toEqual(approvedScopes);
+      connectedAt = saved.updatedAt.toISOString();
+
+      await expect
+        .poll(Date.now, { timeout: 2_000 })
+        .toBeGreaterThanOrEqual(saved.updatedAt.getTime() + 1_000);
+      const downgrade = await authorize(app.clientId, owner.cookie, { prompt: "consent" });
+      await approve(downgrade.location, owner.cookie);
+      const [latest] = await db.select().from(oauthConsents).where(eq(oauthConsents.id, id));
+      expect(latest.scopes).toEqual(scopes);
+      expect(latest.updatedAt.getTime()).toBeGreaterThan(saved.updatedAt.getTime());
+      await expectQueuedEmails(owner.userId, "app_connected");
+      gate.release();
+      await upgrade;
+    } finally {
+      gate.release();
+      await settled;
+      hooks.after = after;
+    }
+
+    const notices = await appNotices();
+    expect(notices).toHaveLength(2);
+    expect(notices).toContainEqual({
+      recipientId: owner.userId,
+      type: "app_connected",
+      params: { appName, readAccess: "true", writeAccess: "true", connectedAt },
     });
     await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
   });
@@ -1070,15 +1196,16 @@ describe("app connection notices", () => {
     await expectQueuedEmails(owner.userId, "app_connected");
   });
 
-  it("keeps the approval when the notification hook cannot read prior consent", async () => {
+  it("keeps the approval when the notification hook cannot read the app name", async () => {
     const owner = await signInResearcher();
     const app = await seedClient();
     const { location } = await authorize(app.clientId, owner.cookie);
-    vi.spyOn(hookDatabase.database, "select").mockImplementationOnce(() => {
-      throw new Error("Approval lookup unavailable");
-    });
-
-    await approve(location, owner.cookie);
+    await hookDatabase.database.execute(sql`set search_path to pg_catalog`);
+    try {
+      await approve(location, owner.cookie);
+    } finally {
+      await hookDatabase.database.execute(sql`reset search_path`);
+    }
 
     expect((await listConsents(owner.cookie)).map(({ clientId }) => clientId)).toEqual([
       app.clientId,
