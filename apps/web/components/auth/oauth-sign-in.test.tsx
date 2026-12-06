@@ -10,13 +10,10 @@ import type { OAuthLoginForm as OAuthLoginFormComponent } from "./oauth-login-fo
 import type { PasskeyLoginButton as PasskeyLoginButtonComponent } from "./passkey-login-button";
 
 vi.unmock("@repo/auth/client");
-vi.mock(import("~/lib/auth-callback"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  navigateFromAuth: (destination, router) => router.push(destination),
-}));
 
 const authUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth`;
 const expiryPage = "/en-US/oauth/consent?expired=1";
+const assignDocument = vi.fn<(href: string) => void>();
 const email = "seed@openjii.local";
 
 let EmailLoginForm: typeof EmailLoginFormComponent;
@@ -30,6 +27,29 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  const location = window.location;
+  vi.stubGlobal(
+    "window",
+    Object.create(window, {
+      location: {
+        value: {
+          get href() {
+            return location.href;
+          },
+          set href(href: string) {
+            location.href = href;
+          },
+          get search() {
+            return location.search;
+          },
+          get hash() {
+            return location.hash;
+          },
+          assign: assignDocument,
+        },
+      },
+    }),
+  );
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(null)));
 });
 
@@ -106,7 +126,7 @@ it.each([false, true])("returns from email sign-in with expired=%s", async (expi
 
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "123456" } });
   if (expired) {
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith(expiryPage));
+    await waitFor(() => expect(assignDocument).toHaveBeenCalledWith(expiryPage));
     expect(verified).toHaveBeenCalledWith({ email, otp: "123456" });
   } else {
     await waitFor(() => expect(window.location.hash).toBe("#provider-return"));
@@ -144,7 +164,7 @@ it.each([
       await userEvent.setup().click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
     }
     if (expired) {
-      await waitFor(() => expect(router.push).toHaveBeenCalledWith(expiryPage));
+      await waitFor(() => expect(assignDocument).toHaveBeenCalledWith(expiryPage));
       expect(window.location.hash).toBe("");
     } else {
       await waitFor(() => expect(window.location.hash).toBe("#provider-return"));
@@ -243,12 +263,12 @@ it.each(["github", "orcid"])(
         HttpResponse.json({ error: "invalid_signature" }, { status: 400 }),
       ),
     );
-    const { router } = render(
-      <OAuthLoginForm locale="en-US" provider={{ id, name: id }} callbackUrl="/platform" />,
-    );
+    render(<OAuthLoginForm locale="en-US" provider={{ id, name: id }} callbackUrl="/platform" />);
     const button = screen.getByRole("button", { name: `auth.loginWith-${id}` });
     await userEvent.setup().click(button);
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/en-US/oauth/consent?invalid=1"));
+    await waitFor(() =>
+      expect(assignDocument).toHaveBeenCalledWith("/en-US/oauth/consent?invalid=1"),
+    );
     expect(button).toBeEnabled();
   },
 );
@@ -287,8 +307,44 @@ it("sends a code and shows the request error when verification refuses the conti
   await user.click(screen.getByRole("button", { name: "auth.continueWithEmail" }));
   await screen.findByRole("heading", { name: "auth.checkEmail" });
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "123456" } });
-  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/en-US/oauth/consent?invalid=1"));
+  await waitFor(() =>
+    expect(assignDocument).toHaveBeenCalledWith("/en-US/oauth/consent?invalid=1"),
+  );
+  expect(router.push).not.toHaveBeenCalled();
 });
+
+it.each([false, true])(
+  "returns to the request error without a signed expiration (past expiry=%s)",
+  async (pastExpiry) => {
+    openLogin(pastExpiry);
+    const login = new URL(window.location.href);
+    login.searchParams.delete("ba_param", "exp");
+    window.history.replaceState(null, "", login);
+    server.use(
+      http.post(`${authUrl}/email-otp/send-verification-otp`, () =>
+        HttpResponse.json({ success: true }),
+      ),
+      http.post(`${authUrl}/sign-in/email-otp`, async ({ request }) => {
+        const body: unknown = await request.json();
+        if (body && typeof body === "object" && "oauth_query" in body) {
+          return HttpResponse.json({ error: "invalid_signature" }, { status: 400 });
+        }
+        return HttpResponse.json(createSession({ user: { email } }));
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = render(<EmailLoginForm locale="en-US" callbackUrl="/platform" />);
+    await user.type(screen.getByRole("textbox", { name: "auth.email" }), email);
+    await user.click(screen.getByRole("button", { name: "auth.continueWithEmail" }));
+    await screen.findByRole("heading", { name: "auth.checkEmail" });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "123456" } });
+
+    await waitFor(() =>
+      expect(assignDocument).toHaveBeenCalledWith("/en-US/oauth/consent?invalid=1"),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+  },
+);
 
 it.each([false, true])(
   "shows the request error when passkey verification refuses the continuation (conditional=%s)",
@@ -310,6 +366,9 @@ it.each([false, true])(
     if (!conditional) {
       await userEvent.setup().click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
     }
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/en-US/oauth/consent?invalid=1"));
+    await waitFor(() =>
+      expect(assignDocument).toHaveBeenCalledWith("/en-US/oauth/consent?invalid=1"),
+    );
+    expect(router.push).not.toHaveBeenCalled();
   },
 );

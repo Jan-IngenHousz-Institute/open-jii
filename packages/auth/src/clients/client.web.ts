@@ -12,7 +12,7 @@ import {
 import { createAuthClient } from "better-auth/react";
 
 import { ac, roles } from "../access.ts";
-import { getAuthRedirectUrl } from "../redirects.ts";
+import { getAuthRedirectUrl, hasOAuthRequestMarkers } from "../redirects.ts";
 import type { auth } from "../server.ts";
 
 const BACKEND_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020").replace(
@@ -23,14 +23,10 @@ const baseURL = `${BACKEND_URL}/api/v1/auth`;
 const basePath = new URL(baseURL).pathname;
 const credentialPaths = new Set(["/sign-in/email-otp", "/passkey/verify-authentication"]);
 
-function isSignedOAuthQuery(query: URLSearchParams) {
-  return query.has("sig") && query.getAll("ba_param").includes("exp");
-}
-
 function getOAuthRequest() {
   if (typeof window === "undefined") return;
   const query = new URLSearchParams(window.location.search);
-  return isSignedOAuthQuery(query) ? query : undefined;
+  return hasOAuthRequestMarkers(query) ? query : undefined;
 }
 
 function localizeConsentRedirect(destination: string, login: URL) {
@@ -41,7 +37,7 @@ function localizeConsentRedirect(destination: string, login: URL) {
   if (
     target.origin !== login.origin ||
     target.pathname !== "/oauth/consent" ||
-    !isSignedOAuthQuery(target.searchParams) ||
+    !hasOAuthRequestMarkers(target.searchParams) ||
     target.searchParams.has("code") ||
     target.searchParams.has("error")
   ) {
@@ -53,6 +49,7 @@ function localizeConsentRedirect(destination: string, login: URL) {
 }
 
 function isExpired(query: URLSearchParams) {
+  if (!query.getAll("ba_param").includes("exp")) return false;
   const expiry = Number(query.get("exp"));
   return expiry > 0 && expiry * 1_000 <= Date.now();
 }

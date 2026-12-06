@@ -40,6 +40,10 @@ export function resolveAuthCallback(
     return fallback;
   }
 }
+export function hasOAuthRequestMarkers(query: URLSearchParams) {
+  return query.has("sig") && query.has("ba_param");
+}
+
 export function getAuthRedirectUrl(data: unknown): string | undefined {
   if (!data || typeof data !== "object" || !("redirect" in data) || !data.redirect) return;
   if (!("url" in data) || typeof data.url !== "string" || !data.url.trim()) return;
