@@ -307,13 +307,15 @@ class Measurements(StoreTable):
         return super().lines(with_payload, reloaded)
 
     def reloaded_rows(self, rows: DataFrame, read: Callable[[str], DataFrame]) -> DataFrame:
-        """Gold's newest copies with the firmware and battery silver holds where gold has none: gold
-        only filled both on rows it wrote after it began carrying them, while silver has them on nearly
-        all. Both come from one silver row of the same capture and client, the one silver processed
-        last, and of rows with one processing time the one whose fields hash lowest: silver keeps a
-        capture it was sent twice twice, and two captures can share an id."""
+        """Gold's newest copies with the version, firmware and battery silver holds where gold has
+        none: gold only filled them on rows it wrote after it began carrying them, while silver has
+        them on nearly all. All three come from one silver row of the same capture and client, the one
+        silver processed last, and of rows with one processing time the one whose fields hash lowest:
+        silver keeps a capture it was sent twice twice, and two captures can share an id."""
         capture = F.struct(*self.key(), or_empty("client_id")).alias("_capture")
-        lowest_hash = F.xxhash64(F.to_json(F.struct("_silver_version", "_silver_battery"), JSON_OPTIONS))
+        lowest_hash = F.xxhash64(
+            F.to_json(F.struct("_silver_version", "_silver_firmware", "_silver_battery"), JSON_OPTIONS)
+        )
         processed_last = Window.partitionBy("_capture").orderBy(
             F.col("processed_timestamp").desc_nulls_last(), lowest_hash
         )
@@ -323,6 +325,7 @@ class Measurements(StoreTable):
             .select(
                 capture,
                 F.col("device_version").alias("_silver_version"),
+                F.col("device_firmware").alias("_silver_firmware"),
                 F.col("device_battery").alias("_silver_battery"),
                 "processed_timestamp",
             )
@@ -338,10 +341,11 @@ class Measurements(StoreTable):
             .withColumns(
                 {
                     "device_version": F.coalesce("device_version", "_silver_version"),
+                    "device_firmware": F.coalesce("device_firmware", "_silver_firmware"),
                     "device_battery": F.coalesce("device_battery", "_silver_battery"),
                 }
             )
-            .drop("_capture", "_silver_version", "_silver_battery")
+            .drop("_capture", "_silver_version", "_silver_firmware", "_silver_battery")
         )
 
     def identifier(self) -> Column:

@@ -50,6 +50,40 @@ describe("transformCartesianData", () => {
     expect(result.chartSeries[0].y).toEqual([1, 2]);
   });
 
+  it.each([
+    { traceType: "line" as const, rows: [{ x: 1, v: 5 }], mode: "lines+markers" },
+    { traceType: "area" as const, rows: [{ x: 1, v: 5 }], mode: "lines+markers" },
+    {
+      traceType: "line" as const,
+      rows: [
+        { x: 1, v: 5 },
+        { x: 1, v: 5 },
+      ],
+      mode: "lines+markers",
+    },
+    {
+      traceType: "line" as const,
+      rows: [
+        { x: 1, v: 5 },
+        { x: 1, v: 6 },
+      ],
+      mode: "lines",
+    },
+    {
+      traceType: "line" as const,
+      rows: [
+        { x: 1, v: 5 },
+        { x: 2, v: 5 },
+      ],
+      mode: "lines",
+    },
+  ])("draws a $traceType series of rows $rows as $mode", ({ traceType, rows, mode }) => {
+    const sources = [ds("x", "x"), ds("y", "v")];
+    const options = { ...baseOptions, defaultTraceType: traceType };
+    const result = transformCartesianData(rows, sources, baseConfig, options);
+    expect(result.chartSeries[0].mode).toBe(mode);
+  });
+
   it("emits one trace per Y series without color split", () => {
     const rows = [
       { x: 1, a: 10, b: 100 },
@@ -435,6 +469,28 @@ describe("transformCartesianData", () => {
     expect(a?.y).toEqual([5, 6]);
     expect(b?.y).toEqual([12, 15]);
   });
+
+  it.each([
+    { stackMode: "stacked", expected: "lines" },
+    { stackMode: "none", expected: "lines+markers" },
+  ] as const)(
+    "draws an area with one reading between gaps as $expected when stackMode is $stackMode",
+    ({ stackMode, expected }) => {
+      const rows = [
+        { x: 1, a: null, b: 10 },
+        { x: 2, a: 5, b: 10 },
+        { x: 3, a: null, b: 10 },
+      ];
+      const sources = [ds("x", "x"), ds("y", "a"), ds("y", "b")];
+      const result = transformCartesianData(
+        rows,
+        sources,
+        { stackMode },
+        { ...baseOptions, defaultTraceType: "area" },
+      );
+      expect(result.chartSeries.map((series) => series.mode)).toEqual([expected, "lines"]);
+    },
+  );
 
   it("keeps a line series out of the percent area stack on the same axis", () => {
     const sources: ExperimentDataSourceConfig[] = [

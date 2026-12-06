@@ -1,7 +1,7 @@
 "use client";
 
 import { Filter, RotateCcw } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import type { ExperimentFilterWidget } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
 import { useTranslation } from "@repo/i18n";
@@ -23,6 +23,7 @@ export function FilterWidgetView({ widget, experimentId }: FilterWidgetViewProps
   const { t } = useTranslation("experimentDashboards");
   const { value, setValue, isOverridden, reset, issue } = useDashboardFilterWidget(widget.id);
   const issueId = useId();
+  const [resetCount, setResetCount] = useState(0);
   const { tableName, operator, column, operatorLabel, displayTitle } = useFilterWidgetConfig(
     widget,
     experimentId,
@@ -47,7 +48,10 @@ export function FilterWidgetView({ widget, experimentId }: FilterWidgetViewProps
           variant="ghost"
           size="sm"
           className="text-muted-foreground hover:text-foreground -mr-1 h-6 gap-1 px-1.5 text-[11px]"
-          onClick={reset}
+          onClick={() => {
+            reset();
+            setResetCount((count) => count + 1);
+          }}
           title={t("widget.filterResetTitle")}
         >
           <RotateCcw className="h-3 w-3" />
@@ -67,6 +71,7 @@ export function FilterWidgetView({ widget, experimentId }: FilterWidgetViewProps
         trailing={trailing}
       />
       <FilterValueInput
+        key={resetCount}
         column={column}
         operator={operator}
         value={value ?? ""}

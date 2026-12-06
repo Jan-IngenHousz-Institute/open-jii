@@ -20,6 +20,7 @@ import type { IndexedDataSource } from "../data/data-sources";
 import { dataSourcesByRole } from "../data/data-sources";
 import { GROUP_MARKER_SYMBOLS } from "./marker-symbols";
 import { canUseHorizontalBars, effectiveSeriesAxis, effectiveSeriesTraceType } from "./series-axis";
+import { sitsOnOneSpot } from "./series-reduction";
 
 export interface CartesianTransformOptions {
   defaultTraceType: ExperimentSeriesTraceType;
@@ -713,10 +714,16 @@ function buildSeries({
   const traceType = effectiveSeriesTraceType(source.traceType, seriesOrdinal, defaultTraceType);
   const orientation = traceType === "bar" ? (horizontalBars ? "h" : "v") : undefined;
   const isScatter = traceType === "scatter";
-  const seriesMode =
+  const chosenMode =
     traceType === "area"
       ? toAreaMode(chartConfig.mode)
       : resolveSeriesMode(traceType, chartConfig.mode);
+  const stackMode = chartConfig.stackMode ?? "none";
+  const isStackedArea = traceType === "area" && stackMode !== "none";
+  // A line whose points all sit on one spot strokes nothing, so it is drawn as a marker.
+  // Stacking plots an empty reading at zero, so a stacked area is marked only when it has one row.
+  const isOneSpot = isStackedArea ? y.length === 1 : sitsOnOneSpot(x, y);
+  const seriesMode = isOneSpot && chosenMode === "lines" ? "lines+markers" : chosenMode;
   const markerStyle = chartConfig.marker;
   let marker = isScatter
     ? buildMarker({ chartConfig, fallbackColor, markerSymbol, continuousColorValues, sizeContext })
@@ -728,7 +735,6 @@ function buildSeries({
   }
 
   if (traceType === "area") {
-    const stackMode = chartConfig.stackMode ?? "none";
     // Per-axis so primary and secondary stack independently.
     const stackgroup = stackMode === "none" ? undefined : `stack-${axis}`;
     const groupnorm = stackMode === "percent" ? "percent" : "";

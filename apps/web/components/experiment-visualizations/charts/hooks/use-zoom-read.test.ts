@@ -1,3 +1,4 @@
+import { useExperimentVisualizationData } from "@/hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
 import { createExperimentDataTable } from "@/test/factories";
 import type { RequestSpy, SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
@@ -193,7 +194,7 @@ describe("useZoomRead", () => {
     });
     expect(readOf(bucketCall).filters).toEqual([
       { column: "device_id", operator: "equals", value: "d1" },
-      { column: "timestamp", operator: "between", value: [DAY_START, DAY_END] },
+      { column: "timestamp", operator: "greater_than_or_equal", value: DAY_START },
     ]);
   });
 
@@ -249,6 +250,162 @@ describe("useZoomRead", () => {
       width: 100 / 2_000,
       scale: "number",
     });
+  });
+
+  it.each([
+    { found: "no rows", rows: [] },
+    { found: "no x value", rows: [{ x_from: null, x_to: null }] },
+  ])(
+    "says no rows will come, reading nothing more, once the extent finds $found",
+    async ({ rows }) => {
+      const spy = server.mount(contract.experiments.queryExperimentData, { body: table(rows) });
+
+      const { result } = renderHook(() => useZoomRead(INPUT));
+
+      await waitFor(() => expect(result.current.hasNoRange).toBe(true));
+      expect(result.current.rows).toBeUndefined();
+      expect(result.current.error).toBeNull();
+      expect(spy.callCount).toBe(1);
+    },
+  );
+
+  it("drops the previous filters' drawing once new filters leave the extent without a range", async () => {
+    const matchesNothing = { column: "device_id", operator: "equals" as const, value: "none" };
+    server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) =>
+        readOf(call).filters?.some((filter) => filter.value === "none")
+          ? table([{ x_from: null, x_to: null }])
+          : answer([150_000, 100_000])(call),
+    });
+    const { result, rerender } = renderHook(
+      (filters: ZoomReadInput["filters"]) => useZoomRead({ ...INPUT, filters }),
+      { initialProps: INPUT.filters },
+    );
+    await waitFor(() => expect(result.current.isBucketed).toBe(true));
+
+    rerender([matchesNothing]);
+
+    await waitFor(() => expect(result.current.hasNoRange).toBe(true));
+    expect(result.current.rows).toBeUndefined();
+  });
+
+  it("reports no earlier failure of the unfiltered rows once filters leave the extent without a range", async () => {
+    const client = createTestQueryClient();
+    clients.push(client);
+    server.mount(contract.experiments.queryExperimentData, { status: 400 });
+    const unfiltered = renderHook(
+      () =>
+        useExperimentVisualizationData(INPUT.experimentId, {
+          tableName: INPUT.tableName,
+          columns: INPUT.readColumns,
+          orderBy: INPUT.xColumn,
+          orderDirection: "ASC",
+        }),
+      { queryClient: client },
+    );
+    await waitFor(() => expect(unfiltered.result.current.error).toBeInstanceOf(Error));
+    unfiltered.unmount();
+    const matchesNothing = { column: "device_id", operator: "equals" as const, value: "none" };
+    server.mount(contract.experiments.queryExperimentData, {
+      body: table([{ x_from: null, x_to: null }]),
+    });
+
+    const { result } = renderHook(() => useZoomRead({ ...INPUT, filters: [matchesNothing] }), {
+      queryClient: client,
+    });
+
+    await waitFor(() => expect(result.current.hasNoRange).toBe(true));
+    expect(result.current.error).toBeNull();
+  });
+
+  it("reads the rows of a series whose every row shares one x value", async () => {
+    const row = { timestamp: DAY_START, fluo: "0.4", device_id: "d1" };
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) => {
+        const aggregation = aggregationOf(call);
+        if (aggregation?.groupBy) {
+          return table([
+            {
+              timestamp_bucket: "0",
+              device_id: "d1",
+              x_from: DAY_START,
+              x_to: DAY_START,
+              y0_low: "0.4",
+              y0_high: "0.4",
+              rows: "3",
+            },
+          ]);
+        }
+        return aggregation
+          ? table([{ x_from: DAY_START, x_to: DAY_START }])
+          : table([row, row, row]);
+      },
+    });
+
+    const { result } = renderHook(() => useZoomRead(INPUT));
+
+    await waitFor(() => expect(result.current.rows).toEqual([row, row, row]));
+    expect(result.current.isBucketed).toBe(false);
+    for (const call of spy.calls) {
+      expect(zExperimentDataReadBody.safeParse(call.body).success).toBe(true);
+    }
+  });
+
+  it("keeps a shared x value finer than a millisecond, which the extent reports to the millisecond", async () => {
+    // The rows sit at .123456; the extent reports .123, so an upper bound there cuts them.
+    const at = "2026-09-25T00:00:00.123Z";
+    const row = { timestamp: at, fluo: "0.4", device_id: "d1" };
+    const isCutToTheMillisecond = (call: SpyCall) =>
+      readOf(call).filters?.some(
+        (filter) => filter.column === "timestamp" && filter.operator === "between",
+      ) === true;
+    server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) => {
+        const aggregation = aggregationOf(call);
+        if (!aggregation?.groupBy && aggregation) {
+          return table([{ x_from: at, x_to: at }]);
+        }
+        if (isCutToTheMillisecond(call)) {
+          return table([]);
+        }
+        return aggregation
+          ? table([{ timestamp_bucket: "0", device_id: "d1", x_from: at, x_to: at, rows: "1" }])
+          : table([row]);
+      },
+    });
+
+    const { result } = renderHook(() => useZoomRead(INPUT));
+
+    await waitFor(() => expect(result.current.rows).toEqual([row]));
+  });
+
+  it("neither counts nor draws the rows with no x value", async () => {
+    // Both sources bucket a null x as a null bucket, which only a condition on x keeps out.
+    const nullBucket = {
+      timestamp_bucket: null,
+      device_id: "d1",
+      x_from: null,
+      x_to: null,
+      y0_low: "7",
+      y0_high: "9",
+      rows: "5000",
+    };
+    const hasXCondition = (call: SpyCall) =>
+      readOf(call).filters?.some((filter) => filter.column === "timestamp") === true;
+    server.mount(contract.experiments.queryExperimentData, {
+      body: (call: SpyCall) => {
+        const answered = answer([150_000, 100_000])(call);
+        const isBucketRead = aggregationOf(call)?.groupBy !== undefined;
+        const rows = answered[0]?.data?.rows ?? [];
+        return isBucketRead && !hasXCondition(call) ? table([...rows, nullBucket]) : answered;
+      },
+    });
+
+    const { result } = renderHook(() => useZoomRead(INPUT));
+
+    await waitFor(() => expect(result.current.total).toBeDefined());
+    expect(result.current.total).toBe(250_000);
+    expect(result.current.rows?.map((row) => row.timestamp)).not.toContain(null);
   });
 
   it("waits for a new window's counts before reading its rows whole", async () => {

@@ -8,6 +8,7 @@ import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/exp
 import { getColumnKind } from "@repo/api/transforms/column-type-utils";
 import { useTranslation } from "@repo/i18n";
 
+import { operatorValueShape } from "./filter-operators";
 import { CategoricalMultiInput } from "./value-inputs/categorical-multi-input";
 import { CategoricalSingleInput } from "./value-inputs/categorical-single-input";
 import { CommaSeparatedInput } from "./value-inputs/comma-separated-input";
@@ -56,7 +57,7 @@ export function FilterValueInput({
     return <NumericRangeInput value={value} onChange={onChange} errorMessageId={errorMessageId} />;
   }
 
-  if (operator === "in") {
+  if (operatorValueShape(operator) === "array") {
     if (kind === "categorical" && column) {
       return (
         <CategoricalMultiInput
@@ -68,7 +69,15 @@ export function FilterValueInput({
         />
       );
     }
-    return <CommaSeparatedInput value={value} onChange={onChange} kind={kind} />;
+    return (
+      <CommaSeparatedInput
+        key={operator}
+        value={value}
+        onChange={onChange}
+        numericType={kind === "numeric" ? column?.type_text.toUpperCase() : undefined}
+        exclude={operator === "not_in"}
+      />
+    );
   }
 
   if (kind === "temporal") {
