@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { GenericCommandConnector } from "../generic/command-connector";
-import { Co2DotDriver } from "./driver";
+import { GenericCommandConnector } from "../generic/command-connector.ts";
+import { Co2DotDriver } from "./driver.ts";
 
 describe("Co2DotDriver", () => {
   it("speaks the raw console under the co2dot family", async () => {

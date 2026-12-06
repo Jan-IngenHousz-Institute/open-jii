@@ -249,7 +249,10 @@ export {
 export type { MiniParDriverConfig } from "./driver/minipar/config.ts";
 export { MINIPAR_SERIAL_DEFAULTS, MINIPAR_FRAMING } from "./driver/minipar/config.ts";
 export { MINIPAR_COMMANDS } from "./driver/minipar/commands.ts";
-export type { MiniParMeasurementEnvelope, MiniParStreamEvents } from "./driver/minipar/interface.ts";
+export type {
+  MiniParMeasurementEnvelope,
+  MiniParStreamEvents,
+} from "./driver/minipar/interface.ts";
 
 // ── Device identity ─────────────────────────────────
 export type { DeviceIdentity, SensorFamily } from "./core/families.ts";
