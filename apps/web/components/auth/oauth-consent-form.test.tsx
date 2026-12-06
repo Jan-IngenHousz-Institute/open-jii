@@ -1,12 +1,15 @@
 import { createSession } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse } from "msw";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { Children, isValidElement } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type ConsentPage from "~/app/[locale]/(auth)/oauth/consent/page";
+import type { PublicNavbar as PublicNavbarComponent } from "~/components/navigation/public-navbar";
 import { env } from "~/env";
 import type { SearchParamType } from "~/util/searchParams";
 
@@ -18,7 +21,6 @@ import { OAuthConsentForm } from "./oauth-consent-form";
 vi.unmock("@repo/auth/client");
 vi.unmock("@repo/i18n");
 vi.unmock("@repo/i18n/client");
-vi.mock("~/components/navigation/public-navbar", () => ({ PublicNavbar: () => null }));
 
 const i18n = createInstance();
 const provider = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/oauth2`;
@@ -31,6 +33,9 @@ function mountSession(user: { email?: string; id?: string; registered?: boolean 
   const requestHeaders = vi.fn<(headers: Headers) => void>();
   server.use(
     http.get(sessionUrl, ({ request }) => {
+      if (!request.headers.has("cookie") && !request.headers.has("x-api-key")) {
+        return HttpResponse.json(null);
+      }
       requestHeaders(request.headers);
       return HttpResponse.json(createSession({ user }));
     }),
@@ -39,9 +44,11 @@ function mountSession(user: { email?: string; id?: string; registered?: boolean 
 }
 
 let Page: typeof ConsentPage;
+let PublicNavbar: typeof PublicNavbarComponent;
 
 beforeAll(async () => {
   ({ default: Page } = await import("~/app/[locale]/(auth)/oauth/consent/page"));
+  ({ PublicNavbar } = await import("~/components/navigation/public-navbar"));
   await i18n.init({
     lng: "en-US",
     resources: { "en-US": { common } },
@@ -89,11 +96,19 @@ function mountApp(status = 200) {
 }
 
 async function showConsent(searchParams: Record<string, SearchParamType> = request()) {
-  const page = await Page({
+  const page: ReactElement<{ children: ReactNode }> = await Page({
     params: Promise.resolve({ locale: "en-US" }),
     searchParams: Promise.resolve(searchParams),
   });
-  return render(<I18nextProvider i18n={i18n}>{page}</I18nextProvider>);
+  // Resolve the async server component before rendering its output in jsdom.
+  const children = await Promise.all(
+    Children.toArray(page.props.children).map(async (child) =>
+      isValidElement<ComponentProps<typeof PublicNavbar>>(child) && child.type === PublicNavbar
+        ? PublicNavbar(child.props)
+        : child,
+    ),
+  );
+  return render(<I18nextProvider i18n={i18n}>{Children.toArray(children)}</I18nextProvider>);
 }
 
 describe("App consent", () => {
@@ -104,15 +119,14 @@ describe("App consent", () => {
     expect(lookup).toHaveBeenCalledWith("research-app");
     expect(screen.getByRole("heading", { name: `Connect ${appName}` })).toBeVisible();
     expect(screen.getByText(`openJII account: ${email}`)).toBeVisible();
-    const items = screen.getAllByRole("listitem");
+    const items = within(screen.getByRole("main")).getAllByRole("listitem");
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent(
       "Can read what you can open in openJII, including your name and email address",
     );
 
     const user = userEvent.setup();
-    await user.tab();
-    expect(screen.getByRole("button", { name: "Approve" })).toHaveFocus();
+    screen.getByRole("button", { name: "Approve" }).focus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Decline" })).toHaveFocus();
   });
