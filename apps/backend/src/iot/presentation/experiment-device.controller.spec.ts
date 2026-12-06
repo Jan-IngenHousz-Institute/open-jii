@@ -1,5 +1,6 @@
 import { StatusCodes } from "http-status-codes";
 
+import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
 import type {
   ExperimentDeviceSeries,
@@ -11,11 +12,16 @@ import type {
 } from "@repo/api/domains/iot/iot.schema";
 import { eq, experiments, iotDevices } from "@repo/database";
 
+import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { AwsAdapter } from "../../common/modules/aws/aws.adapter";
 import { DatabricksAdapter } from "../../common/modules/databricks/databricks.adapter";
 import { success } from "../../common/utils/fp-utils";
+import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
+import { DeviceDataSourceService } from "../application/services/device-data-source.service";
+import { IOT_SERVING_STORE_PORT } from "../core/ports/serving-store.port";
+import type { ServingStorePort } from "../core/ports/serving-store.port";
 
 const ENDPOINT = "abc123-ats.iot.eu-central-1.amazonaws.com";
 
@@ -407,6 +413,66 @@ describe("ExperimentDeviceController", () => {
       .expect(StatusCodes.OK);
 
     expect(response.body.buckets).toEqual([{ bucketStart: "2026-09-01T00:00:00.000Z", count: 7 }]);
+  });
+
+  function readFromStore() {
+    const analyticsAdapter: MockAnalyticsAdapter = testApp.module.get(AnalyticsAdapter);
+    analyticsAdapter.setFlag(FEATURE_FLAGS.STORE_EXPERIMENT_READS, true);
+    const servingStore: ServingStorePort = testApp.module.get(IOT_SERVING_STORE_PORT);
+    vi.spyOn(servingStore, "isConfigured").mockReturnValue(true);
+    vi.spyOn(servingStore, "hasDeviceEventsLoaded").mockResolvedValue(success(true));
+    return {
+      servingStore,
+      sourceFor: vi.spyOn(testApp.module.get(DeviceDataSourceService), "sourceFor"),
+    };
+  }
+
+  it("lists the devices from the store once the session user's store flag is on", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "E", userId });
+    const { servingStore, sourceFor } = readFromStore();
+    const store = vi.spyOn(servingStore, "getExperimentPublishers").mockResolvedValue(success([]));
+    vi.spyOn(servingStore, "getExperimentDeviceStats").mockResolvedValue(success([]));
+    const warehouse = vi.spyOn(databricksAdapter, "getExperimentPublishers");
+
+    await testApp
+      .get(
+        testApp.resolveOrpcPath(contract.experiments.listExperimentDevices, { id: experiment.id }),
+      )
+      .withAuth(userId)
+      .expect(StatusCodes.OK);
+
+    expect(sourceFor).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: userId }));
+    expect(store).toHaveBeenCalledOnce();
+    expect(warehouse).not.toHaveBeenCalled();
+  });
+
+  it("reads a device series from the store once the session user's store flag is on", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "E", userId });
+    const { servingStore, sourceFor } = readFromStore();
+    const store = vi
+      .spyOn(servingStore, "getExperimentDeviceSeries")
+      .mockResolvedValue(success([{ bucketStart: "2026-09-01T00:00:00.000Z", count: 4 }]));
+    const warehouse = vi.spyOn(databricksAdapter, "getExperimentDeviceSeries");
+
+    const response: SuperTestResponse<ExperimentDeviceSeries> = await testApp
+      .get(
+        testApp.resolveOrpcPath(contract.experiments.getExperimentDeviceSeries, {
+          id: experiment.id,
+        }),
+      )
+      .query({
+        clientId: "AMBYTE_A",
+        from: "2026-08-04T12:00:00.000Z",
+        to: "2026-09-03T12:00:00.000Z",
+        bucket: "day",
+      })
+      .withAuth(userId)
+      .expect(StatusCodes.OK);
+
+    expect(response.body.buckets).toEqual([{ bucketStart: "2026-09-01T00:00:00.000Z", count: 4 }]);
+    expect(sourceFor).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: userId }));
+    expect(store).toHaveBeenCalledOnce();
+    expect(warehouse).not.toHaveBeenCalled();
   });
 
   it("rejects a series range longer than the contract allows (400)", async () => {

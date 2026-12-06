@@ -3,13 +3,14 @@ import { Test } from "@nestjs/testing";
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { assertSuccess, success } from "../../../../common/utils/fp-utils";
 import { ExperimentRepository } from "../../../../experiments/core/repositories/experiment.repository";
+import type { DeviceDataSource } from "../../../core/models/device-data.model";
 import type { ExperimentDeviceDto } from "../../../core/models/experiment-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
-import { IOT_DATABRICKS_PORT } from "../../../core/ports/databricks.port";
-import { EXPERIMENT_DEVICE_WAREHOUSE_CACHE } from "../../../core/ports/experiment-device-warehouse-cache.port";
-import type { ExperimentDeviceWarehouseCache } from "../../../core/ports/experiment-device-warehouse-cache.port";
+import { EXPERIMENT_DEVICE_CACHE } from "../../../core/ports/experiment-device-cache.port";
+import type { ExperimentDeviceCache } from "../../../core/ports/experiment-device-cache.port";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+import { DeviceDataSourceService } from "../../services/device-data-source.service";
 import { ListExperimentDevicesUseCase } from "./list-experiment-devices";
 
 const NOW = new Date("2026-11-22T10:00:00.000Z");
@@ -64,29 +65,33 @@ describe("ListExperimentDevicesUseCase row access", () => {
         },
         { provide: AuthorizationService, useValue: { can } },
         {
-          provide: EXPERIMENT_DEVICE_WAREHOUSE_CACHE,
+          provide: EXPERIMENT_DEVICE_CACHE,
           useValue: {
-            getOrLoad: (_experimentId, load) => load(),
-          } satisfies ExperimentDeviceWarehouseCache,
+            getOrLoad: (_key, load) => load(),
+          } satisfies ExperimentDeviceCache,
         },
         {
           provide: AWS_PORT,
           useValue: { searchThingsConnectivity: vi.fn().mockResolvedValue(success(new Map())) },
         },
         {
-          provide: IOT_DATABRICKS_PORT,
+          provide: DeviceDataSourceService,
           useValue: {
-            getExperimentPublishers: vi.fn().mockResolvedValue(
-              success(
-                unbound.map(({ thingName }, index) => ({
-                  clientId: thingName,
-                  count: 1,
-                  lastDataAt: new Date(NOW.getTime() - index * 1000).toISOString(),
-                })),
+            readFrom: (_source: DeviceDataSource, read: (source: DeviceDataSource) => unknown) =>
+              read("warehouse"),
+            readsFor: () => ({
+              getExperimentPublishers: vi.fn().mockResolvedValue(
+                success(
+                  unbound.map(({ thingName }, index) => ({
+                    clientId: thingName,
+                    count: 1,
+                    lastDataAt: new Date(NOW.getTime() - index * 1000).toISOString(),
+                  })),
+                ),
               ),
-            ),
-            getExperimentDeviceStats: vi.fn().mockResolvedValue(success([])),
-            getDevicesLastActivity: vi.fn().mockResolvedValue(success(new Map())),
+              getExperimentDeviceStats: vi.fn().mockResolvedValue(success([])),
+              getDevicesLastActivity: vi.fn().mockResolvedValue(success(new Map())),
+            }),
           },
         },
       ],
@@ -95,7 +100,11 @@ describe("ListExperimentDevicesUseCase row access", () => {
     try {
       const result = await module
         .get(ListExperimentDevicesUseCase)
-        .execute("experiment", "user", NOW, { page: 1, pageSize: 2, selectedClientId: "selected" });
+        .execute("experiment", "user", "warehouse", NOW, {
+          page: 1,
+          pageSize: 2,
+          selectedClientId: "selected",
+        });
 
       assertSuccess(result);
       expect(result.value.devices.map(({ clientId, canView }) => ({ clientId, canView }))).toEqual([
