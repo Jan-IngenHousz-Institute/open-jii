@@ -1,4 +1,5 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { TestProject } from "vitest/node";
@@ -36,22 +37,42 @@ async function waitForPostgres(container: string) {
 
 // A throwaway Postgres on a free loopback port, so it never meets another checkout's database.
 export default async function setup(project: TestProject) {
-  const container = await docker(
-    "run",
-    "--detach",
-    "--rm",
-    "--tmpfs",
-    "/var/lib/postgresql/data",
-    "--env",
-    "POSTGRES_PASSWORD=postgres",
-    "--env",
-    `POSTGRES_DB=${databaseName}`,
-    "--publish",
-    "127.0.0.1::5432",
-    "postgres:15",
-  );
-  const remove = () => docker("rm", "--force", "--volumes", container);
+  const container = `openjii-auth-test-${process.pid}-${randomBytes(4).toString("hex")}`;
+  // Vitest exits on these without awaiting teardown, so removal there has to be synchronous.
+  const removeNow = () => {
+    try {
+      execFileSync("docker", ["rm", "--force", "--volumes", container], { stdio: "ignore" });
+    } catch {
+      // Already gone.
+    }
+  };
+  const listen = (on: boolean) => {
+    for (const event of ["SIGINT", "SIGTERM", "exit"] as const) {
+      process[on ? "on" : "off"](event, removeNow);
+    }
+  };
+  const remove = async () => {
+    listen(false);
+    await docker("rm", "--force", "--volumes", container);
+  };
+  listen(true);
   try {
+    await docker(
+      "run",
+      "--detach",
+      "--rm",
+      "--name",
+      container,
+      "--tmpfs",
+      "/var/lib/postgresql/data",
+      "--env",
+      "POSTGRES_PASSWORD=postgres",
+      "--env",
+      `POSTGRES_DB=${databaseName}`,
+      "--publish",
+      "127.0.0.1::5432",
+      "postgres:15",
+    );
     const [address] = (await docker("port", container, "5432/tcp")).split("\n");
     const port = address.slice(address.lastIndexOf(":") + 1);
     const databaseUrl = `postgres://postgres:postgres@localhost:${port}/${databaseName}`;

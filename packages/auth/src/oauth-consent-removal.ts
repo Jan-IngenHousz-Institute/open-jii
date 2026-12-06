@@ -5,7 +5,7 @@ import { and, gt, like, sql, verifications } from "@repo/database";
 
 export const authorizationCodeIdentifier = "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$";
 
-const authorizationCodeOwner = z.object({
+export const authorizationCodeOwner = z.object({
   type: z.literal("authorization_code"),
   userId: z.string(),
   query: z.object({ client_id: z.string() }),
@@ -25,7 +25,9 @@ function jsonFieldPattern(field: string, value: string) {
   return `%${fragment.replace(/[\\%_]/g, "\\$&")}%`;
 }
 
-export function consentDeletionId(input: Parameters<DBAdapter["delete"]>[0]) {
+export function approvalTargetId(
+  input: Pick<Parameters<DBAdapter["delete"]>[0], "model" | "where">,
+) {
   const [filter] = input.where;
   if (
     input.model !== "oauthConsent" ||
