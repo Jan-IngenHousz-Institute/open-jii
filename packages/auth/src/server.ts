@@ -69,7 +69,7 @@ export const auth = betterAuth({
   },
   database: (options: BetterAuthOptions) =>
     withOAuthConsentStorage(
-      drizzleAdapter(db, { provider: "pg", schema: authSchema })(options),
+      (database) => drizzleAdapter(database, { provider: "pg", schema: authSchema })(options),
       db,
     ),
   secret: process.env.AUTH_SECRET,

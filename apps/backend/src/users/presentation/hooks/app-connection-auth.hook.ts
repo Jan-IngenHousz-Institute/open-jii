@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { MCP_SCOPES } from "@repo/auth/mcp";
 import type { DatabaseInstance } from "@repo/database";
-import { and, eq, oauthClients, oauthConsents } from "@repo/database";
+import { and, eq, oauthClients, oauthConsents, sql } from "@repo/database";
 
 import { NotifyAppConnectionUseCase } from "../../application/use-cases/notify-app-connection/notify-app-connection";
 
@@ -29,8 +29,15 @@ function displayAppName(name: string | null): string | undefined {
   return trimmed;
 }
 
+interface ApprovalSnapshot {
+  id: string;
+  scopes: string[];
+  updatedAt: Date;
+  transactionId: string;
+}
+
 type ConnectionChange =
-  | { type: "app_connected"; userId: string; clientId: string; previousScopes?: string[] }
+  | { type: "app_connected"; userId: string; clientId: string; previous?: ApprovalSnapshot }
   | { type: "app_disconnected"; userId: string; consentId: string; appName?: string };
 
 @Hook()
@@ -56,12 +63,11 @@ export class AppConnectionAuthHook {
       if (!session) return;
 
       const userId = session.user.id;
-      const saved = await this.findApproval(userId, clientId);
       this.changes.set(ctx.context, {
         type: "app_connected",
         userId,
         clientId,
-        previousScopes: saved?.scopes,
+        previous: await this.findApproval(userId, clientId),
       });
     } catch (error) {
       this.logFailure("app_connected", error);
@@ -106,12 +112,16 @@ export class AppConnectionAuthHook {
       const saved = await this.findApproval(change.userId, change.clientId);
       if (!saved) return;
       const permissions = appPermissions.filter((scope) => saved.scopes.includes(scope));
-      const previousScopes = change.previousScopes;
-      if (previousScopes && !permissions.some((scope) => !previousScopes.includes(scope))) {
+      const previous = change.previous?.id === saved.id ? change.previous : undefined;
+      if (previous && !permissions.some((scope) => !previous.scopes.includes(scope))) {
         return;
       }
 
       const connectedAt = saved.updatedAt.toISOString();
+      // The timestamp disambiguates transaction IDs after wraparound.
+      const priorVersion = previous
+        ? `${previous.updatedAt.toISOString()}:${previous.transactionId}`
+        : "first";
       await this.notifyAppConnection.execute(
         change.userId,
         {
@@ -123,7 +133,7 @@ export class AppConnectionAuthHook {
             connectedAt,
           },
         },
-        `app-connected:${saved.id}:${permissions.join(",")}:${connectedAt}`,
+        `app-connected:${saved.id}:${permissions.join(",")}:${priorVersion}`,
       );
     } catch (error) {
       this.logFailure("app_connected", error);
@@ -161,6 +171,7 @@ export class AppConnectionAuthHook {
         id: oauthConsents.id,
         scopes: oauthConsents.scopes,
         updatedAt: oauthConsents.updatedAt,
+        transactionId: sql<string>`${oauthConsents}.xmin::text`,
         appName: oauthClients.name,
       })
       .from(oauthConsents)
