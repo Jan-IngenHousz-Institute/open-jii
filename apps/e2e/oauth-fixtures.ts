@@ -28,17 +28,13 @@ export async function withOAuthApp(redirectUri: string, run: (clientId: string) 
   assertSafeFixtureDatabase();
   const clientId = randomUUID();
   const sql = postgres(databaseUrl, { connect_timeout: 2, max: 1 });
-  let resourceId: string | undefined;
   try {
     await sql`insert into oauth_clients
       (client_id, name, redirect_uris, scopes, token_endpoint_auth_method, grant_types, require_pkce)
       values (${clientId}, ${appName}, array[${redirectUri}], array['openid', 'profile', 'offline_access', 'openjii:read', 'openjii:write'], 'none', array['authorization_code', 'refresh_token'], true)`;
-    const insertedResources = await sql<
-      { id: string }[]
-    >`insert into oauth_resources (identifier, name, allowed_scopes)
+    await sql`insert into oauth_resources (identifier, name, allowed_scopes)
       values (${resource}, 'openJII', array['openjii:read', 'openjii:write'])
-      on conflict (identifier) do nothing returning id`;
-    resourceId = insertedResources.at(0)?.id;
+      on conflict (identifier) do nothing`;
     await sql`insert into oauth_client_resources (client_id, resource_id)
       values (${clientId}, ${resource})`;
 
@@ -46,7 +42,6 @@ export async function withOAuthApp(redirectUri: string, run: (clientId: string) 
   } finally {
     try {
       await sql`delete from oauth_clients where client_id = ${clientId}`;
-      if (resourceId) await sql`delete from oauth_resources where id = ${resourceId}`;
     } finally {
       await sql.end({ timeout: 1 });
     }
