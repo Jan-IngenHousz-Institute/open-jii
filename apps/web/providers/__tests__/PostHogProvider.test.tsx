@@ -2,11 +2,9 @@ import { act, render, screen } from "@/test/test-utils";
 import { ReadonlyURLSearchParams, usePathname, useSearchParams } from "next/navigation";
 import posthog from "posthog-js";
 import { I18nextProvider } from "react-i18next";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { LanguageSwitcher } from "~/components/language-switcher";
-import { hasOAuthRequestInUrl, isOAuthRequestDocument } from "~/lib/oauth-request-url";
-import { loadPostHog } from "~/lib/posthog-client";
-import { PostHogProvider } from "~/providers/PostHogProvider";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LanguageSwitcher as LanguageSwitcherComponent } from "~/components/language-switcher";
+import type { PostHogProvider as PostHogProviderComponent } from "~/providers/PostHogProvider";
 
 import { useTranslation } from "@repo/i18n";
 import { createInstance } from "@repo/i18n/client";
@@ -15,25 +13,6 @@ import common from "@repo/i18n/locales/de-DE/common.json";
 vi.unmock("~/providers/posthog-context");
 vi.unmock("@repo/i18n");
 vi.unmock("@repo/i18n/client");
-vi.mock("posthog-js", () => ({
-  default: {
-    __loaded: false,
-    init: vi.fn(),
-    capture: vi.fn(),
-    captureLog: vi.fn(),
-    startSessionRecording: vi.fn(),
-    isFeatureEnabled: () => true,
-    onFeatureFlags: (ready: () => void) => {
-      ready();
-      return () => undefined;
-    },
-  },
-}));
-vi.mock(import("~/lib/oauth-request-url"), async (original) => ({
-  ...(await original()),
-  isOAuthRequestDocument: vi.fn(),
-}));
-vi.mock("~/lib/posthog-client", () => ({ loadPostHog: vi.fn() }));
 vi.mock("~/env", () => ({
   env: {
     NEXT_PUBLIC_POSTHOG_KEY: "phc_test_public",
@@ -52,15 +31,27 @@ beforeAll(async () => {
   });
 });
 
-beforeEach(() => {
-  vi.mocked(loadPostHog).mockResolvedValue(posthog);
+let PostHogProvider: typeof PostHogProviderComponent;
+let LanguageSwitcher: typeof LanguageSwitcherComponent;
+
+beforeEach(async () => {
+  vi.resetModules();
+  ({ PostHogProvider } = await import("~/providers/PostHogProvider"));
+  ({ LanguageSwitcher } = await import("~/components/language-switcher"));
+  vi.mocked(posthog.isFeatureEnabled).mockReturnValue(true);
+  vi.mocked(posthog.onFeatureFlags).mockImplementation((ready) => {
+    ready([], {});
+    return () => undefined;
+  });
+});
+
+afterEach(() => {
+  vi.mocked(posthog.isFeatureEnabled).mockReset();
+  vi.mocked(posthog.onFeatureFlags).mockReset();
 });
 
 function navigate(href: string) {
   window.history.replaceState(null, "", href);
-  vi.mocked(isOAuthRequestDocument).mockReturnValue(
-    hasOAuthRequestInUrl(new URL(window.location.href)),
-  );
   vi.mocked(usePathname).mockReturnValue(window.location.pathname);
   vi.mocked(useSearchParams).mockReturnValue(new ReadonlyURLSearchParams(window.location.search));
 }
@@ -89,18 +80,21 @@ const requestPages = [
 ];
 
 describe("PostHog on authentication routes", () => {
-  it.each(requestPages)("keeps the document locale without starting analytics on %s", (href) => {
-    navigate(href);
-    render(<AuthPage />);
+  it.each(requestPages)(
+    "keeps the document locale without starting analytics on %s",
+    async (href) => {
+      navigate(href);
+      render(<AuthPage />);
+      await act(() => vi.dynamicImportSettled());
 
-    expect(screen.getByText(common.auth.continueWithEmail)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Switch language" })).toBeNull();
-    expect(loadPostHog).not.toHaveBeenCalled();
-    expect(posthog.init).not.toHaveBeenCalled();
-    expect(posthog.capture).not.toHaveBeenCalled();
-    expect(posthog.captureLog).not.toHaveBeenCalled();
-    expect(posthog.startSessionRecording).not.toHaveBeenCalled();
-  });
+      expect(screen.getByText(common.auth.continueWithEmail)).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Switch language" })).toBeNull();
+      expect(posthog.init).not.toHaveBeenCalled();
+      expect(posthog.capture).not.toHaveBeenCalled();
+      expect(posthog.captureLog).not.toHaveBeenCalled();
+      expect(posthog.startSessionRecording).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     "/de-DE/oauth/consent",
@@ -118,17 +112,16 @@ describe("PostHog on authentication routes", () => {
     );
   });
 
-  it("keeps analytics off for the lifetime of a document opened with an app request", () => {
+  it("keeps analytics off for the lifetime of a document opened with an app request", async () => {
     navigate(requestPages[1]);
-    const { rerender } = render(<AuthPage />);
+    const { unmount } = render(<AuthPage />);
+    unmount();
 
-    act(() => {
-      navigate("/de-DE/login");
-      rerender(<AuthPage />);
-    });
+    navigate("/de-DE/login");
+    render(<AuthPage />);
+    await act(() => vi.dynamicImportSettled());
 
     expect(screen.queryByRole("button", { name: "Switch language" })).toBeNull();
-    expect(loadPostHog).not.toHaveBeenCalled();
     expect(posthog.init).not.toHaveBeenCalled();
   });
 });
