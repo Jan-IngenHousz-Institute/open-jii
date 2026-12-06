@@ -58,6 +58,35 @@ export interface DeviceMeasurementRow {
   sample: string | null;
 }
 
+/** One (bucket, device) measurement count for a group of things. */
+export interface GroupThroughputRow {
+  bucketStart: string | null;
+  clientId: string | null;
+  count: number;
+}
+
+/** One (bucket, experiment) measurement count aggregated across a group. */
+export interface GroupExperimentRow {
+  bucketStart: string | null;
+  experimentId: string | null;
+  count: number;
+}
+
+/** A (thing, firmware version) pair with its most recent sighting. */
+export interface GroupFirmwareRow {
+  clientId: string | null;
+  version: string | null;
+  lastSeen: string | null;
+}
+
+/** A broker lifecycle event carrying which thing it belongs to. */
+export interface GroupLifecycleEventRow {
+  clientId: string | null;
+  eventType: string | null;
+  eventTimestamp: string | null;
+  disconnectReason: string | null;
+}
+
 /**
  * One (device, firmware) group as the gold device table aggregates it, scoped
  * to one experiment. A device that reported several firmware versions has one
@@ -152,6 +181,34 @@ export interface DeviceReads {
     thingNames: string[],
     options?: MonitoringReadOptions,
   ): Promise<Result<Map<string, string | null>>>;
+  getDevicesThroughput(
+    thingNames: string[],
+    from: string,
+    to: string,
+    bucket: "hour" | "day",
+    limit: number,
+    options?: MonitoringReadOptions,
+  ): Promise<Result<GroupThroughputRow[]>>;
+  getDevicesLifecycleEvents(
+    thingNames: string[],
+    from: string,
+    to: string,
+    limit: number,
+    options?: MonitoringReadOptions,
+  ): Promise<Result<GroupLifecycleEventRow[]>>;
+  getDevicesDataByExperiment(
+    thingNames: string[],
+    from: string,
+    to: string,
+    bucket: "hour" | "day",
+    limit: number,
+  ): Promise<Result<GroupExperimentRow[]>>;
+  getDevicesFirmware(
+    thingNames: string[],
+    from: string,
+    to: string,
+    limit: number,
+  ): Promise<Result<GroupFirmwareRow[]>>;
   getExperimentPublishers(
     experimentId: string,
     from: string,
