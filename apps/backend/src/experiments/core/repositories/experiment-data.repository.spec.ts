@@ -772,6 +772,66 @@ describe("ExperimentDataRepository", () => {
         expect(page.value[0]).toMatchObject({ totalRows: 100, latestRowAt: null });
         expect(page.value[0]?.data?.rows).toEqual([{ id: "1" }]);
       });
+
+      /** A page statement that takes `tookMs` on the clock the repository reads. */
+      function pageStatementTaking(tookMs: number) {
+        let now = 0;
+        const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+        onTestFinished(() => {
+          clock.mockRestore();
+        });
+        vi.spyOn(databricksPort, "executeSqlQuery").mockImplementation(() => {
+          now = tookMs;
+          return Promise.resolve(success(pageData));
+        });
+      }
+
+      it("waits for it only as long as the page has time left", async () => {
+        pageStatementTaking(54_000);
+        const { released } = heldUntilReleased();
+        const latest = vi
+          .spyOn(databricksPort, "getExperimentTableLatestRowAt")
+          .mockImplementation(async () => {
+            await released;
+            return success(READ_NOW);
+          });
+        vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+        onTestFinished(() => {
+          vi.useRealTimers();
+        });
+
+        let hasAnswered = false;
+        const reading = repository
+          .getTableData({ ...baseParams, page: 1, pageSize: 5 })
+          .finally(() => {
+            hasAnswered = true;
+          });
+        await vi.waitFor(() => {
+          expect(latest).toHaveBeenCalled();
+        });
+        await vi.advanceTimersByTimeAsync(1_000);
+        // The fixed five seconds would leave it waiting well past this.
+        await vi.waitFor(() => {
+          expect(hasAnswered).toBe(true);
+        });
+        const page = await reading;
+
+        assertSuccess(page);
+        expect(page.value[0]).toMatchObject({ totalRows: 100, latestRowAt: null });
+      });
+
+      it("does not read it once the page has used up its time", async () => {
+        pageStatementTaking(56_000);
+        const latest = vi
+          .spyOn(databricksPort, "getExperimentTableLatestRowAt")
+          .mockResolvedValue(success(READ_NOW));
+
+        const page = await repository.getTableData({ ...baseParams, page: 1, pageSize: 5 });
+
+        assertSuccess(page);
+        expect(page.value[0]).toMatchObject({ totalRows: 100, latestRowAt: null });
+        expect(latest).not.toHaveBeenCalled();
+      });
     });
 
     it("tags contributor id filters with the pseudonym salt when anonymizing", async () => {

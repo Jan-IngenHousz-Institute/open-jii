@@ -120,6 +120,9 @@ const LATE_PAYLOAD_MIN_ROWS = 200_000;
 /** A finished page waits for its newest row time, and the edge drops the client at 60 s. */
 const LATEST_ROW_AT_DEADLINE_MS = 5_000;
 
+/** How long a page read may have run and still wait for its newest row time. */
+const PAGE_ANSWER_BUDGET_MS = 55_000;
+
 /** The codes a store read fails with for its size alone, which the warehouse can still answer. */
 const STORE_REFUSALS: ReadonlySet<string> = new Set([
   STORE_QUERY_TOO_LARGE,
@@ -1421,12 +1424,19 @@ export class ExperimentDataRepository {
   /**
    * The table's newest row time, read once its page has returned, so no row in the page is newer.
    * A batch that lands between the two reads is counted though the page lacks it. A failure, or no
-   * answer by its deadline, leaves it unknown rather than failing or holding the page.
+   * answer by its deadline, leaves it unknown rather than failing or holding the page, and so does
+   * a page that has used up its own time.
    */
   private async latestRowAt(shape: TableShape, read: ReadTrace): Promise<string | null> {
     const { tableType, identifier } = shape.metadata;
+    const timeLeftMs = PAGE_ANSWER_BUDGET_MS - (performance.now() - read.startedAt);
+    const hasNoTimeLeft = timeLeftMs <= 0;
+    if (hasNoTimeLeft) {
+      return null;
+    }
+
     const [result, latestRowAtMs] = await this.measure(() =>
-      this.readWithin(LATEST_ROW_AT_DEADLINE_MS, (signal) =>
+      this.readWithin(Math.min(LATEST_ROW_AT_DEADLINE_MS, timeLeftMs), (signal) =>
         this.reads(shape).latestRowAt(read.experimentId, tableType, identifier, signal),
       ),
     );
