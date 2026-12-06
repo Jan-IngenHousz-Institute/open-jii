@@ -74,11 +74,12 @@ export class IotDeviceController {
   @Implement(iotContract.getIotFleetMonitoring)
   getIotFleetMonitoring(@Session() session: UserSession) {
     return implement(iotContract.getIotFleetMonitoring).handler(async ({ input }) => {
-      const result = await this.getIotFleetMonitoringUseCase.execute(session.user.id, {
-        from: input.from,
-        to: input.to,
-        bucket: input.bucket,
-      });
+      const source = await this.dataSource.sourceFor(session.user);
+      const result = await this.getIotFleetMonitoringUseCase.execute(
+        session.user.id,
+        { from: input.from, to: input.to, bucket: input.bucket },
+        source,
+      );
 
       if (result.isSuccess()) {
         return result.value;
