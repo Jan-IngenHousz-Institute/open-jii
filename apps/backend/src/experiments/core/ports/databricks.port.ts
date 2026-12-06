@@ -15,6 +15,7 @@ import type {
   ExperimentQueryParams,
   ExperimentTableMetadata,
   ExperimentTableType,
+  ExperimentViewColumn,
 } from "../models/experiment-data.model";
 
 // `anonymizeContributors` is the resolved setting, the experiment's default or the export's
@@ -79,11 +80,11 @@ export interface DatabricksPort {
   /** Build a SQL query for experiment data, dispatching by table type. */
   buildExperimentQuery(params: ExperimentQueryParams): Result<string>;
 
-  /** Column names of the view an experiment table reads from, in its own order. */
+  /** Columns of the view an experiment table reads from, in its own order. */
   getExperimentTableColumns(
     tableType: "static" | "macro" | "upload",
     tableName: string,
-  ): Promise<Result<string[]>>;
+  ): Promise<Result<ExperimentViewColumn[]>>;
 
   executeSqlQuery(
     schemaName: string,

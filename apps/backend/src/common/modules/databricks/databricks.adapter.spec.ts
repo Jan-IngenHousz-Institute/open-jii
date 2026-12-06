@@ -582,7 +582,10 @@ describe("DatabricksAdapter", () => {
       const result = await databricksAdapter.getExperimentTableColumns("macro", "some_macro_id");
 
       assertSuccess(result);
-      expect(result.value).toEqual(["id", "device"]);
+      expect(result.value).toEqual([
+        { name: "id", type: "bigint" },
+        { name: "device", type: "struct<serial: string>" },
+      ]);
       const [schemaName, statement] = spy.mock.calls[0];
       expect(schemaName).toBe(databricksAdapter.CENTRUM_SCHEMA_NAME);
       expect(statement).toMatch(/^DESCRIBE TABLE /);
