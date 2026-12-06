@@ -1,5 +1,6 @@
 import type { SearchParamType } from "~/util/searchParams";
 
+import { hasOAuthRequestMarkers } from "@repo/auth/redirects";
 import { locales } from "@repo/i18n/config";
 
 const authPaths = new Set(["/login", "/register", "/oauth/consent"]);
@@ -16,7 +17,7 @@ export function isAuthFlowPath(pathname: string) {
 
 export function hasOAuthRequestInUrl(url: URL): boolean {
   const { searchParams } = url;
-  if (searchParams.has("sig") && searchParams.has("ba_param")) return true;
+  if (hasOAuthRequestMarkers(searchParams)) return true;
 
   return searchParams.getAll("callbackUrl").some((callback) => {
     if (!callback || !URL.canParse(callback, url.origin)) return false;
