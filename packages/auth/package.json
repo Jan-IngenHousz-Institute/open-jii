@@ -30,6 +30,10 @@
       "types": "./src/mcp.ts",
       "default": "./dist/mcp.js"
     },
+    "./oauth-approval-write": {
+      "types": "./src/oauth-approval-write.ts",
+      "default": "./dist/oauth-approval-write.js"
+    },
     "./oauth-consent-storage": {
       "types": "./src/oauth-consent-storage.ts",
       "default": "./dist/oauth-consent-storage.js"
@@ -74,6 +78,7 @@
   "dependencies": {
     "@better-auth/api-key": "1.7.30",
     "@better-auth/cimd": "1.7.30",
+    "@better-auth/core": "1.7.30",
     "@better-auth/expo": "1.7.30",
     "@better-auth/mcp": "1.7.30",
     "@better-auth/oauth-provider": "1.7.30",
