@@ -714,10 +714,25 @@ export class ServingStoreAdapter
     }
 
     return success(
-      result.value.rows.map(([bucketStart, averageBattery]) => ({
-        bucketStart: CellValues.text(bucketStart, "TIMESTAMP"),
-        averageBattery: CellValues.numberOrNull(averageBattery),
-      })),
+      result.value.rows.map(
+        ([
+          bucketStart,
+          averageBattery,
+          samples,
+          reported,
+          latestAt,
+          latestBattery,
+          lastReportedAt,
+        ]) => ({
+          bucketStart: CellValues.text(bucketStart, "TIMESTAMP"),
+          averageBattery: CellValues.numberOrNull(averageBattery),
+          sampleCount: Number(samples),
+          reportedCount: Number(reported),
+          latestAt: CellValues.text(latestAt, "TIMESTAMP"),
+          latestBattery: CellValues.numberOrNull(latestBattery),
+          lastReportedAt: CellValues.text(lastReportedAt, "TIMESTAMP"),
+        }),
+      ),
     );
   }
 

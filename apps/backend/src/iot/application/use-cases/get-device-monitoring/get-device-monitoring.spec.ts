@@ -117,7 +117,7 @@ describe("GetDeviceMonitoringUseCase", () => {
   });
 
   it("reads every section but the session log from the experiments the caller can read", async () => {
-    const device = await testApp.createIotDevice({ createdBy: userId });
+    const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
     const { experiment: readable } = await testApp.createExperiment({ name: "Readable", userId });
     const otherOwner = await testApp.createTestUser({ name: "Other owner" });
     const { experiment: hidden } = await testApp.createExperiment({
@@ -131,6 +131,7 @@ describe("GetDeviceMonitoringUseCase", () => {
     const scopedReads = [
       vi.spyOn(databricksAdapter, "getDeviceThroughput"),
       vi.spyOn(databricksAdapter, "getDeviceBatterySeries"),
+      vi.spyOn(databricksAdapter, "getDevicePower"),
       vi.spyOn(databricksAdapter, "getDevicePayloadBreakdown"),
       vi.spyOn(databricksAdapter, "getDeviceMacroBreakdown"),
       vi.spyOn(databricksAdapter, "getDeviceFirmwareHistory"),
@@ -580,7 +581,7 @@ describe("GetDeviceMonitoringUseCase", () => {
     });
 
     it("returns a Postgres failure as soon as it lands, stopping a store read still running beside it", async () => {
-      storeAnswersAfter((sql) => (sql.includes("avg(device_battery)") ? Infinity : 20));
+      storeAnswersAfter((sql) => (sql.includes("avgOrNull(battery)") ? Infinity : 20));
       vi.spyOn(
         testApp.module.get(WorkbookVersionRepository),
         "findWorkbookRefsByIds",
@@ -595,7 +596,7 @@ describe("GetDeviceMonitoringUseCase", () => {
       expect(result.error.code).toBe("REPOSITORY_ERROR");
       expect(answeredAt).toBe(40);
       expect(warehouse).not.toHaveBeenCalled();
-      const battery = cancelled.find(({ sql }) => sql.includes("avg(device_battery)"));
+      const battery = cancelled.find(({ sql }) => sql.includes("avgOrNull(battery)"));
       expect(battery?.at).toBe(40);
     });
   });

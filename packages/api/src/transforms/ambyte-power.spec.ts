@@ -4,10 +4,10 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { zDevicePower } from "../domains/iot/device-power.schema";
-import { zDeviceBatteryPoint, zDeviceMonitoring } from "../domains/iot/iot.schema";
-import { extractAmbytePower, hasUsableBattery } from "./ambyte-power";
-import { normalizeMacroInput } from "./normalize-macro-input";
+import { zDevicePower } from "../domains/iot/device-power.schema.ts";
+import { zDeviceBatteryPoint, zDeviceMonitoring } from "../domains/iot/iot.schema.ts";
+import { extractAmbytePower, hasUsableBattery } from "./ambyte-power.ts";
+import { normalizeMacroInput } from "./normalize-macro-input.ts";
 
 const directory = resolve(__dirname, "../../../../apps/data/reference-macros/ambyte-power-v1");
 const macro = readFileSync(resolve(directory, "macro.js"), "utf8");

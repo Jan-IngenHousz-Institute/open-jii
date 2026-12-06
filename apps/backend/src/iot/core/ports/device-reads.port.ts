@@ -18,6 +18,11 @@ export interface DeviceThroughputRow {
 export interface DeviceBatteryRow {
   bucketStart: string | null;
   averageBattery: number | null;
+  sampleCount?: number;
+  reportedCount?: number;
+  latestAt?: string | null;
+  latestBattery?: number | null;
+  lastReportedAt?: string | null;
 }
 
 /** Measurement counts and metadata coverage per payload-shape combination. */

@@ -1078,28 +1078,37 @@ describe("IotDeviceController", () => {
           .query(query)
           .expect(StatusCodes.OK);
 
-        const statements = warehouseQuery.mock.calls.map(([, statement]) => statement);
+        const reads = warehouseQuery.mock.calls;
         const sourceTable = (statement: string) =>
           /\bFROM\s+([\w.]+)/.exec(statement)?.[1]?.split(".").at(-1) ?? "";
         const isDiscovery = (statement: string) => statement.startsWith("SELECT DISTINCT");
         // Sessions come from the device's own connection events, which no experiment owns.
         const deviceTables = ["clean_device_lifecycle_events"];
         const measurementTables = ["clean_data"];
-        for (const statement of statements) {
+        for (const [, statement] of reads) {
           expect([...deviceTables, ...measurementTables]).toContain(sourceTable(statement));
         }
 
-        const measurementReads = statements.filter(
-          (statement) =>
+        const measurementReads = reads.filter(
+          ([, statement]) =>
             !isDiscovery(statement) && measurementTables.includes(sourceTable(statement)),
         );
         expect(measurementReads).not.toHaveLength(0);
-        for (const statement of measurementReads) {
-          expect(statement).toContain(
-            `(experiment_id IS NULL OR experiment_id IN ('${bound.id}'))`,
-          );
+        for (const [, statement, parameters] of measurementReads) {
+          expect(statement).not.toContain(hidden.id);
+          if (parameters) {
+            expect(statement).toContain(
+              "(experiment_id IS NULL OR experiment_id IN (:experiment0))",
+            );
+            expect(parameters.filter(({ name }) => name.startsWith("experiment"))).toEqual([
+              { name: "experiment0", value: bound.id, type: "STRING" },
+            ]);
+          } else {
+            expect(statement).toContain(
+              `(experiment_id IS NULL OR experiment_id IN ('${bound.id}'))`,
+            );
+          }
         }
-        expect(statements.filter((statement) => statement.includes(hidden.id))).toEqual([]);
       },
     );
   });

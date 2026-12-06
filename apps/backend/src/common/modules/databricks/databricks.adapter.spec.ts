@@ -1302,6 +1302,7 @@ describe("DatabricksAdapter", () => {
   describe("grouped device scans", () => {
     interface CapturedStatement {
       statement?: string;
+      parameters?: unknown[];
     }
 
     const mockGroupSql = (
@@ -1319,6 +1320,7 @@ describe("DatabricksAdapter", () => {
       nock(databricksHost)
         .post(`${DatabricksSqlService.SQL_STATEMENTS_ENDPOINT}/`, (body: CapturedStatement) => {
           captured.statement = body.statement;
+          captured.parameters = body.parameters;
           return true;
         })
         .reply(200, {

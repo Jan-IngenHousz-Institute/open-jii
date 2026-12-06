@@ -161,6 +161,30 @@ describe("BatteryPanel", () => {
     ).toHaveTextContent("85.00");
   });
 
+  it("shows a bucket's coverage only when both report and sample counts are known", async () => {
+    const user = userEvent.setup();
+    render(
+      <BatteryPanel
+        monitoring={monitoringWith([
+          {
+            bucketStart: "2026-08-13T01:00:00Z",
+            averageBattery: 3.8,
+            reportedCount: 1,
+            sampleCount: 2,
+          },
+          { bucketStart: "2026-08-13T02:00:00Z", averageBattery: 3.5, reportedCount: 1 },
+        ])}
+      />,
+    );
+
+    await user.click(screen.getByRole("radio", { name: "iot.devices.monitoring.viewTable" }));
+
+    expect(screen.getByRole("cell", { name: "1 / 2" })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /3\.50/ })).toHaveTextContent(
+      "iot.devices.monitoring.batteryMissing",
+    );
+  });
+
   it("charts the series with a table view behind the toggle", async () => {
     const user = userEvent.setup();
     const { container } = render(

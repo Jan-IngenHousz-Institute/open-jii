@@ -3763,7 +3763,7 @@ describe("ServingStoreAdapter against a store", () => {
       expect(result.value).toHaveLength(2);
     });
 
-    it("averages the battery per hour, null where none was reported", async () => {
+    it("summarizes reported battery per hour, null where none was reported", async () => {
       const result = await adapter.getDeviceBatterySeries(
         "dev-1",
         [first, second],
@@ -3774,10 +3774,42 @@ describe("ServingStoreAdapter against a store", () => {
 
       assertSuccess(result);
       expect(result.value).toEqual([
-        { bucketStart: "2026-10-19T10:00:00.000Z", averageBattery: 80 },
-        { bucketStart: "2026-10-19T11:00:00.000Z", averageBattery: 71 },
-        { bucketStart: "2026-10-19T12:00:00.000Z", averageBattery: null },
-        { bucketStart: "2026-10-19T13:00:00.000Z", averageBattery: 60.75 },
+        {
+          bucketStart: "2026-10-19T10:00:00.000Z",
+          averageBattery: 80,
+          sampleCount: 1,
+          reportedCount: 1,
+          latestAt: "2026-10-19T10:05:00.250Z",
+          latestBattery: 80,
+          lastReportedAt: "2026-10-19T10:05:00.250Z",
+        },
+        {
+          bucketStart: "2026-10-19T11:00:00.000Z",
+          averageBattery: 71,
+          sampleCount: 1,
+          reportedCount: 1,
+          latestAt: "2026-10-19T11:10:00.000Z",
+          latestBattery: 71,
+          lastReportedAt: "2026-10-19T11:10:00.000Z",
+        },
+        {
+          bucketStart: "2026-10-19T12:00:00.000Z",
+          averageBattery: null,
+          sampleCount: 1,
+          reportedCount: 0,
+          latestAt: "2026-10-19T12:10:00.000Z",
+          latestBattery: null,
+          lastReportedAt: null,
+        },
+        {
+          bucketStart: "2026-10-19T13:00:00.000Z",
+          averageBattery: 60.75,
+          sampleCount: 2,
+          reportedCount: 2,
+          latestAt: "2026-10-19T13:30:00.000Z",
+          latestBattery: 61,
+          lastReportedAt: "2026-10-19T13:30:00.000Z",
+        },
       ]);
     });
 
@@ -3967,7 +3999,7 @@ describe("ServingStoreAdapter against a store", () => {
       assertSuccess(battery);
       assertSuccess(newest);
       assertSuccess(none);
-      expect(battery.value).toEqual([
+      expect(battery.value).toMatchObject([
         { bucketStart: "2026-10-19T10:00:00.000Z", averageBattery: 80 },
         { bucketStart: "2026-10-19T12:00:00.000Z", averageBattery: null },
       ]);

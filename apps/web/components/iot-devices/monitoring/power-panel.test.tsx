@@ -71,6 +71,25 @@ describe("PowerPanel", () => {
     );
   });
 
+  it.each([
+    { state: "normal", label: "powerNormal", showRawState: false },
+    { state: "standby", label: "powerUnknown", showRawState: true },
+  ])("labels the reported $state protection state", ({ state, label, showRawState }) => {
+    const latest = reading({
+      protection: {
+        state,
+        reason: null,
+        sinceUtc: null,
+        skipped: { flashRuns: null, ambitRuns: null, ota: null },
+      },
+    });
+
+    render(<PowerPanel power={{ latest, lastValidBattery: null }} />);
+
+    expect(screen.getByText(`iot.devices.monitoring.${label}`)).toBeInTheDocument();
+    expect(Boolean(screen.queryByText(state))).toBe(showRawState);
+  });
+
   it("does not use a voltage from an invalid frame", () => {
     render(<PowerPanel power={{ latest: reading({ valid: false }), lastValidBattery: null }} />);
     expect(screen.getByText("iot.devices.monitoring.powerVbat").parentElement).toHaveTextContent(
