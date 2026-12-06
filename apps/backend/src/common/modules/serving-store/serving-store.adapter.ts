@@ -866,7 +866,7 @@ export class ServingStoreAdapter
     if (thingNames.length === 0) {
       return success(new Map());
     }
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT client_id, max(timestamp)",
         `FROM device_measurements(${this.devicesWindowArguments(thingNames, WHOLE_HISTORY)})`,
@@ -894,7 +894,7 @@ export class ServingStoreAdapter
     to: string,
     limit: number,
   ): Promise<Result<ExperimentPublisherRow[]>> {
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT client_id, count(), max(timestamp) AS last_data_at",
         `FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
@@ -925,7 +925,7 @@ export class ServingStoreAdapter
     experimentId: string,
     limit: number,
   ): Promise<Result<ExperimentDeviceStatsRow[]>> {
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT newest.1, newest.2, device_firmware, newest.3, newest.4, captures,",
         "  newest.5 AS last_reported_at",
@@ -969,7 +969,7 @@ export class ServingStoreAdapter
     bucket: "hour" | "day",
   ): Promise<Result<ExperimentDeviceSeriesRow[]>> {
     const client = new StoreQueryBuilder().escapeValue(clientId);
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         `SELECT ${this.timeBucket(bucket)} AS bucket_start, count()`,
         `FROM experiment_measurements(${this.experimentArgument(experimentId)})`,
