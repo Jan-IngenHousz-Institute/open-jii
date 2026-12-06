@@ -71,6 +71,7 @@ export const auth = betterAuth({
     withOAuthConsentStorage(
       (database) => drizzleAdapter(database, { provider: "pg", schema: authSchema })(options),
       db,
+      options,
     ),
   secret: process.env.AUTH_SECRET,
   baseURL: apiUrl, // Points to the backend where auth runs

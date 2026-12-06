@@ -6,7 +6,7 @@ import { db, verifications } from "@repo/database";
 import {
   authorizationCodeCandidates,
   authorizationCodeIdentifier,
-  consentDeletionId,
+  approvalTargetId,
   isAuthorizationCodeOf,
 } from "./oauth-consent-removal.ts";
 
@@ -21,9 +21,9 @@ function storedCode(userId: string, clientId: string) {
   });
 }
 
-type DeleteInput = Parameters<typeof consentDeletionId>[0];
+type DeleteInput = Parameters<typeof approvalTargetId>[0];
 
-describe("consentDeletionId", () => {
+describe("approvalTargetId", () => {
   it.each<[string, DeleteInput]>([
     ["no operator", { model: "oauthConsent", where: [{ field: "id", value: "consent-1" }] }],
     [
@@ -31,7 +31,7 @@ describe("consentDeletionId", () => {
       { model: "oauthConsent", where: [{ field: "id", value: "consent-1", operator: "eq" }] },
     ],
   ])("names the approval a delete removes by id with %s", (_, input) => {
-    expect(consentDeletionId(input)).toBe("consent-1");
+    expect(approvalTargetId(input)).toBe("consent-1");
   });
 
   it.each<[string, DeleteInput]>([
@@ -53,7 +53,7 @@ describe("consentDeletionId", () => {
       { model: "oauthConsent", where: [{ field: "id", value: "consent-1", operator: "ne" }] },
     ],
   ])("leaves a delete by %s to the adapter", (_, input) => {
-    expect(consentDeletionId(input)).toBeUndefined();
+    expect(approvalTargetId(input)).toBeUndefined();
   });
 });
 

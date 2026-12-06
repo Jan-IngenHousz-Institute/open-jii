@@ -1,3 +1,4 @@
+import { runWithRequestState } from "@better-auth/core/context";
 import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
@@ -12,6 +13,7 @@ import {
   verifications,
 } from "@repo/database";
 
+import { readOAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { auth } from "./server.ts";
 
 const { adapter } = await auth.$context;
@@ -52,8 +54,19 @@ async function seedApproval(clientId: string, userId: string | null) {
   return approval.id;
 }
 
-function codeValue(userId: string, clientId: string) {
-  return JSON.stringify({ type: "authorization_code", userId, query: { client_id: clientId } });
+interface Grant {
+  scope?: string;
+  claims?: string;
+  resource?: unknown;
+}
+
+function codeValue(userId: string, clientId: string, { scope, claims, resource }: Grant = {}) {
+  return JSON.stringify({
+    type: "authorization_code",
+    userId,
+    query: { client_id: clientId, scope, claims },
+    resource,
+  });
 }
 
 function codeIdentifier() {
@@ -94,12 +107,12 @@ function createApproval(clientId: string, userId: string) {
   });
 }
 
-function createCode(clientId: string, userId: string) {
+function createCode(clientId: string, userId: string, grant?: Grant): Promise<unknown> {
   return adapter.create({
     model: "verification",
     data: {
       identifier: codeIdentifier(),
-      value: codeValue(userId, clientId),
+      value: codeValue(userId, clientId, grant),
       expiresAt: inTenMinutes(),
     },
   });
@@ -173,6 +186,7 @@ describe("withOAuthConsentStorage", () => {
 
     expect(await approvalsOf(userId)).toEqual([{ clientId }]);
     expect(await approvalsOf(closedUser)).toEqual([]);
+    expect(await readOAuthApprovalWrite()).toBeUndefined();
   });
 
   it("stores a code only for an app the user has approved", async () => {
@@ -201,5 +215,148 @@ describe("withOAuthConsentStorage", () => {
         .from(verifications)
         .where(eq(verifications.identifier, identifier)),
     ).toEqual([{ value: "123456" }]);
+  });
+});
+
+describe("a code's grant against its approval", () => {
+  const resource = "https://research-app.example/mcp";
+
+  it.each<{ grant: Grant; stored: boolean; reason: string }>([
+    {
+      reason: "asks for what the approval holds",
+      grant: {
+        scope: "openid profile",
+        resource: [resource],
+        claims: JSON.stringify({ userinfo: { name: null } }),
+      },
+      stored: true,
+    },
+    {
+      reason: "asks for a scope the approval lacks",
+      grant: { scope: "openid email" },
+      stored: false,
+    },
+    {
+      reason: "asks for a resource the approval lacks",
+      grant: { resource: ["https://other.example/mcp"] },
+      stored: false,
+    },
+    {
+      reason: "asks for a supported userinfo claim the approval lacks",
+      grant: { claims: JSON.stringify({ userinfo: { given_name: null } }) },
+      stored: false,
+    },
+    {
+      reason: "asks for a userinfo claim the provider does not support",
+      grant: { claims: JSON.stringify({ userinfo: { favourite_colour: null } }) },
+      stored: true,
+    },
+    { reason: "carries a claims request that is not JSON", grant: { claims: "{" }, stored: true },
+    { reason: "carries a resource that is not a list", grant: { resource }, stored: false },
+  ])("stores a code that $reason: $stored", async ({ grant, stored }) => {
+    const userId = await seedUser();
+    const clientId = await seedClient();
+    const now = new Date();
+    await db.insert(oauthConsents).values({
+      clientId,
+      userId,
+      scopes: ["openid", "profile"],
+      resources: [resource],
+      requestedUserInfoClaims: ["name"],
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const code = await createCode(clientId, userId, grant);
+
+    expect(code === null).toBe(!stored);
+  });
+});
+
+describe("approval updates", () => {
+  function updateApproval(id: string, scopes: string[]) {
+    return adapter.update({
+      model: "oauthConsent",
+      where: [{ field: "id", value: id }],
+      update: { scopes, updatedAt: new Date() },
+    });
+  }
+
+  it("updates an approval and reports the write only to the request that made it", async () => {
+    const userId = await seedUser();
+    const clientId = await seedClient();
+    const approvalId = await seedApproval(clientId, userId);
+
+    expect(await updateApproval(approvalId, ["openid", "profile"])).toMatchObject({
+      scopes: ["openid", "profile"],
+    });
+    expect(await readOAuthApprovalWrite()).toBeUndefined();
+    const write = await runWithRequestState(new WeakMap(), async () => {
+      await updateApproval(approvalId, ["openid"]);
+      return readOAuthApprovalWrite();
+    });
+
+    expect(write).toMatchObject({
+      approvalId,
+      userId,
+      clientId,
+      scopesBefore: ["openid", "profile"],
+      scopesAfter: ["openid"],
+    });
+  });
+
+  it("answers no row for an approval that is gone", async () => {
+    expect(await updateApproval(randomUUID(), ["openid"])).toBeNull();
+  });
+
+  it("updates an approval with no user and reports no write", async () => {
+    const clientId = await seedClient();
+    const approvalId = await seedApproval(clientId, null);
+
+    const write = await runWithRequestState(new WeakMap(), async () => {
+      expect(await updateApproval(approvalId, ["openid", "profile"])).not.toBeNull();
+      return readOAuthApprovalWrite();
+    });
+
+    expect(write).toBeUndefined();
+  });
+
+  it("refuses an update for a closed account", async () => {
+    const userId = await seedUser();
+    const clientId = await seedClient();
+    const approvalId = await seedApproval(clientId, userId);
+    await db
+      .insert(profiles)
+      .values({ userId, firstName: "Closed", lastName: "Account", deletedAt: new Date() });
+
+    await expect(updateApproval(approvalId, ["openid", "profile"])).rejects.toMatchObject({
+      statusCode: 403,
+      body: { error: "access_denied" },
+    });
+    expect(
+      await db
+        .select({ scopes: oauthConsents.scopes })
+        .from(oauthConsents)
+        .where(eq(oauthConsents.id, approvalId)),
+    ).toEqual([{ scopes: ["openid"] }]);
+  });
+
+  it("passes updates of other records to the adapter", async () => {
+    const userId = await seedUser();
+    const clientId = await seedClient();
+    const id = await seedCode(userId, clientId);
+
+    await adapter.update({
+      model: "verification",
+      where: [{ field: "id", value: id }],
+      update: { value: "{}" },
+    });
+
+    expect(
+      await db
+        .select({ value: verifications.value })
+        .from(verifications)
+        .where(eq(verifications.id, id)),
+    ).toEqual([{ value: "{}" }]);
   });
 });

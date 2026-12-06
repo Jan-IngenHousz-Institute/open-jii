@@ -30,6 +30,10 @@
       "types": "./src/mcp.ts",
       "default": "./dist/mcp.js"
     },
+    "./oauth-approval-write": {
+      "types": "./src/oauth-approval-write.ts",
+      "default": "./dist/oauth-approval-write.js"
+    },
     "./oauth-consent-storage": {
       "types": "./src/oauth-consent-storage.ts",
       "default": "./dist/oauth-consent-storage.js"
