@@ -84,6 +84,9 @@ fields @timestamp, msg, errorCode
 | limit 20
 ```
 
+An experiment's Devices tab and device chart, the devices overview and a device group's dashboard
+read the same way and log the same lines.
+
 ## Likely causes, most common first
 
 - **A page sorted by a contributor's or a device's name on a large experiment.** The store ranks
