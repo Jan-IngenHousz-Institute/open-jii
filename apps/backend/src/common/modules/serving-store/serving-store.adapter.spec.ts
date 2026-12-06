@@ -4258,10 +4258,10 @@ describe("ServingStoreAdapter against a store", () => {
       expect(capped.value).toEqual(all.value.slice(0, 1));
     });
 
-    it("reads each device and firmware's newest row over the whole experiment, a row never processed oldest", async () => {
+    it("reads each device and firmware's newest row in the window, a row never processed oldest", async () => {
       const [all, capped] = await Promise.all([
-        adapter.getExperimentDeviceStats(experiment, 10),
-        adapter.getExperimentDeviceStats(experiment, 1),
+        adapter.getExperimentDeviceStats(experiment, from, to, 10),
+        adapter.getExperimentDeviceStats(experiment, from, to, 1),
       ]);
 
       assertSuccess(all);
@@ -4273,7 +4273,6 @@ describe("ServingStoreAdapter against a store", () => {
           firmware: "fw-2",
           version: "1.1",
           battery: 70,
-          totalMeasurements: 1,
           lastReportedAt: "2026-11-02T10:00:00.000Z",
         },
         {
@@ -4282,7 +4281,6 @@ describe("ServingStoreAdapter against a store", () => {
           firmware: "fw-1",
           version: "2.0",
           battery: 45,
-          totalMeasurements: 3,
           lastReportedAt: "2026-11-01T16:00:00.000Z",
         },
         {
@@ -4291,11 +4289,31 @@ describe("ServingStoreAdapter against a store", () => {
           firmware: "fw-1",
           version: "1.0",
           battery: 90,
-          totalMeasurements: 2,
           lastReportedAt: "2026-11-01T11:00:00.000Z",
         },
       ]);
       expect(capped.value).toEqual(all.value.slice(0, 1));
+    });
+
+    it("takes a device's newest row from inside the window, never a newer one outside it", async () => {
+      const october = await adapter.getExperimentDeviceStats(
+        experiment,
+        "2026-10-01T00:00:00.000Z",
+        "2026-10-31T23:59:59.000Z",
+        10,
+      );
+
+      assertSuccess(october);
+      expect(october.value).toEqual([
+        {
+          clientId: "tab-2",
+          deviceName: "Beta",
+          firmware: "fw-1",
+          version: "2.0",
+          battery: 99,
+          lastReportedAt: "2026-10-01T09:00:00.000Z",
+        },
+      ]);
     });
 
     it("counts one publisher's captures in the experiment per hour or day, none for a replaced copy", async () => {
