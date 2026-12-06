@@ -117,6 +117,9 @@ interface AnonymizedQuery {
  */
 const LATE_PAYLOAD_MIN_ROWS = 200_000;
 
+/** A finished page waits for its newest row time, and the edge drops the client at 60 s. */
+const LATEST_ROW_AT_DEADLINE_MS = 5_000;
+
 /** The codes a store read fails with for its size alone, which the warehouse can still answer. */
 const STORE_REFUSALS: ReadonlySet<string> = new Set([
   STORE_QUERY_TOO_LARGE,
@@ -1417,13 +1420,15 @@ export class ExperimentDataRepository {
 
   /**
    * The table's newest row time, read once its page has returned, so no row in the page is newer.
-   * A batch that lands between the two reads is counted though the page lacks it. A failure leaves
-   * it unknown rather than failing the page.
+   * A batch that lands between the two reads is counted though the page lacks it. A failure, or no
+   * answer by its deadline, leaves it unknown rather than failing or holding the page.
    */
   private async latestRowAt(shape: TableShape, read: ReadTrace): Promise<string | null> {
     const { tableType, identifier } = shape.metadata;
     const [result, latestRowAtMs] = await this.measure(() =>
-      this.reads(shape).latestRowAt(read.experimentId, tableType, identifier),
+      this.readWithin(LATEST_ROW_AT_DEADLINE_MS, (signal) =>
+        this.reads(shape).latestRowAt(read.experimentId, tableType, identifier, signal),
+      ),
     );
     read.latestRowAtMs = latestRowAtMs;
     if (result.isFailure()) {
@@ -1438,6 +1443,26 @@ export class ExperimentDataRepository {
       return null;
     }
     return result.value;
+  }
+
+  /** The read's answer, or a failure once it passes its deadline, when its signal aborts. */
+  private async readWithin<T>(
+    deadlineMs: number,
+    read: (signal: AbortSignal) => Promise<Result<T>>,
+  ): Promise<Result<T>> {
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), deadlineMs);
+    const overdue = new Promise<Result<T>>((resolve) => {
+      deadline.signal.addEventListener("abort", () => {
+        resolve(failure(AppError.timeout(`The read did not answer within ${deadlineMs} ms`)));
+      });
+    });
+    try {
+      return await Promise.race([read(deadline.signal), overdue]);
+    } finally {
+      clearTimeout(timer);
+      deadline.abort();
+    }
   }
 
   /**

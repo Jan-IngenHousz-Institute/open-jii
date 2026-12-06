@@ -252,7 +252,7 @@ export class ServingStoreAdapter
       upload: `SELECT maxOrNull(uploaded_at) FROM experiment_uploads(${experiment}) WHERE upload_table_id = ${escape(identifier)}`,
     };
 
-    const result = await this.client.query(sql[tableType]);
+    const result = await this.boundQuery(sql[tableType]);
     if (result.isFailure()) {
       return result;
     }

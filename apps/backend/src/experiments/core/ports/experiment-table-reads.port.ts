@@ -36,11 +36,15 @@ export interface ExperimentTableReads {
 
   tablesMetadata(experimentId: string): Promise<Result<ExperimentTableMetadata[]>>;
 
-  /** One table's newest row time, read now rather than from the cached listing. */
+  /**
+   * One table's newest row time, read now rather than from the cached listing. The store stops its
+   * read once `signal` aborts; the warehouse runs its statement to the end.
+   */
   latestRowAt(
     experimentId: string,
     tableType: ExperimentTableType,
     identifier: string,
+    signal: AbortSignal,
   ): Promise<Result<string | null>>;
 
   viewColumns(

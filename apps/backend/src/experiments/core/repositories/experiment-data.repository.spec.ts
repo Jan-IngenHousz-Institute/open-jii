@@ -747,6 +747,31 @@ describe("ExperimentDataRepository", () => {
         assertSuccess(page);
         expect(page.value[0]).toMatchObject({ totalRows: 100, latestRowAt: null });
       });
+
+      it("still serves the page when it is not read within five seconds", async () => {
+        const { released } = heldUntilReleased();
+        const latest = vi
+          .spyOn(databricksPort, "getExperimentTableLatestRowAt")
+          .mockImplementation(async () => {
+            await released;
+            return success(READ_NOW);
+          });
+        vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+        onTestFinished(() => {
+          vi.useRealTimers();
+        });
+
+        const reading = repository.getTableData({ ...baseParams, page: 1, pageSize: 5 });
+        await vi.waitFor(() => {
+          expect(latest).toHaveBeenCalled();
+        });
+        await vi.advanceTimersByTimeAsync(5_000);
+        const page = await reading;
+
+        assertSuccess(page);
+        expect(page.value[0]).toMatchObject({ totalRows: 100, latestRowAt: null });
+        expect(page.value[0]?.data?.rows).toEqual([{ id: "1" }]);
+      });
     });
 
     it("tags contributor id filters with the pseudonym salt when anonymizing", async () => {

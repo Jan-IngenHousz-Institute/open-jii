@@ -810,17 +810,20 @@ describe("ExperimentStoreReadsService", () => {
     expect(flow).not.toHaveBeenCalled();
   });
 
-  it("reads one table's newest row time from the store without its listing", async () => {
+  it("reads one table's newest row time from the store without its listing, bound to the signal", async () => {
     const listing = vi.spyOn(store, "getExperimentTableMetadata");
+    const bound = vi.spyOn(store, "readUntil");
     const read = vi
       .spyOn(store, "getExperimentTableLatestRowAt")
       .mockResolvedValue(success("2026-09-22T10:05:00.000Z"));
+    const deadline = new AbortController();
 
-    const result = await reads.latestRowAt("e1", "macro", "m1");
+    const result = await reads.latestRowAt("e1", "macro", "m1", deadline.signal);
 
     assertSuccess(result);
     expect(result.value).toBe("2026-09-22T10:05:00.000Z");
     expect(read).toHaveBeenCalledWith("e1", "macro", "m1");
+    expect(bound).toHaveBeenCalledWith(deadline.signal, expect.any(Function));
     expect(listing).not.toHaveBeenCalled();
   });
 

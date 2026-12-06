@@ -99,8 +99,11 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     experimentId: string,
     tableType: ExperimentTableType,
     identifier: string,
+    signal: AbortSignal,
   ): Promise<Result<string | null>> {
-    return this.store.getExperimentTableLatestRowAt(experimentId, tableType, identifier);
+    return this.store.readUntil(signal, () =>
+      this.store.getExperimentTableLatestRowAt(experimentId, tableType, identifier),
+    );
   }
 
   viewColumns(
