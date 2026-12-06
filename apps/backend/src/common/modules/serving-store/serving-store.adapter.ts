@@ -902,7 +902,7 @@ export class ServingStoreAdapter
     if (thingNames.length === 0) {
       return success([]);
     }
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         `SELECT ${this.timeBucket(bucket)} AS bucket_start, client_id, count()`,
         `FROM device_measurements(${this.devicesWindowArguments(thingNames, { from, to })})`,
@@ -938,7 +938,7 @@ export class ServingStoreAdapter
     if (thingNames.length === 0) {
       return success([]);
     }
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT client_id, event_type, event_timestamp, disconnect_reason",
         `FROM device_lifecycle_events(${this.devicesArgument(thingNames)})`,
@@ -972,7 +972,7 @@ export class ServingStoreAdapter
     if (thingNames.length === 0) {
       return success([]);
     }
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         `SELECT ${this.timeBucket(bucket)} AS bucket_start, experiment_id, count()`,
         `FROM device_measurements(${this.devicesWindowArguments(thingNames, { from, to })})`,
@@ -1005,7 +1005,7 @@ export class ServingStoreAdapter
     if (thingNames.length === 0) {
       return success([]);
     }
-    const result = await this.deviceQuery(
+    const result = await this.boundQuery(
       [
         "SELECT client_id, device_version, max(timestamp) AS last_seen",
         `FROM device_measurements(${this.devicesWindowArguments(thingNames, { from, to })})`,
