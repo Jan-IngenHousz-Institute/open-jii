@@ -1,14 +1,11 @@
+import { browserHandlesLinkClick, renderWithLinkRouter } from "@/test/next-link-navigation";
 import { render, screen } from "@/test/test-utils";
 import { draftMode } from "next/headers";
-import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getContentfulClients } from "~/lib/contentful";
 
 import { PublicNavbar } from "./public-navbar";
 
-vi.mock("next/link", () => ({
-  default: (props: ComponentProps<"a">) => <a {...props} data-router-link="true" />,
-}));
 vi.mock("@/components/language-switcher", () => ({ LanguageSwitcher: () => null }));
 
 const published = vi.fn();
@@ -63,10 +60,12 @@ describe("CMS public navigation", () => {
   ])(
     "uses document navigation only for an app request",
     async ({ searchParams, documentNavigation }) => {
-      render(await PublicNavbar({ locale: "en-US", searchParams }));
+      const { push } = renderWithLinkRouter(await PublicNavbar({ locale: "en-US", searchParams }));
       const destination = screen.getByRole("link", { name: "News" });
       expect(destination).toHaveAttribute("href", "/en-US/blog");
-      expect(destination.hasAttribute("data-router-link")).toBe(!documentNavigation);
+      expect(browserHandlesLinkClick(destination)).toBe(documentNavigation);
+      if (documentNavigation) expect(push).not.toHaveBeenCalled();
+      else expect(push).toHaveBeenCalledWith("/en-US/blog", "/en-US/blog", expect.anything());
     },
   );
 
