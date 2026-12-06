@@ -15,6 +15,8 @@ someone who could read it leaves, or when it may have leaked.
   key and the store's writer and reloader passwords also go into a Databricks secret scope, so sign
   in with `databricks auth login` first. Without these, the command stops partway and says what
   already holds the new value.
+- `AUTH_SECRET` also needs a psql session to the environment's Aurora as the admin, to replace the
+  token signing key; no runbook here covers opening one, so have it ready before you start.
 - One person rotates a secret at a time. Two people setting different keys of one secret at once can
   both see success while the second write drops the first one's value.
 - Open a ticket for the rotation and note in it what you rotated, when, and the run that redeployed.
