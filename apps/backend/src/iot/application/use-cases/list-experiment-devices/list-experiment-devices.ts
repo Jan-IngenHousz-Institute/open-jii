@@ -281,7 +281,7 @@ export class ListExperimentDevicesUseCase {
   }
 
   /**
-   * One reported fact set per client id. The gold table carries a row per
+   * One reported fact set per client id. A source carries a row per
    * firmware the device ran, and the newest of them wins.
    */
   private foldDeviceStats(
