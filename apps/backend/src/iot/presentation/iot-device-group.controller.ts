@@ -11,6 +11,7 @@ import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { DeviceDataSourceService } from "../application/services/device-data-source.service";
 import { AddIotDeviceGroupMembersUseCase } from "../application/use-cases/add-iot-device-group-members/add-iot-device-group-members";
 import { CreateIotDeviceGroupUseCase } from "../application/use-cases/create-iot-device-group/create-iot-device-group";
 import { DeleteIotDeviceGroupUseCase } from "../application/use-cases/delete-iot-device-group/delete-iot-device-group";
@@ -45,6 +46,7 @@ export class IotDeviceGroupController {
     private readonly addIotDeviceGroupMembersUseCase: AddIotDeviceGroupMembersUseCase,
     private readonly removeIotDeviceGroupMemberUseCase: RemoveIotDeviceGroupMemberUseCase,
     private readonly authz: AuthorizationService,
+    private readonly dataSource: DeviceDataSourceService,
   ) {}
 
   @Implement(iotDeviceGroupContract.listIotDeviceGroups)
@@ -207,9 +209,10 @@ export class IotDeviceGroupController {
 
   @CanAccess({ resource: "device_group", action: "read", param: "groupId" })
   @Implement(iotDeviceGroupContract.getIotDeviceGroupMonitoring)
-  getIotDeviceGroupMonitoring() {
+  getIotDeviceGroupMonitoring(@Session() session: UserSession) {
     return implement(iotDeviceGroupContract.getIotDeviceGroupMonitoring).handler(
       async ({ input }) => {
+        const source = await this.dataSource.sourceFor(session.user);
         const result = await this.getIotDeviceGroupMonitoringUseCase.execute(
           input.groupId,
           {
@@ -217,6 +220,7 @@ export class IotDeviceGroupController {
             to: input.to,
             bucket: input.bucket,
           },
+          source,
           input,
         );
 

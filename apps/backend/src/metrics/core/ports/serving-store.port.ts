@@ -43,6 +43,12 @@ export interface ServingStorePort extends Omit<MetricsReads, "getPublicFamilyTot
     since: string | null,
   ): Promise<Result<ChangeMarkRow>>;
 
+  /**
+   * Runs `read` with the change mark reads it sends bound to `signal`: once that aborts, the store
+   * stops those still running, and none is sent after. No other read of this port is bound.
+   */
+  readUntil<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T>;
+
   /** The experiment's measurements on each of the last `days` dates, read through its own view. */
   getExperimentActivity(experimentId: string, days: number): Promise<Result<ExperimentActivityRow>>;
 }
