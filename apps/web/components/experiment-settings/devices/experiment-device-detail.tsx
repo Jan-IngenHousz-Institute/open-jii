@@ -113,14 +113,6 @@ export function ExperimentDeviceDetail({
         />
         <Fact label={t("iot.experimentDevices.facts.inWindow")} value={renderWindowCount()} />
         <Fact
-          label={t("iot.experimentDevices.facts.allTime")}
-          value={
-            reported === null
-              ? "—"
-              : t("iot.experimentDevices.measurements", { count: reported.totalMeasurements })
-          }
-        />
-        <Fact
           label={t("iot.experimentDevices.facts.lastDataAnywhere")}
           value={entry.lastDataAt === null ? "—" : formatRelativeTime(entry.lastDataAt, locale)}
         />
