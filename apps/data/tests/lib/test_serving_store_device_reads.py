@@ -31,12 +31,16 @@ _DATABASE = "device_reads_test"
 _WRITER = "device_reads_test_writer"
 _GOLD_NOTEBOOK = Path(__file__).parents[2] / "src/pipelines/centrum/gold/experiment_raw_data.py"
 _LAST_ACTIVITY_VIEW = Path(__file__).parents[2] / "src/views/device_last_activity.sql"
+_DEVICE_DATA_VIEW = Path(__file__).parents[2] / "src/views/experiment_device_data.sql"
 
 _WINDOW = ("2026-10-19 00:00:00", "2026-10-19 23:59:59")
+# The store's DateTime64 range, over which the backend reads devices' last data in every experiment.
+_WHOLE_HISTORY = ("1900-01-01 00:00:00", "2299-12-31 23:59:59.999999")
 
-# Silver's clean_data. c1 rolls its firmware back at 13:00, reports no battery at 12:10, sends a
-# sample with a repeated key and one with a bare NaN, and has a row after the window; c2 has two
-# sensors; a row without a client belongs to no device, and c4's row has no experiment.
+# Silver's clean_data. c1 rolls its firmware back at 13:00, reports no battery at 12:10 in a row never
+# processed, sends a sample with a repeated key and one with a bare NaN, and has a row after the
+# window; c2 has two sensors; a row without a client belongs to no device, and c4's row has no
+# experiment.
 _CLEAN_DATA = """
     SELECT id, experiment_id, device_id, client_id, CAST(NULL AS STRING) AS device_name,
       CAST(NULL AS STRING) AS device_family, device_version, device_firmware, device_battery,
@@ -50,7 +54,8 @@ _CLEAN_DATA = """
       CAST(array() AS ARRAY<STRING>) AS annotations, CAST(NULL AS STRING) AS user_id, protocol_id,
       workbook_run_id, workbook_version_id, CAST(NULL AS STRING) AS macro_context, latitude, longitude,
       sample, CAST(NULL AS STRING) AS output, to_date(ts) AS date,
-      TIMESTAMP'2026-10-21 08:00:00' AS processed_timestamp, CAST(NULL AS TIMESTAMP) AS arrival_timestamp,
+      IF(id = 2, NULL, TIMESTAMP'2026-10-21 08:00:00') AS processed_timestamp,
+      CAST(NULL AS TIMESTAMP) AS arrival_timestamp,
       CAST(NULL AS BOOLEAN) AS skip_macro_processing
     FROM VALUES
       ('c1', 'e1', 1L, 'd1', '2026-10-19 10:05:00.250', '2.1', 'fw1', 80.0D, 'p1', 'wv1', 'wr1', 52.1D, 5.1D,
@@ -109,9 +114,13 @@ def _store_view(view: str, *devices: str) -> str:
     return f"{_DATABASE}.{view}(devices = [{named}])"
 
 
-def _device_rows(*devices: str, database: str = _DATABASE) -> str:
+def _device_rows(*devices: str, database: str = _DATABASE, window: tuple[str, str] = _WINDOW) -> str:
     named = ", ".join(f"'{device}'" for device in devices)
-    return f"{database}.device_measurements(devices = [{named}], from = '{_WINDOW[0]}', to = '{_WINDOW[1]}')"
+    return f"{database}.device_measurements(devices = [{named}], from = '{window[0]}', to = '{window[1]}')"
+
+
+def _experiment_rows(experiment: str) -> str:
+    return f"{_DATABASE}.experiment_measurements(experiment = '{experiment}')"
 
 
 def _newest_rows(columns: str, rows: int, device: str = "c1", database: str = _DATABASE) -> str:
@@ -170,7 +179,60 @@ _READS = {
             3,
         ),
     ),
+    "experiment publishers": (
+        "SELECT client_id, count(*), max(timestamp) FROM clean_data "
+        f"WHERE experiment_id = 'e1' AND {_SILVER_WINDOW} GROUP BY client_id",
+        "SELECT client_id, count(), max(timestamp) FROM "
+        f"{_experiment_rows('e1')} WHERE {_SILVER_WINDOW} GROUP BY client_id",
+    ),
+    "devices' hourly counts": (
+        "SELECT date_trunc('HOUR', timestamp), client_id, count(*) FROM clean_data "
+        f"WHERE client_id IN ('c1', 'c2', 'c3') AND {_SILVER_WINDOW} GROUP BY 1, 2",
+        "SELECT toStartOfHour(timestamp), client_id, count() FROM "
+        f"{_device_rows('c1', 'c2', 'c3')} WHERE {_SILVER_WINDOW} GROUP BY 1, 2",
+    ),
+    "devices' daily counts per experiment": (
+        "SELECT date_trunc('DAY', timestamp), experiment_id, count(*) FROM clean_data "
+        f"WHERE client_id IN ('c1', 'c2', 'c3') AND {_SILVER_WINDOW} GROUP BY 1, 2",
+        "SELECT toStartOfDay(timestamp), experiment_id, count() FROM "
+        f"{_device_rows('c1', 'c2', 'c3')} WHERE {_SILVER_WINDOW} GROUP BY 1, 2",
+    ),
+    "devices' firmware": (
+        "SELECT client_id, device_version, max(timestamp) FROM clean_data "
+        f"WHERE client_id IN ('c1', 'c2', 'c3') AND {_SILVER_WINDOW} GROUP BY 1, 2",
+        "SELECT client_id, device_version, max(timestamp) FROM "
+        f"{_device_rows('c1', 'c2', 'c3')} WHERE {_SILVER_WINDOW} GROUP BY 1, 2",
+    ),
+    # c3's connect is the window's oldest event, which the limit cuts.
+    "devices' newest events": (
+        "SELECT client_id, event_type, event_timestamp, disconnect_reason "
+        f"FROM clean_device_lifecycle_events WHERE client_id IN ('c1', 'c3') AND {_EVENT_WINDOW} "
+        "ORDER BY event_timestamp DESC LIMIT 3",
+        "SELECT client_id, event_type, event_timestamp, disconnect_reason FROM "
+        f"{_store_view('device_lifecycle_events', 'c1', 'c3')} WHERE {_EVENT_WINDOW} "
+        "ORDER BY event_timestamp DESC LIMIT 3",
+    ),
+    "experiment device series": (
+        "SELECT date_trunc('HOUR', timestamp), count(*) FROM clean_data "
+        f"WHERE experiment_id = 'e2' AND client_id = 'c1' AND {_SILVER_WINDOW} GROUP BY 1",
+        "SELECT toStartOfHour(timestamp), count() FROM "
+        f"{_experiment_rows('e2')} WHERE client_id = 'c1' AND {_SILVER_WINDOW} GROUP BY 1",
+    ),
 }
+
+# The backend's device stats read, per device and firmware: the newest row's fields, a row never
+# processed oldest, and its captures.
+_STORE_DEVICE_STATS = """
+    SELECT newest.1, newest.2, device_firmware, newest.3, newest.4, captures, newest.5
+    FROM (
+      SELECT device_firmware, count() AS captures, argMax(
+        (client_id, device_name, device_version, device_battery, processed_timestamp),
+        (processed_timestamp, timestamp, id)
+      ) AS newest
+      FROM {rows}
+      GROUP BY device_id, device_firmware
+    )
+"""
 
 _TIME = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$")
 
@@ -354,6 +416,98 @@ def test_last_activity_on_the_store_answers_as_silvers_view_does(spark: SparkSes
     assert store_answer == silver_answer
 
 
+def test_devices_last_data_in_every_experiment_on_the_store_answers_as_silvers_view_does(
+    spark: SparkSession, fed: _Store
+) -> None:
+    view = _LAST_ACTIVITY_VIEW.read_text().replace("${catalog}.centrum.", "")
+
+    # c3 only connected: silver names it with no data, the store not at all, and both read as none.
+    silver_answer = _answer(
+        _silver_rows(
+            spark.sql(view)
+            .where("client_id IN ('c1', 'c2', 'c3') AND last_data_at IS NOT NULL")
+            .select("client_id", "last_data_at")
+        )
+    )
+    store_answer = _answer(
+        fed.rows(
+            "SELECT client_id, max(timestamp) FROM "
+            f"{_device_rows('c1', 'c2', 'c3', window=_WHOLE_HISTORY)} GROUP BY client_id"
+        )
+    )
+
+    assert len(silver_answer) == 2
+    assert store_answer == silver_answer
+
+
+@pytest.fixture
+def registry(spark: SparkSession) -> Iterator[None]:
+    """Gold's experiment_devices, which the device table joins and the backend never reads."""
+    spark.createDataFrame(
+        [], "experiment_id STRING, client_id STRING, device STRING"
+    ).createOrReplaceTempView("experiment_devices")
+    yield
+    spark.catalog.dropTempView("experiment_devices")
+
+
+def _shown_firmware(rows: list[list]) -> dict[str, str]:
+    """The firmware the Devices tab shows per client, as the backend folds the groups: the newest
+    processing time, then the higher firmware, version, device name and battery, a null lowest."""
+    newest: dict[str, list] = {}
+    for row in rows:
+        current = newest.get(row[0])
+        if current is None or _newest_first(row) > _newest_first(current):
+            newest[row[0]] = row
+    return {client: row[2] for client, row in newest.items()}
+
+
+def _newest_first(row: list) -> tuple:
+    _client, name, firmware, version, battery, _captures, processed = row
+    return (_present(processed), _label(firmware), _label(version), _present(name), _present(battery))
+
+
+def _present(value: object) -> tuple:
+    return (False, 0) if value is None else (True, value)
+
+
+def _label(value: str | None) -> tuple:
+    """A firmware or version label as the backend orders it: digit runs as numbers, then the text."""
+    if value is None:
+        return (False, [], "")
+    return (True, [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", value)], value)
+
+
+# Every c1 row but 2 is processed at one time, so its firmware groups tie on processing time.
+@pytest.mark.parametrize("experiment", ["e1", "e2"])
+def test_device_stats_on_the_store_answer_as_silvers_device_table_does(
+    spark: SparkSession, fed: _Store, registry: None, experiment: str
+) -> None:
+    view = _DEVICE_DATA_VIEW.read_text().replace("${catalog}.centrum.", "")
+
+    silver_answer = _answer(
+        _silver_rows(
+            spark.sql(view)
+            .where(f"experiment_id = '{experiment}'")
+            .select(
+                "client_id",
+                "device_name",
+                "device_firmware",
+                "device_version",
+                "device_battery",
+                "total_measurements",
+                "processed_timestamp",
+            )
+        )
+    )
+    store_answer = _answer(fed.rows(_STORE_DEVICE_STATS.format(rows=_experiment_rows(experiment))))
+
+    assert silver_answer
+    assert store_answer == silver_answer
+    shown = _shown_firmware(silver_answer)
+    assert _shown_firmware(store_answer) == shown
+    assert shown["c1"] == "fw2"
+
+
 def test_a_devices_newest_rows_show_each_payload_in_golds_form(spark: SparkSession, fed: _Store) -> None:
     samples = {
         row.id: row.sample
@@ -394,6 +548,22 @@ def _last_data(store: _Store, device: str) -> str:
     return last_data_at
 
 
+def _devices_hourly_counts(store: _Store, *devices: str) -> list[list]:
+    return store.rows(
+        "SELECT toHour(timestamp) AS hour, client_id, count() FROM "
+        f"{_device_rows(*devices, database=_RESENT_DATABASE)} GROUP BY hour, client_id "
+        "ORDER BY hour, client_id"
+    )
+
+
+def _devices_last_data(store: _Store, *devices: str) -> list[list]:
+    return store.rows(
+        "SELECT client_id, max(timestamp) FROM "
+        f"{_device_rows(*devices, database=_RESENT_DATABASE, window=_WHOLE_HISTORY)} "
+        "GROUP BY client_id ORDER BY client_id"
+    )
+
+
 def _newest_ids(store: _Store, device: str, rows: int) -> list[int]:
     newest = store.rows(f"{_newest_rows('id', rows, device, _RESENT_DATABASE)} ORDER BY timestamp DESC")
     return [row_id for [row_id] in newest]
@@ -406,5 +576,17 @@ def test_a_capture_sent_again_through_another_client_reads_only_for_that_client(
         "2026-10-19 13:00:00.000000",
         "2026-10-20 09:00:00.000000",
     )
+    assert _devices_hourly_counts(resent, "c1", "c2") == [
+        [10, "c1", 1],
+        [10, "c2", 2],
+        [11, "c1", 1],
+        [12, "c1", 1],
+        [13, "c1", 1],
+        [13, "c2", 1],
+    ]
+    assert _devices_last_data(resent, "c1", "c2") == [
+        ["c1", "2026-10-19 13:00:00.000000"],
+        ["c2", "2026-10-20 09:00:00.000000"],
+    ]
     assert (_newest_ids(resent, "c1", 1), _newest_ids(resent, "c1", 3)) == ([4], [4, 2, 3])
     assert _newest_ids(resent, "c2", 1) == [5]
