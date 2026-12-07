@@ -115,7 +115,7 @@ Bronze writes `_client_id` empty when a payload has none, so only rows it wrote 
 
 ## AWS routing
 
-The IoT rule in `infrastructure/modules/iot-core/main.tf` selects the original topic and authenticated MQTT client ID into the event. It forwards each event to Kinesis and writes a raw archive object to S3. The Databricks Bronze pipeline reads Kinesis directly using a Unity Catalog service credential and records Kinesis sequence, shard, arrival, and ingestion metadata.
+The IoT rule in `infrastructure/modules/iot-core/main.tf` selects the original topic and authenticated MQTT client ID into the event. It forwards each event to Kinesis and writes a raw archive object to S3. The Databricks Bronze pipeline reads Kinesis directly using a Unity Catalog service credential and records Kinesis sequence, shard, arrival, and ingestion metadata. Its readers ask the stream whether its shards changed once a minute (`KINESIS_SHARD_FETCH_INTERVAL`) where Databricks' default asks every second, so after the stream is resized a new shard can go unread for up to a minute.
 
 MQTT is at-least-once delivery. Consumers must not assume that receiving PUBACK means every downstream transformation is already complete, or that an event can never be seen twice.
 
