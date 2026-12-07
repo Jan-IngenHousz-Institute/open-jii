@@ -1492,7 +1492,7 @@ describe("DatabricksAdapter", () => {
       expect(captured.statement).toContain("clean_data");
     });
 
-    it("reads device counts from the configured serving view, newest report first", async () => {
+    it("reads device attributes from the configured serving view, newest report first", async () => {
       const captured: CapturedStatement = {};
       mockGroupSql(
         [
@@ -1501,26 +1501,19 @@ describe("DatabricksAdapter", () => {
           "device_firmware",
           "device_version",
           "device_battery",
-          "total_measurements",
           "processed_timestamp",
         ],
         [
-          [
-            "AMBYTE_A",
-            "shed-logger",
-            "ambyte-2",
-            "2.4.1",
-            "4.18",
-            "42",
-            "2026-08-17T11:00:00.000Z",
-          ],
-          [null, null, null, null, null, "3", "2026-08-17T09:00:00.000Z"],
+          ["AMBYTE_A", "shed-logger", "ambyte-2", "2.4.1", "4.18", "2026-08-17T11:00:00.000Z"],
+          [null, null, null, null, null, "2026-08-17T09:00:00.000Z"],
         ],
         captured,
       );
 
       const result = await databricksAdapter.getExperimentDeviceStats(
         "11111111-1111-4111-8111-111111111111",
+        FROM,
+        TO,
         2000,
       );
 
@@ -1532,7 +1525,6 @@ describe("DatabricksAdapter", () => {
           firmware: "ambyte-2",
           version: "2.4.1",
           battery: 4.18,
-          totalMeasurements: 42,
           lastReportedAt: "2026-08-17T11:00:00.000Z",
         },
         {
@@ -1541,7 +1533,6 @@ describe("DatabricksAdapter", () => {
           firmware: null,
           version: null,
           battery: null,
-          totalMeasurements: 3,
           lastReportedAt: "2026-08-17T09:00:00.000Z",
         },
       ]);
@@ -1698,7 +1689,12 @@ describe("DatabricksAdapter", () => {
       [
         "experiment device stats",
         () =>
-          databricksAdapter.getExperimentDeviceStats("11111111-1111-4111-8111-111111111111", 2000),
+          databricksAdapter.getExperimentDeviceStats(
+            "11111111-1111-4111-8111-111111111111",
+            FROM,
+            TO,
+            2000,
+          ),
       ],
     ];
 
