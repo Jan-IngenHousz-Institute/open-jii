@@ -12,6 +12,7 @@ from openjii.centrum.constants import (
     INGEST_HEALTHCHECK_EXPERIMENT_ID,
     INGEST_HEALTHCHECKS_TABLE,
     INGEST_TOPIC_EXPERIMENT_PATTERN,
+    KINESIS_SHARD_FETCH_INTERVAL,
     MEASUREMENT_PATH_TRIGGER_INTERVAL,
 )
 from openjii.centrum.runtime import KINESIS_STREAM_NAME, SERVICE_CREDENTIAL_NAME
@@ -47,6 +48,7 @@ def ingest_healthchecks():
         # Two polling readers share each shard's five GetRecords calls a second, and this table tolerates latency.
         .option("minFetchPeriod", "2s")
         .option("maxRecordsPerFetch", "10000")
+        .option("shardFetchInterval", KINESIS_SHARD_FETCH_INTERVAL)
         .load()
         .withColumn("topic", F.get_json_object(payload, "$.topic"))
         # The topic is open to any publisher and payload, so a message without the publisher's flag is not one.
