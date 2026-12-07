@@ -12,6 +12,7 @@ import dlt
 from pyspark.sql import functions as F
 
 from openjii.centrum import EXPERIMENT_RAW_DATA_SCHEMAS_TABLE, EXPERIMENT_RAW_DATA_TABLE
+from openjii.centrum.constants import DISTINCT_KEYS_TRIGGER_INTERVAL
 from openjii.variant_schema import variant_schema_key
 
 # COMMAND ----------
@@ -26,7 +27,10 @@ from openjii.variant_schema import variant_schema_key
         "pipelines.autoOptimize.managed": "true",
         "delta.feature.variantType-preview": "supported",
     },
-    spark_conf={"spark.sql.streaming.stateStore.partitions": "2"},
+    spark_conf={
+        "spark.sql.streaming.stateStore.partitions": "2",
+        "pipelines.trigger.interval": DISTINCT_KEYS_TRIGGER_INTERVAL,
+    },
 )
 def experiment_raw_data_schemas():
     return (
