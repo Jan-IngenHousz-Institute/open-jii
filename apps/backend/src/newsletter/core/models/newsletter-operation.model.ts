@@ -22,9 +22,11 @@ export const zOperationKind = z.enum(OPERATION_KINDS);
 
 /**
  * `done` is a finished subscribe kept for the request that reads what was accepted; a row that
- * finished otherwise is deleted. `failed` is one given up on.
+ * finished otherwise is deleted. `failed` is one given up on. `owed` is a move or a cleanup that
+ * finished but left the account's contact at its old address: it never runs, and only says the
+ * account owes that address an erasure at deletion.
  */
-export const OPERATION_STATUSES = ["pending", "done", "failed"] as const;
+export const OPERATION_STATUSES = ["pending", "done", "failed", "owed"] as const;
 
 export type OperationStatus = (typeof OPERATION_STATUSES)[number];
 

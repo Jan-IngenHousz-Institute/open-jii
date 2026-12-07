@@ -15,7 +15,7 @@ CREATE TABLE "newsletter_operations" (
 	"created_at" timestamp DEFAULT (now() AT TIME ZONE 'UTC') NOT NULL,
 	"updated_at" timestamp DEFAULT (now() AT TIME ZONE 'UTC') NOT NULL,
 	CONSTRAINT "newsletter_operations_kind_check" CHECK ("newsletter_operations"."kind" IN ('move', 'subscribe', 'subscribe_pending', 'unsubscribe', 'erase')),
-	CONSTRAINT "newsletter_operations_status_check" CHECK ("newsletter_operations"."status" IN ('pending', 'done', 'failed')),
+	CONSTRAINT "newsletter_operations_status_check" CHECK ("newsletter_operations"."status" IN ('pending', 'done', 'failed', 'owed')),
 	CONSTRAINT "newsletter_operations_to_address_check" CHECK (("newsletter_operations"."kind" = 'move') = ("newsletter_operations"."to_address" IS NOT NULL))
 );
 --> statement-breakpoint

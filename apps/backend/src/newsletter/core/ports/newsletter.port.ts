@@ -12,6 +12,9 @@ export const NEWSLETTER_WRITE_PORT = Symbol("NEWSLETTER_WRITE_PORT");
  */
 export type NewsletterStatus = "subscribed" | "pending" | "unsubscribed" | "none";
 
+/** Whether a contact is still at an address after a call, in whatever status. */
+export type LeftAtAddress = "contact" | "nothing";
+
 /** Reads a subscription. Mailchimp is the source of truth for it. */
 export interface NewsletterStatusPort {
   /** Whether this environment has a newsletter at all. */
@@ -44,9 +47,9 @@ export interface NewsletterWritePort {
 
   /**
    * Sets the member to `unsubscribed` (the member is kept, per the provider's
-   * compliance model).
+   * compliance model). Says whether there was a member to keep.
    */
-  unsubscribe(email: string): Promise<Result<void>>;
+  unsubscribe(email: string): Promise<Result<LeftAtAddress>>;
 
   /**
    * Permanently deletes the member (GDPR erasure).
@@ -58,7 +61,7 @@ export interface NewsletterWritePort {
    * moves: in place when the new address is not a member, otherwise by unsubscribing the
    * old one and leaving the new one's status as it is. An old address with no member by
    * the time of the rename has nothing to move, so running a move twice is safe. Not
-   * configured is a success.
+   * configured is a success. Says whether a contact is still at the old address.
    */
-  moveSubscription(fromEmail: string, toEmail: string): Promise<Result<void>>;
+  moveSubscription(fromEmail: string, toEmail: string): Promise<Result<LeftAtAddress>>;
 }

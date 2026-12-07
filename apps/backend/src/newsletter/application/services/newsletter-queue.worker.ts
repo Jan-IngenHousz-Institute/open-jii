@@ -78,9 +78,10 @@ export interface HandledRow {
   error?: AppError;
 }
 
-/** What the row's account is now. */
+/** What the row's account is now: closed, or holding which address. */
 interface RowAccount {
   closed: boolean;
+  address: string | null;
 }
 
 /**
@@ -99,6 +100,10 @@ function classify(error: unknown): "retry" | "unanswered" | "outage" | "refusal"
   if (status === 401 || status === 403) return "outage";
   if (status === 429 || status >= 500) return "retry";
   return "refusal";
+}
+
+function contactWritten(error: AppError): boolean {
+  return (error.details as { contactWritten?: unknown } | undefined)?.contactWritten === true;
 }
 
 /**
@@ -324,8 +329,9 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
 
     // The claim counts a lease expiry as an attempt, so a row whose handling never reaches an
     // outcome arrives here with its count already spent. Giving up is the whole point of
-    // counting it: otherwise it is reclaimed every five minutes forever.
-    if (row.attempts >= MAX_ATTEMPTS) {
+    // counting it: otherwise it is reclaimed every five minutes forever. An erasure is owed
+    // whatever it costs, so it is never given up on for want of an answer.
+    if (row.attempts >= MAX_ATTEMPTS && row.kind !== "erase") {
       return this.markFailed(row, account, row.attempts, "LEASE_EXPIRED");
     }
 
@@ -365,10 +371,12 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
 
   private async accountOf(row: ClaimedOperation): Promise<Result<RowAccount>> {
     if (row.kind === "subscribe_pending" || row.userId === null) {
-      return success({ closed: row.kind !== "subscribe_pending" });
+      return success({ closed: row.kind !== "subscribe_pending", address: null });
     }
     const found = await this.operations.findAddressOf(row.userId);
-    return found.isFailure() ? found : success({ closed: found.value === null });
+    return found.isFailure()
+      ? found
+      : success({ closed: found.value === null, address: found.value });
   }
 
   private async call(
@@ -378,10 +386,15 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
   ): Promise<HandledRow> {
     const called = await run();
     if (called.isSuccess()) {
-      return this.recordDone(row, called.value);
+      return this.recordDone(row, account, called.value);
     }
 
     const { error } = called;
+    // The contact was written and only its classification failed: it is the subscriber's now,
+    // whatever becomes of the rest of the row.
+    if (row.kind === "subscribe" && contactWritten(error)) {
+      await this.takeOver(row);
+    }
     switch (classify(error)) {
       case "nothing":
         return this.recordSkipped(row, error.code);
@@ -396,27 +409,35 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
     }
   }
 
-  /** Done; a subscribe a request waits on keeps what was accepted until the request reads it. */
-  private async recordDone(row: ClaimedOperation, result: unknown): Promise<HandledRow> {
+  /**
+   * Done; a subscribe a request waits on keeps what was accepted until the request reads it, and
+   * a move or a cleanup that left the account's contact at an old address is kept as owed.
+   */
+  private async recordDone(
+    row: ClaimedOperation,
+    account: RowAccount,
+    result: unknown,
+  ): Promise<HandledRow> {
     const accepted: NewsletterStatus = result === "pending" ? "pending" : "subscribed";
     // Before the row stops being pending: until then a cleanup written for the address leaves
     // it alone, and after this nothing names it.
     if (row.kind === "subscribe") {
-      const taken = await this.operations.takeOverFor(row);
-      if (taken.isFailure()) {
-        this.logger.warn({
-          msg: "Could not end the given-up rows of other accounts on a subscribed address",
-          operation: "newsletter-queue",
-          failure: failureKind(taken.error),
-        });
-      }
+      await this.takeOver(row);
     }
+
+    const owed =
+      (row.kind === "move" || row.kind === "unsubscribe") &&
+      result === "contact" &&
+      row.userId !== null &&
+      row.address !== account.address;
 
     this.recordOutcome(
       row,
       row.kind === "subscribe"
         ? await this.operations.markDone(row, accepted)
-        : await this.operations.finish(row),
+        : owed && row.userId !== null
+          ? await this.operations.markOwed({ ...row, userId: row.userId })
+          : await this.operations.finish(row),
       "done",
     );
 
@@ -433,9 +454,21 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
     return { outcome: "done", outage: false };
   }
 
+  private async takeOver(row: ClaimedOperation): Promise<void> {
+    const taken = await this.operations.takeOverFor(row);
+    if (taken.isFailure()) {
+      this.logger.warn({
+        msg: "Could not end the given-up rows of other accounts on a subscribed address",
+        operation: "newsletter-queue",
+        failure: failureKind(taken.error),
+      });
+    }
+  }
+
   /**
    * A failure that might go differently: wait, then try again, up to five times. A row a
-   * request ran before it was due keeps its tries and its schedule.
+   * request ran before it was due keeps its tries and its schedule. An erasure keeps trying
+   * after the fifth, at the last wait.
    */
   private async recordFailure(
     row: ClaimedOperation,
@@ -448,8 +481,11 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
     }
 
     const attempts = row.attempts + 1;
-    if (attempts >= MAX_ATTEMPTS) {
+    if (attempts >= MAX_ATTEMPTS && row.kind !== "erase") {
       return this.markFailed(row, account, attempts, reason, error);
+    }
+    if (attempts === MAX_ATTEMPTS) {
+      this.logErasureOwed(row, attempts, reason);
     }
 
     this.logger.warn({
@@ -462,7 +498,7 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
 
     const written = await this.operations.markRetry(row, {
       attempts,
-      delayMs: this.timings.retryWaitsMs[attempts - 1],
+      delayMs: this.timings.retryWaitsMs[Math.min(attempts, this.timings.retryWaitsMs.length) - 1],
       lastError: reason,
     });
     return this.endFailure(row, written, { outcome: "retried", outage: false, error });
@@ -559,8 +595,28 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
     }
 
     const written = await this.operations.markFailed(row, { attempts, lastError: reason });
-    if (written.isSuccess() && written.value) this.logGaveUp(row, attempts, reason);
+    if (written.isSuccess() && written.value) {
+      this.logGaveUp(row, attempts, reason);
+      if (row.kind === "erase") this.logErasureOwed(row, attempts, reason);
+    }
     return this.endFailure(row, written, { outcome: "failed", outage: false, error });
+  }
+
+  /**
+   * An erasure Mailchimp has not confirmed: the account is gone and its contact is not. Kept
+   * apart from other failures so an alert can key on it.
+   */
+  private logErasureOwed(row: ClaimedOperation, attempts: number, reason: string): void {
+    this.logger.error({
+      msg: "A deleted account's newsletter erasure is still owed",
+      errorCode: ErrorCodes.MAILCHIMP_DELETE_FAILED,
+      operation: "newsletter-queue",
+      ...(row.userId === null ? {} : { userId: row.userId }),
+      attempts,
+      failure: reason,
+      gdprErasureComplete: false,
+      requiresManualIntervention: true,
+    });
   }
 
   private logGaveUp(row: ClaimedOperation, attempts: number, reason: string): void {

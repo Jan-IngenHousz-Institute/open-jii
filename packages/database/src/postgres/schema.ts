@@ -802,7 +802,7 @@ export const newsletterOperations = pgTable(
     ),
     check(
       "newsletter_operations_status_check",
-      sql`${table.status} IN ('pending', 'done', 'failed')`,
+      sql`${table.status} IN ('pending', 'done', 'failed', 'owed')`,
     ),
     check(
       "newsletter_operations_to_address_check",

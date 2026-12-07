@@ -28,6 +28,7 @@ import type {
   OperationClaim,
   OperationKind,
   OperationState,
+  OperationStatus,
   WrittenChoice,
 } from "../models/newsletter-operation.model";
 
@@ -43,6 +44,12 @@ type ClaimedOperationRow = Omit<ClaimedOperation, "kind" | "seq" | "claimedAt"> 
   seq: string;
   claimedAt: string;
 };
+
+/** The rows whose old addresses the switch unsubscribes: an owed one is for the deletion alone. */
+const CLEANED_UP_FOR: OperationStatus[] = ["pending", "failed"];
+
+/** The rows whose old addresses an account's deletion erases. */
+const ERASED_FOR: OperationStatus[] = ["pending", "failed", "owed"];
 
 /**
  * Truncated to milliseconds, the precision a claim survives a round trip at: Postgres stores
@@ -80,10 +87,11 @@ const CLAIM_PICKED = sql`
  * The newsletter's queue: one row per write the provider is owed. A row runs only when no earlier
  * row still to run shares one of its addresses, and the claim gives each row to one runner.
  *
- * Whose contact an old address holds follows the rows: an account's rows name an old address for
- * as long as its contact can still be there, and a signed-in account's subscribe to that address
- * takes it over once Mailchimp has accepted it. The public form proves nothing about the mailbox,
- * so it takes nothing over.
+ * Whose contact an old address holds follows the rows. An account's rows to run or given up name
+ * an old address while its contact may still be moved or unsubscribed there, and an `owed` row
+ * names one where a finished move or cleanup left the contact behind, for the erasure at the
+ * account's deletion. A signed-in account's subscribe to that address takes it over once Mailchimp
+ * has accepted it. The public form proves nothing about the mailbox, so it takes nothing over.
  */
 @Injectable()
 export class NewsletterOperationRepository {
@@ -134,22 +142,28 @@ export class NewsletterOperationRepository {
 
   /**
    * Inside the account's deletion, after everything else it locks: an erasure for the address it
-   * held and for every old address its rows still name. Its given-up rows go, as these cover them.
+   * held and for every old address its rows still name or owe. Its given-up and owed rows go, as
+   * these cover them.
    */
   async writeErasure(tx: Transaction, userId: string, address: string | null): Promise<string[]> {
-    const old = (await this.oldAddressesOf(tx, userId)).filter((other) => other !== address);
+    const old = (await this.oldAddressesOf(tx, userId, ERASED_FOR)).filter(
+      (other) => other !== address,
+    );
     const locked = address === null ? old : [address, ...old];
     if (locked.length === 0) return [];
 
     await this.lockAddresses(tx, locked);
     const erased = [
       ...(address === null ? [] : [address]),
-      ...(await this.stillOwn(tx, userId, old)),
+      ...(await this.stillOwn(tx, userId, old, ERASED_FOR)),
     ];
     await tx
       .delete(newsletterOperations)
       .where(
-        and(eq(newsletterOperations.userId, userId), eq(newsletterOperations.status, "failed")),
+        and(
+          eq(newsletterOperations.userId, userId),
+          inArray(newsletterOperations.status, ["failed", "owed"]),
+        ),
       );
 
     const ids: string[] = [];
@@ -174,8 +188,8 @@ export class NewsletterOperationRepository {
   }
 
   /**
-   * Whether another account's given-up row still names this old address: its contact is there,
-   * so nobody else's move carries it off.
+   * Whether another account's given-up or owed row still names this old address: its contact is
+   * there, so nobody else's move carries it off or takes it on.
    */
   isClaimedByAnother(address: string, userId: string | null): Promise<Result<boolean>> {
     return tryCatch(async () => {
@@ -185,7 +199,7 @@ export class NewsletterOperationRepository {
         .where(
           and(
             eq(newsletterOperations.address, address),
-            eq(newsletterOperations.status, "failed"),
+            inArray(newsletterOperations.status, ["failed", "owed"]),
             ne(newsletterOperations.kind, "erase"),
             this.otherThan(userId),
           ),
@@ -211,6 +225,7 @@ export class NewsletterOperationRepository {
             eq(newsletterOperations.address, row.address),
             this.otherThan(userId),
             or(
+              eq(newsletterOperations.status, "owed"),
               and(
                 eq(newsletterOperations.status, "failed"),
                 ne(newsletterOperations.kind, "erase"),
@@ -423,6 +438,45 @@ export class NewsletterOperationRepository {
     });
   }
 
+  /**
+   * A move or a cleanup that left the account's contact at its old address: kept as what the
+   * account owes that address at deletion, once per account and address. Under a share lock on
+   * the account, so a deletion either sees the row or has already closed the account, in which
+   * case its erasure covers the address and the row goes.
+   */
+  markOwed(claim: OperationClaim & { userId: string; address: string }): Promise<Result<boolean>> {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        const open =
+          (await lockUserAccount(tx, claim.userId, "share")) &&
+          (await this.addressOf(tx, claim.userId)) !== null;
+        const owedAlready = await tx
+          .select({ id: newsletterOperations.id })
+          .from(newsletterOperations)
+          .where(
+            and(
+              eq(newsletterOperations.userId, claim.userId),
+              eq(newsletterOperations.address, claim.address),
+              eq(newsletterOperations.status, "owed"),
+            ),
+          )
+          .limit(1);
+        const written =
+          open && owedAlready.length === 0
+            ? await tx
+                .update(newsletterOperations)
+                .set({ status: "owed", claimedAt: null, updatedAt: databaseNow() })
+                .where(this.fence(claim))
+                .returning({ id: newsletterOperations.id })
+            : await tx
+                .delete(newsletterOperations)
+                .where(this.fence(claim))
+                .returning({ id: newsletterOperations.id });
+        return written.length === 1;
+      }),
+    );
+  }
+
   /** A subscribe a request waits on keeps what the provider accepted until it reads it. */
   markDone(claim: OperationClaim, result: string): Promise<Result<boolean>> {
     return this.writeOutcome(claim, { status: "done", result });
@@ -582,14 +636,18 @@ export class NewsletterOperationRepository {
   }
 
   /** The old addresses the account's rows still to run or given up name, oldest first. */
-  private async oldAddressesOf(tx: Transaction, userId: string): Promise<string[]> {
+  private async oldAddressesOf(
+    tx: Transaction,
+    userId: string,
+    statuses: OperationStatus[] = CLEANED_UP_FOR,
+  ): Promise<string[]> {
     const rows = await tx
       .select({ address: newsletterOperations.address })
       .from(newsletterOperations)
       .where(
         and(
           eq(newsletterOperations.userId, userId),
-          inArray(newsletterOperations.status, ["pending", "failed"]),
+          inArray(newsletterOperations.status, statuses),
         ),
       )
       .orderBy(newsletterOperations.seq);
@@ -600,9 +658,14 @@ export class NewsletterOperationRepository {
    * Of `addresses`, read again under their locks: the ones the account's rows still name. A
    * signed-in subscribe somebody else has waiting on one cancels these if it succeeds.
    */
-  private async stillOwn(tx: Transaction, userId: string, addresses: string[]): Promise<string[]> {
+  private async stillOwn(
+    tx: Transaction,
+    userId: string,
+    addresses: string[],
+    statuses: OperationStatus[] = CLEANED_UP_FOR,
+  ): Promise<string[]> {
     if (addresses.length === 0) return [];
-    const named = new Set(await this.oldAddressesOf(tx, userId));
+    const named = new Set(await this.oldAddressesOf(tx, userId, statuses));
     return addresses.filter((address) => named.has(address));
   }
 

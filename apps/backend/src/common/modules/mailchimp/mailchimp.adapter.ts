@@ -4,6 +4,7 @@ import { isAxiosError } from "axios";
 import { createHash } from "crypto";
 
 import type {
+  LeftAtAddress,
   NewsletterStatus,
   NewsletterStatusPort,
   NewsletterWritePort,
@@ -20,6 +21,13 @@ interface MailchimpMemberResponse {
 // Provider states intentionally collapsed to our "unsubscribed" status. Any
 // value outside the known set is treated as an error rather than guessed.
 const UNSUBSCRIBED_STATES = new Set(["unsubscribed", "cleaned", "transactional", "archived"]);
+
+/** The member was written, and the classification that follows it failed. */
+class ClassificationFailed extends Error {
+  constructor(readonly reason: unknown) {
+    super("The member was written, but its classification failed");
+  }
+}
 
 @Injectable()
 export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePort {
@@ -93,7 +101,7 @@ export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePo
     }
   }
 
-  async unsubscribe(email: string): Promise<Result<void>> {
+  async unsubscribe(email: string): Promise<Result<LeftAtAddress>> {
     if (!this.config.isConfigured) {
       return this.notConfigured("unsubscribe");
     }
@@ -103,11 +111,11 @@ export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePo
         { status: "unsubscribed" },
         this.requestConfig(),
       );
-      return success(undefined);
+      return success("contact");
     } catch (error) {
       // Unsubscribing an address that was never a member is a no-op success.
       if (this.isStatus(error, 404)) {
-        return success(undefined);
+        return success("nothing");
       }
       return this.toFailure(error, ErrorCodes.MAILCHIMP_UNSUBSCRIBE_FAILED, "unsubscribe");
     }
@@ -166,10 +174,10 @@ export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePo
     }
   }
 
-  async moveSubscription(fromEmail: string, toEmail: string): Promise<Result<void>> {
+  async moveSubscription(fromEmail: string, toEmail: string): Promise<Result<LeftAtAddress>> {
     // Nobody asked for this, so an environment without a newsletter is not a failure.
     if (!this.config.isConfigured) {
-      return success(undefined);
+      return success("nothing");
     }
 
     const from = await this.getStatus(fromEmail);
@@ -177,7 +185,7 @@ export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePo
       return failure(from.error);
     }
     if (from.value !== "subscribed") {
-      return success(undefined);
+      return success(from.value === "none" ? "nothing" : "contact");
     }
 
     const to = await this.getStatus(toEmail);
@@ -195,10 +203,10 @@ export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePo
         { email_address: toEmail },
         this.requestConfig(),
       );
-      return success(undefined);
+      return success("nothing");
     } catch (error) {
       if (this.isStatus(error, 404)) {
-        return success(undefined);
+        return success("nothing");
       }
       return this.toFailure(error, ErrorCodes.MAILCHIMP_SUBSCRIBE_FAILED, "moveSubscription");
     }
@@ -222,11 +230,15 @@ export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePo
     await this.httpService.axiosRef.put(this.memberUrl(email), body, this.requestConfig());
 
     if (this.config.communityKind === "tag") {
-      await this.httpService.axiosRef.post(
-        `${this.memberUrl(email)}/tags`,
-        { tags: [{ name: this.config.communityName, status: "active" }] },
-        this.requestConfig(),
-      );
+      try {
+        await this.httpService.axiosRef.post(
+          `${this.memberUrl(email)}/tags`,
+          { tags: [{ name: this.config.communityName, status: "active" }] },
+          this.requestConfig(),
+        );
+      } catch (error) {
+        throw new ClassificationFailed(error);
+      }
     }
   }
 
@@ -324,21 +336,26 @@ export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePo
   }
 
   private toFailure(error: unknown, errorCode: ErrorCodes, operation: string): Result<never> {
+    const contactWritten = error instanceof ClassificationFailed;
+    const cause = contactWritten ? error.reason : error;
     this.logger.error({
       msg: "Mailchimp operation failed",
       errorCode,
       operation,
-      error: getAxiosErrorMessage(error),
+      error: getAxiosErrorMessage(cause),
+      ...(contactWritten ? { contactWritten } : {}),
     });
     // Preserve the operation-specific domain error code so callers/clients can
     // branch on it, while keeping the mapped HTTP status/message/details. What
     // Mailchimp answered rides along: the mapping turns a 429 into a 400, and the
     // queue retries the one and not the other, and a call that got no answer at all
-    // tells the queue Mailchimp may be down.
-    const mapped = apiErrorMapper(error, "Mailchimp");
-    const answered = isAxiosError(error)
-      ? { reached: error.response !== undefined, httpStatus: error.response?.status }
+    // tells the queue Mailchimp may be down. A member that was written before the
+    // failure is a contact the queue has to account for.
+    const mapped = apiErrorMapper(cause, "Mailchimp");
+    const answered: unknown = isAxiosError(cause)
+      ? { reached: cause.response !== undefined, httpStatus: cause.response?.status }
       : mapped.details;
-    return failure(new AppError(mapped.message, errorCode, mapped.statusCode, answered));
+    const details = contactWritten ? { ...(answered as object), contactWritten } : answered;
+    return failure(new AppError(mapped.message, errorCode, mapped.statusCode, details));
   }
 }

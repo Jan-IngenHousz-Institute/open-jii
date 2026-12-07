@@ -138,12 +138,13 @@ export class NewsletterRequestService {
     return success(done.value as NewsletterStatus | null);
   }
 
-  /** The public form's sign-up: run it in order behind the rest, then forget it either way. */
+  /**
+   * The public form's sign-up: run it in order behind the rest. The form answers the same either
+   * way, so a sign-up still waiting when the wait is over stays queued for the worker.
+   */
   async signUp(rowId: string): Promise<boolean> {
     const run = await this.runUntilSettled([rowId], [rowId]);
-    if (run.settled) return true;
-    await this.giveUp([rowId]);
-    return false;
+    return run.settled;
   }
 
   private async giveUp(ids: readonly string[]): Promise<void> {

@@ -234,6 +234,10 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
   const rows = () =>
     testApp.database.select().from(newsletterOperations).orderBy(newsletterOperations.seq);
 
+  /** What an account keeps when its cleanup left its contact at an old address. */
+  const owedAt = (address: string, account = userId): unknown =>
+    expect.objectContaining({ kind: "unsubscribe", status: "owed", address, userId: account });
+
   const logged = (msg: string) =>
     logs.filter(({ entry }) => (entry as { msg?: string } | undefined)?.msg === msg);
   const gaveUp = () => logged("Gave up on a newsletter row");
@@ -509,7 +513,7 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       expect(response.status).toBe(StatusCodes.OK);
       expect(stub.requests).toEqual([`UNSUBSCRIBE ${hash(B)}`, `UNSUBSCRIBE ${hash(A)}`]);
       expect([...stub.members]).toEqual([[hash(A), "unsubscribed"]]);
-      expect(await rows()).toEqual([]);
+      expect(await rows()).toEqual([owedAt(A)]);
     });
 
     it("erases the leaver's contact at an old address another account only holds", async () => {
@@ -562,16 +566,18 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
         () => unsubscribe(),
         [`UNSUBSCRIBE ${hash(B)}`, `UNSUBSCRIBE ${hash(A)}`],
         [[hash(A), "unsubscribed"]],
+        () => [owedAt(A)],
       ],
       [
         "a deletion",
         () => deleteAccount().then(() => worker.drain()),
         [`DELETE ${hash(B)}`, `DELETE ${hash(A)}`],
         [],
+        () => [],
       ],
     ] as const)(
       "still reaches the leaver's old address with %s after a sign-up for it from the public form",
-      async (_action, action, calls, members) => {
+      async (_action, action, calls, members, leftRows) => {
         await refusedMove();
         expect((await signUp("Amara@KNUST.edu.gh")).body).toEqual({ success: true });
         stub.requests.length = 0;
@@ -580,7 +586,7 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
 
         expect(stub.requests).toEqual(calls);
         expect([...stub.members]).toEqual(members);
-        expect(await rows()).toEqual([]);
+        expect(await rows()).toEqual(leftRows());
       },
     );
 
@@ -602,7 +608,7 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       await form;
 
       expect(stub.members.get(hash(A))).toBe("unsubscribed");
-      expect(await rows()).toEqual([]);
+      expect(await rows()).toEqual([owedAt(A)]);
     });
 
     it("still erases the old address when the leaver is deleted while a sign-up for it is under way", async () => {
@@ -935,7 +941,7 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       expect(response.status).toBe(StatusCodes.OK);
       expect(stub.requests).toEqual([`UNSUBSCRIBE ${hash(B)}`, `UNSUBSCRIBE ${hash(A)}`]);
       expect([...stub.members]).toEqual([[hash(A), "unsubscribed"]]);
-      expect(await rows()).toEqual([]);
+      expect(await rows()).toEqual([owedAt(A)]);
     });
 
     it("leaves its old address to the deletion", async () => {
@@ -980,7 +986,7 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
           [hash(B), "subscribed"],
         ]),
       );
-      expect(await rows()).toEqual([]);
+      expect(await rows()).toEqual([owedAt(A)]);
     });
 
     it("keeps its record when the unsubscribe that would cover it gives up waiting", async () => {
@@ -1004,13 +1010,13 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
 
       expect(again.status).toBe(StatusCodes.OK);
       expect(stub.members.get(hash(A))).toBe("unsubscribed");
-      expect(await rows()).toEqual([]);
+      expect(await rows()).toEqual([owedAt(A)]);
     });
 
     it("is resolved as soon as an action covering its address succeeds", async () => {
       expect((await unsubscribe()).status).toBe(StatusCodes.OK);
 
-      expect(await rows()).toEqual([]);
+      expect(await rows()).toEqual([owedAt(A)]);
     });
   });
 
@@ -1029,7 +1035,7 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
     await draining;
 
     expect(stub.members.get(hash(A))).toBe("unsubscribed");
-    expect(await rows()).toEqual([]);
+    expect(await rows()).toEqual([owedAt(A)]);
   });
 
   describe("a closed account's other rows", () => {
@@ -1292,6 +1298,9 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       expect(stub.of("RENAME").length).toBeGreaterThanOrEqual(5);
       expect(await rows()).toEqual([
         expect.objectContaining({ kind: "move", status: "pending", attempts: 1 }),
+        ...Array.from({ length: 4 }, (): unknown =>
+          expect.objectContaining({ kind: "subscribe_pending", status: "pending" }),
+        ),
       ]);
       expect(gaveUp()).toEqual([]);
     });
@@ -1490,6 +1499,322 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       expect(gaveUp()).toHaveLength(1);
       expect(gaveUp()[0].entry).not.toHaveProperty("userId");
     });
+  });
+
+  describe("a deleted account's earlier addresses", () => {
+    /** Deletes the account and runs the queue until nothing is left to run. */
+    async function deleteAndDrain() {
+      await deleteAccount();
+      await worker.drain();
+    }
+
+    it("erases an address whose unsubscribed contact a change of address left behind", async () => {
+      expect((await subscribe()).body).toEqual({ status: "subscribed" });
+      expect((await unsubscribe()).status).toBe(StatusCodes.OK);
+      await change(B);
+      await worker.drain();
+      expect(await rows()).toEqual([
+        expect.objectContaining({ kind: "move", status: "owed", address: A, userId }),
+      ]);
+
+      await deleteAndDrain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`, `DELETE ${hash(A)}`]);
+      expect([...stub.members]).toEqual([]);
+      expect(await rows()).toEqual([]);
+    });
+
+    it("erases an address left pending, so nobody can confirm it after the account is gone", async () => {
+      stub.members.set(hash(A), "pending");
+      await change(B);
+      await worker.drain();
+
+      await deleteAndDrain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`, `DELETE ${hash(A)}`]);
+      expect(stub.members.has(hash(A))).toBe(false);
+    });
+
+    it("erases an old address the move only unsubscribed, as the new one was already a member", async () => {
+      stub.members.set(hash(A), "subscribed");
+      stub.members.set(hash(B), "subscribed");
+      await change(B);
+      await worker.drain();
+      expect(stub.members.get(hash(A))).toBe("unsubscribed");
+
+      await deleteAndDrain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`, `DELETE ${hash(A)}`]);
+      expect([...stub.members]).toEqual([]);
+    });
+
+    it("erases an old address a cleanup unsubscribed after the move was refused", async () => {
+      await refusedMove();
+      expect((await subscribe()).body).toEqual({ status: "subscribed" });
+      await worker.drain();
+      expect(await rows()).toEqual([owedAt(A)]);
+
+      await deleteAndDrain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`, `DELETE ${hash(A)}`]);
+      expect([...stub.members]).toEqual([]);
+      expect(await rows()).toEqual([]);
+    });
+
+    it("keeps nothing when the move carried the contact or found none", async () => {
+      stub.members.set(hash(A), "subscribed");
+      await change(B);
+      await change(C);
+      await worker.drain();
+
+      expect(await rows()).toEqual([]);
+      expect([...stub.members]).toEqual([[hash(C), "subscribed"]]);
+    });
+
+    it("keeps nothing for an account deleted while its move ran", async () => {
+      stub.members.set(hash(A), "unsubscribed");
+      await change(B);
+      const lookup = stub.hold("GET");
+      const draining = worker.drain();
+      await lookup.arrived;
+
+      await deleteAccount();
+      lookup.release();
+      await draining;
+      await worker.drain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`, `DELETE ${hash(A)}`]);
+      expect(await rows()).toEqual([]);
+    });
+
+    it("keeps one owed row per address however often the account leaves it", async () => {
+      stub.members.set(hash(A), "unsubscribed");
+      await change(B);
+      await change(A);
+      await change(B);
+      await worker.drain();
+
+      expect(await rows()).toEqual([
+        expect.objectContaining({ kind: "move", status: "owed", address: A, userId }),
+      ]);
+    });
+
+    it("erases an owed address the account holds again once", async () => {
+      stub.members.set(hash(A), "unsubscribed");
+      await change(B);
+      await worker.drain();
+      await change(A);
+      await worker.drain();
+
+      await deleteAndDrain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(A)}`]);
+      expect(await rows()).toEqual([]);
+    });
+
+    it("does not unsubscribe an owed address when the account switches off", async () => {
+      await refusedMove();
+      expect((await subscribe()).body).toEqual({ status: "subscribed" });
+      await worker.drain();
+      stub.requests.length = 0;
+
+      expect((await unsubscribe()).status).toBe(StatusCodes.OK);
+
+      expect(stub.of("UNSUBSCRIBE")).toEqual([`UNSUBSCRIBE ${hash(B)}`]);
+      expect(await rows()).toEqual([owedAt(A)]);
+    });
+
+    it("hands an owed address to a newcomer whose subscribe there succeeds", async () => {
+      await refusedMove();
+      expect((await subscribe()).body).toEqual({ status: "subscribed" });
+      await worker.drain();
+      const newcomer = await testApp.createTestUser({ email: A });
+      expect((await subscribe(newcomer)).body).toEqual({ status: "pending" });
+      stub.requests.length = 0;
+
+      await deleteAndDrain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`]);
+      expect(stub.members.get(hash(A))).toBe("pending");
+    });
+
+    it("still erases an owed address after a sign-up for it from the public form", async () => {
+      await refusedMove();
+      expect((await subscribe()).body).toEqual({ status: "subscribed" });
+      await worker.drain();
+      expect((await signUp(A)).body).toEqual({ success: true });
+      stub.requests.length = 0;
+
+      await deleteAndDrain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`, `DELETE ${hash(A)}`]);
+      expect(stub.members.has(hash(A))).toBe(false);
+    });
+
+    it("does not let a newcomer's move or deletion take on the contact the leaver owes", async () => {
+      await refusedMove();
+      expect((await subscribe()).body).toEqual({ status: "subscribed" });
+      await worker.drain();
+      const newcomer = await testApp.createTestUser({ email: A });
+      await changeAccount(newcomer, A, C);
+      await worker.drain();
+      await deleteAccount(newcomer);
+      await worker.drain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(C)}`]);
+      expect(stub.members.get(hash(A))).toBe("unsubscribed");
+      expect(await rows()).toEqual([owedAt(A)]);
+    });
+  });
+
+  describe("a subscribe whose classification fails after its contact was written", () => {
+    beforeEach(() => {
+      vi.spyOn(config, "communityKind", "get").mockReturnValue("tag");
+    });
+
+    it("still hands the address over, so the former holder's deletion leaves the newcomer's contact", async () => {
+      await refusedMove();
+      const newcomer = await testApp.createTestUser({ email: A });
+      stub.fail("TAGS", StatusCodes.SERVICE_UNAVAILABLE);
+
+      const response = await subscribe(newcomer);
+      expect(response.status).not.toBe(StatusCodes.OK);
+      expect(stub.members.get(hash(A))).toBe("subscribed");
+      stub.requests.length = 0;
+
+      await deleteAccount();
+      await worker.drain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`]);
+      expect(stub.members.get(hash(A))).toBe("subscribed");
+    });
+  });
+
+  describe("an erasure that keeps failing", () => {
+    const erasureOwed = () => logged("A deleted account's newsletter erasure is still owed");
+
+    beforeEach(() => {
+      stub.members.set(hash(A), "subscribed");
+    });
+
+    it("is tried past the fifth failure until Mailchimp confirms it, and signalled once", async () => {
+      stub.fail("DELETE", StatusCodes.SERVICE_UNAVAILABLE, 7);
+
+      await deleteAccount();
+      await worker.drain();
+
+      expect(stub.of("DELETE")).toHaveLength(8);
+      expect(stub.members.has(hash(A))).toBe(false);
+      expect(await rows()).toEqual([]);
+      expect(gaveUp()).toEqual([]);
+      expect(erasureOwed()).toEqual([
+        {
+          level: "error",
+          entry: expect.objectContaining({
+            errorCode: "MAILCHIMP_DELETE_FAILED",
+            userId,
+            attempts: 5,
+            gdprErasureComplete: false,
+            requiresManualIntervention: true,
+          }) as unknown,
+        },
+      ]);
+    });
+
+    it("keeps waiting at the last step of the ladder after the fifth failure", async () => {
+      worker.timings = { ...worker.timings, retryWaitsMs: [0, 0, 0, 90_000] };
+      stub.fail("DELETE", StatusCodes.SERVICE_UNAVAILABLE, 10);
+
+      await deleteAccount();
+      await worker.drain();
+
+      const [row] = await rows();
+      expect(row).toMatchObject({ kind: "erase", status: "pending", attempts: 4 });
+      expect(stub.of("DELETE")).toHaveLength(4);
+      await testApp.database
+        .update(newsletterOperations)
+        .set({ nextAttemptAt: new Date(0) })
+        .where(eq(newsletterOperations.id, row.id));
+      await worker.drain();
+
+      const [after] = await rows();
+      expect(after).toMatchObject({ kind: "erase", status: "pending", attempts: 5 });
+      expect(after.nextAttemptAt.getTime() - after.updatedAt.getTime()).toBeGreaterThanOrEqual(
+        89_000,
+      );
+    });
+
+    it("is tried again when no answer comes, however often", async () => {
+      stub.fail("DELETE", "unreachable", 6);
+
+      await deleteAccount();
+      for (let drain = 0; drain < 5 && (await rows()).length > 0; drain += 1) {
+        await worker.drain();
+      }
+
+      expect(stub.of("DELETE")).toHaveLength(7);
+      expect(await rows()).toEqual([]);
+      expect(gaveUp()).toEqual([]);
+    });
+
+    it("is tried again when attempts run past their deadline", async () => {
+      worker.timings = { ...worker.timings, attemptDeadlineMs: 100 };
+      for (let held = 0; held < 5; held += 1) stub.hold("DELETE");
+
+      await deleteAccount();
+      await worker.drain();
+
+      expect(stub.of("DELETE")).toHaveLength(6);
+      expect(stub.members.has(hash(A))).toBe(false);
+      expect(await rows()).toEqual([]);
+      expect(gaveUp()).toEqual([]);
+      expect(erasureOwed()).toHaveLength(1);
+    });
+
+    it("that Mailchimp refuses ends given up, and is signalled", async () => {
+      stub.fail("DELETE", StatusCodes.BAD_REQUEST);
+
+      await deleteAccount();
+      await worker.drain();
+
+      expect(await rows()).toEqual([
+        expect.objectContaining({ kind: "erase", status: "failed", address: A }),
+      ]);
+      expect(erasureOwed()).toEqual([
+        {
+          level: "error",
+          entry: expect.objectContaining({
+            errorCode: "MAILCHIMP_DELETE_FAILED",
+            userId,
+            gdprErasureComplete: false,
+            requiresManualIntervention: true,
+          }) as unknown,
+        },
+      ]);
+    });
+  });
+
+  it("runs a public sign-up whose request stopped waiting for it", async () => {
+    requests.timings = { ...requests.timings, requestWaitMs: 300 };
+    stub.members.set(hash(A), "subscribed");
+    const rename = stub.hold("RENAME");
+    await change(B);
+    const draining = worker.drain();
+    await rename.arrived;
+
+    expect((await signUp(A)).body).toEqual({ success: true });
+    expect(await rows()).toEqual([
+      expect.objectContaining({ kind: "move" }),
+      expect.objectContaining({ kind: "subscribe_pending", status: "pending" }),
+    ]);
+
+    rename.release();
+    await draining;
+    await worker.drain();
+
+    expect(stub.of("SUBSCRIBE")).toEqual([`SUBSCRIBE ${hash(A)} pending`]);
+    expect(stub.members.get(hash(A))).toBe("pending");
+    expect(await rows()).toEqual([]);
   });
 
   describe("an erasure", () => {

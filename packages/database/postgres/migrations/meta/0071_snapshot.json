@@ -1,5 +1,5 @@
 {
-  "id": "e3153b69-a1eb-4ee4-87ff-776831d0e9be",
+  "id": "8d1565ef-8ae0-439a-8be1-8ba4a9c312b6",
   "prevId": "42e16889-d8e7-41a0-b091-0bf9e77466a9",
   "version": "7",
   "dialect": "postgresql",
@@ -3772,7 +3772,7 @@
         },
         "newsletter_operations_status_check": {
           "name": "newsletter_operations_status_check",
-          "value": "\"newsletter_operations\".\"status\" IN ('pending', 'done', 'failed')"
+          "value": "\"newsletter_operations\".\"status\" IN ('pending', 'done', 'failed', 'owed')"
         },
         "newsletter_operations_to_address_check": {
           "name": "newsletter_operations_to_address_check",

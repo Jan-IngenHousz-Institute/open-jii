@@ -55,7 +55,7 @@ export class NewsletterSubscribeController {
           });
         } else if (!(await this.requests.signUp(written.value))) {
           this.logger.warn({
-            msg: "Newsletter subscribe did not finish in time; returning generic response",
+            msg: "Newsletter subscribe is still queued; returning generic response",
             operation: "subscribe",
           });
         }

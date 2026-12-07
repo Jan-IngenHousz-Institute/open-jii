@@ -154,7 +154,7 @@ describe("changing the address of an account that has one", () => {
     carry = vi.spyOn(testApp.module.get(CarryEmailChangeUseCase), "execute");
     moveSubscription = vi
       .spyOn(testApp.module.get(MailchimpAdapter), "moveSubscription")
-      .mockResolvedValue(success(undefined));
+      .mockResolvedValue(success("nothing"));
     sendNotice = vi
       .spyOn(testApp.module.get(EmailAdapter), "sendEmailAddressChangedNotification")
       .mockResolvedValue(success(undefined));
