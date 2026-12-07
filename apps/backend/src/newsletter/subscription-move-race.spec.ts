@@ -1760,6 +1760,72 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       expect(await rows()).toEqual([]);
     });
 
+    it("erases the address it moved back to, when deleted before the queue ran", async () => {
+      stub.members.set(hash(A), "subscribed");
+      await change(B);
+      await change(A);
+
+      await deleteAndDrain();
+
+      expect(stub.requests.filter((line) => !line.startsWith("GET"))).toEqual([
+        `RENAME ${hash(A)}`,
+        `RENAME ${hash(B)}`,
+        `DELETE ${hash(A)}`,
+      ]);
+      expect([...stub.members]).toEqual([]);
+      expect(await rows()).toEqual([]);
+    });
+
+    it("erases the address it came back to by way of another, when deleted before the queue ran", async () => {
+      stub.members.set(hash(A), "subscribed");
+      await change(B);
+      await change(C);
+      await change(A);
+
+      await deleteAndDrain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(A)}`]);
+      expect([...stub.members]).toEqual([]);
+      expect(await rows()).toEqual([]);
+    });
+
+    it.each([
+      ["is refused", () => stub.fail("RENAME", StatusCodes.BAD_REQUEST)],
+      [
+        "finds another member at the old address",
+        () => {
+          stub.members.set(hash(A), "subscribed");
+        },
+      ],
+    ] as const)(
+      "erases the contact where it stayed, when the move back %s",
+      async (outcome, interfere) => {
+        stub.members.set(hash(A), "subscribed");
+        await change(B);
+        await change(A);
+        await deleteAccount();
+        const first = stub.hold(outcome === "is refused" ? "RENAME" : "GET");
+        const firstGetB = outcome === "is refused" ? null : stub.hold("GET");
+        const second = stub.hold(outcome === "is refused" ? "RENAME" : "GET");
+        const draining = worker.drain();
+        await first.arrived;
+        first.release();
+        if (firstGetB !== null) {
+          await firstGetB.arrived;
+          firstGetB.release();
+        }
+        await second.arrived;
+        interfere();
+        second.release();
+        await draining;
+        await worker.drain();
+
+        expect(stub.of("DELETE")).toContain(`DELETE ${hash(B)}`);
+        expect(stub.members.has(hash(B))).toBe(false);
+        expect(await rows()).toEqual([]);
+      },
+    );
+
     it("keeps one owed row per address however often the account leaves it", async () => {
       stub.members.set(hash(A), "unsubscribed");
       await change(B);
