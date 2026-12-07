@@ -12,6 +12,7 @@ from openjii.centrum import sensor_schema
 from openjii.centrum.constants import (
     INGEST_HEALTHCHECK_EXPERIMENT_ID,
     INGEST_TOPIC_EXPERIMENT_PATTERN,
+    KINESIS_SHARD_FETCH_INTERVAL,
     MEASUREMENT_PATH_TRIGGER_INTERVAL,
 )
 from openjii.centrum.runtime import (
@@ -47,6 +48,7 @@ def raw_data():
         .option("initialPosition", "TRIM_HORIZON")
         .option("serviceCredential", SERVICE_CREDENTIAL_NAME)
         .option("maxRecordsPerFetch", "10000")
+        .option("shardFetchInterval", KINESIS_SHARD_FETCH_INTERVAL)
         .load()
         .withColumn("ingestion_timestamp", F.current_timestamp())
         # Capture Kinesis metadata

@@ -29,6 +29,10 @@ INGEST_TOPIC_EXPERIMENT_PATTERN = r"experiment/data_ingest/v1/([^/]+)/"
 INGEST_HEALTHCHECK_EXPERIMENT_ID = "healthcheck"
 INGEST_HEALTHCHECKS_TABLE = "ingest_healthchecks"
 
+# How often a Kinesis reader asks the stream whether its shards changed, which they do only when the
+# stream is resized. Databricks' default asks every second.
+KINESIS_SHARD_FETCH_INTERVAL = "60s"
+
 # Gold layer
 EXPERIMENT_RAW_DATA_TABLE = "experiment_raw_data"
 EXPERIMENT_MACRO_DATA_TABLE = "experiment_macro_data"
