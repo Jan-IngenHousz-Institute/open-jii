@@ -361,14 +361,45 @@ describe("RichTextRenderer", () => {
       expect(container.querySelector(".ql-editor a")?.getAttribute("href")).toBeNull();
     });
 
+    it("should drop style elements and inline styles", () => {
+      const richText =
+        '<p>Intro</p><p style="position: fixed">Text</p><style>p { color: red }</style>';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      const editor = container.querySelector(".ql-editor");
+      expect(editor?.querySelector("style")).toBeNull();
+      expect(editor?.querySelector("[style]")).toBeNull();
+    });
+
+    it("should drop forms and images", () => {
+      const richText =
+        '<p>Text</p><form action="https://example.com"><input name="field"><button>Send</button></form>' +
+        '<img src="https://example.com/image.png">';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      const editor = container.querySelector(".ql-editor");
+      expect(editor?.querySelector("form, input, button, img")).toBeNull();
+    });
+
+    it("should keep only Quill's classes", () => {
+      const richText = '<p>Intro</p><p class="ql-align-center fixed inset-0">Text</p>';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      const aligned = container.querySelectorAll(".ql-editor p")[1];
+      expect(aligned?.getAttribute("class")).toBe("ql-align-center");
+    });
+
     it("should keep the attributes Quill writes", () => {
       const richText =
-        '<p class="ql-align-center">Centered</p><ol><li data-list="bullet">Item</li></ol>' +
+        '<h3><u>Heading</u></h3><ol><li data-list="bullet">Item</li></ol>' +
+        '<div class="ql-code-block-container" spellcheck="false">' +
+        '<div class="ql-code-block" data-language="plain">code</div></div>' +
         '<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">link</a></p>';
       const { container } = render(<RichTextRenderer content={richText} />);
       const editor = container.querySelector(".ql-editor");
-      expect(editor?.querySelector(".ql-align-center")).toBeInTheDocument();
+      expect(editor?.querySelector("h3 u")).toBeInTheDocument();
       expect(editor?.querySelector('li[data-list="bullet"]')).toBeInTheDocument();
+      expect(
+        editor?.querySelector('.ql-code-block-container[spellcheck="false"]'),
+      ).toBeInTheDocument();
+      expect(editor?.querySelector('.ql-code-block[data-language="plain"]')).toBeInTheDocument();
       expect(editor?.querySelector("a")?.getAttribute("target")).toBe("_blank");
       expect(editor?.querySelector("a")?.getAttribute("rel")).toBe("noopener noreferrer");
     });

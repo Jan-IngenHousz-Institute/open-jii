@@ -11,11 +11,18 @@ const mockToolbarContainer = {
   removeEventListener: vi.fn(),
 };
 
+const mockRoot = { innerHTML: "" };
+
 // Mock react-quilljs
 const mockQuillInstance = {
-  root: {
-    innerHTML: "",
+  root: mockRoot,
+  // The converted "delta" is the HTML itself, so setContents can render it into the root.
+  clipboard: {
+    convert: vi.fn(({ html }: { html: string }) => html),
   },
+  setContents: vi.fn((contents: string) => {
+    mockRoot.innerHTML = contents;
+  }),
   on: vi.fn(),
   off: vi.fn(),
   enable: vi.fn(),
@@ -93,6 +100,13 @@ describe("RichTextarea", () => {
 
     expect(mockQuillInstance.root.innerHTML).toContain("<p>Text</p>");
     expect(mockQuillInstance.root.innerHTML).not.toContain("onerror");
+  });
+
+  it("loads the value without reporting it as a change", () => {
+    render(<RichTextarea value="<p>Stored</p>" onChange={mockOnChange} />);
+
+    expect(mockQuillInstance.clipboard.convert).toHaveBeenCalledWith({ html: "<p>Stored</p>" });
+    expect(mockQuillInstance.setContents).toHaveBeenCalledWith("<p>Stored</p>", "silent");
   });
 
   it("enables editor by default", () => {

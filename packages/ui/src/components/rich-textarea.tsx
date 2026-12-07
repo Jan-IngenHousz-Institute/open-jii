@@ -108,8 +108,9 @@ export function RichTextarea({
   useEffect(() => {
     if (!quill) return;
 
+    // Loading a stored value is not an edit, so it goes in silently and never reaches onChange.
     if (value && quill.root.innerHTML !== value) {
-      quill.root.innerHTML = sanitizeRichText(value);
+      quill.setContents(quill.clipboard.convert({ html: sanitizeRichText(value) }), "silent");
     }
 
     const handleTextChange = () => {
@@ -143,7 +144,7 @@ export function RichTextarea({
     // Preserve cursor position when the user is mid-edit. Snapshot before,
     // restore after.
     const selection = quill.getSelection();
-    quill.root.innerHTML = sanitizeRichText(value || "");
+    quill.setContents(quill.clipboard.convert({ html: sanitizeRichText(value || "") }), "silent");
     if (selection) {
       const length = quill.getLength();
       const safeIndex = Math.min(selection.index, length);
