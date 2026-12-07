@@ -11,6 +11,7 @@ import dlt
 from pyspark.sql import functions as F
 
 from openjii.centrum import BRIDGE_EXPERIMENT_CONTRIBUTOR_TABLE, EXPERIMENT_UPLOADED_DATA_TABLE
+from openjii.centrum.constants import DISTINCT_KEYS_TRIGGER_INTERVAL
 from openjii.centrum.runtime import SILVER_TABLE
 
 # COMMAND ----------
@@ -27,7 +28,10 @@ from openjii.centrum.runtime import SILVER_TABLE
         "delta.enableRowTracking": "true",
         "delta.enableChangeDataFeed": "true",
     },
-    spark_conf={"spark.sql.streaming.stateStore.partitions": "2"},
+    spark_conf={
+        "spark.sql.streaming.stateStore.partitions": "2",
+        "pipelines.trigger.interval": DISTINCT_KEYS_TRIGGER_INTERVAL,
+    },
 )
 def bridge_experiment_contributor():
     """Sensor measurements plus data uploaders: an uploader may never have
