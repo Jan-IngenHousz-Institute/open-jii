@@ -15,6 +15,9 @@ export type NewsletterStatus = "subscribed" | "pending" | "unsubscribed" | "none
 /** Whether a contact is still at an address after a call, in whatever status. */
 export type LeftAtAddress = "contact" | "nothing";
 
+/** What a move left at the old address, or that the rename landed on the new one. */
+export type MoveOutcome = LeftAtAddress | "moved";
+
 /** Reads a subscription. Mailchimp is the source of truth for it. */
 export interface NewsletterStatusPort {
   /** Whether this environment has a newsletter at all. */
@@ -61,7 +64,8 @@ export interface NewsletterWritePort {
    * moves: in place when the new address is not a member, otherwise by unsubscribing the
    * old one and leaving the new one's status as it is. An old address with no member by
    * the time of the rename has nothing to move, so running a move twice is safe. Not
-   * configured is a success. Says whether a contact is still at the old address.
+   * configured is a success. Says whether a contact is still at the old address, or that the
+   * rename landed, which it does only when the new address had no member.
    */
-  moveSubscription(fromEmail: string, toEmail: string): Promise<Result<LeftAtAddress>>;
+  moveSubscription(fromEmail: string, toEmail: string): Promise<Result<MoveOutcome>>;
 }

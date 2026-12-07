@@ -425,19 +425,23 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
       await this.takeOver(row);
     }
 
-    const owed =
-      (row.kind === "move" || row.kind === "unsubscribe") &&
-      result === "contact" &&
-      row.userId !== null &&
-      row.address !== account.address;
+    const leaves = row.kind === "move" || row.kind === "unsubscribe";
+    const { userId } = row;
 
     this.recordOutcome(
       row,
       row.kind === "subscribe"
         ? await this.operations.markDone(row, accepted)
-        : owed && row.userId !== null
-          ? await this.operations.markOwed({ ...row, userId: row.userId })
-          : await this.operations.finish(row),
+        : !leaves || userId === null
+          ? await this.operations.finish(row)
+          : result !== "contact"
+            ? await this.operations.finishLeavingNothing(
+                { ...row, userId },
+                result === "moved" ? row.toAddress : null,
+              )
+            : row.address !== account.address
+              ? await this.operations.markOwed({ ...row, userId })
+              : await this.operations.finish(row),
       "done",
     );
 

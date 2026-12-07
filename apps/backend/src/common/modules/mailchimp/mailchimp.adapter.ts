@@ -5,6 +5,7 @@ import { createHash } from "crypto";
 
 import type {
   LeftAtAddress,
+  MoveOutcome,
   NewsletterStatus,
   NewsletterStatusPort,
   NewsletterWritePort,
@@ -174,7 +175,7 @@ export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePo
     }
   }
 
-  async moveSubscription(fromEmail: string, toEmail: string): Promise<Result<LeftAtAddress>> {
+  async moveSubscription(fromEmail: string, toEmail: string): Promise<Result<MoveOutcome>> {
     // Nobody asked for this, so an environment without a newsletter is not a failure.
     if (!this.config.isConfigured) {
       return success("nothing");
@@ -203,7 +204,7 @@ export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePo
         { email_address: toEmail },
         this.requestConfig(),
       );
-      return success("nothing");
+      return success("moved");
     } catch (error) {
       if (this.isStatus(error, 404)) {
         return success("nothing");

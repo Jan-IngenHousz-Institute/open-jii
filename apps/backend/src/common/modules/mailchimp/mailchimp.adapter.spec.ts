@@ -513,7 +513,7 @@ describe("MailchimpAdapter", () => {
       const result = await adapter.moveSubscription(EMAIL, NEW_EMAIL);
 
       assertSuccess(result);
-      expect(result.value).toBe("nothing");
+      expect(result.value).toBe("moved");
       expect(axiosRef.get).toHaveBeenCalledWith(newMemberUrl, expect.anything());
       expect(axiosRef.patch).toHaveBeenCalledExactlyOnceWith(
         expectedMemberUrl,

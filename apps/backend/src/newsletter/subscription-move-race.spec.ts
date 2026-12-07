@@ -1587,6 +1587,109 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       expect(await rows()).toEqual([]);
     });
 
+    /**
+     * The account leaves a pending contact at A for B, which it owes; comes back to A and
+     * subscribes; then leaves A for C, and the rename carries the contact to C.
+     */
+    async function leaveAgainCleanly() {
+      stub.members.set(hash(A), "pending");
+      await change(B);
+      await worker.drain();
+      await change(A);
+      await worker.drain();
+      expect((await subscribe()).body).toEqual({ status: "subscribed" });
+      await change(C);
+      await worker.drain();
+      expect([...stub.members]).toEqual([[hash(C), "subscribed"]]);
+    }
+
+    it("drops what it owed an address once a later move leaves nothing there", async () => {
+      await leaveAgainCleanly();
+
+      expect(await rows()).toEqual([]);
+    });
+
+    it.each([
+      [
+        "another account's move lands",
+        async (): Promise<string> => {
+          const other = await testApp.createTestUser({ email: "ana@uu.nl" });
+          stub.members.set(hash("ana@uu.nl"), "subscribed");
+          await changeAccount(other, "ana@uu.nl", A);
+          await worker.drain();
+          return "subscribed";
+        },
+      ],
+      [
+        "somebody signs up on the public form",
+        async (): Promise<string> => {
+          expect((await signUp(A)).body).toEqual({ success: true });
+          return "pending";
+        },
+      ],
+    ] as const)(
+      "leaves the contact of whoever is at the address after %s there, when it is deleted",
+      async (_case, arrive) => {
+        await leaveAgainCleanly();
+        const status = await arrive();
+        expect(stub.members.get(hash(A))).toBe(status);
+        stub.requests.length = 0;
+
+        await deleteAndDrain();
+
+        expect(stub.of("DELETE")).toEqual([`DELETE ${hash(C)}`]);
+        expect(stub.members.has(hash(C))).toBe(false);
+        expect(stub.members.get(hash(A))).toBe(status);
+      },
+    );
+
+    it("keeps what it owes an address when a later move leaves a contact there again", async () => {
+      stub.members.set(hash(A), "unsubscribed");
+      await change(B);
+      await worker.drain();
+      await change(A);
+      await worker.drain();
+      await change(C);
+      await worker.drain();
+      expect(await rows()).toEqual([
+        expect.objectContaining({ kind: "move", status: "owed", address: A, userId }),
+      ]);
+
+      await deleteAndDrain();
+
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(C)}`, `DELETE ${hash(A)}`]);
+      expect(stub.members.has(hash(A))).toBe(false);
+    });
+
+    it.each([
+      [
+        "owes",
+        async () => {
+          stub.members.set(hash(A), "unsubscribed");
+          await change(B);
+          await worker.drain();
+        },
+      ],
+      ["gave up moving from", () => refusedMove()],
+    ] as const)(
+      "ends the claim of an account that %s an address another account's rename lands on",
+      async (_case, leave) => {
+        await leave();
+        stub.members.delete(hash(A));
+        const other = await testApp.createTestUser({ email: "ana@uu.nl" });
+        stub.members.set(hash("ana@uu.nl"), "subscribed");
+        await changeAccount(other, "ana@uu.nl", A);
+        await worker.drain();
+        expect(stub.members.get(hash(A))).toBe("subscribed");
+        stub.requests.length = 0;
+
+        await deleteAndDrain();
+
+        expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`]);
+        expect(stub.members.get(hash(A))).toBe("subscribed");
+      },
+    );
+
     it("keeps one owed row per address however often the account leaves it", async () => {
       stub.members.set(hash(A), "unsubscribed");
       await change(B);

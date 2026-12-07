@@ -427,6 +427,60 @@ export class NewsletterOperationRepository {
     });
   }
 
+  /**
+   * A move or a cleanup that left nothing of the account's at its address: the row finishes, and
+   * the owed row the account kept there goes with it. A rename that landed on `landedOn` found no
+   * member there, so other accounts' given-up and owed rows on it are stale, and would otherwise
+   * unsubscribe or erase the contact that moved in. Their given-up erasures stay, as with a
+   * subscribe's takeover.
+   */
+  finishLeavingNothing(
+    claim: OperationClaim & { userId: string; address: string },
+    landedOn: string | null,
+  ): Promise<Result<boolean>> {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        await this.lockAddresses(
+          tx,
+          landedOn === null ? [claim.address] : [claim.address, landedOn],
+        );
+        const finished = await tx
+          .delete(newsletterOperations)
+          .where(this.fence(claim))
+          .returning({ id: newsletterOperations.id });
+        if (finished.length === 0) return false;
+
+        await tx
+          .delete(newsletterOperations)
+          .where(
+            and(
+              eq(newsletterOperations.userId, claim.userId),
+              eq(newsletterOperations.address, claim.address),
+              eq(newsletterOperations.status, "owed"),
+            ),
+          );
+        if (landedOn !== null) {
+          await tx
+            .delete(newsletterOperations)
+            .where(
+              and(
+                eq(newsletterOperations.address, landedOn),
+                this.otherThan(claim.userId),
+                or(
+                  eq(newsletterOperations.status, "owed"),
+                  and(
+                    eq(newsletterOperations.status, "failed"),
+                    ne(newsletterOperations.kind, "erase"),
+                  ),
+                ),
+              ),
+            );
+        }
+        return true;
+      }),
+    );
+  }
+
   /** The provider has done what the row asked, or there was nothing to do. */
   finish(claim: OperationClaim): Promise<Result<boolean>> {
     return tryCatch(async () => {
