@@ -145,6 +145,18 @@ def test_the_health_check_reader_polls_gently_from_the_tip_and_raw_data_reads_as
     assert "minFetchPeriod" not in raw_data_options
 
 
+def test_both_readers_look_for_new_shards_once_a_minute(
+    kinesis: DataFrame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    healthchecks = _load("ingest_healthchecks", monkeypatch, kinesis)
+    healthchecks.ingest_healthchecks()
+    raw_data = _load("raw_data", monkeypatch, kinesis)
+    raw_data.raw_data()
+
+    assert _reader_options(healthchecks)["shardFetchInterval"] == "60s"
+    assert _reader_options(raw_data)["shardFetchInterval"] == "60s"
+
+
 def test_every_record_lands_in_one_table_unless_it_only_borrows_the_health_check_topic(
     kinesis: DataFrame, monkeypatch: pytest.MonkeyPatch
 ) -> None:
