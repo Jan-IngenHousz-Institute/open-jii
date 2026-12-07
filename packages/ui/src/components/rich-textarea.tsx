@@ -4,6 +4,8 @@ import "quill/dist/quill.snow.css";
 import React, { useEffect, useRef } from "react";
 import { useQuill } from "react-quilljs";
 
+import { sanitizeRichText } from "../lib/sanitize-rich-text";
+
 export function RichTextarea({
   value,
   onChange,
@@ -107,7 +109,7 @@ export function RichTextarea({
     if (!quill) return;
 
     if (value && quill.root.innerHTML !== value) {
-      quill.root.innerHTML = value;
+      quill.root.innerHTML = sanitizeRichText(value);
     }
 
     const handleTextChange = () => {
@@ -141,7 +143,7 @@ export function RichTextarea({
     // Preserve cursor position when the user is mid-edit. Snapshot before,
     // restore after.
     const selection = quill.getSelection();
-    quill.root.innerHTML = value || "";
+    quill.root.innerHTML = sanitizeRichText(value || "");
     if (selection) {
       const length = quill.getLength();
       const safeIndex = Math.min(selection.index, length);

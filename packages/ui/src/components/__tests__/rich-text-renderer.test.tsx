@@ -344,4 +344,33 @@ describe("RichTextRenderer", () => {
       expect(editor).toHaveClass("rich-text-renderer-truncate");
     });
   });
+
+  describe("Markup the editor does not produce", () => {
+    it("should drop scripts and event handler attributes", () => {
+      const richText = '<p>Text</p><img src="x" onerror="void 0"><script>void 0</script>';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      const editor = container.querySelector(".ql-editor");
+      expect(editor?.innerHTML).toContain("<p>Text</p>");
+      expect(editor?.querySelector("script")).toBeNull();
+      expect(editor?.querySelector("[onerror]")).toBeNull();
+    });
+
+    it("should drop javascript: link targets", () => {
+      const richText = '<p><a href="javascript:void(0)">link</a></p>';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      expect(container.querySelector(".ql-editor a")?.getAttribute("href")).toBeNull();
+    });
+
+    it("should keep the attributes Quill writes", () => {
+      const richText =
+        '<p class="ql-align-center">Centered</p><ol><li data-list="bullet">Item</li></ol>' +
+        '<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">link</a></p>';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      const editor = container.querySelector(".ql-editor");
+      expect(editor?.querySelector(".ql-align-center")).toBeInTheDocument();
+      expect(editor?.querySelector('li[data-list="bullet"]')).toBeInTheDocument();
+      expect(editor?.querySelector("a")?.getAttribute("target")).toBe("_blank");
+      expect(editor?.querySelector("a")?.getAttribute("rel")).toBe("noopener noreferrer");
+    });
+  });
 });

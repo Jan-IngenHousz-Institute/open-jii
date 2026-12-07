@@ -3,6 +3,7 @@
 import "quill/dist/quill.snow.css";
 import React from "react";
 
+import { sanitizeRichText } from "../lib/sanitize-rich-text";
 import { cn } from "../lib/utils";
 
 interface RichTextRendererProps {
@@ -71,7 +72,7 @@ export function RichTextRenderer({
           className,
         )}
         style={lineClampStyle}
-        dangerouslySetInnerHTML={{ __html: content }}
+        dangerouslySetInnerHTML={{ __html: sanitizeRichText(content) }}
       />
       <style
         dangerouslySetInnerHTML={{
