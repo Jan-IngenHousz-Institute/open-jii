@@ -22,6 +22,8 @@ from pyspark.sql import functions as F
         "delta.autoOptimize.optimizeWrite": "true",
         "delta.autoOptimize.autoCompact": "false",
     },
+    # Auto Loader lists the whole archive on every update, and the archive grows with every event.
+    spark_conf={"pipelines.trigger.interval": "30 seconds"},
 )
 def raw_device_lifecycle_events():
     """Streaming ingestion of presence lifecycle events from S3 via Auto Loader."""

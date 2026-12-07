@@ -15,6 +15,11 @@ SILVER_TABLE_DEFAULT = "clean_data"
 # once its own updates are shown to finish inside it.
 MEASUREMENT_PATH_TRIGGER_INTERVAL = "2 seconds"
 
+# How often a table of distinct keys looks for new ones. An update commits to its table and lists its
+# checkpoint whether or not it adds a row, and what reads these tables refreshes once a minute.
+# experiment_uploaded_data_schemas keeps Databricks' default, because the upload job waits on it.
+DISTINCT_KEYS_TRIGGER_INTERVAL = "30 seconds"
+
 # Captures the experiment id from an ingest topic. tooling/devkit/src/commands/ingest-replay.ts
 # copies it, with the health check's segment below.
 INGEST_TOPIC_EXPERIMENT_PATTERN = r"experiment/data_ingest/v1/([^/]+)/"
