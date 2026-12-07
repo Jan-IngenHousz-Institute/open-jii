@@ -559,12 +559,13 @@ describe("MailchimpAdapter", () => {
       expect(axiosRef.put).not.toHaveBeenCalled();
     });
 
-    it("succeeds without a call when Mailchimp is not configured", async () => {
+    it("fails as not configured, without a call, when Mailchimp is not configured", async () => {
       const { adapter, axiosRef } = buildAdapter("group", false);
 
       const result = await adapter.moveSubscription(EMAIL, NEW_EMAIL);
 
-      assertSuccess(result);
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.MAILCHIMP_NOT_CONFIGURED);
       expect(axiosRef.get).not.toHaveBeenCalled();
       expect(axiosRef.patch).not.toHaveBeenCalled();
     });
@@ -601,6 +602,7 @@ describe("MailchimpAdapter", () => {
         await adapter.unsubscribe(EMAIL),
         await adapter.getStatus(EMAIL),
         await adapter.deleteMember(EMAIL),
+        await adapter.moveSubscription(EMAIL, "other@example.com"),
       ];
 
       for (const result of results) {

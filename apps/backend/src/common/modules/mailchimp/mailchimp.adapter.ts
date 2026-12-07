@@ -176,9 +176,8 @@ export class MailchimpAdapter implements NewsletterStatusPort, NewsletterWritePo
   }
 
   async moveSubscription(fromEmail: string, toEmail: string): Promise<Result<MoveOutcome>> {
-    // Nobody asked for this, so an environment without a newsletter is not a failure.
     if (!this.config.isConfigured) {
-      return success("nothing");
+      return this.notConfigured("moveSubscription");
     }
 
     const from = await this.getStatus(fromEmail);

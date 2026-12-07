@@ -335,7 +335,7 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
 
       expect(deleted.isSuccess()).toBe(true);
       expect(stub.of("RENAME")).toEqual([`RENAME ${hash(A)}`]);
-      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`, `DELETE ${hash(A)}`]);
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(B)}`]);
       expect([...stub.members]).toEqual([]);
       expect(await rows()).toEqual([]);
     });
@@ -450,7 +450,6 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       expect(stub.requests.filter((line) => !line.startsWith("GET"))).toEqual([
         `RENAME ${hash(A)}`,
         `DELETE ${hash(B)}`,
-        `DELETE ${hash(A)}`,
       ]);
       expect([...stub.members]).toEqual([]);
       expect(await rows()).toEqual([]);
@@ -1424,6 +1423,25 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       vi.spyOn(config, "isConfigured", "get").mockReturnValue(false);
     });
 
+    it("keeps what an account owes an old address when its move runs here, and ends the move", async () => {
+      vi.spyOn(config, "isConfigured", "get").mockReturnValue(true);
+      stub.members.set(hash(A), "unsubscribed");
+      await change(B);
+      await worker.drain();
+      await change(A);
+      await worker.drain();
+      vi.spyOn(config, "isConfigured", "get").mockReturnValue(false);
+
+      await change(C);
+      await worker.drain();
+
+      expect(await rows()).toEqual([
+        expect.objectContaining({ kind: "move", status: "owed", address: A, userId }),
+      ]);
+      expect(gaveUp()).toEqual([]);
+      expect(logs.filter(({ level }) => level === "error")).toEqual([]);
+    });
+
     it("leaves nothing behind when an account is deleted, and logs no failure", async () => {
       await deleteAccount();
       await worker.drain();
@@ -1689,6 +1707,58 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
         expect(stub.members.get(hash(A))).toBe("subscribed");
       },
     );
+
+    it.each([
+      [
+        "somebody signs up on the public form",
+        async (): Promise<string> => {
+          requests.timings = { ...requests.timings, requestWaitMs: 300 };
+          expect((await signUp(A)).body).toEqual({ success: true });
+          return "pending";
+        },
+      ],
+      [
+        "another account's move lands",
+        async (): Promise<string> => {
+          const other = await testApp.createTestUser({ email: "ana@uu.nl" });
+          stub.members.set(hash("ana@uu.nl"), "subscribed");
+          await changeAccount(other, "ana@uu.nl", A);
+          return "subscribed";
+        },
+      ],
+    ] as const)(
+      "leaves the address its rename left to whoever %s while it ran, when it is deleted then",
+      async (_case, arrive) => {
+        stub.members.set(hash(A), "subscribed");
+        const rename = stub.hold("RENAME");
+        await change(C);
+        const draining = worker.drain();
+        await rename.arrived;
+        const status = await arrive();
+
+        await deleteAccount();
+        rename.release();
+        await draining;
+        await worker.drain();
+
+        expect(stub.of("DELETE")).toEqual([`DELETE ${hash(C)}`]);
+        expect(stub.members.has(hash(C))).toBe(false);
+        expect(stub.members.get(hash(A))).toBe(status);
+      },
+    );
+
+    it("still erases the old address when its move, cut short by the deletion, left a contact there", async () => {
+      stub.members.set(hash(A), "subscribed");
+      stub.members.set(hash(C), "subscribed");
+      await change(C, { carry: false });
+
+      await deleteAndDrain();
+
+      expect(stub.of("UNSUBSCRIBE")).toEqual([`UNSUBSCRIBE ${hash(A)}`]);
+      expect(stub.of("DELETE")).toEqual([`DELETE ${hash(C)}`, `DELETE ${hash(A)}`]);
+      expect([...stub.members]).toEqual([]);
+      expect(await rows()).toEqual([]);
+    });
 
     it("keeps one owed row per address however often the account leaves it", async () => {
       stub.members.set(hash(A), "unsubscribed");

@@ -429,13 +429,15 @@ export class NewsletterOperationRepository {
 
   /**
    * A move or a cleanup that left nothing of the account's at its address: the row finishes, and
-   * the owed row the account kept there goes with it. A rename that landed on `landedOn` found no
+   * the owed row the account kept there goes with it. So does a move's erasure of that address
+   * queued behind it by the account's deletion: it would find whoever arrived there since, not the
+   * account's contact. A rename that landed on `landedOn` found no
    * member there, so other accounts' given-up and owed rows on it are stale, and would otherwise
    * unsubscribe or erase the contact that moved in. Their given-up erasures stay, as with a
    * subscribe's takeover.
    */
   finishLeavingNothing(
-    claim: OperationClaim & { userId: string; address: string },
+    claim: OperationClaim & Pick<ClaimedOperation, "kind" | "seq" | "address"> & { userId: string },
     landedOn: string | null,
   ): Promise<Result<boolean>> {
     return tryCatch(() =>
@@ -456,7 +458,16 @@ export class NewsletterOperationRepository {
             and(
               eq(newsletterOperations.userId, claim.userId),
               eq(newsletterOperations.address, claim.address),
-              eq(newsletterOperations.status, "owed"),
+              or(
+                eq(newsletterOperations.status, "owed"),
+                claim.kind === "move"
+                  ? and(
+                      eq(newsletterOperations.status, "pending"),
+                      eq(newsletterOperations.kind, "erase"),
+                      gt(newsletterOperations.seq, claim.seq),
+                    )
+                  : undefined,
+              ),
             ),
           );
         if (landedOn !== null) {
