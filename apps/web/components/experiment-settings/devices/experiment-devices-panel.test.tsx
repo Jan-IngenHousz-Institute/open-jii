@@ -60,7 +60,6 @@ const observedPhone: ExperimentDeviceEntry = {
     firmware: null,
     version: "2.4.1",
     battery: 4.18,
-    totalMeasurements: 42,
     lastReportedAt: "2026-09-03T10:00:00.000Z",
   },
   canView: false,
@@ -78,7 +77,6 @@ const unregistered: ExperimentDeviceEntry = {
     firmware: null,
     version: null,
     battery: null,
-    totalMeasurements: 3,
     lastReportedAt: "2026-09-01T00:00:00.000Z",
   },
   canView: false,
@@ -92,7 +90,6 @@ const unregisteredNamed: ExperimentDeviceEntry = {
     firmware: null,
     version: null,
     battery: null,
-    totalMeasurements: 3,
     lastReportedAt: "2026-09-01T00:00:00.000Z",
   },
 };
@@ -481,7 +478,7 @@ describe("ExperimentDevicesPanel", () => {
     });
   });
 
-  it("shows the pipeline's reported facts in the detail pane: firmware, battery and totals", async () => {
+  it("shows the pipeline's reported facts in the detail pane: firmware, battery and the window count", async () => {
     server.mount(contract.experiments.listExperimentDevices, {
       body: overview([observedPhone]),
     });
@@ -493,9 +490,7 @@ describe("ExperimentDevicesPanel", () => {
     });
     expect(screen.getByText("2.4.1")).toBeInTheDocument();
     expect(screen.getByText("4.18")).toBeInTheDocument();
-    // The window count and the all-time total are labelled apart, not merged.
     expect(screen.getByText("iot.experimentDevices.facts.inWindow")).toBeInTheDocument();
-    expect(screen.getByText("iot.experimentDevices.facts.allTime")).toBeInTheDocument();
   });
 
   it("names an unregistered publisher by what it called itself, keeping its client id", async () => {
