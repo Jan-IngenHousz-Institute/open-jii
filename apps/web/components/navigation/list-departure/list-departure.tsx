@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 
-/** Holds a navigation; calling `leave` carries it out. */
 type LeaveGuard = (leave: () => void) => void;
 
 interface ListDeparture {

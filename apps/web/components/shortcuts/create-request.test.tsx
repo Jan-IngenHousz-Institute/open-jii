@@ -23,8 +23,7 @@ function mountOwner(section: DialogCreateSection) {
   return { open, unmount: owner.unmount };
 }
 
-// A dirty form's leave guard: it holds the navigation until the user answers.
-function guardedRequest(section: CreateSection, pathname: string) {
+function requestHeldByLeaveGuard(section: CreateSection, pathname: string) {
   const held: { leave?: () => void } = {};
   const { result } = renderBareHook(
     () => {
@@ -147,7 +146,7 @@ describe("requestCreate and useCreateRequest", () => {
 
 describe("requestCreate behind a leave guard", () => {
   it("drops the request when the user stays", () => {
-    guardedRequest("workbooks", "/en-US/platform/experiments");
+    requestHeldByLeaveGuard("workbooks", "/en-US/platform/experiments");
 
     expect(useRouter().push).not.toHaveBeenCalled();
     expect(mountOwner("workbooks").open).not.toHaveBeenCalled();
@@ -155,7 +154,7 @@ describe("requestCreate behind a leave guard", () => {
 
   it("opens the dialog when the user leaves after a long pause", () => {
     vi.useFakeTimers();
-    const held = guardedRequest("workbooks", "/en-US/platform/experiments");
+    const held = requestHeldByLeaveGuard("workbooks", "/en-US/platform/experiments");
 
     vi.advanceTimersByTime(30_000);
     act(() => held.leave?.());

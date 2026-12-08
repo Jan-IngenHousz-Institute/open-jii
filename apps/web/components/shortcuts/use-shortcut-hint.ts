@@ -8,7 +8,6 @@ export interface ShortcutHint {
   id: number;
   keys: string[];
   label: string;
-  /** The first key of a sequence: nothing has run yet. */
   prefix: boolean;
 }
 
