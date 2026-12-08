@@ -107,6 +107,7 @@ WATCHED_FLOWS = {
 
 STALE_EXPERIMENTS_DETAIL = "stale_experiments"
 SILENT_DEVICES_DETAIL = "silent_devices"
+INGEST_QUALITY_DETAIL = "ingest_quality"
 MACRO_PROTOCOL_FAILURES_DETAIL = "macro_protocol_failures"
 FLOW_BATCHES_DETAIL = "flow_batches"
 

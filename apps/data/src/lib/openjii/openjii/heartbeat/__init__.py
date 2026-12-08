@@ -1,5 +1,6 @@
 """Heartbeat observation builders for the platform monitoring pipeline."""
 
+from .activity import activity_sql
 from .bronze_idle import IDLE_LOOKBACK_DAYS, bronze_idle_sql
 from .constants import (
     ACTIVE_CONTRIBUTORS_7D_METRIC,
@@ -32,6 +33,7 @@ from .constants import (
     INGEST_BAD_PAYLOAD_RATE_METRIC,
     INGEST_IDLE_METRIC,
     INGEST_LATENCY_METRIC,
+    INGEST_QUALITY_DETAIL,
     INGESTED_ROWS_METRIC,
     LOGGERS_STARTED_7D_METRIC,
     MACRO_BACKLOG_METRIC,
@@ -68,10 +70,12 @@ from .costs import (
     spend_limits,
     weekly_measurements_sql,
 )
+from .device_silence import silent_devices_sql
 from .driver_heap import FullCollection, latest_full_collection
 from .first_measurements import loggers_started_sql, researchers_started_sql
 from .flow_batches import FlowHour, PipelineHour, cluster_starts, latest_pipeline_hour
 from .ingest_healthcheck import ingest_healthcheck_sql
+from .ingest_quality import ingest_quality_sql
 from .macro_failures import (
     MACRO_CAUSES,
     PROTOCOL_WINDOW_HOURS,
@@ -122,6 +126,7 @@ __all__ = [
     "INGEST_BAD_PAYLOAD_RATE_METRIC",
     "INGEST_IDLE_METRIC",
     "INGEST_LATENCY_METRIC",
+    "INGEST_QUALITY_DETAIL",
     "LOGGERS_STARTED_7D_METRIC",
     "MACRO_BACKLOG_METRIC",
     "MACRO_CAUSES",
@@ -151,6 +156,7 @@ __all__ = [
     "FlowHour",
     "FullCollection",
     "PipelineHour",
+    "activity_sql",
     "bronze_idle_sql",
     "cluster_starts",
     "cost_components",
@@ -162,6 +168,7 @@ __all__ = [
     "heartbeat_key",
     "hop",
     "ingest_healthcheck_sql",
+    "ingest_quality_sql",
     "latest_full_collection",
     "latest_pipeline_hour",
     "loggers_started_sql",
@@ -172,6 +179,7 @@ __all__ = [
     "protocol_failures_sql",
     "researchers_started_sql",
     "run_collectors",
+    "silent_devices_sql",
     "spend_limit_due",
     "spend_limits",
     "to_ndjson",

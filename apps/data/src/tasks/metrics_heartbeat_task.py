@@ -19,7 +19,7 @@ import os
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 
-from openjii.centrum.constants import INGEST_HEALTHCHECKS_TABLE
+from openjii.centrum.constants import DEVICE_LAST_ACTIVITY_TABLE, INGEST_HEALTHCHECKS_TABLE
 from openjii.heartbeat import (
     ACTIVE_CONTRIBUTORS_7D_METRIC,
     ACTIVE_DEVICES_7D_METRIC,
@@ -48,6 +48,7 @@ from openjii.heartbeat import (
     INGEST_BAD_PAYLOAD_RATE_METRIC,
     INGEST_IDLE_METRIC,
     INGEST_LATENCY_METRIC,
+    INGEST_QUALITY_DETAIL,
     INGESTED_ROWS_METRIC,
     LOGGERS_STARTED_7D_METRIC,
     MACRO_BACKLOG_METRIC,
@@ -74,6 +75,7 @@ from openjii.heartbeat import (
     USAGE_NAMESPACE,
     WATCHED_FLOWS,
     WEEKLY_MEASUREMENTS_METRIC,
+    activity_sql,
     cluster_starts,
     cost_components,
     cost_windows,
@@ -85,6 +87,7 @@ from openjii.heartbeat import (
     hop,
     bronze_idle_sql,
     ingest_healthcheck_sql,
+    ingest_quality_sql,
     latest_full_collection,
     latest_pipeline_hour,
     loggers_started_sql,
@@ -96,17 +99,12 @@ from openjii.heartbeat import (
     protocol_failures_sql,
     researchers_started_sql,
     run_collectors,
+    silent_devices_sql,
     to_ndjson,
     weekly_measurements_sql,
 )
-from openjii.metrics import (
-    ACTIVITY_WINDOW_DAYS,
-    ACTIVITY_WINDOWS_TABLE,
-    OPS_DEVICE_SILENCE_TABLE,
-    OPS_INGEST_QUALITY_TABLE,
-)
+from openjii.metrics import ACTIVITY_WINDOW_DAYS, ACTIVITY_WINDOWS_TABLE
 from pyspark.sql import SparkSession
-from pyspark.sql import functions as F
 
 spark = SparkSession.builder.getOrCreate()
 
@@ -145,8 +143,7 @@ WORKSPACE_ID = required_widget("WORKSPACE_ID")
 
 EXPERIMENT_STATUS = f"{CATALOG_NAME}.{CENTRAL_SCHEMA}.experiment_status"
 ACTIVITY_WINDOWS = f"{CATALOG_NAME}.{METRICS_SCHEMA}.{ACTIVITY_WINDOWS_TABLE}"
-DEVICE_SILENCE = f"{CATALOG_NAME}.{METRICS_SCHEMA}.{OPS_DEVICE_SILENCE_TABLE}"
-INGEST_QUALITY = f"{CATALOG_NAME}.{METRICS_SCHEMA}.{OPS_INGEST_QUALITY_TABLE}"
+DEVICE_LAST_ACTIVITY = f"{CATALOG_NAME}.{CENTRAL_SCHEMA}.{DEVICE_LAST_ACTIVITY_TABLE}"
 RAW_DATA = f"{CATALOG_NAME}.{CENTRAL_SCHEMA}.raw_data"
 INGEST_HEALTHCHECKS = f"{CATALOG_NAME}.{CENTRAL_SCHEMA}.{INGEST_HEALTHCHECKS_TABLE}"
 CLEAN_DATA = f"{CATALOG_NAME}.{CENTRAL_SCHEMA}.clean_data"
@@ -233,31 +230,33 @@ def collect_experiment_status(now: datetime) -> list[dict]:
     return records
 
 
-def collect_metrics_tables(now: datetime) -> list[dict]:
-    """Public-table freshness and the usage gauges, from one row.
+def collect_metrics_age(now: datetime) -> list[dict]:
+    """How old the metrics pipeline's tables are.
 
     activity_windows is rewritten on every metrics refresh, so its computed_at
-    is when the public page's numbers were last true.
+    is when that pipeline's numbers were last true.
     """
     row = spark.table(ACTIVITY_WINDOWS).first()
     if row is None:
-        log("activity_windows is empty; emitting no metrics-table signals", "WARN")
+        log("activity_windows is empty; emitting no metrics age", "WARN")
         return []
 
-    records = []
-
     age = minutes_since(row["computed_at"], now)
-    if age is not None:
-        records.append(data_point(METRICS_AGE_METRIC, age, now, "None"))
+    return [] if age is None else [data_point(METRICS_AGE_METRIC, age, now, "None")]
 
-    records.append(usage_point(MEASUREMENTS_24H_METRIC, row["measurements_24h"], now))
-    records.append(usage_point(ACTIVE_DEVICES_30D_METRIC, row["devices_30d"], now))
-    records.append(usage_point(MEASUREMENTS_7D_METRIC, row["measurements_7d"], now))
-    records.append(usage_point(ACTIVE_DEVICES_7D_METRIC, row["devices_7d"], now))
-    records.append(usage_point(ACTIVE_EXPERIMENTS_7D_METRIC, row["experiments_7d"], now))
-    records.append(usage_point(ACTIVE_CONTRIBUTORS_7D_METRIC, row["contributors_7d"], now))
 
-    return records
+def collect_activity(now: datetime) -> list[dict]:
+    """The usage gauges: measurements and who made them over a day, a week and a month."""
+    row = spark.sql(activity_sql(CLEAN_DATA)).first()
+
+    return [
+        usage_point(MEASUREMENTS_24H_METRIC, row["measurements_24h"], now),
+        usage_point(ACTIVE_DEVICES_30D_METRIC, row["devices_30d"], now),
+        usage_point(MEASUREMENTS_7D_METRIC, row["measurements_7d"], now),
+        usage_point(ACTIVE_DEVICES_7D_METRIC, row["devices_7d"], now),
+        usage_point(ACTIVE_EXPERIMENTS_7D_METRIC, row["experiments_7d"], now),
+        usage_point(ACTIVE_CONTRIBUTORS_7D_METRIC, row["contributors_7d"], now),
+    ]
 
 
 def collect_first_measurements(now: datetime) -> list[dict]:
@@ -272,25 +271,22 @@ def collect_first_measurements(now: datetime) -> list[dict]:
 
 def collect_device_silence(now: datetime) -> list[dict]:
     """Silent-device count plus the roster, longest quiet first."""
-    silent = spark.table(DEVICE_SILENCE)
-    total = silent.count()
-
-    roster = silent.orderBy(F.col("silent_for_minutes").desc()).limit(MAX_DETAIL_ROWS).collect()
+    silent = spark.sql(silent_devices_sql(CLEAN_DATA, DEVICE_LAST_ACTIVITY)).collect()
 
     return [
-        data_point(SILENT_DEVICES_METRIC, total, now),
-        detail(SILENT_DEVICES_DETAIL, [row.asDict() for row in roster], total=total),
+        data_point(SILENT_DEVICES_METRIC, len(silent), now),
+        detail(SILENT_DEVICES_DETAIL, [row.asDict() for row in silent]),
     ]
 
 
 def collect_ingest_quality(now: datetime) -> list[dict]:
-    """Bad-payload share of the last day's ingest, as a percentage."""
-    row = spark.table(INGEST_QUALITY).first()
-    if row is None:
-        log("ops_ingest_quality is empty; emitting no quality signal", "WARN")
-        return []
+    """Bad-payload share of the last day's ingest, as a percentage, and the count behind each reason."""
+    row = spark.sql(ingest_quality_sql(RAW_DATA, CLEAN_DATA)).first()
 
-    return [data_point(INGEST_BAD_PAYLOAD_RATE_METRIC, round(row["bad_rate"] * 100, 2), now, "Percent")]
+    return [
+        data_point(INGEST_BAD_PAYLOAD_RATE_METRIC, round(row["bad_rate"] * 100, 2), now, "Percent"),
+        detail(INGEST_QUALITY_DETAIL, [row.asDict()]),
+    ]
 
 
 def sql_time(value: datetime) -> str:
@@ -770,7 +766,8 @@ records = [data_point(COLLECTOR_HEARTBEAT_METRIC, 1, now)]
 
 collectors = [
     ("experiment_status", collect_experiment_status),
-    ("metrics_tables", collect_metrics_tables),
+    ("metrics_age", collect_metrics_age),
+    ("activity", collect_activity),
     ("first_measurements", collect_first_measurements),
     ("device_silence", collect_device_silence),
     ("ingest_quality", collect_ingest_quality),
