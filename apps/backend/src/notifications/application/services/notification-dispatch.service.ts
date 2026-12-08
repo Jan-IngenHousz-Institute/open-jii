@@ -10,6 +10,7 @@ import type {
 import type { DatabaseInstance } from "@repo/database";
 
 import { ErrorCodes } from "../../../common/utils/error-codes";
+import { failureKind } from "../../../common/utils/failure-kind";
 import { AppError, Result, failure, success, tryCatch } from "../../../common/utils/fp-utils";
 import { DELIVERY_CHANNEL_EMAIL } from "../../core/models/notification-delivery.model";
 import { NotificationDeliveryRepository } from "../../core/repositories/notification-delivery.repository";
@@ -102,7 +103,15 @@ export class NotificationDispatchService {
 
     const written = await tryCatch(() =>
       this.database.transaction(async (tx) => {
-        let insertIds = recipientIds;
+        // A deleted account gets nothing, even from a dispatch racing its deletion.
+        const living = await this.notificationRepository.lockLivingRecipients(recipientIds, tx);
+        if (living.isFailure()) {
+          throw living.error;
+        }
+        let insertIds = living.value;
+        if (insertIds.length === 0) {
+          return { created: 0, queued: 0 };
+        }
 
         // Refreshed in the same transaction as the insert, behind a lock on the event,
         // so a second dispatch about it waits and then finds the first one's row unread.
@@ -119,7 +128,7 @@ export class NotificationDispatchService {
           const refreshed = await this.notificationRepository.refreshUnread(
             input.type,
             refreshedResource,
-            recipientIds,
+            insertIds,
             { params, actorId },
             tx,
           );
@@ -127,7 +136,7 @@ export class NotificationDispatchService {
             throw refreshed.error;
           }
 
-          insertIds = recipientIds.filter((id) => !refreshed.value.has(id));
+          insertIds = insertIds.filter((id) => !refreshed.value.has(id));
           if (insertIds.length === 0) {
             return { created: 0, queued: 0 };
           }
@@ -174,7 +183,8 @@ export class NotificationDispatchService {
         errorCode: ErrorCodes.INTERNAL_SERVER_ERROR,
         operation: "dispatch-notification",
         type: input.type,
-        error: written.error,
+        // The insert binds the notification's params, which can hold email addresses.
+        failure: failureKind(written.error),
       });
       return written;
     }
@@ -247,6 +257,8 @@ export class NotificationDispatchService {
     }
 
     const owed = new Set<string>();
+    // Such a type's email goes to an address in its params, not to the recipient's own.
+    const addressedFromParams = this.notificationEmail.isAddressedFromParams(input.type);
 
     for (const user of users.value) {
       if (emailEnabled && !emailEnabled.has(user.id)) {
@@ -254,7 +266,10 @@ export class NotificationDispatchService {
       }
       // An ORCID sign-in that shares no address stores the ORCID id in `users.email`,
       // so the stored value is not always something the mail server can deliver to.
-      if (!user.email || !z.string().email().safeParse(user.email).success) {
+      if (
+        !addressedFromParams &&
+        (!user.email || !z.string().email().safeParse(user.email).success)
+      ) {
         continue;
       }
       owed.add(user.id);

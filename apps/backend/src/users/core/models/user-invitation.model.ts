@@ -16,6 +16,7 @@ export const createInvitationSchema = createInsertSchema(invitations)
     createdAt: true,
     updatedAt: true,
     status: true,
+    invitedEmail: true,
   })
   .extend({
     resourceType: z.literal("experiment"),
@@ -25,7 +26,7 @@ export const createInvitationSchema = createInsertSchema(invitations)
 // Select schema for returning invitations. The `role` column is surfaced as the
 // access `tier`; see `invitationColumns` in the repository.
 export const invitationSchema = createSelectSchema(invitations)
-  .omit({ role: true })
+  .omit({ role: true, invitedEmail: true })
   .extend({
     resourceType: z.literal("experiment"),
     resourceId: z.string().guid(),

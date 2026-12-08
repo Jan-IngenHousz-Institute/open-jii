@@ -1,5 +1,6 @@
 import { HttpException, Injectable } from "@nestjs/common";
 import { ORPCError } from "@orpc/nest";
+import { APIError } from "better-auth/api";
 
 import { getPostHogServerClient, reportException } from "@repo/analytics/server";
 
@@ -25,6 +26,9 @@ export class ErrorReporterService {
     }
     if (error instanceof ORPCError) {
       return error.status >= 500;
+    }
+    if (error instanceof APIError) {
+      return error.statusCode >= 500;
     }
     return true;
   }

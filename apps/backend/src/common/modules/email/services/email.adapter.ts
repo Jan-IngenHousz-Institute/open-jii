@@ -371,6 +371,15 @@ export class EmailAdapter implements UsersEmailPort, HealthEmailPort {
     return this.notificationService.sendPasskeyAddedNotification(input);
   }
 
+  async sendEmailAddressChangedNotification(input: { email: string }): Promise<Result<void>> {
+    this.logger.log({
+      msg: "Sending email address changed notification",
+      operation: "sendEmailAddressChangedNotification",
+    });
+
+    return this.notificationService.sendEmailAddressChangedNotification(input);
+  }
+
   verifyTransport(): Promise<Result<void>> {
     return this.notificationService.verifyTransport();
   }
