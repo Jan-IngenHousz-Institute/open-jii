@@ -37,15 +37,13 @@ export const zExperimentDeviceRecentData = z.object({
 /**
  * What the device said about itself while publishing into this experiment,
  * folded from the pipeline's per-firmware rows: the newest firmware, version,
- * battery and self-reported name, plus its total measurements in the
- * experiment. Null when the pipeline knows nothing about it.
+ * battery and self-reported name. Null when the pipeline knows nothing about it.
  */
 export const zExperimentDeviceReported = z.object({
   deviceName: z.string().nullable(),
   firmware: z.string().nullable(),
   version: z.string().nullable(),
   battery: z.number().nullable(),
-  totalMeasurements: z.number().int().nonnegative(),
   lastReportedAt: z.string().datetime().nullable(),
 });
 
