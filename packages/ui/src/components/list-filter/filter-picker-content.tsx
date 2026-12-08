@@ -41,6 +41,7 @@ export function FilterPickerContent({ filters, labels }: FilterPickerContentProp
       <PopoverContent
         className="w-[220px] p-0"
         align="start"
+        data-filter-picker=""
         onOpenAutoFocus={focusCommandRoot(valuesRef)}
       >
         <button
@@ -60,6 +61,7 @@ export function FilterPickerContent({ filters, labels }: FilterPickerContentProp
     <PopoverContent
       className="w-[220px] p-0"
       align="start"
+      data-filter-picker=""
       onOpenAutoFocus={focusCommandRoot(commandRef)}
     >
       <Command

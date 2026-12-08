@@ -18,6 +18,7 @@ export function ValueListContent({ filter, onLeave, ...props }: ValueListContent
     <PopoverContent
       className="w-[220px] p-0"
       {...props}
+      data-filter-picker=""
       onOpenAutoFocus={focusCommandRoot(commandRef)}
     >
       <ValueList filter={filter} commandRef={commandRef} onLeave={onLeave} />
