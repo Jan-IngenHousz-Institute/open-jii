@@ -1,3 +1,5 @@
+import { faker } from "@faker-js/faker";
+import { BaseExceptionFilter } from "@nestjs/core";
 import { APIError } from "better-auth/api";
 import { StatusCodes } from "http-status-codes";
 
@@ -5,6 +7,7 @@ import { contract } from "@repo/api/contract";
 
 import { ErrorReporterService } from "./common/modules/analytics/services/errors/error-reporter.service";
 import { TestHarness } from "./test/test-harness";
+import { ListRecentlyOpenedUseCase } from "./visits/application/use-cases/list-recently-opened/list-recently-opened";
 
 describe("AppModule", () => {
   const testApp = TestHarness.App;
@@ -102,6 +105,90 @@ describe("AppModule", () => {
         message: "Internal server error",
       });
       expect(reports).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("an oRPC route", () => {
+    let reports: ReturnType<typeof vi.spyOn>;
+    let filtered: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      reports = vi
+        .spyOn(testApp.module.get(ErrorReporterService), "report")
+        .mockImplementation(() => undefined);
+      // Nest binds the global filter's own `catch` at startup, so it is seen through `super.catch`.
+      filtered = vi.spyOn(BaseExceptionFilter.prototype, "catch");
+    });
+
+    function recordVisit(resourceType: string, resourceId: string) {
+      return testApp
+        .post(testApp.resolveOrpcPath(contract.visits.recordVisit))
+        .withAuth(userId)
+        .send({ resourceType, resourceId });
+    }
+
+    function listRecentlyOpened() {
+      return testApp
+        .get(testApp.resolveOrpcPath(contract.visits.listRecentlyOpened))
+        .withAuth(userId);
+    }
+
+    it("answers a recorded visit with an empty 204, and raises no error", async () => {
+      const { experiment } = await testApp.createExperiment({ name: "Visited", userId });
+
+      const response = await recordVisit("experiment", experiment.id).expect(
+        StatusCodes.NO_CONTENT,
+      );
+
+      expect(response.text).toBe("");
+      expect(reports).not.toHaveBeenCalled();
+      expect(filtered).not.toHaveBeenCalled();
+    });
+
+    it("answers a delete with an empty 204, and raises no error", async () => {
+      const workbook = await testApp.createWorkbook({ name: "Deleted", createdBy: userId });
+
+      const response = await testApp
+        .delete(testApp.resolveOrpcPath(contract.workbooks.deleteWorkbook, { id: workbook.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.NO_CONTENT);
+
+      expect(response.text).toBe("");
+      expect(reports).not.toHaveBeenCalled();
+      expect(filtered).not.toHaveBeenCalled();
+    });
+
+    it("answers a refusal on a no-content route with its own status and body", async () => {
+      const response = await recordVisit("workbook", faker.string.uuid()).expect(
+        StatusCodes.NOT_FOUND,
+      );
+
+      expect(response.headers["content-type"]).toBe("application/json");
+      expect(response.body).toMatchObject({ code: "NOT_FOUND", status: StatusCodes.NOT_FOUND });
+      expect(reports).not.toHaveBeenCalled();
+      expect(filtered).not.toHaveBeenCalled();
+    });
+
+    it("answers a route with content as before", async () => {
+      const response = await listRecentlyOpened().expect(StatusCodes.OK);
+
+      expect(response.headers["content-type"]).toBe("application/json");
+      expect(response.body).toEqual({ items: [], types: [] });
+      expect(reports).not.toHaveBeenCalled();
+      expect(filtered).not.toHaveBeenCalled();
+    });
+
+    it("still answers and reports an unexpected error", async () => {
+      vi.spyOn(testApp.module.get(ListRecentlyOpenedUseCase), "execute").mockRejectedValue(
+        new TypeError("undefined is not a function"),
+      );
+
+      await listRecentlyOpened().expect(StatusCodes.INTERNAL_SERVER_ERROR, {
+        statusCode: StatusCodes.INTERNAL_SERVER_ERROR,
+        message: "Internal server error",
+      });
+      expect(reports).toHaveBeenCalledOnce();
+      expect(filtered).toHaveBeenCalledOnce();
     });
   });
 });
