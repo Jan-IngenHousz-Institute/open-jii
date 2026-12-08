@@ -17,7 +17,7 @@ export const useNotifications = (
 
   return useQuery({
     ...notificationsListQuery(orpc, userId, input),
-    enabled: (options?.enabled ?? true) && !isSessionPending,
+    enabled: (options?.enabled ?? true) && !isSessionPending && !!userId,
     placeholderData: (previous) => previous,
   });
 };
