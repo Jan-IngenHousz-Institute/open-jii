@@ -16,12 +16,7 @@ import { useSidebar } from "@repo/ui/components/sidebar";
 import { runCreateAction, sectionFromPath } from "./create-action";
 import { GoToSequence } from "./go-to-sequence";
 import type { GoToShortcut } from "./go-to-shortcut";
-import {
-  blockedByFocus,
-  closeFilterPickers,
-  focusInFilterPicker,
-  focusInlineSearch,
-} from "./keyboard-shortcut-target";
+import { blockedByFocus, focusInlineSearch } from "./keyboard-shortcut-target";
 import { runListShortcut, trackListInteraction } from "./list-shortcuts";
 import { showShortcutHint } from "./use-shortcut-hint";
 
@@ -181,10 +176,8 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   useHotkey(
     "X",
     (event) => {
-      const inPicker = focusInFilterPicker();
-      if ((!inPicker && blockedByFocus(event)) || !runListShortcut("x")) return;
+      if (blockedByFocus(event) || !runListShortcut("x")) return;
       event.preventDefault();
-      if (inPicker) closeFilterPickers();
       showShortcutHint({ keys: ["X"], label: t("shortcuts.clearFilters") });
     },
     GUARD_OPTS,
