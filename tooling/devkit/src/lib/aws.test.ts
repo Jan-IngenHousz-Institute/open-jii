@@ -230,7 +230,7 @@ describe("createBillReader", () => {
     expect(read.isEstimated).toBe(true);
   });
 
-  it("reads an amount in exponent form and refuses one that is not a number", async () => {
+  it("reads an amount in exponent form", async () => {
     explorer.on(GetCostAndUsageCommand).resolves({
       ResultsByTime: [
         { Groups: [{ Keys: ["111", "Usage"], Metrics: { UnblendedCost: { Amount: "1.2E-8" } } }] },
@@ -240,15 +240,31 @@ describe("createBillReader", () => {
     const read = await createBillReader("payer").charges("2026-11-01", "2026-12-01");
 
     expect(read.charges[0].usd).toBe(1.2e-8);
-
-    explorer.on(GetCostAndUsageCommand).resolves({
-      ResultsByTime: [
-        { Groups: [{ Keys: ["111", "Usage"], Metrics: { UnblendedCost: { Amount: "n/a" } } }] },
-      ],
-    });
-
-    await expect(createBillReader("payer").charges("2026-11-01", "2026-12-01")).rejects.toThrow(
-      "not a number: n/a",
-    );
   });
+
+  it.each([
+    ["a word", { UnblendedCost: { Amount: "n/a" } }],
+    ["an empty amount", { UnblendedCost: { Amount: "" } }],
+    ["a blank amount", { UnblendedCost: { Amount: "  " } }],
+    ["no amount", { UnblendedCost: {} }],
+    ["no metric", {}],
+  ])(
+    "refuses a group with %s, so an incomplete answer is not read as a bill",
+    async (_, metrics) => {
+      explorer.on(GetCostAndUsageCommand).resolves({
+        ResultsByTime: [
+          {
+            Groups: [
+              { Keys: ["111", "Usage"], Metrics: { UnblendedCost: { Amount: "12" } } },
+              { Keys: ["222", "Usage"], Metrics: metrics },
+            ],
+          },
+        ],
+      });
+
+      await expect(createBillReader("payer").charges("2026-11-01", "2026-12-01")).rejects.toThrow(
+        "Cost Explorer gave no amount for account 222's Usage",
+      );
+    },
+  );
 });

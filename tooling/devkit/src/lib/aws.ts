@@ -1,5 +1,5 @@
 import { CostExplorerClient, GetCostAndUsageCommand } from "@aws-sdk/client-cost-explorer";
-import type { CostExplorerClientConfig } from "@aws-sdk/client-cost-explorer";
+import type { CostExplorerClientConfig, MetricValue } from "@aws-sdk/client-cost-explorer";
 import { KinesisClient, ListShardsCommand, PutRecordsCommand } from "@aws-sdk/client-kinesis";
 import type { KinesisClientConfig } from "@aws-sdk/client-kinesis";
 import { GetObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
@@ -201,10 +201,16 @@ export function createBillReader(profile: string): BillReader {
           for (const group of period.Groups ?? []) {
             const [accountId, recordType] = group.Keys ?? [];
             if (accountId && recordType) {
-              const amount = group.Metrics?.UnblendedCost.Amount ?? "0";
+              // The SDK types every metric as present, and an incomplete group has none.
+              const metrics: Record<string, MetricValue | undefined> = group.Metrics ?? {};
+              const amount = metrics.UnblendedCost?.Amount ?? "";
               const usd = Number(amount);
-              if (!Number.isFinite(usd)) {
-                throw new Error(`Cost Explorer gave an amount that is not a number: ${amount}`);
+              // Number reads a blank as zero, which would print an incomplete answer as a bill.
+              const isAmount = amount.trim() !== "" && Number.isFinite(usd);
+              if (!isAmount) {
+                throw new Error(
+                  `Cost Explorer gave no amount for account ${accountId}'s ${recordType}: "${amount}"`,
+                );
               }
               charges.push({ accountId, recordType, usd });
             }

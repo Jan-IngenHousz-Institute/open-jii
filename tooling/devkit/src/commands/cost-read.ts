@@ -128,38 +128,40 @@ export interface AccountBill {
   total: number;
 }
 
-const MICRO_PER_USD = 1_000_000;
-const MICRO_PER_CENT = 10_000;
+// Cost Explorer gives ten decimals, so one unit is a ten-billionth of a dollar.
+const UNITS_PER_USD = 10_000_000_000;
+const UNITS_PER_CENT = 100_000_000n;
 
-// AWS amounts are added as whole micro-dollars. Added as dollars, a credit and a half-cent refund
-// lose the half cent, and a fully credited account ends a hair off zero.
-function microUsd(usd: number): number {
-  return Math.round(usd * MICRO_PER_USD);
+// AWS amounts are added as whole units. Added as dollars, a credit and a half-cent refund lose the
+// half cent, and a fully credited account ends a hair off zero.
+function unitsOf(usd: number): bigint {
+  return BigInt(Math.round(usd * UNITS_PER_USD));
 }
 
-/** Micro-dollars as dollars to the cent, half a cent away from zero. */
-function usdToTheCent(micro: number): number {
-  const wholeCents = Math.floor((Math.abs(micro) + MICRO_PER_CENT / 2) / MICRO_PER_CENT);
-  const isCredit = micro < 0 && wholeCents > 0;
+/** Units as dollars to the cent, half a cent away from zero. */
+function usdToTheCent(units: bigint): number {
+  const magnitude = units < 0n ? -units : units;
+  const wholeCents = Number((magnitude + UNITS_PER_CENT / 2n) / UNITS_PER_CENT);
+  const isCredit = units < 0n && wholeCents > 0;
   return (isCredit ? -wholeCents : wholeCents) / 100;
 }
 
 export function accountBills(charges: AccountCharge[]): AccountBill[] {
-  const sums = new Map<string, { name: string; usage: number; tax: number; other: number }>();
+  const sums = new Map<string, { name: string; usage: bigint; tax: bigint; other: bigint }>();
   for (const charge of charges) {
     const sum = sums.get(charge.accountId) ?? {
       name: charge.accountName,
-      usage: 0,
-      tax: 0,
-      other: 0,
+      usage: 0n,
+      tax: 0n,
+      other: 0n,
     };
 
     if (charge.recordType === "Usage") {
-      sum.usage += microUsd(charge.usd);
+      sum.usage += unitsOf(charge.usd);
     } else if (charge.recordType === "Tax") {
-      sum.tax += microUsd(charge.usd);
+      sum.tax += unitsOf(charge.usd);
     } else {
-      sum.other += microUsd(charge.usd);
+      sum.other += unitsOf(charge.usd);
     }
     sums.set(charge.accountId, sum);
   }
@@ -170,7 +172,7 @@ export function accountBills(charges: AccountCharge[]): AccountBill[] {
       const tax = usdToTheCent(sum.tax);
       const other = usdToTheCent(sum.other);
       // From the rounded parts, so a printed row adds up.
-      const total = usdToTheCent(microUsd(usage) + microUsd(tax) + microUsd(other));
+      const total = usdToTheCent(unitsOf(usage) + unitsOf(tax) + unitsOf(other));
       return { id, name: sum.name, usage, tax, other, total };
     })
     .sort((a, b) => b.total - a.total);
@@ -382,7 +384,7 @@ export async function readBill(window: MonthWindow, sources: BillSources): Promi
     const accounts = accountBills(charges);
     bill.aws = {
       accounts,
-      total: usdToTheCent(accounts.reduce((sum, account) => sum + microUsd(account.total), 0)),
+      total: usdToTheCent(accounts.reduce((sum, account) => sum + unitsOf(account.total), 0n)),
       isEstimated,
     };
   } catch (error) {

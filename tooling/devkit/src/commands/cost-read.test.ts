@@ -243,6 +243,16 @@ describe("accountBills", () => {
     expect(bill).toMatchObject({ other: -1.14, total: -1.14 });
   });
 
+  it("rounds once, on all ten decimals Cost Explorer gives", () => {
+    const [bill] = accountBills([
+      { accountId: "111", accountName: "Prod", recordType: "Usage", usd: 1.0049999 },
+      { accountId: "111", accountName: "Prod", recordType: "Credit", usd: -1.1300005 },
+      { accountId: "111", accountName: "Prod", recordType: "Refund", usd: -0.0049995 },
+    ]);
+
+    expect(bill).toMatchObject({ usage: 1, other: -1.14 });
+  });
+
   it("totals the rounded columns, so a printed row adds up", () => {
     const [bill] = accountBills([
       { accountId: "111", accountName: "Prod", recordType: "Usage", usd: 10.004 },
