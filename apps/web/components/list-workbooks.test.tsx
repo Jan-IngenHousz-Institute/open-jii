@@ -99,6 +99,45 @@ describe("ListWorkbooks", () => {
     expect(spy.body).toMatchObject({ name: "My New WB" });
   });
 
+  it("closes and resets the dialog once the workbook is created", async () => {
+    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount(contract.workbooks.createWorkbook, {
+      status: 201,
+      body: createWorkbook({ id: "wb-new", name: "My New WB" }),
+    });
+
+    const user = userEvent.setup();
+    renderWorkbooks();
+
+    openCreateDialog();
+    await user.type(await screen.findByPlaceholderText("workbooks.namePlaceholder"), "My New WB");
+    await user.click(screen.getByRole("button", { name: "workbooks.create" }));
+
+    await waitFor(() =>
+      expect(screen.queryByText("workbooks.createDescription")).not.toBeInTheDocument(),
+    );
+    openCreateDialog();
+    expect(await screen.findByPlaceholderText("workbooks.namePlaceholder")).toHaveValue("");
+  });
+
+  it("keeps the dialog and its values when the create fails", async () => {
+    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    const spy = server.mount(contract.workbooks.createWorkbook, { status: 500 });
+
+    const user = userEvent.setup();
+    renderWorkbooks();
+
+    openCreateDialog();
+    await user.type(await screen.findByPlaceholderText("workbooks.namePlaceholder"), "Keep me");
+    await user.click(screen.getByRole("button", { name: "workbooks.create" }));
+
+    await waitFor(() => expect(spy.called).toBe(true));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "workbooks.create" })).toBeEnabled(),
+    );
+    expect(screen.getByPlaceholderText("workbooks.namePlaceholder")).toHaveValue("Keep me");
+  });
+
   it("gives the visibility select an accessible name", async () => {
     server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
 
