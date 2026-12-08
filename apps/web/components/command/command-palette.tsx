@@ -2,15 +2,12 @@
 
 import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
-import { iconMap } from "@/components/navigation/navigation-config";
 import { runCreateAction } from "@/components/shortcuts/create-action";
-import {
-  CHEATSHEET_OPEN_EVENT,
-  COMMAND_PALETTE_OPEN_EVENT,
-} from "@/components/shortcuts/shortcuts-root";
-import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
+import type { CreateSection } from "@/components/shortcuts/create-action";
+import { shortcutsFor } from "@/components/shortcuts/shortcut-catalogue";
+import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
-import { HelpCircle, Keyboard, Send, Sparkles } from "lucide-react";
+import { HelpCircle } from "lucide-react";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 import { env } from "~/env";
@@ -63,7 +60,7 @@ export function CommandPalette({ locale }: { locale: string }) {
   const { results, isSearching, isError, enabled } = useGlobalSearch(query);
 
   const create = React.useCallback(
-    (section: Parameters<typeof runCreateAction>[0]) => {
+    (section: CreateSection) => {
       setOpen(false);
       setQuery("");
       runCreateAction(section, locale, pathname, (path) => router.push(path));
@@ -71,172 +68,27 @@ export function CommandPalette({ locale }: { locale: string }) {
     [locale, pathname, router],
   );
 
-  const entries: PaletteEntry[] = React.useMemo(
-    () => [
-      {
-        id: "page.dashboard",
-        labelKey: "commandPalette.entries.home",
-        group: "pages",
-        icon: iconMap.LayoutDashboard,
-        shortcut: "G H",
-        run: () => navigate(`/${locale}/platform`),
-      },
-      {
-        id: "page.experiments",
-        labelKey: "commandPalette.entries.experiments",
-        group: "pages",
-        icon: iconMap.Leaf,
-        shortcut: "G E",
-        run: () => navigate(`/${locale}/platform/experiments`),
-      },
-      {
-        id: "page.workbooks",
-        labelKey: "commandPalette.entries.workbooks",
-        group: "pages",
-        icon: iconMap.BookOpen,
-        shortcut: "G W",
-        run: () => navigate(`/${locale}/platform/workbooks`),
-      },
-      {
-        id: "page.devices",
-        labelKey: "commandPalette.entries.devices",
-        group: "pages",
-        icon: iconMap.RadioReceiver,
-        shortcut: "G D",
-        run: () => navigate(`/${locale}/platform/devices`),
-      },
-      ...(isCalibrationEnabled
-        ? [
-            {
-              id: "page.calibrations",
-              labelKey: "commandPalette.entries.calibrations",
-              group: "pages" as const,
-              icon: iconMap.SlidersHorizontal,
-              shortcut: "G L",
-              run: () => navigate(`/${locale}/platform/calibrations`),
-            },
-          ]
-        : []),
-      {
-        id: "page.archive",
-        labelKey: "commandPalette.entries.archive",
-        group: "pages",
-        icon: iconMap.Archive,
-        shortcut: "G V",
-        run: () => navigate(`/${locale}/platform/experiments-archive`),
-      },
-      {
-        id: "page.protocols",
-        labelKey: "commandPalette.entries.protocols",
-        group: "pages",
-        icon: iconMap.FileSliders,
-        shortcut: "G P",
-        run: () => navigate(`/${locale}/platform/protocols`),
-      },
-      {
-        id: "page.macros",
-        labelKey: "commandPalette.entries.macros",
-        group: "pages",
-        icon: iconMap.Code,
-        shortcut: "G M",
-        run: () => navigate(`/${locale}/platform/macros`),
-      },
-      {
-        id: "page.organizations",
-        labelKey: "commandPalette.entries.organizations",
-        group: "pages",
-        icon: iconMap.Building2,
-        shortcut: "G O",
-        run: () => navigate(`/${locale}/platform/organizations`),
-      },
-      {
-        id: "page.transfer",
-        labelKey: "commandPalette.entries.transferRequests",
-        group: "pages",
-        icon: Send,
-        shortcut: "G T",
-        run: () => navigate(`/${locale}/platform/transfer-request`),
-      },
-      {
-        id: "page.settings",
-        labelKey: "commandPalette.entries.security",
-        group: "pages",
-        icon: iconMap.Settings,
-        shortcut: "G S",
-        run: () => navigate(`/${locale}/platform/account/security`),
-      },
-      {
-        id: "page.account",
-        labelKey: "commandPalette.entries.account",
-        group: "pages",
-        icon: iconMap.User,
-        shortcut: "G A",
-        run: () => navigate(`/${locale}/platform/account`),
-      },
-      {
-        id: "action.create-experiment",
-        labelKey: "commandPalette.entries.createExperiment",
-        group: "actions",
-        icon: iconMap.CirclePlus,
-        run: () => navigate(`/${locale}/platform/experiments/new`),
-      },
-      {
-        id: "action.create-protocol",
-        labelKey: "commandPalette.entries.createProtocol",
-        group: "actions",
-        icon: iconMap.CirclePlus,
-        run: () => create("protocols"),
-      },
-      {
-        id: "action.create-macro",
-        labelKey: "commandPalette.entries.createMacro",
-        group: "actions",
-        icon: iconMap.CirclePlus,
-        run: () => create("macros"),
-      },
-      {
-        id: "action.create-workbook",
-        labelKey: "commandPalette.entries.createWorkbook",
-        group: "actions",
-        icon: iconMap.CirclePlus,
-        run: () => create("workbooks"),
-      },
-      {
-        id: "action.create-organization",
-        labelKey: "commandPalette.entries.createOrganization",
-        group: "actions",
-        icon: iconMap.CirclePlus,
-        run: () => create("organizations"),
-      },
-      {
-        id: "action.register-device",
-        labelKey: "commandPalette.entries.registerDevice",
-        group: "actions",
-        icon: iconMap.CirclePlus,
-        run: () => create("devices"),
-      },
-      {
-        id: "action.whats-new",
-        labelKey: "commandPalette.entries.openWhatsNew",
-        group: "actions",
-        icon: Sparkles,
-        shortcut: "G R",
+  const entries: PaletteEntry[] = React.useMemo(() => {
+    const fromCatalogue = shortcutsFor({ locale, flags: { calibrations: isCalibrationEnabled } })
+      .flatMap(({ keys, target, palette }) =>
+        palette && target ? [{ keys, target, palette }] : [],
+      )
+      .sort((a, b) => a.palette.order - b.palette.order)
+      .map(({ keys, target, palette }) => ({
+        id: palette.id,
+        labelKey: palette.labelKey,
+        group: palette.group,
+        icon: palette.icon,
+        shortcut: keys.length > 0 ? keys.join(" ") : undefined,
         run: () => {
+          if (target.kind === "path") return navigate(target.path);
+          if (target.kind === "create") return create(target.section);
           setOpen(false);
-          window.dispatchEvent(new Event(WHATS_NEW_OPEN_EVENT));
+          window.dispatchEvent(new Event(target.event));
         },
-      },
-      {
-        id: "action.cheatsheet",
-        labelKey: "commandPalette.entries.showKeyboardShortcuts",
-        group: "actions",
-        icon: Keyboard,
-        shortcut: "?",
-        run: () => {
-          setOpen(false);
-          window.dispatchEvent(new Event(CHEATSHEET_OPEN_EVENT));
-        },
-      },
+      }));
+    return [
+      ...fromCatalogue,
       {
         id: "action.help",
         labelKey: "commandPalette.entries.openDocumentation",
@@ -247,9 +99,8 @@ export function CommandPalette({ locale }: { locale: string }) {
           window.open(env.NEXT_PUBLIC_DOCS_URL, "_blank", "noopener,noreferrer");
         },
       },
-    ],
-    [locale, navigate, create, isCalibrationEnabled],
-  );
+    ];
+  }, [locale, navigate, create, isCalibrationEnabled]);
 
   // Filtering is disabled on the Command (server results are pre-ranked), so we filter the static
   // navigation entries ourselves with a simple case-insensitive substring match.

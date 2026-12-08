@@ -2,8 +2,6 @@
 
 import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
-import { NOTIFICATION_BELL_OPEN_EVENT } from "@/components/notifications/notifications-popover";
-import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
 import { modifierLabel } from "@/lib/platform";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import type { Hotkey } from "@tanstack/react-hotkeys";
@@ -18,10 +16,10 @@ import { GoToSequence } from "./go-to-sequence";
 import type { GoToShortcut } from "./go-to-shortcut";
 import { blockedByFocus, focusInlineSearch } from "./keyboard-shortcut-target";
 import { runListShortcut, trackListInteraction } from "./list-shortcuts";
+import { shortcutsFor } from "./shortcut-catalogue";
+import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
 import { showShortcutHint } from "./use-shortcut-hint";
 
-const COMMAND_PALETTE_OPEN_EVENT = "openjii:open-command-palette";
-const CHEATSHEET_OPEN_EVENT = "openjii:open-cheatsheet";
 const GUARD_OPTS = { preventDefault: false, stopPropagation: false } as const;
 
 export function ShortcutsRoot({ locale }: { locale: string }) {
@@ -32,50 +30,21 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   const { t } = useTranslation("navigation");
 
   const goToShortcuts = React.useMemo<GoToShortcut[]>(
-    () => [
-      { key: "H", label: t("shortcuts.home"), path: `/${locale}/platform` },
-      { key: "E", label: t("shortcuts.experiments"), path: `/${locale}/platform/experiments` },
-      { key: "V", label: t("shortcuts.archive"), path: `/${locale}/platform/experiments-archive` },
-      { key: "D", label: t("shortcuts.devices"), path: `/${locale}/platform/devices` },
-      ...(isCalibrationEnabled
-        ? [
-            {
-              key: "L" as Hotkey,
-              label: t("shortcuts.calibrations"),
-              path: `/${locale}/platform/calibrations`,
-            },
-          ]
-        : []),
-      { key: "W", label: t("shortcuts.workbooks"), path: `/${locale}/platform/workbooks` },
-      { key: "P", label: t("shortcuts.protocols"), path: `/${locale}/platform/protocols` },
-      { key: "M", label: t("shortcuts.macros"), path: `/${locale}/platform/macros` },
-      { key: "O", label: t("shortcuts.organizations"), path: `/${locale}/platform/organizations` },
-      {
-        key: "T",
-        label: t("shortcuts.transferRequests"),
-        path: `/${locale}/platform/transfer-request`,
-      },
-      { key: "S", label: t("shortcuts.security"), path: `/${locale}/platform/account/security` },
-      { key: "A", label: t("shortcuts.account"), path: `/${locale}/platform/account` },
-      {
-        key: "N",
-        label: t("shortcuts.notifications"),
-        action: () => window.dispatchEvent(new Event(NOTIFICATION_BELL_OPEN_EVENT)),
-      },
-      {
-        key: "R",
-        label: t("shortcuts.whatsNew"),
-        action: () => window.dispatchEvent(new Event(WHATS_NEW_OPEN_EVENT)),
-      },
-    ],
+    () =>
+      shortcutsFor({ locale, flags: { calibrations: isCalibrationEnabled } }).flatMap(
+        ({ scope, keys, labelKey, target }) =>
+          scope === "goTo" && labelKey && target
+            ? [{ key: keys[1] as Hotkey, label: t(labelKey), target }]
+            : [],
+      ),
     [locale, isCalibrationEnabled, t],
   );
 
   const navigate = React.useCallback(
-    (shortcut: GoToShortcut) => {
-      if (shortcut.path) router.push(shortcut.path);
-      else shortcut.action?.();
-      showShortcutHint({ keys: ["G", String(shortcut.key)], label: shortcut.label });
+    ({ key, label, target }: GoToShortcut) => {
+      if (target.kind === "path") router.push(target.path);
+      else if (target.kind === "event") window.dispatchEvent(new Event(target.event));
+      showShortcutHint({ keys: ["G", String(key)], label });
     },
     [router],
   );
@@ -191,5 +160,3 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
     </>
   );
 }
-
-export { COMMAND_PALETTE_OPEN_EVENT, CHEATSHEET_OPEN_EVENT };

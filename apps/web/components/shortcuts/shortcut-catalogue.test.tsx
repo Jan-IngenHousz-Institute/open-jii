@@ -1,0 +1,92 @@
+import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
+import { CommandPalette } from "@/components/command/command-palette";
+import { act, fireEvent, render, screen, within } from "@/test/test-utils";
+import { describe, expect, it, vi } from "vitest";
+
+import { SidebarProvider } from "@repo/ui/components/sidebar";
+
+import { shortcutsFor } from "./shortcut-catalogue";
+import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
+import { ShortcutsRoot } from "./shortcuts-root";
+
+vi.mock("@/hooks/useGlobalSearch", () => ({
+  useGlobalSearch: () => ({ results: [], isSearching: false, isError: false, enabled: false }),
+}));
+
+const FLAG_STATES = [true, false];
+
+function renderSurfaces(calibrations: boolean) {
+  return render(
+    <SidebarProvider>
+      <CalibrationFlagProvider isEnabled={calibrations}>
+        <ShortcutsRoot locale="en-US" />
+        <CommandPalette locale="en-US" />
+      </CalibrationFlagProvider>
+    </SidebarProvider>,
+  );
+}
+
+describe("the shortcut catalogue", () => {
+  it.each(FLAG_STATES)("runs every go-to key it lists (calibrations %s)", (calibrations) => {
+    const { router } = renderSurfaces(calibrations);
+    const goTo = shortcutsFor({ locale: "en-US", flags: { calibrations } }).filter(
+      (shortcut) => shortcut.scope === "goTo",
+    );
+
+    for (const { keys, target } of goTo) {
+      const listener = vi.fn();
+      if (target?.kind === "event") window.addEventListener(target.event, listener);
+      vi.mocked(router.push).mockClear();
+
+      fireEvent.keyDown(document.body, { key: keys[0].toLowerCase() });
+      fireEvent.keyDown(document.body, { key: keys[1].toLowerCase() });
+
+      if (target?.kind === "path") expect(router.push).toHaveBeenCalledWith(target.path);
+      if (target?.kind === "event") {
+        expect(listener).toHaveBeenCalledTimes(1);
+        window.removeEventListener(target.event, listener);
+      }
+    }
+  });
+
+  it.each(FLAG_STATES)(
+    "lists every key in the sheet by scope (calibrations %s)",
+    (calibrations) => {
+      renderSurfaces(calibrations);
+      act(() => {
+        window.dispatchEvent(new Event(CHEATSHEET_OPEN_EVENT));
+      });
+      const sheet = screen.getByRole("dialog");
+      const keyed = shortcutsFor({ locale: "en-US", flags: { calibrations } }).filter(
+        (shortcut) => shortcut.scope,
+      );
+
+      const rows = within(sheet).getAllByRole("listitem");
+      expect(rows).toHaveLength(keyed.length);
+      keyed.forEach(({ labelKey }, index) => {
+        expect(rows[index]).toHaveTextContent(labelKey ?? "");
+      });
+      expect(within(sheet).queryByText("shortcuts.calibrations") !== null).toBe(calibrations);
+    },
+  );
+
+  it.each(FLAG_STATES)(
+    "puts every palette command in the palette with its key (calibrations %s)",
+    (calibrations) => {
+      renderSurfaces(calibrations);
+      act(() => {
+        window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
+      });
+      const commands = shortcutsFor({ locale: "en-US", flags: { calibrations } }).filter(
+        (shortcut) => shortcut.palette,
+      );
+
+      for (const { keys, palette } of commands) {
+        const item = screen.getByText(palette?.labelKey ?? "").closest("[cmdk-item]");
+        expect(item).not.toBeNull();
+        if (keys.length > 0) expect(item).toHaveTextContent(keys.join(" "));
+      }
+      expect(screen.queryByText("commandPalette.entries.calibrations") !== null).toBe(calibrations);
+    },
+  );
+});

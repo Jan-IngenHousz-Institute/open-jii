@@ -2,8 +2,10 @@
 
 import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { Kbd, KbdSequence } from "@/components/command/kbd";
-import { CHEATSHEET_OPEN_EVENT } from "@/components/shortcuts/shortcuts-root";
+import { shortcutsFor } from "@/components/shortcuts/shortcut-catalogue";
+import { CHEATSHEET_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { useShortcutHint } from "@/components/shortcuts/use-shortcut-hint";
+import { useLocale } from "@/hooks/useLocale";
 import { modifierLabel } from "@/lib/platform";
 import * as React from "react";
 
@@ -16,11 +18,13 @@ export function CheatsheetDialog() {
   const [open, setOpen] = React.useState(false);
   const [mod, setMod] = React.useState("⌘");
   const isCalibrationEnabled = useIsCalibrationEnabled();
+  const locale = useLocale();
   const { t } = useTranslation("navigation");
   React.useEffect(() => setMod(modifierLabel()), []);
   const sections = React.useMemo(
-    () => buildSections(mod, isCalibrationEnabled),
-    [mod, isCalibrationEnabled],
+    () =>
+      buildSections(shortcutsFor({ locale, flags: { calibrations: isCalibrationEnabled } }), mod),
+    [locale, mod, isCalibrationEnabled],
   );
 
   React.useEffect(() => {

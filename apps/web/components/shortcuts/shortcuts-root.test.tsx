@@ -12,8 +12,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 
+import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
 import { ShortcutHint } from "./shortcut-hint";
-import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT, ShortcutsRoot } from "./shortcuts-root";
+import { ShortcutsRoot } from "./shortcuts-root";
 
 // ShortcutsRoot reads useSidebar(), so it must render inside a SidebarProvider.
 function renderShortcuts(extra?: ReactNode, locale = "en-US", isCalibrationEnabled = false) {

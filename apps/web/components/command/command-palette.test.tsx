@@ -2,7 +2,7 @@ import { CalibrationFlagProvider } from "@/components/calibrations/calibration-f
 import {
   CHEATSHEET_OPEN_EVENT,
   COMMAND_PALETTE_OPEN_EVENT,
-} from "@/components/shortcuts/shortcuts-root";
+} from "@/components/shortcuts/shortcut-events";
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
 import { WorkbookCreateDialog } from "@/components/workbook-overview/workbook-create-dialog";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";

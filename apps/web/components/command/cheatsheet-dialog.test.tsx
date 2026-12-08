@@ -1,5 +1,5 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
-import { CHEATSHEET_OPEN_EVENT } from "@/components/shortcuts/shortcuts-root";
+import { CHEATSHEET_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { act, render, screen } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
