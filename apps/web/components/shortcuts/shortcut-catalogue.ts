@@ -30,8 +30,6 @@ export interface PaletteItem {
   labelKey: string;
   group: "pages" | "actions";
   icon: React.ComponentType<{ className?: string }>;
-  /** The palette's own order, which groups pages differently from the sheet. */
-  order: number;
 }
 
 interface KeyedBase {
@@ -84,12 +82,7 @@ export function shortcutsFor({
     target: { kind: "path", path },
     ...(palette && { palette: { ...palette, group: "pages" } }),
   });
-  const create = (
-    section: CreateSection,
-    id: string,
-    labelKey: string,
-    order: number,
-  ): PaletteCommand => ({
+  const create = (section: CreateSection, id: string, labelKey: string): PaletteCommand => ({
     id,
     target: { kind: "create", section },
     palette: {
@@ -97,7 +90,6 @@ export function shortcutsFor({
       labelKey: `commandPalette.entries.${labelKey}`,
       group: "actions",
       icon: iconMap.CirclePlus,
-      order,
     },
   });
 
@@ -106,25 +98,21 @@ export function shortcutsFor({
       id: "page.dashboard",
       labelKey: "commandPalette.entries.home",
       icon: iconMap.LayoutDashboard,
-      order: 1,
     }),
     page("E", "experiments", `${platform}/experiments`, {
       id: "page.experiments",
       labelKey: "commandPalette.entries.experiments",
       icon: iconMap.Leaf,
-      order: 2,
     }),
-    page("V", "archive", `${platform}/experiments-archive`, {
-      id: "page.archive",
-      labelKey: "commandPalette.entries.archive",
-      icon: iconMap.Archive,
-      order: 6,
+    page("W", "workbooks", `${platform}/workbooks`, {
+      id: "page.workbooks",
+      labelKey: "commandPalette.entries.workbooks",
+      icon: iconMap.BookOpen,
     }),
     page("D", "devices", `${platform}/devices`, {
       id: "page.devices",
       labelKey: "commandPalette.entries.devices",
       icon: iconMap.RadioReceiver,
-      order: 4,
     }),
     ...(flags.calibrations
       ? [
@@ -132,52 +120,50 @@ export function shortcutsFor({
             id: "page.calibrations",
             labelKey: "commandPalette.entries.calibrations",
             icon: iconMap.SlidersHorizontal,
-            order: 5,
           }),
         ]
       : []),
-    page("W", "workbooks", `${platform}/workbooks`, {
-      id: "page.workbooks",
-      labelKey: "commandPalette.entries.workbooks",
-      icon: iconMap.BookOpen,
-      order: 3,
+    page("V", "archive", `${platform}/experiments-archive`, {
+      id: "page.archive",
+      labelKey: "commandPalette.entries.archive",
+      icon: iconMap.Archive,
     }),
     page("P", "protocols", `${platform}/protocols`, {
       id: "page.protocols",
       labelKey: "commandPalette.entries.protocols",
       icon: iconMap.FileSliders,
-      order: 7,
     }),
     page("M", "macros", `${platform}/macros`, {
       id: "page.macros",
       labelKey: "commandPalette.entries.macros",
       icon: iconMap.Code,
-      order: 8,
     }),
     page("O", "organizations", `${platform}/organizations`, {
       id: "page.organizations",
       labelKey: "commandPalette.entries.organizations",
       icon: iconMap.Building2,
-      order: 9,
     }),
     page("T", "transferRequests", `${platform}/transfer-request`, {
       id: "page.transfer",
       labelKey: "commandPalette.entries.transferRequests",
       icon: Send,
-      order: 10,
     }),
     page("S", "security", `${platform}/account/security`, {
       id: "page.security",
       labelKey: "commandPalette.entries.security",
       icon: iconMap.Settings,
-      order: 11,
     }),
     page("A", "account", `${platform}/account`, {
       id: "page.account",
       labelKey: "commandPalette.entries.account",
       icon: iconMap.User,
-      order: 12,
     }),
+    create("experiments", "create-experiment", "createExperiment"),
+    create("protocols", "create-protocol", "createProtocol"),
+    create("macros", "create-macro", "createMacro"),
+    create("workbooks", "create-workbook", "createWorkbook"),
+    create("organizations", "create-organization", "createOrganization"),
+    create("devices", "register-device", "registerDevice"),
     {
       id: "notifications",
       keys: ["G", "N"],
@@ -196,7 +182,6 @@ export function shortcutsFor({
         labelKey: "commandPalette.entries.openWhatsNew",
         group: "actions",
         icon: Sparkles,
-        order: 19,
       },
     },
     { id: "create", keys: ["C"], scope: "section", labelKey: "shortcuts.create" },
@@ -235,16 +220,9 @@ export function shortcutsFor({
         labelKey: "commandPalette.entries.showKeyboardShortcuts",
         group: "actions",
         icon: Keyboard,
-        order: 20,
       },
     },
     { id: "close", keys: ["Esc"], scope: "global", labelKey: "shortcuts.close" },
-    create("experiments", "create-experiment", "createExperiment", 13),
-    create("protocols", "create-protocol", "createProtocol", 14),
-    create("macros", "create-macro", "createMacro", 15),
-    create("workbooks", "create-workbook", "createWorkbook", 16),
-    create("organizations", "create-organization", "createOrganization", 17),
-    create("devices", "register-device", "registerDevice", 18),
   ];
 }
 

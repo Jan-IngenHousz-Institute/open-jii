@@ -1,6 +1,6 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import { CHEATSHEET_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
-import { act, render, screen } from "@/test/test-utils";
+import { act, render, screen, within } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { CheatsheetDialog } from "./cheatsheet-dialog";
@@ -24,6 +24,32 @@ describe("CheatsheetDialog", () => {
     expect(screen.getByText("shortcuts.calibrations")).toBeInTheDocument();
     expect(screen.getByText("shortcuts.whatsNew")).toBeInTheDocument();
     expect(screen.getAllByText("shortcuts.previousPage")).toHaveLength(2);
+  });
+
+  it("lists the go-to keys in the palette's page order", () => {
+    openSheet(true);
+    const goTo = screen.getByText("shortcuts.scopeGoTo").closest("section");
+    if (!goTo) throw new Error("No go-to section");
+
+    const labels = within(goTo)
+      .getAllByRole("listitem")
+      .map((row) => row.querySelector("span")?.textContent);
+    expect(labels).toEqual([
+      "shortcuts.home",
+      "shortcuts.experiments",
+      "shortcuts.workbooks",
+      "shortcuts.devices",
+      "shortcuts.calibrations",
+      "shortcuts.archive",
+      "shortcuts.protocols",
+      "shortcuts.macros",
+      "shortcuts.organizations",
+      "shortcuts.transferRequests",
+      "shortcuts.security",
+      "shortcuts.account",
+      "shortcuts.notifications",
+      "shortcuts.whatsNew",
+    ]);
   });
 
   it("omits calibrations when the feature is disabled", () => {

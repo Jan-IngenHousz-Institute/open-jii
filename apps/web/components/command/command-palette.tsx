@@ -81,7 +81,6 @@ export function CommandPalette({ locale }: { locale: string }) {
             ]
           : [],
       )
-      .sort((a, b) => a.palette.order - b.palette.order)
       .map(({ keys, target, palette }) => ({
         id: palette.id,
         labelKey: palette.labelKey,

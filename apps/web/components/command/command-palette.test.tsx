@@ -87,6 +87,43 @@ describe("CommandPalette", () => {
     expect(screen.getByText("commandPalette.entries.openDocumentation")).toBeInTheDocument();
   });
 
+  it("lists pages and actions in their fixed order", async () => {
+    render(
+      <CalibrationFlagProvider isEnabled>
+        <CommandPalette locale="en-US" />
+      </CalibrationFlagProvider>,
+    );
+    openPalette();
+    await screen.findByPlaceholderText("commandPalette.placeholder");
+
+    const labels = screen
+      .getAllByRole("option")
+      .map((option) => option.textContent.replace(/\s*(G [A-Z]|\?)$/u, ""));
+    expect(labels).toEqual([
+      "commandPalette.entries.home",
+      "commandPalette.entries.experiments",
+      "commandPalette.entries.workbooks",
+      "commandPalette.entries.devices",
+      "commandPalette.entries.calibrations",
+      "commandPalette.entries.archive",
+      "commandPalette.entries.protocols",
+      "commandPalette.entries.macros",
+      "commandPalette.entries.organizations",
+      "commandPalette.entries.transferRequests",
+      "commandPalette.entries.security",
+      "commandPalette.entries.account",
+      "commandPalette.entries.createExperiment",
+      "commandPalette.entries.createProtocol",
+      "commandPalette.entries.createMacro",
+      "commandPalette.entries.createWorkbook",
+      "commandPalette.entries.createOrganization",
+      "commandPalette.entries.registerDevice",
+      "commandPalette.entries.openWhatsNew",
+      "commandPalette.entries.showKeyboardShortcuts",
+      "commandPalette.entries.openDocumentation",
+    ]);
+  });
+
   it("navigates to each page / create action it lists", async () => {
     const user = userEvent.setup();
     const { router } = render(<CommandPalette locale="en-US" />);
