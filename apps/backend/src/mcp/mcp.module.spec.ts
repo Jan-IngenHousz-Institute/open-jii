@@ -10,6 +10,8 @@ import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
+import { iotContract } from "@repo/api/domains/iot/iot.contract";
+import { protocolContract } from "@repo/api/domains/protocol/protocol.contract";
 import type { SearchResultType } from "@repo/api/domains/search/search.schema";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
@@ -385,6 +387,8 @@ describe("openJII tools", () => {
         search: { query: "experiment" },
         list_experiments: {},
         get_experiment: { id: experiment.id },
+        find_operation: { query: "experiment" },
+        call_operation: { name: "experiments.getExperiment", input: { id: experiment.id } },
       } satisfies Record<ToolName, Record<string, unknown>>;
 
       assertSuccess(await app.module.get(DeleteUserUseCase).execute(userId));
@@ -549,6 +553,118 @@ describe("openJII tools", () => {
       }
     },
   );
+});
+
+describe.each(protocolEras)("operation catalogue over %s", (era) => {
+  async function cookieFor(email: string) {
+    await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+    const { otp } = await auth.api.getVerificationOTP({ query: { email, type: "sign-in" } });
+    if (!otp) throw new Error("No sign-in code was stored");
+    const { headers } = await auth.api.signInEmailOTP({
+      body: { email, otp },
+      returnHeaders: true,
+    });
+    return headers
+      .getSetCookie()
+      .map((entry) => entry.split(";", 1)[0])
+      .join("; ");
+  }
+
+  it("uses the same private-resource checks and responses as the REST routes", async () => {
+    const ownerEmail = "operation-owner@example.com";
+    const otherEmail = "operation-other@example.com";
+    const owner = await app.createTestUser({ email: ownerEmail, emailVerified: true });
+    const other = await app.createTestUser({ email: otherEmail, emailVerified: true });
+    const { experiment } = await app.createExperiment({ name: "Private trial", userId: owner });
+    const protocol = await app.createProtocol({
+      name: "Private protocol",
+      createdBy: owner,
+      visibility: "private",
+    });
+    const device = await app.createIotDevice({ createdBy: owner, visibility: "private" });
+    const cases = [
+      ["experiments.getExperiment", experimentContract.getExperiment, { id: experiment.id }],
+      ["protocols.getProtocol", protocolContract.getProtocol, { id: protocol.id }],
+      ["iot.getIotDevice", iotContract.getIotDevice, { deviceId: device.id }],
+    ] as const;
+    const ownerCookie = await cookieFor(ownerEmail);
+    const otherCookie = await cookieFor(otherEmail);
+    app.sessionLookup.mockImplementation((options) => auth.api.getSession(options));
+
+    const ownerToken = await tokenFor(owner);
+    const ownerMcp = await connectMcpClient(app.application, { token: ownerToken, era });
+    const otherMcp = await connectMcpClient(app.application, { token: await tokenFor(other), era });
+    try {
+      for (const [name, procedure, input] of cases) {
+        const path = app.resolveOrpcPath(procedure, input);
+        const tool = { name: TOOL_REGISTRY.call_operation.name, arguments: { name, input } };
+        const [ownerRead, otherRead, restRead, restDenial] = await Promise.all([
+          ownerMcp.callTool(tool),
+          otherMcp.callTool(tool),
+          app.get(path).set("Cookie", ownerCookie).expect(200),
+          app.get(path).set("Cookie", otherCookie).expect(403),
+        ]);
+        const restBody: unknown = restRead.body;
+        expect(ownerRead.isError).not.toBe(true);
+        expect(ownerRead.structuredContent).toEqual({ result: restBody });
+        const { message } = z.object({ message: z.string() }).parse(restDenial.body);
+        expectToolRefusal(otherRead, message, name);
+
+        const bearerOnly = () => app.get(path).set("Authorization", `Bearer ${ownerToken}`);
+        await bearerOnly().expect(401);
+        await bearerOnly().set("x-openjii-operation-dispatch", owner).expect(401);
+      }
+    } finally {
+      await ownerMcp.close();
+      await otherMcp.close();
+      app.afterEach();
+    }
+  });
+
+  it("finds operations with contract schemas and refuses unlisted operations or invalid input", async () => {
+    const user = await app.createTestUser();
+    const client = await connectMcpClient(app.application, { token: await tokenFor(user), era });
+    try {
+      const find = (query: string) =>
+        client.callTool({ name: TOOL_REGISTRY.find_operation.name, arguments: { query } });
+      const read = await find("registered device");
+      expect(read.isError).not.toBe(true);
+      expect(read.structuredContent).toMatchObject({
+        operations: [
+          {
+            name: "iot.getIotDevice",
+            description: "Read a registered IoT device by ID.",
+            inputSchema: {
+              type: "object",
+              properties: { deviceId: { type: "string", format: "uuid" } },
+              required: ["deviceId"],
+              additionalProperties: false,
+            },
+          },
+        ],
+      });
+      expect((await find("read")).structuredContent).toMatchObject({
+        operations: [
+          { name: "experiments.getExperiment" },
+          { name: "protocols.getProtocol" },
+          { name: "iot.getIotDevice" },
+        ],
+      });
+      expect((await find("delete")).structuredContent).toEqual({ operations: [] });
+      const call = (name: string, input: object) =>
+        client.callTool({ name: TOOL_REGISTRY.call_operation.name, arguments: { name, input } });
+      expectToolRefusal(await call("protocols.deleteProtocol", {}), "Unknown read operation.");
+      const invalid = await call("iot.getIotDevice", { id: crypto.randomUUID() });
+      expect(invalid.isError).toBe(true);
+      const [issue] = z
+        .array(z.object({ type: z.literal("text"), text: z.string() }))
+        .length(1)
+        .parse(invalid.content);
+      expect(issue.text).toContain("deviceId");
+    } finally {
+      await client.close();
+    }
+  });
 });
 
 describe.each(protocolEras)("search and experiment tools over %s", (era) => {

@@ -14,8 +14,10 @@ import type {
 import { randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
+import { contract } from "@repo/api/contract";
 import {
   zGetExperimentToolOutput,
   zListExperimentsToolOutput,
@@ -292,14 +294,14 @@ async function withMcpClient<T>(
   token: string,
   revision: typeof legacy | typeof modern,
   run: (client: Client) => Promise<T>,
-  wire: ToolRequest[] = [],
+  wire?: ToolRequest[],
 ): Promise<T> {
   begin(`Connect the ${revision} MCP client`);
   const transport = new StreamableHTTPClientTransport(url, {
     requestInit: { headers: { Authorization: authorization(token) } },
     fetch: async (input, init) => {
       const request = new Request(input, init);
-      if (request.method === "POST") {
+      if (wire && request.method === "POST") {
         wire.push({ headers: request.headers, body: await request.clone().text() });
       }
       return send(request);
@@ -423,6 +425,154 @@ function post(url: URL, headers: HeadersInit = {}) {
   requestHeaders.set("Accept", "application/json, text/event-stream");
   requestHeaders.set("MCP-Protocol-Version", legacy);
   return send(url, { method: "POST", headers: requestHeaders, body: JSON.stringify(toolCall) });
+}
+
+async function checkOperationCatalogue(
+  resource: URL,
+  owner: { cookie: string; token: string },
+  other: { cookie: string; token: string },
+) {
+  const { db, eq, experiments, protocols, iotDevices } = await import("@repo/database");
+  const fixtures = [
+    [
+      "experiments.getExperiment",
+      contract.experiments.getExperiment,
+      "id",
+      (
+        await db
+          .select({ id: experiments.id })
+          .from(experiments)
+          .where(eq(experiments.name, "[Seed] Greenhouse Tomato Trial"))
+          .limit(1)
+      )[0],
+      true,
+    ],
+    [
+      "protocols.getProtocol",
+      contract.protocols.getProtocol,
+      "id",
+      (
+        await db
+          .select({ id: protocols.id })
+          .from(protocols)
+          .where(eq(protocols.name, "[Seed] Chlorophyll Fluorescence v1"))
+          .limit(1)
+      )[0],
+      false,
+    ],
+    [
+      "iot.getIotDevice",
+      contract.iot.getIotDevice,
+      "deviceId",
+      (
+        await db
+          .select({ id: iotDevices.id })
+          .from(iotDevices)
+          .where(eq(iotDevices.name, "[Seed] Ambyte Field Gateway 01"))
+          .limit(1)
+      )[0],
+      true,
+    ],
+  ] as const;
+  const findResult = z.object({ operations: z.array(z.looseObject({ name: z.string() })) });
+  const restError = z.object({ message: z.string() });
+  const p = (values: number[], fraction: number) =>
+    [...values].sort((a, b) => a - b)[Math.ceil(values.length * fraction) - 1].toFixed(2);
+  const measure = async (samples: number[], execute: () => Promise<unknown>) => {
+    const start = performance.now();
+    await execute();
+    samples.push(performance.now() - start);
+  };
+
+  await withMcpClient(resource, owner.token, modern, async (ownerMcp) => {
+    for (const [query, expected] of [
+      ["experiment", ["experiments.getExperiment"]],
+      ["get protocol", ["protocols.getProtocol"]],
+      ["registered device", ["iot.getIotDevice"]],
+      ["read", fixtures.map(([name]) => name)],
+      ["delete", []],
+    ] as const) {
+      begin(`Find operation: ${query}`);
+      const { isError, structuredContent } = await ownerMcp.callTool({
+        name: TOOL_REGISTRY.find_operation.name,
+        arguments: { query },
+      });
+      const { operations } = findResult.parse(structuredContent);
+      check(
+        stage,
+        !isError &&
+          isDeepStrictEqual(
+            operations.map(({ name }) => name),
+            expected,
+          ),
+        `${JSON.stringify(structuredContent).length} chars`,
+      );
+    }
+
+    await withMcpClient(resource, other.token, modern, async (otherMcp) => {
+      for (const [name, procedure, param, fixture, isPrivate] of fixtures) {
+        begin(`Read ${name}`);
+        const path = procedure["~orpc"].route.path;
+        if (!path || !fixture) throw new CheckFailure(`Missing route or seed fixture for ${name}`);
+        const url = new URL(path.replace(`{${param}}`, fixture.id), resource);
+        const call = {
+          name: TOOL_REGISTRY.call_operation.name,
+          arguments: { name, input: { [param]: fixture.id } },
+        };
+        const rest = async (): Promise<unknown> => {
+          const response = await send(url, { headers: { Cookie: owner.cookie } });
+          if (!response.ok) throw new CheckFailure();
+          return response.json();
+        };
+        const mcp = async () => {
+          const result = await ownerMcp.callTool(call);
+          if (result.isError) throw new CheckFailure();
+          return result.structuredContent;
+        };
+        check(stage, isDeepStrictEqual(await mcp(), { result: await rest() }), "same response");
+        if (isPrivate) {
+          begin(`Refuse ${name} to the second researcher`);
+          const denied = await send(url, { headers: { Cookie: other.cookie } });
+          const { message } = restError.parse(await denied.json());
+          const toolDenial = await otherMcp.callTool(call);
+          const sameReason = isDeepStrictEqual(toolDenial.content, [
+            { type: "text", text: message },
+          ]);
+          check(
+            stage,
+            denied.status === 403 && toolDenial.isError === true && sameReason,
+            `REST ${denied.status}, MCP tool error, same reason: ${message.replace(fixture.id, "<id>")}`,
+          );
+        }
+        await expectStatus(
+          `REST refuses the MCP token at ${name}`,
+          () => send(url, { headers: { Authorization: authorization(owner.token) } }),
+          401,
+        );
+
+        begin(`Measure ${name}`);
+        const restMs: number[] = [];
+        const mcpMs: number[] = [];
+        for (let i = 0; i < 10; i++) {
+          await rest();
+          await mcp();
+        }
+        for (let i = 0; i < 40; i++) {
+          if (i % 2 === 0) {
+            await measure(restMs, rest);
+            await measure(mcpMs, mcp);
+          } else {
+            await measure(mcpMs, mcp);
+            await measure(restMs, rest);
+          }
+        }
+        console.log(
+          `TIMING ${name} (p50/p95 ms) REST ${p(restMs, 0.5)}/${p(restMs, 0.95)}, ` +
+            `MCP ${p(mcpMs, 0.5)}/${p(mcpMs, 0.95)}`,
+        );
+      }
+    });
+  });
 }
 
 function rawPost(resource: URL, body: string, token: string, firstDataEvent = false) {
@@ -670,6 +820,14 @@ async function main() {
     const owner = await connect(ownerEmail, { proof });
     const other = await connect(otherEmail, { omitScope: true });
     const token = owner.tokens.access_token;
+    if (process.argv.includes("--operation-catalogue")) {
+      await checkOperationCatalogue(
+        resource,
+        { cookie: owner.cookie, token },
+        { cookie: other.cookie, token: other.tokens.access_token },
+      );
+      return;
+    }
     begin("Refuse the DPoP authorization scheme at MCP");
     const refusedProof = await post(resource, {
       Authorization: `DPoP ${token}`,

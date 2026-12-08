@@ -6,6 +6,7 @@ export const MCP_SCOPES = {
 export type ToolScope = (typeof MCP_SCOPES)[keyof typeof MCP_SCOPES];
 export type ToolArea =
   | "account"
+  | "catalogue"
   | "search"
   | "experiments"
   | "protocols"
@@ -34,8 +35,17 @@ const WHO_AM_I = "who_am_i";
 const SEARCH = "search";
 const LIST_EXPERIMENTS = "list_experiments";
 const GET_EXPERIMENT = "get_experiment";
+const FIND_OPERATION = "find_operation";
+const CALL_OPERATION = "call_operation";
 
-export const TOOL_NAMES = [WHO_AM_I, SEARCH, LIST_EXPERIMENTS, GET_EXPERIMENT] as const;
+export const TOOL_NAMES = [
+  WHO_AM_I,
+  SEARCH,
+  LIST_EXPERIMENTS,
+  GET_EXPERIMENT,
+  FIND_OPERATION,
+  CALL_OPERATION,
+] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 export const TOOL_REGISTRY = {
@@ -110,5 +120,36 @@ export const TOOL_REGISTRY = {
     area: "experiments",
     catalogueSection: "reading-work",
     ticket: "OJD-2815",
+  },
+  [FIND_OPERATION]: {
+    name: FIND_OPERATION,
+    title: "Find an openJII API operation",
+    description:
+      "Search the available read operations by name or description and get their input schemas.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "catalogue",
+    catalogueSection: "finding-work",
+    ticket: "OJD-2857",
+  },
+  [CALL_OPERATION]: {
+    name: CALL_OPERATION,
+    title: "Call an openJII API operation",
+    description: "Run a named read operation. Use find_operation to look up its input schema.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "catalogue",
+    catalogueSection: "reading-work",
+    ticket: "OJD-2857",
   },
 } satisfies { [Name in ToolName]: ToolEntry<Name> };

@@ -10,12 +10,14 @@ import { OrganizationModule } from "../organizations/organization.module";
 import { UserTools } from "../users/presentation/user.tools";
 import { UserModule } from "../users/user.module";
 import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
+import { InternalOperationDispatch } from "./internal-operation-dispatch";
 import {
   McpAvailabilityMiddleware,
   MCP_PATH,
   MCP_READ_SCOPES,
   MCP_RESOURCE_METADATA_PATH,
 } from "./mcp-availability.middleware";
+import { OperationTools } from "./operation-tools";
 
 @Module({
   providers: [
@@ -52,7 +54,7 @@ class McpSigningModule {}
       }),
     }),
   ],
-  providers: [UserTools],
+  providers: [UserTools, InternalOperationDispatch, OperationTools],
 })
 export class OpenJiiMcpModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
