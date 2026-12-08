@@ -13,7 +13,7 @@ export const useNotificationPreferences = () => {
   return useQuery(
     orpc.notifications.getNotificationPreferences.queryOptions({
       queryKey: notificationPreferencesKey(session?.user.id),
-      enabled: !isSessionPending,
+      enabled: !isSessionPending && !!session,
     }),
   );
 };
