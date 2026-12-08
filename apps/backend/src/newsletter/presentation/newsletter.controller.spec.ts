@@ -2,11 +2,13 @@ import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
 import type { NewsletterStatusResponse } from "@repo/api/domains/newsletter/newsletter.schema";
+import { eq, users } from "@repo/database";
 
 import { MailchimpAdapter } from "../../common/modules/mailchimp/mailchimp.adapter";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { TestHarness } from "../../test/test-harness";
+import { NewsletterQueueWorker } from "../application/services/newsletter-queue.worker";
 
 // The mocked Better Auth session always resolves to this email.
 const SESSION_EMAIL = "test@example.com";
@@ -95,7 +97,7 @@ describe("NewsletterController", () => {
 
   describe("unsubscribe", () => {
     it("unsubscribes the session user", async () => {
-      const spy = vi.spyOn(mailchimp, "unsubscribe").mockResolvedValue(success(undefined));
+      const spy = vi.spyOn(mailchimp, "unsubscribe").mockResolvedValue(success("nothing"));
 
       const response: SuperTestResponse<NewsletterStatusResponse> = await testApp
         .delete(unsubscribePath())
@@ -108,6 +110,41 @@ describe("NewsletterController", () => {
 
     it("returns 401 for anonymous callers", async () => {
       await testApp.delete(unsubscribePath()).withoutAuth().expect(StatusCodes.UNAUTHORIZED);
+    });
+  });
+
+  describe("a session that still holds an address the account has changed", () => {
+    const CURRENT_EMAIL = "amara@wur.nl";
+
+    beforeEach(async () => {
+      await testApp.database
+        .update(users)
+        .set({ email: CURRENT_EMAIL })
+        .where(eq(users.id, userId));
+      // The change owes the newsletter a move, which its carry starts; it has run by now.
+      vi.spyOn(mailchimp, "moveSubscription").mockResolvedValue(success("nothing"));
+      await testApp.module.get(NewsletterQueueWorker).drain();
+    });
+
+    it("reads the status of the account's current address", async () => {
+      const spy = vi.spyOn(mailchimp, "getStatus").mockResolvedValue(success("subscribed"));
+
+      await testApp.get(statusPath()).withAuth(userId).expect(StatusCodes.OK);
+
+      expect(spy).toHaveBeenCalledExactlyOnceWith(CURRENT_EMAIL);
+    });
+
+    it("subscribes and unsubscribes the account's current address", async () => {
+      const subscribe = vi
+        .spyOn(mailchimp, "subscribeDirect")
+        .mockResolvedValue(success("subscribed"));
+      const unsubscribe = vi.spyOn(mailchimp, "unsubscribe").mockResolvedValue(success("nothing"));
+
+      await testApp.post(subscriptionPath()).withAuth(userId).expect(StatusCodes.OK);
+      await testApp.delete(unsubscribePath()).withAuth(userId).expect(StatusCodes.OK);
+
+      expect(subscribe).toHaveBeenCalledExactlyOnceWith(CURRENT_EMAIL);
+      expect(unsubscribe).toHaveBeenCalledExactlyOnceWith(CURRENT_EMAIL);
     });
   });
 });

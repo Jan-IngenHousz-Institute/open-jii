@@ -4,12 +4,11 @@ import { DatabricksAdapter } from "../common/modules/databricks/databricks.adapt
 import { DatabricksModule } from "../common/modules/databricks/databricks.module";
 import { EmailAdapter } from "../common/modules/email/services/email.adapter";
 import { EmailModule } from "../common/modules/email/services/email.module";
-import { MailchimpAdapter } from "../common/modules/mailchimp/mailchimp.adapter";
-import { MailchimpModule } from "../common/modules/mailchimp/mailchimp.module";
 import { ExperimentModule } from "../experiments/experiment.module";
-import { NEWSLETTER_PORT } from "../newsletter/core/ports/newsletter.port";
+import { NewsletterQueueModule } from "../newsletter/newsletter-queue.module";
 import { NotificationModule } from "../notifications/notification.module";
 import { AcceptPendingInvitationsUseCase } from "./application/use-cases/accept-pending-invitations/accept-pending-invitations";
+import { CarryEmailChangeUseCase } from "./application/use-cases/carry-email-change/carry-email-change";
 import { CreateInvitationUseCase } from "./application/use-cases/create-invitation/create-invitation";
 import { CreateUserProfileUseCase } from "./application/use-cases/create-user-profile/create-user-profile";
 import { DeleteUserUseCase } from "./application/use-cases/delete-user/delete-user";
@@ -40,7 +39,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
   imports: [
     DatabricksModule,
     EmailModule,
-    MailchimpModule,
+    NewsletterQueueModule,
     NotificationModule,
     forwardRef(() => ExperimentModule),
   ],
@@ -59,10 +58,6 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
       provide: EMAIL_PORT,
       useExisting: EmailAdapter,
     },
-    {
-      provide: NEWSLETTER_PORT,
-      useExisting: MailchimpAdapter,
-    },
 
     // Use case providers
     DeleteUserUseCase,
@@ -77,6 +72,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     AcceptPendingInvitationsUseCase,
     NotifyPendingOrganizationInvitationsUseCase,
     NotifyCredentialAddedUseCase,
+    CarryEmailChangeUseCase,
     CreateInvitationUseCase,
     GetInvitationsUseCase,
     RevokeInvitationUseCase,

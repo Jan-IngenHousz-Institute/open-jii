@@ -2,6 +2,8 @@ import { Logger } from "@nestjs/common";
 import { SchedulerRegistry } from "@nestjs/schedule";
 import type { MockInstance } from "vitest";
 
+import { NOTIFICATION_TYPES } from "@repo/api/domains/notification/notification.schema";
+import type { NotificationType } from "@repo/api/domains/notification/notification.schema";
 import {
   sql as sqlRaw,
   createSecondaryDatabase,
@@ -323,6 +325,43 @@ describe("NotificationOutboxWorker", () => {
     expect(sendSubmitted).not.toHaveBeenCalled();
   });
 
+  it("still sends a notice addressed from its own params to a recipient deactivated after dispatch", async () => {
+    const sendNotice = vi
+      .spyOn(testApp.module.get(EmailAdapter), "sendEmailAddressChangedNotification")
+      .mockResolvedValue(success(undefined));
+    const queued = await dispatch.dispatch({
+      type: "email_address_changed",
+      recipientIds: [recipientId],
+      actorId: null,
+      params: { previousEmail: "amara@knust.edu.gh", newEmail: "amara@wur.nl" },
+    });
+    assertSuccess(queued);
+    expect(queued.value.queued).toBe(1);
+    await testApp.database
+      .update(profiles)
+      .set({ activated: false })
+      .where(eq(profiles.userId, recipientId));
+
+    expect(await worker.drain()).toEqual({
+      sent: 1,
+      retried: 0,
+      deferred: 0,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(sendNotice).toHaveBeenCalledExactlyOnceWith({ email: "amara@knust.edu.gh" });
+  });
+
+  it("addresses no other type from its params", () => {
+    const service = testApp.module.get(NotificationEmailService);
+
+    expect(
+      Object.keys(NOTIFICATION_TYPES).filter((type) =>
+        service.isAddressedFromParams(type as NotificationType),
+      ),
+    ).toEqual(["email_address_changed"]);
+  });
+
   it("skips a recipient whose account was closed after dispatch, without calling the adapter", async () => {
     const queued = await queueOne();
     // What account deletion really writes: `deleted_at` set, the address rewritten to a
@@ -632,10 +671,7 @@ describe("NotificationOutboxWorker", () => {
     /** What the adapter hands back when our relay could not be reached at all. */
     const relayDown = () =>
       failure(
-        AppError.internal(
-          "Failed to send email: connect ECONNREFUSED 127.0.0.1:1025",
-          ErrorCodes.EMAIL_RELAY_UNREACHABLE,
-        ),
+        AppError.internal("Failed to send email: ECONNECTION", ErrorCodes.EMAIL_RELAY_UNREACHABLE),
       );
 
     it("waits out an unreachable relay without spending an attempt", async () => {
@@ -654,7 +690,7 @@ describe("NotificationOutboxWorker", () => {
         status: "pending",
         attempts: 0,
         claimedAt: null,
-        lastError: "Failed to send email: connect ECONNREFUSED 127.0.0.1:1025",
+        lastError: "Failed to send email: ECONNECTION",
       });
       // Five minutes out, by the clock that will decide when it is due.
       const dueIn = await dueInMs(queued.id);

@@ -49,11 +49,15 @@ const InputOTPSlot = React.forwardRef<
       {...props}
     >
       {char}
-      {hasFakeCaret && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="animate-caret-blink bg-foreground h-4 w-px duration-1000" />
-        </div>
-      )}
+      {/* Hidden, not unmounted: a node removed on blur makes a dialog's focus trap take Tab back. */}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-0 flex items-center justify-center",
+          !hasFakeCaret && "hidden",
+        )}
+      >
+        <div className="animate-caret-blink bg-foreground h-4 w-px duration-1000" />
+      </div>
     </div>
   );
 });

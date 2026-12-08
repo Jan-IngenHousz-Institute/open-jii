@@ -16,6 +16,7 @@ import {
   Gauge,
   Globe,
   KeyRound,
+  Mail,
   QrCode,
   Trash2,
   Upload,
@@ -68,6 +69,7 @@ const TYPE_ICON: Record<NotificationType, LucideIcon> = {
   data_upload_failed: Upload,
   api_key_created: KeyRound,
   passkey_added: Fingerprint,
+  email_address_changed: Mail,
 };
 
 const RESOURCE_SEGMENT: Record<NotificationResourceType, string> = {
@@ -126,6 +128,7 @@ const TYPE_PATH: Record<NotificationType, (resource: NotificationResource) => st
   data_upload_failed: resourceSubpage("data"),
   api_key_created: fixedPage("account/api-keys"),
   passkey_added: fixedPage("account/security"),
+  email_address_changed: fixedPage("account/security"),
 };
 
 /**

@@ -646,6 +646,23 @@ export const SHOTS: readonly Shot[] = [
     scope: "Passkeys listed on the Security tab after one has been registered",
   },
   {
+    slug: "change-email-dialog",
+    publish: "img/guide/web/account-security/change-email-dialog.webp",
+    frame: "desktop",
+    route: "/platform/account/security",
+    async prepare(page) {
+      // The banner can arrive late, and once the dialog is open its button is out of reach.
+      await page
+        .getByRole("button", { name: "Reject all" })
+        .click({ timeout: 5000 })
+        .catch(() => undefined);
+      await activate(page, /^change email$/i);
+      await page.getByLabel(/new email address/i).fill("researcher@example.org");
+      await settle(page, 900);
+    },
+    scope: "The first step of changing the account's email address, before any code is sent",
+  },
+  {
     slug: "api-keys-table",
     publish: "img/guide/web/account-security/api-keys-table.webp",
     frame: "desktop",

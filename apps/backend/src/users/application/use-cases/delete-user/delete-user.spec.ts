@@ -11,6 +11,7 @@ import {
 } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
+import { NewsletterQueueWorker } from "../../../../newsletter/application/services/newsletter-queue.worker";
 import { TestHarness } from "../../../../test/test-harness";
 import { UserRepository } from "../../../core/repositories/user.repository";
 import { DeleteUserUseCase } from "./delete-user";
@@ -73,6 +74,7 @@ describe("DeleteUserUseCase", () => {
     const deleteMember = vi.spyOn(mailchimp, "deleteMember").mockResolvedValue(success(undefined));
 
     const result = await useCase.execute(userId);
+    await testApp.module.get(NewsletterQueueWorker).drain();
 
     assertSuccess(result);
     expect(deleteMember).toHaveBeenCalledWith(email);
@@ -184,6 +186,7 @@ describe("DeleteUserUseCase", () => {
     vi.spyOn(userRepository, "delete").mockRejectedValue(AppError.internal("DB Error"));
 
     const result = await useCase.execute(userId);
+    await testApp.module.get(NewsletterQueueWorker).drain();
 
     assertFailure(result);
     expect(result.error.code).toBe("INTERNAL_ERROR");

@@ -584,6 +584,20 @@ describe("EmailAdapter", () => {
     });
   });
 
+  describe("sendEmailAddressChangedNotification", () => {
+    it("delegates to NotificationsService with the input unchanged", async () => {
+      const notificationSpy = vi
+        .spyOn(notificationsService, "sendEmailAddressChangedNotification")
+        .mockResolvedValue(success(undefined));
+      const input = { email: "previous@example.com" };
+
+      const result = await adapter.sendEmailAddressChangedNotification(input);
+
+      assertSuccess(result);
+      expect(notificationSpy).toHaveBeenCalledExactlyOnceWith(input);
+    });
+  });
+
   describe("the calibration run notifications", () => {
     it.each([
       "sendCalibrationRunAwaitingApprovalNotification",
