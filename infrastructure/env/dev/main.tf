@@ -291,6 +291,9 @@ module "cognito" {
 module "vpc" {
   source      = "../../modules/vpc"
   environment = var.environment
+
+  # A zone's outage may cut dev's outbound traffic. Prod keeps a gateway in each zone.
+  nat_gateway_count = 1
 }
 
 module "vpc_endpoints" {
