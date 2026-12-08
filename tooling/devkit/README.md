@@ -454,8 +454,8 @@ sso_role_name = <your role>
 region = eu-central-1
 ```
 
-A member account's profile answers for that account alone, and the command says so when only one
-account comes back. A request costs a cent.
+A member account's profile answers for that account alone, so check the number of accounts with
+charges that the command prints under the AWS total. A request costs a cent.
 
 Databricks comes from `system.billing.usage` at list price, per workspace and per pipeline,
 warehouse and job. The billing tables cover the whole Databricks account, so any workspace's SQL
@@ -473,7 +473,7 @@ Usage with no list price is in no figure, and the command says how many such rec
 free allowance such as `GENIE_FREE_USAGE` shows up there every month; a new product that does is
 worth a look at the invoice.
 
-The AWS total already holds Databricks' charge, and AWS marks a period whose figures can still
+The management account's AWS figures already hold Databricks' charge, and AWS marks a period whose figures can still
 change as estimated, which the command repeats. A bill that cannot be read is named with its error
 and the sign-in to try, the other one is still read, and the command exits 1. A workspace whose
 pipelines cannot be listed keeps their ids, and the command exits 1 for that too.

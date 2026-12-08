@@ -208,7 +208,7 @@ export const BILLING_STATEMENT = `
            max(warehouses.name),
            max_by(priced.job_name, priced.usage_end_time) FILTER (WHERE priced.job_name IS NOT NULL)
          ) AS name,
-         round(sum(priced.usd), 2) AS usd,
+         sum(priced.usd) AS usd,
          count_if(priced.is_unpriced) AS unpriced_records
   FROM priced
   LEFT JOIN system.access.workspaces_latest workspaces ON workspaces.workspace_id = priced.workspace_id
@@ -304,8 +304,9 @@ export function workspaceBills(
     bill.components.push({
       product: product ?? "",
       name: componentName(kind, componentId, name, pipelines),
-      usd: amount,
+      usd: cents(amount),
     });
+    // Unrounded, or a thousand runs of half a cent each would total nothing.
     bill.total += amount;
     bill.unpricedRecords += Number(unpriced ?? 0);
     bills.set(id, bill);
@@ -448,6 +449,14 @@ function workspaceLines(workspace: WorkspaceBill): string {
   return `${wideLine(`  ${workspace.name}`, workspace.total)}${components}`;
 }
 
+// The answer cannot say whether it is the organization's bill or one account's, so it gives the count.
+function chargedAccounts(count: number): string {
+  if (count === 0) {
+    return "No account had charges.";
+  }
+  return count === 1 ? "1 account had charges." : `${count} accounts had charges.`;
+}
+
 export function summaryOf(bill: Bill, output: string): string {
   const days = bill.hasEnded ? "the whole month" : `${bill.from} to the day before ${bill.to}`;
   let text = `${bill.month}, ${days}, in US dollars\n`;
@@ -459,6 +468,7 @@ export function summaryOf(bill: Bill, output: string): string {
     text += `\n${"AWS by account".padEnd(NAME_WIDTH)}${columns.join("")}\n`;
     text += bill.aws.accounts.map(accountLine).join("");
     text += wideLine("  total", bill.aws.total);
+    text += `${chargedAccounts(bill.aws.accounts.length)}\n`;
     if (bill.aws.isEstimated) {
       text += "AWS marks these figures as estimated, so they can still change.\n";
     }
@@ -473,16 +483,9 @@ export function summaryOf(bill: Bill, output: string): string {
     }
   }
 
-  // Only the account that pays for the others sees more than itself.
-  const isOrganizationBill = bill.aws !== null && bill.aws.accounts.length > 1;
-  if (bill.aws !== null && !isOrganizationBill) {
+  if (bill.aws !== null && bill.databricks !== null) {
     text +=
-      "\nAWS answered for one account, so this is that account's bill and not the organization's. " +
-      "The whole bill needs the management account's profile.\n";
-  }
-  if (isOrganizationBill && bill.databricks !== null) {
-    text +=
-      "\nDatabricks is bought through AWS Marketplace on the paying account, so the AWS total already holds it.\n";
+      "\nDatabricks is bought through AWS Marketplace on the management account, so that account's AWS figures already hold it.\n";
   }
 
   for (const missing of bill.unavailable) {

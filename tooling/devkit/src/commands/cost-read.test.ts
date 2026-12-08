@@ -172,6 +172,11 @@ describe("BILLING_STATEMENT", () => {
     expect(BILLING_STATEMENT).toContain("LEFT JOIN system.billing.list_prices p");
     expect(BILLING_STATEMENT).toContain("count_if(priced.is_unpriced) AS unpriced_records");
   });
+
+  it("leaves the rounding to the totals", () => {
+    expect(BILLING_STATEMENT).toContain("sum(priced.usd) AS usd");
+    expect(BILLING_STATEMENT).not.toContain("round(");
+  });
 });
 
 describe("workspaceBills", () => {
@@ -247,6 +252,24 @@ describe("workspaceBills", () => {
       ["prod-workspace", 20],
       ["dev-workspace", -3],
     ]);
+  });
+
+  it("totals many runs of under a cent each before rounding", () => {
+    const runs = Array.from({ length: 1000 }, (_, run) => [
+      "40",
+      "sandbox-workspace",
+      "JOBS",
+      "job",
+      String(run),
+      "Export",
+      "0.004",
+      "0",
+    ]);
+
+    const [workspace] = workspaceBills(runs, new Map());
+
+    expect(workspace.total).toBe(4);
+    expect(workspace.components[0].usd).toBe(0);
   });
 
   it("counts the usage records that have no list price", () => {
@@ -357,7 +380,7 @@ describe("summaryOf", () => {
     expect(summary).toMatch(/Payer\s+6,475\.00\s+1,360\.00\s+-2\.50\s+7,832\.50/);
     expect(summary).toMatch(/prod-workspace\s+2,919\.25/);
     expect(summary).toMatch(/DLT {2}Metrics pipeline\s+1,079\.84/);
-    expect(summary).toContain("the AWS total already holds it");
+    expect(summary).toContain("that account's AWS figures already hold it");
     expect(summary).not.toContain("estimated");
     expect(summary).toContain("wrote /tmp/2026-11.json");
   });
@@ -421,18 +444,23 @@ describe("summaryOf", () => {
     );
   });
 
-  it("says so when AWS answered for one account, and makes no claim about Marketplace", async () => {
+  it("gives the number of accounts with charges and claims nothing about the bill's scope", async () => {
     const oneAccount = vi
       .fn<BillReader["charges"]>()
       .mockResolvedValue({ charges: CHARGES.slice(0, 2), isEstimated: false });
+    const noAccount = vi
+      .fn<BillReader["charges"]>()
+      .mockResolvedValue({ charges: [], isEstimated: false });
 
-    const summary = summaryOf(
-      await readBill(NOVEMBER, sources({ bill: { charges: oneAccount } })),
-      "out.json",
+    const summaryWith = async (charges: BillReader["charges"]) =>
+      summaryOf(await readBill(NOVEMBER, sources({ bill: { charges } })), "out.json");
+
+    expect(await summaryWith(oneAccount)).toContain("1 account had charges.");
+    expect(await summaryWith(noAccount)).toContain("No account had charges.");
+    expect(summaryOf(await readBill(NOVEMBER, sources()), "out.json")).toContain(
+      "2 accounts had charges.",
     );
-
-    expect(summary).toContain("this is that account's bill and not the organization's");
-    expect(summary).not.toContain("already holds it");
+    expect(await summaryWith(oneAccount)).not.toContain("organization");
   });
 
   it("leaves out lines under a dollar and says what could not be read", async () => {
@@ -448,7 +476,7 @@ describe("summaryOf", () => {
     expect(summary).toContain(
       "Databricks could not be read: no session. If its session has expired: databricks auth login -p dev",
     );
-    expect(summary).not.toContain("already holds it");
+    expect(summary).not.toContain("already hold it");
     expect(summaryOf(await readBill(NOVEMBER, sources()), "out.json")).not.toContain(
       "PREDICTIVE_OPTIMIZATION",
     );
