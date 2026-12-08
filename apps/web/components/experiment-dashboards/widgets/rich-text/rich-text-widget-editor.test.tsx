@@ -1,5 +1,5 @@
 import { createRichTextWidget } from "@/test/factories";
-import { renderWithForm, screen } from "@/test/test-utils";
+import { act, getDefaultNormalizer, renderWithForm, screen } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import type { DashboardFormValues } from "../../dashboard-form-shell";
@@ -34,6 +34,30 @@ describe("RichTextWidgetEditor", () => {
     expect(
       screen.getByRole("textbox", { name: "editor.richTextConfig.placeholder" }),
     ).toBeInTheDocument();
+  });
+
+  it("leaves the stored html untouched when the widget is only selected", async () => {
+    const stored = '<p itemprop="description">Text</p>';
+    const editor = renderEditor({ html: stored, isSelected: true });
+
+    expect(await screen.findByText("Text")).toBeInTheDocument();
+    // Quill picks up DOM changes in a mutation observer, which runs after the render.
+    await act(() => Promise.resolve());
+
+    expect(editor.html()).toBe(stored);
+  });
+
+  it("keeps code indentation and alignment classes when it loads stored html", async () => {
+    renderEditor({
+      html: '<div class="ql-code-block-container" spellcheck="false"><div class="ql-code-block">    collect()</div></div><p class="ql-align-center">Centered</p>',
+      isSelected: true,
+    });
+
+    await act(() => Promise.resolve());
+
+    const exactText = getDefaultNormalizer({ trim: false, collapseWhitespace: false });
+    expect(screen.getByText("    collect()", { normalizer: exactText })).toBeInTheDocument();
+    expect(screen.getByText("Centered")).toHaveClass("ql-align-center");
   });
 
   it("includes Quill's formatting toolbar in the editable state", () => {

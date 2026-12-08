@@ -4,6 +4,8 @@ import "quill/dist/quill.snow.css";
 import React, { useEffect, useRef } from "react";
 import { useQuill } from "react-quilljs";
 
+import { sanitizeRichText } from "../lib/sanitize-rich-text";
+
 export function RichTextarea({
   value,
   onChange,
@@ -106,8 +108,11 @@ export function RichTextarea({
   useEffect(() => {
     if (!quill) return;
 
+    // Loading a stored value is not an edit, so Quill reads it silently and never reaches onChange.
+    // Writing the DOM keeps whitespace and classes that clipboard.convert's paste rules would drop.
     if (value && quill.root.innerHTML !== value) {
-      quill.root.innerHTML = value;
+      quill.root.innerHTML = sanitizeRichText(value);
+      quill.update("silent");
     }
 
     const handleTextChange = () => {
@@ -141,7 +146,8 @@ export function RichTextarea({
     // Preserve cursor position when the user is mid-edit. Snapshot before,
     // restore after.
     const selection = quill.getSelection();
-    quill.root.innerHTML = value || "";
+    quill.root.innerHTML = sanitizeRichText(value || "");
+    quill.update("silent");
     if (selection) {
       const length = quill.getLength();
       const safeIndex = Math.min(selection.index, length);
