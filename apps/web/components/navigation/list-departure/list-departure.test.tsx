@@ -154,14 +154,23 @@ describe("list departure boundary", () => {
       result.current.router.replace("/other");
       result.current.router.replace("/source?tab=2");
     });
-    expect(onLeave.mock.calls).toEqual([["/detail"], ["/other"]]);
+    expect(onLeave).toHaveBeenCalledTimes(2);
     expect(router.push).not.toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledExactlyOnceWith("/source?tab=2");
     expect(flush).not.toHaveBeenCalled();
 
+    const [[leaveToDetail], [leaveToOther]] = onLeave.mock.calls as [[() => void], [() => void]];
+    act(() => {
+      leaveToDetail();
+      leaveToOther();
+    });
+    expect(flush).toHaveBeenCalledTimes(2);
+    expect(router.push).toHaveBeenCalledExactlyOnceWith("/detail");
+    expect(router.replace).toHaveBeenLastCalledWith("/other");
+
     rerender({ guarded: false });
-    act(() => result.current.router.push("/detail"));
-    expect(router.push).toHaveBeenCalledWith("/detail");
+    act(() => result.current.router.push("/next"));
+    expect(router.push).toHaveBeenLastCalledWith("/next");
     expect(onLeave).toHaveBeenCalledTimes(2);
   });
 });

@@ -20,7 +20,11 @@ export function DialogCreateAction({
   const router = useDepartureRouter();
   const pathname = usePathname();
   const onClick = () =>
-    requestCreate(section, { locale, pathname, navigate: (path) => router.push(path) });
+    requestCreate(section, {
+      locale,
+      pathname,
+      navigate: (path, onLeave) => router.push(path, undefined, onLeave),
+    });
   return (
     <Button size="sm" title={label} aria-label={label} onClick={onClick}>
       <Plus className="size-4" aria-hidden />

@@ -1,11 +1,18 @@
-import { renderHook } from "@/test/test-utils";
+import {
+  ListDepartureProvider,
+  useDepartureRouter,
+  useLeaveGuard,
+} from "@/components/navigation/list-departure/list-departure";
+import { act, renderHook } from "@/test/test-utils";
+import { renderHook as renderBareHook } from "@testing-library/react";
+import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requestCreate, sectionFromPath, useCreateRequest } from "./create-request";
 import type { CreateSection, DialogCreateSection } from "./create-request";
 
 function request(section: CreateSection, pathname: string) {
-  const navigate = vi.fn();
+  const navigate = vi.fn((_path: string, onLeave?: () => void) => onLeave?.());
   requestCreate(section, { locale: "en-US", pathname, navigate });
   return navigate;
 }
@@ -16,7 +23,30 @@ function mountOwner(section: DialogCreateSection) {
   return { open, unmount: owner.unmount };
 }
 
-beforeEach(() => sessionStorage.clear());
+// A dirty form's leave guard: it holds the navigation until the user answers.
+function guardedRequest(section: CreateSection, pathname: string) {
+  const held: { leave?: () => void } = {};
+  const { result } = renderBareHook(
+    () => {
+      useLeaveGuard((leave) => {
+        held.leave = leave;
+      });
+      return useDepartureRouter();
+    },
+    { wrapper: ListDepartureProvider },
+  );
+  requestCreate(section, {
+    locale: "en-US",
+    pathname,
+    navigate: (path, onLeave) => result.current.push(path, undefined, onLeave),
+  });
+  return held;
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.mocked(useRouter().push).mockClear();
+});
 afterEach(() => vi.useRealTimers());
 
 describe("sectionFromPath", () => {
@@ -67,7 +97,7 @@ describe("requestCreate and useCreateRequest", () => {
     ["calibrations", "/en-US/platform/calibrations/cal-1"],
   ] as const)("opens the %s dialog once on arrival from %s", (section, pathname) => {
     const navigate = request(section, pathname);
-    expect(navigate).toHaveBeenCalledWith(`/en-US/platform/${section}`);
+    expect(navigate).toHaveBeenCalledWith(`/en-US/platform/${section}`, expect.any(Function));
 
     const arrival = mountOwner(section);
     expect(arrival.open).toHaveBeenCalledTimes(1);
@@ -112,5 +142,39 @@ describe("requestCreate and useCreateRequest", () => {
     request("workbooks", "/en-US/platform/workbooks");
 
     expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe("requestCreate behind a leave guard", () => {
+  it("drops the request when the user stays", () => {
+    guardedRequest("workbooks", "/en-US/platform/experiments");
+
+    expect(useRouter().push).not.toHaveBeenCalled();
+    expect(mountOwner("workbooks").open).not.toHaveBeenCalled();
+  });
+
+  it("opens the dialog when the user leaves after a long pause", () => {
+    vi.useFakeTimers();
+    const held = guardedRequest("workbooks", "/en-US/platform/experiments");
+
+    vi.advanceTimersByTime(30_000);
+    act(() => held.leave?.());
+
+    expect(useRouter().push).toHaveBeenCalledWith("/en-US/platform/workbooks");
+    expect(mountOwner("workbooks").open).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the dialog on arrival when nothing guards the page", () => {
+    const { result } = renderBareHook(() => useDepartureRouter(), {
+      wrapper: ListDepartureProvider,
+    });
+    requestCreate("workbooks", {
+      locale: "en-US",
+      pathname: "/en-US/platform/experiments",
+      navigate: (path, onLeave) => result.current.push(path, undefined, onLeave),
+    });
+
+    expect(useRouter().push).toHaveBeenCalledWith("/en-US/platform/workbooks");
+    expect(mountOwner("workbooks").open).toHaveBeenCalledTimes(1);
   });
 });

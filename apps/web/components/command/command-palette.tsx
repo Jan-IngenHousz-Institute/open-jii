@@ -63,7 +63,11 @@ export function CommandPalette({ locale }: { locale: string }) {
     (section: CreateSection) => {
       setOpen(false);
       setQuery("");
-      requestCreate(section, { locale, pathname, navigate: (path) => router.push(path) });
+      requestCreate(section, {
+        locale,
+        pathname,
+        navigate: (path, onLeave) => router.push(path, undefined, onLeave),
+      });
     },
     [locale, pathname, router],
   );

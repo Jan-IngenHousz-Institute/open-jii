@@ -140,7 +140,11 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
       const section = sectionFromPath(pathname);
       if (!section || section === "calibrations") return;
       event.preventDefault();
-      requestCreate(section, { locale, pathname, navigate: (path) => router.push(path) });
+      requestCreate(section, {
+        locale,
+        pathname,
+        navigate: (path, onLeave) => router.push(path, undefined, onLeave),
+      });
       hint(create);
     },
     GUARD_OPTS,

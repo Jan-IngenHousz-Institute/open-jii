@@ -209,15 +209,10 @@ export function NewProtocolForm() {
     };
   }, [hasFormData, isSubmitting, showDialog, router]);
 
-  const leaveGuard = useCallback(
-    (href: string) => {
-      setPendingNavigation(() => () => {
-        router.push(href);
-      });
-      setShowDialog(true);
-    },
-    [router],
-  );
+  const leaveGuard = useCallback((leave: () => void) => {
+    setPendingNavigation(() => leave);
+    setShowDialog(true);
+  }, []);
   useLeaveGuard(hasFormData && !isSubmitting ? leaveGuard : null);
 
   const handleCancelNavigation = () => {

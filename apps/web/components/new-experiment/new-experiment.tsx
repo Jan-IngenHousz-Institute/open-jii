@@ -42,7 +42,7 @@ export function NewExperimentForm() {
   const [hasFormData, setHasFormData] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
-  const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
+  const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
 
   // Helper to create FormStep with specific cards
   const createFormStep = (cards: Parameters<typeof FormStep>[0]["cards"]) => {
@@ -158,7 +158,10 @@ export function NewExperimentForm() {
         e.preventDefault();
         e.stopPropagation();
 
-        setPendingNavigation(link.pathname + link.search + link.hash);
+        const href = link.pathname + link.search + link.hash;
+        setPendingNavigation(() => () => {
+          router.push(href);
+        });
         setShowDialog(true);
       }
     };
@@ -177,10 +180,10 @@ export function NewExperimentForm() {
       window.removeEventListener("beforeunload", handleBeforeUnload);
       document.removeEventListener("click", handleLinkClick, true);
     };
-  }, [hasFormData, isSubmitting, showDialog]);
+  }, [hasFormData, isSubmitting, showDialog, router]);
 
-  const leaveGuard = useCallback((href: string) => {
-    setPendingNavigation(href);
+  const leaveGuard = useCallback((leave: () => void) => {
+    setPendingNavigation(() => leave);
     setShowDialog(true);
   }, []);
   useLeaveGuard(hasFormData && !isSubmitting ? leaveGuard : null);
@@ -193,7 +196,7 @@ export function NewExperimentForm() {
   const handleConfirmNavigation = () => {
     setShowDialog(false);
     if (pendingNavigation) {
-      router.push(pendingNavigation);
+      pendingNavigation();
       setPendingNavigation(null);
     }
   };

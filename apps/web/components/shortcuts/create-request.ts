@@ -34,7 +34,8 @@ export type DialogCreateSection = {
 interface CreateContext {
   locale: string;
   pathname: string;
-  navigate: (path: string) => void;
+  /** `onLeave` must run only if the navigation actually goes ahead. */
+  navigate: (path: string, onLeave?: () => void) => void;
 }
 
 function isCreateSection(segment: string | undefined): segment is CreateSection {
@@ -60,8 +61,9 @@ export function requestCreate(
   }
 
   if (sectionFromPath(pathname) !== section || (row.listPageOnly && pathname !== base)) {
-    sessionStorage.setItem(PENDING_CREATE_KEY, JSON.stringify({ section, at: Date.now() }));
-    navigate(base);
+    navigate(base, () => {
+      sessionStorage.setItem(PENDING_CREATE_KEY, JSON.stringify({ section, at: Date.now() }));
+    });
     return;
   }
 
