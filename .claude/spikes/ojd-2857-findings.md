@@ -23,7 +23,7 @@ The database-backed specs used the real controllers and a private item of each t
 | Protocol     | Same JSON, REST 200    | 403, `You cannot read this protocol`   | Tool error, `You cannot read this protocol`   | 401                            |
 | Device       | Same JSON, REST 200    | 403, `You cannot read this device`     | Tool error, `You cannot read this device`     | 401                            |
 
-MCP carries the refusal text in the tool result with `isError: true`. The outer HTTP response to the MCP request is 200. The specs also sent a forged dispatch header to the public REST URLs and still received 401.
+MCP carries the refusal text in the tool result with `isError: true`. The outer HTTP response to the MCP request is 200. The specs also sent a forged dispatch header to the public REST URLs and still received 401. All three routes returned the same data when the researcher supplied an extra input field. The contract schemas accept the field and strip it before dispatch.
 
 On the running stack, the maintained OAuth check obtained a token and a web cookie for each seed researcher through the normal authorization code flow. It reproduced all three successful reads and all three REST 401s. It reproduced the experiment and device refusals. The seeded protocol is public, so the protocol refusal above comes from the private spec fixture.
 
@@ -33,10 +33,10 @@ Sizes count characters in the compact JSON of the tool's `structuredContent`.
 
 | Query               | Operation names             | Characters |
 | ------------------- | --------------------------- | ---------: |
-| `experiment`        | `experiments.getExperiment` |        414 |
-| `get protocol`      | `protocols.getProtocol`     |        370 |
-| `registered device` | `iot.getIotDevice`          |        423 |
-| `read`              | All three                   |      1,175 |
+| `experiment`        | `experiments.getExperiment` |        385 |
+| `get protocol`      | `protocols.getProtocol`     |        341 |
+| `registered device` | `iot.getIotDevice`          |        394 |
+| `read`              | All three                   |      1,088 |
 | `delete`            | Empty list                  |         17 |
 
 The result for `registered device` includes the required field and its UUID format and pattern.
@@ -58,8 +58,7 @@ The result for `registered device` includes the required field and its UUID form
             "description": "ID of the device"
           }
         },
-        "required": ["deviceId"],
-        "additionalProperties": false
+        "required": ["deviceId"]
       }
     }
   ]
@@ -74,9 +73,9 @@ One Node 26 backend served all measured calls, with seeded Postgres and a local 
 
 | Operation  |   REST p50 / p95 |    MCP p50 / p95 | Extra p50 |
 | ---------- | ---------------: | ---------------: | --------: |
-| Experiment |   5.47 / 7.56 ms |  9.63 / 11.92 ms |   4.16 ms |
-| Protocol   |  9.39 / 12.77 ms | 13.40 / 18.52 ms |   4.01 ms |
-| Device     | 49.54 / 53.14 ms | 53.05 / 56.34 ms |   3.51 ms |
+| Experiment |   5.14 / 8.13 ms |  9.36 / 12.71 ms |   4.22 ms |
+| Protocol   |  7.54 / 10.52 ms | 11.49 / 13.90 ms |   3.95 ms |
+| Device     | 48.64 / 54.40 ms | 52.68 / 57.06 ms |   4.04 ms |
 
 The differences measure end-to-end overhead on this local setup.
 

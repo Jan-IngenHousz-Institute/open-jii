@@ -16,13 +16,11 @@ function read(procedure: AnyContractProcedure, description: string) {
   if (keys.length !== params.length || !params.every((param) => keys.includes(param))) {
     throw new Error(`The spike supports path-only inputs: ${path}`);
   }
-  const schema = inputSchema.strict();
-
   return {
     description: route.description ?? description,
-    inputSchema: z.toJSONSchema(schema, { io: "input" }),
+    inputSchema: z.toJSONSchema(inputSchema, { io: "input" }),
     path(input: unknown) {
-      const parsed = schema.safeParse(input);
+      const parsed = inputSchema.safeParse(input);
       if (!parsed.success) {
         const fields = z.prettifyError(parsed.error);
         throw new BadRequestException(`Invalid operation input.\n${fields}`);

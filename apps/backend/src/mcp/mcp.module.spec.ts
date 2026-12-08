@@ -610,6 +610,15 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
         const { message } = z.object({ message: z.string() }).parse(restDenial.body);
         expectToolRefusal(otherRead, message, name);
 
+        const clientNote = "example";
+        const [toolWithExtra, restWithExtra] = await Promise.all([
+          ownerMcp.callTool({ ...tool, arguments: { name, input: { ...input, clientNote } } }),
+          app.get(path).query({ clientNote }).set("Cookie", ownerCookie).expect(200),
+        ]);
+        expect(restWithExtra.body).toEqual(restBody);
+        expect(toolWithExtra.isError).not.toBe(true);
+        expect(toolWithExtra.structuredContent).toEqual({ result: restBody });
+
         const bearerOnly = () => app.get(path).set("Authorization", `Bearer ${ownerToken}`);
         await bearerOnly().expect(401);
         await bearerOnly().set("x-openjii-operation-dispatch", owner).expect(401);
@@ -628,18 +637,15 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
       const find = (query: string) =>
         client.callTool({ name: TOOL_REGISTRY.find_operation.name, arguments: { query } });
       const read = await find("registered device");
+      const { inputSchema } = iotContract.getIotDevice["~orpc"];
+      if (!inputSchema) throw new Error("Missing device input schema");
       expect(read.isError).not.toBe(true);
-      expect(read.structuredContent).toMatchObject({
+      expect(read.structuredContent).toEqual({
         operations: [
           {
             name: "iot.getIotDevice",
             description: "Read a registered IoT device by ID.",
-            inputSchema: {
-              type: "object",
-              properties: { deviceId: { type: "string", format: "uuid" } },
-              required: ["deviceId"],
-              additionalProperties: false,
-            },
+            inputSchema: z.toJSONSchema(inputSchema, { io: "input" }),
           },
         ],
       });
