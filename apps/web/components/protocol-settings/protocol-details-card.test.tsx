@@ -165,7 +165,7 @@ describe("ProtocolDetailsCard", () => {
       expect(spy.params).toMatchObject({ id: "test-protocol-id" });
       expect(spy.body).toMatchObject({
         name: "Updated Name",
-        description: "<p>Test Description</p>", // Quill wraps content in HTML
+        description: defaultProps.initialDescription,
         code: defaultProps.initialCode,
         family: defaultProps.initialFamily,
       });

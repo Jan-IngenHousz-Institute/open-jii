@@ -55,6 +55,19 @@ Element.prototype.hasPointerCapture = vi.fn(() => false);
 Element.prototype.setPointerCapture = vi.fn();
 Element.prototype.releasePointerCapture = vi.fn();
 
+// Quill measures the selection whenever it takes focus.
+Range.prototype.getBoundingClientRect = () => ({
+  x: 0,
+  y: 0,
+  width: 0,
+  height: 0,
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+  toJSON: () => ({}),
+});
+
 // jsdom lacks canvas + SVGPathElement.getTotalLength; Plotly probes both.
 if (typeof SVGPathElement !== "undefined") {
   Object.defineProperty(SVGPathElement.prototype, "getTotalLength", {
