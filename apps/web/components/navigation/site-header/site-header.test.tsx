@@ -1,5 +1,6 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
-import { render, screen } from "@/test/test-utils";
+import { useCreateRequest } from "@/components/shortcuts/use-create-request";
+import { render, renderHook, screen, userEvent } from "@/test/test-utils";
 import { usePathname } from "next/navigation";
 import { describe, it, expect, vi } from "vitest";
 
@@ -123,6 +124,25 @@ describe("SiteHeader", () => {
     const create = screen.getByRole("button", { name: "iot.calibration.library.create" });
     expect(create.querySelector("svg")).toBeInTheDocument();
   });
+
+  it.each([
+    ["/en/platform/workbooks", "workbooks", "workbooks.create"],
+    ["/en/platform/devices", "devices", "iot.devices.register"],
+    ["/en/platform/calibrations", "calibrations", "iot.calibration.library.create"],
+  ] as const)(
+    "opens the dialog on %s in place from its header button",
+    async (pathname, section, label) => {
+      const user = userEvent.setup();
+      const open = vi.fn();
+      renderHook(() => useCreateRequest(section, open));
+      const { router } = renderHeader(pathname, undefined, { isCalibrationEnabled: true });
+
+      await user.click(screen.getByRole("button", { name: label }));
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(router.push).not.toHaveBeenCalled();
+    },
+  );
 
   it("offers no calibration create action while calibration is flagged off", () => {
     renderHeader("/en/platform/calibrations");
