@@ -1,5 +1,8 @@
 import { fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { BriefcaseBusiness } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
+
+import { zProfilePosition } from "@repo/api/domains/user/user.schema";
 
 import { InlineEditableProfileField } from "./inline-editable-profile-field";
 
@@ -16,6 +19,7 @@ function renderField(
       onSave={onSave}
       isPending={overrides.isPending}
       multiline={overrides.multiline}
+      readOnly={overrides.readOnly}
     />,
   );
   return { onSave };
@@ -66,7 +70,7 @@ describe("InlineEditableProfileField", () => {
       const input = screen.getByRole("textbox");
       await user.clear(input);
       await user.type(input, "new value");
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(screen.getByRole("button", { name: "settings.save" }));
 
       expect(onSave).toHaveBeenCalledWith("new value");
       await waitFor(() => expect(screen.queryByRole("textbox")).not.toBeInTheDocument());
@@ -77,7 +81,7 @@ describe("InlineEditableProfileField", () => {
       const { onSave } = renderField({ value: "unchanged" });
 
       await user.click(screen.getByRole("button"));
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(screen.getByRole("button", { name: "settings.save" }));
 
       expect(onSave).not.toHaveBeenCalled();
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
@@ -110,7 +114,7 @@ describe("InlineEditableProfileField", () => {
       const { onSave } = renderField({ value: "keep" });
 
       await user.click(screen.getByRole("button"));
-      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await user.click(screen.getByRole("button", { name: "settings.cancel" }));
 
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
       expect(onSave).not.toHaveBeenCalled();
@@ -133,7 +137,7 @@ describe("InlineEditableProfileField", () => {
       renderField({ value: "keep" });
 
       await user.click(screen.getByRole("button"));
-      const saveButton = screen.getByRole("button", { name: "Save" });
+      const saveButton = screen.getByRole("button", { name: "settings.save" });
 
       // Focus moving to an edit-action button must not collapse the field.
       fireEvent.blur(screen.getByRole("textbox"), { relatedTarget: saveButton });
@@ -155,7 +159,7 @@ describe("InlineEditableProfileField", () => {
 
       await user.clear(textarea);
       await user.type(textarea, "updated bio");
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(screen.getByRole("button", { name: "settings.save" }));
 
       await waitFor(() => expect(onSave).toHaveBeenCalledWith("updated bio"));
     });
@@ -167,8 +171,155 @@ describe("InlineEditableProfileField", () => {
       await user.click(screen.getByRole("button"));
 
       expect(screen.getByRole("textbox")).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "settings.save" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "settings.cancel" })).toBeDisabled();
     });
+  });
+  describe("a save that fails", () => {
+    it("stays open with what was typed and leaves no unhandled rejection", async () => {
+      const unhandled = vi.fn();
+      process.on("unhandledRejection", unhandled);
+      const user = userEvent.setup();
+      renderField({ value: "old", onSave: vi.fn().mockRejectedValue(new Error("offline")) });
+
+      await user.click(screen.getByRole("button"));
+      const input = screen.getByRole("textbox");
+      await user.clear(input);
+      await user.type(input, "typed{Enter}");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(screen.getByRole("textbox")).toHaveValue("typed");
+      expect(unhandled).not.toHaveBeenCalled();
+      process.off("unhandledRejection", unhandled);
+    });
+  });
+
+  describe("focus", () => {
+    it("returns to the field after a save and after a cancel", async () => {
+      const user = userEvent.setup();
+      renderField({ value: "start" });
+
+      await user.click(screen.getByRole("button"));
+      await user.keyboard("{Escape}");
+      expect(document.activeElement).toBe(screen.getByRole("button"));
+
+      await user.click(screen.getByRole("button"));
+      await user.type(screen.getByRole("textbox"), " more{Enter}");
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button")));
+    });
+  });
+
+  describe("read only", () => {
+    it("shows the value and opens no editor", () => {
+      renderField({ value: "Loves plants", readOnly: true });
+
+      expect(screen.getByText("Loves plants")).toBeInTheDocument();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe("InlineEditableProfileField with an icon and a schema", () => {
+  function setup(value: string | null = "Lab manager") {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <InlineEditableProfileField
+        icon={BriefcaseBusiness}
+        label="Position"
+        value={value}
+        emptyValue="Add your position"
+        schema={zProfilePosition}
+        maxLength={120}
+        onSave={onSave}
+        emphasized
+      />,
+    );
+    return { onSave, user: userEvent.setup() };
+  }
+
+  const openEditor = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => {
+    await user.click(screen.getByRole("button", { name }));
+    return screen.getByLabelText("Position");
+  };
+
+  it("shows the value after a hidden name, at medium weight", () => {
+    setup();
+
+    expect(screen.getByRole("button", { name: "Position: Lab manager" })).toBeInTheDocument();
+    expect(screen.getByText("Lab manager")).toHaveClass("font-medium");
+  });
+
+  it("shows the empty prompt in muted text when there is no value", () => {
+    setup(null);
+
+    expect(screen.getByText("Add your position")).toHaveClass("text-muted-foreground");
+  });
+
+  it("opens an input holding the value", async () => {
+    const { user } = setup();
+
+    const input = await openEditor(user, /Lab manager/);
+
+    expect(input).toHaveValue("Lab manager");
+    expect(input).toHaveFocus();
+  });
+
+  it("saves the trimmed value on Enter", async () => {
+    const { user, onSave } = setup();
+
+    const input = await openEditor(user, /Lab manager/);
+    await user.clear(input);
+    await user.type(input, "  PhD candidate  {Enter}");
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("PhD candidate"));
+    expect(screen.queryByLabelText("Position")).not.toBeInTheDocument();
+  });
+
+  it("saves null when the value is cleared", async () => {
+    const { user, onSave } = setup();
+
+    const input = await openEditor(user, /Lab manager/);
+    await user.clear(input);
+    await user.click(screen.getByRole("button", { name: "settings.save" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(null));
+  });
+
+  it("cancels on Escape without saving", async () => {
+    const { user, onSave } = setup();
+
+    const input = await openEditor(user, /Lab manager/);
+    await user.type(input, " changed{Escape}");
+
+    expect(screen.getByRole("button", { name: "Position: Lab manager" })).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("cancels when focus leaves the field", async () => {
+    const { user, onSave } = setup();
+
+    const input = await openEditor(user, /Lab manager/);
+    await user.type(input, " changed");
+    await user.tab();
+    await user.tab();
+    await user.tab();
+
+    expect(screen.queryByLabelText("Position")).not.toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("refuses a value over the limit with both numbers and saves nothing", async () => {
+    const { user, onSave } = setup(null);
+
+    const input = await openEditor(user, /Add your position/);
+    await user.click(input);
+    await user.paste("a".repeat(121));
+    await user.keyboard("{Enter}");
+
+    expect(
+      await screen.findByText("settings.ProfileInformationCard.tooLong:120:121"),
+    ).toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

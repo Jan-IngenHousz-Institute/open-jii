@@ -4,6 +4,7 @@ import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
 import type {
   GranteeTeamList,
+  MyOrganization,
   MyOrganizationList,
   OrganizationDirectory,
   OrganizationMembers,
@@ -24,6 +25,7 @@ import { IotCalibrationDefinitionRepository } from "../../iot/core/repositories/
 import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { TestHarness } from "../../test/test-harness";
+import { admitMember } from "../core/admit-member";
 import { OrganizationRepository } from "../core/repositories/organization.repository";
 
 describe("OrganizationController", () => {
@@ -1550,6 +1552,140 @@ describe("OrganizationController", () => {
         .expect(StatusCodes.OK);
 
       expect(response.body).toHaveLength(0);
+    });
+  });
+
+  describe("showing an organization on the profile", () => {
+    const patchPath = (id: string) =>
+      testApp.resolveOrpcPath(contract.organizations.setOrganizationProfileDisplay, { id });
+
+    const setShown = (userId: string, organizationId: string, showOnProfile: boolean) =>
+      testApp.patch(patchPath(organizationId)).withAuth(userId).send({ showOnProfile });
+
+    const myOrganization = async (userId: string, organizationId: string) => {
+      const response: SuperTestResponse<MyOrganizationList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.organizations.listMyOrganizations))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      return response.body.find((org) => org.id === organizationId) as MyOrganization;
+    };
+
+    it("starts off for a membership the harness writes and for the personal workspace", async () => {
+      const organizationId = await seedPublicOrg();
+      const personalOrgId = await testApp.personalOrganizationId(ownerId);
+
+      expect((await myOrganization(ownerId, organizationId)).showOnProfile).toBe(false);
+      expect((await myOrganization(memberId, organizationId)).showOnProfile).toBe(false);
+      expect((await myOrganization(ownerId, personalOrgId)).showOnProfile).toBe(false);
+    });
+
+    it("starts off for a membership admitted from a join request", async () => {
+      const organizationId = await seedPublicOrg();
+
+      const outcome = await testApp.database.transaction((tx) =>
+        admitMember(tx, { organizationId, userId: outsiderId, role: "member" }),
+      );
+
+      expect(outcome).toBe("added");
+      expect((await myOrganization(outsiderId, organizationId)).showOnProfile).toBe(false);
+    });
+
+    it("turns on and off, and the list reports it", async () => {
+      const organizationId = await seedPublicOrg();
+
+      const on = await setShown(memberId, organizationId, true).expect(StatusCodes.OK);
+      expect(on.body).toEqual({ showOnProfile: true });
+      expect((await myOrganization(memberId, organizationId)).showOnProfile).toBe(true);
+
+      const off = await setShown(memberId, organizationId, false).expect(StatusCodes.OK);
+      expect(off.body).toEqual({ showOnProfile: false });
+      expect((await myOrganization(memberId, organizationId)).showOnProfile).toBe(false);
+    });
+
+    it("leaves another member's choice alone", async () => {
+      const organizationId = await seedPublicOrg();
+
+      await setShown(memberId, organizationId, true).expect(StatusCodes.OK);
+
+      expect((await myOrganization(ownerId, organizationId)).showOnProfile).toBe(false);
+      expect((await myOrganization(memberId, organizationId)).showOnProfile).toBe(true);
+    });
+
+    it("answers 404 for an organization the caller is not in, and writes nothing", async () => {
+      const organizationId = await seedPublicOrg();
+
+      await setShown(outsiderId, organizationId, true).expect(StatusCodes.NOT_FOUND);
+
+      expect((await myOrganization(ownerId, organizationId)).showOnProfile).toBe(false);
+      expect((await myOrganization(memberId, organizationId)).showOnProfile).toBe(false);
+    });
+
+    it("answers 404 for an organization that does not exist", async () => {
+      await setShown(memberId, crypto.randomUUID(), true).expect(StatusCodes.NOT_FOUND);
+    });
+
+    it("answers 400 for a private organization the caller is in", async () => {
+      const organizationId = await seedPrivateOrg();
+
+      const response = await setShown(ownerId, organizationId, true).expect(
+        StatusCodes.BAD_REQUEST,
+      );
+
+      expect((response.body as { message: string }).message).toBe(
+        "Only a public organization can be shown on a profile",
+      );
+      expect((await myOrganization(ownerId, organizationId)).showOnProfile).toBe(false);
+    });
+
+    it("switches off an organization that went private, and refuses to switch it back on", async () => {
+      const organizationId = await seedPublicOrg();
+      await setShown(memberId, organizationId, true).expect(StatusCodes.OK);
+      await testApp.database.execute(
+        `UPDATE organizations SET visibility = 'private' WHERE id = '${organizationId}'`,
+      );
+
+      const off = await setShown(memberId, organizationId, false).expect(StatusCodes.OK);
+
+      expect(off.body).toEqual({ showOnProfile: false });
+      expect((await myOrganization(memberId, organizationId)).showOnProfile).toBe(false);
+      await setShown(memberId, organizationId, true).expect(StatusCodes.BAD_REQUEST);
+      expect((await myOrganization(memberId, organizationId)).showOnProfile).toBe(false);
+    });
+
+    it.each([true, false])(
+      "answers 400 for the personal workspace when asked for %s",
+      async (showOnProfile) => {
+        const personalOrgId = await testApp.personalOrganizationId(ownerId);
+
+        const response = await setShown(ownerId, personalOrgId, showOnProfile).expect(
+          StatusCodes.BAD_REQUEST,
+        );
+
+        expect((response.body as { message: string }).message).toBe(
+          "Your personal workspace cannot be shown on a profile",
+        );
+        expect((await myOrganization(ownerId, personalOrgId)).showOnProfile).toBe(false);
+      },
+    );
+
+    it("answers 400 for a body without the flag", async () => {
+      const organizationId = await seedPublicOrg();
+
+      await testApp
+        .patch(patchPath(organizationId))
+        .withAuth(memberId)
+        .send({})
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
+    it("answers 401 without a session", async () => {
+      const organizationId = await seedPublicOrg();
+
+      await testApp
+        .patch(patchPath(organizationId))
+        .withoutAuth()
+        .send({ showOnProfile: true })
+        .expect(StatusCodes.UNAUTHORIZED);
     });
   });
 

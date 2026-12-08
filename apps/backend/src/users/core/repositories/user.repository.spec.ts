@@ -2056,6 +2056,136 @@ describe("UserRepository", () => {
     });
   });
 
+  describe("profile fields", () => {
+    const name = { firstName: "Amara", lastName: "Okafor" };
+    const fields = {
+      position: "Lab manager",
+      affiliation: "Kwame Nkrumah University of Science and Technology",
+      country: "GH",
+      links: [
+        { label: "Lab", url: "https://knust.edu.gh/x" },
+        { label: "Scholar", url: "https://scholar.example.org/amara" },
+      ],
+      researchInterests: ["cowpea", "drought"],
+    };
+    const empty = {
+      position: null,
+      affiliation: null,
+      country: null,
+      links: [],
+      researchInterests: [],
+    };
+
+    const readRow = async (userId: string) => {
+      const [row] = await testApp.database
+        .select()
+        .from(profiles)
+        .where(eq(profiles.userId, userId));
+      return row;
+    };
+
+    it("starts empty", async () => {
+      expect(await readRow(testUserId)).toMatchObject(empty);
+    });
+
+    it("writes all five on the insert branch", async () => {
+      const newUserId = await testApp.createTestUser({ createProfile: false });
+
+      assertSuccess(await saveProfile(repository, newUserId, { ...name, ...fields }));
+
+      expect(await readRow(newUserId)).toMatchObject(fields);
+    });
+
+    it("leaves the other four when one is saved", async () => {
+      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+
+      assertSuccess(
+        await saveProfile(repository, testUserId, { ...name, affiliation: "University of Ghana" }),
+      );
+
+      expect(await readRow(testUserId)).toMatchObject({
+        ...fields,
+        affiliation: "University of Ghana",
+      });
+    });
+
+    it("leaves the stored name when a save carries no name", async () => {
+      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+
+      assertSuccess(await saveProfile(repository, testUserId, { country: "NL" }));
+
+      expect(await readRow(testUserId)).toMatchObject({ ...name, ...fields, country: "NL" });
+    });
+
+    it("refuses to create a profile without both names and inserts nothing", async () => {
+      const newUserId = await testApp.createTestUser({ createProfile: false });
+
+      const result = await saveProfile(repository, newUserId, { firstName: "Amara" });
+
+      assertFailure(result);
+      expect(result.error.code).toBe("BAD_REQUEST");
+      expect(await readRow(newUserId)).toBeUndefined();
+    });
+
+    it("leaves all five, the bio and the avatar when none of them is sent", async () => {
+      assertSuccess(
+        await saveProfile(repository, testUserId, {
+          ...name,
+          ...fields,
+          bio: "Plant physiologist",
+          avatarUrl: "https://example.com/a.png",
+        }),
+      );
+
+      assertSuccess(
+        await saveProfile(repository, testUserId, { firstName: "Ama", lastName: "Oka" }),
+      );
+
+      expect(await readRow(testUserId)).toMatchObject({
+        ...fields,
+        firstName: "Ama",
+        bio: "Plant physiologist",
+        avatarUrl: "https://example.com/a.png",
+      });
+    });
+
+    it("clears with null and empty lists", async () => {
+      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+
+      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...empty }));
+
+      expect(await readRow(testUserId)).toMatchObject(empty);
+    });
+
+    it("are read back by findUserProfile", async () => {
+      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+
+      const result = await repository.findUserProfile(testUserId);
+
+      assertSuccess(result);
+      expect(result.value).toMatchObject(fields);
+    });
+
+    it("read as nulls and empty lists while the profile is deactivated, and stay stored", async () => {
+      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+      assertSuccess(await saveProfile(repository, testUserId, { ...name, activated: false }));
+
+      const result = await repository.findUserProfile(testUserId);
+
+      assertSuccess(result);
+      expect(result.value).toMatchObject({ firstName: "Unknown", ...empty });
+      expect(await readRow(testUserId)).toMatchObject(fields);
+    });
+
+    it("are cleared when the account is deleted", async () => {
+      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+
+      assertSuccess(await closeAccount(repository, testUserId));
+
+      expect(await readRow(testUserId)).toMatchObject({ firstName: "Deleted", ...empty });
+    });
+  });
+
   describe("findUsersByIds", () => {
     let testUser1Id: string;
     let testUser2Id: string;

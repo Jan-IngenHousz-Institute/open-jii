@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { zExperimentStatus } from "../experiment/experiment.schema.ts";
 import { zShareableRole, zSharingResourceType } from "../sharing/sharing.schema.ts";
+import { COUNTRY_CODES } from "./country-codes.ts";
 import { zPeopleSearchLimit, zPeopleSearchTerm } from "./people-search.schema.ts";
 
 export const zUser = z.object({
@@ -33,12 +34,78 @@ export const zCreateUserResponse = z.object({
   id: z.string().guid(),
 });
 
+export const PROFILE_POSITION_MAX_LENGTH = 120;
+export const PROFILE_AFFILIATION_MAX_LENGTH = 200;
+export const PROFILE_LINK_LABEL_MAX_LENGTH = 40;
+export const PROFILE_LINK_URL_MAX_LENGTH = 500;
+export const PROFILE_LINKS_MAX = 5;
+export const PROFILE_INTEREST_MAX_LENGTH = 40;
+export const PROFILE_INTERESTS_MAX = 10;
+
+const optionalProfileText = (maxLength: number) =>
+  z
+    .string()
+    .trim()
+    .max(maxLength)
+    .transform((value) => (value === "" ? null : value))
+    .nullable();
+
+export const zProfilePosition = optionalProfileText(PROFILE_POSITION_MAX_LENGTH);
+
+export const zProfileAffiliation = optionalProfileText(PROFILE_AFFILIATION_MAX_LENGTH);
+
+export const zProfileCountry = z.enum(COUNTRY_CODES).nullable();
+
+export const zProfileLink = z.object({
+  label: z.string().trim().min(1).max(PROFILE_LINK_LABEL_MAX_LENGTH),
+  // z.string().url() would accept javascript: and data: addresses.
+  url: z.httpUrl().max(PROFILE_LINK_URL_MAX_LENGTH),
+});
+
+export const zProfileLinks = z.array(zProfileLink).max(PROFILE_LINKS_MAX);
+
+export const zProfileInterest = z.string().trim().min(1).max(PROFILE_INTEREST_MAX_LENGTH);
+
+export const zProfileInterests = z
+  .array(zProfileInterest)
+  .max(PROFILE_INTERESTS_MAX)
+  .superRefine((interests, ctx) => {
+    const seen = new Set<string>();
+    interests.forEach((interest, index) => {
+      const key = interest.toLowerCase();
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Duplicate interest",
+          path: [index],
+          params: { duplicate: interest },
+        });
+      }
+      seen.add(key);
+    });
+  });
+
 export const zCreateUserProfileBody = z.object({
-  firstName: z.string().min(2).describe("First name"),
-  lastName: z.string().min(2).describe("Last name"),
+  firstName: z
+    .string()
+    .min(2)
+    .optional()
+    .describe("First name; required when the profile is created, left as stored when absent"),
+  lastName: z
+    .string()
+    .min(2)
+    .optional()
+    .describe("Last name; required when the profile is created, left as stored when absent"),
   bio: z.string().optional().describe("Bio"),
   activated: z.boolean().optional().describe("Whether the profile is active or deactivated"),
   avatarUrl: z.string().nullable().optional().describe("Avatar URL seeded from OAuth provider"),
+  position: zProfilePosition.optional().describe("Position; null or empty clears it"),
+  affiliation: zProfileAffiliation.optional().describe("Affiliation; null or empty clears it"),
+  country: zProfileCountry.optional().describe("ISO 3166-1 alpha-2 country code; null clears it"),
+  links: zProfileLinks.optional().describe("Labeled links; an empty list clears them"),
+  researchInterests: zProfileInterests
+    .optional()
+    .describe("Research interests; an empty list clears them"),
 });
 
 export const zCreateUserProfileResponse = z.object({});
@@ -63,6 +130,30 @@ export const zUserProfileResponse = zUserProfile.omit({ userId: true, email: tru
     .describe(
       "iD of the connected ORCID account; null when none is connected, when the profile is deactivated, or when it is not the caller's own",
     ),
+  position: z
+    .string()
+    .nullable()
+    .describe(
+      "null when unset, when the profile is deactivated, or when it is not the caller's own",
+    ),
+  affiliation: z
+    .string()
+    .nullable()
+    .describe(
+      "null when unset, when the profile is deactivated, or when it is not the caller's own",
+    ),
+  country: z
+    .string()
+    .nullable()
+    .describe(
+      "ISO 3166-1 alpha-2 code; null when unset, when the profile is deactivated, or when it is not the caller's own",
+    ),
+  links: z
+    .array(z.object({ label: z.string(), url: z.string() }))
+    .describe("Empty when the profile is deactivated or when it is not the caller's own"),
+  researchInterests: z
+    .array(z.string())
+    .describe("Empty when the profile is deactivated or when it is not the caller's own"),
 });
 
 export const zUserSearchResult = zUserProfile.extend({
@@ -113,6 +204,14 @@ export type UserIdPathParam = z.infer<typeof zUserIdPathParam>;
 export type UserProfile = z.infer<typeof zUserProfile>;
 export type UserProfileResponse = z.infer<typeof zUserProfileResponse>;
 export type CreateUserProfileBody = z.infer<typeof zCreateUserProfileBody>;
+export type ProfileLink = z.infer<typeof zProfileLink>;
+/** The five researcher profile fields, each present, as a save body carries them. */
+export type ProfileFields = Required<
+  Pick<
+    CreateUserProfileBody,
+    "position" | "affiliation" | "country" | "links" | "researchInterests"
+  >
+>;
 export type CreateUserProfileResponse = z.infer<typeof zCreateUserProfileResponse>;
 export type WebhookAuthHeader = z.infer<typeof zWebhookAuthHeader>;
 export type UserMetadata = z.infer<typeof zUserMetadata>;

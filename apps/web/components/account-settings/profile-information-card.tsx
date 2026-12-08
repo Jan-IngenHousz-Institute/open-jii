@@ -1,33 +1,101 @@
 "use client";
 
 import { SettingsCard } from "@/components/shared/settings-card";
-import { BriefcaseBusiness } from "lucide-react";
+import { BriefcaseBusiness, Landmark, UserRound } from "lucide-react";
 
-import type { CreateUserProfileBody } from "@repo/api/domains/user/user.schema";
+import type { CreateUserProfileBody, ProfileFields } from "@repo/api/domains/user/user.schema";
+import {
+  PROFILE_AFFILIATION_MAX_LENGTH,
+  PROFILE_POSITION_MAX_LENGTH,
+  zProfileAffiliation,
+  zProfilePosition,
+} from "@repo/api/domains/user/user.schema";
 import { useTranslation } from "@repo/i18n";
 
 import { InlineEditableProfileField } from "./inline-editable-profile-field";
+import { ProfileCountryField } from "./profile-country-field";
+import { ProfileLinksField } from "./profile-links-field";
+import { ResearchInterestsField } from "./research-interests-field";
+
+// The page always holds the name; only the request body may leave it out.
+export type EditableProfile = CreateUserProfileBody &
+  ProfileFields & { firstName: string; lastName: string };
+
+export type ProfileFieldsUpdate = Pick<CreateUserProfileBody, keyof ProfileFields>;
 
 interface ProfileInformationCardProps {
-  profile: CreateUserProfileBody;
+  profile: EditableProfile;
   onSaveBio: (bio: string) => Promise<void>;
+  onSaveFields: (fields: ProfileFieldsUpdate) => Promise<void>;
   isPending?: boolean;
+  /** A deactivated account sees its profile but cannot change it. */
+  readOnly?: boolean;
 }
 
 export function ProfileInformationCard({
   profile,
   onSaveBio,
+  onSaveFields,
   isPending = false,
+  readOnly = false,
 }: ProfileInformationCardProps) {
   const { t } = useTranslation("account");
 
   return (
     <SettingsCard
-      icon={BriefcaseBusiness}
+      icon={UserRound}
       title={t("settings.ProfileInformationCard.title")}
       description={t("settings.ProfileInformationCard.description")}
-      contentClassName="space-y-3"
+      contentClassName="space-y-4"
     >
+      {readOnly ? (
+        <p className="text-muted-foreground text-sm" role="status">
+          {t("settings.ProfileInformationCard.deactivatedNotice")}
+        </p>
+      ) : null}
+      <div className="space-y-1">
+        <InlineEditableProfileField
+          icon={BriefcaseBusiness}
+          label={t("settings.ProfileInformationCard.positionLabel")}
+          value={profile.position}
+          emptyValue={t("settings.ProfileInformationCard.positionEmpty")}
+          schema={zProfilePosition}
+          maxLength={PROFILE_POSITION_MAX_LENGTH}
+          onSave={(position) => onSaveFields({ position })}
+          isPending={isPending}
+          readOnly={readOnly}
+          emphasized
+        />
+        <InlineEditableProfileField
+          icon={Landmark}
+          label={t("settings.ProfileInformationCard.affiliationLabel")}
+          value={profile.affiliation}
+          emptyValue={t("settings.ProfileInformationCard.affiliationEmpty")}
+          schema={zProfileAffiliation}
+          maxLength={PROFILE_AFFILIATION_MAX_LENGTH}
+          onSave={(affiliation) => onSaveFields({ affiliation })}
+          isPending={isPending}
+          readOnly={readOnly}
+        />
+        <ProfileCountryField
+          value={profile.country}
+          onSave={(country) => onSaveFields({ country })}
+          isPending={isPending}
+          readOnly={readOnly}
+        />
+      </div>
+      <ResearchInterestsField
+        interests={profile.researchInterests}
+        onSave={(researchInterests) => onSaveFields({ researchInterests })}
+        isPending={isPending}
+        readOnly={readOnly}
+      />
+      <ProfileLinksField
+        links={profile.links}
+        onSave={(links) => onSaveFields({ links })}
+        isPending={isPending}
+        readOnly={readOnly}
+      />
       <InlineEditableProfileField
         label={t("settings.ProfileInformationCard.bio")}
         value={profile.bio ?? ""}
@@ -35,6 +103,7 @@ export function ProfileInformationCard({
         placeholder={t("settings.ProfileInformationCard.bioPlaceholder")}
         onSave={onSaveBio}
         isPending={isPending}
+        readOnly={readOnly}
         multiline
       />
     </SettingsCard>

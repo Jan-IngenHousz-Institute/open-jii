@@ -55,6 +55,11 @@ import {
   getAnonymizedBio,
   getAnonymizedAvatarUrl,
   getAnonymizedEmail,
+  getAnonymizedPosition,
+  getAnonymizedAffiliation,
+  getAnonymizedCountry,
+  getAnonymizedLinks,
+  getAnonymizedResearchInterests,
 } from "../../../common/utils/profile-anonymization";
 import {
   findBlockingOrganizations,
@@ -68,10 +73,11 @@ import type { BlockingResourceKey } from "../../../sharing/core/resource-staffin
 import {
   ApiKeyState,
   CreateUserDto,
+  EMPTY_PROFILE_FIELDS,
   UpdateUserDto,
   UserDto,
   SearchUsersParams,
-  UserProfileDto,
+  UserProfileWithFieldsDto,
   UserSearchResultDto,
   CreateUserProfileDto,
   UserProfileMetadata,
@@ -659,26 +665,18 @@ export class UserRepository {
     // 3. Scrub PII and mark deleted. An upsert, not an update: `deleted_at` is
     //    the only closed-account marker, and an UPDATE does nothing for someone
     //    who never onboarded, leaving them a living owner forever.
+    const scrubbed = {
+      firstName: "Deleted",
+      lastName: "User",
+      bio: null,
+      avatarUrl: null,
+      ...EMPTY_PROFILE_FIELDS,
+      deletedAt: sql`now() AT TIME ZONE 'UTC'`,
+    };
     await tx
       .insert(profiles)
-      .values({
-        userId: id,
-        firstName: "Deleted",
-        lastName: "User",
-        bio: null,
-        avatarUrl: null,
-        deletedAt: sql`now() AT TIME ZONE 'UTC'`,
-      })
-      .onConflictDoUpdate({
-        target: profiles.userId,
-        set: {
-          firstName: "Deleted",
-          lastName: "User",
-          bio: null,
-          avatarUrl: null,
-          deletedAt: sql`now() AT TIME ZONE 'UTC'`,
-        },
-      });
+      .values({ userId: id, ...scrubbed })
+      .onConflictDoUpdate({ target: profiles.userId, set: scrubbed });
 
     // 4. Soft-delete user: scrub PII
     await tx
@@ -776,14 +774,21 @@ export class UserRepository {
         })
         .where(eq(profiles.userId, userId));
     } else {
+      const { firstName, lastName } = createUserProfileDto;
+      if (!firstName || !lastName) {
+        throw AppError.badRequest("A first and last name are needed to create a profile");
+      }
+
       await tx.insert(profiles).values({
         ...createUserProfileDto,
+        firstName,
+        lastName,
         userId,
       });
 
       await syncPersonalOrganizationName(tx, {
         id: userId,
-        name: `${createUserProfileDto.firstName} ${createUserProfileDto.lastName}`,
+        name: `${firstName} ${lastName}`,
       });
     }
 
@@ -795,7 +800,7 @@ export class UserRepository {
     };
   }
 
-  async findUserProfile(userId: string): Promise<Result<UserProfileDto | null>> {
+  async findUserProfile(userId: string): Promise<Result<UserProfileWithFieldsDto | null>> {
     return tryCatch(async () => {
       const result = await this.database
         .select({
@@ -804,6 +809,11 @@ export class UserRepository {
           bio: getAnonymizedBio(),
           activated: profiles.activated,
           avatarUrl: getAnonymizedAvatarUrl(),
+          position: getAnonymizedPosition(),
+          affiliation: getAnonymizedAffiliation(),
+          country: getAnonymizedCountry(),
+          links: getAnonymizedLinks(),
+          researchInterests: getAnonymizedResearchInterests(),
         })
         .from(profiles)
         .where(eq(profiles.userId, userId))
@@ -819,7 +829,12 @@ export class UserRepository {
         bio: result[0].bio,
         activated: result[0].activated,
         avatarUrl: result[0].avatarUrl,
-      } as UserProfileDto;
+        position: result[0].position,
+        affiliation: result[0].affiliation,
+        country: result[0].country,
+        links: result[0].links,
+        researchInterests: result[0].researchInterests,
+      } as UserProfileWithFieldsDto;
     });
   }
 

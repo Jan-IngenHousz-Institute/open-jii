@@ -1,24 +1,36 @@
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import type { CreateUserProfileBody } from "@repo/api/domains/user/user.schema";
-
 import { ProfileInformationCard } from "./profile-information-card";
+import type { EditableProfile } from "./profile-information-card";
 
-const profile: CreateUserProfileBody = {
+const profile: EditableProfile = {
   firstName: "Ada",
   lastName: "Lovelace",
   bio: "Math enjoyer",
   activated: true,
   avatarUrl: null,
+  position: null,
+  affiliation: null,
+  country: null,
+  links: [],
+  researchInterests: [],
 };
 
-function setup(values: Partial<CreateUserProfileBody> = {}) {
+function setup(values: Partial<EditableProfile> = {}, readOnly = false) {
   const onSaveBio = vi.fn().mockResolvedValue(undefined);
+  const onSaveFields = vi.fn().mockResolvedValue(undefined);
 
-  render(<ProfileInformationCard profile={{ ...profile, ...values }} onSaveBio={onSaveBio} />);
+  render(
+    <ProfileInformationCard
+      profile={{ ...profile, ...values }}
+      onSaveBio={onSaveBio}
+      onSaveFields={onSaveFields}
+      readOnly={readOnly}
+    />,
+  );
 
-  return { onSaveBio };
+  return { onSaveBio, onSaveFields };
 }
 
 describe("ProfileInformationCard", () => {
@@ -40,9 +52,85 @@ describe("ProfileInformationCard", () => {
     const input = screen.getByLabelText("settings.ProfileInformationCard.bio");
     await user.clear(input);
     await user.type(input, "New bio");
-    await user.click(screen.getByLabelText("Save"));
+    await user.click(screen.getByLabelText("settings.save"));
 
     await waitFor(() => expect(onSaveBio).toHaveBeenCalledWith("New bio"));
+  });
+
+  it("shows each line with its hidden name, then the interests, the links and the bio", () => {
+    setup({
+      position: "Lab manager",
+      affiliation: "KNUST",
+      country: "GH",
+      researchInterests: ["cowpea"],
+      links: [{ label: "Lab", url: "https://knust.edu.gh/x" }],
+    });
+
+    expect(
+      screen.getByRole("button", {
+        name: "settings.ProfileInformationCard.positionLabel: Lab manager",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "settings.ProfileInformationCard.affiliationLabel: KNUST",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "settings.ProfileInformationCard.countryLabel: Ghana" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("cowpea")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "https://knust.edu.gh/x" })).toBeInTheDocument();
+  });
+
+  it("saves a changed affiliation as that field alone", async () => {
+    const user = userEvent.setup();
+    const { onSaveFields } = setup({ affiliation: "KNUST" });
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "settings.ProfileInformationCard.affiliationLabel: KNUST",
+      }),
+    );
+    const input = screen.getByLabelText("settings.ProfileInformationCard.affiliationLabel");
+    await user.clear(input);
+    await user.type(input, "University of Ghana{Enter}");
+
+    await waitFor(() =>
+      expect(onSaveFields).toHaveBeenCalledWith({ affiliation: "University of Ghana" }),
+    );
+  });
+
+  it("says why and opens no editor while the account is deactivated", async () => {
+    const user = userEvent.setup();
+    const { onSaveBio, onSaveFields } = setup(
+      {
+        position: "Lab manager",
+        country: "GH",
+        researchInterests: ["cowpea"],
+        links: [{ label: "Lab", url: "https://knust.edu.gh/x" }],
+      },
+      true,
+    );
+
+    expect(
+      screen.getByText("settings.ProfileInformationCard.deactivatedNotice"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    await user.click(screen.getByText("Lab manager"));
+    await user.click(screen.getByText("Math enjoyer"));
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByText("cowpea")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "https://knust.edu.gh/x" })).toBeInTheDocument();
+    expect(onSaveBio).not.toHaveBeenCalled();
+    expect(onSaveFields).not.toHaveBeenCalled();
+  });
+
+  it("shows no notice while the account is active", () => {
+    setup();
+    expect(
+      screen.queryByText("settings.ProfileInformationCard.deactivatedNotice"),
+    ).not.toBeInTheDocument();
   });
 
   it("renders empty states", () => {

@@ -2,6 +2,7 @@ import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import z from "zod";
 
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
+import type { UserProfileResponse } from "@repo/api/domains/user/user.schema";
 import type { SignInMethods } from "@repo/auth/sign-in-methods";
 import { profiles, users } from "@repo/database";
 
@@ -25,12 +26,22 @@ export const createUserProfileSchema = createInsertSchema(profiles)
     whatsNewLastSeenAt: true,
   })
   .extend({
+    // Required only when the profile row is created; the repository enforces that.
+    firstName: z.string().optional(),
+    lastName: z.string().optional(),
     avatarUrl: z.string().nullable().optional(),
+    links: z.array(z.object({ label: z.string(), url: z.string() })).optional(),
+    researchInterests: z.array(z.string()).optional(),
   });
 export const selectUserProfileSchema = createSelectSchema(profiles)
   .omit({
     id: true,
     whatsNewLastSeenAt: true,
+    position: true,
+    affiliation: true,
+    country: true,
+    links: true,
+    researchInterests: true,
   })
   .extend({
     email: z.string().email().nullable(),
@@ -49,8 +60,24 @@ export type UserDto = z.infer<typeof selectUserSchema>;
 export type CreateUserProfileDto = z.infer<typeof createUserProfileSchema>;
 export type UserProfileDto = z.infer<typeof selectUserProfileSchema>;
 export type UserSearchResultDto = UserProfileDto & { matchedEmail: boolean };
-// `orcidId` is filled only when the reader is the profile's owner.
-export type UserProfileWithOrcidIdDto = UserProfileDto & { orcidId: string | null };
+// Kept off UserProfileDto so search rows and other people-shaped reads never carry them.
+export type ProfileFieldsDto = Pick<
+  UserProfileResponse,
+  "position" | "affiliation" | "country" | "links" | "researchInterests"
+>;
+
+/** The profile fields as an empty, deactivated or deleted profile holds them. */
+export const EMPTY_PROFILE_FIELDS: Readonly<ProfileFieldsDto> = {
+  position: null,
+  affiliation: null,
+  country: null,
+  links: [],
+  researchInterests: [],
+};
+
+export type UserProfileWithFieldsDto = UserProfileDto & ProfileFieldsDto;
+// What the profile route returns: `orcidId` and the profile fields are filled only for the owner.
+export type UserProfileViewDto = UserProfileWithFieldsDto & { orcidId: string | null };
 export type UserProfileMetadata = z.infer<typeof userProfileMetadataSchema>;
 
 // Define search parameters type
