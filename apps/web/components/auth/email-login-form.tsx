@@ -21,9 +21,13 @@ import {
 } from "@repo/ui/components/form";
 import { Input } from "@repo/ui/components/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@repo/ui/components/input-otp";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { useSignInEmail } from "../../hooks/auth/useSignInEmail/useSignInEmail";
-import { useSignInPasskey } from "../../hooks/auth/useSignInPasskey/useSignInPasskey";
+import {
+  PasskeySignInError,
+  useSignInPasskey,
+} from "../../hooks/auth/useSignInPasskey/useSignInPasskey";
 import { useVerifyEmail } from "../../hooks/auth/useVerifyEmail/useVerifyEmail";
 import { LastUsedBadge } from "./last-used-badge";
 
@@ -52,9 +56,17 @@ export function EmailLoginForm({
 
   const signInEmailMutation = useSignInEmail();
   const verifyEmailMutation = useVerifyEmail();
-  // The autofill attempt rejects whenever the person signs in another way.
+  // The autofill attempt reports its own failures, see handleAutofillPasskeyError.
   const signInPasskeyMutation = useSignInPasskey({ errorToast: false });
   const isPending = signInEmailMutation.isPending || verifyEmailMutation.isPending;
+
+  // A cancelled ceremony is routine: the person ignored autofill and signed in another way.
+  function handleAutofillPasskeyError(error: unknown) {
+    const isCeremonyCancelled = error instanceof PasskeySignInError && error.isCeremonyCancelled;
+    if (isCeremonyCancelled) return;
+
+    toast({ description: t("auth.passkeyError"), variant: "destructive" });
+  }
 
   useEffect(() => {
     if (countdown > 0) {
@@ -82,7 +94,7 @@ export function EmailLoginForm({
         signInPasskeyMutation
           .mutateAsync({ autoFill: true })
           .then(() => router.push(getAuthCallback(callbackUrl)))
-          .catch(() => undefined);
+          .catch(handleAutofillPasskeyError);
       })
       .catch(() => undefined);
     return () => {

@@ -5,6 +5,21 @@ import { revalidateAuth } from "~/app/actions/revalidate";
 
 import { authClient } from "@repo/auth/client";
 
+export class PasskeySignInError extends Error {
+  name = "PasskeySignInError";
+  readonly code: string | undefined;
+
+  constructor({ message, code }: { message?: string; code?: string }) {
+    super(message);
+    this.code = code;
+  }
+
+  // The code @simplewebauthn gives a pending ceremony that is aborted.
+  get isCeremonyCancelled() {
+    return this.code === "ERROR_CEREMONY_ABORTED";
+  }
+}
+
 export interface UseSignInPasskeyOptions {
   errorToast?: boolean;
 }
@@ -12,7 +27,7 @@ export interface UseSignInPasskeyOptions {
 /**
  * Hook to sign in with a passkey (triggers the WebAuthn ceremony).
  * The sign-in response always resolves with { data, error }, so errors
- * (including user cancellation) are rethrown for onError handling.
+ * (including user cancellation) are rethrown as PasskeySignInError for onError handling.
  */
 export function useSignInPasskey({ errorToast = true }: UseSignInPasskeyOptions = {}) {
   const queryClient = useQueryClient();
@@ -25,7 +40,7 @@ export function useSignInPasskey({ errorToast = true }: UseSignInPasskeyOptions 
         | Awaited<ReturnType<typeof authClient.signIn.passkey>>
         | undefined;
       if (!response) throw new Error("Passkey sign-in returned no response");
-      if (response.error) throw new Error(response.error.message);
+      if (response.error) throw new PasskeySignInError(response.error);
       return response.data;
     },
     onSuccess: async () => {

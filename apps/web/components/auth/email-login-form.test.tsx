@@ -235,6 +235,40 @@ describe("EmailLoginForm", () => {
     }
   });
 
+  it("shows the passkey error toast once when a picked autofill passkey fails verification", async () => {
+    vi.mocked(authClient.signIn.passkey).mockResolvedValue({
+      data: null,
+      error: {
+        code: "PASSKEY_NOT_FOUND",
+        message: "Passkey not found",
+        status: 401,
+        statusText: "Unauthorized",
+      },
+    });
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
+      configurable: true,
+    });
+    try {
+      const { router } = render(
+        <QueryProvider>
+          <EmailLoginForm {...defaultProps} />
+        </QueryProvider>,
+      );
+
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith({
+          description: "auth.passkeyError",
+          variant: "destructive",
+        }),
+      );
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(router.push).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
   it("cancels conditional passkey sign-in when the login form unmounts", async () => {
     vi.mocked(authClient.signIn.passkey).mockImplementation(() => new Promise(() => undefined));
     Object.defineProperty(window, "PublicKeyCredential", {
