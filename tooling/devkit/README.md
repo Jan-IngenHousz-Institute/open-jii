@@ -454,8 +454,8 @@ sso_role_name = <your role>
 region = eu-central-1
 ```
 
-A member account's profile answers for that account alone, so check the number of accounts with
-charges that the command prints under the AWS total. A request costs a cent.
+A member account's profile answers for that account alone, so check the number of accounts the
+command says AWS answered for, under the AWS total. A request costs a cent.
 
 Databricks comes from `system.billing.usage` at list price, per workspace and per pipeline,
 warehouse and job. The billing tables cover the whole Databricks account, so any workspace's SQL

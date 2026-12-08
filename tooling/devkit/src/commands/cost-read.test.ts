@@ -25,12 +25,67 @@ const CHARGES: AccountCharge[] = [
 ];
 
 const BILLING_ROWS = [
-  ["10", "prod-workspace", "SQL", "warehouse", "wh-1", "Backend API", "1147.00", "0"],
-  ["10", "prod-workspace", "DLT", "pipeline", "aaaaaaaa-1111", null, "1079.84", "0"],
-  ["10", "prod-workspace", "DLT", "pipeline", "bbbbbbbb-2222", null, "692.41", "0"],
-  ["20", "dev-workspace", "JOBS", "job", "501", "Heartbeat export", "175.74", "0"],
-  ["20", "dev-workspace", "PREDICTIVE_OPTIMIZATION", null, null, null, "0.40", "0"],
-  ["30", "system-workspace", "SQL", null, null, null, "0.00", "0"],
+  [
+    "10",
+    "prod-workspace",
+    "SQL",
+    "warehouse",
+    "wh-1",
+    "Backend API",
+    "1147.00",
+    "0",
+    "2919.25",
+    "3095.39",
+  ],
+  [
+    "10",
+    "prod-workspace",
+    "DLT",
+    "pipeline",
+    "aaaaaaaa-1111",
+    null,
+    "1079.84",
+    "0",
+    "2919.25",
+    "3095.39",
+  ],
+  [
+    "10",
+    "prod-workspace",
+    "DLT",
+    "pipeline",
+    "bbbbbbbb-2222",
+    null,
+    "692.41",
+    "0",
+    "2919.25",
+    "3095.39",
+  ],
+  [
+    "20",
+    "dev-workspace",
+    "JOBS",
+    "job",
+    "501",
+    "Heartbeat export",
+    "175.74",
+    "0",
+    "176.14",
+    "3095.39",
+  ],
+  [
+    "20",
+    "dev-workspace",
+    "PREDICTIVE_OPTIMIZATION",
+    null,
+    null,
+    null,
+    "0.40",
+    "0",
+    "176.14",
+    "3095.39",
+  ],
+  ["30", "system-workspace", "SQL", null, null, null, "0.00", "0", "0.00", "3095.39"],
 ];
 
 const METRICS_PIPELINE = new Map([["aaaaaaaa-1111", "Metrics pipeline"]]);
@@ -148,6 +203,15 @@ describe("accountBills", () => {
     ]);
   });
 
+  it("rounds half a cent away from zero, for a charge and for a credit", () => {
+    const [bill] = accountBills([
+      { accountId: "111", accountName: "Prod", recordType: "Usage", usd: 1.005 },
+      { accountId: "111", accountName: "Prod", recordType: "Credit", usd: -0.005 },
+    ]);
+
+    expect(bill).toMatchObject({ usage: 1.01, other: -0.01, total: 1 });
+  });
+
   it("totals the rounded columns, so a printed row adds up", () => {
     const [bill] = accountBills([
       { accountId: "111", accountName: "Prod", recordType: "Usage", usd: 10.004 },
@@ -173,9 +237,12 @@ describe("BILLING_STATEMENT", () => {
     expect(BILLING_STATEMENT).toContain("count_if(priced.is_unpriced) AS unpriced_records");
   });
 
-  it("leaves the rounding to the totals", () => {
-    expect(BILLING_STATEMENT).toContain("sum(priced.usd) AS usd");
-    expect(BILLING_STATEMENT).not.toContain("round(");
+  it("rounds each line, each workspace and the whole from the unrounded sums", () => {
+    expect(BILLING_STATEMENT).toContain("round(sum(priced.usd), 2) AS usd");
+    expect(BILLING_STATEMENT).toContain(
+      "round(sum(sum(priced.usd)) OVER (PARTITION BY priced.workspace_id), 2) AS workspace_usd",
+    );
+    expect(BILLING_STATEMENT).toContain("round(sum(sum(priced.usd)) OVER (), 2) AS total_usd");
   });
 });
 
@@ -200,8 +267,8 @@ describe("workspaceBills", () => {
   it("keeps usage billed to no workspace, and reads a missing amount as nothing", () => {
     const bills = workspaceBills(
       [
-        [null, null, "DEFAULT_STORAGE", null, null, null, "12.50", "0"],
-        [null, null, "NETWORKING", null, null, null, null, null],
+        [null, null, "DEFAULT_STORAGE", null, null, null, "12.50", "0", "12.50", "12.50"],
+        [null, null, "NETWORKING", null, null, null, null, null, "12.50", "12.50"],
       ],
       new Map(),
     );
@@ -223,10 +290,32 @@ describe("workspaceBills", () => {
   it("keeps two jobs of one name apart, and names by its id what has no name", () => {
     const [workspace] = workspaceBills(
       [
-        ["10", "prod-workspace", "JOBS", "job", "701", "Export", "50.00", "0"],
-        ["10", "prod-workspace", "JOBS", "job", "702", "Export", "25.00", "0"],
-        ["10", "prod-workspace", "SQL", "warehouse", "wh-far", null, "70.00", "0"],
-        ["10", "prod-workspace", "SQL", "warehouse", "wh-farther", null, "40.00", "0"],
+        ["10", "prod-workspace", "JOBS", "job", "701", "Export", "50.00", "0", "185.00", "185.00"],
+        ["10", "prod-workspace", "JOBS", "job", "702", "Export", "25.00", "0", "185.00", "185.00"],
+        [
+          "10",
+          "prod-workspace",
+          "SQL",
+          "warehouse",
+          "wh-far",
+          null,
+          "70.00",
+          "0",
+          "185.00",
+          "185.00",
+        ],
+        [
+          "10",
+          "prod-workspace",
+          "SQL",
+          "warehouse",
+          "wh-farther",
+          null,
+          "40.00",
+          "0",
+          "185.00",
+          "185.00",
+        ],
       ],
       new Map(),
     );
@@ -242,8 +331,30 @@ describe("workspaceBills", () => {
   it("keeps a workspace with a net credit, so the total is what was billed", () => {
     const bills = workspaceBills(
       [
-        ["10", "prod-workspace", "SQL", "warehouse", "wh-1", "Backend API", "20.00", "0"],
-        ["20", "dev-workspace", "SQL", "warehouse", "wh-2", "Backend API", "-3.00", "0"],
+        [
+          "10",
+          "prod-workspace",
+          "SQL",
+          "warehouse",
+          "wh-1",
+          "Backend API",
+          "20.00",
+          "0",
+          "20.00",
+          "17.00",
+        ],
+        [
+          "20",
+          "dev-workspace",
+          "SQL",
+          "warehouse",
+          "wh-2",
+          "Backend API",
+          "-3.00",
+          "0",
+          "-3.00",
+          "17.00",
+        ],
       ],
       new Map(),
     );
@@ -254,7 +365,7 @@ describe("workspaceBills", () => {
     ]);
   });
 
-  it("totals many runs of under a cent each before rounding", () => {
+  it("takes a workspace's total from the statement, where many lines of under a cent still add up", () => {
     const runs = Array.from({ length: 1000 }, (_, run) => [
       "40",
       "sandbox-workspace",
@@ -262,8 +373,10 @@ describe("workspaceBills", () => {
       "job",
       String(run),
       "Export",
-      "0.004",
+      "0.00",
       "0",
+      "4.00",
+      "4.00",
     ]);
 
     const [workspace] = workspaceBills(runs, new Map());
@@ -272,12 +385,60 @@ describe("workspaceBills", () => {
     expect(workspace.components[0].usd).toBe(0);
   });
 
+  it("keeps a workspace whose half cent of credit the statement rounded away from zero", () => {
+    const bills = workspaceBills(
+      [
+        [
+          "10",
+          "prod-workspace",
+          "SQL",
+          "warehouse",
+          "wh-1",
+          "Backend API",
+          "1.01",
+          "0",
+          "1.01",
+          "1.00",
+        ],
+        [
+          "20",
+          "dev-workspace",
+          "SQL",
+          "warehouse",
+          "wh-2",
+          "Backend API",
+          "-0.01",
+          "0",
+          "-0.01",
+          "1.00",
+        ],
+      ],
+      new Map(),
+    );
+
+    expect(bills.map((bill) => [bill.name, bill.total])).toEqual([
+      ["prod-workspace", 1.01],
+      ["dev-workspace", -0.01],
+    ]);
+  });
+
   it("counts the usage records that have no list price", () => {
     const bills = workspaceBills(
       [
-        ["10", "prod-workspace", "SQL", "warehouse", "wh-1", "Backend API", "20.00", "0"],
-        ["10", "prod-workspace", "NEW_PRODUCT", null, null, null, null, "4"],
-        ["20", "dev-workspace", "NEW_PRODUCT", null, null, null, null, "2"],
+        [
+          "10",
+          "prod-workspace",
+          "SQL",
+          "warehouse",
+          "wh-1",
+          "Backend API",
+          "20.00",
+          "0",
+          "20.00",
+          "20.00",
+        ],
+        ["10", "prod-workspace", "NEW_PRODUCT", null, null, null, null, "4", "20.00", "20.00"],
+        ["20", "dev-workspace", "NEW_PRODUCT", null, null, null, null, "2", null, "20.00"],
       ],
       new Map(),
     );
@@ -323,6 +484,20 @@ describe("readBill", () => {
       { name: "from", value: "2026-11-01", type: "DATE" },
       { name: "to", value: "2026-12-01", type: "DATE" },
     ]);
+  });
+
+  it("takes the Databricks total from the statement, with the workspaces too small to list", async () => {
+    const rows = [
+      ["10", "a-workspace", "SQL", null, null, null, "0.00", "0", "0.00", "0.01"],
+      ["20", "b-workspace", "SQL", null, null, null, "0.00", "0", "0.00", "0.01"],
+    ];
+    const tiny = sources({
+      warehouse: { rows: vi.fn<Warehouse["rows"]>().mockResolvedValue(rows) },
+    });
+
+    const bill = await readBill(NOVEMBER, tiny);
+
+    expect(bill.databricks).toEqual({ workspaces: [], total: 0.01, unpricedRecords: 0 });
   });
 
   it("gives the reason for a bill it could not read, and still reads the other", async () => {
@@ -414,8 +589,30 @@ describe("summaryOf", () => {
 
   it("shows a credit of a dollar or more, and a total that takes it off", async () => {
     const rows = [
-      ["10", "prod-workspace", "SQL", "warehouse", "wh-1", "Backend API", "20.00", "0"],
-      ["20", "dev-workspace", "SQL", "warehouse", "wh-2", "Refunded warehouse", "-3.00", "0"],
+      [
+        "10",
+        "prod-workspace",
+        "SQL",
+        "warehouse",
+        "wh-1",
+        "Backend API",
+        "20.00",
+        "0",
+        "20.00",
+        "17.00",
+      ],
+      [
+        "20",
+        "dev-workspace",
+        "SQL",
+        "warehouse",
+        "wh-2",
+        "Refunded warehouse",
+        "-3.00",
+        "0",
+        "-3.00",
+        "17.00",
+      ],
     ];
     const credited = sources({
       warehouse: { rows: vi.fn<Warehouse["rows"]>().mockResolvedValue(rows) },
@@ -430,7 +627,7 @@ describe("summaryOf", () => {
   it("says how many usage records had no list price", async () => {
     const rows = [
       ...BILLING_ROWS,
-      ["10", "prod-workspace", "NEW_PRODUCT", null, null, null, null, "4"],
+      ["10", "prod-workspace", "NEW_PRODUCT", null, null, null, null, "4", "2919.25", "3095.39"],
     ];
     const unpriced = sources({
       warehouse: { rows: vi.fn<Warehouse["rows"]>().mockResolvedValue(rows) },
@@ -438,13 +635,13 @@ describe("summaryOf", () => {
 
     const summary = summaryOf(await readBill(NOVEMBER, unpriced), "out.json");
 
-    expect(summary).toContain("4 usage records have no list price and are in no figure above.");
+    expect(summary).toContain("Usage records with no list price, in no figure above: 4");
     expect(summaryOf(await readBill(NOVEMBER, sources()), "out.json")).not.toContain(
       "no list price",
     );
   });
 
-  it("gives the number of accounts with charges and claims nothing about the bill's scope", async () => {
+  it("gives the number of accounts AWS answered for and claims nothing about the bill's scope", async () => {
     const oneAccount = vi
       .fn<BillReader["charges"]>()
       .mockResolvedValue({ charges: CHARGES.slice(0, 2), isEstimated: false });
@@ -455,10 +652,10 @@ describe("summaryOf", () => {
     const summaryWith = async (charges: BillReader["charges"]) =>
       summaryOf(await readBill(NOVEMBER, sources({ bill: { charges } })), "out.json");
 
-    expect(await summaryWith(oneAccount)).toContain("1 account had charges.");
-    expect(await summaryWith(noAccount)).toContain("No account had charges.");
+    expect(await summaryWith(oneAccount)).toContain("AWS answered for 1 account.");
+    expect(await summaryWith(noAccount)).toContain("AWS answered for no account.");
     expect(summaryOf(await readBill(NOVEMBER, sources()), "out.json")).toContain(
-      "2 accounts had charges.",
+      "AWS answered for 2 accounts.",
     );
     expect(await summaryWith(oneAccount)).not.toContain("organization");
   });

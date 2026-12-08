@@ -128,8 +128,11 @@ export interface AccountBill {
   total: number;
 }
 
+// Half a cent rounds away from zero, on the decimal digits. Math.round on usd * 100 takes 1.005 for
+// 100.4999 and sends -0.5 to zero, which loses a credit.
 function cents(usd: number): number {
-  return Math.round(usd * 100) / 100;
+  const magnitude = Number(`${Math.round(Number(`${Math.abs(usd)}e2`))}e-2`);
+  return usd < 0 ? -magnitude : magnitude;
 }
 
 export function accountBills(charges: AccountCharge[]): AccountBill[] {
@@ -168,7 +171,9 @@ export function accountBills(charges: AccountCharge[]): AccountBill[] {
 /**
  * A month of Databricks usage at list price, priced as the heartbeat prices it
  * (apps/data/src/lib/openjii/openjii/heartbeat/costs.py). Grouped by the id of the pipeline,
- * warehouse or job, since two of them can share a name or have none.
+ * warehouse or job, since two of them can share a name or have none. Each line, each workspace and
+ * the whole are rounded here from the unrounded sums, on decimals, so a thousand runs of half a cent
+ * still add up and no figure is rounded twice.
  */
 export const BILLING_STATEMENT = `
   WITH priced AS (
@@ -208,8 +213,10 @@ export const BILLING_STATEMENT = `
            max(warehouses.name),
            max_by(priced.job_name, priced.usage_end_time) FILTER (WHERE priced.job_name IS NOT NULL)
          ) AS name,
-         sum(priced.usd) AS usd,
-         count_if(priced.is_unpriced) AS unpriced_records
+         round(sum(priced.usd), 2) AS usd,
+         count_if(priced.is_unpriced) AS unpriced_records,
+         round(sum(sum(priced.usd)) OVER (PARTITION BY priced.workspace_id), 2) AS workspace_usd,
+         round(sum(sum(priced.usd)) OVER (), 2) AS total_usd
   FROM priced
   LEFT JOIN system.access.workspaces_latest workspaces ON workspaces.workspace_id = priced.workspace_id
   LEFT JOIN warehouses
@@ -290,35 +297,39 @@ export function workspaceBills(
     name,
     usd,
     unpriced,
+    workspaceUsd,
   ] of rows) {
     const id = workspaceId ?? "";
     const bill = bills.get(id) ?? {
       id,
       name: workspaceName ?? (id === "" ? "no workspace" : id),
-      total: 0,
+      total: Number(workspaceUsd ?? 0),
       unpricedRecords: 0,
       components: [],
     };
 
-    const amount = Number(usd ?? 0);
     bill.components.push({
       product: product ?? "",
       name: componentName(kind, componentId, name, pipelines),
-      usd: cents(amount),
+      usd: Number(usd ?? 0),
     });
-    // Unrounded, or a thousand runs of half a cent each would total nothing.
-    bill.total += amount;
     bill.unpricedRecords += Number(unpriced ?? 0);
     bills.set(id, bill);
   }
 
   return (
     [...bills.values()]
-      .map((bill) => ({ ...bill, total: cents(bill.total) }))
-      // A net credit stays, or the total would overstate what was billed.
+      // A net credit stays, or the workspaces would not account for the total.
       .filter((bill) => bill.total !== 0 || bill.unpricedRecords > 0)
       .sort((a, b) => b.total - a.total)
   );
+}
+
+const TOTAL_COLUMN = 9;
+
+/** The statement's own total, which also holds the workspaces too small to list. */
+export function billedTotal(rows: (string | null)[][]): number {
+  return Number(rows[0]?.[TOTAL_COLUMN] ?? 0);
 }
 
 export interface Bill {
@@ -404,7 +415,7 @@ export async function readBill(window: MonthWindow, sources: BillSources): Promi
   const workspaces = workspaceBills(rows, pipelines);
   bill.databricks = {
     workspaces,
-    total: cents(workspaces.reduce((sum, workspace) => sum + workspace.total, 0)),
+    total: billedTotal(rows),
     unpricedRecords: workspaces.reduce((sum, workspace) => sum + workspace.unpricedRecords, 0),
   };
   return bill;
@@ -450,11 +461,11 @@ function workspaceLines(workspace: WorkspaceBill): string {
 }
 
 // The answer cannot say whether it is the organization's bill or one account's, so it gives the count.
-function chargedAccounts(count: number): string {
+function answeredAccounts(count: number): string {
   if (count === 0) {
-    return "No account had charges.";
+    return "AWS answered for no account.";
   }
-  return count === 1 ? "1 account had charges." : `${count} accounts had charges.`;
+  return count === 1 ? "AWS answered for 1 account." : `AWS answered for ${count} accounts.`;
 }
 
 export function summaryOf(bill: Bill, output: string): string {
@@ -468,7 +479,7 @@ export function summaryOf(bill: Bill, output: string): string {
     text += `\n${"AWS by account".padEnd(NAME_WIDTH)}${columns.join("")}\n`;
     text += bill.aws.accounts.map(accountLine).join("");
     text += wideLine("  total", bill.aws.total);
-    text += `${chargedAccounts(bill.aws.accounts.length)}\n`;
+    text += `${answeredAccounts(bill.aws.accounts.length)}\n`;
     if (bill.aws.isEstimated) {
       text += "AWS marks these figures as estimated, so they can still change.\n";
     }
@@ -479,7 +490,7 @@ export function summaryOf(bill: Bill, output: string): string {
     text += bill.databricks.workspaces.map(workspaceLines).join("");
     text += wideLine("  total", bill.databricks.total);
     if (bill.databricks.unpricedRecords > 0) {
-      text += `${bill.databricks.unpricedRecords} usage records have no list price and are in no figure above.\n`;
+      text += `Usage records with no list price, in no figure above: ${bill.databricks.unpricedRecords}\n`;
     }
   }
 
