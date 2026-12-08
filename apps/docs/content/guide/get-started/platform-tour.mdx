@@ -3,6 +3,8 @@ title: "A tour of the platform"
 description: "Find your way around the openJII web platform: the sidebar, Home, command palette, keyboard shortcuts, and notifications."
 ---
 
+{/* verified: code@d4e747880 2026-12-08 */}
+
 Once you are signed in, everything in openJII lives inside one consistent shell.
 This page is a quick visual tour of that shell so you know where to look before
 diving into experiments and data.
@@ -12,7 +14,7 @@ diving into experiments and data.
 The left sidebar is your main navigation: experiments, protocols, macros,
 workbooks, organizations, and devices. You can collapse it to get more room for your data; when
 collapsed, hovering the left edge peeks it back open, and the button in the compact
-page header reopens it permanently. Near the bottom, **What's New** lists recent platform
+page header reopens it permanently. Near the bottom, **What's new** lists recent platform
 releases, the bell holds your **Notifications**, and **Documentation** opens this
 site. Your profile menu, the light/dark theme toggle, and the language selector sit
 in the footer.
@@ -45,6 +47,8 @@ You can also find a workbook by a phrase in its text cells or question text.
 Matches in the workbook's name rank above matches in its description, which
 rank above matches in its cells.
 
+![Command palette open over Home](/img/chrome-refresh/command-palette.webp)
+
 ## Keyboard shortcuts
 
 Press <kbd>G</kbd> followed by a letter to move between sections.
@@ -60,6 +64,8 @@ between pages. When several lists are visible, these keys use the last list you 
 Press <kbd>/</kbd> to focus the available search field and <kbd>?</kbd> to open the full shortcut
 reference. Shortcuts leave text fields and open menus alone while you type.
 
+![Keyboard shortcut cheatsheet](/img/chrome-refresh/cheatsheet.webp)
+
 ## Notifications
 
 The bell near the bottom of the sidebar is where the platform tells you something
@@ -69,8 +75,10 @@ administer, your role in an organization changed or you were removed from it,
 somebody gave you, changed or removed your access to something shared with you
 directly, something shared with you was deleted or moved to another
 organization, an experiment you administer went public because its embargo
-ended, a workbook an experiment you administer uses has a newer version, an
-API key or a passkey was added to your account, a calibration run on a device
+ended, a workbook an experiment you administer uses has a newer version, a
+PhotosynQ project transfer you asked for was received or completed, an API key
+or a passkey was added to your account, your email address was changed, a
+calibration run on a device
 you manage is waiting for approval, a run you started was approved or
 rejected, or an export or an upload of yours is ready or failed. A dot on the
 bell means you have something unread.
@@ -78,8 +86,9 @@ bell means you have something unread.
 Opening a notification marks it read and takes you to what it is about. A join
 request opens that experiment's Collaborators page or that organization's Members
 page, where you approve or decline it; an approval opens the experiment or
-organization you were let into. A declined request links nowhere, since there is
-nothing left to open. An invitation to an organization arrives here too, and opens
+organization you were let into. A declined request, a removal from an
+organization, revoked access and a deletion link nowhere, since there is nothing
+left to open. An invitation to an organization arrives here too, and opens
 your Invitations tab, where you accept or decline it.
 
 **Mark all read** clears the dot and nothing else — a join request you have not
@@ -109,7 +118,7 @@ The gear in the bell's header — or **Account → Notifications** — opens one
 switch per category. Switching a category off only stops the email: every
 notification still arrives in the bell, whatever the switches say. Account
 security is the exception you cannot turn off: a new API key or passkey on your
-account always reaches you by email, and sign-in codes arrive whatever you
+account, or a change of your email address, always reaches you by email, and sign-in codes arrive whatever you
 choose here.
 
 Every category can be switched except **Account security**, which is marked
@@ -227,7 +236,9 @@ publishes on its own and names nobody. An experiment fed only by loggers shows
 the devices that reported rather than a contributor count.
 
 The figures come from the platform metrics pipeline, which refreshes them every
-hour, and the platform caches them for up to another hour. Where an
+hour, and the platform caches them, usually for up to another hour. After a
+quiet spell the cached figures can be a few hours older while a fresh copy
+loads in the background. Where an
 experiment's pages read the serving store, its overview counts new measurements
 within a minute or two while its tab is visible. If those figures cannot be read,
 the overview's **Activity** section says so. Anything with nothing to report
