@@ -27,7 +27,8 @@ export function useSignOut() {
     onSuccess: async () => {
       // Clear session cache
       queryClient.setQueryData(["auth", "session"], null);
-      void queryClient.invalidateQueries({ queryKey: ["auth"] });
+      // Stale is enough for the next session; refetching now could only be refused.
+      void queryClient.invalidateQueries({ queryKey: ["auth"], refetchType: "none" });
 
       // The module-level QueryClient survives sign-out, while resource detail
       // caches are not principal-scoped and carry private content/capabilities.

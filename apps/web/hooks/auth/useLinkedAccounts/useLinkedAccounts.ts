@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrincipal } from "@/components/auth/principal-context";
 import { unwrapAuthResult } from "@/hooks/organization/auth-organization-result";
 import { useQuery } from "@tanstack/react-query";
 
@@ -12,8 +13,11 @@ export const LINKED_ACCOUNTS_KEY = ["auth", "accounts"] as const;
  * the account-info lookup take; `accountId` is the provider's own id (an ORCID iD).
  */
 export function useLinkedAccounts() {
+  const { userId } = usePrincipal();
+
   return useQuery({
     queryKey: LINKED_ACCOUNTS_KEY,
     queryFn: async () => unwrapAuthResult(await authClient.listAccounts()),
+    enabled: !!userId,
   });
 }

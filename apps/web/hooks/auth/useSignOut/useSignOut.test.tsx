@@ -17,16 +17,19 @@ import {
   createLinkedAccount,
   createPasskey,
   createSearchResult,
+  createSession,
+  createUseSessionResult,
 } from "@/test/factories";
 import { render, fireEvent, screen, waitFor } from "@/test/test-utils";
 import { renderHook, createTestQueryClient } from "@/test/test-utils";
 import { useEffect } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_INFO_KEY } from "~/hooks/auth/useAccountInfo/useAccountInfo";
 import { LINKED_ACCOUNTS_KEY } from "~/hooks/auth/useLinkedAccounts/useLinkedAccounts";
-import { PASSKEYS_KEY } from "~/hooks/auth/usePasskeys/usePasskeys";
+import { PASSKEYS_KEY, usePasskeys } from "~/hooks/auth/usePasskeys/usePasskeys";
+import { useSignInMethods } from "~/hooks/auth/useSignInMethods/useSignInMethods";
 
-import { authClient } from "@repo/auth/client";
+import { authClient, useSession } from "@repo/auth/client";
 
 import { useSignOut } from "./useSignOut";
 
@@ -181,5 +184,44 @@ describe("useSignOut", () => {
     for (const key of [...detailKeys, ...listKeys]) {
       expect(queryClient.getQueryData(key)).toBeUndefined();
     }
+  });
+
+  describe("while the person's sign-in methods are on screen", () => {
+    beforeEach(() => {
+      vi.mocked(authClient.signOut).mockResolvedValue({ data: { success: true }, error: null });
+      vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
+    });
+
+    afterEach(() => {
+      vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+    });
+
+    it("does not ask for the passkeys again on the way out", async () => {
+      const { result } = renderHook(() => {
+        usePasskeys();
+        return useSignOut();
+      });
+      await waitFor(() => expect(authClient.passkey.listUserPasskeys).toHaveBeenCalledOnce());
+
+      await result.current.mutateAsync();
+
+      expect(authClient.passkey.listUserPasskeys).toHaveBeenCalledOnce();
+    });
+
+    it("asks for neither the passkeys nor the accounts once the session has ended", async () => {
+      const { result, rerender } = renderHook(() => {
+        useSignInMethods();
+        return useSignOut();
+      });
+      await waitFor(() => expect(authClient.passkey.listUserPasskeys).toHaveBeenCalledOnce());
+      await waitFor(() => expect(authClient.listAccounts).toHaveBeenCalledOnce());
+
+      await result.current.mutateAsync();
+      vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+      rerender();
+
+      expect(authClient.passkey.listUserPasskeys).toHaveBeenCalledOnce();
+      expect(authClient.listAccounts).toHaveBeenCalledOnce();
+    });
   });
 });

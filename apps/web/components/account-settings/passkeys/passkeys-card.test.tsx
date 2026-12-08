@@ -16,6 +16,7 @@ vi.mock("@repo/i18n", () => ({
 
 describe("PasskeysCard", () => {
   beforeEach(() => {
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
     vi.mocked(authClient.passkey.listUserPasskeys).mockResolvedValue({ data: [], error: null });
   });
 
