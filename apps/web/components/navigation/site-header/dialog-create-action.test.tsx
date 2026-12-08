@@ -1,10 +1,14 @@
 import { render, screen, userEvent } from "@/test/test-utils";
 import { usePathname } from "next/navigation";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { DialogCreateAction } from "./dialog-create-action";
 
 describe("DialogCreateAction", () => {
+  afterEach(() => {
+    sessionStorage.clear();
+  });
+
   it("returns to the calibration list when started from a calibration's detail page", async () => {
     vi.mocked(usePathname).mockReturnValue("/en/platform/calibrations/cal-1");
     const user = userEvent.setup();
