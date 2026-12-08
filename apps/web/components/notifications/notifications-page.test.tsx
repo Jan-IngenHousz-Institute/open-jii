@@ -1,10 +1,12 @@
+import { createSession, createUseSessionResult } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { Notification } from "@repo/api/domains/notification/notification.schema";
+import { useSession } from "@repo/auth/client";
 
 import { NotificationsPage } from "./notifications-page";
 
@@ -44,6 +46,14 @@ const categoryFilter = () => screen.getByRole("combobox", { name: "filters.categ
 const lastQuery = (spy: { calls: { query: Record<string, string> }[] }) => spy.calls.at(-1)?.query;
 
 describe("<NotificationsPage />", () => {
+  beforeEach(() => {
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
+  });
+
+  afterEach(() => {
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+  });
+
   it("lists what it was given", async () => {
     server.mount(contract.notifications.getUnreadNotificationCount, { body: { count: 1 } });
     server.mount(contract.notifications.listNotifications, {
@@ -54,6 +64,22 @@ describe("<NotificationsPage />", () => {
 
     expect(await screen.findByText("types.experiment_join_request_received")).toBeVisible();
     expect(screen.getByTestId("notification-unread-dot")).toBeInTheDocument();
+  });
+
+  it("drops the previous person's rows and Mark all read once the session has ended", async () => {
+    server.mount(contract.notifications.getUnreadNotificationCount, { body: { count: 1 } });
+    server.mount(contract.notifications.listNotifications, {
+      body: page([createNotification()]),
+    });
+    const { rerender } = render(<NotificationsPage />);
+    expect(await screen.findByText("types.experiment_join_request_received")).toBeVisible();
+    expect(markAllRead()).toBeEnabled();
+
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+    rerender(<NotificationsPage />);
+
+    expect(screen.queryByText("types.experiment_join_request_received")).not.toBeInTheDocument();
+    expect(markAllRead()).toBeDisabled();
   });
 
   it("offers Mark all read against the rows on screen, not only against the count", async () => {
