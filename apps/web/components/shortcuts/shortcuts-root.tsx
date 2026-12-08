@@ -138,7 +138,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
     (event) => {
       if (blockedByFocus(event) || pathname.endsWith("/new")) return;
       const section = sectionFromPath(pathname);
-      if (!section || (section === "calibrations" && !isCalibrationEnabled)) return;
+      if (!section || section === "calibrations") return;
       event.preventDefault();
       requestCreate(section, { locale, pathname, navigate: (path) => router.push(path) });
       hint(create);

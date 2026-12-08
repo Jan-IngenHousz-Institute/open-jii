@@ -137,13 +137,20 @@ describe("ShortcutsRoot", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("C returns to the calibration list to start creation from a detail page", () => {
-    vi.mocked(usePathname).mockReturnValue("/en-US/platform/calibrations/cal-1");
-    const { router } = renderShortcuts(undefined, "en-US", true);
-    key("c");
-    expect(router.push).toHaveBeenCalledWith("/en-US/platform/calibrations");
-    sessionStorage.clear();
-  });
+  // Creating a calibration posts straight away, so a stray key must not start one.
+  it.each(["/en-US/platform/calibrations", "/en-US/platform/calibrations/cal-1"])(
+    "C does nothing on %s",
+    (path) => {
+      vi.mocked(usePathname).mockReturnValue(path);
+      const handler = vi.fn();
+      renderHook(() => useCreateRequest("calibrations", handler));
+      const { router } = renderShortcuts(undefined, "en-US", true);
+      key("c");
+      expect(handler).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+      expect(sessionStorage.length).toBe(0);
+    },
+  );
 
   it("C does nothing in the read-only archive", () => {
     vi.mocked(usePathname).mockReturnValue("/en-US/platform/experiments-archive");
