@@ -4,7 +4,7 @@ import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
 import { Keyboard, Send, Sparkles } from "lucide-react";
 import type * as React from "react";
 
-import type { CreateSection } from "./create-action";
+import type { CreateSection } from "./create-request";
 import { CHEATSHEET_OPEN_EVENT } from "./shortcut-events";
 
 export type ShortcutScope = "goTo" | "section" | "list" | "dataTable" | "global";

@@ -1,13 +1,12 @@
 "use client";
 
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
-import { OPEN_WORKBOOK_CREATE_EVENT } from "@/components/navigation/site-header/platform-header-events";
 import { OrganizationPicker } from "@/components/organizations/organization-picker";
-import { consumeCreateOnArrival } from "@/components/shortcuts/create-action";
+import { useCreateRequest } from "@/components/shortcuts/use-create-request";
 import { useLocale } from "@/hooks/useLocale";
 import { useWorkbookCreate } from "@/hooks/workbook/useWorkbookCreate/useWorkbookCreate";
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -41,12 +40,8 @@ export function WorkbookCreateDialog() {
     onSuccess: (data) => router.push(`/${locale}/platform/workbooks/${data.id}`),
   });
 
-  useEffect(() => {
-    const openCreate = () => setCreateOpen(true);
-    window.addEventListener(OPEN_WORKBOOK_CREATE_EVENT, openCreate);
-    consumeCreateOnArrival("workbooks");
-    return () => window.removeEventListener(OPEN_WORKBOOK_CREATE_EVENT, openCreate);
-  }, []);
+  const openCreate = useCallback(() => setCreateOpen(true), []);
+  useCreateRequest("workbooks", openCreate);
 
   const handleCreate = () => {
     if (isCreating) return;

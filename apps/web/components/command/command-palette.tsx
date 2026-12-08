@@ -2,8 +2,8 @@
 
 import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
-import { runCreateAction } from "@/components/shortcuts/create-action";
-import type { CreateSection } from "@/components/shortcuts/create-action";
+import { requestCreate } from "@/components/shortcuts/create-request";
+import type { CreateSection } from "@/components/shortcuts/create-request";
 import { shortcutsFor } from "@/components/shortcuts/shortcut-catalogue";
 import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
@@ -63,7 +63,7 @@ export function CommandPalette({ locale }: { locale: string }) {
     (section: CreateSection) => {
       setOpen(false);
       setQuery("");
-      runCreateAction(section, locale, pathname, (path) => router.push(path));
+      requestCreate(section, { locale, pathname, navigate: (path) => router.push(path) });
     },
     [locale, pathname, router],
   );

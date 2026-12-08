@@ -1,4 +1,4 @@
-import { OPEN_WORKBOOK_CREATE_EVENT } from "@/components/navigation/site-header/platform-header-events";
+import { requestCreate } from "@/components/shortcuts/create-request";
 import { createWorkbook } from "@/test/factories";
 import { arrayParam, listEnvelope as envelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
@@ -22,7 +22,11 @@ function renderWorkbooks() {
 
 function openCreateDialog() {
   return act(() => {
-    window.dispatchEvent(new Event(OPEN_WORKBOOK_CREATE_EVENT));
+    requestCreate("workbooks", {
+      locale: "en-US",
+      pathname: "/en-US/platform/workbooks",
+      navigate: vi.fn(),
+    });
   });
 }
 

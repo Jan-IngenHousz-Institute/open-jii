@@ -1,11 +1,11 @@
-import { OPEN_CALIBRATION_CREATE_EVENT } from "@/components/navigation/site-header/platform-header-events";
+import { requestCreate } from "@/components/shortcuts/create-request";
 import { createCalibrationDefinition, createCalibrationDefinitionSummary } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import { act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
@@ -114,7 +114,11 @@ describe("ListCalibrationDefinitions", () => {
     expect(await screen.findByText("iot.calibration.library.empty")).toBeInTheDocument();
 
     act(() => {
-      window.dispatchEvent(new Event(OPEN_CALIBRATION_CREATE_EVENT));
+      requestCreate("calibrations", {
+        locale: "en-US",
+        pathname: "/en-US/platform/calibrations",
+        navigate: vi.fn(),
+      });
     });
 
     await waitFor(() => {

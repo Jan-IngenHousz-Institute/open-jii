@@ -11,7 +11,7 @@ import * as React from "react";
 import { useTranslation } from "@repo/i18n";
 import { useSidebar } from "@repo/ui/components/sidebar";
 
-import { runCreateAction, sectionFromPath } from "./create-action";
+import { requestCreate, sectionFromPath } from "./create-request";
 import { GoToSequence } from "./go-to-sequence";
 import type { GoToShortcut } from "./go-to-shortcut";
 import { blockedByFocus, focusInlineSearch } from "./keyboard-shortcut-target";
@@ -115,18 +115,9 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
     (event) => {
       if (blockedByFocus(event) || pathname.endsWith("/new")) return;
       const section = sectionFromPath(pathname);
-      if (
-        section !== "experiments" &&
-        section !== "protocols" &&
-        section !== "macros" &&
-        section !== "organizations" &&
-        section !== "workbooks" &&
-        section !== "devices" &&
-        !(section === "calibrations" && isCalibrationEnabled)
-      )
-        return;
+      if (!section || (section === "calibrations" && !isCalibrationEnabled)) return;
       event.preventDefault();
-      runCreateAction(section, locale, pathname, (path) => router.push(path));
+      requestCreate(section, { locale, pathname, navigate: (path) => router.push(path) });
       showShortcutHint({ keys: ["C"], label: t("shortcuts.create") });
     },
     GUARD_OPTS,

@@ -1,0 +1,97 @@
+import { renderHook } from "@/test/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { requestCreate, sectionFromPath } from "./create-request";
+import type { CreateSection, DialogCreateSection } from "./create-request";
+import { useCreateRequest } from "./use-create-request";
+
+function request(section: CreateSection, pathname: string) {
+  const navigate = vi.fn();
+  requestCreate(section, { locale: "en-US", pathname, navigate });
+  return navigate;
+}
+
+function mountOwner(section: DialogCreateSection) {
+  const open = vi.fn();
+  const owner = renderHook(() => useCreateRequest(section, open));
+  return { open, unmount: owner.unmount };
+}
+
+beforeEach(() => sessionStorage.clear());
+
+describe("sectionFromPath", () => {
+  it.each([
+    ["/en-US/platform/experiments", "experiments"],
+    ["/en-US/platform/workbooks/wb-1", "workbooks"],
+    ["/en-US/platform/calibrations", "calibrations"],
+  ])("finds the create section of %s", (pathname, section) => {
+    expect(sectionFromPath(pathname)).toBe(section);
+  });
+
+  it.each(["/en-US/platform/experiments-archive", "/en-US/platform", "/en-US/login"])(
+    "finds none on %s",
+    (pathname) => {
+      expect(sectionFromPath(pathname)).toBeUndefined();
+    },
+  );
+});
+
+describe("requestCreate and useCreateRequest", () => {
+  it.each(["experiments", "protocols", "macros", "organizations"] as const)(
+    "sends %s to its create form, unless already there",
+    (section) => {
+      expect(request(section, "/en-US/platform/workbooks")).toHaveBeenCalledWith(
+        `/en-US/platform/${section}/new`,
+      );
+      expect(request(section, `/en-US/platform/${section}/new`)).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["workbooks", "/en-US/platform/workbooks/wb-1"],
+    ["devices", "/en-US/platform/devices/device-1"],
+    ["calibrations", "/en-US/platform/calibrations"],
+  ] as const)("opens the %s dialog in place on %s", (section, pathname) => {
+    const { open } = mountOwner(section);
+
+    const navigate = request(section, pathname);
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["workbooks", "/en-US/platform/experiments"],
+    ["devices", "/en-US/platform/protocols"],
+    ["calibrations", "/en-US/platform/macros"],
+    ["calibrations", "/en-US/platform/calibrations/cal-1"],
+  ] as const)("opens the %s dialog once on arrival from %s", (section, pathname) => {
+    const navigate = request(section, pathname);
+    expect(navigate).toHaveBeenCalledWith(`/en-US/platform/${section}`);
+
+    const arrival = mountOwner(section);
+    expect(arrival.open).toHaveBeenCalledTimes(1);
+    arrival.unmount();
+
+    const revisit = mountOwner(section);
+    expect(revisit.open).not.toHaveBeenCalled();
+  });
+
+  it("leaves a dialog closed when the request was for another section", () => {
+    request("devices", "/en-US/platform/experiments");
+
+    const { open } = mountOwner("workbooks");
+
+    expect(open).not.toHaveBeenCalled();
+    expect(mountOwner("devices").open).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops opening the dialog once its owner unmounts", () => {
+    const { open, unmount } = mountOwner("workbooks");
+    unmount();
+
+    request("workbooks", "/en-US/platform/workbooks");
+
+    expect(open).not.toHaveBeenCalled();
+  });
+});

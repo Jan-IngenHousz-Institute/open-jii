@@ -1,8 +1,4 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
-import {
-  OPEN_DEVICE_REGISTER_EVENT,
-  OPEN_WORKBOOK_CREATE_EVENT,
-} from "@/components/navigation/site-header/platform-header-events";
 import { NOTIFICATION_BELL_OPEN_EVENT } from "@/components/notifications/notifications-popover";
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
 import { render, fireEvent, screen } from "@/test/test-utils";
@@ -12,6 +8,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 
+import { listenForCreateRequest } from "./create-request";
 import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
 import { ShortcutHint } from "./shortcut-hint";
 import { ShortcutsRoot } from "./shortcuts-root";
@@ -128,17 +125,17 @@ describe("ShortcutsRoot", () => {
   });
 
   it.each([
-    ["/en-US/platform/workbooks/wb-1", OPEN_WORKBOOK_CREATE_EVENT],
-    ["/en-US/platform/devices/device-1", OPEN_DEVICE_REGISTER_EVENT],
-  ])("C opens the section dialog on %s", (path, eventName) => {
+    ["/en-US/platform/workbooks/wb-1", "workbooks"],
+    ["/en-US/platform/devices/device-1", "devices"],
+  ] as const)("C opens the section dialog on %s", (path, section) => {
     vi.mocked(usePathname).mockReturnValue(path);
     const handler = vi.fn();
-    window.addEventListener(eventName, handler);
+    const stopListening = listenForCreateRequest(section, handler);
     const { router } = renderShortcuts();
     key("c");
     expect(handler).toHaveBeenCalledTimes(1);
     expect(router.push).not.toHaveBeenCalled();
-    window.removeEventListener(eventName, handler);
+    stopListening();
   });
 
   it("C returns to the calibration list to start creation from a detail page", () => {

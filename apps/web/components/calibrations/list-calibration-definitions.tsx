@@ -1,14 +1,13 @@
 "use client";
 
-import { OPEN_CALIBRATION_CREATE_EVENT } from "@/components/navigation/site-header/platform-header-events";
 import { OverviewTable } from "@/components/overview-table/overview-table";
 import { OverviewToolbar } from "@/components/overview-toolbar";
-import { consumeCreateOnArrival } from "@/components/shortcuts/create-action";
+import { useCreateRequest } from "@/components/shortcuts/use-create-request";
 import { useAllCalibrationDefinitions } from "@/hooks/iot/useAllCalibrationDefinitions/useAllCalibrationDefinitions";
 import { useCreateCalibrationDefinition } from "@/hooks/iot/useCreateCalibrationDefinition/useCreateCalibrationDefinition";
 import { useLocale } from "@/hooks/useLocale";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
 import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -54,12 +53,8 @@ export function ListCalibrationDefinitions() {
   }, [create, definitions.data, isCreating]);
 
   // The create action sits in the page header, as on every library page, and reaches
-  // this list as an event.
-  useEffect(() => {
-    window.addEventListener(OPEN_CALIBRATION_CREATE_EVENT, createDefinition);
-    consumeCreateOnArrival("calibrations");
-    return () => window.removeEventListener(OPEN_CALIBRATION_CREATE_EVENT, createDefinition);
-  }, [createDefinition]);
+  // this list as a create request.
+  useCreateRequest("calibrations", createDefinition);
 
   const needle = search.trim().toLowerCase();
   const hasSearch = needle !== "";
