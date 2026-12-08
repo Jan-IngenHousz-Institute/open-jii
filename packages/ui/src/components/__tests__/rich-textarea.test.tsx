@@ -13,9 +13,8 @@ const mockToolbarContainer = {
 
 // Mock react-quilljs
 const mockQuillInstance = {
-  root: {
-    innerHTML: "",
-  },
+  root: { innerHTML: "" },
+  update: vi.fn(),
   on: vi.fn(),
   off: vi.fn(),
   enable: vi.fn(),
@@ -84,6 +83,22 @@ describe("RichTextarea", () => {
     render(<RichTextarea value={testValue} onChange={mockOnChange} />);
 
     expect(mockQuillInstance.root.innerHTML).toBe(testValue);
+  });
+
+  it("drops markup the editor does not produce from the initial value", () => {
+    render(
+      <RichTextarea value={'<p>Text</p><img src="x" onerror="void 0">'} onChange={mockOnChange} />,
+    );
+
+    expect(mockQuillInstance.root.innerHTML).toContain("<p>Text</p>");
+    expect(mockQuillInstance.root.innerHTML).not.toContain("onerror");
+  });
+
+  it("loads the value without reporting it as a change", () => {
+    render(<RichTextarea value="<p>Stored</p>" onChange={mockOnChange} />);
+
+    expect(mockQuillInstance.root.innerHTML).toBe("<p>Stored</p>");
+    expect(mockQuillInstance.update).toHaveBeenCalledWith("silent");
   });
 
   it("enables editor by default", () => {

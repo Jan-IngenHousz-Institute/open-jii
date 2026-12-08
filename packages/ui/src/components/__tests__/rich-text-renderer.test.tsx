@@ -39,6 +39,16 @@ describe("RichTextRenderer", () => {
       expect(paragraph).toHaveClass("text-sm");
     });
 
+    it.each([
+      "Retain samples where 0<p and p<0.05.",
+      "Reference <div fragment",
+      "<div fragment in the template. Keep readings > 0.",
+    ])("should keep %s as plain text", (plainText) => {
+      const { container } = render(<RichTextRenderer content={plainText} />);
+      expect(container.querySelector(".ql-editor")).not.toBeInTheDocument();
+      expect(screen.getByText(plainText)).toBeInTheDocument();
+    });
+
     it("should not add ql-editor class for plain text", () => {
       const plainText = "This is just plain text";
       const { container } = render(<RichTextRenderer content={plainText} />);
@@ -124,6 +134,24 @@ describe("RichTextRenderer", () => {
       const richText = "<h1>Heading 1</h1><h2>Heading 2</h2>";
       const { container } = render(<RichTextRenderer content={richText} />);
       expect(container.querySelector(".ql-editor")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["a lone heading", "<h6>Pasted heading</h6>", "h6"],
+      ["a run of headings", "<h3>Title</h3><h4>Subtitle</h4>", "h4"],
+      [
+        "a lone code block",
+        '<div class="ql-code-block-container" spellcheck="false"><div class="ql-code-block">code</div></div>',
+        ".ql-code-block",
+      ],
+      [
+        "a paragraph with attributes",
+        '<p class="ql-align-center">Centered</p>',
+        "p.ql-align-center",
+      ],
+    ])("should render %s as rich text", (_name, richText, selector) => {
+      const { container } = render(<RichTextRenderer content={richText} />);
+      expect(container.querySelector(`.ql-editor ${selector}`)).toBeInTheDocument();
     });
 
     it("should render content with <br> tags as rich text", () => {
@@ -342,6 +370,67 @@ describe("RichTextRenderer", () => {
       const { container } = render(<RichTextRenderer content={richText} truncate={true} />);
       const editor = container.querySelector(".ql-editor") as HTMLElement;
       expect(editor).toHaveClass("rich-text-renderer-truncate");
+    });
+  });
+
+  describe("Markup the editor does not produce", () => {
+    it("should drop scripts and event handler attributes", () => {
+      const richText = '<p>Text</p><img src="x" onerror="void 0"><script>void 0</script>';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      const editor = container.querySelector(".ql-editor");
+      expect(editor?.innerHTML).toContain("<p>Text</p>");
+      expect(editor?.querySelector("script")).toBeNull();
+      expect(editor?.querySelector("[onerror]")).toBeNull();
+    });
+
+    it("should drop javascript: link targets", () => {
+      const richText = '<p><a href="javascript:void(0)">link</a></p>';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      expect(container.querySelector(".ql-editor a")?.getAttribute("href")).toBeNull();
+    });
+
+    it("should drop style elements and inline styles", () => {
+      const richText =
+        '<p>Intro</p><p style="position: fixed">Text</p><style>p { color: red }</style>';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      const editor = container.querySelector(".ql-editor");
+      expect(editor?.querySelector("style")).toBeNull();
+      expect(editor?.querySelector("[style]")).toBeNull();
+    });
+
+    it("should drop forms and images", () => {
+      const richText =
+        '<p>Text</p><form action="https://example.com"><input name="field"><button>Send</button></form>' +
+        '<img src="https://example.com/image.png">';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      const editor = container.querySelector(".ql-editor");
+      expect(editor?.querySelector("form, input, button, img")).toBeNull();
+    });
+
+    it("should keep only Quill's classes", () => {
+      const richText = '<p>Intro</p><p class="ql-align-center fixed inset-0">Text</p>';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      const aligned = container.querySelectorAll(".ql-editor p")[1];
+      expect(aligned?.getAttribute("class")).toBe("ql-align-center");
+    });
+
+    it("should keep the attributes Quill writes", () => {
+      const richText =
+        '<h3><u>Heading</u></h3><h6>Pasted heading</h6><ol><li data-list="bullet">Item</li></ol>' +
+        '<div class="ql-code-block-container" spellcheck="false">' +
+        '<div class="ql-code-block" data-language="plain">code</div></div>' +
+        '<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">link</a></p>';
+      const { container } = render(<RichTextRenderer content={richText} />);
+      const editor = container.querySelector(".ql-editor");
+      expect(editor?.querySelector("h3 u")).toBeInTheDocument();
+      expect(editor?.querySelector("h6")).toHaveTextContent("Pasted heading");
+      expect(editor?.querySelector('li[data-list="bullet"]')).toBeInTheDocument();
+      expect(
+        editor?.querySelector('.ql-code-block-container[spellcheck="false"]'),
+      ).toBeInTheDocument();
+      expect(editor?.querySelector('.ql-code-block[data-language="plain"]')).toBeInTheDocument();
+      expect(editor?.querySelector("a")?.getAttribute("target")).toBe("_blank");
+      expect(editor?.querySelector("a")?.getAttribute("rel")).toBe("noopener noreferrer");
     });
   });
 });
