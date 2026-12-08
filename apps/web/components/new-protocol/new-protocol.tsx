@@ -224,6 +224,7 @@ export function NewProtocolForm() {
     setShowDialog(false);
     if (pendingNavigation) {
       pendingNavigation();
+      setPendingNavigation(null);
     }
   };
 
