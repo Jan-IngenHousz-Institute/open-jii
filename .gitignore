@@ -2,14 +2,17 @@
 
 # AI artifacts
 # Tracked deliberately: AGENTS.md, CLAUDE.md, .claude/settings.json, .claude/hooks/,
-# and .claude/skills/ (symlinks into .agents/skills/). Everything else under .claude/
-# stays local and ignored.
+# .claude/skills/ (symlinks into .agents/skills/), and the OJD-2857 spike findings.
+# Everything else under .claude/ stays local and ignored.
 .wolf/
 **/ssr
 .claude/*
 !.claude/settings.json
 !.claude/skills/
 !.claude/hooks/
+!/.claude/spikes/
+/.claude/spikes/*
+!/.claude/spikes/ojd-2857-findings.md
 
 # Dependencies
 node_modules
