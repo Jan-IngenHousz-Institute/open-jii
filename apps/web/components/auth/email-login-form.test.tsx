@@ -288,6 +288,32 @@ describe("EmailLoginForm", () => {
     }
   });
 
+  it("does not start the passkey autofill attempt once the code step is shown", async () => {
+    let reportAvailability: (supported: boolean) => void = () => undefined;
+    const availability = new Promise<boolean>((resolve) => {
+      reportAvailability = resolve;
+    });
+    vi.mocked(authClient.signIn.passkey).mockResolvedValue(optionsAfterInputGone);
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => availability },
+      configurable: true,
+    });
+    try {
+      const { client } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
+      await submitEmail();
+
+      reportAvailability(true);
+      // The form's handler was registered on this promise first, so it has run by now.
+      await availability;
+
+      expect(client.isMutating()).toBe(0);
+      expect(authClient.signIn.passkey).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
   it("ignores passkey options that arrive after the form unmounts", async () => {
     const release = holdPasskeyResult();
     Object.defineProperty(window, "PublicKeyCredential", {

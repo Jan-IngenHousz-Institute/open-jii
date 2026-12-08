@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { getAuthCallback } from "~/lib/auth-callback";
@@ -53,6 +53,8 @@ export function EmailLoginForm({
   const [showOTPInput, setShowOTPInput] = useState(false);
   const [email, setEmail] = useState("");
   const [countdown, setCountdown] = useState(0);
+  // Mirrors showOTPInput for the mount effect's async callback; only the step handlers write it.
+  const isOnCodeStep = useRef(false);
 
   const signInEmailMutation = useSignInEmail();
   const verifyEmailMutation = useVerifyEmail();
@@ -94,7 +96,9 @@ export function EmailLoginForm({
     let cancelled = false;
     void availability
       .then((supported) => {
-        if (!supported || cancelled) return;
+        // The attempt needs the email step's webauthn input.
+        const hasLeftEmailStep = cancelled || isOnCodeStep.current;
+        if (!supported || hasLeftEmailStep) return;
         // Per-call callbacks, unlike a mutateAsync chain, stop firing on unmount or reset.
         signInPasskeyMutation.mutate(
           { autoFill: true },
@@ -149,6 +153,7 @@ export function EmailLoginForm({
       cancelPasskeyCeremony();
       // Cancelling misses an attempt still fetching its options, so drop its late result too.
       signInPasskeyMutation.reset();
+      isOnCodeStep.current = true;
       setEmail(data.email);
       setShowOTPInput(true);
       onShowOTPChange?.(true);
@@ -202,6 +207,7 @@ export function EmailLoginForm({
   }
 
   function handleEditEmail() {
+    isOnCodeStep.current = false;
     setShowOTPInput(false);
     onShowOTPChange?.(false);
     otpForm.reset();
