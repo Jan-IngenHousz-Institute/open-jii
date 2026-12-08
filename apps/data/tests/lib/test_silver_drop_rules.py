@@ -77,15 +77,16 @@ def _silver_flows(notebook: Path) -> list[ast.FunctionDef]:
     ]
 
 
+def _returns_filtered(flow: ast.FunctionDef) -> bool:
+    """Whether the flow returns, and every return goes through the timestamp filter."""
+    returned = [node.value for node in ast.walk(flow) if isinstance(node, ast.Return)]
+    return bool(returned) and all(
+        isinstance(value, ast.Call) and ast.unparse(value.func) == "_with_timestamp" for value in returned
+    )
+
+
 def _unfiltered(flows: list[ast.FunctionDef]) -> list[str]:
-    """The flows with a return that does not go through the timestamp filter."""
-    return [
-        flow.name
-        for flow in flows
-        for node in ast.walk(flow)
-        if isinstance(node, ast.Return)
-        and not (isinstance(node.value, ast.Call) and ast.unparse(node.value.func) == "_with_timestamp")
-    ]
+    return [flow.name for flow in flows if not _returns_filtered(flow)]
 
 
 def test_only_the_silver_notebook_writes_to_clean_data() -> None:
@@ -114,6 +115,15 @@ def test_a_writer_in_another_notebook_is_found_whatever_registers_it(tmp_path: P
 
     assert _silver_registrations([_CLEAN_DATA, sibling]) == {_CLEAN_DATA, sibling}
     assert _unfiltered(_silver_flows(sibling)) == ["backfill_clean_data"]
+
+
+def test_a_flow_that_returns_nothing_is_not_taken_as_filtered(tmp_path: Path) -> None:
+    notebook = tmp_path / "clean_data.py"
+    notebook.write_text(
+        "@dlt.append_flow(target=SILVER_TABLE)\ndef clean_data_large_iot():\n    _with_timestamp(large_iot_clean)\n"
+    )
+
+    assert _unfiltered(_silver_flows(notebook)) == ["clean_data_large_iot"]
 
 
 @pytest.mark.spark
