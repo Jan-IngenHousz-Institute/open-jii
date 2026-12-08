@@ -388,13 +388,14 @@ describe("RichTextRenderer", () => {
 
     it("should keep the attributes Quill writes", () => {
       const richText =
-        '<h3><u>Heading</u></h3><ol><li data-list="bullet">Item</li></ol>' +
+        '<h3><u>Heading</u></h3><h6>Pasted heading</h6><ol><li data-list="bullet">Item</li></ol>' +
         '<div class="ql-code-block-container" spellcheck="false">' +
         '<div class="ql-code-block" data-language="plain">code</div></div>' +
         '<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">link</a></p>';
       const { container } = render(<RichTextRenderer content={richText} />);
       const editor = container.querySelector(".ql-editor");
       expect(editor?.querySelector("h3 u")).toBeInTheDocument();
+      expect(editor?.querySelector("h6")).toHaveTextContent("Pasted heading");
       expect(editor?.querySelector('li[data-list="bullet"]')).toBeInTheDocument();
       expect(
         editor?.querySelector('.ql-code-block-container[spellcheck="false"]'),

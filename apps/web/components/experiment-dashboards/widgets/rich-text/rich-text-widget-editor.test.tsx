@@ -40,6 +40,7 @@ describe("RichTextWidgetEditor", () => {
     const stored = '<p itemprop="description">Text</p>';
     const editor = renderEditor({ html: stored, isSelected: true });
 
+    expect(await screen.findByText("Text")).toBeInTheDocument();
     // Quill picks up DOM changes in a mutation observer, which runs after the render.
     await act(() => Promise.resolve());
 
