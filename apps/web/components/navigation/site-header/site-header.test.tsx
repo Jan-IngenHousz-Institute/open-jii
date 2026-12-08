@@ -7,6 +7,7 @@ import { describe, it, expect, vi } from "vitest";
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 
 import { PlatformHeaderDetail, PlatformHeaderProvider } from "./platform-header-context";
+import { OPEN_DEVICE_BULK_REGISTER_EVENT } from "./platform-header-events";
 import { SiteHeader } from "./site-header";
 
 function renderHeader(
@@ -114,6 +115,18 @@ describe("SiteHeader", () => {
 
     expect(bulkRegister.querySelector("svg")).toBeInTheDocument();
     expect(register.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("opens the bulk register dialog from the devices header", async () => {
+    const user = userEvent.setup();
+    const handler = vi.fn();
+    window.addEventListener(OPEN_DEVICE_BULK_REGISTER_EVENT, handler);
+    renderHeader("/en/platform/devices");
+
+    await user.click(screen.getByRole("button", { name: "iot.devices.bulkDialog.open" }));
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    window.removeEventListener(OPEN_DEVICE_BULK_REGISTER_EVENT, handler);
   });
 
   // A calibration is created in place rather than on a form page, so the header's action
