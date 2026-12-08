@@ -68,6 +68,10 @@ export function EmailLoginForm({
     toast({ description: t("auth.passkeyError"), variant: "destructive" });
   }
 
+  function handleAutofillPasskeySuccess() {
+    router.push(getAuthCallback(callbackUrl));
+  }
+
   useEffect(() => {
     if (countdown > 0) {
       const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
@@ -91,10 +95,11 @@ export function EmailLoginForm({
     void availability
       .then((supported) => {
         if (!supported || cancelled) return;
-        signInPasskeyMutation
-          .mutateAsync({ autoFill: true })
-          .then(() => router.push(getAuthCallback(callbackUrl)))
-          .catch(handleAutofillPasskeyError);
+        // Per-call callbacks, unlike a mutateAsync chain, stop firing on unmount or reset.
+        signInPasskeyMutation.mutate(
+          { autoFill: true },
+          { onSuccess: handleAutofillPasskeySuccess, onError: handleAutofillPasskeyError },
+        );
       })
       .catch(() => undefined);
     return () => {
@@ -142,6 +147,8 @@ export function EmailLoginForm({
       // The user chose the OTP path, so end conditional WebAuthn before the
       // browser can carry its credential picker into the platform route.
       cancelPasskeyCeremony();
+      // Cancelling misses an attempt still fetching its options, so drop its late result too.
+      signInPasskeyMutation.reset();
       setEmail(data.email);
       setShowOTPInput(true);
       onShowOTPChange?.(true);

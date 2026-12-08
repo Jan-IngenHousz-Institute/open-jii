@@ -1,3 +1,4 @@
+import { createSession } from "@/test/factories";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
@@ -96,6 +97,32 @@ function holdPasskeyUntilCancelled() {
   );
 }
 
+type PasskeyResult = Awaited<ReturnType<typeof authClient.signIn.passkey>>;
+
+// What the passkey client resolves when its options arrive after the webauthn input has gone.
+const optionsAfterInputGone: PasskeyResult = {
+  data: null,
+  error: {
+    code: "AUTH_CANCELLED",
+    message: "Auth cancelled",
+    status: 400,
+    statusText: "BAD_REQUEST",
+  },
+};
+
+function holdPasskeyResult() {
+  let release: (result: PasskeyResult) => void = () => undefined;
+  vi.mocked(authClient.signIn.passkey).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  );
+  // Cancelling does nothing until the ceremony has its options and has started.
+  vi.mocked(cancelPasskeyCeremony).mockImplementation(() => undefined);
+  return (result: PasskeyResult) => release(result);
+}
+
 function renderInAppQueryClient(ui: React.ReactElement) {
   let client: QueryClient | undefined;
 
@@ -104,7 +131,7 @@ function renderInAppQueryClient(ui: React.ReactElement) {
     return null;
   }
 
-  render(
+  const { router, unmount } = render(
     <QueryProvider>
       {ui}
       <CaptureClient />
@@ -113,7 +140,7 @@ function renderInAppQueryClient(ui: React.ReactElement) {
   if (!client) {
     throw new Error("no query client was provided");
   }
-  return client;
+  return { client, router, unmount };
 }
 
 describe("EmailLoginForm", () => {
@@ -221,12 +248,60 @@ describe("EmailLoginForm", () => {
       configurable: true,
     });
     try {
-      const client = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
+      const { client } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
       await waitFor(() =>
         expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
       );
 
       await submitEmail();
+
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expect(toast).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
+  it.each<[string, PasskeyResult]>([
+    ["passkey options that arrive", optionsAfterInputGone],
+    ["a passkey sign-in that completes", { data: createSession(), error: null }],
+  ])("ignores %s after the code step is shown", async (_, lateResult) => {
+    const release = holdPasskeyResult();
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
+      configurable: true,
+    });
+    try {
+      const { client, router } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
+      await waitFor(() =>
+        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
+      );
+      await submitEmail();
+
+      release(lateResult);
+
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expect(toast).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
+  it("ignores passkey options that arrive after the form unmounts", async () => {
+    const release = holdPasskeyResult();
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
+      configurable: true,
+    });
+    try {
+      const { client, unmount } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
+      await waitFor(() =>
+        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
+      );
+      unmount();
+
+      release(optionsAfterInputGone);
 
       await waitFor(() => expect(client.isMutating()).toBe(0));
       expect(toast).not.toHaveBeenCalled();
