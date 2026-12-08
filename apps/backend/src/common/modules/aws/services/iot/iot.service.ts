@@ -26,10 +26,10 @@ import type {
   ThingConnectivity,
 } from "./iot.types";
 
-// The fleet-index query string is capped at 1000 characters, so thing names
-// are batched by accumulated length with a generous count ceiling.
+// Fleet-index queries allow at most 12 terms and 1000 characters. Batch by
+// both limits, keeping a conservative character budget.
 const SEARCH_INDEX_MAX_QUERY_CHARS = 900;
-const SEARCH_INDEX_MAX_TERMS = 50;
+const SEARCH_INDEX_MAX_TERMS = 12;
 // Thing names are quoted in the query: colons and hyphens are operators in the
 // fleet-index syntax, and an unquoted name makes the whole query invalid
 // (InvalidQueryException), which would degrade every device to "unknown".

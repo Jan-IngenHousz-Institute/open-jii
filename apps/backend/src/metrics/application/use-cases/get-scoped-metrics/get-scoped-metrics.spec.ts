@@ -494,6 +494,73 @@ describe("GetScopedMetricsUseCase", () => {
       expect(result.value.scoped?.measurements30d).toBe(12);
     });
 
+    describe("while the store does not answer its change mark", () => {
+      let markReads: MockInstance<ServingStorePort["readUntil"]>;
+
+      /** Whether the overview has answered, read after the timers a test advanced. */
+      function answerOf(pending: Promise<unknown>): { isAnswered: boolean } {
+        const flag = { isAnswered: false };
+        void pending.then(() => {
+          flag.isAnswered = true;
+        });
+        return flag;
+      }
+
+      beforeEach(() => {
+        const store = testApp.module.get<ServingStorePort>(METRICS_SERVING_STORE_PORT);
+        markReads = vi.spyOn(store, "readUntil");
+      });
+
+      it("degrades to empty slots after five seconds of the first count, stopping the store's read", async () => {
+        markRead.mockReturnValue(new Promise(() => undefined));
+        vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+
+        const pending = useCase.execute("experiment", user, undefined, orgExperimentId);
+        const answer = answerOf(pending);
+        await vi.waitFor(() => expect(markRead).toHaveBeenCalled());
+        await vi.advanceTimersByTimeAsync(4_000);
+        expect(answer.isAnswered).toBe(false);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(answer.isAnswered).toBe(true);
+        const result = await pending;
+
+        assertSuccess(result);
+        expect(result.value).toEqual({
+          scope: "experiment",
+          scoped: null,
+          baseline: null,
+          computedAt: null,
+          live: true,
+        });
+        expect(markReads.mock.calls.map(([signal]) => signal.aborted)).toEqual([true]);
+        expect(count).not.toHaveBeenCalled();
+      });
+
+      it("serves the last figures after five seconds of checking for an arrival, stopping the store's read", async () => {
+        await useCase.execute("experiment", user, undefined, orgExperimentId);
+        markRead.mockReturnValue(new Promise(() => undefined));
+        vi.useFakeTimers({
+          shouldAdvanceTime: true,
+          toFake: ["Date", "setTimeout", "clearTimeout"],
+        });
+        vi.setSystemTime(Date.now() + 45_000);
+
+        const pending = useCase.execute("experiment", user, undefined, orgExperimentId);
+        const answer = answerOf(pending);
+        await vi.waitFor(() => expect(markRead).toHaveBeenCalledTimes(2));
+        await vi.advanceTimersByTimeAsync(4_000);
+        expect(answer.isAnswered).toBe(false);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(answer.isAnswered).toBe(true);
+        const result = await pending;
+
+        assertSuccess(result);
+        expect(result.value.scoped?.measurements30d).toBe(12);
+        expect(markReads.mock.calls.map(([signal]) => signal.aborted)).toEqual([true, true]);
+        expect(count).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it("serves the last figures when the count after an arrival fails", async () => {
       await useCase.execute("experiment", user, undefined, orgExperimentId);
       markRead.mockResolvedValue(success(moved));

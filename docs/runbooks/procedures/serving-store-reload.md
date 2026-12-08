@@ -178,10 +178,15 @@ reload is the `measurements` one. Device pages read the store only once a reload
 for both, as `store.completed_reloads` records; the `device_events_reloaded` view returns a row from
 then on, and none before.
 
+A store whose `measurements` reload of `all` ran before the reload filled `device_firmware` needs
+that reload once more with the current bundle, although `store.completed_reloads` already lists it
+and device pages may already read the store. That run adds a `measurements` row with a later
+`completed_at`, at the same `version` when gold has not moved since.
+
 1. Note an experiment whose older rows the store holds without firmware. As the admin:
 
    ```sql
-   SELECT experiment_id, count() - count(device_version) AS without_firmware
+   SELECT experiment_id, countIf(device_version IS NULL OR device_firmware IS NULL) AS without_firmware
    FROM store.measurements
    GROUP BY experiment_id
    ORDER BY without_firmware DESC
@@ -198,7 +203,8 @@ then on, and none before.
    the admin:
 
    ```sql
-   SELECT count() AS captures, count(device_version) AS with_firmware, count(device_battery) AS with_battery
+   SELECT count() AS captures, count(device_version) AS with_version, count(device_firmware) AS with_firmware,
+     count(device_battery) AS with_battery
    FROM store.measurements FINAL
    WHERE experiment_id = '<experiment id>';
    ```
@@ -206,9 +212,10 @@ then on, and none before.
    In the Databricks SQL editor, counting each capture once, as the store keeps it:
 
    ```sql
-   SELECT count(*) AS captures, count(device_version) AS with_firmware, count(device_battery) AS with_battery
+   SELECT count(*) AS captures, count(device_version) AS with_version, count(device_firmware) AS with_firmware,
+     count(device_battery) AS with_battery
    FROM (
-     SELECT device_version, device_battery,
+     SELECT device_version, device_firmware, device_battery,
        row_number() OVER (PARTITION BY timestamp, id, coalesce(device_id, '') ORDER BY processed_timestamp DESC) AS copy
      FROM <catalog>.centrum.clean_data
      WHERE experiment_id = '<experiment id>'
@@ -216,9 +223,15 @@ then on, and none before.
    WHERE copy = 1;
    ```
 
-   For an experiment that has received no rows since the reload, the three counts match. If
-   `with_firmware` or `with_battery` is lower on the store, its device pages would show those rows
-   without them: reload `measurements` for that experiment and check again.
+   For an experiment that has received no rows since the reload, the four counts match. If
+   `with_version`, `with_firmware` or `with_battery` is lower on the store, its device pages would
+   show those rows without them: reload `measurements` for that experiment and check again.
+   A count that stays a little lower after that reload can come from captures that arrived through
+   two clients. The store keeps the copy gold kept and takes silver's values for that copy's client
+   alone, while this query takes silver's newest copy from any client, so a further reload does not
+   change that remainder. A reload that ran before the firmware fill was deployed leaves a gap too:
+   confirm the environment's Deploy Databricks run that carried the fill finished before the reload
+   started, and reload again if it had not.
 
 3. Start the device events sink. Silver's `clean_device_lifecycle_events` keeps a change feed only
    from the commit that switched it on. The sink starts at that version or a later one, so every

@@ -289,6 +289,9 @@ export const organizationInvitations = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
+    // The address the invitation was sent to, once the invitee's account has moved it to
+    // their new one. What the organization's managers are shown.
+    invitedEmail: text("invited_email"),
     role: text("role"),
     status: text("status").default("pending").notNull(),
     inviterId: uuid("inviter_id")
@@ -435,6 +438,9 @@ export const invitations = pgTable(
     resourceType: invitationResourceTypeEnum("resource_type").notNull(),
     resourceId: uuid("resource_id"),
     email: text("email").notNull(),
+    // The address the invitation was sent to, once the invitee's account has moved it to
+    // their new one. What the resource's managers are shown.
+    invitedEmail: text("invited_email"),
     // The access tier granted on acceptance, as a `resourceGrants` role: 'admin' or
     // the read-and-contribute tier 'viewer'. Written only from `InvitationTier`.
     role: text("role").default("viewer").notNull(),
@@ -754,6 +760,55 @@ export const notificationPreferences = pgTable(
     ...timestamps,
   },
   (table) => [primaryKey({ columns: [table.userId, table.category, table.channel] })],
+);
+
+// Every write the newsletter provider is owed, run one at a time per address in `seq` order.
+// Writers lock each address first (`lock_newsletter_addresses`), so that order is also the order
+// they committed in. An email change's `move` row is written by a trigger on `users`, in the
+// change's own transaction; the function and the trigger live in migration 0071, outside the
+// schema drizzle-kit tracks.
+export const newsletterOperations = pgTable(
+  "newsletter_operations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
+    kind: text("kind").notNull(),
+    // Empty for the public sign-up form. Kept when the account row itself goes, so an erasure
+    // still owed is not lost with it.
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    address: text("address").notNull(),
+    toAddress: text("to_address"),
+    status: text("status").default("pending").notNull(),
+    result: text("result"),
+    // The request that wrote it stopped waiting and told the person it did not work, while its
+    // call was under way: that call may still finish, but a failure ends the row.
+    abandoned: boolean("abandoned").default(false).notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+    nextAttemptAt: timestamp("next_attempt_at")
+      .default(sql`(now() AT TIME ZONE 'UTC')`)
+      .notNull(),
+    claimedAt: timestamp("claimed_at"),
+    lastError: text("last_error"),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("newsletter_operations_seq_idx").on(table.seq),
+    index("newsletter_operations_address_idx").on(table.address),
+    index("newsletter_operations_to_address_idx").on(table.toAddress),
+    index("newsletter_operations_user_idx").on(table.userId),
+    check(
+      "newsletter_operations_kind_check",
+      sql`${table.kind} IN ('move', 'subscribe', 'subscribe_pending', 'unsubscribe', 'erase')`,
+    ),
+    check(
+      "newsletter_operations_status_check",
+      sql`${table.status} IN ('pending', 'done', 'failed', 'owed')`,
+    ),
+    check(
+      "newsletter_operations_to_address_check",
+      sql`(${table.kind} = 'move') = (${table.toAddress} IS NOT NULL)`,
+    ),
+  ],
 );
 
 // One row per email owed for a notification. Nothing rendered is stored: the worker

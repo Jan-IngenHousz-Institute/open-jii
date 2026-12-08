@@ -1,21 +1,14 @@
 import { Module } from "@nestjs/common";
 
 import { ClientIpThrottlerGuard } from "../common/guards/client-ip-throttler.guard";
-import { MailchimpAdapter } from "../common/modules/mailchimp/mailchimp.adapter";
-import { MailchimpModule } from "../common/modules/mailchimp/mailchimp.module";
-import { NEWSLETTER_PORT } from "./core/ports/newsletter.port";
+import { UserModule } from "../users/user.module";
+import { NewsletterQueueModule } from "./newsletter-queue.module";
 import { NewsletterSubscribeController } from "./presentation/newsletter-subscribe.controller";
 import { NewsletterController } from "./presentation/newsletter.controller";
 
 @Module({
-  imports: [MailchimpModule],
+  imports: [NewsletterQueueModule, UserModule],
   controllers: [NewsletterController, NewsletterSubscribeController],
-  providers: [
-    ClientIpThrottlerGuard,
-    {
-      provide: NEWSLETTER_PORT,
-      useExisting: MailchimpAdapter,
-    },
-  ],
+  providers: [ClientIpThrottlerGuard],
 })
 export class NewsletterModule {}

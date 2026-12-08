@@ -84,6 +84,10 @@
       "types": "./dist/render/api-key-created-notification.d.ts",
       "default": "./dist/render/api-key-created-notification.js"
     },
+    "./render/email-address-changed-notification": {
+      "types": "./dist/render/email-address-changed-notification.d.ts",
+      "default": "./dist/render/email-address-changed-notification.js"
+    },
     "./render/passkey-added-notification": {
       "types": "./dist/render/passkey-added-notification.d.ts",
       "default": "./dist/render/passkey-added-notification.js"

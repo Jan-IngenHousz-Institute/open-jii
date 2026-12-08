@@ -29,6 +29,7 @@ import { EmailAdapter } from "../common/modules/email/services/email.adapter";
 import { success } from "../common/utils/fp-utils";
 import { queuedDeliveriesFor } from "../test/notification-deliveries";
 import { TestHarness } from "../test/test-harness";
+import { UserRepository } from "../users/core/repositories/user.repository";
 import { NotifyOrganizationInvitationAcceptedUseCase } from "./application/use-cases/notify-organization-invitation-accepted/notify-organization-invitation-accepted";
 import { NotifyOrganizationInviteeUseCase } from "./application/use-cases/notify-organization-invitee/notify-organization-invitee";
 import { NotifyOrganizationMemberRemovedUseCase } from "./application/use-cases/notify-organization-member-removed/notify-organization-member-removed";
@@ -1796,6 +1797,123 @@ describe("organization plugin configuration and protection hooks", () => {
       expect(seen).toMatchObject({ id: invitation.id, inviterEmail: null });
       expect(leaks(seen, owner.email)).toEqual([]);
       expect(leaks(accepted, owner.email)).toEqual([]);
+    });
+  });
+
+  describe("an invitation its invitee moved to a new address", () => {
+    const leaks = (value: unknown, email: string) =>
+      JSON.stringify(value).toLowerCase().includes(email.toLowerCase());
+
+    /** Invited at an address the invitee has since changed to the one they signed in with. */
+    async function movedInvitation() {
+      const context = await orgWithPlainMember();
+      const invitee = await signIn("invitee");
+      const sentTo = `former-${crypto.randomUUID()}@example.com`;
+      const invitation = await auth.api.createInvitation({
+        body: { email: sentTo, role: "member", organizationId: context.org.id },
+        headers: context.owner.headers,
+      });
+      const moved = await testApp.module
+        .get(UserRepository)
+        .moveInvitations(invitee.userId, sentTo, invitee.email);
+      expect(moved.isSuccess() && moved.value).toEqual({ held: true, moved: 1, retired: 0 });
+      return { ...context, invitee, sentTo, invitation };
+    }
+
+    it("shows a manager the address it was sent to in the list and the full organization", async () => {
+      const { owner, admin, org, invitee, sentTo, invitation } = await movedInvitation();
+
+      for (const manager of [owner, admin]) {
+        const listed = await auth.api.listInvitations({
+          query: { organizationId: org.id },
+          headers: manager.headers,
+        });
+        const full = await auth.api.getFullOrganization({
+          query: { organizationId: org.id },
+          headers: manager.headers,
+        });
+
+        expect(listed).toContainEqual(
+          expect.objectContaining({ id: invitation.id, email: sentTo }),
+        );
+        expect(full?.invitations).toContainEqual(
+          expect.objectContaining({ id: invitation.id, email: sentTo }),
+        );
+        expect(leaks(listed, invitee.email)).toBe(false);
+        expect(leaks(full, invitee.email)).toBe(false);
+        expect(JSON.stringify([listed, full])).not.toContain("invitedEmail");
+      }
+    });
+
+    it("keeps showing the address it was sent to once the invitee rejects it", async () => {
+      const { owner, org, invitee, sentTo, invitation } = await movedInvitation();
+
+      const rejected = await auth.api.rejectInvitation({
+        body: { invitationId: invitation.id },
+        headers: invitee.headers,
+      });
+      const listed = await auth.api.listInvitations({
+        query: { organizationId: org.id },
+        headers: owner.headers,
+      });
+
+      expect(rejected.invitation).toMatchObject({ status: "rejected", email: invitee.email });
+      expect(listed).toContainEqual(
+        expect.objectContaining({ id: invitation.id, email: sentTo, status: "rejected" }),
+      );
+      expect(leaks(listed, invitee.email)).toBe(false);
+    });
+
+    it("answers a manager's cancel and re-send with the address it was sent to", async () => {
+      const { owner, org, invitee, sentTo, invitation } = await movedInvitation();
+
+      const resent = await auth.api.createInvitation({
+        body: { email: invitee.email, role: "member", organizationId: org.id, resend: true },
+        headers: owner.headers,
+      });
+      const canceled = await auth.api.cancelInvitation({
+        body: { invitationId: invitation.id },
+        headers: owner.headers,
+      });
+
+      expect(resent).toMatchObject({ id: invitation.id, email: sentTo });
+      expect(canceled).toMatchObject({ id: invitation.id, email: sentTo, status: "canceled" });
+      expect(leaks([resent, canceled], invitee.email)).toBe(false);
+    });
+
+    it("refuses a manager a second invitation to the new address", async () => {
+      const { owner, org, invitee } = await movedInvitation();
+
+      await expect(
+        auth.api.createInvitation({
+          body: { email: invitee.email, role: "member", organizationId: org.id },
+          headers: owner.headers,
+        }),
+      ).rejects.toThrow(/already invited/i);
+    });
+
+    it("lets the invitee find and accept it under their new address", async () => {
+      const { org, invitee, invitation } = await movedInvitation();
+
+      const mine = await auth.api.listUserInvitations({ headers: invitee.headers });
+      const accepted = await auth.api.acceptInvitation({
+        body: { invitationId: invitation.id },
+        headers: invitee.headers,
+      });
+
+      expect(mine).toContainEqual(
+        expect.objectContaining({ id: invitation.id, email: invitee.email }),
+      );
+      expect(accepted.invitation).toMatchObject({ status: "accepted", email: invitee.email });
+      expect(accepted.member).toMatchObject({ organizationId: org.id, userId: invitee.userId });
+    });
+
+    it("still refuses a plain member the list", async () => {
+      const { member, org } = await movedInvitation();
+
+      await expect(
+        auth.api.listInvitations({ query: { organizationId: org.id }, headers: member.headers }),
+      ).rejects.toThrow(/owners and admins can see its pending invitations/i);
     });
   });
 });

@@ -1,5 +1,10 @@
 import type { BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import {
+  APIError,
+  createAuthMiddleware,
+  getAuthoritativeSessionFromCtx,
+  getSessionFromCtx,
+} from "better-auth/api";
 import { organization as organizationPlugin } from "better-auth/plugins";
 
 import { ORGANIZATION_MEMBERSHIP_LIMIT } from "@repo/database";
@@ -25,6 +30,7 @@ import {
   tearDownTeamGrants,
 } from "./lifecycle.ts";
 import { withoutOtherUsersEmails } from "./member-emails.ts";
+import { MANAGER_INVITATION_PATHS, answerWithSentToAddresses } from "./sent-to-address.ts";
 
 // Re-exported so the raced-delete refusal is reachable on its own.
 export { rethrowAsOrganizationInUse } from "./lifecycle.ts";
@@ -36,6 +42,13 @@ export { hasAccountForEmail } from "./guards.ts";
 const LIST_INVITATIONS_PATH = "/organization/list-invitations";
 const GET_FULL_ORGANIZATION_PATH = "/organization/get-full-organization";
 const ORGANIZATION_PATH_PREFIX = "/organization/";
+/** The invitee's routes, which match an invitation to the address in the caller's session. */
+const INVITEE_INVITATION_PATHS = [
+  "/organization/list-user-invitations",
+  "/organization/get-invitation",
+  "/organization/accept-invitation",
+  "/organization/reject-invitation",
+];
 
 /**
  * Wrap one plugin endpoint, keeping the `path` and `options` properties Better Auth's
@@ -201,6 +214,24 @@ export const openJiiOrganization = () => {
       before: [
         ...(declaredHooks?.before ?? []),
         {
+          // A session cached in another browser's cookie can hold an address the account has
+          // since given up. Read from the database here, the routes find the same session
+          // and match invitations to the address the account holds now.
+          matcher: (ctx: { path?: string }) =>
+            !!ctx.path && INVITEE_INVITATION_PATHS.includes(ctx.path),
+          handler: createAuthMiddleware(async (ctx) => {
+            const session = await getAuthoritativeSessionFromCtx(ctx);
+            // Unconfirmed here, the route would read the session again from the cookie's
+            // cached copy, which can outlive the session itself.
+            if (!session && ctx.getCookie(ctx.context.authCookies.sessionToken.name)) {
+              throw APIError.from("UNAUTHORIZED", {
+                message: "Unauthorized",
+                code: "UNAUTHORIZED",
+              });
+            }
+          }),
+        },
+        {
           // `path` is optional on the shared hook context (a virtual endpoint has
           // none), so the comparison is against the literal rather than the reverse.
           matcher: (ctx: { path?: string }) => ctx.path === LIST_INVITATIONS_PATH,
@@ -281,6 +312,17 @@ export const openJiiOrganization = () => {
 
             const { invitations: _withheld, ...rest } = returned;
             ctx.context.returned = rest;
+          }),
+        },
+        {
+          // An invitee who changed their address takes the invitation with them; the
+          // organization keeps seeing the address it invited.
+          matcher: (ctx: { path?: string }) =>
+            !!ctx.path && MANAGER_INVITATION_PATHS.includes(ctx.path),
+          handler: createAuthMiddleware(async (ctx) => {
+            const { returned } = ctx.context;
+            if (returned instanceof APIError) return;
+            ctx.context.returned = await answerWithSentToAddresses(ctx.path, returned);
           }),
         },
         {
