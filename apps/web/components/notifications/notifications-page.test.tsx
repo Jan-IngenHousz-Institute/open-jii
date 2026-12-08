@@ -283,9 +283,16 @@ describe("<NotificationsPage />", () => {
     await user.click(screen.getByRole("tab", { name: "filters.unread" }));
     await user.click(categoryFilter());
     await user.click(screen.getByRole("option", { name: "categories.data_jobs.label" }));
+    await waitFor(() =>
+      expect(lastQuery(spy)).toMatchObject({ readState: "unread", category: "data_jobs" }),
+    );
+    const filteredCalls = spy.calls.length;
     await user.click(await screen.findByRole("button", { name: "common.clearFilters" }));
 
-    await waitFor(() => expect(lastQuery(spy)).not.toHaveProperty("category"));
+    await waitFor(() => expect(spy.calls.length).toBeGreaterThan(filteredCalls));
+    const cleared = lastQuery(spy);
+    expect(cleared?.readState).toBe("all");
+    expect(cleared).not.toHaveProperty("category");
     expect(screen.queryByRole("button", { name: "common.clearFilters" })).not.toBeInTheDocument();
   });
 
