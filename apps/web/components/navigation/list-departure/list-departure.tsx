@@ -51,21 +51,24 @@ export function useListDeparture() {
   return useContext(ListDepartureContext);
 }
 
-type PushArgs = Parameters<ReturnType<typeof useRouter>["push"]>;
-
 export function useDepartureRouter() {
   const router = useRouter();
   const departure = useListDeparture();
   return useMemo(
     () => ({
       ...router,
-      /** `onLeave` runs only once the navigation goes ahead, after any leave guard agrees. */
-      push: (...[href, options, onLeave]: [...PushArgs, onLeave?: () => void]) => {
+      push: (...args: Parameters<typeof router.push>) => {
+        const leave = () => {
+          departure?.flush();
+          router.push(...args);
+        };
+        if (!departure?.intercept(leave)) leave();
+      },
+      pushThen: (href: string, onLeave?: () => void) => {
         const leave = () => {
           onLeave?.();
           departure?.flush();
-          if (options === undefined) router.push(href);
-          else router.push(href, options);
+          router.push(href);
         };
         if (!departure?.intercept(leave)) leave();
       },

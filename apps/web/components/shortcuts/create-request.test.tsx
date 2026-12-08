@@ -38,7 +38,7 @@ function guardedRequest(section: CreateSection, pathname: string) {
   requestCreate(section, {
     locale: "en-US",
     pathname,
-    navigate: (path, onLeave) => result.current.push(path, undefined, onLeave),
+    navigate: result.current.pushThen,
   });
   return held;
 }
@@ -171,7 +171,7 @@ describe("requestCreate behind a leave guard", () => {
     requestCreate("workbooks", {
       locale: "en-US",
       pathname: "/en-US/platform/experiments",
-      navigate: (path, onLeave) => result.current.push(path, undefined, onLeave),
+      navigate: result.current.pushThen,
     });
 
     expect(useRouter().push).toHaveBeenCalledWith("/en-US/platform/workbooks");

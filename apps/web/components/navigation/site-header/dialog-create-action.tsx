@@ -23,7 +23,7 @@ export function DialogCreateAction({
     requestCreate(section, {
       locale,
       pathname,
-      navigate: (path, onLeave) => router.push(path, undefined, onLeave),
+      navigate: router.pushThen,
     });
   return (
     <Button size="sm" title={label} aria-label={label} onClick={onClick}>

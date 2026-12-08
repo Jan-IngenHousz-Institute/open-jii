@@ -66,7 +66,7 @@ export function CommandPalette({ locale }: { locale: string }) {
       requestCreate(section, {
         locale,
         pathname,
-        navigate: (path, onLeave) => router.push(path, undefined, onLeave),
+        navigate: router.pushThen,
       });
     },
     [locale, pathname, router],
