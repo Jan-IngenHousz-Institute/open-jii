@@ -1,4 +1,5 @@
 import { usePrincipal } from "@/components/auth/principal-context";
+import { ANONYMOUS_PRINCIPAL } from "@/hooks/principal-query-key";
 import { orpc } from "@/lib/orpc";
 import { useQuery } from "@tanstack/react-query";
 
@@ -14,10 +15,14 @@ export const useNotifications = (
   options?: { enabled?: boolean },
 ) => {
   const { userId, isPending: isSessionPending } = usePrincipal();
+  const principal = userId ?? ANONYMOUS_PRINCIPAL;
 
   return useQuery({
     ...notificationsListQuery(orpc, userId, input),
     enabled: (options?.enabled ?? true) && !isSessionPending && !!userId,
-    placeholderData: (previous) => previous,
+    meta: { principal },
+    // Keep a page on screen while the same person moves to the next one, never across a sign-out.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.meta?.principal === principal ? previous : undefined,
   });
 };

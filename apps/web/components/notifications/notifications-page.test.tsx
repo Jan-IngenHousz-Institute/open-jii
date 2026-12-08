@@ -66,6 +66,22 @@ describe("<NotificationsPage />", () => {
     expect(screen.getByTestId("notification-unread-dot")).toBeInTheDocument();
   });
 
+  it("drops the previous person's rows and Mark all read once the session has ended", async () => {
+    server.mount(contract.notifications.getUnreadNotificationCount, { body: { count: 1 } });
+    server.mount(contract.notifications.listNotifications, {
+      body: page([createNotification()]),
+    });
+    const { rerender } = render(<NotificationsPage />);
+    expect(await screen.findByText("types.experiment_join_request_received")).toBeVisible();
+    expect(markAllRead()).toBeEnabled();
+
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+    rerender(<NotificationsPage />);
+
+    expect(screen.queryByText("types.experiment_join_request_received")).not.toBeInTheDocument();
+    expect(markAllRead()).toBeDisabled();
+  });
+
   it("offers Mark all read against the rows on screen, not only against the count", async () => {
     // The count read never answers. The reader is looking at an unread row, so the
     // button it would use must not be dead.
