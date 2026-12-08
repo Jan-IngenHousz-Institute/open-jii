@@ -3,6 +3,7 @@ import {
   COMMAND_PALETTE_OPEN_EVENT,
 } from "@/components/shortcuts/shortcuts-root";
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
+import { WorkbookCreateDialog } from "@/components/workbook-overview/workbook-create-dialog";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { createSearchResult } from "@/test/factories";
 import { render, screen, userEvent, act, waitFor } from "@/test/test-utils";
@@ -96,7 +97,10 @@ describe("CommandPalette", () => {
       ["commandPalette.entries.macros", "/en-US/platform/macros"],
       ["commandPalette.entries.organizations", "/en-US/platform/organizations"],
       ["commandPalette.entries.transferRequests", "/en-US/platform/transfer-request"],
-      ["commandPalette.entries.settings", "/en-US/platform/account"],
+      ["commandPalette.entries.security", "/en-US/platform/account/security"],
+      ["commandPalette.entries.account", "/en-US/platform/account"],
+      ["commandPalette.entries.devices", "/en-US/platform/devices"],
+      ["commandPalette.entries.archive", "/en-US/platform/experiments-archive"],
       ["commandPalette.entries.createExperiment", "/en-US/platform/experiments/new"],
     ];
     for (const [label, path] of cases) {
@@ -104,6 +108,17 @@ describe("CommandPalette", () => {
       await user.click(await screen.findByText(label));
       expect(router.push).toHaveBeenCalledWith(path);
     }
+  }, 10000);
+
+  it("opens the workbook dialog after navigating from another section", async () => {
+    const user = userEvent.setup();
+    const { router } = render(<CommandPalette locale="en-US" />);
+    openPalette();
+    await user.click(await screen.findByText("commandPalette.entries.createWorkbook"));
+    expect(router.push).toHaveBeenCalledWith("/en-US/platform/workbooks");
+
+    render(<WorkbookCreateDialog />);
+    expect(await screen.findByText("workbooks.createDescription")).toBeInTheDocument();
   });
 
   it("dispatches the cheatsheet event from the palette action", async () => {

@@ -74,7 +74,16 @@
       "createExperiment": "Create experiment",
       "openWhatsNew": "Open What's new",
       "showKeyboardShortcuts": "Show keyboard shortcuts",
-      "openDocumentation": "Open documentation"
+      "openDocumentation": "Open documentation",
+      "devices": "Devices",
+      "calibrations": "Calibrations",
+      "archive": "Experiments archive",
+      "security": "Account security",
+      "createProtocol": "Create protocol",
+      "createMacro": "Create macro",
+      "createWorkbook": "Create workbook",
+      "createOrganization": "Create organization",
+      "registerDevice": "Register device"
     },
     "result": {
       "inParent": "in {{title}}"
@@ -126,5 +135,38 @@
     "next": "Next",
     "notFoundTitle": "Release note not found",
     "notFoundDescription": "This release note doesn't exist or is no longer available."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "goTo": "Go to…",
+    "home": "Home",
+    "experiments": "Experiments",
+    "archive": "Experiments archive",
+    "devices": "Devices",
+    "calibrations": "Calibrations",
+    "workbooks": "Workbooks",
+    "protocols": "Protocols",
+    "macros": "Macros",
+    "organizations": "Organizations",
+    "transferRequests": "Transfer requests",
+    "security": "Account security",
+    "account": "Account general",
+    "notifications": "Notifications",
+    "whatsNew": "What's new",
+    "create": "Create new",
+    "focusSearch": "Focus search",
+    "focusFilters": "Focus filters",
+    "clearFilters": "Clear filters",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "commandPalette": "Command palette",
+    "toggleSidebar": "Toggle sidebar",
+    "openSheet": "Open keyboard shortcuts",
+    "close": "Close / cancel",
+    "scopeGoTo": "Go to",
+    "scopeSection": "In a section",
+    "scopeList": "In a list",
+    "scopeDataTable": "In a data table",
+    "scopeGlobal": "Global"
   }
 }

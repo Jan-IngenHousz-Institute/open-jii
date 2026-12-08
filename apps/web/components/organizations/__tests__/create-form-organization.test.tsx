@@ -4,6 +4,7 @@ import { OPEN_WORKBOOK_CREATE_EVENT } from "@/components/navigation/site-header/
 import { NewExperimentForm } from "@/components/new-experiment/new-experiment";
 import { NewMacroForm } from "@/components/new-macro/new-macro";
 import { NewProtocolForm } from "@/components/new-protocol/new-protocol";
+import { WorkbookCreateDialog } from "@/components/workbook-overview/workbook-create-dialog";
 import {
   createMyOrganization,
   createProtocol,
@@ -229,7 +230,12 @@ describe("the owning organization a create form submits", () => {
         body: createWorkbook({ id: "00000000-0000-0000-0000-0000000000b1" }),
       });
 
-      render(<ListWorkbooks />);
+      render(
+        <>
+          <ListWorkbooks />
+          <WorkbookCreateDialog />
+        </>,
+      );
 
       act(() => {
         window.dispatchEvent(new Event(OPEN_WORKBOOK_CREATE_EVENT));

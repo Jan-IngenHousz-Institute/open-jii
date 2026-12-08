@@ -1,7 +1,9 @@
 "use client";
 
+import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
 import { iconMap } from "@/components/navigation/navigation-config";
+import { runCreateAction } from "@/components/shortcuts/create-action";
 import {
   CHEATSHEET_OPEN_EVENT,
   COMMAND_PALETTE_OPEN_EVENT,
@@ -9,6 +11,7 @@ import {
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { HelpCircle, Keyboard, Send, Sparkles } from "lucide-react";
+import { usePathname } from "next/navigation";
 import * as React from "react";
 import { env } from "~/env";
 
@@ -25,21 +28,15 @@ import {
 import { DialogTitle } from "@repo/ui/components/dialog";
 
 import { CheatsheetDialog } from "./cheatsheet-dialog";
+import type { PaletteEntry } from "./palette-entry";
 import { SearchResultItem } from "./search-result-item";
-
-interface PaletteEntry {
-  id: string;
-  labelKey: string;
-  group: "pages" | "actions";
-  icon?: React.ComponentType<{ className?: string }>;
-  shortcut?: string;
-  run: () => void;
-}
 
 export function CommandPalette({ locale }: { locale: string }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useDepartureRouter();
+  const pathname = usePathname();
+  const isCalibrationEnabled = useIsCalibrationEnabled();
   const { t } = useTranslation("navigation");
 
   React.useEffect(() => {
@@ -64,6 +61,15 @@ export function CommandPalette({ locale }: { locale: string }) {
   );
 
   const { results, isSearching, isError, enabled } = useGlobalSearch(query);
+
+  const create = React.useCallback(
+    (section: Parameters<typeof runCreateAction>[0]) => {
+      setOpen(false);
+      setQuery("");
+      runCreateAction(section, locale, pathname, (path) => router.push(path));
+    },
+    [locale, pathname, router],
+  );
 
   const entries: PaletteEntry[] = React.useMemo(
     () => [
@@ -90,6 +96,34 @@ export function CommandPalette({ locale }: { locale: string }) {
         icon: iconMap.BookOpen,
         shortcut: "G W",
         run: () => navigate(`/${locale}/platform/workbooks`),
+      },
+      {
+        id: "page.devices",
+        labelKey: "commandPalette.entries.devices",
+        group: "pages",
+        icon: iconMap.RadioReceiver,
+        shortcut: "G D",
+        run: () => navigate(`/${locale}/platform/devices`),
+      },
+      ...(isCalibrationEnabled
+        ? [
+            {
+              id: "page.calibrations",
+              labelKey: "commandPalette.entries.calibrations",
+              group: "pages" as const,
+              icon: iconMap.SlidersHorizontal,
+              shortcut: "G L",
+              run: () => navigate(`/${locale}/platform/calibrations`),
+            },
+          ]
+        : []),
+      {
+        id: "page.archive",
+        labelKey: "commandPalette.entries.archive",
+        group: "pages",
+        icon: iconMap.Archive,
+        shortcut: "G V",
+        run: () => navigate(`/${locale}/platform/experiments-archive`),
       },
       {
         id: "page.protocols",
@@ -125,11 +159,11 @@ export function CommandPalette({ locale }: { locale: string }) {
       },
       {
         id: "page.settings",
-        labelKey: "commandPalette.entries.settings",
+        labelKey: "commandPalette.entries.security",
         group: "pages",
         icon: iconMap.Settings,
         shortcut: "G S",
-        run: () => navigate(`/${locale}/platform/account`),
+        run: () => navigate(`/${locale}/platform/account/security`),
       },
       {
         id: "action.create-experiment",
@@ -137,6 +171,41 @@ export function CommandPalette({ locale }: { locale: string }) {
         group: "actions",
         icon: iconMap.CirclePlus,
         run: () => navigate(`/${locale}/platform/experiments/new`),
+      },
+      {
+        id: "action.create-protocol",
+        labelKey: "commandPalette.entries.createProtocol",
+        group: "actions",
+        icon: iconMap.CirclePlus,
+        run: () => create("protocols"),
+      },
+      {
+        id: "action.create-macro",
+        labelKey: "commandPalette.entries.createMacro",
+        group: "actions",
+        icon: iconMap.CirclePlus,
+        run: () => create("macros"),
+      },
+      {
+        id: "action.create-workbook",
+        labelKey: "commandPalette.entries.createWorkbook",
+        group: "actions",
+        icon: iconMap.CirclePlus,
+        run: () => create("workbooks"),
+      },
+      {
+        id: "action.create-organization",
+        labelKey: "commandPalette.entries.createOrganization",
+        group: "actions",
+        icon: iconMap.CirclePlus,
+        run: () => create("organizations"),
+      },
+      {
+        id: "action.register-device",
+        labelKey: "commandPalette.entries.registerDevice",
+        group: "actions",
+        icon: iconMap.CirclePlus,
+        run: () => create("devices"),
       },
       {
         id: "action.whats-new",
@@ -171,7 +240,7 @@ export function CommandPalette({ locale }: { locale: string }) {
         },
       },
     ],
-    [locale, navigate],
+    [locale, navigate, create, isCalibrationEnabled],
   );
 
   // Filtering is disabled on the Command (server results are pre-ranked), so we filter the static

@@ -3,10 +3,7 @@
 import { BulkRegisterIotDevicesDialog } from "@/components/iot-devices/bulk-register-iot-devices-dialog";
 import { ListFilterBar } from "@/components/list-filter-bar";
 import { ListPagination } from "@/components/list-pagination";
-import {
-  OPEN_DEVICE_BULK_REGISTER_EVENT,
-  OPEN_DEVICE_REGISTER_EVENT,
-} from "@/components/navigation/site-header/platform-header-events";
+import { OPEN_DEVICE_BULK_REGISTER_EVENT } from "@/components/navigation/site-header/platform-header-events";
 import { ResetSortingButton } from "@/components/overview-table/reset-sorting-button";
 import { useIotDeviceList } from "@/hooks/iot/useIotDeviceList/useIotDeviceList";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
@@ -34,12 +31,10 @@ export function IotDevicesTableView() {
   useEffect(() => {
     const openBulkRegister = () => setBulkOpen(true);
     window.addEventListener(OPEN_DEVICE_BULK_REGISTER_EVENT, openBulkRegister);
-    window.addEventListener(OPEN_DEVICE_REGISTER_EVENT, openRegister);
     return () => {
       window.removeEventListener(OPEN_DEVICE_BULK_REGISTER_EVENT, openBulkRegister);
-      window.removeEventListener(OPEN_DEVICE_REGISTER_EVENT, openRegister);
     };
-  }, [openRegister]);
+  }, []);
 
   const filters: ListFilter[] = [
     {
@@ -86,7 +81,7 @@ export function IotDevicesTableView() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-shortcut-list="">
       <ListFilterBar
         searchWidth="wide"
         search={

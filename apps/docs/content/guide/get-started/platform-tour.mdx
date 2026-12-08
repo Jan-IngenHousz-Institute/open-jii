@@ -3,8 +3,6 @@ title: "A tour of the platform"
 description: "Find your way around the openJII web platform: the sidebar, Home, command palette, keyboard shortcuts, and notifications."
 ---
 
-{/* verified: code@dd523e0f3 2026-10-07 */}
-
 Once you are signed in, everything in openJII lives inside one consistent shell.
 This page is a quick visual tour of that shell so you know where to look before
 diving into experiments and data.
@@ -32,6 +30,11 @@ is enabled. Up to 20 resource matches share one relevance-ranked list, so the
 closest match appears first. Select a result to open it without reaching for
 the mouse.
 
+The palette also opens the Experiments archive, Devices, and Calibrations when
+enabled. Its create actions start a new experiment, protocol, macro, workbook,
+or organization, or open device registration. From another section, creating a
+workbook or registering a device first takes you to its list and opens the dialog.
+
 Find a device by its name or serial number. An unnamed device shows its serial
 number as the result title, with its device family in a badge. Dashboards and
 charts match by title. Their results name the experiment they belong to and open
@@ -42,15 +45,20 @@ You can also find a workbook by a phrase in its text cells or question text.
 Matches in the workbook's name rank above matches in its description, which
 rank above matches in its cells.
 
-![Command palette open over Home](/img/chrome-refresh/command-palette.webp)
-
 ## Keyboard shortcuts
 
-Most navigation has a keyboard shortcut. Press <kbd>G</kbd> followed by <kbd>O</kbd>
-to open Organizations. Press <kbd>?</kbd> to open the shortcut cheatsheet and see
-what is available on the page you are on.
+Press <kbd>G</kbd> followed by a letter to move between sections. For example,
 
-![Keyboard shortcut cheatsheet](/img/chrome-refresh/cheatsheet.webp)
+<kbd>G</kbd> then <kbd>O</kbd> opens Organizations, <kbd>G</kbd> then <kbd>D</kbd>
+opens Devices, and <kbd>G</kbd> then <kbd>V</kbd> opens the Experiments archive.
+<kbd>G</kbd> then <kbd>S</kbd> opens Account security; <kbd>G</kbd> then <kbd>A</kbd>
+opens Account general. Calibrations has <kbd>G</kbd> then <kbd>L</kbd> when enabled.
+
+Press <kbd>C</kbd> to use the current section's create action. On a list, press <kbd>F</kbd> to focus
+its filters and <kbd>X</kbd> to clear selected filters. Use <kbd>[</kbd> and <kbd>]</kbd> to move
+between pages. When several lists are visible, these keys use the last list you clicked or focused.
+Press <kbd>/</kbd> to focus the available search field and <kbd>?</kbd> to open the full shortcut
+reference. Shortcuts leave text fields and open menus alone while you type.
 
 ## Notifications
 
