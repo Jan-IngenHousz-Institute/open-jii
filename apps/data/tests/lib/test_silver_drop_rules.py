@@ -1,7 +1,8 @@
 """Silver keeps out the rows it cannot use with filters inside its flows.
 
-A filter belongs to one flow, so a new flow into clean_data that leaves it out works without
-failing anything, and only this check notices.
+A filter belongs to one flow, where the expectation it replaced belonged to the table. A new writer
+into clean_data that leaves the filter out works without failing anything, so only this check
+notices, wherever the writer lives and whatever it is registered through.
 """
 
 from __future__ import annotations
@@ -16,8 +17,10 @@ import pytest
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
-_SILVER = Path(__file__).parents[2] / "src/pipelines/centrum/silver"
+_PIPELINES = Path(__file__).parents[2] / "src/pipelines"
+_SILVER = _PIPELINES / "centrum/silver"
 _CLEAN_DATA = _SILVER / "clean_data.py"
+_SILVER_TARGETS = ("SILVER_TABLE", "SILVER_TABLE_DEFAULT", "'clean_data'")
 
 _LIFECYCLE_EVENTS = """
     SELECT *, CAST(NULL AS STRING) AS disconnectReason, current_timestamp() AS ingestion_timestamp
@@ -32,34 +35,94 @@ _LIFECYCLE_EVENTS = """
     AS t(clientId, eventType, timestamp, sessionIdentifier)
 """
 
+_UNFILTERED_BACKFILL = """
+from pyspark import pipelines as dp
 
-def _functions(notebook: Path) -> list[ast.FunctionDef]:
-    return [node for node in ast.parse(notebook.read_text()).body if isinstance(node, ast.FunctionDef)]
+backfill_api = dp
 
 
-def _is_flow(function: ast.FunctionDef) -> bool:
+@backfill_api.append_flow(target=SILVER_TABLE, once=True)
+def backfill_clean_data():
+    return spark.read.table("old_measurements")
+"""
+
+
+def _names_silver(call: ast.Call) -> bool:
+    """Whether the call registers something under silver's name, as a flow's target or a table's name."""
     return any(
-        isinstance(decorator, ast.Call) and ast.unparse(decorator.func) == "dlt.append_flow"
-        for decorator in function.decorator_list
+        keyword.arg in ("target", "name") and ast.unparse(keyword.value) in _SILVER_TARGETS
+        for keyword in call.keywords
     )
 
 
+def _silver_registrations(notebooks: list[Path]) -> set[Path]:
+    """The notebooks that register a table or a flow under silver's name, through any call."""
+    return {
+        notebook
+        for notebook in notebooks
+        for node in ast.walk(ast.parse(notebook.read_text()))
+        if isinstance(node, ast.Call) and _names_silver(node)
+    }
+
+
+def _silver_flows(notebook: Path) -> list[ast.FunctionDef]:
+    """The functions, at any depth, that a decorator registers as a flow into silver."""
+    return [
+        node
+        for node in ast.walk(ast.parse(notebook.read_text()))
+        if isinstance(node, ast.FunctionDef)
+        and any(
+            isinstance(decorator, ast.Call) and _names_silver(decorator) for decorator in node.decorator_list
+        )
+    ]
+
+
+def _unfiltered(flows: list[ast.FunctionDef]) -> list[str]:
+    """The flows with a return that does not go through the timestamp filter."""
+    return [
+        flow.name
+        for flow in flows
+        for node in ast.walk(flow)
+        if isinstance(node, ast.Return)
+        and not (isinstance(node.value, ast.Call) and ast.unparse(node.value.func) == "_with_timestamp")
+    ]
+
+
+def test_only_the_silver_notebook_writes_to_clean_data() -> None:
+    assert _silver_registrations(sorted(_PIPELINES.rglob("*.py"))) == {_CLEAN_DATA}
+
+
 def test_every_flow_into_clean_data_returns_through_the_timestamp_filter() -> None:
-    flows = [function for function in _functions(_CLEAN_DATA) if _is_flow(function)]
-    assert flows
+    flows = _silver_flows(_CLEAN_DATA)
 
-    for flow in flows:
-        returned = [node.value for node in ast.walk(flow) if isinstance(node, ast.Return)]
-        assert returned
+    assert {flow.name for flow in flows} == {"clean_data", "clean_data_large_iot"}
+    assert _unfiltered(flows) == []
 
-        for value in returned:
-            assert isinstance(value, ast.Call)
-            assert ast.unparse(value.func) == "_with_timestamp"
+    # The table's declaration and one decorator per flow: a flow registered by a plain call would
+    # name silver once more without being a decorated function.
+    registrations = [
+        node
+        for node in ast.walk(ast.parse(_CLEAN_DATA.read_text()))
+        if isinstance(node, ast.Call) and _names_silver(node)
+    ]
+    assert len(registrations) == len(flows) + 1
+
+
+def test_a_writer_in_another_notebook_is_found_whatever_registers_it(tmp_path: Path) -> None:
+    sibling = tmp_path / "backfill.py"
+    sibling.write_text(_UNFILTERED_BACKFILL)
+
+    assert _silver_registrations([_CLEAN_DATA, sibling]) == {_CLEAN_DATA, sibling}
+    assert _unfiltered(_silver_flows(sibling)) == ["backfill_clean_data"]
 
 
 @pytest.mark.spark
 def test_the_timestamp_filter_drops_a_measurement_without_one(spark: SparkSession) -> None:
-    function = next(node for node in _functions(_CLEAN_DATA) if node.name == "_with_timestamp")
+    function = next(
+        node
+        for node in ast.parse(_CLEAN_DATA.read_text()).body
+        if isinstance(node, ast.FunctionDef) and node.name == "_with_timestamp"
+    )
     namespace: dict[str, Any] = {"F": F}
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(_CLEAN_DATA), "exec"), namespace)
 
