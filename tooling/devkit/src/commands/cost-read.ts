@@ -128,42 +128,50 @@ export interface AccountBill {
   total: number;
 }
 
-// Half a cent rounds away from zero, on the decimal digits. Math.round on usd * 100 takes 1.005 for
-// 100.4999 and sends -0.5 to zero, which loses a credit.
-function cents(usd: number): number {
-  const magnitude = Number(`${Math.round(Number(`${Math.abs(usd)}e2`))}e-2`);
-  return usd < 0 ? -magnitude : magnitude;
+const MICRO_PER_USD = 1_000_000;
+const MICRO_PER_CENT = 10_000;
+
+// AWS amounts are added as whole micro-dollars. Added as dollars, a credit and a half-cent refund
+// lose the half cent, and a fully credited account ends a hair off zero.
+function microUsd(usd: number): number {
+  return Math.round(usd * MICRO_PER_USD);
+}
+
+/** Micro-dollars as dollars to the cent, half a cent away from zero. */
+function usdToTheCent(micro: number): number {
+  const wholeCents = Math.floor((Math.abs(micro) + MICRO_PER_CENT / 2) / MICRO_PER_CENT);
+  const isCredit = micro < 0 && wholeCents > 0;
+  return (isCredit ? -wholeCents : wholeCents) / 100;
 }
 
 export function accountBills(charges: AccountCharge[]): AccountBill[] {
-  const bills = new Map<string, AccountBill>();
+  const sums = new Map<string, { name: string; usage: number; tax: number; other: number }>();
   for (const charge of charges) {
-    const bill = bills.get(charge.accountId) ?? {
-      id: charge.accountId,
+    const sum = sums.get(charge.accountId) ?? {
       name: charge.accountName,
       usage: 0,
       tax: 0,
       other: 0,
-      total: 0,
     };
 
     if (charge.recordType === "Usage") {
-      bill.usage += charge.usd;
+      sum.usage += microUsd(charge.usd);
     } else if (charge.recordType === "Tax") {
-      bill.tax += charge.usd;
+      sum.tax += microUsd(charge.usd);
     } else {
-      bill.other += charge.usd;
+      sum.other += microUsd(charge.usd);
     }
-    bills.set(charge.accountId, bill);
+    sums.set(charge.accountId, sum);
   }
 
-  return [...bills.values()]
-    .map((bill) => {
-      const usage = cents(bill.usage);
-      const tax = cents(bill.tax);
-      const other = cents(bill.other);
+  return [...sums]
+    .map(([id, sum]) => {
+      const usage = usdToTheCent(sum.usage);
+      const tax = usdToTheCent(sum.tax);
+      const other = usdToTheCent(sum.other);
       // From the rounded parts, so a printed row adds up.
-      return { ...bill, usage, tax, other, total: cents(usage + tax + other) };
+      const total = usdToTheCent(microUsd(usage) + microUsd(tax) + microUsd(other));
+      return { id, name: sum.name, usage, tax, other, total };
     })
     .sort((a, b) => b.total - a.total);
 }
@@ -374,7 +382,7 @@ export async function readBill(window: MonthWindow, sources: BillSources): Promi
     const accounts = accountBills(charges);
     bill.aws = {
       accounts,
-      total: cents(accounts.reduce((sum, account) => sum + account.total, 0)),
+      total: usdToTheCent(accounts.reduce((sum, account) => sum + microUsd(account.total), 0)),
       isEstimated,
     };
   } catch (error) {
@@ -492,6 +500,8 @@ export function summaryOf(bill: Bill, output: string): string {
     if (bill.databricks.unpricedRecords > 0) {
       text += `Usage records with no list price, in no figure above: ${bill.databricks.unpricedRecords}\n`;
     }
+    text +=
+      "The total is rounded from the unrounded spend, so the workspaces can add up to a cent or two beside it.\n";
   }
 
   if (bill.aws !== null && bill.databricks !== null) {

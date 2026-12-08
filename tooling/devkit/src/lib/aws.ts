@@ -201,7 +201,11 @@ export function createBillReader(profile: string): BillReader {
           for (const group of period.Groups ?? []) {
             const [accountId, recordType] = group.Keys ?? [];
             if (accountId && recordType) {
-              const usd = Number(group.Metrics?.UnblendedCost.Amount ?? 0);
+              const amount = group.Metrics?.UnblendedCost.Amount ?? "0";
+              const usd = Number(amount);
+              if (!Number.isFinite(usd)) {
+                throw new Error(`Cost Explorer gave an amount that is not a number: ${amount}`);
+              }
               charges.push({ accountId, recordType, usd });
             }
           }

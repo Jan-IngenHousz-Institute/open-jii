@@ -212,6 +212,37 @@ describe("accountBills", () => {
     expect(bill).toMatchObject({ usage: 1.01, other: -0.01, total: 1 });
   });
 
+  it("reads a fully credited account as nothing, and the bill still totals", async () => {
+    const credited: AccountCharge[] = [
+      { accountId: "111", accountName: "Prod", recordType: "Usage", usd: 1.13 },
+      { accountId: "111", accountName: "Prod", recordType: "Tax", usd: 0.23 },
+      { accountId: "111", accountName: "Prod", recordType: "Credit", usd: -1.36 },
+      { accountId: "222", accountName: "Payer", recordType: "Usage", usd: 12 },
+      { accountId: "222", accountName: "Payer", recordType: "Refund", usd: -0.00000001 },
+    ];
+    const charges = vi
+      .fn<BillReader["charges"]>()
+      .mockResolvedValue({ charges: credited, isEstimated: false });
+
+    const bill = await readBill(NOVEMBER, sources({ bill: { charges } }));
+
+    expect(bill.aws?.accounts).toEqual([
+      { id: "222", name: "Payer", usage: 12, tax: 0, other: 0, total: 12 },
+      { id: "111", name: "Prod", usage: 1.13, tax: 0.23, other: -1.36, total: 0 },
+    ]);
+    expect(bill.aws?.total).toBe(12);
+    expect(summaryOf(bill, "out.json")).not.toContain("NaN");
+  });
+
+  it("keeps the half cent when a credit and a refund are added", () => {
+    const [bill] = accountBills([
+      { accountId: "111", accountName: "Prod", recordType: "Credit", usd: -1.13 },
+      { accountId: "111", accountName: "Prod", recordType: "Refund", usd: -0.005 },
+    ]);
+
+    expect(bill).toMatchObject({ other: -1.14, total: -1.14 });
+  });
+
   it("totals the rounded columns, so a printed row adds up", () => {
     const [bill] = accountBills([
       { accountId: "111", accountName: "Prod", recordType: "Usage", usd: 10.004 },
