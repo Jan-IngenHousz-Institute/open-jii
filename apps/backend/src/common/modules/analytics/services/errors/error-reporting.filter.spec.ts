@@ -2,6 +2,7 @@ import { HttpException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { BaseExceptionFilter, HttpAdapterHost } from "@nestjs/core";
 import { ExecutionContextHost } from "@nestjs/core/helpers/execution-context-host";
+import { APIError } from "better-auth/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AnalyticsConfigService } from "../config/config.service";
@@ -83,5 +84,24 @@ describe("ErrorReportingFilter", () => {
 
     expect(reporter.reports).toEqual([]);
     expect(respond).toHaveBeenCalled();
+  });
+
+  it("answers a Better Auth refusal with its own status, and does not report it", () => {
+    const host = httpHost({ method: "GET", path: "/x" });
+
+    filter.catch(new APIError("FORBIDDEN", { message: "Invalid API key." }), host);
+
+    expect(reporter.reports).toEqual([]);
+    expect(respond).toHaveBeenCalledWith(new HttpException("Invalid API key.", 403), host);
+  });
+
+  it("reports a Better Auth failure and leaves its response to Nest", () => {
+    const failure = new APIError("INTERNAL_SERVER_ERROR", { message: "connect ECONNREFUSED" });
+    const host = httpHost({ method: "GET", path: "/x" });
+
+    filter.catch(failure, host);
+
+    expect(reporter.reports.map(({ error }) => error)).toEqual([failure]);
+    expect(respond).toHaveBeenCalledWith(failure, host);
   });
 });

@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/unbound-method */
-import { eq, notifications } from "@repo/database";
+import { Logger } from "@nestjs/common";
+
+import { eq, notifications, users } from "@repo/database";
 
 import { DatabricksAdapter } from "../../../../../common/modules/databricks/databricks.adapter";
 import { EmailAdapter } from "../../../../../common/modules/email/services/email.adapter";
@@ -68,7 +70,7 @@ describe("CreateTransferRequest", () => {
     mockCreatePath();
 
     // Act
-    const result = await useCase.execute(testUserId, testUserEmail, input);
+    const result = await useCase.execute(testUserId, input);
 
     // Assert
     expect(result.isSuccess()).toBe(true);
@@ -100,15 +102,33 @@ describe("CreateTransferRequest", () => {
     expect(emailAdapter.sendTransferRequestConfirmation).not.toHaveBeenCalled();
   });
 
-  it("should return bad request error when user email is missing", async () => {
-    // Act
-    const result = await useCase.execute(testUserId, null, input);
+  it.each([
+    ["an account whose email is empty", () => testApp.createTestUser({ email: "" })],
+    ["no account", () => Promise.resolve("2f6a1c0e-8d1b-4f7e-9c3a-5b2d7e8f9a10")],
+  ])("should return bad request error for %s", async (_case, requester) => {
+    const warn = vi.spyOn(Logger.prototype, "warn");
 
-    // Assert
-    expect(result.isFailure()).toBe(true);
+    const result = await useCase.execute(await requester(), input);
+
     assertFailure(result);
     expect(result.error.code).toBe("BAD_REQUEST");
     expect(result.error.message).toContain("User account does not have an email address");
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ msg: "User does not have an email address" }),
+    );
+  });
+
+  it("stores the account's address, read from the database", async () => {
+    await testApp.database
+      .update(users)
+      .set({ email: "amara@wur.nl" })
+      .where(eq(users.id, testUserId));
+    mockCreatePath();
+
+    const result = await useCase.execute(testUserId, input);
+
+    assertSuccess(result);
+    expect(result.value.userEmail).toBe("amara@wur.nl");
   });
 
   it("should return forbidden error when transfer request already exists", async () => {
@@ -143,7 +163,7 @@ describe("CreateTransferRequest", () => {
     );
 
     // Act
-    const result = await useCase.execute(testUserId, testUserEmail, input);
+    const result = await useCase.execute(testUserId, input);
 
     // Assert
     expect(result.isFailure()).toBe(true);
@@ -162,7 +182,7 @@ describe("CreateTransferRequest", () => {
     );
 
     // Act
-    const result = await useCase.execute(testUserId, testUserEmail, input);
+    const result = await useCase.execute(testUserId, input);
 
     // Assert - the transfer request stands; the telling is all-or-nothing, so a
     // delivery that could not be written takes its notification row with it.
@@ -185,7 +205,7 @@ describe("CreateTransferRequest", () => {
       );
 
     // Act
-    const result = await useCase.execute(testUserId, testUserEmail, input);
+    const result = await useCase.execute(testUserId, input);
 
     // Assert
     expect(result.isFailure()).toBe(true);
@@ -200,7 +220,7 @@ describe("CreateTransferRequest", () => {
     );
 
     // Act
-    const result = await useCase.execute(testUserId, testUserEmail, input);
+    const result = await useCase.execute(testUserId, input);
 
     // Assert
     expect(result.isFailure()).toBe(true);
@@ -216,7 +236,7 @@ describe("CreateTransferRequest", () => {
     mockCreatePath();
 
     // Act
-    const result = await useCase.execute(orcidUserId, orcidId, input);
+    const result = await useCase.execute(orcidUserId, input);
 
     // Assert - request should still be created successfully
     expect(result.isSuccess()).toBe(true);
@@ -240,7 +260,7 @@ describe("CreateTransferRequest", () => {
     );
 
     // Act
-    const result = await useCase.execute(testUserId, testUserEmail, input);
+    const result = await useCase.execute(testUserId, input);
 
     // Assert
     expect(result.isSuccess()).toBe(true);
@@ -258,7 +278,7 @@ describe("CreateTransferRequest", () => {
     mockCreatePath();
 
     // Act
-    const result = await useCase.execute(testUserId, testUserEmail, input);
+    const result = await useCase.execute(testUserId, input);
 
     // Assert
     assertSuccess(result);

@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { ErrorCodes } from "../../../../common/utils/error-codes";
+import { failureKind } from "../../../../common/utils/failure-kind";
 import { Result, success, failure, AppError } from "../../../../common/utils/fp-utils";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
 import type { InvitationDto } from "../../../core/models/user-invitation.model";
@@ -31,7 +32,6 @@ export class AcceptPendingInvitationsUseCase {
       msg: "Processing pending resource invitations",
       operation: "accept-pending-invitations",
       userId,
-      email,
     });
 
     return this.acceptResourceInvitations(userId, email);
@@ -51,8 +51,8 @@ export class AcceptPendingInvitationsUseCase {
         msg: "Failed to find pending invitations",
         errorCode: ErrorCodes.INTERNAL_SERVER_ERROR,
         operation: "accept-pending-invitations",
-        email,
-        error: pendingResult.error,
+        userId,
+        failure: failureKind(pendingResult.error),
       });
       return failure(AppError.internal("Failed to find pending invitations"));
     }
@@ -63,7 +63,7 @@ export class AcceptPendingInvitationsUseCase {
       this.logger.log({
         msg: "No pending invitations found for user",
         operation: "accept-pending-invitations",
-        email,
+        userId,
       });
       return success(0);
     }
@@ -179,7 +179,6 @@ export class AcceptPendingInvitationsUseCase {
       msg: `Processed pending resource invitations`,
       operation: "accept-pending-invitations",
       userId,
-      email,
       totalPending: pendingInvitations.length,
       acceptedCount,
       status: "success",

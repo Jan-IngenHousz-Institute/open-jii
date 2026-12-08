@@ -68,6 +68,16 @@ resource "aws_cloudfront_distribution" "api_distribution" {
     }
   }
 
+  # CloudFront keeps these origin errors for 10 seconds by default, even with the TTLs above at 0,
+  # and the cache key holds no API key, so one caller's error would answer another caller's request.
+  dynamic "custom_error_response" {
+    for_each = toset([404, 414, 500, 501, 502, 503, 504])
+    content {
+      error_code            = custom_error_response.value
+      error_caching_min_ttl = 0
+    }
+  }
+
   # Custom domain configuration
   aliases = var.custom_domain != "" ? [var.custom_domain] : []
 

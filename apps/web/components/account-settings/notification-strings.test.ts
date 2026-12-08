@@ -60,6 +60,12 @@ describe("notifications locale coverage", () => {
       }
     });
 
+    it("names both addresses of an address change", () => {
+      expect(bundle.types.email_address_changed).toMatch(
+        /^(?=.*\{\{previousEmail\}\})(?=.*\{\{newEmail\}\}).+$/,
+      );
+    });
+
     it("says how long history is kept", () => {
       expect(bundle).toHaveProperty("retention", expect.stringMatching(/\S/));
     });
