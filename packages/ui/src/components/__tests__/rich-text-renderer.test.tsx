@@ -39,6 +39,15 @@ describe("RichTextRenderer", () => {
       expect(paragraph).toHaveClass("text-sm");
     });
 
+    it.each(["Retain samples where 0<p and p<0.05.", "Reference <div fragment"])(
+      "should keep %s as plain text",
+      (plainText) => {
+        const { container } = render(<RichTextRenderer content={plainText} />);
+        expect(container.querySelector(".ql-editor")).not.toBeInTheDocument();
+        expect(screen.getByText(plainText)).toBeInTheDocument();
+      },
+    );
+
     it("should not add ql-editor class for plain text", () => {
       const plainText = "This is just plain text";
       const { container } = render(<RichTextRenderer content={plainText} />);
