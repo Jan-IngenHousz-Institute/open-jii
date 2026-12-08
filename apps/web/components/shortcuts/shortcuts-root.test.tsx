@@ -218,6 +218,40 @@ describe("ShortcutsRoot", () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
+  // German macOS layouts type [ and ] as Option+5 and Option+6.
+  it("pages with [ and ] typed through Option", () => {
+    const previous = vi.fn();
+    const next = vi.fn();
+    renderShortcuts(
+      <div data-shortcut-list="">
+        <button data-shortcut-previous="" onClick={previous}>
+          Previous
+        </button>
+        <button data-shortcut-next="" onClick={next}>
+          Next
+        </button>
+      </div>,
+    );
+    key("[", { altKey: true });
+    key("]", { altKey: true });
+    expect(previous).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves [ and ] alone with Ctrl or ⌘ held", () => {
+    const next = vi.fn();
+    renderShortcuts(
+      <div data-shortcut-list="">
+        <button data-shortcut-next="" onClick={next}>
+          Next
+        </button>
+      </div>,
+    );
+    key("]", { ctrlKey: true });
+    key("]", { metaKey: true, altKey: true });
+    expect(next).not.toHaveBeenCalled();
+  });
+
   it("does not fire single-key shortcuts while typing in an input", () => {
     const { router } = renderShortcuts(<input data-testid="field" />);
     const field = screen.getByTestId("field");
