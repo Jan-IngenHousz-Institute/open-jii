@@ -619,7 +619,6 @@
       "facts": {
         "firmware": "Firmware",
         "inWindow": "In dit experiment (30 d)",
-        "allTime": "In dit experiment (totaal)",
         "lastDataAnywhere": "Laatste data, alle experimenten"
       },
       "noAccessShort": "Geen toegang"
