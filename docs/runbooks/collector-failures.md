@@ -21,7 +21,8 @@ collectors, and what goes quiet when one fails:
 | Collector            | Series                                      |
 | -------------------- | ------------------------------------------- |
 | `experiment_status`  | Gold tables age, stale experiments          |
-| `metrics_tables`     | Public metrics age, the usage counts        |
+| `metrics_age`        | Public metrics age                          |
+| `activity`           | The usage counts                            |
 | `device_silence`     | Silent devices                              |
 | `ingest_quality`     | Malformed payloads                          |
 | `ingest`             | Ingested rows and their latency             |
