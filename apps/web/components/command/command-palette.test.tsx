@@ -146,9 +146,10 @@ describe("CommandPalette", () => {
       ["commandPalette.entries.registerDevice", "/en-US/platform/devices"],
     ];
     for (const [label, path] of cases) {
+      vi.mocked(router.push).mockClear();
       openPalette();
       await user.click(await screen.findByText(label));
-      expect(router.push).toHaveBeenCalledWith(path);
+      expect(router.push).toHaveBeenCalledExactlyOnceWith(path);
     }
   }, 10000);
 

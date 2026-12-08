@@ -1,4 +1,5 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
+import { CheatsheetDialog } from "@/components/command/cheatsheet-dialog";
 import { NOTIFICATION_BELL_OPEN_EVENT } from "@/components/notifications/notifications-popover";
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
 import { render, renderHook, fireEvent, screen } from "@/test/test-utils";
@@ -6,6 +7,14 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogTitle,
+} from "@repo/ui/components/alert-dialog";
+import { Dialog, DialogContent, DialogTitle } from "@repo/ui/components/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/components/popover";
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 
 import { useCreateRequest } from "./create-request";
@@ -137,13 +146,20 @@ describe("ShortcutsRoot", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("C returns to the calibration list to start creation from a detail page", () => {
-    vi.mocked(usePathname).mockReturnValue("/en-US/platform/calibrations/cal-1");
-    const { router } = renderShortcuts(undefined, "en-US", true);
-    key("c");
-    expect(router.push).toHaveBeenCalledWith("/en-US/platform/calibrations");
-    sessionStorage.clear();
-  });
+  // Creating a calibration posts straight away, so a stray key must not start one.
+  it.each(["/en-US/platform/calibrations", "/en-US/platform/calibrations/cal-1"])(
+    "C does nothing on %s",
+    (path) => {
+      vi.mocked(usePathname).mockReturnValue(path);
+      const handler = vi.fn();
+      renderHook(() => useCreateRequest("calibrations", handler));
+      const { router } = renderShortcuts(undefined, "en-US", true);
+      key("c");
+      expect(handler).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+      expect(sessionStorage.length).toBe(0);
+    },
+  );
 
   it("C does nothing in the read-only archive", () => {
     vi.mocked(usePathname).mockReturnValue("/en-US/platform/experiments-archive");
@@ -202,12 +218,123 @@ describe("ShortcutsRoot", () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
+  // German macOS layouts type [ and ] as Option+5 and Option+6.
+  it("pages with [ and ] typed through Option", () => {
+    const previous = vi.fn();
+    const next = vi.fn();
+    renderShortcuts(
+      <div data-shortcut-list="">
+        <button data-shortcut-previous="" onClick={previous}>
+          Previous
+        </button>
+        <button data-shortcut-next="" onClick={next}>
+          Next
+        </button>
+      </div>,
+    );
+    key("[", { altKey: true });
+    key("]", { altKey: true });
+    expect(previous).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves [ and ] alone with Ctrl or ⌘ held", () => {
+    const next = vi.fn();
+    renderShortcuts(
+      <div data-shortcut-list="">
+        <button data-shortcut-next="" onClick={next}>
+          Next
+        </button>
+      </div>,
+    );
+    key("]", { ctrlKey: true });
+    key("]", { metaKey: true, altKey: true });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("ignores keys that belong to an IME composition", () => {
+    const next = vi.fn();
+    const { router } = renderShortcuts(
+      <div data-shortcut-list="">
+        <button data-shortcut-next="" onClick={next}>
+          Next
+        </button>
+      </div>,
+    );
+    key("]", { isComposing: true });
+    key("c", { isComposing: true });
+    expect(next).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("does not fire single-key shortcuts while typing in an input", () => {
     const { router } = renderShortcuts(<input data-testid="field" />);
     const field = screen.getByTestId("field");
     fireEvent.keyDown(field, { key: "g" });
     fireEvent.keyDown(field, { key: "e" });
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("ignores C and G D pressed inside an open dialog", () => {
+    const { router } = renderShortcuts(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Edit</DialogTitle>
+          <button>Inside</button>
+        </DialogContent>
+      </Dialog>,
+    );
+    const inside = screen.getByRole("button", { name: "Inside" });
+    inside.focus();
+    fireEvent.keyDown(inside, { key: "c" });
+    fireEvent.keyDown(inside, { key: "g" });
+    fireEvent.keyDown(inside, { key: "d" });
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("ignores keys pressed inside an open alert dialog", () => {
+    const { router } = renderShortcuts(
+      <AlertDialog open>
+        <AlertDialogContent>
+          <AlertDialogTitle>Delete?</AlertDialogTitle>
+          <AlertDialogCancel>Keep</AlertDialogCancel>
+        </AlertDialogContent>
+      </AlertDialog>,
+    );
+    const inside = screen.getByRole("button", { name: "Keep" });
+    inside.focus();
+    fireEvent.keyDown(inside, { key: "c" });
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("ignores X pressed inside an open popover", () => {
+    const clear = vi.fn();
+    renderShortcuts(
+      <div data-shortcut-list="">
+        <button data-shortcut-clear="" onClick={clear}>
+          Clear
+        </button>
+        <Popover open>
+          <PopoverTrigger>Filters</PopoverTrigger>
+          <PopoverContent>
+            <button>Inside</button>
+          </PopoverContent>
+        </Popover>
+      </div>,
+    );
+    const inside = screen.getByRole("button", { name: "Inside" });
+    inside.focus();
+    fireEvent.keyDown(inside, { key: "x" });
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("still runs keys while focus is in the shortcut cheatsheet", () => {
+    const { router } = renderShortcuts(<CheatsheetDialog />);
+    key("?", { shiftKey: true });
+    const close = screen.getByRole("button", { name: "Close" });
+    close.focus();
+    fireEvent.keyDown(close, { key: "c" });
+    expect(router.push).toHaveBeenCalledWith("/en-US/platform/experiments/new");
   });
 
   it("shows a 'Go to…' hint when entering g-mode", () => {

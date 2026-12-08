@@ -1,5 +1,5 @@
 import { renderHook } from "@/test/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requestCreate, sectionFromPath, useCreateRequest } from "./create-request";
 import type { CreateSection, DialogCreateSection } from "./create-request";
@@ -17,6 +17,7 @@ function mountOwner(section: DialogCreateSection) {
 }
 
 beforeEach(() => sessionStorage.clear());
+afterEach(() => vi.useRealTimers());
 
 describe("sectionFromPath", () => {
   it.each([
@@ -83,6 +84,25 @@ describe("requestCreate and useCreateRequest", () => {
 
     expect(open).not.toHaveBeenCalled();
     expect(mountOwner("devices").open).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a request whose navigation never arrived", () => {
+    vi.useFakeTimers();
+    request("workbooks", "/en-US/platform/experiments");
+
+    vi.advanceTimersByTime(10_001);
+
+    expect(mountOwner("workbooks").open).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("still opens the dialog when arrival takes a few seconds", () => {
+    vi.useFakeTimers();
+    request("workbooks", "/en-US/platform/experiments");
+
+    vi.advanceTimersByTime(9_000);
+
+    expect(mountOwner("workbooks").open).toHaveBeenCalledTimes(1);
   });
 
   it("stops opening the dialog once its owner unmounts", () => {

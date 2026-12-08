@@ -86,8 +86,8 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   React.useEffect(() => {
     const onPunctuation = (event: KeyboardEvent) => {
       if (blockedByFocus(event)) return;
-      if ((event.ctrlKey || event.altKey || event.metaKey) && !event.getModifierState("AltGraph"))
-        return;
+      // Option is allowed: macOS layouts such as German type [ and ] with it.
+      if ((event.ctrlKey || event.metaKey) && !event.getModifierState("AltGraph")) return;
       if (event.key === openSheet.keys[0]) {
         event.preventDefault();
         window.dispatchEvent(new Event(CHEATSHEET_OPEN_EVENT));
@@ -138,7 +138,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
     (event) => {
       if (blockedByFocus(event) || pathname.endsWith("/new")) return;
       const section = sectionFromPath(pathname);
-      if (!section || (section === "calibrations" && !isCalibrationEnabled)) return;
+      if (!section || section === "calibrations") return;
       event.preventDefault();
       requestCreate(section, { locale, pathname, navigate: (path) => router.push(path) });
       hint(create);

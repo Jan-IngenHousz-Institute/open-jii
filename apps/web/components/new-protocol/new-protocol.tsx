@@ -1,11 +1,12 @@
 "use client";
 
 import { DocsHelpLink } from "@/components/docs-help-link";
+import { useLeaveGuard } from "@/components/navigation/list-departure/list-departure";
 import { useAddCompatibleMacro } from "@/hooks/protocol/useAddCompatibleMacro/useAddCompatibleMacro";
 import { useProtocolCreate } from "@/hooks/protocol/useProtocolCreate/useProtocolCreate";
 import { useLocale } from "@/hooks/useLocale";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { useIotBrowserSupport } from "~/hooks/iot/useIotBrowserSupport";
 
@@ -207,6 +208,17 @@ export function NewProtocolForm() {
       document.removeEventListener("click", handleLinkClick, true);
     };
   }, [hasFormData, isSubmitting, showDialog, router]);
+
+  const leaveGuard = useCallback(
+    (href: string) => {
+      setPendingNavigation(() => () => {
+        router.push(href);
+      });
+      setShowDialog(true);
+    },
+    [router],
+  );
+  useLeaveGuard(hasFormData && !isSubmitting ? leaveGuard : null);
 
   const handleCancelNavigation = () => {
     setShowDialog(false);

@@ -12,12 +12,16 @@ const EDITABLE_ROLES = new Set([
   "slider",
 ]);
 
+const OVERLAY_SELECTOR =
+  "[role='dialog'], [role='alertdialog'], [data-radix-popper-content-wrapper]";
+
 // True when focus is in a field/widget that should swallow the key, including
 // ARIA widgets (e.g. radix Select) that TanStack's tag-only ignoreInputs misses.
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  // Only modal dialogs own the keyboard; a non-modal surface (e.g. the cheatsheet) must not block.
-  if (target.closest("[role='dialog'][aria-modal='true']")) return true;
+  // Dialogs and popovers own the keyboard unless they opt out, as the cheatsheet does.
+  const overlay = target.closest(OVERLAY_SELECTOR);
+  if (overlay && !overlay.closest("[data-shortcuts-pass-through]")) return true;
   if (target.isContentEditable) return true;
   const tag = target.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;

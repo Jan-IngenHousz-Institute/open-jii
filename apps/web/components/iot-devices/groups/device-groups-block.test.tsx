@@ -1,5 +1,6 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import { ShortcutsRoot } from "@/components/shortcuts/shortcuts-root";
+import { createIotDeviceGroup } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
@@ -21,14 +22,9 @@ const group = {
   memberCount: 9,
 };
 
-const manyGroups = Array.from({ length: 14 }, (_, index) => ({
-  id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
-  name: `Group ${String(index)}`,
-  description: null,
-  memberCount: 0,
-  createdAt: "2026-08-01T00:00:00.000Z",
-  updatedAt: "2026-08-01T00:00:00.000Z",
-}));
+const manyGroups = Array.from({ length: 14 }, (_, index) =>
+  createIotDeviceGroup({ name: `Group ${String(index)}` }),
+);
 
 describe("DeviceGroupsBlock", () => {
   it("lists groups as rows that link into the group", async () => {

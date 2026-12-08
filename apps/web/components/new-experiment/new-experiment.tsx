@@ -1,10 +1,11 @@
 "use client";
 
+import { useLeaveGuard } from "@/components/navigation/list-departure/list-departure";
 import { useAttachWorkbook } from "@/hooks/experiment/useAttachWorkbook/useAttachWorkbook";
 import { useExperimentCreate } from "@/hooks/experiment/useExperimentCreate/useExperimentCreate";
 import { useLocale } from "@/hooks/useLocale";
 import { useRouter } from "next/navigation";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useCallback, useState, useEffect, useMemo, useRef } from "react";
 
 import type { CreateExperimentBody } from "@repo/api/domains/experiment/experiment.schema";
 import { zExperimentVisibility } from "@repo/api/domains/experiment/experiment.schema";
@@ -177,6 +178,12 @@ export function NewExperimentForm() {
       document.removeEventListener("click", handleLinkClick, true);
     };
   }, [hasFormData, isSubmitting, showDialog]);
+
+  const leaveGuard = useCallback((href: string) => {
+    setPendingNavigation(href);
+    setShowDialog(true);
+  }, []);
+  useLeaveGuard(hasFormData && !isSubmitting ? leaveGuard : null);
 
   const handleCancelNavigation = () => {
     setShowDialog(false);

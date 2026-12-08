@@ -11,10 +11,6 @@ import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-ev
 import { ShortcutHint } from "./shortcut-hint";
 import { ShortcutsRoot } from "./shortcuts-root";
 
-vi.mock("@/hooks/useGlobalSearch", () => ({
-  useGlobalSearch: () => ({ results: [], isSearching: false, isError: false, enabled: false }),
-}));
-
 const FLAG_STATES = [true, false];
 
 function renderSurfaces(calibrations: boolean) {

@@ -36,8 +36,17 @@ export function WorkbookCreateDialog() {
   const [newName, setNewName] = useState("");
   const [newVisibility, setNewVisibility] = useState<"public" | "private">("public");
   const [newOrganizationId, setNewOrganizationId] = useState<string | undefined>();
+  const resetFields = () => {
+    setNewName("");
+    setNewVisibility("public");
+    setNewOrganizationId(undefined);
+  };
   const { mutate: createWorkbook, isPending: isCreating } = useWorkbookCreate({
-    onSuccess: (data) => router.push(`/${locale}/platform/workbooks/${data.id}`),
+    onSuccess: (data) => {
+      setCreateOpen(false);
+      resetFields();
+      router.push(`/${locale}/platform/workbooks/${data.id}`);
+    },
   });
 
   const openCreate = useCallback(() => setCreateOpen(true), []);
@@ -55,11 +64,7 @@ export function WorkbookCreateDialog() {
       open={createOpen}
       onOpenChange={(open) => {
         setCreateOpen(open);
-        if (!open) {
-          setNewName("");
-          setNewVisibility("public");
-          setNewOrganizationId(undefined);
-        }
+        if (!open) resetFields();
       }}
     >
       <DialogContent>

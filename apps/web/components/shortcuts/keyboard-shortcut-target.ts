@@ -2,7 +2,9 @@ import { isEditableTarget } from "./is-editable-target";
 import { activeShortcutList, visibleShortcutControl } from "./list-shortcuts";
 
 export function blockedByFocus(event: KeyboardEvent): boolean {
-  return isEditableTarget(document.activeElement) || isEditableTarget(event.target);
+  return (
+    event.isComposing || isEditableTarget(document.activeElement) || isEditableTarget(event.target)
+  );
 }
 
 export function focusInlineSearch(): boolean {
