@@ -166,6 +166,14 @@ export function CommandPalette({ locale }: { locale: string }) {
         run: () => navigate(`/${locale}/platform/account/security`),
       },
       {
+        id: "page.account",
+        labelKey: "commandPalette.entries.account",
+        group: "pages",
+        icon: iconMap.User,
+        shortcut: "G A",
+        run: () => navigate(`/${locale}/platform/account`),
+      },
+      {
         id: "action.create-experiment",
         labelKey: "commandPalette.entries.createExperiment",
         group: "actions",

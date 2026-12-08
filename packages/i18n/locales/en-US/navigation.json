@@ -78,6 +78,7 @@
       "devices": "Devices",
       "calibrations": "Calibrations",
       "archive": "Experiments archive",
+      "account": "Account",
       "security": "Account security",
       "createProtocol": "Create protocol",
       "createMacro": "Create macro",
