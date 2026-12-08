@@ -271,11 +271,15 @@ def collect_first_measurements(now: datetime) -> list[dict]:
 
 def collect_device_silence(now: datetime) -> list[dict]:
     """Silent-device count plus the roster, longest quiet first."""
-    silent = spark.sql(silent_devices_sql(CLEAN_DATA, DEVICE_LAST_ACTIVITY)).collect()
+    silent = spark.sql(silent_devices_sql(CLEAN_DATA, DEVICE_LAST_ACTIVITY))
+    total = silent.count()
+
+    # A fleet-wide outage makes every device silent, so only the roster's rows reach the driver.
+    roster = silent.limit(MAX_DETAIL_ROWS).collect()
 
     return [
-        data_point(SILENT_DEVICES_METRIC, len(silent), now),
-        detail(SILENT_DEVICES_DETAIL, [row.asDict() for row in silent]),
+        data_point(SILENT_DEVICES_METRIC, total, now),
+        detail(SILENT_DEVICES_DETAIL, [row.asDict() for row in roster], total=total),
     ]
 
 
@@ -632,12 +636,24 @@ def collect_flow_batches(now: datetime) -> list[dict]:
             dimensions = {"Pipeline": pipeline, "Flow": flow.flow}
             records.append(
                 observation(
-                    FLOW_BUSY_METRIC, flow.busy_percent, DATA_NAMESPACE, logged.hour, ENVIRONMENT, "Percent", dimensions
+                    FLOW_BUSY_METRIC,
+                    flow.busy_percent,
+                    DATA_NAMESPACE,
+                    logged.hour,
+                    ENVIRONMENT,
+                    "Percent",
+                    dimensions,
                 )
             )
             records.append(
                 observation(
-                    FLOW_RESTARTS_METRIC, flow.restarts, DATA_NAMESPACE, logged.hour, ENVIRONMENT, "Count", dimensions
+                    FLOW_RESTARTS_METRIC,
+                    flow.restarts,
+                    DATA_NAMESPACE,
+                    logged.hour,
+                    ENVIRONMENT,
+                    "Count",
+                    dimensions,
                 )
             )
             if flow.p95_seconds is not None:
@@ -681,7 +697,10 @@ def collect_databricks_cost(now: datetime) -> list[dict]:
     week, and in total for the month, each stamped when its window closed. A component that
     spent nothing reads zero, so its series never goes quiet."""
     windows = cost_windows(now)
-    spend = {row["component"]: row for row in spark.sql(cost_windows_sql(COST_COMPONENTS, WORKSPACE_ID, windows)).collect()}
+    spend = {
+        row["component"]: row
+        for row in spark.sql(cost_windows_sql(COST_COMPONENTS, WORKSPACE_ID, windows)).collect()
+    }
     components = cost_components(COST_COMPONENTS)
 
     def usd(component: str, window: str) -> float:

@@ -29,6 +29,7 @@ from openjii.heartbeat import (
     INGEST_IDLE_METRIC,
     INGEST_QUALITY_DETAIL,
     MACRO_IDLE_METRIC,
+    MAX_DETAIL_ROWS,
     MEASUREMENTS_7D_METRIC,
     MEASUREMENTS_24H_METRIC,
     SILENT_DEVICES_DETAIL,
@@ -131,6 +132,7 @@ def _task(session: SparkSession) -> dict[str, Any]:
         "FLOW_BATCH_P95_METRIC": FLOW_BATCH_P95_METRIC,
         "FLOW_BATCHES_DETAIL": FLOW_BATCHES_DETAIL,
         "detail": detail,
+        "MAX_DETAIL_ROWS": MAX_DETAIL_ROWS,
     }
     exec(compile(ast.Module(body=body, type_ignores=[]), _TASK_PATH, "exec"), namespace)
     return namespace
@@ -265,6 +267,21 @@ def test_device_silence_publishes_the_count_and_the_roster_it_counted(spark: Spa
     assert (roster["detail"], roster["total"]) == (SILENT_DEVICES_DETAIL, 1)
     assert roster["rows"][0]["client_id"] == "quiet"
     assert roster["rows"][0]["silent_for_minutes"] == 180
+
+
+def test_device_silence_counts_every_silent_device_and_collects_only_the_roster(spark: SparkSession) -> None:
+    _silver(spark, ("an_hour", None, 90), ("a_day", None, 1500), ("three_hours", None, 180))
+    spark.createDataFrame(
+        [], "client_id STRING, last_event_type STRING, last_event_at TIMESTAMP"
+    ).createOrReplaceTempView("device_last_activity")
+    task = _task(spark)
+    task["MAX_DETAIL_ROWS"] = 2
+
+    count, roster = task["collect_device_silence"](_NOW)
+
+    assert count["value"] == 3
+    assert roster["total"] == 3
+    assert [row["client_id"] for row in roster["rows"]] == ["a_day", "three_hours"]
 
 
 def test_ingest_quality_publishes_the_bad_share_as_a_percentage_with_its_reasons(spark: SparkSession) -> None:
