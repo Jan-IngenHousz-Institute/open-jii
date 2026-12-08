@@ -125,7 +125,15 @@ Centrum runs in continuous mode in both environments. Kinesis ingestion into bro
 on prod. A step takes the shorter interval only once its own updates are shown to finish
 inside it, so gold `experiment_raw_data` and Centrum's other streaming queries keep
 Databricks' default: the driver logs `The trigger interval is 4000 milliseconds` for
-each of them. Complete-refresh queries
+each of them. Two kinds of table wait 30 seconds instead. The tables of distinct keys
+(`bridge_experiment_device`, `bridge_experiment_contributor`, `experiment_device_keys`,
+`experiment_raw_data_schemas` and the macro pipeline's `experiment_macro_data_schemas`)
+use `DISTINCT_KEYS_TRIGGER_INTERVAL`: an update commits to its table and lists its
+checkpoint in cloud storage whether or not it adds a row, and the tables that read them
+refresh once a minute. `experiment_uploaded_data_schemas` is kept the same way and stays
+at the default, because the upload job waits for an upload's schemas to appear in it.
+Bronze `raw_device_lifecycle_events` lists its whole archive on every update, and that
+archive grows with every event. Complete-refresh queries
 use the documented defaults of one minute with only Delta inputs and ten minutes with
 non-Delta inputs. Production compute autoscales
 between two and six workers; dev runs on one fixed worker. Each hop from bronze to
