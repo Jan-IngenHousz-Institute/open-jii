@@ -43,6 +43,12 @@ describe("ShortcutsRoot", () => {
     window.removeEventListener(COMMAND_PALETTE_OPEN_EVENT, handler);
   });
 
+  it("toggles the sidebar on Ctrl/⌘+B and says so", () => {
+    renderShortcuts(<ShortcutHint />);
+    key("b", { ctrlKey: true });
+    expect(screen.getByText("shortcuts.toggleSidebar")).toBeInTheDocument();
+  });
+
   it("opens the cheatsheet on ? (Shift+/)", () => {
     const handler = vi.fn();
     window.addEventListener(CHEATSHEET_OPEN_EVENT, handler);

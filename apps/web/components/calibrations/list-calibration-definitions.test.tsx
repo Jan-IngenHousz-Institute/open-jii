@@ -45,6 +45,27 @@ describe("ListCalibrationDefinitions", () => {
     expect(screen.queryByText("PAR bench")).toBeNull();
   });
 
+  it("clears the family filter from the Clear filters button", async () => {
+    server.mount(contract.iot.listCalibrationDefinitions, {
+      body: [
+        createCalibrationDefinitionSummary({ name: "PAR bench", family: "minipar" }),
+        createCalibrationDefinitionSummary({ name: "Factory bench", family: "ambit" }),
+      ],
+    });
+
+    render(<ListCalibrationDefinitions />);
+    await screen.findByText("PAR bench");
+    expect(screen.queryByRole("button", { name: "common.clearFilters" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("combobox"));
+    await userEvent.click(await screen.findByRole("option", { name: "Ambit" }));
+    expect(screen.queryByText("PAR bench")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "common.clearFilters" }));
+    expect(await screen.findByText("PAR bench")).toBeInTheDocument();
+    expect(screen.getByText("Factory bench")).toBeInTheDocument();
+  });
+
   // The description is where a procedure says what it is for, so a search reads it too.
   it("narrows by name or description as the operator types", async () => {
     server.mount(contract.iot.listCalibrationDefinitions, {

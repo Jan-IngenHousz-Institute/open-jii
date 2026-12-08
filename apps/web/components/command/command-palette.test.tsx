@@ -1,3 +1,4 @@
+import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import {
   CHEATSHEET_OPEN_EVENT,
   COMMAND_PALETTE_OPEN_EVENT,
@@ -102,6 +103,10 @@ describe("CommandPalette", () => {
       ["commandPalette.entries.devices", "/en-US/platform/devices"],
       ["commandPalette.entries.archive", "/en-US/platform/experiments-archive"],
       ["commandPalette.entries.createExperiment", "/en-US/platform/experiments/new"],
+      ["commandPalette.entries.createProtocol", "/en-US/platform/protocols/new"],
+      ["commandPalette.entries.createMacro", "/en-US/platform/macros/new"],
+      ["commandPalette.entries.createOrganization", "/en-US/platform/organizations/new"],
+      ["commandPalette.entries.registerDevice", "/en-US/platform/devices"],
     ];
     for (const [label, path] of cases) {
       openPalette();
@@ -109,6 +114,55 @@ describe("CommandPalette", () => {
       expect(router.push).toHaveBeenCalledWith(path);
     }
   }, 10000);
+
+  it("lists the calibrations page only when the calibration flag is on", async () => {
+    const user = userEvent.setup();
+    const { router, unmount } = render(
+      <CalibrationFlagProvider isEnabled>
+        <CommandPalette locale="en-US" />
+      </CalibrationFlagProvider>,
+    );
+    openPalette();
+    await user.click(await screen.findByText("commandPalette.entries.calibrations"));
+    expect(router.push).toHaveBeenCalledWith("/en-US/platform/calibrations");
+    unmount();
+
+    render(<CommandPalette locale="en-US" />);
+    openPalette();
+    await screen.findByPlaceholderText("commandPalette.placeholder");
+    expect(screen.queryByText("commandPalette.entries.calibrations")).not.toBeInTheDocument();
+  });
+
+  it("closes and clears the query on Escape", async () => {
+    const user = userEvent.setup();
+    render(<CommandPalette locale="en-US" />);
+    openPalette();
+    const input = await screen.findByPlaceholderText("commandPalette.placeholder");
+    await user.type(input, "zzz");
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByPlaceholderText("commandPalette.placeholder")).not.toBeInTheDocument(),
+    );
+    openPalette();
+    expect(await screen.findByPlaceholderText("commandPalette.placeholder")).toHaveValue("");
+  });
+
+  it.each([
+    ["experiment", "experiments"],
+    ["protocol", "protocols"],
+    ["macro", "macros"],
+    ["calibration_definition", "calibrations"],
+  ] as const)("navigates to a selected %s result", async (type, segment) => {
+    const id = crypto.randomUUID();
+    const title = `Found ${type} ${id}`;
+    mockSearch({ enabled: true, results: [createSearchResult({ type, id, title })] });
+    const user = userEvent.setup();
+    const { router } = render(<CommandPalette locale="en-US" />);
+    openPalette();
+    await user.type(await screen.findByPlaceholderText("commandPalette.placeholder"), "found");
+    await user.click(await screen.findByText(title));
+    expect(router.push).toHaveBeenCalledWith(`/en-US/platform/${segment}/${id}`);
+  });
 
   it("opens the workbook dialog after navigating from another section", async () => {
     const user = userEvent.setup();
