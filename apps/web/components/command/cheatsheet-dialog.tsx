@@ -41,7 +41,7 @@ export function CheatsheetDialog() {
     if (open) baselineHintId.current = latestHint.current?.id ?? null;
   }, [open]);
   React.useEffect(() => {
-    if (open && hint && hint.id !== baselineHintId.current) setOpen(false);
+    if (open && hint && !hint.prefix && hint.id !== baselineHintId.current) setOpen(false);
   }, [open, hint]);
 
   return (

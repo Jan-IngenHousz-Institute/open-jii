@@ -128,7 +128,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
     "G",
     (event) => {
       if (blockedByFocus(event)) return;
-      showShortcutHint({ keys: ["G", "…"], label: t("shortcuts.goTo") });
+      showShortcutHint({ keys: ["G", "…"], label: t("shortcuts.goTo"), prefix: true });
     },
     GUARD_OPTS,
   );

@@ -2,7 +2,7 @@ import { CalibrationFlagProvider } from "@/components/calibrations/calibration-f
 import { CheatsheetDialog } from "@/components/command/cheatsheet-dialog";
 import { NOTIFICATION_BELL_OPEN_EVENT } from "@/components/notifications/notifications-popover";
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
-import { render, renderHook, fireEvent, screen } from "@/test/test-utils";
+import { render, renderHook, fireEvent, screen, waitFor } from "@/test/test-utils";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -273,6 +273,20 @@ describe("ShortcutsRoot", () => {
     fireEvent.keyDown(field, { key: "g" });
     fireEvent.keyDown(field, { key: "e" });
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("keeps the cheatsheet open on G and closes it once G E navigates", async () => {
+    const { router } = renderShortcuts(<CheatsheetDialog />);
+    key("?", { shiftKey: true });
+    const close = screen.getByRole("button", { name: "Close" });
+    close.focus();
+
+    fireEvent.keyDown(close, { key: "g" });
+    expect(screen.getByText("shortcuts.title")).toBeInTheDocument();
+
+    fireEvent.keyDown(close, { key: "e" });
+    expect(router.push).toHaveBeenCalledWith("/en-US/platform/experiments");
+    await waitFor(() => expect(screen.queryByText("shortcuts.title")).not.toBeInTheDocument());
   });
 
   it("ignores C and G D pressed inside an open dialog", () => {
