@@ -750,6 +750,18 @@ jobs:
       - name: OpenTofu Init and Validate
         uses: ./.github/actions/tofu/tofu-init-validate
 
+      # A plan that adds, replaces or forgets the workspace prints its deployment name, which this
+      # public log must not show. The URL is a secret this job reads, so it is masked, but the name
+      # is only a part of it.
+      - name: Mask the workspace's address
+        env:
+          WORKSPACE_HOST: ${{ secrets.DATABRICKS_HOST }}
+        run: |
+          if [[ -n "$WORKSPACE_HOST" ]]; then
+            deployment="${WORKSPACE_HOST#https://}"
+            echo "::add-mask::${deployment%%.*}"
+          fi
+
       # The plans pass no Grafana token, which the read-only roles cannot create, and no PostHog key,
       # so the plan environments hold none. Without a refresh, those providers call their APIs only
       # for data sources and imports, and the roots declare neither. Adding one would need a real
