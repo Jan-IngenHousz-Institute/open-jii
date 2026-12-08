@@ -23,7 +23,7 @@ export function buildSections(shortcuts: readonly Shortcut[], mod: string): Sect
   return SHORTCUT_SCOPES.map((scope) => ({
     titleKey: TITLE_KEYS[scope],
     rows: shortcuts.flatMap((shortcut) =>
-      shortcut.scope === scope && shortcut.labelKey
+      shortcut.scope === scope
         ? [
             {
               keys: shortcut.keys.map((key) => (key === MOD_KEY ? mod : key)),

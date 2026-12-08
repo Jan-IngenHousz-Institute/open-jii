@@ -35,10 +35,11 @@ export interface PaletteItem {
 }
 
 export interface Shortcut {
+  id: string;
   /** Empty for a palette command that has no key. */
   keys: readonly string[];
   scope?: ShortcutScope;
-  labelKey?: string;
+  labelKey: string;
   target?: ShortcutTarget;
   palette?: PaletteItem;
 }
@@ -61,6 +62,7 @@ export function shortcutsFor({
     path: string,
     palette?: Omit<PaletteItem, "group">,
   ): Shortcut => ({
+    id: labelKey,
     keys: ["G", key],
     scope: "goTo",
     labelKey: `shortcuts.${labelKey}`,
@@ -73,7 +75,9 @@ export function shortcutsFor({
     labelKey: string,
     order: number,
   ): Shortcut => ({
+    id,
     keys: [],
+    labelKey: `commandPalette.entries.${labelKey}`,
     target: { kind: "create", section },
     palette: {
       id: `action.${id}`,
@@ -162,12 +166,14 @@ export function shortcutsFor({
       order: 12,
     }),
     {
+      id: "notifications",
       keys: ["G", "N"],
       scope: "goTo",
       labelKey: "shortcuts.notifications",
       target: { kind: "event", event: NOTIFICATION_BELL_OPEN_EVENT },
     },
     {
+      id: "whatsNew",
       keys: ["G", "R"],
       scope: "goTo",
       labelKey: "shortcuts.whatsNew",
@@ -180,17 +186,33 @@ export function shortcutsFor({
         order: 19,
       },
     },
-    { keys: ["C"], scope: "section", labelKey: "shortcuts.create" },
-    { keys: ["/"], scope: "section", labelKey: "shortcuts.focusSearch" },
-    { keys: ["F"], scope: "list", labelKey: "shortcuts.focusFilters" },
-    { keys: ["X"], scope: "list", labelKey: "shortcuts.clearFilters" },
-    { keys: ["["], scope: "list", labelKey: "shortcuts.previousPage" },
-    { keys: ["]"], scope: "list", labelKey: "shortcuts.nextPage" },
-    { keys: ["←"], scope: "dataTable", labelKey: "shortcuts.previousPage" },
-    { keys: ["→"], scope: "dataTable", labelKey: "shortcuts.nextPage" },
-    { keys: [MOD_KEY, "K"], scope: "global", labelKey: "shortcuts.commandPalette" },
-    { keys: [MOD_KEY, "B"], scope: "global", labelKey: "shortcuts.toggleSidebar" },
+    { id: "create", keys: ["C"], scope: "section", labelKey: "shortcuts.create" },
+    { id: "focusSearch", keys: ["/"], scope: "section", labelKey: "shortcuts.focusSearch" },
+    { id: "focusFilters", keys: ["F"], scope: "list", labelKey: "shortcuts.focusFilters" },
+    { id: "clearFilters", keys: ["X"], scope: "list", labelKey: "shortcuts.clearFilters" },
+    { id: "previousPage", keys: ["["], scope: "list", labelKey: "shortcuts.previousPage" },
+    { id: "nextPage", keys: ["]"], scope: "list", labelKey: "shortcuts.nextPage" },
     {
+      id: "tablePreviousPage",
+      keys: ["←"],
+      scope: "dataTable",
+      labelKey: "shortcuts.previousPage",
+    },
+    { id: "tableNextPage", keys: ["→"], scope: "dataTable", labelKey: "shortcuts.nextPage" },
+    {
+      id: "commandPalette",
+      keys: [MOD_KEY, "K"],
+      scope: "global",
+      labelKey: "shortcuts.commandPalette",
+    },
+    {
+      id: "toggleSidebar",
+      keys: [MOD_KEY, "B"],
+      scope: "global",
+      labelKey: "shortcuts.toggleSidebar",
+    },
+    {
+      id: "openSheet",
       keys: ["?"],
       scope: "global",
       labelKey: "shortcuts.openSheet",
@@ -203,7 +225,7 @@ export function shortcutsFor({
         order: 20,
       },
     },
-    { keys: ["Esc"], scope: "global", labelKey: "shortcuts.close" },
+    { id: "close", keys: ["Esc"], scope: "global", labelKey: "shortcuts.close" },
     create("experiments", "create-experiment", "createExperiment", 13),
     create("protocols", "create-protocol", "createProtocol", 14),
     create("macros", "create-macro", "createMacro", 15),
@@ -211,4 +233,10 @@ export function shortcutsFor({
     create("organizations", "create-organization", "createOrganization", 17),
     create("devices", "register-device", "registerDevice", 18),
   ];
+}
+
+export function shortcutById(shortcuts: readonly Shortcut[], id: string): Shortcut {
+  const shortcut = shortcuts.find((candidate) => candidate.id === id);
+  if (!shortcut) throw new Error(`No shortcut "${id}" in the catalogue.`);
+  return shortcut;
 }

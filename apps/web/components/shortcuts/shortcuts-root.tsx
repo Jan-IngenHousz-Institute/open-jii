@@ -16,7 +16,8 @@ import { GoToSequence } from "./go-to-sequence";
 import type { GoToShortcut } from "./go-to-shortcut";
 import { blockedByFocus, focusInlineSearch } from "./keyboard-shortcut-target";
 import { runListShortcut, trackListInteraction } from "./list-shortcuts";
-import { shortcutsFor } from "./shortcut-catalogue";
+import { MOD_KEY, shortcutById, shortcutsFor } from "./shortcut-catalogue";
+import type { Shortcut } from "./shortcut-catalogue";
 import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
 import { showShortcutHint } from "./use-shortcut-hint";
 
@@ -29,15 +30,26 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   const isCalibrationEnabled = useIsCalibrationEnabled();
   const { t } = useTranslation("navigation");
 
+  const shortcuts = React.useMemo(
+    () => shortcutsFor({ locale, flags: { calibrations: isCalibrationEnabled } }),
+    [locale, isCalibrationEnabled],
+  );
+  const commandPalette = shortcutById(shortcuts, "commandPalette");
+  const toggleSidebarKey = shortcutById(shortcuts, "toggleSidebar");
+  const openSheet = shortcutById(shortcuts, "openSheet");
+  const create = shortcutById(shortcuts, "create");
+  const focusSearch = shortcutById(shortcuts, "focusSearch");
+  const focusFilters = shortcutById(shortcuts, "focusFilters");
+  const clearFilters = shortcutById(shortcuts, "clearFilters");
+  const previousPage = shortcutById(shortcuts, "previousPage");
+  const nextPage = shortcutById(shortcuts, "nextPage");
+
   const goToShortcuts = React.useMemo<GoToShortcut[]>(
     () =>
-      shortcutsFor({ locale, flags: { calibrations: isCalibrationEnabled } }).flatMap(
-        ({ scope, keys, labelKey, target }) =>
-          scope === "goTo" && labelKey && target
-            ? [{ key: keys[1] as Hotkey, label: t(labelKey), target }]
-            : [],
+      shortcuts.flatMap(({ scope, keys, labelKey, target }) =>
+        scope === "goTo" && target ? [{ key: keys[1] as Hotkey, label: t(labelKey), target }] : [],
       ),
-    [locale, isCalibrationEnabled, t],
+    [shortcuts, t],
   );
 
   const navigate = React.useCallback(
@@ -47,6 +59,15 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
       showShortcutHint({ keys: ["G", String(key)], label });
     },
     [router],
+  );
+
+  const hint = React.useCallback(
+    ({ keys, labelKey }: Shortcut) =>
+      showShortcutHint({
+        keys: keys.map((key) => (key === MOD_KEY ? modifierLabel() : key)),
+        label: t(labelKey),
+      }),
+    [t],
   );
 
   React.useEffect(() => {
@@ -63,40 +84,38 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
       if (blockedByFocus(event)) return;
       if ((event.ctrlKey || event.altKey || event.metaKey) && !event.getModifierState("AltGraph"))
         return;
-      if (event.key === "?") {
+      if (event.key === openSheet.keys[0]) {
         event.preventDefault();
         window.dispatchEvent(new Event(CHEATSHEET_OPEN_EVENT));
-      } else if (event.key === "/") {
+      } else if (event.key === focusSearch.keys[0]) {
         if (!focusInlineSearch()) return;
         event.preventDefault();
-        showShortcutHint({ keys: ["/"], label: t("shortcuts.focusSearch") });
-      } else if (event.key === "[" || event.key === "]") {
-        if (!runListShortcut(event.key)) return;
+        hint(focusSearch);
+      } else if (event.key === previousPage.keys[0] || event.key === nextPage.keys[0]) {
+        const page = event.key === previousPage.keys[0] ? previousPage : nextPage;
+        if (!runListShortcut(page === previousPage ? "[" : "]")) return;
         event.preventDefault();
-        showShortcutHint({
-          keys: [event.key],
-          label: t(event.key === "[" ? "shortcuts.previousPage" : "shortcuts.nextPage"),
-        });
+        hint(page);
       }
     };
     document.addEventListener("keydown", onPunctuation);
     return () => document.removeEventListener("keydown", onPunctuation);
-  }, [t]);
+  }, [openSheet, focusSearch, previousPage, nextPage, hint]);
 
   useHotkey(
-    "Mod+K",
+    commandPalette.keys.join("+") as Hotkey,
     () => {
       window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
-      showShortcutHint({ keys: [modifierLabel(), "K"], label: t("shortcuts.commandPalette") });
+      hint(commandPalette);
     },
     { preventDefault: true },
   );
 
   useHotkey(
-    "Mod+B",
+    toggleSidebarKey.keys.join("+") as Hotkey,
     () => {
       toggleSidebar();
-      showShortcutHint({ keys: [modifierLabel(), "B"], label: t("shortcuts.toggleSidebar") });
+      hint(toggleSidebarKey);
     },
     { preventDefault: true },
   );
@@ -111,34 +130,34 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   );
 
   useHotkey(
-    "C",
+    create.keys[0] as Hotkey,
     (event) => {
       if (blockedByFocus(event) || pathname.endsWith("/new")) return;
       const section = sectionFromPath(pathname);
       if (!section || (section === "calibrations" && !isCalibrationEnabled)) return;
       event.preventDefault();
       requestCreate(section, { locale, pathname, navigate: (path) => router.push(path) });
-      showShortcutHint({ keys: ["C"], label: t("shortcuts.create") });
+      hint(create);
     },
     GUARD_OPTS,
   );
 
   useHotkey(
-    "F",
+    focusFilters.keys[0] as Hotkey,
     (event) => {
       if (blockedByFocus(event) || !runListShortcut("f")) return;
       event.preventDefault();
-      showShortcutHint({ keys: ["F"], label: t("shortcuts.focusFilters") });
+      hint(focusFilters);
     },
     GUARD_OPTS,
   );
 
   useHotkey(
-    "X",
+    clearFilters.keys[0] as Hotkey,
     (event) => {
       if (blockedByFocus(event) || !runListShortcut("x")) return;
       event.preventDefault();
-      showShortcutHint({ keys: ["X"], label: t("shortcuts.clearFilters") });
+      hint(clearFilters);
     },
     GUARD_OPTS,
   );

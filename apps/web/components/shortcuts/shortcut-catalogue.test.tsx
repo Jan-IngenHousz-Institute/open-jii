@@ -5,8 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 
-import { shortcutsFor } from "./shortcut-catalogue";
+import { MOD_KEY, shortcutsFor } from "./shortcut-catalogue";
+import type { Shortcut } from "./shortcut-catalogue";
 import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
+import { ShortcutHint } from "./shortcut-hint";
 import { ShortcutsRoot } from "./shortcuts-root";
 
 vi.mock("@/hooks/useGlobalSearch", () => ({
@@ -26,7 +28,58 @@ function renderSurfaces(calibrations: boolean) {
   );
 }
 
+// Esc belongs to whichever dialog is open, and the data table binds its own arrows.
+const BOUND_ELSEWHERE = new Set(["close", "tablePreviousPage", "tableNextPage"]);
+
+function press({ keys }: Shortcut) {
+  if (keys[0] === MOD_KEY) {
+    fireEvent.keyDown(document.body, { key: keys[1].toLowerCase(), ctrlKey: true });
+    return;
+  }
+  for (const key of keys) {
+    fireEvent.keyDown(document.body, { key: key.toLowerCase(), shiftKey: key === "?" });
+  }
+}
+
+function renderRootWithList(calibrations: boolean) {
+  return render(
+    <SidebarProvider>
+      <CalibrationFlagProvider isEnabled={calibrations}>
+        <div data-shortcut-list="">
+          <input data-inline-search="" aria-label="Search" />
+          <button data-shortcut-filter="">Filter</button>
+          <button data-shortcut-clear="">Clear</button>
+          <button data-shortcut-previous="">Previous</button>
+          <button data-shortcut-next="">Next</button>
+        </div>
+        <ShortcutHint />
+        <ShortcutsRoot locale="en-US" />
+      </CalibrationFlagProvider>
+    </SidebarProvider>,
+  );
+}
+
 describe("the shortcut catalogue", () => {
+  it.each(FLAG_STATES)("binds every key the root owns (calibrations %s)", (calibrations) => {
+    renderRootWithList(calibrations);
+    const sheetOpened = vi.fn();
+    window.addEventListener(CHEATSHEET_OPEN_EVENT, sheetOpened);
+    const owned = shortcutsFor({ locale: "en-US", flags: { calibrations } }).filter(
+      (shortcut) => shortcut.scope && !BOUND_ELSEWHERE.has(shortcut.id),
+    );
+
+    for (const shortcut of owned) {
+      press(shortcut);
+
+      if (shortcut.id === "openSheet") expect(sheetOpened).toHaveBeenCalledTimes(1);
+      else expect(screen.getByText(shortcut.labelKey)).toBeInTheDocument();
+      act(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+      });
+    }
+    window.removeEventListener(CHEATSHEET_OPEN_EVENT, sheetOpened);
+  });
+
   it.each(FLAG_STATES)("runs every go-to key it lists (calibrations %s)", (calibrations) => {
     const { router } = renderSurfaces(calibrations);
     const goTo = shortcutsFor({ locale: "en-US", flags: { calibrations } }).filter(
@@ -64,7 +117,7 @@ describe("the shortcut catalogue", () => {
       const rows = within(sheet).getAllByRole("listitem");
       expect(rows).toHaveLength(keyed.length);
       keyed.forEach(({ labelKey }, index) => {
-        expect(rows[index]).toHaveTextContent(labelKey ?? "");
+        expect(rows[index]).toHaveTextContent(labelKey);
       });
       expect(within(sheet).queryByText("shortcuts.calibrations") !== null).toBe(calibrations);
     },
