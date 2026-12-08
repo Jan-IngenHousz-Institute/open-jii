@@ -39,14 +39,15 @@ describe("RichTextRenderer", () => {
       expect(paragraph).toHaveClass("text-sm");
     });
 
-    it.each(["Retain samples where 0<p and p<0.05.", "Reference <div fragment"])(
-      "should keep %s as plain text",
-      (plainText) => {
-        const { container } = render(<RichTextRenderer content={plainText} />);
-        expect(container.querySelector(".ql-editor")).not.toBeInTheDocument();
-        expect(screen.getByText(plainText)).toBeInTheDocument();
-      },
-    );
+    it.each([
+      "Retain samples where 0<p and p<0.05.",
+      "Reference <div fragment",
+      "<div fragment in the template. Keep readings > 0.",
+    ])("should keep %s as plain text", (plainText) => {
+      const { container } = render(<RichTextRenderer content={plainText} />);
+      expect(container.querySelector(".ql-editor")).not.toBeInTheDocument();
+      expect(screen.getByText(plainText)).toBeInTheDocument();
+    });
 
     it("should not add ql-editor class for plain text", () => {
       const plainText = "This is just plain text";
@@ -137,6 +138,7 @@ describe("RichTextRenderer", () => {
 
     it.each([
       ["a lone heading", "<h6>Pasted heading</h6>", "h6"],
+      ["a run of headings", "<h3>Title</h3><h4>Subtitle</h4>", "h4"],
       [
         "a lone code block",
         '<div class="ql-code-block-container" spellcheck="false"><div class="ql-code-block">code</div></div>',
