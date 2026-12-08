@@ -1,8 +1,11 @@
 import { createTestQueryClient, renderHook } from "@/test/test-utils";
+import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { revalidateAuth } from "~/app/actions/revalidate";
+import { QueryProvider } from "~/providers/QueryProvider";
 
 import { authClient } from "@repo/auth/client";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { useSignInPasskey } from "./useSignInPasskey";
 
@@ -40,6 +43,25 @@ describe("useSignInPasskey", () => {
     const { result } = renderHook(() => useSignInPasskey());
 
     await expect(result.current.mutateAsync(undefined)).rejects.toThrow("Ceremony cancelled");
+  });
+
+  it("keeps a failure out of the app-wide error toast when asked to", async () => {
+    vi.mocked(authClient.signIn.passkey).mockResolvedValue({
+      data: null,
+      error: {
+        code: "ERROR_CEREMONY_ABORTED",
+        message: "Auth cancelled",
+        status: 400,
+        statusText: "BAD_REQUEST",
+      },
+    });
+
+    const { result } = renderHookWithoutProviders(() => useSignInPasskey({ errorToast: false }), {
+      wrapper: QueryProvider,
+    });
+
+    await expect(result.current.mutateAsync({ autoFill: true })).rejects.toThrow("Auth cancelled");
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it("throws when the response is undefined", async () => {

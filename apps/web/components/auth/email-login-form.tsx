@@ -52,7 +52,8 @@ export function EmailLoginForm({
 
   const signInEmailMutation = useSignInEmail();
   const verifyEmailMutation = useVerifyEmail();
-  const signInPasskeyMutation = useSignInPasskey();
+  // The autofill attempt rejects whenever the person signs in another way.
+  const signInPasskeyMutation = useSignInPasskey({ errorToast: false });
   const isPending = signInEmailMutation.isPending || verifyEmailMutation.isPending;
 
   useEffect(() => {

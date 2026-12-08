@@ -1,7 +1,11 @@
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { QueryProvider } from "~/providers/QueryProvider";
 
 import { authClient, cancelPasskeyCeremony } from "@repo/auth/client";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { EmailLoginForm } from "./email-login-form";
 
@@ -70,6 +74,46 @@ async function submitOTP(value = "123456") {
   const input = screen.getByTestId("otp-input");
   await user.clear(input);
   await user.type(input, value);
+}
+
+// What the passkey client resolves once WebAuthnAbortService cancels its pending ceremony.
+const ceremonyAborted = {
+  data: null,
+  error: {
+    code: "ERROR_CEREMONY_ABORTED",
+    message: "Auth cancelled",
+    status: 400,
+    statusText: "BAD_REQUEST",
+  },
+};
+
+function holdPasskeyUntilCancelled() {
+  vi.mocked(authClient.signIn.passkey).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        vi.mocked(cancelPasskeyCeremony).mockImplementation(() => resolve(ceremonyAborted));
+      }),
+  );
+}
+
+function renderInAppQueryClient(ui: React.ReactElement) {
+  let client: QueryClient | undefined;
+
+  function CaptureClient() {
+    client = useQueryClient();
+    return null;
+  }
+
+  render(
+    <QueryProvider>
+      {ui}
+      <CaptureClient />
+    </QueryProvider>,
+  );
+  if (!client) {
+    throw new Error("no query client was provided");
+  }
+  return client;
 }
 
 describe("EmailLoginForm", () => {
@@ -165,6 +209,27 @@ describe("EmailLoginForm", () => {
       await submitEmail();
 
       expect(cancelPasskeyCeremony).toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
+  it("shows no error toast when continuing with email cancels the passkey autofill attempt", async () => {
+    holdPasskeyUntilCancelled();
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
+      configurable: true,
+    });
+    try {
+      const client = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
+      await waitFor(() =>
+        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
+      );
+
+      await submitEmail();
+
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expect(toast).not.toHaveBeenCalled();
     } finally {
       Reflect.deleteProperty(window, "PublicKeyCredential");
     }
