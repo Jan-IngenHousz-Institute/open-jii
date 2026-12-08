@@ -1,0 +1,96 @@
+name: "OpenTofu Deletion Check"
+description: "Stops a saved plan that deletes or replaces a resource holding data, unless the run allows that resource"
+inputs:
+  root:
+    description: "Directory under infrastructure/ that holds the environment roots: env or foundation"
+    required: false
+    default: "env"
+  plan_file:
+    description: "Absolute path of the saved plan to check"
+    required: true
+  allowed:
+    description: "Comma-separated resource addresses this run may delete or replace"
+    required: false
+    default: ""
+  enforce:
+    description: "Fail on a deletion the run does not allow; false only warns, for pull request plans"
+    required: false
+    default: "true"
+runs:
+  using: "composite"
+  steps:
+    - name: Resolve Environment
+      shell: bash
+      run: |
+        if [[ "${{ env.environment }}" == "prod" ]]; then
+          echo "RESOLVED_ENV=prod" >> "$GITHUB_ENV"
+        else
+          echo "RESOLVED_ENV=dev" >> "$GITHUB_ENV"
+        fi
+    - name: Check for deleted stored data
+      shell: bash
+      working-directory: infrastructure/${{ inputs.root }}/${{ env.RESOLVED_ENV }}
+      env:
+        PLAN_FILE: ${{ inputs.plan_file }}
+        ALLOWED: ${{ inputs.allowed }}
+        ENFORCE: ${{ inputs.enforce }}
+      # The JSON holds sensitive values, so it comes from the real binary, not the wrapper that copies
+      # stdout into step outputs, and only addresses leave it. A pipeline on legacy publishing mode
+      # drops the tables it publishes, and a secret scope holds values set outside OpenTofu. A forget
+      # and a move delete nothing.
+      run: |
+        TOFU=$(command -v tofu-bin || command -v tofu)
+        JSON="$RUNNER_TEMP/tfplan-deletions.json"
+        trap 'rm -f "$JSON"' EXIT
+        "$TOFU" show -json "$PLAN_FILE" > "$JSON"
+
+        FINDINGS=$(jq -c --arg allowed "$ALLOWED" '
+          def holds_data: IN(
+            "aws_backup_vault", "aws_dynamodb_table", "aws_ebs_volume", "aws_kinesis_stream", "aws_kms_key",
+            "aws_rds_cluster", "aws_s3_bucket", "aws_secretsmanager_secret", "aws_timestreamwrite_database",
+            "aws_timestreamwrite_table", "databricks_catalog", "databricks_metastore",
+            "databricks_mws_workspaces", "databricks_pipeline", "databricks_secret_scope",
+            "databricks_sql_table", "databricks_volume");
+          ($allowed | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))) as $allow
+          | [.resource_changes[]?
+             | select(.mode == "managed" and (.type | holds_data) and any(.change.actions[]; . == "delete"))
+             | {address,
+                action: (if .change.actions == ["delete"] then "delete" else "replace" end),
+                reason: (.action_reason // ""),
+                allowed: (.address | IN($allow[]))}]' "$JSON")
+
+        if [[ "$(jq 'length' <<<"$FINDINGS")" == 0 ]]; then
+          echo "The plan deletes nothing that holds data."
+          exit 0
+        fi
+
+        {
+          echo "### The plan deletes or replaces resources that hold data"
+          echo
+          echo "| Resource | Action | Reason | Allowed by this run |"
+          echo "| --- | --- | --- | --- |"
+          jq -r '.[] | "| `\(.address)` | \(.action) | \(.reason) | \(if .allowed then "yes" else "no" end) |"' <<<"$FINDINGS"
+        } >> "$GITHUB_STEP_SUMMARY"
+
+        LEVEL=warning
+        if [[ "$ENFORCE" == "true" ]]; then
+          LEVEL=error
+        fi
+        jq -r '.[] | "\(.allowed) \(.address) would be \(.action)d\(if .reason != "" then " (\(.reason))" else "" end)"' <<<"$FINDINGS" |
+          while read -r allowed finding; do
+            if [[ "$allowed" == true ]]; then
+              echo "::notice title=Allowed deletion::$finding, which this run allows."
+            else
+              echo "::$LEVEL title=Plan deletes stored data::$finding."
+            fi
+          done
+
+        BLOCKED=$(jq -r '[.[] | select(.allowed | not) | .address] | join(",")' <<<"$FINDINGS")
+        if [[ -z "$BLOCKED" ]]; then
+          echo "This run allows every deletion in the plan."
+        elif [[ "$ENFORCE" == "true" ]]; then
+          echo "::error::This plan was not applied. If losing what these hold is intended, dispatch the release again with allow_deletions set to: $BLOCKED"
+          exit 1
+        else
+          echo "::warning::A deploy of this plan stops before the apply until it is dispatched with allow_deletions set to: $BLOCKED"
+        fi
