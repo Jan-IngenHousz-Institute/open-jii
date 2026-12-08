@@ -126,6 +126,23 @@ describe("RichTextRenderer", () => {
       expect(container.querySelector(".ql-editor")).toBeInTheDocument();
     });
 
+    it.each([
+      ["a lone heading", "<h6>Pasted heading</h6>", "h6"],
+      [
+        "a lone code block",
+        '<div class="ql-code-block-container" spellcheck="false"><div class="ql-code-block">code</div></div>',
+        ".ql-code-block",
+      ],
+      [
+        "a paragraph with attributes",
+        '<p class="ql-align-center">Centered</p>',
+        "p.ql-align-center",
+      ],
+    ])("should render %s as rich text", (_name, richText, selector) => {
+      const { container } = render(<RichTextRenderer content={richText} />);
+      expect(container.querySelector(`.ql-editor ${selector}`)).toBeInTheDocument();
+    });
+
     it("should render content with <br> tags as rich text", () => {
       const richText = "Line 1<br>Line 2";
       const { container } = render(<RichTextRenderer content={richText} />);

@@ -6,6 +6,9 @@ import React from "react";
 import { sanitizeRichText } from "../lib/sanitize-rich-text";
 import { cn } from "../lib/utils";
 
+// A tag the editor writes, with or without attributes. Quill's code blocks are divs.
+const EDITOR_TAG = /<(p|h[1-6]|ol|ul|blockquote|pre|div|a|code|br|strong|em)(\s|\/|>)/i;
+
 interface RichTextRendererProps {
   content: string;
   className?: string;
@@ -19,22 +22,7 @@ export function RichTextRenderer({
   truncate,
   maxLines,
 }: RichTextRendererProps) {
-  // Check for common HTML tags that Quill editor produces
-  const htmlTags = [
-    "<p>",
-    "<a>",
-    "<blockquote>",
-    "<code>",
-    "<pre>",
-    "<br>",
-    "<strong>",
-    "<em>",
-    "<ul>",
-    "<ol>",
-    "<h1>",
-    "<h2>",
-  ];
-  const isRichText = htmlTags.some((tag) => content.includes(tag));
+  const isRichText = EDITOR_TAG.test(content);
 
   if (!content || content === "<p><br></p>") {
     return <p className="text-muted-foreground text-sm italic">No description provided</p>;
