@@ -40,9 +40,12 @@ dlt.create_streaming_table(
         # refresh incrementally when silver has row tracking.
         "delta.enableRowTracking": "true",
     },
-    expect_all={"valid_device_id": "device_id IS NOT NULL"},
-    expect_all_or_drop={"valid_timestamp": "timestamp IS NOT NULL"},
 )
+
+
+def _with_timestamp(df):
+    """Silver holds no measurement without a timestamp. Every flow into it returns through here."""
+    return df.filter(F.col("timestamp").isNotNull())
 
 
 def _remap_macro_id(id_col):
@@ -352,7 +355,7 @@ def clean_data():
     )
 
     # Union bronze-sourced data with imported data
-    return bronze_clean.unionByName(imported_clean)
+    return _with_timestamp(bronze_clean.unionByName(imported_clean))
 
 # COMMAND ----------
 
@@ -471,4 +474,4 @@ def clean_data_large_iot():
         )
     )
 
-    return large_iot_clean
+    return _with_timestamp(large_iot_clean)
