@@ -294,10 +294,13 @@ export class NotificationOutboxWorker implements OnApplicationShutdown {
     }
 
     const byId = new Map(users.value.map((user) => [user.id, user]));
-    const recipientEmail = byId.get(row.recipientId)?.email;
+    const recipientEmail = byId.get(row.recipientId)?.email ?? "";
     // Deliberately read now rather than at dispatch: somebody deactivated in between
     // has no deliverable address any more, and that will not change on a retry.
-    if (!recipientEmail || !z.string().email().safeParse(recipientEmail).success) {
+    if (
+      !this.notificationEmail.isAddressedFromParams(type.data) &&
+      !z.string().email().safeParse(recipientEmail).success
+    ) {
       return this.recordSkipped(row, "Recipient has no deliverable email address");
     }
 

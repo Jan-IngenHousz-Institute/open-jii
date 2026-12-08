@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import {
+  alias,
   eq,
   asc,
   ne,
@@ -25,6 +26,8 @@ import {
   // authenticators table removed - Better Auth uses accounts table
   experiments,
   experimentMembers,
+  exists,
+  invitations,
   notExists,
   notifications,
   organizationInvitations,
@@ -58,6 +61,7 @@ import {
   findBlockingResources,
   lockAndFindBlockingOrganizations,
   lockAndFindBlockingResources,
+  isLivingUser,
   lockUserAccount,
 } from "../../../sharing/core/resource-staffing";
 import type { BlockingResourceKey } from "../../../sharing/core/resource-staffing";
@@ -265,6 +269,122 @@ export class UserRepository {
             ),
           ),
         ),
+    );
+  }
+
+  /**
+   * Gives the pending invitations for an address, organization and experiment alike, to
+   * another address, compared lowercased. Where the same organization or resource already
+   * has one pending for the new address, the old one is retired instead, so nothing stays
+   * pending for an address the account has let go.
+   *
+   * Only while the account, still open, holds the new address: two changes confirmed together
+   * each carry, and the one whose address lost must move nothing. The account's row is locked
+   * for the read and the move, so its address cannot change in between. `held` says which.
+   */
+  async moveInvitations(
+    userId: string,
+    fromEmail: string,
+    toEmail: string,
+  ): Promise<Result<{ held: boolean; moved: number; retired: number }>> {
+    const now = new Date();
+    const from = fromEmail.toLowerCase();
+    const to = toEmail.toLowerCase();
+
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        const account = await tx
+          .select({ email: users.email })
+          .from(users)
+          .where(eq(users.id, userId))
+          .for("share");
+        const held =
+          account.length > 0 &&
+          account[0].email.toLowerCase() === to &&
+          (await isLivingUser(tx, userId));
+        if (!held) {
+          return { held: false, moved: 0, retired: 0 };
+        }
+
+        const heldInvitation = alias(organizationInvitations, "held");
+        const pendingInvitation = and(
+          sql`lower(${organizationInvitations.email}) = ${from}`,
+          eq(organizationInvitations.status, "pending"),
+          gt(organizationInvitations.expiresAt, now),
+        );
+        const canceled = await tx
+          .update(organizationInvitations)
+          .set({ status: "canceled" })
+          .where(
+            and(
+              pendingInvitation,
+              exists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(heldInvitation)
+                  .where(
+                    and(
+                      sql`${heldInvitation.organizationId} = ${sql.identifier("organization_invitations")}.${sql.identifier("organization_id")}`,
+                      sql`lower(${heldInvitation.email}) = ${to}`,
+                      eq(heldInvitation.status, "pending"),
+                      gt(heldInvitation.expiresAt, now),
+                    ),
+                  ),
+              ),
+            ),
+          )
+          .returning({ id: organizationInvitations.id });
+        const movedToOrganizations = await tx
+          .update(organizationInvitations)
+          .set({
+            email: to,
+            invitedEmail: sql`coalesce(${organizationInvitations.invitedEmail}, ${organizationInvitations.email})`,
+          })
+          .where(pendingInvitation)
+          .returning({ id: organizationInvitations.id });
+
+        const heldResourceInvitation = alias(invitations, "held");
+        const pendingResourceInvitation = and(
+          eq(invitations.email, from),
+          eq(invitations.status, "pending"),
+        );
+        const revoked = await tx
+          .update(invitations)
+          .set({ status: "revoked" })
+          .where(
+            and(
+              pendingResourceInvitation,
+              exists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(heldResourceInvitation)
+                  .where(
+                    and(
+                      sql`${heldResourceInvitation.resourceType} = ${sql.identifier("invitations")}.${sql.identifier("resource_type")}`,
+                      sql`${heldResourceInvitation.resourceId} is not distinct from ${sql.identifier("invitations")}.${sql.identifier("resource_id")}`,
+                      eq(heldResourceInvitation.email, to),
+                      eq(heldResourceInvitation.status, "pending"),
+                    ),
+                  ),
+              ),
+            ),
+          )
+          .returning({ id: invitations.id });
+        const movedToResources = await tx
+          .update(invitations)
+          .set({
+            email: to,
+            invitedEmail: sql`coalesce(${invitations.invitedEmail}, ${invitations.email})`,
+          })
+          .where(pendingResourceInvitation)
+          .returning({ id: invitations.id });
+
+        return {
+          held: true,
+          moved: movedToOrganizations.length + movedToResources.length,
+          retired: canceled.length + revoked.length,
+        };
+      }),
     );
   }
 
@@ -531,6 +651,8 @@ export class UserRepository {
     await deleteGranteeGrants(tx, id, "user");
     // The user row survives the soft-delete, so its visits do not cascade away.
     await tx.delete(resourceVisits).where(eq(resourceVisits.userId, id));
+    // Their params can name the account's addresses; the deliveries cascade with them.
+    await tx.delete(notifications).where(eq(notifications.recipientId, id));
 
     await this.sweepOrganizationAssociations(tx, id);
 

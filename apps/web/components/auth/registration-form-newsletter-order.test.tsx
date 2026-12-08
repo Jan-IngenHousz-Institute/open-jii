@@ -21,6 +21,7 @@ vi.mock("~/lib/orpc", () => ({
         mutationOptions: () => ({ mutationFn: mockSubscribeNewsletter }),
       },
     },
+    notifications: { key: () => ["notifications"] },
   },
 }));
 

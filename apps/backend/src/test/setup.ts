@@ -68,6 +68,10 @@ vi.mock("@repo/transactional/render/passkey-added-notification", () => ({
   renderPasskeyAddedNotification: vi.fn(),
 }));
 
+vi.mock("@repo/transactional/render/email-address-changed-notification", () => ({
+  renderEmailAddressChangedNotification: vi.fn(),
+}));
+
 vi.mock("@repo/transactional/render/calibration-run-awaiting-approval-notification", () => ({
   renderCalibrationRunAwaitingApprovalNotification: vi.fn(),
 }));
