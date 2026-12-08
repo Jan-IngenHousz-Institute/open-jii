@@ -56,6 +56,7 @@ import {
 } from "@repo/database";
 
 import { AppModule } from "../app.module";
+import { SingleReplyExpressAdapter } from "../common/http/single-reply-express.adapter";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { ExperimentDataOutboxWorker } from "../experiments/application/services/experiment-data-outbox.worker";
 import { ExportRunReconcilerService } from "../experiments/application/services/export-run-reconciler.service";
@@ -154,9 +155,10 @@ export class TestHarness {
 
       this._module = await moduleBuilder.compile();
 
-      this.app = this._module.createNestApplication<INestApplication<App>>({
-        logger: false,
-      });
+      this.app = this._module.createNestApplication<INestApplication<App>>(
+        new SingleReplyExpressAdapter(),
+        { logger: false },
+      );
 
       this._request = await requestsTo(this.app);
     }
