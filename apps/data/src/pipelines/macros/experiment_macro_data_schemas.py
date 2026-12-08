@@ -11,6 +11,7 @@ from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
 from openjii.centrum import EXPERIMENT_MACRO_DATA_SCHEMAS_TABLE, EXPERIMENT_MACRO_DATA_TABLE
+from openjii.centrum.constants import DISTINCT_KEYS_TRIGGER_INTERVAL
 from openjii.variant_schema import variant_schema_key
 
 # COMMAND ----------
@@ -34,7 +35,10 @@ def _samples(results: DataFrame, column: str) -> DataFrame:
         "pipelines.autoOptimize.managed": "true",
         "delta.feature.variantType-preview": "supported",
     },
-    spark_conf={"spark.sql.streaming.stateStore.partitions": "2"},
+    spark_conf={
+        "spark.sql.streaming.stateStore.partitions": "2",
+        "pipelines.trigger.interval": DISTINCT_KEYS_TRIGGER_INTERVAL,
+    },
 )
 def experiment_macro_data_schemas():
     results = dlt.read_stream(EXPERIMENT_MACRO_DATA_TABLE)

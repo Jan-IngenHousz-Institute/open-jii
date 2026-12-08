@@ -15,6 +15,11 @@ SILVER_TABLE_DEFAULT = "clean_data"
 # once its own updates are shown to finish inside it.
 MEASUREMENT_PATH_TRIGGER_INTERVAL = "2 seconds"
 
+# How often a table of distinct keys looks for new ones. An update commits to its table and lists its
+# checkpoint whether or not it adds a row, and what reads these tables refreshes once a minute.
+# experiment_uploaded_data_schemas keeps Databricks' default, because the upload job waits on it.
+DISTINCT_KEYS_TRIGGER_INTERVAL = "30 seconds"
+
 # Captures the experiment id from an ingest topic. tooling/devkit/src/commands/ingest-replay.ts
 # copies it, with the health check's segment below.
 INGEST_TOPIC_EXPERIMENT_PATTERN = r"experiment/data_ingest/v1/([^/]+)/"
@@ -23,6 +28,10 @@ INGEST_TOPIC_EXPERIMENT_PATTERN = r"experiment/data_ingest/v1/([^/]+)/"
 # raw_data, so it must equal the segment in infrastructure/modules/monitoring/ingest-healthcheck/main.tf.
 INGEST_HEALTHCHECK_EXPERIMENT_ID = "healthcheck"
 INGEST_HEALTHCHECKS_TABLE = "ingest_healthchecks"
+
+# How often a Kinesis reader asks the stream whether its shards changed, which they do only when the
+# stream is resized. Databricks' default asks every second.
+KINESIS_SHARD_FETCH_INTERVAL = "60s"
 
 # Gold layer
 EXPERIMENT_RAW_DATA_TABLE = "experiment_raw_data"

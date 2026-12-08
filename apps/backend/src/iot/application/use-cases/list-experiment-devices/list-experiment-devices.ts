@@ -281,9 +281,8 @@ export class ListExperimentDevicesUseCase {
   }
 
   /**
-   * One reported fact set per client id. The gold table carries a row per
-   * firmware the device ran, so measurements sum across them while the
-   * descriptive fields come from the newest row.
+   * One reported fact set per client id. A source carries a row per
+   * firmware the device ran, and the newest of them wins.
    */
   private foldDeviceStats(
     rows: ExperimentDeviceStatsRow[],
@@ -291,13 +290,7 @@ export class ListExperimentDevicesUseCase {
     const folded = new Map<string, ExperimentDeviceReportedDto>();
 
     for (const row of [...rows].sort(byNewestFirmware)) {
-      if (row.clientId === null) {
-        continue;
-      }
-
-      const existing = folded.get(row.clientId);
-      if (existing) {
-        existing.totalMeasurements += row.totalMeasurements;
+      if (row.clientId === null || folded.has(row.clientId)) {
         continue;
       }
 
@@ -306,7 +299,6 @@ export class ListExperimentDevicesUseCase {
         firmware: row.firmware,
         version: row.version,
         battery: row.battery,
-        totalMeasurements: row.totalMeasurements,
         lastReportedAt: row.lastReportedAt,
       });
     }
@@ -328,7 +320,7 @@ export class ListExperimentDevicesUseCase {
     };
     const [publishers, stats] = await Promise.all([
       this.lookupPublishers(experimentId, window, source),
-      this.lookupDeviceStats(experimentId, source),
+      this.lookupDeviceStats(experimentId, window, source),
     ]);
     if (publishers.isFailure()) {
       return failure(publishers.error);
@@ -341,11 +333,12 @@ export class ListExperimentDevicesUseCase {
 
   private async lookupDeviceStats(
     experimentId: string,
+    window: { from: string; to: string },
     source: DeviceDataSource,
   ): Promise<Result<ExperimentDeviceStatsRow[] | null>> {
     const result = await this.dataSource
       .readsFor(source)
-      .getExperimentDeviceStats(experimentId, DEVICE_STATS_LIMIT);
+      .getExperimentDeviceStats(experimentId, window.from, window.to, DEVICE_STATS_LIMIT);
     if (result.isFailure() && source === "warehouse") {
       this.logger.warn({
         msg: "Experiment device stats lookup failed; reported facts render as unknown",
