@@ -220,16 +220,17 @@ _READS = {
     ),
 }
 
-# The backend's device stats read, per device and firmware: the newest row's fields, a row never
-# processed oldest, and its captures.
+# The backend's device stats read, per device and firmware in the window: the newest row's fields, a
+# row never processed oldest.
 _STORE_DEVICE_STATS = """
-    SELECT newest.1, newest.2, device_firmware, newest.3, newest.4, captures, newest.5
+    SELECT newest.1, newest.2, device_firmware, newest.3, newest.4, newest.5
     FROM (
-      SELECT device_firmware, count() AS captures, argMax(
+      SELECT device_firmware, argMax(
         (client_id, device_name, device_version, device_battery, processed_timestamp),
         (processed_timestamp, timestamp, id)
       ) AS newest
       FROM {rows}
+      WHERE {window}
       GROUP BY device_id, device_firmware
     )
 """
@@ -462,7 +463,7 @@ def _shown_firmware(rows: list[list]) -> dict[str, str]:
 
 
 def _newest_first(row: list) -> tuple:
-    _client, name, firmware, version, battery, _captures, processed = row
+    _client, name, firmware, version, battery, processed = row
     return (_present(processed), _label(firmware), _label(version), _present(name), _present(battery))
 
 
@@ -477,12 +478,16 @@ def _label(value: str | None) -> tuple:
     return (True, [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", value)], value)
 
 
-# Every c1 row but 2 is processed at one time, so its firmware groups tie on processing time.
-@pytest.mark.parametrize("experiment", ["e1", "e2"])
-def test_device_stats_on_the_store_answer_as_silvers_device_table_does(
-    spark: SparkSession, fed: _Store, registry: None, experiment: str
+# Every c1 row but 2 is processed at one time, so its firmware groups tie on processing time. Its row
+# after the window reports fw2 into e1.
+@pytest.mark.parametrize(("experiment", "c1_firmware"), [("e1", "fw1"), ("e2", "fw2")])
+def test_device_stats_on_the_store_answer_as_silvers_device_table_does_over_the_window(
+    spark: SparkSession, fed: _Store, registry: None, experiment: str, c1_firmware: str
 ) -> None:
+    in_experiments = "WHERE experiment_id IS NOT NULL"
     view = _DEVICE_DATA_VIEW.read_text().replace("${catalog}.centrum.", "")
+    assert in_experiments in view
+    view = view.replace(in_experiments, f"{in_experiments} AND {_SILVER_WINDOW}")
 
     silver_answer = _answer(
         _silver_rows(
@@ -494,18 +499,19 @@ def test_device_stats_on_the_store_answer_as_silvers_device_table_does(
                 "device_firmware",
                 "device_version",
                 "device_battery",
-                "total_measurements",
                 "processed_timestamp",
             )
         )
     )
-    store_answer = _answer(fed.rows(_STORE_DEVICE_STATS.format(rows=_experiment_rows(experiment))))
+    store_answer = _answer(
+        fed.rows(_STORE_DEVICE_STATS.format(rows=_experiment_rows(experiment), window=_SILVER_WINDOW))
+    )
 
     assert silver_answer
     assert store_answer == silver_answer
     shown = _shown_firmware(silver_answer)
     assert _shown_firmware(store_answer) == shown
-    assert shown["c1"] == "fw2"
+    assert shown["c1"] == c1_firmware
 
 
 def test_a_devices_newest_rows_show_each_payload_in_golds_form(spark: SparkSession, fed: _Store) -> None:

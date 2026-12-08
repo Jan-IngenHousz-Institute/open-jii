@@ -98,7 +98,6 @@ export interface ExperimentDeviceStatsRow {
   firmware: string | null;
   version: string | null;
   battery: number | null;
-  totalMeasurements: number;
   lastReportedAt: string | null;
 }
 
@@ -215,8 +214,11 @@ export interface DeviceReads {
     to: string,
     limit: number,
   ): Promise<Result<ExperimentPublisherRow[]>>;
+  /** The warehouse's device view is folded over all time and keeps no capture times to window on. */
   getExperimentDeviceStats(
     experimentId: string,
+    from: string,
+    to: string,
     limit: number,
   ): Promise<Result<ExperimentDeviceStatsRow[]>>;
   getExperimentDeviceSeries(

@@ -127,7 +127,12 @@ describe("ListExperimentDevicesUseCase", () => {
 
     const pending = useCase.execute(experiment.id, userId, "warehouse", NOW);
     await vi.waitFor(() => expect(activity).toHaveBeenCalledWith([device.thingName]));
-    expect(stats).toHaveBeenCalledWith(experiment.id, expect.any(Number));
+    expect(stats).toHaveBeenCalledWith(
+      experiment.id,
+      "2026-08-04T12:00:00.000Z",
+      "2026-09-03T12:00:00.000Z",
+      expect.any(Number),
+    );
 
     answerPublishers();
     const result = await pending;
@@ -278,7 +283,7 @@ describe("ListExperimentDevicesUseCase", () => {
     ]);
   });
 
-  it("folds the gold device rows per client id: newest description wins, measurements sum", async () => {
+  it("folds the gold device rows per client id: the newest description wins", async () => {
     const { experiment } = await testApp.createExperiment({ name: "E", userId });
     const device = await testApp.createIotDevice({ createdBy: userId, status: "active" });
     await repository.addExperiments(device.id, [experiment.id], userId);
@@ -291,7 +296,6 @@ describe("ListExperimentDevicesUseCase", () => {
           firmware: "ambyte-1",
           version: "1.0.0",
           battery: 3.6,
-          totalMeasurements: 40,
           lastReportedAt: "2026-08-01T00:00:00.000Z",
         },
         {
@@ -300,7 +304,6 @@ describe("ListExperimentDevicesUseCase", () => {
           firmware: "ambyte-2",
           version: "2.4.1",
           battery: 4.18,
-          totalMeasurements: 2,
           lastReportedAt: "2026-09-02T00:00:00.000Z",
         },
       ]),
@@ -314,7 +317,6 @@ describe("ListExperimentDevicesUseCase", () => {
       firmware: "ambyte-2",
       version: "2.4.1",
       battery: 4.18,
-      totalMeasurements: 42,
       lastReportedAt: "2026-09-02T00:00:00.000Z",
     });
   });
@@ -338,7 +340,6 @@ describe("ListExperimentDevicesUseCase", () => {
         clientId: device.thingName,
         deviceName: "logger",
         version: "2",
-        totalMeasurements: 1,
         lastReportedAt: "2026-09-02T00:00:00.000Z",
       };
       const hiddenGroup = { ...group, firmware: hidden, battery: 50 };
@@ -359,7 +360,7 @@ describe("ListExperimentDevicesUseCase", () => {
         reported.push(result.value.devices[0].reported);
       }
 
-      const expected = { firmware: shown, battery: 100, totalMeasurements: 2 };
+      const expected = { firmware: shown, battery: 100 };
       expect(reported).toEqual([
         expect.objectContaining(expected),
         expect.objectContaining(expected),
@@ -417,7 +418,6 @@ describe("ListExperimentDevicesUseCase", () => {
             firmware: "fw-1",
             version: "1.0",
             battery: 80,
-            totalMeasurements: facts.count,
             lastReportedAt: facts.lastDataAt,
           },
         ]),
@@ -437,7 +437,6 @@ describe("ListExperimentDevicesUseCase", () => {
         firmware: "fw-1",
         version: "1.0",
         battery: 80,
-        totalMeasurements: facts.count,
         lastReportedAt: facts.lastDataAt,
       },
     };
