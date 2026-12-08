@@ -386,7 +386,8 @@ metrics:
       mostly from bronze because a payload that fails to parse never reaches silver to be
       counted there. Ambyte status messages have no timestamp by design and are counted
       apart. Creeping up means a device fleet problem (firmware, clocks, encoding) rather
-      than a pipeline one; the per-reason counts are in metrics.ops_ingest_quality.
+      than a pipeline one; the count behind each reason is the ingest_quality detail line
+      in the heartbeat file.
 
   - num: 13
     id: stale-experiments
@@ -1032,7 +1033,7 @@ metrics:
     baseline: { method: wow, anomaly_pct: 25 }
 
   # Usage counts
-  # Weekly report headline. Rolling 7-day counters from activity_windows, so the value a
+  # Weekly report headline. Rolling 7-day counters the export counts on silver, so the value a
   # week ago is last week's figure and the change between the two is week over week.
   - num: 67
     id: measurements-7d
@@ -1233,7 +1234,7 @@ metrics:
       dimensions: { Environment: "${ENVIRONMENT}" }
     baseline: { method: same-weekday-4w }
     notes: >
-      A gauge read from the public metrics tables on every export, never recomputed, so
+      A gauge the export counts on silver over the last 24 hours on every run, so
       Maximum over the window is the day's reading and Sum would multiply it by the
       number of runs. The top-N experiments roster stays in the S3 detail lines.
 
@@ -1252,9 +1253,8 @@ metrics:
       dimensions: { Environment: "${ENVIRONMENT}" }
     baseline: { method: same-weekday-4w }
     notes: >
-      A gauge from the public metrics tables' thirty-day device window, read on every
-      export. The window is the public page's, not a fleet-wide liveness check; that is
-      entry 1.
+      A gauge the export counts on silver over thirty days on every run. The window is
+      the public page's, not a fleet-wide liveness check; that is entry 1.
 
   - num: 35
     id: researchers-exported
