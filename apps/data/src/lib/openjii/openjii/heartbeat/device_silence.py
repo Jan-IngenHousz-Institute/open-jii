@@ -61,3 +61,16 @@ def silent_devices_sql(silver_table: str, last_activity_table: str) -> str:
         )
         ORDER BY silent_for_minutes DESC
     """
+
+
+def silent_roster_sql(silver_table: str, last_activity_table: str, limit: int) -> str:
+    """The `limit` longest-quiet silent devices, each row carrying how many there are in all.
+
+    One statement, so the count and the roster share one reading of the clock and of the tables.
+    """
+    return f"""
+        SELECT *, count(*) OVER () AS silent_devices
+        FROM ({silent_devices_sql(silver_table, last_activity_table)})
+        ORDER BY silent_for_minutes DESC
+        LIMIT {limit}
+    """

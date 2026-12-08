@@ -99,7 +99,7 @@ from openjii.heartbeat import (
     protocol_failures_sql,
     researchers_started_sql,
     run_collectors,
-    silent_devices_sql,
+    silent_roster_sql,
     to_ndjson,
     weekly_measurements_sql,
 )
@@ -271,15 +271,19 @@ def collect_first_measurements(now: datetime) -> list[dict]:
 
 def collect_device_silence(now: datetime) -> list[dict]:
     """Silent-device count plus the roster, longest quiet first."""
-    silent = spark.sql(silent_devices_sql(CLEAN_DATA, DEVICE_LAST_ACTIVITY))
-    total = silent.count()
+    # A fleet-wide outage makes every device silent, so only the roster's rows reach the driver,
+    # each with the count the same statement took.
+    rows = spark.sql(silent_roster_sql(CLEAN_DATA, DEVICE_LAST_ACTIVITY, MAX_DETAIL_ROWS)).collect()
+    total = rows[0]["silent_devices"] if rows else 0
 
-    # A fleet-wide outage makes every device silent, so only the roster's rows reach the driver.
-    roster = silent.limit(MAX_DETAIL_ROWS).collect()
+    roster = [
+        {column: value for column, value in row.asDict().items() if column != "silent_devices"}
+        for row in rows
+    ]
 
     return [
         data_point(SILENT_DEVICES_METRIC, total, now),
-        detail(SILENT_DEVICES_DETAIL, [row.asDict() for row in roster], total=total),
+        detail(SILENT_DEVICES_DETAIL, roster, total=total),
     ]
 
 

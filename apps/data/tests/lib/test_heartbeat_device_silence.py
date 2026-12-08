@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 import pytest
-from openjii.heartbeat import silent_devices_sql
+from openjii.heartbeat import silent_devices_sql, silent_roster_sql
 from pyspark.sql import SparkSession
 
 pytestmark = pytest.mark.spark
@@ -81,3 +81,15 @@ def test_the_roster_says_whether_the_broker_still_shows_the_device_connected(
     # No lifecycle event at all reads as not connected, with no time for it.
     assert silent["daily_then_quiet"]["silent_while_connected"] is False
     assert silent["daily_then_quiet"]["last_event_at"] is None
+
+
+def test_the_roster_carries_the_whole_count_on_the_longest_quiet_rows(
+    spark: SparkSession, tables: tuple[str, str]
+) -> None:
+    everyone = spark.sql(silent_devices_sql(*tables)).collect()
+
+    roster = spark.sql(silent_roster_sql(*tables, limit=2)).collect()
+
+    assert len(everyone) > 2
+    assert [row["client_id"] for row in roster] == [row["client_id"] for row in everyone[:2]]
+    assert {row["silent_devices"] for row in roster} == {len(everyone)}

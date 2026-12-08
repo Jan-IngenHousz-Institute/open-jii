@@ -43,7 +43,7 @@ from openjii.heartbeat import (
     ingest_quality_sql,
     latest_pipeline_hour,
     observation,
-    silent_devices_sql,
+    silent_roster_sql,
 )
 from pyspark.sql import DataFrame, SparkSession
 
@@ -111,7 +111,7 @@ def _task(session: SparkSession) -> dict[str, Any]:
         "INGEST_BAD_PAYLOAD_RATE_METRIC": INGEST_BAD_PAYLOAD_RATE_METRIC,
         "INGEST_QUALITY_DETAIL": INGEST_QUALITY_DETAIL,
         "activity_sql": activity_sql,
-        "silent_devices_sql": silent_devices_sql,
+        "silent_roster_sql": silent_roster_sql,
         "ingest_quality_sql": ingest_quality_sql,
         "INGEST_IDLE_METRIC": INGEST_IDLE_METRIC,
         "MACRO_IDLE_METRIC": MACRO_IDLE_METRIC,
@@ -282,6 +282,21 @@ def test_device_silence_counts_every_silent_device_and_collects_only_the_roster(
     assert count["value"] == 3
     assert roster["total"] == 3
     assert [row["client_id"] for row in roster["rows"]] == ["a_day", "three_hours"]
+    assert "silent_devices" not in roster["rows"][0]
+
+
+def test_device_silence_publishes_a_zero_and_an_empty_roster_when_no_device_is_silent(
+    spark: SparkSession,
+) -> None:
+    _silver(spark, ("publishing", None, 5))
+    spark.createDataFrame(
+        [], "client_id STRING, last_event_type STRING, last_event_at TIMESTAMP"
+    ).createOrReplaceTempView("device_last_activity")
+
+    count, roster = _run(spark, "collect_device_silence")
+
+    assert count["value"] == 0
+    assert (roster["rows"], roster["total"], roster["truncated"]) == ([], 0, False)
 
 
 def test_ingest_quality_publishes_the_bad_share_as_a_percentage_with_its_reasons(spark: SparkSession) -> None:

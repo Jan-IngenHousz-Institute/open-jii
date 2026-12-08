@@ -70,7 +70,7 @@ from .costs import (
     spend_limits,
     weekly_measurements_sql,
 )
-from .device_silence import silent_devices_sql
+from .device_silence import silent_devices_sql, silent_roster_sql
 from .driver_heap import FullCollection, latest_full_collection
 from .first_measurements import loggers_started_sql, researchers_started_sql
 from .flow_batches import FlowHour, PipelineHour, cluster_starts, latest_pipeline_hour
@@ -180,6 +180,7 @@ __all__ = [
     "researchers_started_sql",
     "run_collectors",
     "silent_devices_sql",
+    "silent_roster_sql",
     "spend_limit_due",
     "spend_limits",
     "to_ndjson",
