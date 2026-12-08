@@ -252,6 +252,21 @@ describe("ShortcutsRoot", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it("ignores keys that belong to an IME composition", () => {
+    const next = vi.fn();
+    const { router } = renderShortcuts(
+      <div data-shortcut-list="">
+        <button data-shortcut-next="" onClick={next}>
+          Next
+        </button>
+      </div>,
+    );
+    key("]", { isComposing: true });
+    key("c", { isComposing: true });
+    expect(next).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("does not fire single-key shortcuts while typing in an input", () => {
     const { router } = renderShortcuts(<input data-testid="field" />);
     const field = screen.getByTestId("field");
