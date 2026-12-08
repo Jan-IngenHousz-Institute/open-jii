@@ -5,7 +5,8 @@ import { MailchimpConfigService } from "./config/config.service";
 import { MailchimpAdapter } from "./mailchimp.adapter";
 
 @Module({
-  imports: [HttpModule],
+  // Its calls sit inside requests a person waits on, such as an email change.
+  imports: [HttpModule.register({ timeout: 30000 })],
   providers: [MailchimpAdapter, MailchimpConfigService],
   exports: [MailchimpAdapter],
 })

@@ -81,6 +81,35 @@ describe("SignInMethodsCard", () => {
       expect(screen.getByText("signInMethods.emailUnusable")).toBeInTheDocument();
       expect(screen.queryByText("signInMethods.emailBadge")).not.toBeInTheDocument();
     });
+
+    it("offers to change a confirmed address beside the badge", () => {
+      render(<SignInMethodsCard />);
+
+      const email = tile("signInMethods.emailTitle");
+      expect(email.getByText("signInMethods.emailBadge")).toBeInTheDocument();
+      expect(email.getByRole("button", { name: "changeEmail.button" })).toBeInTheDocument();
+    });
+
+    it("offers no change without a confirmed address", () => {
+      signedInAs({ email: ORCID_ID, emailVerified: false });
+
+      render(<SignInMethodsCard />);
+
+      expect(
+        tile("signInMethods.emailTitle").queryByRole("button", { name: "changeEmail.button" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("treats a real address that was never confirmed as no address, offering no change", () => {
+      signedInAs({ email: EMAIL, emailVerified: false });
+
+      render(<SignInMethodsCard />);
+
+      const email = tile("signInMethods.emailTitle");
+      expect(email.getByText("signInMethods.emailUnusable")).toBeInTheDocument();
+      expect(email.queryByText("signInMethods.emailBadge")).not.toBeInTheDocument();
+      expect(email.queryByRole("button", { name: "changeEmail.button" })).not.toBeInTheDocument();
+    });
   });
 
   describe("the passkeys tile", () => {

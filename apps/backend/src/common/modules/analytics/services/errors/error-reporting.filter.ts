@@ -1,6 +1,7 @@
 import { Catch, HttpException } from "@nestjs/common";
 import type { ArgumentsHost } from "@nestjs/common";
 import { BaseExceptionFilter, HttpAdapterHost } from "@nestjs/core";
+import { APIError } from "better-auth/api";
 import type { Request } from "express";
 
 import { ErrorReporterService } from "./error-reporter.service";
@@ -33,7 +34,13 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
         this.reporter.userIdOf(request),
       );
     }
-    super.catch(exception, host);
+
+    // Nest answers 500 for an error without the http-errors shape, which Better Auth's lack.
+    const isAuthRefusal = exception instanceof APIError && exception.statusCode < 500;
+    super.catch(
+      isAuthRefusal ? new HttpException(exception.message, exception.statusCode) : exception,
+      host,
+    );
   }
 
   // The matched route pattern when Express has one, so ids in the path do not split an issue.

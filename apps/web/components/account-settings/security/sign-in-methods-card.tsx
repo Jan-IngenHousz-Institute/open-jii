@@ -10,6 +10,7 @@ import { hasUsableEmail } from "@repo/auth/sign-in-methods";
 import { useTranslation } from "@repo/i18n";
 import { Badge } from "@repo/ui/components/badge";
 
+import { ChangeEmailDialog } from "./change-email/change-email-dialog";
 import { MethodTile } from "./method-tile";
 import { ProviderTiles } from "./provider-tiles";
 
@@ -36,7 +37,7 @@ export function SignInMethodsCard() {
     <SettingsCard
       title={t("signInMethods.title")}
       description={t("signInMethods.description")}
-      contentClassName="grid gap-3 sm:grid-cols-2"
+      contentClassName="grid gap-3 lg:grid-cols-2"
     >
       <MethodTile
         icon={<Mail className="h-5 w-5" />}
@@ -48,7 +49,18 @@ export function SignInMethodsCard() {
               ? t("signInMethods.emailUsable", { email: session?.user.email })
               : t("signInMethods.emailUnusable")
         }
-        action={emailUsable && <Badge variant="secondary">{t("signInMethods.emailBadge")}</Badge>}
+        action={
+          emailUsable &&
+          session && (
+            <div className="flex shrink-0 items-center gap-2">
+              {/* A narrow tile keeps the button and lets the address read. */}
+              <Badge variant="secondary" className="@sm:inline-flex hidden">
+                {t("signInMethods.emailBadge")}
+              </Badge>
+              <ChangeEmailDialog currentEmail={session.user.email} />
+            </div>
+          )
+        }
       />
       <MethodTile
         icon={<Fingerprint className="h-5 w-5" />}

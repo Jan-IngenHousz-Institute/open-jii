@@ -1,6 +1,7 @@
 import { HttpException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ORPCError } from "@orpc/nest";
+import { APIError } from "better-auth/api";
 import { describe, expect, it, vi } from "vitest";
 
 import type { PostHogServerClient } from "@repo/analytics/server";
@@ -152,6 +153,8 @@ describe("ErrorReporterService", () => {
     expect(reporter.isServerError(new HttpException("broken", 502))).toBe(true);
     expect(reporter.isServerError(new ORPCError("NOT_FOUND", { status: 404 }))).toBe(false);
     expect(reporter.isServerError(new ORPCError("INTERNAL_SERVER_ERROR"))).toBe(true);
+    expect(reporter.isServerError(new APIError("TOO_MANY_REQUESTS"))).toBe(false);
+    expect(reporter.isServerError(new APIError("INTERNAL_SERVER_ERROR"))).toBe(true);
     expect(reporter.isServerError(new TypeError("undefined is not a function"))).toBe(true);
   });
 });

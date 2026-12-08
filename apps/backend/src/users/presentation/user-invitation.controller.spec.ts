@@ -3,6 +3,7 @@ import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
 import type { Invitation } from "@repo/api/domains/user/user.schema";
+import { and, eq, invitations, users } from "@repo/database";
 
 import { success, failure, AppError } from "../../common/utils/fp-utils";
 import type { SuperTestResponse } from "../../test/test-harness";
@@ -11,6 +12,7 @@ import { CreateInvitationUseCase } from "../application/use-cases/create-invitat
 import { GetInvitationsUseCase } from "../application/use-cases/get-invitations/get-invitations";
 import type { EmailPort } from "../core/ports/email.port";
 import { EMAIL_PORT } from "../core/ports/email.port";
+import { UserRepository } from "../core/repositories/user.repository";
 
 describe("InvitationController", () => {
   const testApp = TestHarness.App;
@@ -168,6 +170,89 @@ describe("InvitationController", () => {
         .withAuth(testUserId)
         .query({ resourceType: "experiment", resourceId: faker.string.uuid() })
         .expect(StatusCodes.INTERNAL_SERVER_ERROR);
+    });
+  });
+
+  describe("an invitation whose invitee has moved it to a new address", () => {
+    const SENT_TO = "amara@knust.edu.gh";
+    const NOW_AT = "amara@wur.nl";
+    const createPath = () => testApp.resolveOrpcPath(contract.users.createInvitation, {});
+    const listPath = () => testApp.resolveOrpcPath(contract.users.listInvitations, {});
+
+    /** Invited at SENT_TO; the invitee's account then moved to NOW_AT and was not accepted. */
+    async function movedInvitation() {
+      const { experiment } = await testApp.createExperiment({
+        name: "Leaf Spectra",
+        userId: testUserId,
+      });
+      const sendInvitationEmail = vi
+        .spyOn(emailPort, "sendInvitationEmail")
+        .mockResolvedValue(success(undefined));
+      await testApp
+        .post(createPath())
+        .withAuth(testUserId)
+        .send({ resourceType: "experiment", resourceId: experiment.id, email: SENT_TO })
+        .expect(StatusCodes.CREATED);
+      const inviteeId = await testApp.createTestUser({ email: NOW_AT });
+      const moved = await testApp.module
+        .get(UserRepository)
+        .moveInvitations(inviteeId, SENT_TO, NOW_AT);
+      expect(moved.isSuccess() && moved.value).toEqual({ held: true, moved: 1, retired: 0 });
+      return { experimentId: experiment.id, inviteeId, sendInvitationEmail };
+    }
+
+    const listFor = (experimentId: string): Promise<SuperTestResponse<Invitation[]>> =>
+      testApp
+        .get(listPath())
+        .withAuth(testUserId)
+        .query({ resourceType: "experiment", resourceId: experimentId })
+        .expect(StatusCodes.OK);
+
+    it("lists it to its inviter at the address they typed", async () => {
+      const { experimentId } = await movedInvitation();
+
+      const response = await listFor(experimentId);
+
+      expect(response.body).toEqual([
+        expect.objectContaining({ email: SENT_TO, status: "pending" }),
+      ]);
+      expect(response.text).not.toContain(NOW_AT);
+      expect(response.text).not.toContain("invitedEmail");
+    });
+
+    it("keeps the address first typed through a second change", async () => {
+      const { experimentId, inviteeId } = await movedInvitation();
+      await testApp.database
+        .update(users)
+        .set({ email: "amara@uu.nl" })
+        .where(eq(users.id, inviteeId));
+      await testApp.module.get(UserRepository).moveInvitations(inviteeId, NOW_AT, "amara@uu.nl");
+
+      const response = await listFor(experimentId);
+
+      expect(response.body).toEqual([expect.objectContaining({ email: SENT_TO })]);
+      expect(response.text).not.toMatch(/amara@(wur|uu)\.nl/);
+    });
+
+    it("answers an invitation to the new address with the pending one, at the address typed, sending nothing", async () => {
+      const { experimentId, sendInvitationEmail } = await movedInvitation();
+      sendInvitationEmail.mockClear();
+
+      const response: SuperTestResponse<Invitation> = await testApp
+        .post(createPath())
+        .withAuth(testUserId)
+        .send({ resourceType: "experiment", resourceId: experimentId, email: NOW_AT })
+        .expect(StatusCodes.CREATED);
+
+      expect(response.body).toMatchObject({ email: NOW_AT, status: "pending" });
+      expect(response.text).not.toContain(SENT_TO);
+      expect(response.text).not.toContain("invitedEmail");
+      expect(sendInvitationEmail).not.toHaveBeenCalled();
+      const pending = await testApp.database
+        .select({ id: invitations.id })
+        .from(invitations)
+        .where(and(eq(invitations.resourceId, experimentId), eq(invitations.status, "pending")));
+      expect(pending).toHaveLength(1);
     });
   });
 
