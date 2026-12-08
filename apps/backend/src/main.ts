@@ -5,11 +5,16 @@ import { Logger } from "nestjs-pino";
 
 import { AppModule } from "./app.module";
 import corsConfig from "./common/config/cors.config";
+import { SingleReplyExpressAdapter } from "./common/http/single-reply-express.adapter";
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    bodyParser: false, // Required for Better Auth
-  });
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule,
+    new SingleReplyExpressAdapter(),
+    {
+      bodyParser: false, // Required for Better Auth
+    },
+  );
 
   app.useBodyParser("json", { limit: "10mb" });
 
