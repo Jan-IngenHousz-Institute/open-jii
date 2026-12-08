@@ -53,6 +53,12 @@ function invite(overrides: Partial<NonNullable<PickerProps["emailInvite"]>> = {}
 const box = () => screen.getByRole("textbox", { name: "search" });
 
 describe("<PeoplePicker />", () => {
+  it("marks its search box as the page's inline search for the / shortcut", () => {
+    render(<Harness />);
+
+    expect(box()).toHaveAttribute("data-inline-search");
+  });
+
   it("prompts for two characters before showing results", async () => {
     render(<Harness rows={[person("u-1", "Cora Admin")]} />);
 
