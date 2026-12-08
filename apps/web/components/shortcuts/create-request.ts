@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 
 const PENDING_CREATE_KEY = "openjii:pending-create";
+// A request is only for the navigation it started; one that never arrived must not
+// open a dialog on some later visit.
+const PENDING_CREATE_TTL_MS = 10_000;
 
 interface FormSection {
   opensInPlace: false;
@@ -57,7 +60,7 @@ export function requestCreate(
   }
 
   if (sectionFromPath(pathname) !== section || (row.listPageOnly && pathname !== base)) {
-    sessionStorage.setItem(PENDING_CREATE_KEY, section);
+    sessionStorage.setItem(PENDING_CREATE_KEY, JSON.stringify({ section, at: Date.now() }));
     navigate(base);
     return;
   }
@@ -65,10 +68,30 @@ export function requestCreate(
   window.dispatchEvent(new Event(row.event));
 }
 
+function readPendingCreate(): { section: string } | undefined {
+  const raw = sessionStorage.getItem(PENDING_CREATE_KEY);
+  if (raw === null) return undefined;
+  try {
+    const pending = JSON.parse(raw) as { section?: unknown; at?: unknown };
+    if (
+      typeof pending.section === "string" &&
+      typeof pending.at === "number" &&
+      Date.now() - pending.at <= PENDING_CREATE_TTL_MS
+    ) {
+      return { section: pending.section };
+    }
+  } catch {
+    // Unreadable entries are dropped below like expired ones.
+  }
+  sessionStorage.removeItem(PENDING_CREATE_KEY);
+  return undefined;
+}
+
 function listenForCreateRequest(section: DialogCreateSection, open: () => void): () => void {
   const { event } = SECTIONS[section];
   window.addEventListener(event, open);
-  if (sessionStorage.getItem(PENDING_CREATE_KEY) === section) {
+  const pending = readPendingCreate();
+  if (pending?.section === section) {
     sessionStorage.removeItem(PENDING_CREATE_KEY);
     open();
   }
