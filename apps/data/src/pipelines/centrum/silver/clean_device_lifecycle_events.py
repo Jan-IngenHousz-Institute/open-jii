@@ -30,13 +30,6 @@ from pyspark.sql import functions as F
         "delta.enableChangeDataFeed": "true",
     },
 )
-@dlt.expect_all_or_drop(
-    {
-        "valid_client_id": "client_id IS NOT NULL",
-        "valid_event_timestamp": "event_timestamp IS NOT NULL",
-        "valid_event_type": "event_type IN ('connected', 'disconnected')",
-    }
-)
 def clean_device_lifecycle_events():
     """Normalize the raw lifecycle events into snake_case columns and drop
     duplicate deliveries of the same event."""
@@ -52,4 +45,9 @@ def clean_device_lifecycle_events():
         )
         .withWatermark("event_timestamp", "7 days")
         .dropDuplicates(["client_id", "event_timestamp", "event_type", "session_identifier"])
+        .filter(
+            F.col("client_id").isNotNull()
+            & F.col("event_timestamp").isNotNull()
+            & F.col("event_type").isin("connected", "disconnected")
+        )
     )
