@@ -115,7 +115,7 @@ Bronze writes `_client_id` empty when a payload has none, so only rows it wrote 
 
 ## AWS routing
 
-The IoT rule in `infrastructure/modules/iot-core/main.tf` selects the original topic and authenticated MQTT client ID into the event. It forwards each event to Kinesis and writes a raw archive object to S3. The Databricks Bronze pipeline reads Kinesis directly using a Unity Catalog service credential and records Kinesis sequence, shard, arrival, and ingestion metadata.
+The IoT rule in `infrastructure/modules/iot-core/main.tf` selects the original topic and authenticated MQTT client ID into the event. It forwards each event to Kinesis and writes a raw archive object to S3. The Databricks Bronze pipeline reads Kinesis directly using a Unity Catalog service credential and records Kinesis sequence, shard, arrival, and ingestion metadata. Its readers ask the stream whether its shards changed once a minute (`KINESIS_SHARD_FETCH_INTERVAL`) where Databricks' default asks every second, so after the stream is resized a new shard can go unread for up to a minute.
 
 MQTT is at-least-once delivery. Consumers must not assume that receiving PUBACK means every downstream transformation is already complete, or that an event can never be seen twice.
 
@@ -125,7 +125,15 @@ Centrum runs in continuous mode in both environments. Kinesis ingestion into bro
 on prod. A step takes the shorter interval only once its own updates are shown to finish
 inside it, so gold `experiment_raw_data` and Centrum's other streaming queries keep
 Databricks' default: the driver logs `The trigger interval is 4000 milliseconds` for
-each of them. Complete-refresh queries
+each of them. Two kinds of table wait 30 seconds instead. The tables of distinct keys
+(`bridge_experiment_device`, `bridge_experiment_contributor`, `experiment_device_keys`,
+`experiment_raw_data_schemas` and the macro pipeline's `experiment_macro_data_schemas`)
+use `DISTINCT_KEYS_TRIGGER_INTERVAL`: an update commits to its table and lists its
+checkpoint in cloud storage whether or not it adds a row, and the tables that read them
+refresh once a minute. `experiment_uploaded_data_schemas` is kept the same way and stays
+at the default, because the upload job waits for an upload's schemas to appear in it.
+Bronze `raw_device_lifecycle_events` lists its whole archive on every update, and that
+archive grows with every event. Complete-refresh queries
 use the documented defaults of one minute with only Delta inputs and ten minutes with
 non-Delta inputs. Production compute autoscales
 between two and six workers; dev runs on one fixed worker. Each hop from bronze to

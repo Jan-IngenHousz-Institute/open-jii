@@ -12,6 +12,7 @@
 import dlt
 
 from openjii.centrum import EXPERIMENT_DEVICE_KEYS_TABLE
+from openjii.centrum.constants import DISTINCT_KEYS_TRIGGER_INTERVAL
 from openjii.centrum.runtime import SILVER_TABLE
 
 # COMMAND ----------
@@ -26,7 +27,10 @@ from openjii.centrum.runtime import SILVER_TABLE
         "delta.autoOptimize.optimizeWrite": "true",
         "delta.autoOptimize.autoCompact": "false",
     },
-    spark_conf={"spark.sql.streaming.stateStore.partitions": "2"},
+    spark_conf={
+        "spark.sql.streaming.stateStore.partitions": "2",
+        "pipelines.trigger.interval": DISTINCT_KEYS_TRIGGER_INTERVAL,
+    },
 )
 def experiment_device_keys():
     return (
