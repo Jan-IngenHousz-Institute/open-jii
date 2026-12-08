@@ -7,6 +7,7 @@ import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { revalidateAuth } from "~/app/actions/revalidate";
 import { ACCOUNT_INFO_KEY } from "~/hooks/auth/useAccountInfo/useAccountInfo";
+import { API_KEYS_KEY } from "~/hooks/auth/useApiKeys/useApiKeys";
 import { LINKED_ACCOUNTS_KEY } from "~/hooks/auth/useLinkedAccounts/useLinkedAccounts";
 import { PASSKEYS_KEY } from "~/hooks/auth/usePasskeys/usePasskeys";
 
@@ -43,11 +44,12 @@ export function useSignOut() {
         // The signed-out user's own pending invitations name the organizations that
         // asked for them; invalidating the `auth` namespace would leave them readable.
         myOrganizationInvitationsFamily(),
-        // The signed-out person's ways to sign in: their GitHub and ORCID connections, the
-        // profiles read for them, and their passkeys.
+        // The signed-out person's ways in: their GitHub and ORCID connections, the profiles
+        // read for them, their passkeys and their API keys.
         LINKED_ACCOUNTS_KEY,
         ACCOUNT_INFO_KEY,
         PASSKEYS_KEY,
+        API_KEYS_KEY,
         ...allResourceCacheFamilies(),
       ];
       for (const queryKey of authorizationSensitiveKeys) {

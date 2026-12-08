@@ -5,6 +5,7 @@ import {
 import { myJoinRequestQueryKey } from "@/hooks/experiment/join-request/useMyJoinRequest/useMyJoinRequest";
 import { experimentAccessQueryKey } from "@/hooks/experiment/useExperimentAccess/experiment-access-query";
 import { myOrganizationInvitationsQueryKey } from "@/hooks/organization/organization-cache";
+import { withPrincipal } from "@/hooks/principal-query-key";
 import {
   collaboratorsQueryKey,
   granteeOrganizationsQueryKey,
@@ -25,6 +26,7 @@ import { renderHook, createTestQueryClient } from "@/test/test-utils";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_INFO_KEY } from "~/hooks/auth/useAccountInfo/useAccountInfo";
+import { API_KEYS_KEY } from "~/hooks/auth/useApiKeys/useApiKeys";
 import { LINKED_ACCOUNTS_KEY } from "~/hooks/auth/useLinkedAccounts/useLinkedAccounts";
 import { PASSKEYS_KEY, usePasskeys } from "~/hooks/auth/usePasskeys/usePasskeys";
 import { useSignInMethods } from "~/hooks/auth/useSignInMethods/useSignInMethods";
@@ -137,20 +139,25 @@ describe("useSignOut", () => {
     expect(queryClient.getQueryData(myInvitationsKey)).toBeUndefined();
   });
 
-  it("drops the signed-out person's linked accounts, their profiles and their passkeys", async () => {
+  it("drops the signed-out person's linked accounts, their profiles, their passkeys and their API keys", async () => {
     vi.mocked(authClient.signOut).mockResolvedValue({ data: { success: true }, error: null });
     const queryClient = createTestQueryClient();
+    const accountsKey = withPrincipal(LINKED_ACCOUNTS_KEY, "user-a");
     const accountInfoKey = [...ACCOUNT_INFO_KEY, "github-row"];
-    queryClient.setQueryData(LINKED_ACCOUNTS_KEY, [createLinkedAccount()]);
+    const passkeysKey = withPrincipal(PASSKEYS_KEY, "user-a");
+    const apiKeysKey = withPrincipal(API_KEYS_KEY, "user-a");
+    queryClient.setQueryData(accountsKey, [createLinkedAccount()]);
     queryClient.setQueryData(accountInfoKey, createAccountInfo());
-    queryClient.setQueryData(PASSKEYS_KEY, [createPasskey()]);
+    queryClient.setQueryData(passkeysKey, [createPasskey()]);
+    queryClient.setQueryData(apiKeysKey, { apiKeys: [{ id: "k1", name: "CI key" }], total: 1 });
 
     const { result } = renderHook(() => useSignOut(), { queryClient });
     await result.current.mutateAsync();
 
-    expect(queryClient.getQueryData(LINKED_ACCOUNTS_KEY)).toBeUndefined();
+    expect(queryClient.getQueryData(accountsKey)).toBeUndefined();
     expect(queryClient.getQueryData(accountInfoKey)).toBeUndefined();
-    expect(queryClient.getQueryData(PASSKEYS_KEY)).toBeUndefined();
+    expect(queryClient.getQueryData(passkeysKey)).toBeUndefined();
+    expect(queryClient.getQueryData(apiKeysKey)).toBeUndefined();
   });
 
   it("drops the resource detail and list caches, which carry no principal at all", async () => {

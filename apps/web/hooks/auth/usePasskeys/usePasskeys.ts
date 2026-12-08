@@ -1,6 +1,7 @@
 "use client";
 
 import { usePrincipal } from "@/components/auth/principal-context";
+import { withPrincipal } from "@/hooks/principal-query-key";
 import { useQuery } from "@tanstack/react-query";
 
 import { authClient } from "@repo/auth/client";
@@ -14,7 +15,7 @@ export function usePasskeys() {
   const { userId } = usePrincipal();
 
   return useQuery({
-    queryKey: PASSKEYS_KEY,
+    queryKey: withPrincipal(PASSKEYS_KEY, userId),
     queryFn: async () => {
       const response = await authClient.passkey.listUserPasskeys();
       if (response.error) throw new Error(response.error.message);

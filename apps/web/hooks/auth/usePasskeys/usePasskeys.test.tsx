@@ -1,4 +1,4 @@
-import { createSession, createUseSessionResult } from "@/test/factories";
+import { createPasskey, createSession, createUseSessionResult } from "@/test/factories";
 import { renderHook, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ describe("usePasskeys", () => {
 
   afterEach(() => {
     vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+    vi.mocked(authClient.passkey.listUserPasskeys).mockResolvedValue({ data: [], error: null });
   });
 
   it("lists the user's passkeys", async () => {
@@ -39,6 +40,23 @@ describe("usePasskeys", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
 
     expect(result.current.error).toEqual(new Error("Unauthorized"));
+  });
+
+  it("shows the next person none of the last person's passkeys", async () => {
+    vi.mocked(authClient.passkey.listUserPasskeys).mockResolvedValue({
+      data: [createPasskey()],
+      error: null,
+    });
+    const { result, rerender } = renderHook(() => usePasskeys());
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    vi.mocked(authClient.passkey.listUserPasskeys).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(useSession).mockReturnValue(
+      createUseSessionResult({ data: createSession({ user: { id: "user-b" } }) }),
+    );
+    rerender();
+
+    expect(result.current.data).toBeUndefined();
   });
 
   it("asks for nothing without a session", () => {

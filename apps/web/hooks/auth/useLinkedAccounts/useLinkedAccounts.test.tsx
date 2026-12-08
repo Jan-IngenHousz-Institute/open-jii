@@ -38,6 +38,20 @@ describe("useLinkedAccounts", () => {
     expect(result.current.error?.message).toBe("Unauthorized");
   });
 
+  it("shows the next person none of the last person's account rows", async () => {
+    vi.mocked(authClient.listAccounts).mockResolvedValue({ data: [GITHUB_ROW], error: null });
+    const { result, rerender } = renderHook(() => useLinkedAccounts());
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    vi.mocked(authClient.listAccounts).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(useSession).mockReturnValue(
+      createUseSessionResult({ data: createSession({ user: { id: "user-b" } }) }),
+    );
+    rerender();
+
+    expect(result.current.data).toBeUndefined();
+  });
+
   it("asks for nothing without a session", () => {
     vi.mocked(useSession).mockReturnValue(createUseSessionResult());
 

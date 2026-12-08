@@ -2,6 +2,7 @@
 
 import { usePrincipal } from "@/components/auth/principal-context";
 import { unwrapAuthResult } from "@/hooks/organization/auth-organization-result";
+import { withPrincipal } from "@/hooks/principal-query-key";
 import { useQuery } from "@tanstack/react-query";
 
 import { authClient } from "@repo/auth/client";
@@ -16,7 +17,7 @@ export function useLinkedAccounts() {
   const { userId } = usePrincipal();
 
   return useQuery({
-    queryKey: LINKED_ACCOUNTS_KEY,
+    queryKey: withPrincipal(LINKED_ACCOUNTS_KEY, userId),
     queryFn: async () => unwrapAuthResult(await authClient.listAccounts()),
     enabled: !!userId,
   });
