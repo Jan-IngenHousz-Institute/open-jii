@@ -47,6 +47,7 @@ export function CheatsheetDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen} modal={false}>
       <DialogContent
+        data-shortcuts-pass-through=""
         className="max-h-[70vh] max-w-3xl overflow-y-auto"
         overlayClassName="bg-transparent pointer-events-none"
         onOpenAutoFocus={(event) => event.preventDefault()}

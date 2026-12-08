@@ -1,4 +1,5 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
+import { CheatsheetDialog } from "@/components/command/cheatsheet-dialog";
 import { NOTIFICATION_BELL_OPEN_EVENT } from "@/components/notifications/notifications-popover";
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
 import { render, renderHook, fireEvent, screen } from "@/test/test-utils";
@@ -6,6 +7,14 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogTitle,
+} from "@repo/ui/components/alert-dialog";
+import { Dialog, DialogContent, DialogTitle } from "@repo/ui/components/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/components/popover";
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 
 import { useCreateRequest } from "./create-request";
@@ -215,6 +224,68 @@ describe("ShortcutsRoot", () => {
     fireEvent.keyDown(field, { key: "g" });
     fireEvent.keyDown(field, { key: "e" });
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("ignores C and G D pressed inside an open dialog", () => {
+    const { router } = renderShortcuts(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Edit</DialogTitle>
+          <button>Inside</button>
+        </DialogContent>
+      </Dialog>,
+    );
+    const inside = screen.getByRole("button", { name: "Inside" });
+    inside.focus();
+    fireEvent.keyDown(inside, { key: "c" });
+    fireEvent.keyDown(inside, { key: "g" });
+    fireEvent.keyDown(inside, { key: "d" });
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("ignores keys pressed inside an open alert dialog", () => {
+    const { router } = renderShortcuts(
+      <AlertDialog open>
+        <AlertDialogContent>
+          <AlertDialogTitle>Delete?</AlertDialogTitle>
+          <AlertDialogCancel>Keep</AlertDialogCancel>
+        </AlertDialogContent>
+      </AlertDialog>,
+    );
+    const inside = screen.getByRole("button", { name: "Keep" });
+    inside.focus();
+    fireEvent.keyDown(inside, { key: "c" });
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("ignores X pressed inside an open popover", () => {
+    const clear = vi.fn();
+    renderShortcuts(
+      <div data-shortcut-list="">
+        <button data-shortcut-clear="" onClick={clear}>
+          Clear
+        </button>
+        <Popover open>
+          <PopoverTrigger>Filters</PopoverTrigger>
+          <PopoverContent>
+            <button>Inside</button>
+          </PopoverContent>
+        </Popover>
+      </div>,
+    );
+    const inside = screen.getByRole("button", { name: "Inside" });
+    inside.focus();
+    fireEvent.keyDown(inside, { key: "x" });
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("still runs keys while focus is in the shortcut cheatsheet", () => {
+    const { router } = renderShortcuts(<CheatsheetDialog />);
+    key("?", { shiftKey: true });
+    const close = screen.getByRole("button", { name: "Close" });
+    close.focus();
+    fireEvent.keyDown(close, { key: "c" });
+    expect(router.push).toHaveBeenCalledWith("/en-US/platform/experiments/new");
   });
 
   it("shows a 'Go to…' hint when entering g-mode", () => {
