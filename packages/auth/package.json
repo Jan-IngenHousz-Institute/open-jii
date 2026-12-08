@@ -64,13 +64,13 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.7.29",
-    "@better-auth/expo": "1.7.29",
-    "@better-auth/passkey": "1.7.29",
+    "@better-auth/api-key": "1.7.30",
+    "@better-auth/expo": "1.7.30",
+    "@better-auth/passkey": "1.7.30",
     "@repo/database": "workspace:*",
     "@repo/transactional": "workspace:*",
     "@simplewebauthn/browser": "13.3.0",
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.30",
     "nodemailer": "catalog:",
     "zod": "catalog:"
   },
