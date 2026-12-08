@@ -16,8 +16,8 @@ import { GoToSequence } from "./go-to-sequence";
 import type { GoToShortcut } from "./go-to-shortcut";
 import { blockedByFocus, focusInlineSearch } from "./keyboard-shortcut-target";
 import { runListShortcut, trackListInteraction } from "./list-shortcuts";
-import { MOD_KEY, shortcutById, shortcutsFor } from "./shortcut-catalogue";
-import type { Shortcut } from "./shortcut-catalogue";
+import { isKeyedShortcut, MOD_KEY, shortcutById, shortcutsFor } from "./shortcut-catalogue";
+import type { KeyedShortcut } from "./shortcut-catalogue";
 import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
 import { showShortcutHint } from "./use-shortcut-hint";
 
@@ -46,9 +46,13 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
 
   const goToShortcuts = React.useMemo<GoToShortcut[]>(
     () =>
-      shortcuts.flatMap(({ scope, keys, labelKey, target }) =>
-        scope === "goTo" && target ? [{ key: keys[1] as Hotkey, label: t(labelKey), target }] : [],
-      ),
+      shortcuts
+        .filter(isKeyedShortcut)
+        .flatMap(({ scope, keys, labelKey, target }) =>
+          scope === "goTo" && target
+            ? [{ key: keys[1] as Hotkey, label: t(labelKey), target }]
+            : [],
+        ),
     [shortcuts, t],
   );
 
@@ -62,7 +66,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   );
 
   const hint = React.useCallback(
-    ({ keys, labelKey }: Shortcut) =>
+    ({ keys, labelKey }: KeyedShortcut) =>
       showShortcutHint({
         keys: keys.map((key) => (key === MOD_KEY ? modifierLabel() : key)),
         label: t(labelKey),

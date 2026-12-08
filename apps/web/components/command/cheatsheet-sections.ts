@@ -1,4 +1,8 @@
-import { MOD_KEY, SHORTCUT_SCOPES } from "@/components/shortcuts/shortcut-catalogue";
+import {
+  isKeyedShortcut,
+  MOD_KEY,
+  SHORTCUT_SCOPES,
+} from "@/components/shortcuts/shortcut-catalogue";
 import type { Shortcut, ShortcutScope } from "@/components/shortcuts/shortcut-catalogue";
 
 interface Row {
@@ -22,7 +26,7 @@ const TITLE_KEYS: Record<ShortcutScope, string> = {
 export function buildSections(shortcuts: readonly Shortcut[], mod: string): Section[] {
   return SHORTCUT_SCOPES.map((scope) => ({
     titleKey: TITLE_KEYS[scope],
-    rows: shortcuts.flatMap((shortcut) =>
+    rows: shortcuts.filter(isKeyedShortcut).flatMap((shortcut) =>
       shortcut.scope === scope
         ? [
             {

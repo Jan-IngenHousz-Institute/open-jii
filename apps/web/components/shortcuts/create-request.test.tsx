@@ -1,9 +1,8 @@
 import { renderHook } from "@/test/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { requestCreate, sectionFromPath } from "./create-request";
+import { requestCreate, sectionFromPath, useCreateRequest } from "./create-request";
 import type { CreateSection, DialogCreateSection } from "./create-request";
-import { useCreateRequest } from "./use-create-request";
 
 function request(section: CreateSection, pathname: string) {
   const navigate = vi.fn();

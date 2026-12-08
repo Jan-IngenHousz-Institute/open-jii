@@ -1,14 +1,14 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import { NOTIFICATION_BELL_OPEN_EVENT } from "@/components/notifications/notifications-popover";
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
-import { render, fireEvent, screen } from "@/test/test-utils";
+import { render, renderHook, fireEvent, screen } from "@/test/test-utils";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 
-import { listenForCreateRequest } from "./create-request";
+import { useCreateRequest } from "./create-request";
 import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
 import { ShortcutHint } from "./shortcut-hint";
 import { ShortcutsRoot } from "./shortcuts-root";
@@ -130,12 +130,11 @@ describe("ShortcutsRoot", () => {
   ] as const)("C opens the section dialog on %s", (path, section) => {
     vi.mocked(usePathname).mockReturnValue(path);
     const handler = vi.fn();
-    const stopListening = listenForCreateRequest(section, handler);
+    renderHook(() => useCreateRequest(section, handler));
     const { router } = renderShortcuts();
     key("c");
     expect(handler).toHaveBeenCalledTimes(1);
     expect(router.push).not.toHaveBeenCalled();
-    stopListening();
   });
 
   it("C returns to the calibration list to start creation from a detail page", () => {

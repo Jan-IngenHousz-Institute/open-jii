@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 
-import { MOD_KEY, shortcutsFor } from "./shortcut-catalogue";
-import type { Shortcut } from "./shortcut-catalogue";
+import { isKeyedShortcut, MOD_KEY, shortcutsFor } from "./shortcut-catalogue";
+import type { KeyedShortcut } from "./shortcut-catalogue";
 import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
 import { ShortcutHint } from "./shortcut-hint";
 import { ShortcutsRoot } from "./shortcuts-root";
@@ -31,7 +31,7 @@ function renderSurfaces(calibrations: boolean) {
 // Esc belongs to whichever dialog is open, and the data table binds its own arrows.
 const BOUND_ELSEWHERE = new Set(["close", "tablePreviousPage", "tableNextPage"]);
 
-function press({ keys }: Shortcut) {
+function press({ keys }: KeyedShortcut) {
   if (keys[0] === MOD_KEY) {
     fireEvent.keyDown(document.body, { key: keys[1].toLowerCase(), ctrlKey: true });
     return;
@@ -64,9 +64,9 @@ describe("the shortcut catalogue", () => {
     renderRootWithList(calibrations);
     const sheetOpened = vi.fn();
     window.addEventListener(CHEATSHEET_OPEN_EVENT, sheetOpened);
-    const owned = shortcutsFor({ locale: "en-US", flags: { calibrations } }).filter(
-      (shortcut) => shortcut.scope && !BOUND_ELSEWHERE.has(shortcut.id),
-    );
+    const owned = shortcutsFor({ locale: "en-US", flags: { calibrations } })
+      .filter(isKeyedShortcut)
+      .filter((shortcut) => !BOUND_ELSEWHERE.has(shortcut.id));
 
     for (const shortcut of owned) {
       press(shortcut);
@@ -82,9 +82,9 @@ describe("the shortcut catalogue", () => {
 
   it.each(FLAG_STATES)("runs every go-to key it lists (calibrations %s)", (calibrations) => {
     const { router } = renderSurfaces(calibrations);
-    const goTo = shortcutsFor({ locale: "en-US", flags: { calibrations } }).filter(
-      (shortcut) => shortcut.scope === "goTo",
-    );
+    const goTo = shortcutsFor({ locale: "en-US", flags: { calibrations } })
+      .filter(isKeyedShortcut)
+      .filter((shortcut) => shortcut.scope === "goTo");
 
     for (const { keys, target } of goTo) {
       const listener = vi.fn();
@@ -111,7 +111,7 @@ describe("the shortcut catalogue", () => {
       });
       const sheet = screen.getByRole("dialog");
       const keyed = shortcutsFor({ locale: "en-US", flags: { calibrations } }).filter(
-        (shortcut) => shortcut.scope,
+        isKeyedShortcut,
       );
 
       const rows = within(sheet).getAllByRole("listitem");
@@ -134,10 +134,10 @@ describe("the shortcut catalogue", () => {
         (shortcut) => shortcut.palette,
       );
 
-      for (const { keys, palette } of commands) {
-        const item = screen.getByText(palette?.labelKey ?? "").closest("[cmdk-item]");
+      for (const command of commands) {
+        const item = screen.getByText(command.palette?.labelKey ?? "").closest("[cmdk-item]");
         expect(item).not.toBeNull();
-        if (keys.length > 0) expect(item).toHaveTextContent(keys.join(" "));
+        if (isKeyedShortcut(command)) expect(item).toHaveTextContent(command.keys.join(" "));
       }
       expect(screen.queryByText("commandPalette.entries.calibrations") !== null).toBe(calibrations);
     },

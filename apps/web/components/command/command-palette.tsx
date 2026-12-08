@@ -4,7 +4,7 @@ import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-f
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
 import { requestCreate } from "@/components/shortcuts/create-request";
 import type { CreateSection } from "@/components/shortcuts/create-request";
-import { shortcutsFor } from "@/components/shortcuts/shortcut-catalogue";
+import { isKeyedShortcut, shortcutsFor } from "@/components/shortcuts/shortcut-catalogue";
 import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { HelpCircle } from "lucide-react";
@@ -70,8 +70,16 @@ export function CommandPalette({ locale }: { locale: string }) {
 
   const entries: PaletteEntry[] = React.useMemo(() => {
     const fromCatalogue = shortcutsFor({ locale, flags: { calibrations: isCalibrationEnabled } })
-      .flatMap(({ keys, target, palette }) =>
-        palette && target ? [{ keys, target, palette }] : [],
+      .flatMap((shortcut) =>
+        shortcut.palette
+          ? [
+              {
+                keys: isKeyedShortcut(shortcut) ? shortcut.keys : [],
+                target: shortcut.target,
+                palette: shortcut.palette,
+              },
+            ]
+          : [],
       )
       .sort((a, b) => a.palette.order - b.palette.order)
       .map(({ keys, target, palette }) => ({

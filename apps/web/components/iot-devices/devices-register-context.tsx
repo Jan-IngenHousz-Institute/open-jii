@@ -1,6 +1,6 @@
 "use client";
 
-import { useCreateRequest } from "@/components/shortcuts/use-create-request";
+import { useCreateRequest } from "@/components/shortcuts/create-request";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 import { RegisterIotDeviceDialog } from "./register-iot-device-dialog";

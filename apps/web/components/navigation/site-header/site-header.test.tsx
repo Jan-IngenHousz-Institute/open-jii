@@ -1,5 +1,5 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
-import { useCreateRequest } from "@/components/shortcuts/use-create-request";
+import { useCreateRequest } from "@/components/shortcuts/create-request";
 import { render, renderHook, screen, userEvent } from "@/test/test-utils";
 import { usePathname } from "next/navigation";
 import { describe, it, expect, vi } from "vitest";

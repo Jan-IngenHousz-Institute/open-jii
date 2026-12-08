@@ -2,7 +2,7 @@
 
 import { OverviewTable } from "@/components/overview-table/overview-table";
 import { OverviewToolbar } from "@/components/overview-toolbar";
-import { useCreateRequest } from "@/components/shortcuts/use-create-request";
+import { useCreateRequest } from "@/components/shortcuts/create-request";
 import { useAllCalibrationDefinitions } from "@/hooks/iot/useAllCalibrationDefinitions/useAllCalibrationDefinitions";
 import { useCreateCalibrationDefinition } from "@/hooks/iot/useCreateCalibrationDefinition/useCreateCalibrationDefinition";
 import { useLocale } from "@/hooks/useLocale";

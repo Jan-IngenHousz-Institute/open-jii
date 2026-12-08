@@ -12,6 +12,7 @@ import { SidebarTrigger } from "@repo/ui/components/sidebar";
 
 import { mainNavigation, userNavigation } from "../navigation-config";
 import type { NavLink } from "../navigation-config";
+import { CreateAction } from "./create-action";
 import { DialogCreateAction } from "./dialog-create-action";
 import { usePlatformHeaderDetail } from "./platform-header-context";
 import { OPEN_DEVICE_BULK_REGISTER_EVENT } from "./platform-header-events";
@@ -144,17 +145,6 @@ export function SiteHeader({ locale }: { locale: string }) {
 }
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
-
-function CreateAction({ href, label }: { href: string; label: string }) {
-  return (
-    <Button asChild size="sm" title={label}>
-      <DepartureLink href={href} aria-label={label}>
-        <Plus className="size-4" aria-hidden />
-        <span className="hidden sm:inline">{label}</span>
-      </DepartureLink>
-    </Button>
-  );
-}
 
 function overviewActions(
   pathname: string,

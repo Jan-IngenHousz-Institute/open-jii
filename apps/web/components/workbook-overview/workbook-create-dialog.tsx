@@ -2,7 +2,7 @@
 
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
 import { OrganizationPicker } from "@/components/organizations/organization-picker";
-import { useCreateRequest } from "@/components/shortcuts/use-create-request";
+import { useCreateRequest } from "@/components/shortcuts/create-request";
 import { useLocale } from "@/hooks/useLocale";
 import { useWorkbookCreate } from "@/hooks/workbook/useWorkbookCreate/useWorkbookCreate";
 import { Plus } from "lucide-react";

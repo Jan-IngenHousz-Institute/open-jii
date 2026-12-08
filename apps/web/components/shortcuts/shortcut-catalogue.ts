@@ -34,14 +34,29 @@ export interface PaletteItem {
   order: number;
 }
 
-export interface Shortcut {
+interface KeyedBase {
   id: string;
-  /** Empty for a palette command that has no key. */
   keys: readonly string[];
-  scope?: ShortcutScope;
+  scope: ShortcutScope;
   labelKey: string;
-  target?: ShortcutTarget;
-  palette?: PaletteItem;
+}
+
+export type KeyedShortcut = KeyedBase &
+  (
+    | { target?: ShortcutTarget; palette?: undefined }
+    | { target: ShortcutTarget; palette: PaletteItem }
+  );
+
+export interface PaletteCommand {
+  id: string;
+  target: ShortcutTarget;
+  palette: PaletteItem;
+}
+
+export type Shortcut = KeyedShortcut | PaletteCommand;
+
+export function isKeyedShortcut(shortcut: Shortcut): shortcut is KeyedShortcut {
+  return "scope" in shortcut;
 }
 
 interface ShortcutFlags {
@@ -61,23 +76,21 @@ export function shortcutsFor({
     labelKey: string,
     path: string,
     palette?: Omit<PaletteItem, "group">,
-  ): Shortcut => ({
+  ): KeyedShortcut => ({
     id: labelKey,
     keys: ["G", key],
     scope: "goTo",
     labelKey: `shortcuts.${labelKey}`,
     target: { kind: "path", path },
-    palette: palette && { ...palette, group: "pages" },
+    ...(palette && { palette: { ...palette, group: "pages" } }),
   });
   const create = (
     section: CreateSection,
     id: string,
     labelKey: string,
     order: number,
-  ): Shortcut => ({
+  ): PaletteCommand => ({
     id,
-    keys: [],
-    labelKey: `commandPalette.entries.${labelKey}`,
     target: { kind: "create", section },
     palette: {
       id: `action.${id}`,
@@ -235,8 +248,8 @@ export function shortcutsFor({
   ];
 }
 
-export function shortcutById(shortcuts: readonly Shortcut[], id: string): Shortcut {
-  const shortcut = shortcuts.find((candidate) => candidate.id === id);
+export function shortcutById(shortcuts: readonly Shortcut[], id: string): KeyedShortcut {
+  const shortcut = shortcuts.filter(isKeyedShortcut).find((candidate) => candidate.id === id);
   if (!shortcut) throw new Error(`No shortcut "${id}" in the catalogue.`);
   return shortcut;
 }
