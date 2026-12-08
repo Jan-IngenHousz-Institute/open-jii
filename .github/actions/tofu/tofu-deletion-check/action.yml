@@ -36,8 +36,9 @@ runs:
         ENFORCE: ${{ inputs.enforce }}
       # The JSON holds sensitive values, so it comes from the real binary, not the wrapper that copies
       # stdout into step outputs, and only addresses leave it. A pipeline on legacy publishing mode
-      # drops the tables it publishes, and a secret scope holds values set outside OpenTofu. A forget
-      # and a move delete nothing.
+      # drops the tables it publishes, and a secret scope holds values set outside OpenTofu. A forget,
+      # a move and a view delete nothing. Logs, images, queues and the values OpenTofu sets itself
+      # are left out: they expire, are rebuilt from source or come back with the next apply.
       run: |
         TOFU=$(command -v tofu-bin || command -v tofu)
         JSON="$RUNNER_TEMP/tfplan-deletions.json"
@@ -54,6 +55,7 @@ runs:
           ($allowed | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))) as $allow
           | [.resource_changes[]?
              | select(.mode == "managed" and (.type | holds_data) and any(.change.actions[]; . == "delete"))
+             | select(.change.before.table_type? != "VIEW")
              | {address,
                 action: (if .change.actions == ["delete"] then "delete" else "replace" end),
                 reason: (.action_reason // ""),
@@ -86,11 +88,12 @@ runs:
           done
 
         BLOCKED=$(jq -r '[.[] | select(.allowed | not) | .address] | join(",")' <<<"$FINDINGS")
+        NEEDED=$(jq -r '[.[].address] | unique | join(",")' <<<"$FINDINGS")
         if [[ -z "$BLOCKED" ]]; then
           echo "This run allows every deletion in the plan."
         elif [[ "$ENFORCE" == "true" ]]; then
-          echo "::error::This plan was not applied. If losing what these hold is intended, dispatch the release again with allow_deletions set to: $BLOCKED"
+          echo "::error::This plan was not applied. If losing what these hold is intended, dispatch the release again with allow_deletions set to: $NEEDED"
           exit 1
         else
-          echo "::warning::A deploy of this plan stops before the apply until it is dispatched with allow_deletions set to: $BLOCKED"
+          echo "::warning::A deploy of this plan stops before the apply until it is dispatched with allow_deletions set to: $NEEDED"
         fi
