@@ -8,8 +8,10 @@ The Cost dashboard shows days, weeks and the month so far; this is the month on 
 the management account's Cost Explorer, and per Databricks workspace at list price, from the
 billing tables. The queries below go further into one workspace or one account.
 
-Databricks' figures are list price, which is what AWS Marketplace charged from July to November
-2026, within 1%. AWS's figures are what AWS billed for usage, at its unblended rates.
+Databricks' figures are list price. Read on 7 December 2026, the billing tables' monthly totals
+were within 1% of the Marketplace line on the management account's bill for each month from July to
+November 2026, so no discount applies today. AWS's figures are what AWS billed for usage, at its
+unblended rates.
 
 ## Databricks, per pipeline and warehouse
 

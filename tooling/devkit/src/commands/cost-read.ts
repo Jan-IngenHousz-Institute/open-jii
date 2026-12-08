@@ -31,24 +31,33 @@ const FLAGS = new Set([
   "--output",
 ]);
 
-// A misspelt --month would otherwise read the default month without saying so.
-function rejectUnknownArguments(args: string[]): void {
+// A misspelt --month would otherwise read the default month without saying so, and a repeated one
+// would keep its first value.
+function rejectUnusableArguments(args: string[]): void {
+  const given = new Set<string>();
   let expectsValue = false;
+
   for (const arg of args) {
     if (expectsValue) {
       expectsValue = false;
-    } else if (FLAGS.has(arg)) {
-      expectsValue = true;
-    } else {
+      continue;
+    }
+    if (!FLAGS.has(arg)) {
       throw new Error(`Unknown argument ${arg}. ${USAGE}`);
     }
+    if (given.has(arg)) {
+      throw new Error(`${arg} is given twice. ${USAGE}`);
+    }
+
+    given.add(arg);
+    expectsValue = true;
   }
 }
 
 export function parseArgs(given: string[]): CostArgs {
   // The root alias passes a `--` through ahead of the arguments.
   const args = given[0] === "--" ? given.slice(1) : given;
-  rejectUnknownArguments(args);
+  rejectUnusableArguments(args);
 
   const warehouse = optionAfter(args, "--warehouse");
   if (warehouse === null) {
@@ -69,7 +78,9 @@ export function parseArgs(given: string[]): CostArgs {
     // The management account pays for every account, so only it sees the whole bill.
     awsProfile: optionAfter(args, "--aws-profile") ?? "openjii-mgmt",
     databricksProfile,
-    pipelineProfiles: optionAfter(args, "--pipeline-profiles")?.split(",") ?? [databricksProfile],
+    pipelineProfiles: optionAfter(args, "--pipeline-profiles")
+      ?.split(",")
+      .filter((profile) => profile !== "") ?? [databricksProfile],
     output: optionAfter(args, "--output"),
   };
 }
@@ -154,17 +165,30 @@ export function accountBills(charges: AccountCharge[]): AccountBill[] {
     .sort((a, b) => b.total - a.total);
 }
 
-/** A month of Databricks usage at list price, priced as the heartbeat prices it (apps/data/src/lib/openjii/openjii/heartbeat/costs.py). */
+/**
+ * A month of Databricks usage at list price, priced as the heartbeat prices it
+ * (apps/data/src/lib/openjii/openjii/heartbeat/costs.py). Grouped by the id of the pipeline,
+ * warehouse or job, since two of them can share a name or have none.
+ */
 export const BILLING_STATEMENT = `
   WITH priced AS (
     SELECT u.workspace_id,
            u.billing_origin_product AS product,
-           u.usage_metadata.dlt_pipeline_id AS pipeline_id,
-           u.usage_metadata.warehouse_id AS warehouse_id,
+           CASE WHEN u.usage_metadata.dlt_pipeline_id IS NOT NULL THEN 'pipeline'
+                WHEN u.usage_metadata.warehouse_id IS NOT NULL THEN 'warehouse'
+                WHEN u.usage_metadata.job_id IS NOT NULL THEN 'job'
+           END AS kind,
+           coalesce(
+             u.usage_metadata.dlt_pipeline_id,
+             u.usage_metadata.warehouse_id,
+             u.usage_metadata.job_id
+           ) AS component_id,
            u.usage_metadata.job_name AS job_name,
+           u.usage_end_time,
+           p.sku_name IS NULL AS is_unpriced,
            u.usage_quantity * p.pricing.effective_list.default AS usd
     FROM system.billing.usage u
-    JOIN system.billing.list_prices p
+    LEFT JOIN system.billing.list_prices p
       ON p.sku_name = u.sku_name AND p.cloud = u.cloud AND p.usage_unit = u.usage_unit
      AND u.usage_end_time >= p.price_start_time
      AND (p.price_end_time IS NULL OR u.usage_end_time < p.price_end_time)
@@ -178,13 +202,19 @@ export const BILLING_STATEMENT = `
   SELECT priced.workspace_id,
          workspaces.workspace_name,
          priced.product,
-         priced.pipeline_id,
-         coalesce(warehouses.name, priced.job_name) AS name,
-         round(sum(priced.usd), 2) AS usd
+         priced.kind,
+         priced.component_id,
+         coalesce(
+           max(warehouses.name),
+           max_by(priced.job_name, priced.usage_end_time) FILTER (WHERE priced.job_name IS NOT NULL)
+         ) AS name,
+         round(sum(priced.usd), 2) AS usd,
+         count_if(priced.is_unpriced) AS unpriced_records
   FROM priced
   LEFT JOIN system.access.workspaces_latest workspaces ON workspaces.workspace_id = priced.workspace_id
-  LEFT JOIN warehouses ON warehouses.warehouse_id = priced.warehouse_id
-  GROUP BY ALL
+  LEFT JOIN warehouses
+    ON priced.kind = 'warehouse' AND warehouses.warehouse_id = priced.component_id
+  GROUP BY priced.workspace_id, workspaces.workspace_name, priced.product, priced.kind, priced.component_id
   ORDER BY usd DESC
 `;
 
@@ -199,6 +229,8 @@ export interface WorkspaceBill {
   id: string;
   name: string;
   total: number;
+  /** Usage records with no list price, which the total leaves out. */
+  unpricedRecords: number;
   components: BilledComponent[];
 }
 
@@ -229,33 +261,63 @@ export async function pipelineNames(
   return names;
 }
 
+function componentName(
+  kind: string | null,
+  id: string | null,
+  name: string | null,
+  pipelines: Map<string, string>,
+): string {
+  if (kind === null || id === null) {
+    return "";
+  }
+  if (kind === "pipeline") {
+    return pipelines.get(id) ?? `pipeline ${id.slice(0, 8)}`;
+  }
+  return name ?? `${kind} ${id}`;
+}
+
 export function workspaceBills(
   rows: (string | null)[][],
   pipelines: Map<string, string>,
 ): WorkspaceBill[] {
   const bills = new Map<string, WorkspaceBill>();
-  for (const [workspaceId, workspaceName, product, pipelineId, name, usd] of rows) {
+  for (const [
+    workspaceId,
+    workspaceName,
+    product,
+    kind,
+    componentId,
+    name,
+    usd,
+    unpriced,
+  ] of rows) {
     const id = workspaceId ?? "";
     const bill = bills.get(id) ?? {
       id,
       name: workspaceName ?? (id === "" ? "no workspace" : id),
       total: 0,
+      unpricedRecords: 0,
       components: [],
     };
 
-    const component = pipelineId
-      ? (pipelines.get(pipelineId) ?? `pipeline ${pipelineId.slice(0, 8)}`)
-      : (name ?? "");
     const amount = Number(usd ?? 0);
-    bill.components.push({ product: product ?? "", name: component, usd: amount });
+    bill.components.push({
+      product: product ?? "",
+      name: componentName(kind, componentId, name, pipelines),
+      usd: amount,
+    });
     bill.total += amount;
+    bill.unpricedRecords += Number(unpriced ?? 0);
     bills.set(id, bill);
   }
 
-  return [...bills.values()]
-    .map((bill) => ({ ...bill, total: cents(bill.total) }))
-    .filter((bill) => bill.total > 0)
-    .sort((a, b) => b.total - a.total);
+  return (
+    [...bills.values()]
+      .map((bill) => ({ ...bill, total: cents(bill.total) }))
+      // A net credit stays, or the total would overstate what was billed.
+      .filter((bill) => bill.total !== 0 || bill.unpricedRecords > 0)
+      .sort((a, b) => b.total - a.total)
+  );
 }
 
 export interface Bill {
@@ -265,7 +327,7 @@ export interface Bill {
   hasEnded: boolean;
   /** `isEstimated` is Cost Explorer's own word that the figures can still change. */
   aws: { accounts: AccountBill[]; total: number; isEstimated: boolean } | null;
-  databricks: { workspaces: WorkspaceBill[]; total: number } | null;
+  databricks: { workspaces: WorkspaceBill[]; total: number; unpricedRecords: number } | null;
   /** What could not be read, and why. */
   unavailable: { source: string; reason: string }[];
 }
@@ -342,6 +404,7 @@ export async function readBill(window: MonthWindow, sources: BillSources): Promi
   bill.databricks = {
     workspaces,
     total: cents(workspaces.reduce((sum, workspace) => sum + workspace.total, 0)),
+    unpricedRecords: workspaces.reduce((sum, workspace) => sum + workspace.unpricedRecords, 0),
   };
   return bill;
 }
@@ -379,7 +442,7 @@ const SMALLEST_COMPONENT_USD = 1;
 
 function workspaceLines(workspace: WorkspaceBill): string {
   const components = workspace.components
-    .filter((component) => component.usd >= SMALLEST_COMPONENT_USD)
+    .filter((component) => Math.abs(component.usd) >= SMALLEST_COMPONENT_USD)
     .map(componentLine)
     .join("");
   return `${wideLine(`  ${workspace.name}`, workspace.total)}${components}`;
@@ -405,10 +468,21 @@ export function summaryOf(bill: Bill, output: string): string {
     text += "\nDatabricks at list price, by workspace\n";
     text += bill.databricks.workspaces.map(workspaceLines).join("");
     text += wideLine("  total", bill.databricks.total);
+    if (bill.databricks.unpricedRecords > 0) {
+      text += `${bill.databricks.unpricedRecords} usage records have no list price and are in no figure above.\n`;
+    }
   }
 
-  if (bill.aws !== null && bill.databricks !== null) {
-    text += "\nDatabricks is bought through AWS Marketplace, so the AWS total already holds it.\n";
+  // Only the account that pays for the others sees more than itself.
+  const isOrganizationBill = bill.aws !== null && bill.aws.accounts.length > 1;
+  if (bill.aws !== null && !isOrganizationBill) {
+    text +=
+      "\nAWS answered for one account, so this is that account's bill and not the organization's. " +
+      "The whole bill needs the management account's profile.\n";
+  }
+  if (isOrganizationBill && bill.databricks !== null) {
+    text +=
+      "\nDatabricks is bought through AWS Marketplace on the paying account, so the AWS total already holds it.\n";
   }
 
   for (const missing of bill.unavailable) {

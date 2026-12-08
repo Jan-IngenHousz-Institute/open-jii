@@ -25,12 +25,12 @@ const CHARGES: AccountCharge[] = [
 ];
 
 const BILLING_ROWS = [
-  ["10", "prod-workspace", "SQL", null, "Backend API", "1147.00"],
-  ["10", "prod-workspace", "DLT", "aaaaaaaa-1111", null, "1079.84"],
-  ["10", "prod-workspace", "DLT", "bbbbbbbb-2222", null, "692.41"],
-  ["20", "dev-workspace", "JOBS", null, "Heartbeat export", "175.74"],
-  ["20", "dev-workspace", "PREDICTIVE_OPTIMIZATION", null, null, "0.40"],
-  ["30", "system-workspace", "SQL", null, null, "0.00"],
+  ["10", "prod-workspace", "SQL", "warehouse", "wh-1", "Backend API", "1147.00", "0"],
+  ["10", "prod-workspace", "DLT", "pipeline", "aaaaaaaa-1111", null, "1079.84", "0"],
+  ["10", "prod-workspace", "DLT", "pipeline", "bbbbbbbb-2222", null, "692.41", "0"],
+  ["20", "dev-workspace", "JOBS", "job", "501", "Heartbeat export", "175.74", "0"],
+  ["20", "dev-workspace", "PREDICTIVE_OPTIMIZATION", null, null, null, "0.40", "0"],
+  ["30", "system-workspace", "SQL", null, null, null, "0.00", "0"],
 ];
 
 const METRICS_PIPELINE = new Map([["aaaaaaaa-1111", "Metrics pipeline"]]);
@@ -87,6 +87,18 @@ describe("parseArgs", () => {
       "Unknown argument --month=2026-10",
     );
     expect(() => parseArgs(["--warehouse", "abc", "2026-10"])).toThrow("Unknown argument 2026-10");
+  });
+
+  it("refuses an option given twice, so the second value is not dropped unread", () => {
+    expect(() =>
+      parseArgs(["--warehouse", "abc", "--month", "2026-10", "--month", "2026-13"]),
+    ).toThrow("--month is given twice");
+  });
+
+  it("leaves out an empty entry in the pipeline profiles", () => {
+    const parsed = parseArgs(["--warehouse", "abc", "--pipeline-profiles", "work-dev,"]);
+
+    expect(parsed.pipelineProfiles).toEqual(["work-dev"]);
   });
 
   it("reads past the separator the root alias passes through", () => {
@@ -152,6 +164,14 @@ describe("BILLING_STATEMENT", () => {
     expect(BILLING_STATEMENT).toContain("u.usage_date >= :from AND u.usage_date < :to");
     expect(BILLING_STATEMENT).toContain("p.pricing.effective_list.default");
   });
+
+  it("groups by the id of what was billed and keeps usage that has no price", () => {
+    expect(BILLING_STATEMENT).toContain(
+      "GROUP BY priced.workspace_id, workspaces.workspace_name, priced.product, priced.kind, priced.component_id",
+    );
+    expect(BILLING_STATEMENT).toContain("LEFT JOIN system.billing.list_prices p");
+    expect(BILLING_STATEMENT).toContain("count_if(priced.is_unpriced) AS unpriced_records");
+  });
 });
 
 describe("workspaceBills", () => {
@@ -175,8 +195,8 @@ describe("workspaceBills", () => {
   it("keeps usage billed to no workspace, and reads a missing amount as nothing", () => {
     const bills = workspaceBills(
       [
-        [null, null, "DEFAULT_STORAGE", null, null, "12.50"],
-        [null, null, "NETWORKING", null, null, null],
+        [null, null, "DEFAULT_STORAGE", null, null, null, "12.50", "0"],
+        [null, null, "NETWORKING", null, null, null, null, null],
       ],
       new Map(),
     );
@@ -186,11 +206,62 @@ describe("workspaceBills", () => {
         id: "",
         name: "no workspace",
         total: 12.5,
+        unpricedRecords: 0,
         components: [
           { product: "DEFAULT_STORAGE", name: "", usd: 12.5 },
           { product: "NETWORKING", name: "", usd: 0 },
         ],
       },
+    ]);
+  });
+
+  it("keeps two jobs of one name apart, and names by its id what has no name", () => {
+    const [workspace] = workspaceBills(
+      [
+        ["10", "prod-workspace", "JOBS", "job", "701", "Export", "50.00", "0"],
+        ["10", "prod-workspace", "JOBS", "job", "702", "Export", "25.00", "0"],
+        ["10", "prod-workspace", "SQL", "warehouse", "wh-far", null, "70.00", "0"],
+        ["10", "prod-workspace", "SQL", "warehouse", "wh-farther", null, "40.00", "0"],
+      ],
+      new Map(),
+    );
+
+    expect(workspace.components).toEqual([
+      { product: "JOBS", name: "Export", usd: 50 },
+      { product: "JOBS", name: "Export", usd: 25 },
+      { product: "SQL", name: "warehouse wh-far", usd: 70 },
+      { product: "SQL", name: "warehouse wh-farther", usd: 40 },
+    ]);
+  });
+
+  it("keeps a workspace with a net credit, so the total is what was billed", () => {
+    const bills = workspaceBills(
+      [
+        ["10", "prod-workspace", "SQL", "warehouse", "wh-1", "Backend API", "20.00", "0"],
+        ["20", "dev-workspace", "SQL", "warehouse", "wh-2", "Backend API", "-3.00", "0"],
+      ],
+      new Map(),
+    );
+
+    expect(bills.map((bill) => [bill.name, bill.total])).toEqual([
+      ["prod-workspace", 20],
+      ["dev-workspace", -3],
+    ]);
+  });
+
+  it("counts the usage records that have no list price", () => {
+    const bills = workspaceBills(
+      [
+        ["10", "prod-workspace", "SQL", "warehouse", "wh-1", "Backend API", "20.00", "0"],
+        ["10", "prod-workspace", "NEW_PRODUCT", null, null, null, null, "4"],
+        ["20", "dev-workspace", "NEW_PRODUCT", null, null, null, null, "2"],
+      ],
+      new Map(),
+    );
+
+    expect(bills.map((bill) => [bill.name, bill.total, bill.unpricedRecords])).toEqual([
+      ["prod-workspace", 20, 4],
+      ["dev-workspace", 0, 2],
     ]);
   });
 });
@@ -316,6 +387,52 @@ describe("summaryOf", () => {
     );
 
     expect(summary).toContain("AWS marks these figures as estimated, so they can still change.");
+  });
+
+  it("shows a credit of a dollar or more, and a total that takes it off", async () => {
+    const rows = [
+      ["10", "prod-workspace", "SQL", "warehouse", "wh-1", "Backend API", "20.00", "0"],
+      ["20", "dev-workspace", "SQL", "warehouse", "wh-2", "Refunded warehouse", "-3.00", "0"],
+    ];
+    const credited = sources({
+      warehouse: { rows: vi.fn<Warehouse["rows"]>().mockResolvedValue(rows) },
+    });
+
+    const summary = summaryOf(await readBill(NOVEMBER, credited), "out.json");
+
+    expect(summary).toMatch(/SQL {2}Refunded warehouse\s+-3\.00/);
+    expect(summary).toMatch(/ {2}total\s+17\.00/);
+  });
+
+  it("says how many usage records had no list price", async () => {
+    const rows = [
+      ...BILLING_ROWS,
+      ["10", "prod-workspace", "NEW_PRODUCT", null, null, null, null, "4"],
+    ];
+    const unpriced = sources({
+      warehouse: { rows: vi.fn<Warehouse["rows"]>().mockResolvedValue(rows) },
+    });
+
+    const summary = summaryOf(await readBill(NOVEMBER, unpriced), "out.json");
+
+    expect(summary).toContain("4 usage records have no list price and are in no figure above.");
+    expect(summaryOf(await readBill(NOVEMBER, sources()), "out.json")).not.toContain(
+      "no list price",
+    );
+  });
+
+  it("says so when AWS answered for one account, and makes no claim about Marketplace", async () => {
+    const oneAccount = vi
+      .fn<BillReader["charges"]>()
+      .mockResolvedValue({ charges: CHARGES.slice(0, 2), isEstimated: false });
+
+    const summary = summaryOf(
+      await readBill(NOVEMBER, sources({ bill: { charges: oneAccount } })),
+      "out.json",
+    );
+
+    expect(summary).toContain("this is that account's bill and not the organization's");
+    expect(summary).not.toContain("already holds it");
   });
 
   it("leaves out lines under a dollar and says what could not be read", async () => {
