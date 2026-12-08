@@ -1,3 +1,5 @@
+import { CostExplorerClient, GetCostAndUsageCommand } from "@aws-sdk/client-cost-explorer";
+import type { CostExplorerClientConfig } from "@aws-sdk/client-cost-explorer";
 import { KinesisClient, ListShardsCommand, PutRecordsCommand } from "@aws-sdk/client-kinesis";
 import type { KinesisClientConfig } from "@aws-sdk/client-kinesis";
 import { GetObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
@@ -34,6 +36,26 @@ export interface StreamWriter {
   put(records: StreamRecord[]): Promise<StreamResult[]>;
   /** The shards that can still hold records: every open shard, and any closed within the retention. */
   shardsInRetention(): Promise<string[]>;
+}
+
+/** What one account was charged for one kind of charge in a period. */
+export interface AccountCharge {
+  accountId: string;
+  accountName: string;
+  /** Cost Explorer's record type, such as Usage, Tax or Credit. */
+  recordType: string;
+  usd: number;
+}
+
+export interface AccountCharges {
+  charges: AccountCharge[];
+  /** Cost Explorer's own mark that the period's figures can still change. */
+  isEstimated: boolean;
+}
+
+export interface BillReader {
+  /** Every linked account's unblended charges from `start` up to, not including, `end`. */
+  charges(start: string, end: string): Promise<AccountCharges>;
 }
 
 // The profile names an SSO session in ~/.aws/config, which also gives the region.
@@ -137,6 +159,64 @@ export function createStreamWriter(streamName: string, profile: string): StreamW
         token = page.NextToken;
       } while (token);
       return shards;
+    },
+  };
+}
+
+// Cost Explorer answers from us-east-1 only, whichever region the profile names.
+export function billReaderConfig(profile: string): CostExplorerClientConfig {
+  return { profile, region: "us-east-1" };
+}
+
+export function createBillReader(profile: string): BillReader {
+  const explorer = new CostExplorerClient(billReaderConfig(profile));
+
+  return {
+    async charges(start, end) {
+      const charges: Omit<AccountCharge, "accountName">[] = [];
+      const names = new Map<string, string>();
+      let isEstimated = false;
+      let token: string | undefined;
+      do {
+        const page = await explorer.send(
+          new GetCostAndUsageCommand({
+            TimePeriod: { Start: start, End: end },
+            Granularity: "MONTHLY",
+            Metrics: ["UnblendedCost"],
+            GroupBy: [
+              { Type: "DIMENSION", Key: "LINKED_ACCOUNT" },
+              { Type: "DIMENSION", Key: "RECORD_TYPE" },
+            ],
+            NextPageToken: token,
+          }),
+        );
+        for (const account of page.DimensionValueAttributes ?? []) {
+          const name = account.Attributes?.description;
+          if (account.Value && name) {
+            names.set(account.Value, name);
+          }
+        }
+        for (const period of page.ResultsByTime ?? []) {
+          isEstimated ||= period.Estimated === true;
+          for (const group of period.Groups ?? []) {
+            const [accountId, recordType] = group.Keys ?? [];
+            if (accountId && recordType) {
+              const usd = Number(group.Metrics?.UnblendedCost.Amount ?? 0);
+              charges.push({ accountId, recordType, usd });
+            }
+          }
+        }
+        token = page.NextPageToken;
+      } while (token);
+
+      return {
+        // A name can arrive on a later page than its account's charges.
+        charges: charges.map((charge) => ({
+          ...charge,
+          accountName: names.get(charge.accountId) ?? charge.accountId,
+        })),
+        isEstimated,
+      };
     },
   };
 }

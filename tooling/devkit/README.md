@@ -28,6 +28,7 @@ linked worktree serves only that worktree.
 | `pnpm grafana:auth`                       | Stores your Grafana token for the daily round               |
 | `pnpm grafana:get`                        | Reads one path of a Grafana workspace's API                 |
 | `pnpm round:read`                         | Writes the daily round's reading of one environment         |
+| `pnpm cost:read`                          | Prints a month's bill per AWS account and workspace         |
 | `pnpm cms:models`                         | Diffs, pulls and applies Contentful content types           |
 | `pnpm status:fixtures`                    | Serves a sample status file to the status page's dev server |
 | `pnpm status:incident`                    | Drafts, previews and publishes status page incidents        |
@@ -427,6 +428,35 @@ profile and the Databricks profile named after the environment; `--aws-profile` 
 `--databricks-profile` pick others, and sending needs a role that may write to the stream. Every
 decision goes to a manifest under `.claude/ingest-replays/`. When to run it and how to read the result
 is in `docs/runbooks/ingest-forwarding-failures.md`.
+
+## Reading the whole bill
+
+```bash
+pnpm cost:read --warehouse <warehouse id>                  # the month before this one
+pnpm cost:read --warehouse <warehouse id> --month 2026-12  # a named month, up to yesterday if it is this one
+```
+
+Prints one month per AWS account and per Databricks workspace, and writes the same figures to
+`.claude/cost/<month>.json`. No account's own view adds up to what is paid: each account's Cost
+Explorer shows that account alone, and Databricks is bought through AWS Marketplace on the
+management account.
+
+AWS comes from Cost Explorer on the management account, which pays for every account: usage, tax
+and everything else per linked account. It needs a profile that may read Cost Explorer there,
+`openjii-mgmt` unless `--aws-profile` names another. A request costs a cent.
+
+Databricks comes from `system.billing.usage` at list price, per workspace and per pipeline,
+warehouse and job. The billing tables cover the whole Databricks account, so any workspace's SQL
+warehouse will do: it uses the profile named `dev` unless `--databricks-profile` names another, and
+the warehouse you pass. Your user needs `SELECT` on `system.billing`,
+`system.access.workspaces_latest` and `system.compute.warehouses`. The billing tables hold only a
+pipeline's id and a workspace lists only its own pipelines, so `--pipeline-profiles dev,prod` names
+the pipelines of each workspace listed and the others keep their id.
+
+The AWS total already holds Databricks' charge, and AWS marks a period whose figures can still
+change as estimated, which the command repeats. A bill that cannot be read is named with its error
+and the sign-in to try, the other one is still read, and the command exits 1. A workspace whose
+pipelines cannot be listed keeps their ids.
 
 ## Setting a secret's value
 
