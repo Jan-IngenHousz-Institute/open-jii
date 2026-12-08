@@ -280,5 +280,32 @@
     "signInAgain": "Opnieuw inloggen",
     "lastSignInMethod": "Je kunt je enige manier om in te loggen niet verwijderen.",
     "disconnectError": "{{provider}} kon niet worden ontkoppeld. Probeer het opnieuw."
+  },
+  "changeEmail": {
+    "button": "E-mail wijzigen",
+    "title": "E-mailadres wijzigen",
+    "description": "We sturen een zescijferige code naar het nieuwe adres.",
+    "label": "Nieuw e-mailadres",
+    "help": "Je huidige adres, {{email}}, blijft werken totdat je de code invoert.",
+    "cancel": "Annuleren",
+    "sendCode": "Code versturen",
+    "invalidAddress": "Voer een geldig e-mailadres in.",
+    "sameAddress": "Dat is al je e-mailadres.",
+    "codeTitle": "Voer de code in",
+    "codeDescription": "We hebben een code naar {{email}} gestuurd als dit adres gebruikt kan worden.",
+    "codeLabel": "Zescijferige code",
+    "resendPrompt": "Niets ontvangen?",
+    "resend": "Code opnieuw versturen",
+    "noCodeHint": "Na een minuut nog geen code? Controleer het adres op typefouten. Het kan ook zijn dat het niet beschikbaar is.",
+    "back": "Terug",
+    "confirm": "Bevestigen",
+    "errorWrongCode": "Die code klopt niet. Kijk in de laatste e-mail, of verstuur de code opnieuw.",
+    "errorExpired": "Die code is verlopen. Verstuur de code opnieuw om een nieuwe te krijgen.",
+    "errorTooManyCodes": "Te veel verkeerde codes. Verstuur de code opnieuw om een nieuwe te krijgen.",
+    "errorTooManyRequests": "Te veel pogingen. Wacht een minuut en probeer het opnieuw.",
+    "errorGeneric": "Het adres kon niet worden gewijzigd. Probeer het opnieuw, of gebruik een ander adres.",
+    "doneTitle": "E-mailadres gewijzigd",
+    "doneBody": "Inlogcodes en e-mails van openJII gaan nu naar {{email}}. Gebruik dit adres de volgende keer dat je inlogt. We hebben {{previousEmail}} over de wijziging ingelicht.",
+    "done": "Klaar"
   }
 }

@@ -2,12 +2,14 @@ import { Logger } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 import type { AuthHookContext } from "@thallesp/nestjs-better-auth";
+import { APIError } from "better-auth/api";
 import type { MockInstance } from "vitest";
 
 import { success, failure, AppError } from "../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../experiments/core/repositories/experiment-data-outbox.repository";
 import type { AcceptPendingInvitationsUseCase } from "../../application/use-cases/accept-pending-invitations/accept-pending-invitations";
+import type { CarryEmailChangeUseCase } from "../../application/use-cases/carry-email-change/carry-email-change";
 import type { NotifyPendingOrganizationInvitationsUseCase } from "../../application/use-cases/notify-pending-organization-invitations/notify-pending-organization-invitations";
 import { ReactivateProfileUseCase } from "../../application/use-cases/reactivate-profile/reactivate-profile";
 import { UserRepository } from "../../core/repositories/user.repository";
@@ -37,6 +39,7 @@ describe("UserAuthHook", () => {
   let hook: UserAuthHook;
   let mockUseCase: { execute: ReturnType<typeof vi.fn> };
   let mockNotifyUseCase: { execute: ReturnType<typeof vi.fn> };
+  let mockCarryUseCase: { execute: ReturnType<typeof vi.fn> };
   let reactivateProfile: MockInstance<ReactivateProfileUseCase["execute"]>;
 
   beforeEach(async () => {
@@ -45,6 +48,9 @@ describe("UserAuthHook", () => {
     };
     mockNotifyUseCase = {
       execute: vi.fn().mockResolvedValue(success(0)),
+    };
+    mockCarryUseCase = {
+      execute: vi.fn().mockResolvedValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -64,6 +70,7 @@ describe("UserAuthHook", () => {
       mockUseCase as unknown as AcceptPendingInvitationsUseCase,
       mockNotifyUseCase as unknown as NotifyPendingOrganizationInvitationsUseCase,
       reactivateProfileUseCase,
+      mockCarryUseCase as unknown as CarryEmailChangeUseCase,
     );
   });
 
@@ -108,18 +115,94 @@ describe("UserAuthHook", () => {
   });
 
   describe("handleEmailChange", () => {
-    it("accepts and announces the invitations waiting for the new address", async () => {
-      const ctx = createMockContext({ email: "carol@uni.edu" });
+    const USER_ID = "owner-1";
+    const OLD_EMAIL = "amara@knust.edu.gh";
+    const NEW_EMAIL = "amara@wur.nl";
 
+    /** What the change route leaves for its after hooks: the session before it, the one after. */
+    function changed(
+      previous: string | undefined,
+      next: string | undefined,
+      returned: unknown = { status: true },
+    ) {
+      return {
+        context: {
+          returned,
+          session: previous === undefined ? null : { user: { id: USER_ID, email: previous } },
+          newSession: next === undefined ? null : { user: { id: USER_ID, email: next } },
+        },
+      } as unknown as AuthHookContext;
+    }
+
+    it("carries the change over before it accepts and announces what waits for the new address", async () => {
+      let finishCarry: () => void = () => undefined;
+      mockCarryUseCase.execute.mockReturnValue(
+        new Promise<void>((resolve) => {
+          finishCarry = resolve;
+        }),
+      );
+
+      const handled = hook.handleEmailChange(changed(OLD_EMAIL, NEW_EMAIL));
+      await vi.waitFor(() => expect(mockCarryUseCase.execute).toHaveBeenCalled());
+      expect(mockUseCase.execute).not.toHaveBeenCalled();
+      finishCarry();
+      await handled;
+
+      const [accepted] = mockUseCase.execute.mock.invocationCallOrder;
+      const [announced] = mockNotifyUseCase.execute.mock.invocationCallOrder;
+      expect(accepted).toBeLessThan(announced);
+      expect(mockCarryUseCase.execute).toHaveBeenCalledExactlyOnceWith({
+        userId: USER_ID,
+        previousEmail: OLD_EMAIL,
+        newEmail: NEW_EMAIL,
+      });
+      expect(mockUseCase.execute).toHaveBeenCalledWith(USER_ID, NEW_EMAIL);
+      expect(mockNotifyUseCase.execute).toHaveBeenCalledWith(USER_ID, NEW_EMAIL);
+    });
+
+    it.each([
+      [
+        "the route answered an error",
+        changed(
+          OLD_EMAIL,
+          NEW_EMAIL,
+          APIError.from("BAD_REQUEST", { code: "INVALID_OTP", message: "Invalid OTP" }),
+        ),
+      ],
+      ["the address is the same, ignoring case", changed("Amara@WUR.nl", NEW_EMAIL)],
+      ["the previous email is an ORCID iD", changed("0000-0002-1825-0097", NEW_EMAIL)],
+      ["there is no session from before", changed(undefined, NEW_EMAIL)],
+      ["there is no session from after", changed(OLD_EMAIL, undefined)],
+    ])("carries nothing when %s", async (_case, ctx) => {
       await hook.handleEmailChange(ctx);
 
-      expect(mockUseCase.execute).toHaveBeenCalledWith("user-123", "carol@uni.edu");
-      expect(mockNotifyUseCase.execute).toHaveBeenCalledWith("user-123", "carol@uni.edu");
+      expect(mockCarryUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it("still accepts for a registration's first address, which has nothing to carry", async () => {
+      await hook.handleEmailChange(changed("0000-0002-1825-0097", NEW_EMAIL));
+
+      expect(mockUseCase.execute).toHaveBeenCalledWith(USER_ID, NEW_EMAIL);
+      expect(mockNotifyUseCase.execute).toHaveBeenCalledWith(USER_ID, NEW_EMAIL);
+    });
+
+    it("logs a failed carry by its kind and still accepts", async () => {
+      mockCarryUseCase.execute.mockRejectedValue(new Error(`database gone for ${OLD_EMAIL}`));
+      const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+
+      await expect(hook.handleEmailChange(changed(OLD_EMAIL, NEW_EMAIL))).resolves.toBeUndefined();
+
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ operation: "carry-email-change", failure: "Error" }),
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(OLD_EMAIL);
+      expect(mockUseCase.execute).toHaveBeenCalledWith(USER_ID, NEW_EMAIL);
     });
 
     it("does nothing when the change was refused and no session was issued", async () => {
       await hook.handleEmailChange({ context: {} } as unknown as AuthHookContext);
 
+      expect(mockCarryUseCase.execute).not.toHaveBeenCalled();
       expect(mockUseCase.execute).not.toHaveBeenCalled();
       expect(mockNotifyUseCase.execute).not.toHaveBeenCalled();
     });
@@ -200,6 +283,20 @@ describe("UserAuthHook", () => {
       await hook.handleEmailSignIn(ctx);
 
       expect(mockUseCase.execute).toHaveBeenCalledWith("new-user", "invited@example.com");
+    });
+
+    it("logs what it accepted by the user id, without the address", async () => {
+      mockUseCase.execute.mockResolvedValue(success(2));
+      const log = vi.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
+
+      await hook.handleEmailSignIn(
+        createMockContext({ userId: "new-user", email: "invited@example.com" }),
+      );
+
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: "new-user", acceptedCount: 2 }),
+      );
+      expect(JSON.stringify(log.mock.calls)).not.toContain("invited@example.com");
     });
   });
 

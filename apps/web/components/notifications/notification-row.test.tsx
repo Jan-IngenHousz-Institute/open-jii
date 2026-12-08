@@ -214,4 +214,21 @@ describe("NotificationRow", () => {
 
     expect(screen.getByText("A new passkey was added to your account")).toBeInTheDocument();
   });
+
+  it("names both addresses of a change and opens Security", async () => {
+    const { container } = await renderRow({
+      ...passkeyAdded({ previousEmail: "amara@knust.edu.gh", newEmail: "amara@wur.nl" }),
+      type: "email_address_changed",
+    });
+
+    expect(
+      within(container).getByText(
+        "Your email address was changed from amara@knust.edu.gh to amara@wur.nl.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(container).getByRole("link")).toHaveAttribute(
+      "href",
+      expect.stringMatching(/\/platform\/account\/security$/),
+    );
+  });
 });

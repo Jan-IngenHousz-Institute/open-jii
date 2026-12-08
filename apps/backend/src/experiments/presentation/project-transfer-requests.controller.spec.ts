@@ -11,6 +11,7 @@ import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { CreateTransferRequestUseCase } from "../application/use-cases/project-transfer-requests/create-transfer-request/create-transfer-request";
 import { ListTransferRequestsUseCase } from "../application/use-cases/project-transfer-requests/list-transfer-requests/list-transfer-requests";
+import { ProjectTransferRequestsRepository } from "../core/repositories/project-transfer-requests.repository";
 
 describe("ProjectTransferRequestsController", () => {
   const testApp = TestHarness.App;
@@ -76,6 +77,33 @@ describe("ProjectTransferRequestsController", () => {
       expect(response.body.userId).toBe(testUserId);
       expect(response.body.projectIdOld).toBe("12345");
       expect(response.body.status).toBe("pending");
+    });
+
+    it("files the request under the account's address, not a stale session's", async () => {
+      // The mocked session always carries test@example.com; the account has moved on.
+      const userId = await testApp.createTestUser({ email: "amara@wur.nl" });
+      const repository = testApp.module.get(ProjectTransferRequestsRepository);
+      vi.spyOn(repository, "findExistingRequest").mockResolvedValue(success(null));
+      const create = vi.spyOn(repository, "createTransferRequest").mockImplementation((request) =>
+        Promise.resolve(
+          success({
+            ...request,
+            requestId: "9f244bae-22d7-48c1-9459-b02a6846cea8",
+            requestedAt: new Date("2024-01-15T10:30:00.000Z"),
+          }),
+        ),
+      );
+
+      const response: SuperTestResponse<ExperimentTransferRequest> = await testApp
+        .post(testApp.resolveOrpcPath(contract.experiments.createTransferRequest, {}))
+        .withAuth(userId)
+        .send({ projectIdOld: "12345", projectUrlOld: "https://photosynq.org/projects/12345" })
+        .expect(StatusCodes.CREATED);
+
+      expect(create).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ userId, userEmail: "amara@wur.nl" }),
+      );
+      expect(response.body.userEmail).toBe("amara@wur.nl");
     });
 
     it("should return 400 if projectIdOld is missing", async () => {
