@@ -1,5 +1,8 @@
+import { CommandPalette } from "@/components/command/command-palette";
+import { ListDepartureProvider } from "@/components/navigation/list-departure/list-departure";
+import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { server } from "@/test/msw/server";
-import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { describe, it, expect, vi } from "vitest";
@@ -93,6 +96,34 @@ describe("NewExperimentForm", () => {
     await user.click(screen.getByRole("button", { name: "experiments.unsavedLeave" }));
 
     expect(push).toHaveBeenCalledWith("/en-US/platform/experiments");
+  });
+
+  it("asks before a palette command leaves a dirty form", async () => {
+    const user = userEvent.setup();
+    const push = vi.mocked(useRouter().push);
+    push.mockClear();
+
+    render(
+      <ListDepartureProvider>
+        <NewExperimentForm />
+        <CommandPalette locale="en-US" />
+      </ListDepartureProvider>,
+    );
+
+    await user.type(screen.getByRole("textbox", { name: "Experiment name" }), "Dirty form");
+    act(() => {
+      window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
+    });
+    await user.click(await screen.findByText("commandPalette.entries.createWorkbook"));
+
+    expect(await screen.findByText("experiments.unsavedChangesTitle")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "experiments.unsavedLeave" }));
+
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith("/en-US/platform/workbooks");
+    sessionStorage.clear();
   });
 
   it("submits experiment and navigates on success", async () => {

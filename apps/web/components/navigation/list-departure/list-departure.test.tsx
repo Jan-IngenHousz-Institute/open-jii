@@ -7,6 +7,7 @@ import {
   ListDepartureProvider,
   useDepartureNavigation,
   useDepartureRouter,
+  useLeaveGuard,
   useListDeparture,
 } from "./list-departure";
 
@@ -132,5 +133,35 @@ describe("list departure boundary", () => {
     expect(flush).not.toHaveBeenCalled();
     act(() => result.current.router.replace("/different"));
     expect(flush).toHaveBeenCalledOnce();
+  });
+
+  it("hands guarded navigation to the leave guard instead of leaving", () => {
+    window.history.replaceState(null, "", "/source");
+    const flush = vi.fn();
+    const onLeave = vi.fn();
+    const router = useRouter();
+    vi.mocked(router.push).mockClear();
+    vi.mocked(router.replace).mockClear();
+    const { result, rerender } = renderHook(
+      ({ guarded }) => {
+        useLeaveGuard(guarded ? onLeave : null);
+        return useRegisteredNavigation(flush);
+      },
+      { wrapper: ListDepartureProvider, initialProps: { guarded: true } },
+    );
+    act(() => {
+      result.current.router.push("/detail");
+      result.current.router.replace("/other");
+      result.current.router.replace("/source?tab=2");
+    });
+    expect(onLeave.mock.calls).toEqual([["/detail"], ["/other"]]);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith("/source?tab=2");
+    expect(flush).not.toHaveBeenCalled();
+
+    rerender({ guarded: false });
+    act(() => result.current.router.push("/detail"));
+    expect(router.push).toHaveBeenCalledWith("/detail");
+    expect(onLeave).toHaveBeenCalledTimes(2);
   });
 });
