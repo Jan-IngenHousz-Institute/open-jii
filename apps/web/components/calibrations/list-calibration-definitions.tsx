@@ -7,7 +7,7 @@ import { useAllCalibrationDefinitions } from "@/hooks/iot/useAllCalibrationDefin
 import { useCreateCalibrationDefinition } from "@/hooks/iot/useCreateCalibrationDefinition/useCreateCalibrationDefinition";
 import { useLocale } from "@/hooks/useLocale";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
 import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -53,8 +53,18 @@ export function ListCalibrationDefinitions() {
   }, [create, definitions.data, isCreating]);
 
   // The create action sits in the page header, as on every library page, and reaches
-  // this list as a create request.
-  useCreateRequest("calibrations", createDefinition);
+  // this list as a create request. It waits for the list so the new name stays unique.
+  const createWaiting = useRef(false);
+  const requestCreateDefinition = useCallback(() => {
+    if (definitions.data) createDefinition();
+    else createWaiting.current = true;
+  }, [definitions.data, createDefinition]);
+  useCreateRequest("calibrations", requestCreateDefinition);
+  useEffect(() => {
+    if (!createWaiting.current || !definitions.data) return;
+    createWaiting.current = false;
+    createDefinition();
+  }, [definitions.data, createDefinition]);
 
   const needle = search.trim().toLowerCase();
   const hasSearch = needle !== "";
