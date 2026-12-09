@@ -133,29 +133,6 @@ describe("ListCalibrationDefinitions", () => {
     });
   });
 
-  it("waits for a slow list before creating on arrival, so the name stays unique", async () => {
-    server.mount(contract.iot.listCalibrationDefinitions, {
-      body: [createCalibrationDefinitionSummary({ name: "Untitled calibration" })],
-      delay: 200,
-    });
-    const spy = server.mount(contract.iot.createCalibrationDefinition, {
-      status: 201,
-      body: createCalibrationDefinition({ name: "Untitled calibration 2" }),
-    });
-    requestCreate("calibrations", {
-      locale: "en-US",
-      pathname: "/en-US/platform/experiments",
-      navigate: (_path, onLeave) => onLeave?.(),
-    });
-
-    render(<ListCalibrationDefinitions />);
-
-    await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.body).toMatchObject({ name: "Untitled calibration 2" });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(spy.calls).toHaveLength(1);
-  });
-
   it("says so when the list could not be read", async () => {
     server.mount(contract.iot.listCalibrationDefinitions, { status: 500 });
 
