@@ -25,8 +25,8 @@ variable "configuration" {
   default     = {}
 }
 
-# AUTO CDC needs PRO or ADVANCED, so the gold bridges stop working if a pipeline
-# is ever created as CORE. Declared rather than inherited from a provider default.
+# AUTO CDC needs PRO and expectations need ADVANCED, so a pipeline that uses either fails on a
+# lower edition. Declared rather than inherited from a provider default.
 variable "edition" {
   description = "Pipeline product edition: CORE, PRO or ADVANCED"
   type        = string
