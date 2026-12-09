@@ -634,7 +634,7 @@ describe("AwsIotService", () => {
         });
         const first = service.searchThingsConnectivity(names);
         const second = two ? service.searchThingsConnectivity(names) : undefined;
-        expect(active).toBe(4);
+        await vi.waitFor(() => expect(active).toBe(4));
         release();
         expectConnectivity(await first, names);
         if (second) expectConnectivity(await second, names);
@@ -649,6 +649,7 @@ describe("AwsIotService", () => {
       const gate = new Promise<void>((resolve) => {
         release = resolve;
       });
+      const completed: string[] = [];
       iotMock.on(SearchIndexCommand).callsFake(async (input: SearchIndexCommandInput) => {
         const batch = namesFromQuery(input.queryString);
         if (batch[0] === "D0") {
@@ -656,19 +657,36 @@ describe("AwsIotService", () => {
           return { nextToken: "next" };
         }
         await gate;
+        completed.push(batch[0]);
         return { things: batch.map(indexedThing) };
       });
-      const pending = service.searchThingsConnectivity(names);
-      const result = await pending;
+      const result = await service.searchThingsConnectivity(names);
       assertFailure(result);
       expect(result.error.code).toBe(ErrorCodes.AWS_IOT_SEARCH_INDEX_FAILED);
       expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(5);
       expect(iotMock.commandCalls(SearchIndexCommand)[4].args[0].input.nextToken).toBe("next");
       release();
-      iotMock.on(SearchIndexCommand).callsFake((input: SearchIndexCommandInput) => ({
-        things: namesFromQuery(input.queryString).map(indexedThing),
-      }));
-      expectConnectivity(await service.searchThingsConnectivity(["later"]), ["later"]);
+      await vi.waitFor(() => expect(completed).toEqual(["D12", "D24", "D36"]));
+      let releaseNext!: () => void;
+      const nextGate = new Promise<void>((resolve) => {
+        releaseNext = resolve;
+      });
+      let active = 0;
+      iotMock.on(SearchIndexCommand).callsFake(async (input: SearchIndexCommandInput) => {
+        active++;
+        await nextGate;
+        return { things: namesFromQuery(input.queryString).map(indexedThing) };
+      });
+      const nextLookups = Array.from({ length: 4 }, (_, i) =>
+        service.searchThingsConnectivity([`later${String(i)}`]),
+      );
+      try {
+        await vi.waitFor(() => expect(active).toBe(4));
+      } finally {
+        releaseNext();
+      }
+      const results = await Promise.all(nextLookups);
+      results.forEach((value, i) => expectConnectivity(value, [`later${String(i)}`]));
     });
 
     it("maps an AWS failure to the search-index error code", async () => {
