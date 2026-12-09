@@ -52,7 +52,8 @@ export function parseArgs(given: string[]): SesSmtpArgs {
   }
 
   const copyFrom = copySourceOf(environment, optionAfter(args, "--copy-from"));
-  // DR runs in the account it stands in for: prod's for a failover, dev's for a drill.
+  // DR runs in the account of the environment it stands in for: prod's for a failover or the game
+  // day, dev's for a drill against dev.
   const account = environment === "dr" ? (copyFrom ?? "prod") : environment;
 
   return {

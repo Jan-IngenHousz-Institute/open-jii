@@ -6,15 +6,17 @@ moves to it. OpenTofu never holds that address. It lives in `openjii-ses-secrets
 which OpenTofu creates empty and `pnpm secrets:ses-smtp dr` fills. The sender addresses reach the
 backend as plain environment variables, so the address is the only value to set.
 
-DR runs in the AWS account it stands in for: prod's for a failover, dev's for a drill.
-`pnpm secrets:ses-smtp dr` uses the `openjii-prod` profile, `openjii-dev` with `--copy-from dev`,
-and `--aws-profile` picks another. The commands below use `<domain_name>` for the domain DR serves,
+DR runs in the AWS account of the environment it stands in for: prod's for a failover and for the
+game day, dev's for a drill against dev. `pnpm secrets:ses-smtp dr` uses the `openjii-prod` profile,
+`openjii-dev` with `--copy-from dev`, and `--aws-profile` picks another. The commands below use `<domain_name>` for the domain DR serves,
 `openjii.org` in a failover.
 
 ## Before a failover, and in a drill
 
-While SES in eu-central-1 still works, DR's backend sends through it. Copy the primary environment's
-address into DR's secret, then redeploy DR's backend:
+OpenTofu creates DR's secret empty, and ECS starts no backend task while a secret it reads has no
+value, so set the address straight after DR's first apply. While SES in eu-central-1 still works,
+DR's backend sends through it. Copy the primary environment's address into DR's secret, then
+redeploy DR's backend:
 
 ```bash
 pnpm secrets:ses-smtp dr --copy-from prod
@@ -22,7 +24,7 @@ aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force
   --region eu-west-1 --profile openjii-prod
 ```
 
-A drill in dev's account copies dev's address with `--copy-from dev` and redeploys with
+A drill against dev copies dev's address with `--copy-from dev` and redeploys with
 `--profile openjii-dev`. The copy carries the primary environment's current access key, so after
 [rotating](rotate-a-secret.md) that key, copy it again before deleting the older one.
 
