@@ -2393,7 +2393,7 @@ module "contentful_secrets" {
 }
 
 # Mailchimp secrets
-module "mailchimp_secrets" {
+module "mailchimp_secrets_renamed" {
   source = "../../modules/secrets-manager/container"
 
   name        = "openjii-mailchimp-secrets-${var.environment}"
@@ -2831,27 +2831,27 @@ module "backend_ecs" {
     },
     {
       name      = "MAILCHIMP_API_KEY"
-      valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_API_KEY::"
+      valueFrom = "${module.mailchimp_secrets_renamed.secret_arn}:MAILCHIMP_API_KEY::"
     },
     {
       name      = "MAILCHIMP_SERVER_PREFIX"
-      valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_SERVER_PREFIX::"
+      valueFrom = "${module.mailchimp_secrets_renamed.secret_arn}:MAILCHIMP_SERVER_PREFIX::"
     },
     {
       name      = "MAILCHIMP_AUDIENCE_ID"
-      valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_AUDIENCE_ID::"
+      valueFrom = "${module.mailchimp_secrets_renamed.secret_arn}:MAILCHIMP_AUDIENCE_ID::"
     },
     {
       name      = "MAILCHIMP_COMMUNITY_KIND"
-      valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_COMMUNITY_KIND::"
+      valueFrom = "${module.mailchimp_secrets_renamed.secret_arn}:MAILCHIMP_COMMUNITY_KIND::"
     },
     {
       name      = "MAILCHIMP_COMMUNITY_ID"
-      valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_COMMUNITY_ID::"
+      valueFrom = "${module.mailchimp_secrets_renamed.secret_arn}:MAILCHIMP_COMMUNITY_ID::"
     },
     {
       name      = "MAILCHIMP_COMMUNITY_NAME"
-      valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_COMMUNITY_NAME::"
+      valueFrom = "${module.mailchimp_secrets_renamed.secret_arn}:MAILCHIMP_COMMUNITY_NAME::"
     },
   ], module.play_review_sign_in.ecs_secrets)
 
