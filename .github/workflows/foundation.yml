@@ -19,6 +19,11 @@ on:
         required: false
         type: string
         default: ""
+      allow_deletions:
+        description: "Resource addresses this run may delete or replace although they hold data, comma-separated"
+        required: false
+        type: string
+        default: ""
 
 concurrency:
   group: opentofu-foundation-${{ inputs.environment }}
@@ -107,6 +112,13 @@ jobs:
         with:
           root: foundation
           out: ${{ runner.temp }}/tfplan
+
+      - name: Check for deleted stored data
+        uses: ./.github/actions/tofu/tofu-deletion-check
+        with:
+          root: foundation
+          plan_file: ${{ runner.temp }}/tfplan
+          allowed: ${{ inputs.allow_deletions }}
 
       # Moving objects in from another root must change none of them, and pull request plans cannot
       # read account objects to show an import, so a plan that imports may change nothing else. The
