@@ -25,19 +25,28 @@ aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force
 ```
 
 A drill against dev copies dev's address with `--copy-from dev` and redeploys with
-`--profile openjii-dev`. The copy carries the primary environment's current access key, so after
-[rotating](rotate-a-secret.md) that key, copy it again before deleting the older one.
+`--profile openjii-dev`. The copy carries the primary environment's current access key, and running
+tasks keep the address they started with. So after [rotating](rotate-a-secret.md) that key, copy it
+again and redeploy DR's backend, and delete the older key only once the new tasks run.
 
 ## During a failover
 
-When SES in eu-central-1 is down as well, DR needs an SES identity of its own. Keep this order, so
-DR's backend can send a sign-in code before anyone is sent to it:
+When SES in eu-central-1 is down as well, DR needs an SES identity of its own. These steps cannot be
+followed on today's DR stack:
+
+- Step 1 creates records under names prod's identity already holds, such as the SPF and DMARC
+  records of `mail.<domain_name>`, and the SES module does not overwrite records
+  ([OJD-2868](https://linear.app/openjii/issue/OJD-2868)).
+- Step 5 needs DR's API before the cutover. DR's distributions claim the same domain names as
+  prod's, which CloudFront refuses while prod's exist, and DR's load balancer has no certificate for
+  the `*.cloudfront.net` name ([OJD-2871](https://linear.app/openjii/issue/OJD-2871)).
+
+Once both are fixed, keep this order, so DR's backend can send a sign-in code before anyone is sent
+to it:
 
 1. Apply `env/dr` with `enable_ses_cutover = true` and `enable_dns_cutover` still `false`. This
    creates the identity for `mail.<domain_name>` in eu-west-1, its SMTP user `dr-ses-smtp-user`,
-   and the identity's records in the prod zone. Prod's identity already holds records under several
-   of the same names, such as the SPF and DMARC records of `mail.<domain_name>`, and the SES module
-   does not overwrite records, so Route53 can refuse them and stop the apply.
+   and the identity's records in the prod zone.
 2. Check that the account can send from eu-west-1. SES starts every region in its sandbox, where it
    sends only to verified addresses, so production access must have been granted there in advance:
 
@@ -45,13 +54,31 @@ DR's backend can send a sign-in code before anyone is sent to it:
    aws sesv2 get-account --region eu-west-1 --profile openjii-prod --query ProductionAccessEnabled
    ```
 
-3. Set DR's address from a new key of its SMTP user. The command derives the SMTP password for
-   eu-west-1 and prints only the key id:
+3. Set DR's address from a new key of its SMTP user. IAM gives a user two keys at most, so first
+   list the keys it holds. Until this step DR's secret holds the primary environment's address, so
+   none of them is in use, and each can go with `aws iam delete-access-key`:
+
+   ```bash
+   aws iam list-access-keys --user-name dr-ses-smtp-user --profile openjii-prod
+   ```
+
+   The command derives the SMTP password for eu-west-1 and prints only the key id:
 
    ```bash
    aws iam create-access-key --user-name dr-ses-smtp-user --profile openjii-prod |
      pnpm secrets:ses-smtp dr
    ```
+
+   If the command fails after the key was made, the key's secret half is gone. Print only the key id
+   DR's secret names, never the whole address, which holds the SMTP password:
+
+   ```bash
+   aws secretsmanager get-secret-value --secret-id openjii-ses-secrets-dr --region eu-west-1 \
+     --profile openjii-prod |
+     jq -r '.SecretString | fromjson | .AUTH_EMAIL_SERVER | capture("^smtp://(?<id>[^:]+):").id'
+   ```
+
+   If it names the new key, the write landed. Otherwise delete the new key and repeat this step.
 
 4. Redeploy DR's backend, as above, and wait for the new tasks to run.
 5. Ask DR's backend for a sign-in code for an address you can read. DNS still points at prod, so
@@ -69,10 +96,12 @@ DR's backend can send a sign-in code before anyone is sent to it:
 
 6. Only once the code has arrived, apply with `enable_dns_cutover = true`.
 
-At failback, delete that key, with the id the command printed, before applying with
-`enable_ses_cutover = false`. That apply removes the SMTP user, and IAM refuses to delete a user that
-still has a key:
+At failback, delete every key of the SMTP user before applying with `enable_ses_cutover = false` or
+destroying DR. Either removes the user, and IAM refuses to delete a user that still has a key:
 
 ```bash
-aws iam delete-access-key --user-name dr-ses-smtp-user --access-key-id <id> --profile openjii-prod
+for id in $(aws iam list-access-keys --user-name dr-ses-smtp-user --profile openjii-prod \
+  --query 'AccessKeyMetadata[].AccessKeyId' --output text); do
+  aws iam delete-access-key --user-name dr-ses-smtp-user --access-key-id "$id" --profile openjii-prod
+done
 ```

@@ -145,11 +145,11 @@ result it processed after the start carries no error.
 once. `aws iam create-access-key --user-name <env>-ses-smtp-user | pnpm secrets:ses-smtp <env>`
 stores the SMTP address built from the new one and prints its id. Redeploy the backend, check that a
 sign-in code arrives, then delete the older key: `aws iam list-access-keys` names both. If DR's
-secret holds a copy of the address ([dr-failover-email](dr-failover-email.md)), copy it again before
-deleting the older key. If the
-command fails after the key was made, its secret half is gone and the user is at its limit of two.
-Before deleting either, print only the key id the secret names, never the whole address, which holds
-the SMTP password:
+secret holds a copy of the address ([dr-failover-email](dr-failover-email.md)), copy it again and
+redeploy DR's backend before deleting the older key: its running tasks keep the old address until
+they restart. If the command fails after the key was made, its secret half is gone and the user is
+at its limit of two. Before deleting either, print only the key id the secret names, never the whole
+address, which holds the SMTP password:
 
 ```bash
 aws secretsmanager get-secret-value --secret-id openjii-ses-secrets-<env> |
