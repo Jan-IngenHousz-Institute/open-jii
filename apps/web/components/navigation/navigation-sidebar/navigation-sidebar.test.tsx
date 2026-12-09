@@ -1,4 +1,4 @@
-import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcuts-root";
+import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { render, screen, fireEvent } from "@/test/test-utils";
 import { describe, it, expect, vi } from "vitest";
 

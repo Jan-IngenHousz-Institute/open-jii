@@ -1,11 +1,12 @@
 "use client";
 
 import { DocsHelpLink } from "@/components/docs-help-link";
+import { useLeaveGuard } from "@/components/navigation/list-departure/list-departure";
 import { useAddCompatibleMacro } from "@/hooks/protocol/useAddCompatibleMacro/useAddCompatibleMacro";
 import { useProtocolCreate } from "@/hooks/protocol/useProtocolCreate/useProtocolCreate";
 import { useLocale } from "@/hooks/useLocale";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { useIotBrowserSupport } from "~/hooks/iot/useIotBrowserSupport";
 
@@ -208,6 +209,12 @@ export function NewProtocolForm() {
     };
   }, [hasFormData, isSubmitting, showDialog, router]);
 
+  const leaveGuard = useCallback((leave: () => void) => {
+    setPendingNavigation(() => leave);
+    setShowDialog(true);
+  }, []);
+  useLeaveGuard(hasFormData && !isSubmitting ? leaveGuard : null);
+
   const handleCancelNavigation = () => {
     setShowDialog(false);
     setPendingNavigation(null);
@@ -217,6 +224,7 @@ export function NewProtocolForm() {
     setShowDialog(false);
     if (pendingNavigation) {
       pendingNavigation();
+      setPendingNavigation(null);
     }
   };
 

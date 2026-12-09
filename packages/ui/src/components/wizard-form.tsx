@@ -177,6 +177,10 @@ export interface WizardFormProps<T extends FieldValues = FieldValues> {
    * Initial step index to start the wizard at (0-based)
    */
   initialStep?: number;
+  /**
+   * Called whenever react-hook-form's dirty state changes
+   */
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
 export function WizardForm<T extends FieldValues>({
@@ -190,6 +194,7 @@ export function WizardForm<T extends FieldValues>({
   showStepTitles = true,
   formProps = {},
   initialStep = 0,
+  onDirtyChange,
 }: WizardFormProps<T>) {
   // Current step index
   const [currentStepIndex, setCurrentStepIndex] = React.useState(initialStep);
@@ -224,6 +229,11 @@ export function WizardForm<T extends FieldValues>({
     mode: "onChange",
     ...formProps,
   });
+
+  const { isDirty } = form.formState;
+  React.useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   // Calculate which steps should be skipped
   const activeSteps = steps.filter((step) => {

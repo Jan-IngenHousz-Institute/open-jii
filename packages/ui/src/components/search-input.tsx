@@ -50,6 +50,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
         <InputGroup data-disabled={props.disabled || undefined} aria-busy={isLoading || undefined}>
           <InputGroupInput
             {...props}
+            data-inline-search=""
             ref={ref}
             value={value}
             onChange={(event) => onChange(event.target.value)}

@@ -54,7 +54,13 @@ export function ListFilterChips({ filters, labels, onClear }: ListFilterChipsPro
         </PopoverTrigger>
         <FilterPickerContent filters={filters} labels={labels} />
       </Popover>
-      <Button variant="ghost" size="sm" className="ml-auto h-7" onClick={onClear}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="ml-auto h-7"
+        onClick={onClear}
+        data-shortcut-clear=""
+      >
         {labels.clearFilters}
       </Button>
     </div>

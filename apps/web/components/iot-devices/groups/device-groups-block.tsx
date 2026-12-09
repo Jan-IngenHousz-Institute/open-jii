@@ -121,7 +121,7 @@ export function DeviceGroupsBlock() {
   }
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" data-shortcut-list="">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h2 className="text-lg font-medium">{t("iot.devices.sections.groups")}</h2>
@@ -136,6 +136,7 @@ export function DeviceGroupsBlock() {
                   aria-hidden
                 />
                 <Input
+                  data-inline-search=""
                   value={search}
                   onChange={(event) => {
                     setSearch(event.target.value);
