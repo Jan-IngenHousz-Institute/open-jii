@@ -13,15 +13,18 @@ game day, dev's for a drill against dev. `pnpm secrets:ses-smtp dr` uses the `op
 
 ## Before a failover, and in a drill
 
-OpenTofu creates DR's secret empty, and ECS starts no backend task while a secret it reads has no
-value, so set the address straight after DR's first apply. That apply cannot complete on today's
-stack: DR's distributions claim the primary environment's domain names, which CloudFront refuses
-while the primary's exist ([OJD-2871](https://linear.app/openjii/issue/OJD-2871)).
+OpenTofu creates DR's secrets empty, and ECS starts no backend task while a secret it reads has no
+value, so fill them straight after DR's first apply. That apply cannot complete on today's stack:
+DR's distributions claim the primary environment's domain names, which CloudFront refuses while the
+primary's exist ([OJD-2871](https://linear.app/openjii/issue/OJD-2871)).
 
 While SES in eu-central-1 still works, DR's backend sends through it. Copy the primary
-environment's address into DR's secret, then redeploy DR's backend:
+environment's address and its other secrets into DR's, then redeploy DR's backend:
 
 ```bash
+for secret in auth databricks contentful mailchimp; do
+  pnpm secrets:set dr "$secret" --copy-from prod
+done
 pnpm secrets:ses-smtp dr --copy-from prod
 aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force-new-deployment \
   --region eu-west-1 --profile openjii-prod

@@ -57,12 +57,6 @@ variable "databricks_service_principal_client_id" {
   sensitive   = true
 }
 
-variable "databricks_service_principal_client_secret" {
-  description = "Client secret of the node service principal from the prod Databricks workspace."
-  type        = string
-  sensitive   = true
-}
-
 variable "databricks_data_upload_job_id" {
   description = "Databricks Data Upload Job ID (from prod workspace). Used by the backend to trigger user-initiated data uploads (CSV, ambyte, …)."
   type        = string
@@ -105,60 +99,6 @@ variable "backend_container_port" {
   default     = 3020
 }
 
-variable "auth_secret" {
-  description = "Authentication secret token"
-  type        = string
-  sensitive   = true
-}
-
-variable "notification_unsubscribe_secret" {
-  description = "Secret that signs notification email unsubscribe links"
-  type        = string
-  sensitive   = true
-}
-
-variable "github_oauth_client_id" {
-  description = "GitHub OAuth client ID"
-  type        = string
-  sensitive   = true
-}
-
-variable "github_oauth_client_secret" {
-  description = "GitHub OAuth client secret"
-  type        = string
-  sensitive   = true
-}
-
-variable "orcid_oauth_client_id" {
-  description = "ORCID OAuth client ID"
-  type        = string
-  sensitive   = true
-}
-
-variable "orcid_oauth_client_secret" {
-  description = "ORCID OAuth client secret"
-  type        = string
-  sensitive   = true
-}
-
-variable "backend_webhook_api_key_id" {
-  description = "Databricks webhook API key ID"
-  type        = string
-  sensitive   = true
-}
-
-variable "backend_webhook_api_key" {
-  description = "Databricks webhook API key"
-  type        = string
-  sensitive   = true
-}
-
-variable "backend_webhook_secret" {
-  description = "Databricks webhook secret (HMAC)"
-  type        = string
-  sensitive   = true
-}
-
 variable "backend_status_update_webhook_path" {
   description = "Path for status update webhooks on the backend service"
   type        = string
@@ -177,67 +117,7 @@ variable "api_cloudfront_header_value" {
   sensitive   = true
 }
 
-variable "contentful_space_id" {
-  description = "Contentful space ID"
-  type        = string
-  sensitive   = true
-}
-
-variable "contentful_access_token" {
-  description = "Contentful access token"
-  type        = string
-  sensitive   = true
-}
-
-variable "contentful_preview_access_token" {
-  description = "Contentful preview access token"
-  type        = string
-  sensitive   = true
-}
-
-variable "contentful_preview_secret" {
-  description = "Contentful preview secret"
-  type        = string
-  sensitive   = true
-}
-
 # Mailchimp configuration variables
-variable "mailchimp_api_key" {
-  description = "Mailchimp API key"
-  type        = string
-  sensitive   = true
-}
-
-variable "mailchimp_server_prefix" {
-  description = "Mailchimp server prefix"
-  type        = string
-  sensitive   = true
-}
-
-variable "mailchimp_audience_id" {
-  description = "Mailchimp audience ID"
-  type        = string
-  sensitive   = true
-}
-
-variable "mailchimp_community_kind" {
-  description = "Mailchimp community member type"
-  type        = string
-  sensitive   = true
-}
-
-variable "mailchimp_community_id" {
-  description = "Mailchimp community identifier"
-  type        = string
-  sensitive   = true
-}
-
-variable "mailchimp_community_name" {
-  description = "Mailchimp community name"
-  type        = string
-  sensitive   = true
-}
-
 variable "posthog_key" {
   description = "PostHog project API key"
   type        = string

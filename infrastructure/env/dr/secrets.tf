@@ -14,3 +14,31 @@ removed {
     destroy = false
   }
 }
+
+removed {
+  from = module.auth_secrets.aws_secretsmanager_secret_version.secret_version
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.databricks_secrets.aws_secretsmanager_secret_version.secret_version
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.contentful_secrets.aws_secretsmanager_secret_version.secret_version
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.mailchimp_secrets.aws_secretsmanager_secret_version.secret_version
+  lifecycle {
+    destroy = false
+  }
+}

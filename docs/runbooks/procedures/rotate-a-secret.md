@@ -48,7 +48,9 @@ someone who could read it leaves, or when it may have leaked.
 4. **Check** the restarted app works with the new value: it now reads nothing else, so this is the
    proof that the new value is right. For Contentful, see below: a page that renders proves little,
    because cached content keeps it rendering after a bad token.
-5. **Revoke the old value** at its source.
+5. **Revoke the old value** at its source. If DR holds a copy of the prod secret, copy it again
+   first with `pnpm secrets:set dr <secret> --copy-from prod`, since the copy still holds the old
+   value.
 
 ## Secrets and what reads them
 

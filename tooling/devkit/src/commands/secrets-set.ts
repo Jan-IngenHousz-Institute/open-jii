@@ -15,7 +15,15 @@ import { text } from "node:stream/consumers";
 
 import { optionAfter } from "../lib/args.ts";
 
-type Environment = "dev" | "prod";
+export type Primary = "dev" | "prod";
+export type Environment = Primary | "dr";
+
+/** Where each environment's secrets live, whatever region the AWS profile names. */
+export const secretsRegion: Record<Environment, string> = {
+  dev: "eu-central-1",
+  prod: "eu-central-1",
+  dr: "eu-west-1",
+};
 
 interface ServingStoreUser {
   /** The ClickHouse user, whose name the store's users and grants are written with. */
@@ -31,6 +39,8 @@ interface SecretSpec {
   store?: "databricks";
   /** A serving store user, whose new password the store and the pipelines' scope must take too. */
   servingStore?: ServingStoreUser;
+  /** DR holds this secret too, for its backend or web app. */
+  dr?: true;
   name: (env: Environment) => string;
   keys: readonly string[] | null;
 }
@@ -43,6 +53,7 @@ interface SecretSpec {
  */
 export const secrets = {
   auth: {
+    dr: true,
     name: (env: Environment) => `openjii-auth-secrets-${env}`,
     keys: [
       "AUTH_SECRET",
@@ -54,6 +65,7 @@ export const secrets = {
     ],
   },
   contentful: {
+    dr: true,
     name: (env: Environment) => `openjii-contentful-secrets-${env}`,
     keys: [
       "CONTENTFUL_SPACE_ID",
@@ -63,6 +75,7 @@ export const secrets = {
     ],
   },
   mailchimp: {
+    dr: true,
     name: (env: Environment) => `openjii-mailchimp-secrets-${env}`,
     keys: [
       "MAILCHIMP_API_KEY",
@@ -82,6 +95,7 @@ export const secrets = {
     keys: null,
   },
   databricks: {
+    dr: true,
     name: (env: Environment) => `openjii-databricks-secrets-${env}`,
     keys: [
       "DATABRICKS_CLIENT_SECRET",
@@ -147,8 +161,9 @@ export const secrets = {
 type SecretName = keyof typeof secrets;
 
 const USAGE =
-  `Usage: secrets:set <dev|prod> <${Object.keys(secrets).join("|")}> [--key <KEY>] ` +
-  "[--aws-profile <name>] [--databricks-profile <name>], with the value on stdin";
+  `Usage: secrets:set <dev|prod|dr> <${Object.keys(secrets).join("|")}> [--key <KEY>] ` +
+  "[--aws-profile <name>] [--databricks-profile <name>], with the value on stdin, or " +
+  "secrets:set dr <secret> --copy-from <dev|prod>";
 
 export interface SecretsSetArgs {
   environment: Environment;
@@ -156,6 +171,11 @@ export interface SecretsSetArgs {
   key: string | null;
   awsProfile: string;
   databricksProfile: string;
+}
+
+export interface SecretsSetCommand extends SecretsSetArgs {
+  /** The environment whose values DR copies, instead of a value on stdin. */
+  copyFrom: Primary | null;
 }
 
 export interface SecretsSetDependencies {
@@ -174,11 +194,40 @@ function isSecretName(value: string): value is SecretName {
   return Object.hasOwn(secrets, value);
 }
 
-export function parseArgs(given: string[]): SecretsSetArgs {
+export function isEnvironment(value: string | undefined): value is Environment {
+  return value === "dev" || value === "prod" || value === "dr";
+}
+
+function isPrimary(value: string): value is Primary {
+  return value === "dev" || value === "prod";
+}
+
+/** The environment a `--copy-from` names, which only DR takes. */
+export function copySourceOf(
+  environment: Environment,
+  value: string | null,
+  usage: string,
+): Primary | null {
+  if (value === null) return null;
+  if (environment !== "dr" || !isPrimary(value)) {
+    throw new Error(`--copy-from takes dev or prod, and only for dr. ${usage}`);
+  }
+  return value;
+}
+
+/**
+ * The account whose AWS profile a command defaults to. DR runs in the account of the environment it
+ * stands in for: prod's for a failover or the game day, dev's for a drill against dev.
+ */
+export function accountOf(environment: Environment, copyFrom: Primary | null): Primary {
+  return environment === "dr" ? (copyFrom ?? "prod") : environment;
+}
+
+export function parseArgs(given: string[]): SecretsSetCommand {
   // The root alias passes a `--` through ahead of the arguments.
   const args = given[0] === "--" ? given.slice(1) : given;
   const [environment, secret] = args;
-  if ((environment !== "dev" && environment !== "prod") || !secret || !isSecretName(secret)) {
+  if (!isEnvironment(environment) || !secret || !isSecretName(secret)) {
     throw new Error(USAGE);
   }
   for (const arg of args.slice(2)) {
@@ -186,17 +235,32 @@ export function parseArgs(given: string[]): SecretsSetArgs {
       arg.startsWith("--") &&
       arg !== "--key" &&
       arg !== "--aws-profile" &&
-      arg !== "--databricks-profile"
+      arg !== "--databricks-profile" &&
+      arg !== "--copy-from"
     ) {
       throw new Error(`Unknown argument ${arg}. ${USAGE}`);
     }
   }
+
+  const spec: SecretSpec = secrets[secret];
+  if (environment === "dr" && !spec.dr) {
+    const held = Object.entries(secrets).filter(([, each]: [string, SecretSpec]) => each.dr);
+    throw new Error(`DR has no ${secret}; it holds ${held.map(([name]) => name).join(", ")}`);
+  }
+  const key = optionAfter(args, "--key");
+  const copyFrom = copySourceOf(environment, optionAfter(args, "--copy-from"), USAGE);
+  if (copyFrom !== null && key !== null) {
+    throw new Error("--copy-from copies every key of the secret; leave out --key");
+  }
+  const account = accountOf(environment, copyFrom);
+
   return {
     environment,
     secret,
-    key: optionAfter(args, "--key"),
-    awsProfile: optionAfter(args, "--aws-profile") ?? `openjii-${environment}`,
-    databricksProfile: optionAfter(args, "--databricks-profile") ?? environment,
+    key,
+    awsProfile: optionAfter(args, "--aws-profile") ?? `openjii-${account}`,
+    databricksProfile: optionAfter(args, "--databricks-profile") ?? account,
+    copyFrom,
   };
 }
 
@@ -286,6 +350,43 @@ export async function setSecret(args: SecretsSetArgs, deps: SecretsSetDependenci
 }
 
 /**
+ * Copies a secret's keys from dev or prod into DR's copy, so DR's services start with the values of
+ * the environment they stand in for. Only the keys this command knows are copied, never their values
+ * printed.
+ */
+export async function copySecret(
+  secret: SecretName,
+  from: Primary,
+  deps: Pick<SecretsSetDependencies, "read" | "put" | "write"> & {
+    readSource: SecretsSetDependencies["read"];
+  },
+): Promise<void> {
+  const spec: SecretSpec = secrets[secret];
+  const source = spec.name(from);
+  const target = spec.name("dr");
+  const keys = spec.keys ?? [];
+
+  const stored = await deps.readSource(source);
+  const values = stored === null ? {} : parseObject(source, stored);
+  const copied = keys.filter((key) => typeof values[key] === "string" && values[key] !== "");
+  if (copied.length === 0) {
+    throw new Error(`${source} holds none of ${keys.join(", ")}; nothing was copied`);
+  }
+
+  const current = await deps.read(target);
+  const object = current === null ? {} : parseObject(target, current);
+  for (const key of copied) object[key] = values[key];
+  await deps.put(target, JSON.stringify(object));
+
+  const missing = keys.filter((key) => !copied.includes(key));
+  deps.write(
+    `Copied ${copied.join(", ")} from ${source} into ${target}` +
+      (missing.length > 0 ? `; ${source} has no value for ${missing.join(", ")}` : "") +
+      "\n",
+  );
+}
+
+/**
  * The scope first, the store last. The feed reads its scope on every write, so from the scope write
  * until the store rereads its passwords the writer fails; a failure in between is put right by
  * running the command again with the same value, never a new one.
@@ -318,9 +419,7 @@ async function passToServingStore(
   deps.write(`${instance} now accepts the new password. ${user.restart}\n`);
 }
 
-export function secretsManager(profile: string, region = "eu-central-1") {
-  // The secrets live in eu-central-1 in both accounts, whatever region the profile names. DR's live
-  // in eu-west-1.
+export function secretsManager(profile: string, region: string) {
   const client = new SecretsManagerClient({ profile, region });
   return {
     read: async (name: string): Promise<string | null> => {
@@ -450,16 +549,28 @@ export function servingStoreReloader(
 
 async function run(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
+  const store = secretsManager(args.awsProfile, secretsRegion[args.environment]);
+  const write = (output: string) => {
+    process.stdout.write(output);
+  };
+
+  if (args.copyFrom) {
+    const source = secretsManager(args.awsProfile, secretsRegion[args.copyFrom]);
+    await copySecret(args.secret, args.copyFrom, {
+      readSource: source.read,
+      read: store.read,
+      put: store.put,
+      write,
+    });
+    return 0;
+  }
+
   if (process.stdin.isTTY) {
     throw new Error(
       "The value is read from stdin so it never lands on a command line or in shell history: " +
         "pipe it in, for example pbpaste | pnpm secrets:set ...",
     );
   }
-  const store = secretsManager(args.awsProfile);
-  const write = (output: string) => {
-    process.stdout.write(output);
-  };
   await setSecret(args, {
     readInput: () => text(process.stdin),
     read: store.read,

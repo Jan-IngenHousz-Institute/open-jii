@@ -303,19 +303,10 @@ data "aws_ecr_repository" "migration_runner" {
 # ─── Secrets ─────────────────────────────────────────────────────────────────
 
 module "auth_secrets" {
-  source = "../../modules/secrets-manager"
+  source = "../../modules/secrets-manager/container"
 
   name        = "openjii-auth-secrets-${var.environment}"
   description = "Authentication and OAuth secrets for the openJII services"
-
-  secret_string = jsonencode({
-    AUTH_SECRET                     = var.auth_secret
-    NOTIFICATION_UNSUBSCRIBE_SECRET = var.notification_unsubscribe_secret
-    AUTH_GITHUB_ID                  = var.github_oauth_client_id
-    AUTH_GITHUB_SECRET              = var.github_oauth_client_secret
-    AUTH_ORCID_ID                   = var.orcid_oauth_client_id
-    AUTH_ORCID_SECRET               = var.orcid_oauth_client_secret
-  })
 
   tags = {
     Environment = var.environment
@@ -326,25 +317,14 @@ module "auth_secrets" {
   }
 }
 
-# Databricks secrets populated from tfvars — the prod Databricks workspace is
-# still live (global SaaS), so the same credentials and job IDs are valid.
+# The backend's Databricks credential and the webhook key it shares with the pipelines, set with
+# `pnpm secrets:set dr`. The prod workspace stays live in a failover, so prod's values hold here.
+# The ids beside them are plain settings on the backend task.
 module "databricks_secrets" {
-  source = "../../modules/secrets-manager"
+  source = "../../modules/secrets-manager/container"
 
   name        = "openjii-databricks-secrets-${var.environment}"
   description = "Databricks connection secrets for the openJII services"
-
-  secret_string = jsonencode({
-    DATABRICKS_HOST               = var.databricks_host
-    DATABRICKS_CLIENT_ID          = var.databricks_service_principal_client_id
-    DATABRICKS_CLIENT_SECRET      = var.databricks_service_principal_client_secret
-    DATABRICKS_DATA_UPLOAD_JOB_ID = var.databricks_data_upload_job_id
-    DATABRICKS_DATA_EXPORT_JOB_ID = var.databricks_data_export_job_id
-    DATABRICKS_WAREHOUSE_ID       = var.backend_databricks_warehouse_id
-    DATABRICKS_WEBHOOK_API_KEY_ID = var.backend_webhook_api_key_id
-    DATABRICKS_WEBHOOK_SECRET     = var.backend_webhook_secret
-    DATABRICKS_WEBHOOK_API_KEY    = var.backend_webhook_api_key
-  })
 
   tags = {
     Environment = var.environment
@@ -356,17 +336,10 @@ module "databricks_secrets" {
 }
 
 module "contentful_secrets" {
-  source = "../../modules/secrets-manager"
+  source = "../../modules/secrets-manager/container"
 
   name        = "openjii-contentful-secrets-${var.environment}"
   description = "Contentful API secrets for the openJII services"
-
-  secret_string = jsonencode({
-    CONTENTFUL_SPACE_ID             = var.contentful_space_id
-    CONTENTFUL_ACCESS_TOKEN         = var.contentful_access_token
-    CONTENTFUL_PREVIEW_ACCESS_TOKEN = var.contentful_preview_access_token
-    CONTENTFUL_PREVIEW_SECRET       = var.contentful_preview_secret
-  })
 
   tags = {
     Environment = var.environment
@@ -378,19 +351,10 @@ module "contentful_secrets" {
 }
 
 module "mailchimp_secrets" {
-  source = "../../modules/secrets-manager"
+  source = "../../modules/secrets-manager/container"
 
   name        = "openjii-mailchimp-secrets-${var.environment}"
   description = "Mailchimp API secrets for the openJII backend service"
-
-  secret_string = jsonencode({
-    MAILCHIMP_API_KEY        = var.mailchimp_api_key
-    MAILCHIMP_SERVER_PREFIX  = var.mailchimp_server_prefix
-    MAILCHIMP_AUDIENCE_ID    = var.mailchimp_audience_id
-    MAILCHIMP_COMMUNITY_KIND = var.mailchimp_community_kind
-    MAILCHIMP_COMMUNITY_ID   = var.mailchimp_community_id
-    MAILCHIMP_COMMUNITY_NAME = var.mailchimp_community_name
-  })
 
   tags = {
     Environment = var.environment
@@ -631,12 +595,7 @@ module "backend_ecs" {
     { name = "AUTH_SECRET", valueFrom = "${module.auth_secrets.secret_arn}:AUTH_SECRET::" },
     { name = "NOTIFICATION_UNSUBSCRIBE_SECRET", valueFrom = "${module.auth_secrets.secret_arn}:NOTIFICATION_UNSUBSCRIBE_SECRET::" },
     { name = "AUTH_EMAIL_SERVER", valueFrom = "${module.ses_secrets.secret_arn}:AUTH_EMAIL_SERVER::" },
-    { name = "DATABRICKS_CLIENT_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_CLIENT_ID::" },
     { name = "DATABRICKS_CLIENT_SECRET", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_CLIENT_SECRET::" },
-    { name = "DATABRICKS_HOST", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_HOST::" },
-    { name = "DATABRICKS_DATA_UPLOAD_JOB_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_DATA_UPLOAD_JOB_ID::" },
-    { name = "DATABRICKS_DATA_EXPORT_JOB_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_DATA_EXPORT_JOB_ID::" },
-    { name = "DATABRICKS_WAREHOUSE_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WAREHOUSE_ID::" },
     { name = "DATABRICKS_WEBHOOK_API_KEY_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WEBHOOK_API_KEY_ID::" },
     { name = "DATABRICKS_WEBHOOK_API_KEY", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WEBHOOK_API_KEY::" },
     { name = "DATABRICKS_WEBHOOK_SECRET", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WEBHOOK_SECRET::" },
@@ -653,6 +612,11 @@ module "backend_ecs" {
   environment_variables = [
     { name = "AUTH_EMAIL_FROM", value = "auth@mail.${var.domain_name}" },
     { name = "EMAIL_FROM", value = "notifications@mail.${var.domain_name}" },
+    { name = "DATABRICKS_HOST", value = var.databricks_host },
+    { name = "DATABRICKS_CLIENT_ID", value = var.databricks_service_principal_client_id },
+    { name = "DATABRICKS_DATA_UPLOAD_JOB_ID", value = var.databricks_data_upload_job_id },
+    { name = "DATABRICKS_DATA_EXPORT_JOB_ID", value = var.databricks_data_export_job_id },
+    { name = "DATABRICKS_WAREHOUSE_ID", value = var.backend_databricks_warehouse_id },
     { name = "DATABRICKS_CATALOG_NAME", value = var.databricks_catalog_name },
     { name = "DATABRICKS_CENTRUM_SCHEMA_NAME", value = "centrum" },
     { name = "DATABRICKS_RAW_DATA_TABLE_NAME", value = "enriched_experiment_raw_data" },
