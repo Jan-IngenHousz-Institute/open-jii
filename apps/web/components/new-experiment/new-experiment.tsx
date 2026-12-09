@@ -125,7 +125,7 @@ export function NewExperimentForm() {
     // The card only surfaces the embargo editor in the private branch, but its
     // default-90-day effect can still leave a stale value on the form.
     const payload = data.visibility === "private" ? data : { ...data, embargoUntil: undefined };
-    createExperiment(payload);
+    createExperiment(payload, { onError: () => setIsSubmitting(false) });
   }
 
   // Track if user has entered any data

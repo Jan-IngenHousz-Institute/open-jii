@@ -2,9 +2,9 @@ import { CommandPalette } from "@/components/command/command-palette";
 import { ListDepartureProvider } from "@/components/navigation/list-departure/list-departure";
 import { useCreateRequest } from "@/components/shortcuts/create-request";
 import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
-import { createWorkbook } from "@/test/factories";
+import { createUserProfile, createWorkbook } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { act, render, renderHook, screen, userEvent } from "@/test/test-utils";
+import { act, fireEvent, render, renderHook, screen, userEvent, waitFor } from "@/test/test-utils";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,6 +16,10 @@ beforeEach(() => {
   vi.mocked(useRouter().push).mockClear();
   server.mount(contract.workbooks.listWorkbooks, {
     body: [createWorkbook({ id: "wb-1", name: "Field Study Workbook" })],
+  });
+  server.mount(contract.organizations.listMyOrganizations, { body: [] });
+  server.mount(contract.users.getUserProfile, {
+    body: createUserProfile({ firstName: "Ada", lastName: "Lovelace" }),
   });
 });
 afterEach(() => sessionStorage.clear());
@@ -77,6 +81,27 @@ describe("NewExperimentForm leave guard", () => {
     const user = renderWizard();
     await user.click(await screen.findByRole("combobox"));
     await user.click(await screen.findByText("Field Study Workbook"));
+
+    await chooseCreateWorkbookFromPalette(user);
+
+    expect(await screen.findByText("experiments.unsavedChangesTitle")).toBeInTheDocument();
+    expect(useRouter().push).not.toHaveBeenCalled();
+  });
+
+  it("asks again after a create that failed", async () => {
+    const createSpy = server.mount(contract.experiments.createExperiment, { status: 500 });
+    const user = renderWizard();
+    fireEvent.change(await screen.findByRole("textbox", { name: "newExperiment.name" }), {
+      target: { value: "Photosynthesis Run" },
+    });
+    for (let step = 0; step < 3; step++) {
+      await user.click(screen.getByRole("button", { name: /experiments\.next/i }));
+    }
+    await user.click(await screen.findByRole("button", { name: /experiments\.(submit|create)/i }));
+    await waitFor(() => expect(createSpy.called).toBe(true));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /experiments\.(submit|create)/i })).toBeEnabled(),
+    );
 
     await chooseCreateWorkbookFromPalette(user);
 
