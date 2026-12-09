@@ -1,0 +1,123 @@
+# Build Artifacts Workflow
+# Builds, scans and pushes the image of every app a release deploys, tagged with the release's
+# commit, before the release applies or rolls out anything. An image an earlier run of the same
+# commit pushed is reused.
+
+name: Build Artifacts Workflow
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Target environment (dev, prod)"
+        required: true
+        type: string
+      ref:
+        description: "The commit SHA the release deploys"
+        required: true
+        type: string
+      backend:
+        description: "Build the backend image"
+        required: false
+        type: boolean
+        default: false
+      migrations:
+        description: "Build the database migrations image"
+        required: false
+        type: boolean
+        default: false
+      macro_languages:
+        description: 'JSON array of macro sandbox languages to build (e.g. ''["python","r"]'')'
+        required: false
+        type: string
+        default: "[]"
+      calibration:
+        description: "Build the calibration sandbox image"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs on every call, so the call succeeds when there is nothing to build.
+  select:
+    name: Select Images
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.select.outputs.images }}
+    steps:
+      # The sandboxes build without the layer cache, as their pull request checks do.
+      - name: Select the images to build
+        id: select
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          BACKEND: ${{ inputs.backend }}
+          MIGRATIONS: ${{ inputs.migrations }}
+          MACRO_LANGUAGES: ${{ inputs.macro_languages }}
+          CALIBRATION: ${{ inputs.calibration }}
+        run: |
+          case "$TARGET_ENV" in
+            dev | prod) ;;
+            *) echo "::error::Unknown environment '$TARGET_ENV'"; exit 1 ;;
+          esac
+          IMAGES=$(jq -nc --arg env "$TARGET_ENV" --argjson backend "$BACKEND" --argjson migrations "$MIGRATIONS" \
+            --argjson languages "$MACRO_LANGUAGES" --argjson calibration "$CALIBRATION" '
+            [ (if $backend then {name: "backend", repository: "open-jii-backend",
+                dockerfile: "apps/backend/Dockerfile", context: ".", build_args: "PROJECT=backend",
+                trivyignores: ".trivyignore.docker-images.yaml", cache: "true", cache_scope: "backend"} else empty end),
+              (if $migrations then {name: "migrations", repository: "db-migration-runner-ecr",
+                dockerfile: "packages/database/Dockerfile", context: ".", build_args: "",
+                trivyignores: ".trivyignore.docker-images.yaml", cache: "true", cache_scope: "database"} else empty end),
+              ($languages[] | . as $language
+                | ({javascript: "js", python: "python", r: "r"}[$language]
+                   // error("Unsupported macro sandbox language: \($language)")) as $suffix
+                | {name: "macro-sandbox-\($language)", repository: "macro-sandbox-\($suffix)-\($env)",
+                   dockerfile: "apps/macro-sandbox/functions/\($language)/Dockerfile", context: "apps/macro-sandbox",
+                   build_args: "", trivyignores: "apps/macro-sandbox/functions/\($language)/.trivyignore.yaml",
+                   cache: "false", cache_scope: ""}),
+              (if $calibration then {name: "calibration-sandbox", repository: "calibration-sandbox-\($env)",
+                dockerfile: "apps/calibration-sandbox/functions/python/Dockerfile", context: "apps/calibration-sandbox",
+                build_args: "", trivyignores: "apps/calibration-sandbox/functions/python/.trivyignore.yaml",
+                cache: "false", cache_scope: ""} else empty end) ]')
+          echo "Images to build: $(jq -r 'map(.name) | join(", ")' <<<"$IMAGES")"
+          echo "images=$IMAGES" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Build ${{ matrix.name }}
+    needs: select
+    if: needs.select.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.select.outputs.images) }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Build, scan and push ${{ matrix.name }}
+        uses: ./.github/actions/image-build-push
+        with:
+          repository: ${{ matrix.repository }}
+          tag: ${{ inputs.ref }}
+          dockerfile: ${{ matrix.dockerfile }}
+          context: ${{ matrix.context }}
+          build-args: ${{ matrix.build_args }}
+          trivyignores: ${{ matrix.trivyignores }}
+          use-gha-cache: ${{ matrix.cache }}
+          cache-scope: ${{ matrix.cache_scope }}

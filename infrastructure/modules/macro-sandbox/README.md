@@ -125,7 +125,7 @@ resource "aws_iam_role_policy_attachment" "backend_invoke" {
 2. Add a Dockerfile under `apps/macro-sandbox/<language>/Dockerfile`.
 3. Add the language to the `matrix.language` array in `.github/workflows/deploy-macro-sandbox.yml`.
 
-A release's apply stops before it changes anything when a function it would create has no image in its repository, and a new language's repository and function come from the same plan. So apply the repository alone first, with `tofu apply -target='module.macro_sandbox.module.ecr["rust"]'`, push the image of the commit you will release with `deploy-macro-sandbox.yml`, and release that commit. Its apply creates the function from that image, the log group and the IAM policies.
+A release's apply stops before it changes anything when a function it would create has no image in its repository, and a new language's repository and function come from the same plan. So apply the repository alone first, with `tofu apply -target='module.macro_sandbox.module.ecr["rust"]'`, then release with `macro-sandbox` in `deploy_app`. The release builds the image before its apply, which creates the function from it, the log group and the IAM policies.
 
 ## 🔑 Inputs
 

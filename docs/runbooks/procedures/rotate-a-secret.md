@@ -30,12 +30,12 @@ someone who could read it leaves, or when it may have leaked.
    webhook, which is a single value with no key. The command prints which keys of that secret still have
    no value. In the AWS console, edit the secret's JSON and change only that key.
 3. **Restart what reads it**, from the table: a service reads a secret when it starts, not after.
-   When the commit's backend image is already in ECR, the backend's deploy reuses it instead of
-   building, so a restart needs nothing new merged or released.
+   The backend's deploy redeploys the image a release built for the commit, so a restart needs
+   nothing new merged or released.
    - dev: dispatch the app's deploy workflow (`deploy-backend.yml`, `deploy-nextjs-opennext.yml`) on
      `main`. For the backend, pass the commit dev runs as `ref`, which its image's tag names.
-     Without it the deploy takes main's latest commit, and builds it when no backend change produced
-     an image for it:
+     Without it the deploy takes main's latest commit, and fails when no release built an image for
+     it:
      ```bash
      image=$(aws ecs describe-task-definition --profile <profile> --task-definition "$(aws ecs describe-services \
        --profile <profile> --cluster backend-cluster-dev --services backend-dev \
