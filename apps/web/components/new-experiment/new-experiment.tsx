@@ -20,35 +20,14 @@ import {
   DialogTitle,
 } from "@repo/ui/components/dialog";
 import { WizardForm } from "@repo/ui/components/wizard-form";
-import type { WizardStep, WizardStepProps } from "@repo/ui/components/wizard-form";
+import type { WizardStep } from "@repo/ui/components/wizard-form";
 import { toast } from "@repo/ui/hooks/use-toast";
 
-import { NewExperimentDetailsCard } from "./new-experiment-details-card";
-import { NewExperimentLocationsCard } from "./new-experiment-locations-card";
-import { NewExperimentMembersCard } from "./new-experiment-members-card";
-import { NewExperimentVisibilityCard } from "./new-experiment-visibility-card";
-import {
-  detailsSchema,
-  FormStep,
-  locationsSchema,
-  membersVisibilitySchema,
-} from "./steps/form-step";
+import { DetailsStep } from "./steps/details-step";
+import { detailsSchema, locationsSchema, membersVisibilitySchema } from "./steps/form-step";
+import { LocationsStep } from "./steps/locations-step";
+import { MembersVisibilityStep } from "./steps/members-visibility-step";
 import { ReviewStep, reviewSchema } from "./steps/review-step/review-step";
-
-function createFormStep(cards: Parameters<typeof FormStep>[0]["cards"]) {
-  const Component = (props: WizardStepProps<CreateExperimentBody>) => (
-    <FormStep {...props} cards={cards} />
-  );
-  return Component;
-}
-
-// Built once so a parent re-render never hands the wizard new step types to remount.
-const DetailsStep = createFormStep([NewExperimentDetailsCard]);
-const MembersVisibilityStep = createFormStep([
-  NewExperimentMembersCard,
-  NewExperimentVisibilityCard,
-]);
-const LocationsStep = createFormStep([NewExperimentLocationsCard]);
 
 export function NewExperimentForm() {
   const router = useRouter();
