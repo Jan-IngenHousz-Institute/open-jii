@@ -17,10 +17,10 @@ Both pipelines shared one cluster policy that put every node on `r5d.large`, a t
 
 ## Decision
 
-| Pipeline | Driver, on-demand | Workers, spot with fallback                    | Edition  |
-| -------- | ----------------- | ---------------------------------------------- | -------- |
-| Centrum  | `r7i.xlarge`      | `r6id.large`, 1 in dev, 2 to 6 in production   | ADVANCED |
-| Macro    | `m7i.xlarge`      | `r5a.large` in dev, `m5a.xlarge` in production | CORE     |
+| Pipeline | Driver, on-demand | Workers, spot with fallback                    | Edition                             |
+| -------- | ----------------- | ---------------------------------------------- | ----------------------------------- |
+| Centrum  | `r7i.xlarge`      | `r6id.large`, 1 in dev, 2 to 6 in production   | CORE in dev, ADVANCED in production |
+| Macro    | `m7i.xlarge`      | `r5a.large` in dev, `m5a.xlarge` in production | CORE                                |
 
 Each pipeline has its own cluster policy, which pins these types.
 
@@ -53,7 +53,7 @@ Each pipeline has its own cluster policy, which pins these types.
 - General-purpose `m6id` workers had too little memory per core for Centrum's Python UDFs.
 - Other `r` workers lacked local NVMe or disk cache support, or cost more per core.
 - Photon costs more and does not speed up Python UDFs.
-- PRO would make Centrum cheaper, but its silver expectations would lose their data-quality metrics.
+- Expectations held Centrum on ADVANCED for their data-quality metrics. Its silver rules are filters now, and dev runs it on CORE ahead of production.
 - Graviton has no published pipeline price.
 
 ## Conclusion
