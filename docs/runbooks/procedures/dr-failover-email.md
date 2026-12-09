@@ -14,9 +14,12 @@ game day, dev's for a drill against dev. `pnpm secrets:ses-smtp dr` uses the `op
 ## Before a failover, and in a drill
 
 OpenTofu creates DR's secret empty, and ECS starts no backend task while a secret it reads has no
-value, so set the address straight after DR's first apply. While SES in eu-central-1 still works,
-DR's backend sends through it. Copy the primary environment's address into DR's secret, then
-redeploy DR's backend:
+value, so set the address straight after DR's first apply. That apply cannot complete on today's
+stack: DR's distributions claim the primary environment's domain names, which CloudFront refuses
+while the primary's exist ([OJD-2871](https://linear.app/openjii/issue/OJD-2871)).
+
+While SES in eu-central-1 still works, DR's backend sends through it. Copy the primary
+environment's address into DR's secret, then redeploy DR's backend:
 
 ```bash
 pnpm secrets:ses-smtp dr --copy-from prod
@@ -55,8 +58,9 @@ to it:
    ```
 
 3. Set DR's address from a new key of its SMTP user. IAM gives a user two keys at most, so first
-   list the keys it holds. Until this step DR's secret holds the primary environment's address, so
-   none of them is in use, and each can go with `aws iam delete-access-key`:
+   list the keys it holds, and delete with `aws iam delete-access-key` any that DR's secret does not
+   name. The first time through it names none of them, since it still holds the primary
+   environment's address. On a repeat, the lookup below prints the key it names.
 
    ```bash
    aws iam list-access-keys --user-name dr-ses-smtp-user --profile openjii-prod
@@ -78,7 +82,9 @@ to it:
      jq -r '.SecretString | fromjson | .AUTH_EMAIL_SERVER | capture("^smtp://(?<id>[^:]+):").id'
    ```
 
-   If it names the new key, the write landed. Otherwise delete the new key and repeat this step.
+   If it names the new key, the write landed. If it names another key, delete the new key and repeat
+   this step. If it prints nothing, the read failed and proves nothing, so run it again before
+   deleting any key.
 
 4. Redeploy DR's backend, as above, and wait for the new tasks to run.
 5. Ask DR's backend for a sign-in code for an address you can read. DNS still points at prod, so
