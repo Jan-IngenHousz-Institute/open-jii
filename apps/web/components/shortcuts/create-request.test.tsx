@@ -182,6 +182,34 @@ describe("requestCreate and useCreateRequest", () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it.each([
+    [
+      "the storage getter",
+      () =>
+        vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+          throw new DOMException("blocked", "SecurityError");
+        }),
+    ],
+    [
+      "getItem",
+      () =>
+        vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+          throw new DOMException("blocked", "SecurityError");
+        }),
+    ],
+  ])("still opens in place when %s throws", (_label, blockStorage) => {
+    const spy = blockStorage();
+    try {
+      const { open } = mountOwner("workbooks");
+      expect(open).not.toHaveBeenCalled();
+
+      request("workbooks", "/en-US/platform/workbooks");
+      expect(open).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("stops opening the dialog once its owner unmounts", () => {
     const { open, unmount } = mountOwner("workbooks");
     unmount();

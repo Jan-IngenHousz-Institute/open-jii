@@ -85,6 +85,19 @@ export function requestCreate(
   window.dispatchEvent(new Event(row.event));
 }
 
+// Storage can be blocked outright (a SecurityError) or full; the in-page event still works.
+function withSessionStorage<T>(access: (storage: Storage) => T, fallback: T): T {
+  try {
+    return access(sessionStorage);
+  } catch {
+    return fallback;
+  }
+}
+
+function clearPendingCreate(): void {
+  withSessionStorage((storage) => storage.removeItem(PENDING_CREATE_KEY), undefined);
+}
+
 function parsePendingCreate(raw: string): { section?: unknown; at?: unknown } {
   try {
     return (JSON.parse(raw) as { section?: unknown; at?: unknown } | null) ?? {};
@@ -94,7 +107,7 @@ function parsePendingCreate(raw: string): { section?: unknown; at?: unknown } {
 }
 
 function readPendingCreate(): { section: string } | undefined {
-  const raw = sessionStorage.getItem(PENDING_CREATE_KEY);
+  const raw = withSessionStorage((storage) => storage.getItem(PENDING_CREATE_KEY), null);
   if (raw === null) return undefined;
   const pending = parsePendingCreate(raw);
   if (
@@ -104,7 +117,7 @@ function readPendingCreate(): { section: string } | undefined {
   ) {
     return { section: pending.section };
   }
-  sessionStorage.removeItem(PENDING_CREATE_KEY);
+  clearPendingCreate();
   return undefined;
 }
 
@@ -116,7 +129,7 @@ function listenForCreateRequest(section: DialogCreateSection, open: () => void):
   if (row.opensOnArrival === false) return stop;
   const pending = readPendingCreate();
   if (pending?.section === section) {
-    sessionStorage.removeItem(PENDING_CREATE_KEY);
+    clearPendingCreate();
     open();
   }
   return stop;
