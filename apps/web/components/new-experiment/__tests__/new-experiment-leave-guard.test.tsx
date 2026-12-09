@@ -2,16 +2,25 @@ import { CommandPalette } from "@/components/command/command-palette";
 import { ListDepartureProvider } from "@/components/navigation/list-departure/list-departure";
 import { useCreateRequest } from "@/components/shortcuts/create-request";
 import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
+import { createWorkbook } from "@/test/factories";
+import { server } from "@/test/msw/server";
 import { act, render, renderHook, screen, userEvent } from "@/test/test-utils";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { contract } from "@repo/api/contract";
+
 import { NewExperimentForm } from "../new-experiment";
 
-beforeEach(() => vi.mocked(useRouter().push).mockClear());
+beforeEach(() => {
+  vi.mocked(useRouter().push).mockClear();
+  server.mount(contract.workbooks.listWorkbooks, {
+    body: [createWorkbook({ id: "wb-1", name: "Field Study Workbook" })],
+  });
+});
 afterEach(() => sessionStorage.clear());
 
-async function createWorkbookFromDirtyWizard() {
+function renderWizard() {
   const user = userEvent.setup();
   render(
     <ListDepartureProvider>
@@ -19,11 +28,20 @@ async function createWorkbookFromDirtyWizard() {
       <CommandPalette locale="en-US" />
     </ListDepartureProvider>,
   );
-  await user.type(screen.getByRole("textbox", { name: "newExperiment.name" }), "Dirty form");
+  return user;
+}
+
+async function chooseCreateWorkbookFromPalette(user: ReturnType<typeof userEvent.setup>) {
   act(() => {
     window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
   });
   await user.click(await screen.findByText("commandPalette.entries.createWorkbook"));
+}
+
+async function createWorkbookFromDirtyWizard() {
+  const user = renderWizard();
+  await user.type(screen.getByRole("textbox", { name: "newExperiment.name" }), "Dirty form");
+  await chooseCreateWorkbookFromPalette(user);
   expect(await screen.findByText("experiments.unsavedChangesTitle")).toBeInTheDocument();
   return user;
 }
@@ -53,5 +71,16 @@ describe("NewExperimentForm leave guard", () => {
     expect(useRouter().push).not.toHaveBeenCalled();
     expect(sessionStorage.length).toBe(0);
     expect(mountWorkbookDialogOwner()).not.toHaveBeenCalled();
+  });
+
+  it("counts a picked workbook as unsaved work", async () => {
+    const user = renderWizard();
+    await user.click(await screen.findByRole("combobox"));
+    await user.click(await screen.findByText("Field Study Workbook"));
+
+    await chooseCreateWorkbookFromPalette(user);
+
+    expect(await screen.findByText("experiments.unsavedChangesTitle")).toBeInTheDocument();
+    expect(useRouter().push).not.toHaveBeenCalled();
   });
 });

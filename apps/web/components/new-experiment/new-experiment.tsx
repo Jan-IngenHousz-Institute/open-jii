@@ -39,7 +39,9 @@ export function NewExperimentForm() {
   const router = useRouter();
   const { t } = useTranslation();
   const locale = useLocale();
-  const [hasFormData, setHasFormData] = useState(false);
+  const [hasTyped, setHasTyped] = useState(false);
+  const [isFormDirty, setIsFormDirty] = useState(false);
+  const hasFormData = hasTyped || isFormDirty;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
@@ -121,8 +123,8 @@ export function NewExperimentForm() {
 
   // Track if user has entered any data
   const handleFormChange = () => {
-    if (!hasFormData) {
-      setHasFormData(true);
+    if (!hasTyped) {
+      setHasTyped(true);
     }
   };
 
@@ -215,6 +217,7 @@ export function NewExperimentForm() {
           }}
           onSubmit={onSubmit}
           isSubmitting={isPending}
+          onDirtyChange={setIsFormDirty}
           showStepIndicator={true}
           showStepTitles={true}
         />
