@@ -1,4 +1,4 @@
-import { OPEN_WORKBOOK_CREATE_EVENT } from "@/components/navigation/site-header/platform-header-events";
+import { requestCreate } from "@/components/shortcuts/create-request";
 import { createWorkbook } from "@/test/factories";
 import { arrayParam, listEnvelope as envelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
@@ -9,17 +9,31 @@ import { describe, it, expect, vi } from "vitest";
 import { contract } from "@repo/api/contract";
 
 import { ListWorkbooks } from "./list-workbooks";
+import { WorkbookCreateDialog } from "./workbook-overview/workbook-create-dialog";
+
+function renderWorkbooks() {
+  return render(
+    <>
+      <ListWorkbooks />
+      <WorkbookCreateDialog />
+    </>,
+  );
+}
 
 function openCreateDialog() {
   return act(() => {
-    window.dispatchEvent(new Event(OPEN_WORKBOOK_CREATE_EVENT));
+    requestCreate("workbooks", {
+      locale: "en-US",
+      pathname: "/en-US/platform/workbooks",
+      navigate: vi.fn(),
+    });
   });
 }
 
 describe("ListWorkbooks", () => {
   it("opens create from the contextual header event instead of a collection-toolbar button", async () => {
     server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     expect(screen.getByPlaceholderText("workbooks.searchPlaceholder")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "workbooks.create" })).toBeNull();
@@ -32,7 +46,7 @@ describe("ListWorkbooks", () => {
     const workbooks = [createWorkbook({ id: "wb-1", name: "Test WB" })];
     server.mount(contract.workbooks.listWorkbooks, { body: envelope(workbooks) });
 
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     const link = await screen.findByRole("link", { name: "Test WB" });
     expect(link.getAttribute("href")).toContain("/platform/workbooks/wb-1");
@@ -42,7 +56,7 @@ describe("ListWorkbooks", () => {
     server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
 
     const user = userEvent.setup();
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     openCreateDialog();
     expect(await screen.findByText("workbooks.createDescription")).toBeInTheDocument();
@@ -53,11 +67,28 @@ describe("ListWorkbooks", () => {
     );
   });
 
+  it("resets the name field when the dialog is cancelled", async () => {
+    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+
+    const user = userEvent.setup();
+    renderWorkbooks();
+
+    openCreateDialog();
+    await user.type(await screen.findByPlaceholderText("workbooks.namePlaceholder"), "Draft");
+    await user.click(screen.getByRole("button", { name: "workbooks.cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByText("workbooks.createDescription")).not.toBeInTheDocument(),
+    );
+
+    openCreateDialog();
+    expect(await screen.findByPlaceholderText("workbooks.namePlaceholder")).toHaveValue("");
+  });
+
   it("resets the name field when the dialog is dismissed", async () => {
     server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
 
     const user = userEvent.setup();
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     openCreateDialog();
     await user.type(await screen.findByPlaceholderText("workbooks.namePlaceholder"), "Draft");
@@ -75,7 +106,7 @@ describe("ListWorkbooks", () => {
     });
 
     const user = userEvent.setup();
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     openCreateDialog();
     const nameInput = await screen.findByPlaceholderText("workbooks.namePlaceholder");
@@ -85,10 +116,49 @@ describe("ListWorkbooks", () => {
     expect(spy.body).toMatchObject({ name: "My New WB" });
   });
 
+  it("closes and resets the dialog once the workbook is created", async () => {
+    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount(contract.workbooks.createWorkbook, {
+      status: 201,
+      body: createWorkbook({ id: "wb-new", name: "My New WB" }),
+    });
+
+    const user = userEvent.setup();
+    renderWorkbooks();
+
+    openCreateDialog();
+    await user.type(await screen.findByPlaceholderText("workbooks.namePlaceholder"), "My New WB");
+    await user.click(screen.getByRole("button", { name: "workbooks.create" }));
+
+    await waitFor(() =>
+      expect(screen.queryByText("workbooks.createDescription")).not.toBeInTheDocument(),
+    );
+    openCreateDialog();
+    expect(await screen.findByPlaceholderText("workbooks.namePlaceholder")).toHaveValue("");
+  });
+
+  it("keeps the dialog and its values when the create fails", async () => {
+    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    const spy = server.mount(contract.workbooks.createWorkbook, { status: 500 });
+
+    const user = userEvent.setup();
+    renderWorkbooks();
+
+    openCreateDialog();
+    await user.type(await screen.findByPlaceholderText("workbooks.namePlaceholder"), "Keep me");
+    await user.click(screen.getByRole("button", { name: "workbooks.create" }));
+
+    await waitFor(() => expect(spy.called).toBe(true));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "workbooks.create" })).toBeEnabled(),
+    );
+    expect(screen.getByPlaceholderText("workbooks.namePlaceholder")).toHaveValue("Keep me");
+  });
+
   it("gives the visibility select an accessible name", async () => {
     server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
 
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     openCreateDialog();
 
@@ -107,7 +177,7 @@ describe("ListWorkbooks", () => {
     });
 
     const user = userEvent.setup();
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     openCreateDialog();
     await user.click(await screen.findByRole("combobox", { name: "workbooks.visibility" }));
@@ -128,7 +198,7 @@ describe("ListWorkbooks", () => {
     });
 
     const user = userEvent.setup();
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     openCreateDialog();
     const nameInput = await screen.findByPlaceholderText("workbooks.namePlaceholder");
@@ -139,7 +209,7 @@ describe("ListWorkbooks", () => {
 
   it("shows the collection empty state with the workbooks help link", async () => {
     server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     expect(await screen.findByText("workbooks.noWorkbooks")).toBeInTheDocument();
     expect(screen.getByRole("link").getAttribute("href")).toContain("/guide/experiments/workbooks");
@@ -148,7 +218,7 @@ describe("ListWorkbooks", () => {
   it("uses the workbook message for a search with no matches", async () => {
     server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
     const user = userEvent.setup();
-    render(<ListWorkbooks />);
+    renderWorkbooks();
     await user.type(screen.getByPlaceholderText("workbooks.searchPlaceholder"), "missing");
 
     expect(await screen.findByText("workbooks.noMatches")).toBeInTheDocument();
@@ -157,7 +227,7 @@ describe("ListWorkbooks", () => {
   it("uses the workbook message for a filter with no matches", async () => {
     openOnUrl("/platform/workbooks", "visibility=private");
     server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     expect(await screen.findByText("workbooks.noFilterMatches")).toBeInTheDocument();
   });
@@ -168,7 +238,7 @@ describe("ListWorkbooks", () => {
     const replace = vi.mocked(nav.useRouter().replace);
     replace.mockClear();
     const spy = server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
-    render(<ListWorkbooks />);
+    renderWorkbooks();
 
     await user.click(screen.getByRole("button", { name: /^common\.filter/ }));
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([

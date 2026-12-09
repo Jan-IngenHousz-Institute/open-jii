@@ -200,7 +200,7 @@ export function MetadataTable({
   }
 
   return (
-    <div className="space-y-4 overflow-hidden">
+    <div className="space-y-4 overflow-hidden" data-shortcut-list="">
       <div className="relative overflow-auto rounded-lg border">
         <Table className="w-max min-w-full">
           <TableHeader>
@@ -272,6 +272,8 @@ export function MetadataTable({
             <PaginationContent>
               <PaginationItem>
                 <PaginationPrevious
+                  data-shortcut-previous=""
+                  aria-disabled={!table.getCanPreviousPage()}
                   className={cn(
                     "border",
                     !table.getCanPreviousPage() &&
@@ -287,6 +289,8 @@ export function MetadataTable({
               </PaginationItem>
               <PaginationItem>
                 <PaginationNext
+                  data-shortcut-next=""
+                  aria-disabled={!table.getCanNextPage()}
                   className={cn(
                     "border",
                     !table.getCanNextPage() && "pointer-events-none cursor-not-allowed opacity-50",

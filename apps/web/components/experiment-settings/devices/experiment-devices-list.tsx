@@ -126,7 +126,7 @@ export function ExperimentDevicesList({
   }
 
   return (
-    <div className="border-border overflow-hidden rounded-lg border">
+    <div className="border-border overflow-hidden rounded-lg border" data-shortcut-list="">
       <div className="space-y-3 p-3">
         <ListFilterBar
           search={

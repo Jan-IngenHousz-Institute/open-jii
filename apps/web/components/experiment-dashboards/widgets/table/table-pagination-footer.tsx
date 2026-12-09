@@ -45,6 +45,7 @@ export function TablePaginationFooter({
         <PaginationContent>
           <PaginationItem>
             <PaginationPrevious
+              data-shortcut-previous=""
               size="sm"
               onClick={goPrev}
               aria-disabled={!hasPrev}
@@ -53,6 +54,7 @@ export function TablePaginationFooter({
           </PaginationItem>
           <PaginationItem>
             <PaginationNext
+              data-shortcut-next=""
               size="sm"
               onClick={goNext}
               aria-disabled={!hasNext}
