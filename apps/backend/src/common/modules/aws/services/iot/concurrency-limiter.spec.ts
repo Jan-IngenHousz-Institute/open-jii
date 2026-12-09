@@ -33,6 +33,32 @@ describe("ConcurrencyLimiter", () => {
     expect(peak).toBe(2);
   });
 
+  it("hands a released slot to the next waiter before a new caller", async () => {
+    const limiter = new ConcurrencyLimiter(1);
+    const starts: string[] = [];
+    let releaseA!: () => void;
+    let releaseB!: () => void;
+    const a = limiter.run(async () => {
+      starts.push("A");
+      await new Promise<void>((resolve) => (releaseA = resolve));
+    });
+    const b = limiter.run(async () => {
+      starts.push("B");
+      await new Promise<void>((resolve) => (releaseB = resolve));
+    });
+    releaseA();
+    const c = limiter.run(() => {
+      starts.push("C");
+      return Promise.resolve();
+    });
+    await a;
+    await Promise.resolve();
+    expect(starts).toEqual(["A", "B"]);
+    releaseB();
+    await Promise.all([b, c]);
+    expect(starts).toEqual(["A", "B", "C"]);
+  });
+
   it.each([false, true])("releases a slot after failure (sync: %s)", async (sync) => {
     const limiter = new ConcurrencyLimiter(1);
     const error = new Error("failure");
@@ -48,5 +74,6 @@ describe("ConcurrencyLimiter", () => {
     if (!sync) release();
     await rejection;
     await expect(next).resolves.toBe("next");
+    await expect(limiter.run(() => Promise.resolve("fresh"))).resolves.toBe("fresh");
   });
 });
