@@ -114,7 +114,6 @@ describe("requestCreate and useCreateRequest", () => {
     ["workbooks", "/en-US/platform/experiments"],
     ["devices", "/en-US/platform/protocols"],
     ["calibrations", "/en-US/platform/macros"],
-    ["calibrations", "/en-US/platform/calibrations/cal-1"],
   ] as const)("opens the %s dialog once on arrival from %s", (section, pathname) => {
     const navigate = request(section, pathname);
     expect(navigate).toHaveBeenCalledWith(`/en-US/platform/${section}`, expect.any(Function));

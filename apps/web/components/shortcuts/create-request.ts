@@ -13,7 +13,6 @@ interface FormSection {
 interface DialogSection {
   opensInPlace: true;
   event: string;
-  listPageOnly: boolean;
   byShortcut?: false;
 }
 
@@ -22,14 +21,9 @@ const SECTIONS = {
   protocols: { opensInPlace: false },
   macros: { opensInPlace: false },
   organizations: { opensInPlace: false },
-  workbooks: { opensInPlace: true, event: "openjii:create-workbook", listPageOnly: false },
-  devices: { opensInPlace: true, event: "openjii:register-device", listPageOnly: false },
-  calibrations: {
-    opensInPlace: true,
-    event: "openjii:create-calibration",
-    listPageOnly: true,
-    byShortcut: false,
-  },
+  workbooks: { opensInPlace: true, event: "openjii:create-workbook" },
+  devices: { opensInPlace: true, event: "openjii:register-device" },
+  calibrations: { opensInPlace: true, event: "openjii:create-calibration", byShortcut: false },
 } as const satisfies Record<string, FormSection | DialogSection>;
 
 export type CreateSection = keyof typeof SECTIONS;
@@ -74,7 +68,7 @@ export function requestCreate(
     return;
   }
 
-  if (sectionFromPath(pathname) !== section || (row.listPageOnly && pathname !== base)) {
+  if (sectionFromPath(pathname) !== section) {
     navigate(base, () => {
       sessionStorage.setItem(PENDING_CREATE_KEY, JSON.stringify({ section, at: Date.now() }));
     });
