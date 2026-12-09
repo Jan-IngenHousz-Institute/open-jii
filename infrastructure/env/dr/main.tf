@@ -642,10 +642,7 @@ module "backend_ecs" {
     { name = "DATABRICKS_CLIENT_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_CLIENT_ID::" },
     { name = "DATABRICKS_CLIENT_SECRET", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_CLIENT_SECRET::" },
     { name = "DATABRICKS_HOST", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_HOST::" },
-    # Older backend images read the job ids, so a rollback still boots on this task definition.
-    { name = "DATABRICKS_DATA_UPLOAD_JOB_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_DATA_UPLOAD_JOB_ID::" },
     { name = "DATABRICKS_DATA_UPLOAD_JOB_NAME", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_DATA_UPLOAD_JOB_NAME::" },
-    { name = "DATABRICKS_DATA_EXPORT_JOB_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_DATA_EXPORT_JOB_ID::" },
     { name = "DATABRICKS_DATA_EXPORT_JOB_NAME", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_DATA_EXPORT_JOB_NAME::" },
     { name = "DATABRICKS_WAREHOUSE_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WAREHOUSE_ID::" },
     { name = "DATABRICKS_WEBHOOK_API_KEY_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WEBHOOK_API_KEY_ID::" },

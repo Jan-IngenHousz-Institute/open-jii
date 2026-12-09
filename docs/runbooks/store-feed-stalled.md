@@ -79,17 +79,18 @@ Rows the store could not read never stall the feed: they go to `store.feed_rejec
 
 ## Switching the feed off and on
 
-The feed is on in an environment when `local.serving_store_feed_start_versions` in
-`infrastructure/env/<env>/locals.tf` holds a start version for each table, and off when it holds
-none; the pipelines carry the feed's notebook and settings only while it is on. Only `device_events`
-may be left empty while others hold a version, which keeps its own sink off. Every other table needs
-its start version once the feed is on: one left empty fails the pipeline whose sink reads it at
-start, ingestion included, which is Centrum for `measurements`, `uploads` and `metadata_rows` and
-the macro pipeline for `macro_results`. Changing it and applying restarts both pipelines, and the
-feed's alerts go with the switch. When minutes matter more than a pull request, remove the
-`serving_store_feed` notebook from each pipeline's source code in the Databricks UI. That restarts
-the pipeline at once (3 to 7 minutes waiting for nodes) and the next apply reverts it, so follow up
-in code.
+The feed is on in an environment when that target's block in
+`apps/data/resources/centrum.pipeline.yml` and `macro.pipeline.yml` lists the `serving_store_feed`
+notebook and a start version for each table that pipeline sends, and off when it lists neither.
+Centrum sends `measurements`, `uploads`, `metadata_rows` and `device_events`, and the macro
+pipeline sends `macro_results`. Only `device_events` may be left out while others hold a version,
+which keeps its own sink off. Every other table needs its start version once the feed is on: one
+left out fails its pipeline at start, ingestion included. `local.serving_store_feed` in
+`infrastructure/env/<env>/locals.tf` arms the feed's alerts, so change both in one pull request.
+Deploying the change restarts both pipelines. When minutes matter more than a pull request, remove
+the `serving_store_feed` notebook from each pipeline's source code in the Databricks UI. That
+restarts the pipeline at once (3 to 7 minutes waiting for nodes) and the next bundle deploy reverts
+it, so follow up in code.
 
 A start version is the gold version a sink starts at when its checkpoint is new: the first time the
 feed runs in an environment, and after a checkpoint reset or a full refresh of the whole pipeline.
@@ -102,12 +103,13 @@ fails as in step 2. Read the versions on the day they are used, on the Investiga
 DESCRIBE HISTORY open_jii_<env>.centrum.experiment_raw_data LIMIT 1
 ```
 
-Repeat for `experiment_uploaded_data` and `experiment_macro_data`, and set `measurements`,
-`uploads` and `macro_results` in the map to those versions. `metadata_rows` starts at `latest`:
+Repeat for `experiment_uploaded_data` and `experiment_macro_data`, and set the start versions of
+`measurements` and `uploads` in Centrum's block, and of `macro_results` in the macro pipeline's,
+to those versions. `metadata_rows` starts at `latest`:
 the sheets' rows are filled by owing every sheet to the lakehouse once
 ([reload](procedures/serving-store-reload.md#metadata-sheets)). Device events read silver's
 `clean_device_lifecycle_events`, whose change feed starts at the version that switched it on, so set
-`device_events` in the map to that table's latest version, never one before it. Left empty, it keeps
+`device_events` in Centrum's block to that table's latest version, never one before it. Left empty, it keeps
 the device events sink off. Device pages read from the warehouse until full reloads of
 `measurements` and `device_events` have both passed, so switch the sink on and reload them, as the
 [reload procedure](procedures/serving-store-reload.md#before-device-pages-read-the-store) orders it.
@@ -143,8 +145,8 @@ gold gained before the new start version. This clears neither of the sheets' tab
 `device_events`, which has no payload schemas, empty only `store.device_events`, set its start
 version to silver's latest, and once the feed has caught up, reload `device_events` for `all`.
 
-1. Put the new start version in the map and apply. The pipelines restart; the old checkpoint still
-   wins.
+1. Put the new start version in the block of the pipeline that sends the table, under
+   `apps/data/resources/`, and deploy. The pipeline restarts; the old checkpoint still wins.
 2. In the Databricks UI, switch the pipeline to triggered and start one update that resets the
    flow's checkpoint, by its full name:
 
@@ -169,8 +171,8 @@ sheet's schema stored at an old, higher version beats the rebuilt one in `metada
 the sheet counts still match. A complete backfill therefore clears both of the sheets' tables first:
 
 1. Unless the sink already started again at batch 0, reset the flow's checkpoint as above, by its
-   full name `open_jii_<env>.centrum.serving_store_metadata_rows_changes`, leaving `latest` in the
-   map.
+   full name `open_jii_<env>.centrum.serving_store_metadata_rows_changes`, leaving `latest` in
+   Centrum's block.
 2. As the admin, `TRUNCATE TABLE store.metadata_rows` and `TRUNCATE TABLE store.metadata_sheets`.
    Leave `payload_schemas`, which holds none of the sheets' schemas.
 3. Owe every sheet to the lakehouse again, and compare the counts, as
