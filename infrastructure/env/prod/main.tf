@@ -2178,9 +2178,11 @@ module "serving_store_reload_cluster_policy" {
       type  = "fixed"
       value = "job"
     }
+    # The worker's local disk holds the load's shuffle, which for a reload of all is every row of a
+    # gold table. Prod's tables need more than r6id.large's 118 GB.
     node_type_id = {
       type  = "fixed"
-      value = "r6id.large"
+      value = "r6id.4xlarge"
     }
     driver_node_type_id = {
       type  = "fixed"
@@ -2257,7 +2259,7 @@ module "serving_store_reload_job" {
       compute_type  = "new_cluster"
       notebook_path = "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/tasks/serving_store_reload_task"
 
-      node_type_id        = "r6id.large"
+      node_type_id        = "r6id.4xlarge"
       driver_node_type_id = "r6id.large"
       num_workers         = 1
       data_security_mode  = "SINGLE_USER"
