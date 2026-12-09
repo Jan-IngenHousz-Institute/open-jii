@@ -102,8 +102,9 @@ it one question: was the consumer reading during the window? Read `GetRecords.Su
 `GetRecords.IteratorAgeMilliseconds` on `open-jii-<env>-data-ingest-stream`. Both have no datapoints
 while the consumer is stopped, as on prod from 12:15 to 16:15 UTC on 16 October 2026, when
 `ingest-idle.md` fired. On dev the consumer is stopped on purpose outside weekdays 07:00 to 19:00,
-Amsterdam time, so a measurement taken then waits in the stream for the next start. Records younger than the stream's retention are delayed, not lost. Older
-ones are replayed from the raw archive, as `ingest-forwarding-failures.md` describes.
+Amsterdam time, so a measurement published then waits in the stream for the next start. Records
+younger than the stream's retention are delayed, not lost. Older ones are replayed from the raw
+archive, as `ingest-forwarding-failures.md` describes.
 
 ## 5. The lakehouse
 
