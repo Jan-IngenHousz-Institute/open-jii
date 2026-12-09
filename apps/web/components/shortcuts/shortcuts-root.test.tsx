@@ -238,6 +238,24 @@ describe("ShortcutsRoot", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
+  // Windows AltGr layouts report Ctrl+Alt with AltGraph set.
+  it("accepts / and [ typed through AltGr", () => {
+    const previous = vi.fn();
+    renderShortcuts(
+      <div data-shortcut-list="">
+        <input data-inline-search="" />
+        <button data-shortcut-previous="" onClick={previous}>
+          Previous
+        </button>
+      </div>,
+    );
+    const altGr = { ctrlKey: true, altKey: true, modifierAltGraph: true } as KeyboardEventInit;
+    key("[", altGr);
+    expect(previous).toHaveBeenCalledTimes(1);
+    key("/", altGr);
+    expect(document.activeElement).toBe(document.querySelector("[data-inline-search]"));
+  });
+
   it("ignores / and ? typed with Option", () => {
     const sheet = vi.fn();
     window.addEventListener(CHEATSHEET_OPEN_EVENT, sheet);
