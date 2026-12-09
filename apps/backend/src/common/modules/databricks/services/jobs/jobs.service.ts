@@ -4,11 +4,12 @@ import { AxiosResponse } from "axios";
 
 import { getAxiosErrorMessage } from "../../../../utils/axios-error";
 import { ErrorCodes } from "../../../../utils/error-codes";
-import { Result, AppError, tryCatch, apiErrorMapper } from "../../../../utils/fp-utils";
+import { Result, AppError, tryCatch, apiErrorMapper, success } from "../../../../utils/fp-utils";
 import { DatabricksAuthService } from "../auth/auth.service";
 import { DatabricksConfigService } from "../config/config.service";
 import {
   DatabricksHealthCheck,
+  DatabricksJobResponse,
   DatabricksJobRunResponse,
   DatabricksJobRunOutputResponse,
   DatabricksJobRunStatusResponse,
@@ -21,6 +22,7 @@ import {
 @Injectable()
 export class DatabricksJobsService {
   private readonly logger = new Logger(DatabricksJobsService.name);
+  private readonly jobIdsByName = new Map<string, number>();
 
   public static readonly JOBS_ENDPOINT = "/api/2.2/jobs";
 
@@ -29,6 +31,129 @@ export class DatabricksJobsService {
     private readonly authService: DatabricksAuthService,
     private readonly configService: DatabricksConfigService,
   ) {}
+
+  public clearJobIdCache(): void {
+    this.jobIdsByName.clear();
+  }
+
+  // A job keeps its id for life, so a resolved name is cached for the process lifetime;
+  // failures are never cached. Only jobs that run as the backend's principal count, so a job
+  // another user names the same is neither triggered nor taken for a duplicate.
+  async getJobIdByName(name: string): Promise<Result<number>> {
+    const cachedJobId = this.jobIdsByName.get(name);
+    if (cachedJobId !== undefined) {
+      return success(cachedJobId);
+    }
+
+    const result = await tryCatch(
+      async () => {
+        const tokenResult = await this.authService.getAccessToken();
+        if (tokenResult.isFailure()) {
+          throw tokenResult.error;
+        }
+
+        const token = tokenResult.value;
+        const jobIds = await this.listJobIdsNamed(token, name);
+        const runsAsClient = await Promise.all(
+          jobIds.map((jobId) => this.runsAsClient(token, jobId)),
+        );
+        const ownJobIds = jobIds.filter((_, index) => runsAsClient[index]);
+
+        return this.singleJobId(name, ownJobIds);
+      },
+      (error) => {
+        this.logger.error({
+          msg: "Failed to find Databricks job by name",
+          errorCode: ErrorCodes.DATABRICKS_JOB_FAILED,
+          operation: "getJobIdByName",
+          jobName: name,
+          error,
+        });
+        return apiErrorMapper(error, "Databricks job lookup");
+      },
+    );
+
+    if (result.isSuccess()) {
+      this.jobIdsByName.set(name, result.value);
+    }
+
+    return result;
+  }
+
+  private async listJobIdsNamed(token: string, name: string): Promise<number[]> {
+    const jobIds: number[] = [];
+    let pageToken: string | undefined;
+
+    do {
+      const page = await this.listJobsPage(token, name, pageToken);
+
+      jobIds.push(...(page.jobs ?? []).map((job) => job.job_id));
+      pageToken = page.next_page_token;
+    } while (pageToken);
+
+    return jobIds;
+  }
+
+  private async listJobsPage(
+    token: string,
+    name: string,
+    pageToken?: string,
+  ): Promise<DatabricksJobsListResponse> {
+    const host = this.configService.getHost();
+    const requestParams: DatabricksJobsListRequest = {
+      name,
+      limit: 25,
+      expand_tasks: false,
+      page_token: pageToken,
+    };
+
+    const response = await this.httpService.axiosRef.get<DatabricksJobsListResponse>(
+      `${host}${DatabricksJobsService.JOBS_ENDPOINT}/list`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        params: requestParams,
+        timeout: DatabricksConfigService.DEFAULT_REQUEST_TIMEOUT,
+      },
+    );
+
+    return response.data;
+  }
+
+  private async runsAsClient(token: string, jobId: number): Promise<boolean> {
+    const host = this.configService.getHost();
+    const response = await this.httpService.axiosRef.get<DatabricksJobResponse>(
+      `${host}${DatabricksJobsService.JOBS_ENDPOINT}/get`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        params: { job_id: jobId },
+        timeout: DatabricksConfigService.DEFAULT_REQUEST_TIMEOUT,
+      },
+    );
+
+    return response.data.run_as_user_name === this.configService.getClientId();
+  }
+
+  private singleJobId(name: string, jobIds: number[]): number {
+    if (jobIds.length === 0) {
+      throw AppError.notFound(
+        `No Databricks job named ${name} runs as the backend's principal`,
+        ErrorCodes.DATABRICKS_JOB_FAILED,
+      );
+    }
+
+    if (jobIds.length > 1) {
+      throw AppError.internal(
+        `More than one Databricks job named ${name} runs as the backend's principal`,
+        ErrorCodes.DATABRICKS_JOB_FAILED,
+      );
+    }
+
+    return jobIds[0];
+  }
 
   async triggerJob(
     jobId: number,

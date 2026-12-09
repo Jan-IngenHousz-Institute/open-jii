@@ -78,13 +78,27 @@ export interface DatabricksJobRunOutputResponse {
 export interface DatabricksJobsListRequest {
   limit: number;
   expand_tasks: boolean;
+  /** Exact, case-insensitive job name. */
+  name?: string;
+  page_token?: string;
+}
+
+export interface DatabricksJobSummary {
+  job_id: number;
+  settings: {
+    name: string;
+  };
+}
+
+/** `jobs/get`; a service principal's `run_as_user_name` is its application id. */
+export interface DatabricksJobResponse {
+  job_id: number;
+  run_as_user_name?: string;
 }
 
 export interface DatabricksJobsListResponse {
-  jobs: {
-    job_id: number;
-    settings: {
-      name: string;
-    };
-  }[];
+  /** Absent when no job matches. */
+  jobs?: DatabricksJobSummary[];
+  /** Absent on the last page. */
+  next_page_token?: string;
 }
