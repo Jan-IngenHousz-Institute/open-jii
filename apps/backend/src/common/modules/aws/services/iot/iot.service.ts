@@ -45,12 +45,7 @@ export class AwsIotService {
   private cachedDataEndpoint: string | null = null;
 
   constructor(private readonly awsConfig: AwsConfigService) {
-    // The SDK's HTTP handler never times out by default, so a request that is
-    // never answered would hang its caller for good.
-    this.iotClient = new IoTClient({
-      region: this.awsConfig.region,
-      requestHandler: { requestTimeout: 10_000, connectionTimeout: 3_000 },
-    });
+    this.iotClient = new IoTClient({ region: this.awsConfig.region });
   }
 
   async createThing(input: CreateThingInput): Promise<Result<CreatedThing>> {
@@ -232,7 +227,7 @@ export class AwsIotService {
                 } catch (error) {
                   failed = true;
                   if (controller.signal.aborted)
-                    throw new Error("AWS IoT search index batch timed out", { cause: error });
+                    throw new Error("AWS IoT search index batch timed out");
                   throw error;
                 } finally {
                   clearTimeout(timer);
