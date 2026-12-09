@@ -1,5 +1,5 @@
 import { isEditableTarget } from "./is-editable-target";
-import { activeShortcutList, visibleShortcutControl } from "./list-shortcuts";
+import { activeShortcutList, visible } from "./list-shortcuts";
 
 export function blockedByFocus(event: KeyboardEvent): boolean {
   return (
@@ -10,10 +10,10 @@ export function blockedByFocus(event: KeyboardEvent): boolean {
 export function focusInlineSearch(): boolean {
   const listInput = activeShortcutList()?.querySelector<HTMLInputElement>("[data-inline-search]");
   const input =
-    listInput && visibleShortcutControl(listInput)
+    listInput && visible(listInput)
       ? listInput
       : Array.from(document.querySelectorAll<HTMLInputElement>("[data-inline-search]")).find(
-          visibleShortcutControl,
+          visible,
         );
   if (!input || input.disabled) return false;
   input.focus();

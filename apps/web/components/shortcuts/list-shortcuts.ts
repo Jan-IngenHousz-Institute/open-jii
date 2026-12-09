@@ -1,6 +1,6 @@
 let lastUsedList: HTMLElement | null = null;
 
-function visible(element: HTMLElement): boolean {
+export function visible(element: HTMLElement): boolean {
   for (let node: HTMLElement | null = element; node; node = node.parentElement) {
     if (node.hidden || node.inert || node.getAttribute("aria-hidden") === "true") return false;
     const style = getComputedStyle(node);
@@ -21,10 +21,6 @@ export function activeShortcutList(): HTMLElement | null {
   return (
     Array.from(document.querySelectorAll<HTMLElement>("[data-shortcut-list]")).find(visible) ?? null
   );
-}
-
-export function visibleShortcutControl(element: HTMLElement): boolean {
-  return visible(element);
 }
 
 export function runListShortcut(key: "f" | "x" | "[" | "]"): boolean {
