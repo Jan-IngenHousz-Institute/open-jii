@@ -34,6 +34,22 @@ describe("useGlobalSearch", () => {
     expect(query.meta).toEqual({ principal: "user-a" });
   });
 
+  it("stops searching once the session has ended", async () => {
+    mockSession("user-a");
+    const searchRequest = server.mount(contract.search.globalSearch, { body: { results: [] } });
+    const queryClient = createTestQueryClient();
+    const { result, rerender } = renderHook(() => useGlobalSearch("photosynthesis"), {
+      queryClient,
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    mockSession(undefined);
+    rerender();
+
+    expect(queryClient.isFetching()).toBe(0);
+    expect(searchRequest.callCount).toBe(1);
+  });
+
   it("stays in the searching state while the session is resolving", async () => {
     mockSession(undefined, true);
     const { result } = renderHook(() => useGlobalSearch("photosynthesis"));

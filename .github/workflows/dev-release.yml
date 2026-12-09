@@ -27,6 +27,11 @@ on:
         required: false
         type: string
         default: ""
+      allow_deletions:
+        description: "Resource addresses this run may delete or replace although they hold data, comma-separated. Leave empty unless a plan stopped on them."
+        required: false
+        type: string
+        default: ""
 
 concurrency:
   group: main-deploy-${{ github.ref }}
@@ -48,4 +53,5 @@ jobs:
       deploy_infrastructure: ${{ inputs.deploy_infrastructure || false }}
       deploy_all: ${{ inputs.deploy_all || false }}
       deploy_app: ${{ inputs.deploy_app || '' }}
+      allow_deletions: ${{ inputs.allow_deletions || '' }}
     secrets: inherit

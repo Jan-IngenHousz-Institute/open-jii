@@ -280,5 +280,32 @@
     "signInAgain": "Erneut anmelden",
     "lastSignInMethod": "Sie können Ihre einzige Anmeldemöglichkeit nicht entfernen.",
     "disconnectError": "{{provider}} konnte nicht getrennt werden. Bitte versuchen Sie es erneut."
+  },
+  "changeEmail": {
+    "button": "E-Mail ändern",
+    "title": "E-Mail-Adresse ändern",
+    "description": "Wir senden einen sechsstelligen Code an die neue Adresse.",
+    "label": "Neue E-Mail-Adresse",
+    "help": "Ihre aktuelle Adresse, {{email}}, funktioniert weiter, bis Sie den Code eingeben.",
+    "cancel": "Abbrechen",
+    "sendCode": "Code senden",
+    "invalidAddress": "Geben Sie eine gültige E-Mail-Adresse ein.",
+    "sameAddress": "Das ist bereits Ihre E-Mail-Adresse.",
+    "codeTitle": "Code eingeben",
+    "codeDescription": "Wir haben einen Code an {{email}} gesendet, sofern diese Adresse verwendet werden kann.",
+    "codeLabel": "Sechsstelliger Code",
+    "resendPrompt": "Nichts erhalten?",
+    "resend": "Code erneut senden",
+    "noCodeHint": "Nach einer Minute noch kein Code? Prüfen Sie die Adresse auf Tippfehler. Sie ist möglicherweise auch nicht verfügbar.",
+    "back": "Zurück",
+    "confirm": "Bestätigen",
+    "errorWrongCode": "Dieser Code ist nicht richtig. Prüfen Sie die neueste E-Mail, oder senden Sie den Code erneut.",
+    "errorExpired": "Dieser Code ist abgelaufen. Senden Sie den Code erneut, um einen neuen zu erhalten.",
+    "errorTooManyCodes": "Zu viele falsche Codes. Senden Sie den Code erneut, um einen neuen zu erhalten.",
+    "errorTooManyRequests": "Zu viele Versuche. Warten Sie eine Minute und versuchen Sie es erneut.",
+    "errorGeneric": "Die Adresse konnte nicht geändert werden. Versuchen Sie es erneut, oder verwenden Sie eine andere Adresse.",
+    "doneTitle": "E-Mail-Adresse geändert",
+    "doneBody": "Anmeldecodes und E-Mails von openJII gehen jetzt an {{email}}. Verwenden Sie diese Adresse bei Ihrer nächsten Anmeldung. Wir haben {{previousEmail}} über die Änderung informiert.",
+    "done": "Fertig"
   }
 }

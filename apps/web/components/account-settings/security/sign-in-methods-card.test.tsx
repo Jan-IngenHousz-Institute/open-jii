@@ -81,6 +81,35 @@ describe("SignInMethodsCard", () => {
       expect(screen.getByText("signInMethods.emailUnusable")).toBeInTheDocument();
       expect(screen.queryByText("signInMethods.emailBadge")).not.toBeInTheDocument();
     });
+
+    it("offers to change a confirmed address beside the badge", () => {
+      render(<SignInMethodsCard />);
+
+      const email = tile("signInMethods.emailTitle");
+      expect(email.getByText("signInMethods.emailBadge")).toBeInTheDocument();
+      expect(email.getByRole("button", { name: "changeEmail.button" })).toBeInTheDocument();
+    });
+
+    it("offers no change without a confirmed address", () => {
+      signedInAs({ email: ORCID_ID, emailVerified: false });
+
+      render(<SignInMethodsCard />);
+
+      expect(
+        tile("signInMethods.emailTitle").queryByRole("button", { name: "changeEmail.button" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("treats a real address that was never confirmed as no address, offering no change", () => {
+      signedInAs({ email: EMAIL, emailVerified: false });
+
+      render(<SignInMethodsCard />);
+
+      const email = tile("signInMethods.emailTitle");
+      expect(email.getByText("signInMethods.emailUnusable")).toBeInTheDocument();
+      expect(email.queryByText("signInMethods.emailBadge")).not.toBeInTheDocument();
+      expect(email.queryByRole("button", { name: "changeEmail.button" })).not.toBeInTheDocument();
+    });
   });
 
   describe("the passkeys tile", () => {
@@ -182,6 +211,23 @@ describe("SignInMethodsCard", () => {
       expect(link).toHaveAttribute("href", `https://orcid.org/${ORCID_ID}`);
       expect(link).toHaveAttribute("target", "_blank");
       expect(authClient.accountInfo).not.toHaveBeenCalled();
+    });
+
+    it("drops the connected tiles once the session has ended", async () => {
+      withAccounts([GITHUB_ROW]);
+      const { rerender } = render(<SignInMethodsCard />);
+      await waitFor(() =>
+        expect(
+          tile("GitHub").getByRole("button", { name: "signInMethods.disconnect" }),
+        ).toBeInTheDocument(),
+      );
+
+      signedInAs(null);
+      rerender(<SignInMethodsCard />);
+
+      expect(
+        screen.queryByRole("button", { name: "signInMethods.disconnect" }),
+      ).not.toBeInTheDocument();
     });
 
     it("lets an account with a confirmed address disconnect its only provider", async () => {

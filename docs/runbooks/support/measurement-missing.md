@@ -162,8 +162,9 @@ ORDER BY kinesis_arrival_time
 
 One more kind of damage shows only in silver: a sample that is not a JSON array leaves the row's
 macro list empty, so its macros never run. On `clean_data`, `NOT startswith(ltrim(sample), '[')
-AND get_json_object(sample, '$.macros') IS NOT NULL AND size(macros) = 0` finds it. `metrics.ops_ingest_quality` counts each reason over the
-last day, and their share is `ingest-bad-payload-rate` on the board and in the daily report.
+AND get_json_object(sample, '$.macros') IS NOT NULL AND size(macros) = 0` finds it. The heartbeat
+file's `ingest_quality` detail line counts each reason over the last day, and their share is
+`ingest-bad-payload-rate` on the board and in the daily report.
 
 A row in gold is what the platform shows. If the researcher still cannot see it, look at how the
 web view filters it, not at the pipeline.

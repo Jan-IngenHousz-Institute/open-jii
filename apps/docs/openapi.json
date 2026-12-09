@@ -6556,11 +6556,6 @@
                                       }
                                     ]
                                   },
-                                  "totalMeasurements": {
-                                    "type": "integer",
-                                    "minimum": 0,
-                                    "maximum": 9007199254740991
-                                  },
                                   "lastReportedAt": {
                                     "anyOf": [
                                       {
@@ -6578,7 +6573,6 @@
                                   "firmware",
                                   "version",
                                   "battery",
-                                  "totalMeasurements",
                                   "lastReportedAt"
                                 ]
                               },
@@ -6895,11 +6889,6 @@
                                         }
                                       ]
                                     },
-                                    "totalMeasurements": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
                                     "lastReportedAt": {
                                       "anyOf": [
                                         {
@@ -6917,7 +6906,6 @@
                                     "firmware",
                                     "version",
                                     "battery",
-                                    "totalMeasurements",
                                     "lastReportedAt"
                                   ]
                                 },
@@ -32823,7 +32811,8 @@
                               "data_upload_completed",
                               "data_upload_failed",
                               "api_key_created",
-                              "passkey_added"
+                              "passkey_added",
+                              "email_address_changed"
                             ],
                             "type": "string"
                           },

@@ -16,7 +16,7 @@ export function MethodTile({
   note?: string;
 }) {
   return (
-    <div className="rounded-lg border p-3.5">
+    <div className="@container rounded-lg border p-3.5">
       <div className="flex items-center gap-3">
         <div
           className={

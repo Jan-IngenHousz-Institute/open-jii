@@ -51,19 +51,23 @@ import {
   apiKeys,
   ensurePersonalOrganization,
   eq,
+  newsletterOperations,
   verifications,
 } from "@repo/database";
 
 import { AppModule } from "../app.module";
+import { SingleReplyExpressAdapter } from "../common/http/single-reply-express.adapter";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { ExperimentDataOutboxWorker } from "../experiments/application/services/experiment-data-outbox.worker";
 import { ExportRunReconcilerService } from "../experiments/application/services/export-run-reconciler.service";
 import { UploadRunReconcilerService } from "../experiments/application/services/upload-run-reconciler.service";
+import { NewsletterQueueWorker } from "../newsletter/application/services/newsletter-queue.worker";
 import { NotificationOutboxWorker } from "../notifications/application/services/notification-outbox.worker";
 import { requestsTo } from "./local-requests";
 import { MockAnalyticsAdapter } from "./mocks/adapters/analytics.adapter.mock";
 import { QuietExperimentDataOutboxWorker } from "./quiet-experiment-data-outbox.worker";
 import { QuietExportRunReconcilerService } from "./quiet-export-run-reconciler";
+import { QuietNewsletterQueueWorker } from "./quiet-newsletter-queue.worker";
 import { QuietNotificationOutboxWorker } from "./quiet-notification-outbox.worker";
 import { QuietUploadRunReconcilerService } from "./quiet-upload-run-reconciler";
 import { emptyStore, testStoreAdmin } from "./store-admin";
@@ -138,6 +142,7 @@ export class TestHarness {
       moduleBuilder
         .overrideProvider(UploadRunReconcilerService)
         .useClass(QuietUploadRunReconcilerService);
+      moduleBuilder.overrideProvider(NewsletterQueueWorker).useClass(QuietNewsletterQueueWorker);
 
       for (const [name, { real, mock }] of Object.entries(ADAPTERS) as [
         AdapterKey,
@@ -150,9 +155,10 @@ export class TestHarness {
 
       this._module = await moduleBuilder.compile();
 
-      this.app = this._module.createNestApplication<INestApplication<App>>({
-        logger: false,
-      });
+      this.app = this._module.createNestApplication<INestApplication<App>>(
+        new SingleReplyExpressAdapter(),
+        { logger: false },
+      );
 
       this._request = await requestsTo(this.app);
     }
@@ -295,6 +301,8 @@ export class TestHarness {
     // Verifications key off an email rather than a user id, so nothing cascades
     // them; a real sign-in writes them and they would otherwise accumulate.
     await this.database.delete(verifications).execute();
+    // Kept when their account goes, so nothing cascades them either.
+    await this.database.delete(newsletterOperations).execute();
     await this.database.delete(users).execute();
   }
 

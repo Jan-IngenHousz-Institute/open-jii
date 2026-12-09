@@ -38,6 +38,11 @@ on:
         required: false
         type: boolean
         default: false
+      allow_deletions:
+        description: "Resource addresses the OpenTofu applies may delete or replace although they hold data, comma-separated"
+        required: false
+        type: string
+        default: ""
 
 concurrency:
   group: deploy-${{ inputs.environment }}
@@ -211,6 +216,7 @@ jobs:
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
+      allow_deletions: ${{ inputs.allow_deletions }}
     secrets: inherit
 
   deploy-infrastructure:
@@ -229,6 +235,7 @@ jobs:
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
+      allow_deletions: ${{ inputs.allow_deletions }}
     secrets: inherit
 
   # Each job below runs only if every deploy job it needs either succeeded or

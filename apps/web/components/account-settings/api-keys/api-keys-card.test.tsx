@@ -1,7 +1,8 @@
+import { createSession, createUseSessionResult } from "@/test/factories";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 
-import { authClient } from "@repo/auth/client";
+import { authClient, useSession } from "@repo/auth/client";
 
 import { ApiKeysCard } from "./api-keys-card";
 
@@ -9,10 +10,41 @@ const DAY = 86_400_000;
 
 describe("ApiKeysCard", () => {
   beforeEach(() => {
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
     vi.mocked(authClient.apiKey.list).mockResolvedValue({
       data: { apiKeys: [], total: 0 },
       error: null,
     });
+  });
+
+  afterEach(() => {
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+  });
+
+  it("drops the key rows once the session has ended", async () => {
+    vi.mocked(authClient.apiKey.list).mockResolvedValue({
+      data: {
+        apiKeys: [
+          {
+            id: "k1",
+            name: "CI key",
+            start: "jii_abc",
+            createdAt: "2026-07-01T00:00:00.000Z",
+            expiresAt: null,
+            lastRequest: null,
+          },
+        ],
+        total: 1,
+      },
+      error: null,
+    });
+    const { rerender } = render(<ApiKeysCard />);
+    expect(await screen.findByText("CI key")).toBeInTheDocument();
+
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+    rerender(<ApiKeysCard />);
+
+    expect(screen.queryByText("CI key")).not.toBeInTheDocument();
   });
 
   it("shows a loading skeleton while keys load", () => {

@@ -31,7 +31,7 @@ MicroBatchExecution: Starting __materialization_mat_clean_data_1 [id = e6fe32b4-
 ## Act
 
 - **A flow failing on the data:** find the rows in the error, then fix the code that cannot read them,
-  or keep them out with an expectation in the stage before. Deploy, and the flow resumes from its
+  or keep them out with a filter in the stage before. Deploy, and the flow resumes from its
   checkpoint.
 - **The cluster:** a driver short of memory needs [driver-heap](driver-heap.md). For anything else,
   the pipeline's cluster events in the workspace say why each cluster ended.

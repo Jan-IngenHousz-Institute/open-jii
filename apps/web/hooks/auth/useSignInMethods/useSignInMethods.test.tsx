@@ -1,3 +1,4 @@
+import { createSession, createUseSessionResult } from "@/test/factories";
 import { renderHook, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePasskeys } from "~/hooks/auth/usePasskeys/usePasskeys";
@@ -7,10 +8,9 @@ import { authClient, useSession } from "@repo/auth/client";
 import { useSignInMethods } from "./useSignInMethods";
 
 function signedInAs(user: { email: string; emailVerified: boolean } | null) {
-  vi.mocked(useSession).mockReturnValue({
-    data: user ? { user, session: {} } : null,
-    isPending: false,
-  } as ReturnType<typeof useSession>);
+  vi.mocked(useSession).mockReturnValue(
+    createUseSessionResult({ data: user ? createSession({ user }) : null }),
+  );
 }
 
 describe("useSignInMethods", () => {
@@ -55,12 +55,15 @@ describe("useSignInMethods", () => {
     expect(result.current.methods).toBeUndefined();
   });
 
-  it("stays undefined without a session", async () => {
+  it("stays undefined without a session", () => {
     signedInAs(null);
 
-    const { result } = renderHook(() => useSignInMethods());
+    const { result } = renderHook(() => ({
+      methods: useSignInMethods(),
+      passkeys: usePasskeys(),
+    }));
 
-    await waitFor(() => expect(authClient.listAccounts).toHaveBeenCalled());
-    expect(result.current).toBeUndefined();
+    expect(result.current.passkeys.fetchStatus).toBe("idle");
+    expect(result.current.methods).toBeUndefined();
   });
 });

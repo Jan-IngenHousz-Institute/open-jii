@@ -42,7 +42,6 @@ export interface ExperimentDeviceReportedDto {
   firmware: string | null;
   version: string | null;
   battery: number | null;
-  totalMeasurements: number;
   lastReportedAt: string | null;
 }
 

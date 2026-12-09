@@ -16,6 +16,13 @@ import type {
 import type { DatabricksPort as HealthDatabricksPort } from "../../../health/core/ports/databricks.port";
 import type { DeviceLifecycleEventRow } from "../../../iot/core/models/device-lifecycle-event.model";
 import type {
+  DeviceBatteryRow,
+  DeviceFirmwareVersionRow,
+  DeviceMacroRow,
+  DeviceMeasurementRow,
+  DevicePayloadBreakdownRow,
+  DeviceThroughputRow,
+  DeviceWindow,
   ExperimentDeviceSeriesRow,
   ExperimentDeviceStatsRow,
   ExperimentPublisherRow,
@@ -24,15 +31,6 @@ import type {
   GroupLifecycleEventRow,
   GroupThroughputRow,
   MonitoringReadOptions,
-} from "../../../iot/core/ports/databricks.port";
-import type {
-  DeviceBatteryRow,
-  DeviceFirmwareVersionRow,
-  DeviceMacroRow,
-  DeviceMeasurementRow,
-  DevicePayloadBreakdownRow,
-  DeviceThroughputRow,
-  DeviceWindow,
 } from "../../../iot/core/ports/device-reads.port";
 import { MetricsTable } from "../../../metrics/core/models/metrics-table.model";
 import type {
@@ -391,12 +389,11 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
     );
   }
 
-  /**
-   * The configured device serving view adds measurement counts to the latest
-   * device attributes.
-   */
+  /** The configured device serving view holds the latest device attributes. */
   async getExperimentDeviceStats(
     experimentId: string,
+    _from: string,
+    _to: string,
     limit: number,
   ): Promise<Result<ExperimentDeviceStatsRow[]>> {
     const result = await this.runMonitoringQuery(
@@ -408,7 +405,6 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
           "device_firmware",
           "device_version",
           "device_battery",
-          "total_measurements",
           "processed_timestamp",
         ],
         whereConditions: [["experiment_id", experimentId]],
@@ -429,7 +425,6 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
         firmware: row[index.device_firmware] ?? null,
         version: row[index.device_version] ?? null,
         battery: this.toNumberOrNull(row[index.device_battery]),
-        totalMeasurements: Number(row[index.total_measurements] ?? 0),
         lastReportedAt: this.toIsoOrNull(row[index.processed_timestamp]),
       })),
     );

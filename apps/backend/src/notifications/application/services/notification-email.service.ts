@@ -300,7 +300,18 @@ const NOTIFICATION_EMAILS: { [T in NotificationType]?: EmailSender<T> } = {
     email.sendApiKeyCreatedNotification({ keyName: params.keyName, email: recipientEmail }),
   passkey_added: (email, { params, recipientEmail }) =>
     email.sendPasskeyAddedNotification({ passkeyName: params.passkeyName, email: recipientEmail }),
+  // By the time this sends, the account's address is the new one; the notice is for the old.
+  email_address_changed: (email, { params }) =>
+    email.sendEmailAddressChangedNotification({ email: params.previousEmail }),
 };
+
+/**
+ * Types whose email goes to an address in their own params rather than to the recipient's
+ * current one, so a recipient with no deliverable address of their own still gets it.
+ */
+const ADDRESSED_FROM_PARAMS: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  "email_address_changed",
+]);
 
 /** Turns a stored notification into the email its type sends. */
 @Injectable()
@@ -313,6 +324,10 @@ export class NotificationEmailService {
   /** False for a type whose email has not moved onto dispatch yet. */
   hasEmail(type: NotificationType): boolean {
     return NOTIFICATION_EMAILS[type] !== undefined;
+  }
+
+  isAddressedFromParams(type: NotificationType): boolean {
+    return ADDRESSED_FROM_PARAMS.has(type);
   }
 
   async send<T extends NotificationType>(
