@@ -297,6 +297,31 @@ describe("<NotificationsPage />", () => {
     expect(screen.getByText("empty.filteredTitle")).toBeVisible();
   });
 
+  it("clears every filter from the Clear filters button", async () => {
+    server.mount(contract.notifications.getUnreadNotificationCount, { body: { count: 0 } });
+    const spy = server.mount(contract.notifications.listNotifications, { body: page([]) });
+    const user = userEvent.setup();
+
+    render(<NotificationsPage />);
+    await screen.findByText("empty.description");
+    expect(screen.queryByRole("button", { name: "common.clearFilters" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "filters.unread" }));
+    await user.click(categoryFilter());
+    await user.click(screen.getByRole("option", { name: "categories.data_jobs.label" }));
+    await waitFor(() =>
+      expect(lastQuery(spy)).toMatchObject({ readState: "unread", category: "data_jobs" }),
+    );
+    const filteredCalls = spy.calls.length;
+    await user.click(await screen.findByRole("button", { name: "common.clearFilters" }));
+
+    await waitFor(() => expect(spy.calls.length).toBeGreaterThan(filteredCalls));
+    const cleared = lastQuery(spy);
+    expect(cleared?.readState).toBe("all");
+    expect(cleared).not.toHaveProperty("category");
+    expect(screen.queryByRole("button", { name: "common.clearFilters" })).not.toBeInTheDocument();
+  });
+
   it("snaps back into range when the result set shrinks under the current page", async () => {
     server.mount(contract.notifications.getUnreadNotificationCount, { body: { count: 1 } });
     // Page 2 has emptied out, as the Unread view does when the last row on it is

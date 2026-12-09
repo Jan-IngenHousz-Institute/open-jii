@@ -1,14 +1,13 @@
 "use client";
 
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
-import { iconMap } from "@/components/navigation/navigation-config";
-import {
-  CHEATSHEET_OPEN_EVENT,
-  COMMAND_PALETTE_OPEN_EVENT,
-} from "@/components/shortcuts/shortcuts-root";
-import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
+import type { CreateSection } from "@/components/shortcuts/create-request";
+import { isKeyedShortcut } from "@/components/shortcuts/shortcut-catalogue";
+import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
+import { useRequestCreate } from "@/components/shortcuts/use-request-create";
+import { useShortcuts } from "@/components/shortcuts/use-shortcuts";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
-import { HelpCircle, Keyboard, Send, Sparkles } from "lucide-react";
+import { HelpCircle } from "lucide-react";
 import * as React from "react";
 import { env } from "~/env";
 
@@ -25,21 +24,15 @@ import {
 import { DialogTitle } from "@repo/ui/components/dialog";
 
 import { CheatsheetDialog } from "./cheatsheet-dialog";
+import type { PaletteEntry } from "./palette-entry";
 import { SearchResultItem } from "./search-result-item";
-
-interface PaletteEntry {
-  id: string;
-  labelKey: string;
-  group: "pages" | "actions";
-  icon?: React.ComponentType<{ className?: string }>;
-  shortcut?: string;
-  run: () => void;
-}
 
 export function CommandPalette({ locale }: { locale: string }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useDepartureRouter();
+  const requestCreate = useRequestCreate(locale);
+  const shortcuts = useShortcuts(locale);
   const { t } = useTranslation("navigation");
 
   React.useEffect(() => {
@@ -65,101 +58,43 @@ export function CommandPalette({ locale }: { locale: string }) {
 
   const { results, isSearching, isError, enabled } = useGlobalSearch(query);
 
-  const entries: PaletteEntry[] = React.useMemo(
-    () => [
-      {
-        id: "page.dashboard",
-        labelKey: "commandPalette.entries.home",
-        group: "pages",
-        icon: iconMap.LayoutDashboard,
-        shortcut: "G H",
-        run: () => navigate(`/${locale}/platform`),
-      },
-      {
-        id: "page.experiments",
-        labelKey: "commandPalette.entries.experiments",
-        group: "pages",
-        icon: iconMap.Leaf,
-        shortcut: "G E",
-        run: () => navigate(`/${locale}/platform/experiments`),
-      },
-      {
-        id: "page.workbooks",
-        labelKey: "commandPalette.entries.workbooks",
-        group: "pages",
-        icon: iconMap.BookOpen,
-        shortcut: "G W",
-        run: () => navigate(`/${locale}/platform/workbooks`),
-      },
-      {
-        id: "page.protocols",
-        labelKey: "commandPalette.entries.protocols",
-        group: "pages",
-        icon: iconMap.FileSliders,
-        shortcut: "G P",
-        run: () => navigate(`/${locale}/platform/protocols`),
-      },
-      {
-        id: "page.macros",
-        labelKey: "commandPalette.entries.macros",
-        group: "pages",
-        icon: iconMap.Code,
-        shortcut: "G M",
-        run: () => navigate(`/${locale}/platform/macros`),
-      },
-      {
-        id: "page.organizations",
-        labelKey: "commandPalette.entries.organizations",
-        group: "pages",
-        icon: iconMap.Building2,
-        shortcut: "G O",
-        run: () => navigate(`/${locale}/platform/organizations`),
-      },
-      {
-        id: "page.transfer",
-        labelKey: "commandPalette.entries.transferRequests",
-        group: "pages",
-        icon: Send,
-        shortcut: "G T",
-        run: () => navigate(`/${locale}/platform/transfer-request`),
-      },
-      {
-        id: "page.settings",
-        labelKey: "commandPalette.entries.settings",
-        group: "pages",
-        icon: iconMap.Settings,
-        shortcut: "G S",
-        run: () => navigate(`/${locale}/platform/account`),
-      },
-      {
-        id: "action.create-experiment",
-        labelKey: "commandPalette.entries.createExperiment",
-        group: "actions",
-        icon: iconMap.CirclePlus,
-        run: () => navigate(`/${locale}/platform/experiments/new`),
-      },
-      {
-        id: "action.whats-new",
-        labelKey: "commandPalette.entries.openWhatsNew",
-        group: "actions",
-        icon: Sparkles,
-        shortcut: "G R",
+  const create = React.useCallback(
+    (section: CreateSection) => {
+      setOpen(false);
+      setQuery("");
+      requestCreate(section);
+    },
+    [requestCreate],
+  );
+
+  const entries: PaletteEntry[] = React.useMemo(() => {
+    const fromCatalogue = shortcuts
+      .flatMap((shortcut) =>
+        shortcut.palette
+          ? [
+              {
+                keys: isKeyedShortcut(shortcut) ? shortcut.keys : [],
+                target: shortcut.target,
+                palette: shortcut.palette,
+              },
+            ]
+          : [],
+      )
+      .map(({ keys, target, palette }) => ({
+        id: palette.id,
+        labelKey: palette.labelKey,
+        group: palette.group,
+        icon: palette.icon,
+        shortcut: keys.length > 0 ? keys.join(" ") : undefined,
         run: () => {
+          if (target.kind === "path") return navigate(target.path);
+          if (target.kind === "create") return create(target.section);
           setOpen(false);
-          window.dispatchEvent(new Event(WHATS_NEW_OPEN_EVENT));
+          window.dispatchEvent(new Event(target.event));
         },
-      },
-      {
-        id: "action.cheatsheet",
-        labelKey: "commandPalette.entries.showKeyboardShortcuts",
-        group: "actions",
-        icon: Keyboard,
-        shortcut: "?",
-        run: () => {
-          setOpen(false);
-          window.dispatchEvent(new Event(CHEATSHEET_OPEN_EVENT));
-        },
-      },
+      }));
+    return [
+      ...fromCatalogue,
       {
         id: "action.help",
         labelKey: "commandPalette.entries.openDocumentation",
@@ -170,9 +105,8 @@ export function CommandPalette({ locale }: { locale: string }) {
           window.open(env.NEXT_PUBLIC_DOCS_URL, "_blank", "noopener,noreferrer");
         },
       },
-    ],
-    [locale, navigate],
-  );
+    ];
+  }, [shortcuts, navigate, create]);
 
   // Filtering is disabled on the Command (server results are pre-ranked), so we filter the static
   // navigation entries ourselves with a simple case-insensitive substring match.

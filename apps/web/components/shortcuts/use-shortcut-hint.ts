@@ -8,6 +8,7 @@ export interface ShortcutHint {
   id: number;
   keys: string[];
   label: string;
+  prefix: boolean;
 }
 
 // Single-slot store, kept separate from the toast store so the two never evict each other.
@@ -20,9 +21,9 @@ function emit() {
   for (const listener of listeners) listener(current);
 }
 
-export function showShortcutHint(hint: { keys: string[]; label: string }) {
+export function showShortcutHint(hint: { keys: string[]; label: string; prefix?: boolean }) {
   counter += 1;
-  current = { id: counter, keys: hint.keys, label: hint.label };
+  current = { id: counter, keys: hint.keys, label: hint.label, prefix: hint.prefix ?? false };
   emit();
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {

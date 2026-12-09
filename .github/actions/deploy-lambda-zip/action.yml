@@ -16,6 +16,10 @@ inputs:
   sha:
     description: "Commit SHA, used to build a unique staging key"
     required: true
+  smoke-test:
+    description: "Bash run from the root of the unpacked archive before it is uploaded; a failure stops the deploy"
+    required: false
+    default: ""
 outputs:
   version:
     description: "Published Lambda version"
@@ -27,10 +31,21 @@ runs:
     - name: Zip, stage in S3, and deploy to Lambda
       id: deploy
       shell: bash
+      env:
+        SMOKE_TEST: ${{ inputs.smoke-test }}
       run: |
         echo "Zipping ${{ inputs.source-dir }}..."
         ZIP_PATH="$(pwd)/$(dirname "${{ inputs.source-dir }}")/${{ inputs.zip-name }}"
-        (cd "${{ inputs.source-dir }}" && zip -rq "$ZIP_PATH" .)
+        # Links stay links: a followed one becomes a copy that looks for its dependencies from the wrong folder.
+        (cd "${{ inputs.source-dir }}" && zip -rqy "$ZIP_PATH" .)
+
+        if [[ -n "$SMOKE_TEST" ]]; then
+          echo "Smoke testing the unpacked archive..."
+          UNPACKED="$(mktemp -d)"
+          unzip -q "$ZIP_PATH" -d "$UNPACKED"
+          (cd "$UNPACKED" && bash -euo pipefail -c "$SMOKE_TEST")
+          rm -rf "$UNPACKED"
+        fi
 
         # Direct --zip-file upload is capped at ~70MB; stage via S3 (250MB limit) under a per-run key
         S3_KEY="_deploy-tmp/${{ inputs.zip-name }}-${{ inputs.sha }}-${{ github.run_id }}-${{ github.run_attempt }}.zip"
