@@ -12,7 +12,7 @@ export const useUnreadNotificationCount = () => {
   return useQuery(
     orpc.notifications.getUnreadNotificationCount.queryOptions({
       queryKey: withPrincipal(orpc.notifications.getUnreadNotificationCount.queryKey(), userId),
-      enabled: !isSessionPending,
+      enabled: !isSessionPending && !!userId,
       refetchInterval: POLL_INTERVAL_MS,
       refetchOnWindowFocus: true,
     }),

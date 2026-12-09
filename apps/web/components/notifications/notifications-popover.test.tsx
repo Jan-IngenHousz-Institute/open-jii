@@ -1,6 +1,7 @@
+import { createSession, createUseSessionResult } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { Notification } from "@repo/api/domains/notification/notification.schema";
@@ -27,6 +28,10 @@ function page(items: Notification[]) {
 }
 
 describe("<NotificationsPopover />", () => {
+  beforeEach(() => {
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
+  });
+
   // Files share a module registry here, so the two account mocks go back to their
   // defaults rather than following the suite into the next file.
   afterEach(() => {

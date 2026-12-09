@@ -3,7 +3,7 @@ import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { QueryClient } from "@tanstack/react-query";
 import { HttpResponse, http } from "msw";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import { useSession } from "@repo/auth/client";
@@ -73,6 +73,10 @@ function withCategory(category: string, enabled: boolean) {
 }
 
 describe("<NotificationPreferencesCard />", () => {
+  beforeEach(() => {
+    sessionFor("user-1");
+  });
+
   // `clearAllMocks` leaves a per-test `mockReturnValue` in place, and `isolate: false`
   // shares the module registry with the files after this one.
   afterEach(() => {

@@ -1,7 +1,8 @@
+import { createSession, createUseSessionResult } from "@/test/factories";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { authClient } from "@repo/auth/client";
+import { authClient, useSession } from "@repo/auth/client";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { PasskeyCreatePrompt } from "./passkey-create-prompt";
@@ -16,12 +17,14 @@ describe("PasskeyCreatePrompt", () => {
     localStorage.clear();
     sessionStorage.clear();
     vi.stubGlobal("PublicKeyCredential", class PublicKeyCredential {});
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
     vi.mocked(authClient.passkey.listUserPasskeys).mockResolvedValue({ data: [], error: null });
     vi.mocked(authClient.getLastUsedLoginMethod).mockReturnValue(null);
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult());
   });
 
   it("invites a passkey-less user and creates a passkey in place", async () => {

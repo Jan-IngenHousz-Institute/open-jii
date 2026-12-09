@@ -23,7 +23,7 @@ export function useGlobalSearch(query: string, limit = DEFAULT_LIMIT) {
   const trimmed = query.trim();
   const [debouncedQuery, isDebounced] = useDebounce(trimmed, SEARCH_DEBOUNCE_MS);
   const enabled = debouncedQuery.length >= MIN_QUERY_LENGTH;
-  const queryEnabled = enabled && !isSessionPending;
+  const queryEnabled = enabled && !isSessionPending && !!userId;
   const input = { query: debouncedQuery, limit };
 
   const result = useQuery(

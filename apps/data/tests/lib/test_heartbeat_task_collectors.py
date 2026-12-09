@@ -14,6 +14,10 @@ from typing import Any, cast
 
 import pytest
 from openjii.heartbeat import (
+    ACTIVE_CONTRIBUTORS_7D_METRIC,
+    ACTIVE_DEVICES_7D_METRIC,
+    ACTIVE_DEVICES_30D_METRIC,
+    ACTIVE_EXPERIMENTS_7D_METRIC,
     DATA_NAMESPACE,
     FLOW_BATCH_P95_METRIC,
     FLOW_BATCHES_DETAIL,
@@ -21,14 +25,25 @@ from openjii.heartbeat import (
     FLOW_RESTARTS_METRIC,
     HEALTHCHECK_AGE_METRIC,
     HEALTHCHECK_LATENCY_METRIC,
+    INGEST_BAD_PAYLOAD_RATE_METRIC,
     INGEST_IDLE_METRIC,
+    INGEST_QUALITY_DETAIL,
     MACRO_IDLE_METRIC,
+    MAX_DETAIL_ROWS,
+    MEASUREMENTS_7D_METRIC,
+    MEASUREMENTS_24H_METRIC,
+    SILENT_DEVICES_DETAIL,
+    SILENT_DEVICES_METRIC,
+    USAGE_NAMESPACE,
     WATCHED_FLOWS,
+    activity_sql,
     bronze_idle_sql,
     detail,
     ingest_healthcheck_sql,
+    ingest_quality_sql,
     latest_pipeline_hour,
     observation,
+    silent_roster_sql,
 )
 from pyspark.sql import DataFrame, SparkSession
 
@@ -39,6 +54,10 @@ _NAMES = {
     "HISTORY_DEPTH",
     "log",
     "data_point",
+    "usage_point",
+    "collect_activity",
+    "collect_device_silence",
+    "collect_ingest_quality",
     "idle_minutes",
     "collect_ingest_healthcheck",
     "collect_path_idle",
@@ -77,7 +96,23 @@ def _task(session: SparkSession) -> dict[str, Any]:
         "ENVIRONMENT": "dev",
         "INGEST_HEALTHCHECKS": "ingest_healthchecks",
         "RAW_DATA": "raw_data",
+        "CLEAN_DATA": "clean_data",
+        "DEVICE_LAST_ACTIVITY": "device_last_activity",
         "EXPERIMENT_MACRO_DATA": "experiment_macro_data",
+        "USAGE_NAMESPACE": USAGE_NAMESPACE,
+        "MEASUREMENTS_24H_METRIC": MEASUREMENTS_24H_METRIC,
+        "MEASUREMENTS_7D_METRIC": MEASUREMENTS_7D_METRIC,
+        "ACTIVE_DEVICES_7D_METRIC": ACTIVE_DEVICES_7D_METRIC,
+        "ACTIVE_DEVICES_30D_METRIC": ACTIVE_DEVICES_30D_METRIC,
+        "ACTIVE_EXPERIMENTS_7D_METRIC": ACTIVE_EXPERIMENTS_7D_METRIC,
+        "ACTIVE_CONTRIBUTORS_7D_METRIC": ACTIVE_CONTRIBUTORS_7D_METRIC,
+        "SILENT_DEVICES_METRIC": SILENT_DEVICES_METRIC,
+        "SILENT_DEVICES_DETAIL": SILENT_DEVICES_DETAIL,
+        "INGEST_BAD_PAYLOAD_RATE_METRIC": INGEST_BAD_PAYLOAD_RATE_METRIC,
+        "INGEST_QUALITY_DETAIL": INGEST_QUALITY_DETAIL,
+        "activity_sql": activity_sql,
+        "silent_roster_sql": silent_roster_sql,
+        "ingest_quality_sql": ingest_quality_sql,
         "INGEST_IDLE_METRIC": INGEST_IDLE_METRIC,
         "MACRO_IDLE_METRIC": MACRO_IDLE_METRIC,
         "bronze_idle_sql": bronze_idle_sql,
@@ -97,6 +132,7 @@ def _task(session: SparkSession) -> dict[str, Any]:
         "FLOW_BATCH_P95_METRIC": FLOW_BATCH_P95_METRIC,
         "FLOW_BATCHES_DETAIL": FLOW_BATCHES_DETAIL,
         "detail": detail,
+        "MAX_DETAIL_ROWS": MAX_DETAIL_ROWS,
     }
     exec(compile(ast.Module(body=body, type_ignores=[]), _TASK_PATH, "exec"), namespace)
     return namespace
@@ -109,6 +145,8 @@ def drop_views(spark: SparkSession) -> Iterator[None]:
     spark.catalog.dropTempView("history")
     spark.catalog.dropTempView("ingest_healthchecks")
     spark.catalog.dropTempView("raw_data")
+    spark.catalog.dropTempView("clean_data")
+    spark.catalog.dropTempView("device_last_activity")
 
 
 def _history(spark: SparkSession, *commits: tuple[int, str, dict[str, str]]) -> None:
@@ -181,6 +219,106 @@ def test_a_health_check_table_with_a_message_emits_its_age_and_latency(spark: Sp
     records = _collect(spark)
 
     assert {record["metric"] for record in records} == {HEALTHCHECK_AGE_METRIC, HEALTHCHECK_LATENCY_METRIC}
+
+
+def _silver(spark: SparkSession, *rows: tuple[str, str | None, int]) -> None:
+    """Silver rows of one experiment and device: a client, its person, and minutes since it arrived."""
+    spark.createDataFrame(rows, "client_id STRING, user_id STRING, minutes_ago INT").selectExpr(
+        "'exp-1' AS experiment_id",
+        "'sensor-1' AS device_id",
+        "client_id",
+        "user_id",
+        "CAST(current_timestamp() - make_interval(0, 0, 0, 0, 0, minutes_ago) AS TIMESTAMP) AS timestamp",
+        "CAST(current_timestamp() - make_interval(0, 0, 0, 0, 0, minutes_ago) AS TIMESTAMP) AS processed_timestamp",
+        "'[]' AS sample",
+        "CAST(array() AS ARRAY<STRING>) AS macros",
+    ).createOrReplaceTempView("clean_data")
+
+
+def _run(spark: SparkSession, collector: str) -> list[dict]:
+    return cast(Callable[[datetime], list[dict]], _task(spark)[collector])(_NOW)
+
+
+def test_activity_publishes_the_six_usage_gauges_from_silver(spark: SparkSession) -> None:
+    _silver(spark, ("mobile_a", "ada", 30), ("mobile_a", "ada", 3000), ("logger_b", None, 3000))
+
+    records = _run(spark, "collect_activity")
+
+    assert {record["namespace"] for record in records} == {USAGE_NAMESPACE}
+    assert {record["metric"]: record["value"] for record in records} == {
+        MEASUREMENTS_24H_METRIC: 1,
+        MEASUREMENTS_7D_METRIC: 3,
+        ACTIVE_DEVICES_7D_METRIC: 1,
+        ACTIVE_DEVICES_30D_METRIC: 1,
+        ACTIVE_EXPERIMENTS_7D_METRIC: 1,
+        ACTIVE_CONTRIBUTORS_7D_METRIC: 1,
+    }
+
+
+def test_device_silence_publishes_the_count_and_the_roster_it_counted(spark: SparkSession) -> None:
+    _silver(spark, ("quiet", None, 180), ("publishing", None, 5))
+    spark.createDataFrame(
+        [], "client_id STRING, last_event_type STRING, last_event_at TIMESTAMP"
+    ).createOrReplaceTempView("device_last_activity")
+
+    count, roster = _run(spark, "collect_device_silence")
+
+    assert (count["metric"], count["value"]) == (SILENT_DEVICES_METRIC, 1)
+    assert (roster["detail"], roster["total"]) == (SILENT_DEVICES_DETAIL, 1)
+    assert roster["rows"][0]["client_id"] == "quiet"
+    assert roster["rows"][0]["silent_for_minutes"] == 180
+
+
+def test_device_silence_counts_every_silent_device_and_collects_only_the_roster(spark: SparkSession) -> None:
+    _silver(spark, ("an_hour", None, 90), ("a_day", None, 1500), ("three_hours", None, 180))
+    spark.createDataFrame(
+        [], "client_id STRING, last_event_type STRING, last_event_at TIMESTAMP"
+    ).createOrReplaceTempView("device_last_activity")
+    task = _task(spark)
+    task["MAX_DETAIL_ROWS"] = 2
+
+    count, roster = task["collect_device_silence"](_NOW)
+
+    assert count["value"] == 3
+    assert roster["total"] == 3
+    assert [row["client_id"] for row in roster["rows"]] == ["a_day", "three_hours"]
+    assert "silent_devices" not in roster["rows"][0]
+
+
+def test_device_silence_publishes_a_zero_and_an_empty_roster_when_no_device_is_silent(
+    spark: SparkSession,
+) -> None:
+    _silver(spark, ("publishing", None, 5))
+    spark.createDataFrame(
+        [], "client_id STRING, last_event_type STRING, last_event_at TIMESTAMP"
+    ).createOrReplaceTempView("device_last_activity")
+
+    count, roster = _run(spark, "collect_device_silence")
+
+    assert count["value"] == 0
+    assert (roster["rows"], roster["total"], roster["truncated"]) == ([], 0, False)
+
+
+def test_ingest_quality_publishes_the_bad_share_as_a_percentage_with_its_reasons(spark: SparkSession) -> None:
+    _silver(spark, ("mobile_a", "ada", 30))
+    spark.sql("""
+        SELECT IF(parsed, named_struct('topic', 't', 'timestamp', current_timestamp(), 'device_id', 'd'), NULL)
+                 AS parsed_data,
+               'exp-1' AS experiment_id,
+               current_timestamp() - INTERVAL 1 HOUR AS ingestion_timestamp
+        FROM VALUES (true), (true), (false) AS t(parsed)
+    """).createOrReplaceTempView("raw_data")
+
+    share, reasons = _run(spark, "collect_ingest_quality")
+
+    assert (share["metric"], share["value"], share["unit"]) == (
+        INGEST_BAD_PAYLOAD_RATE_METRIC,
+        33.33,
+        "Percent",
+    )
+    assert reasons["detail"] == INGEST_QUALITY_DETAIL
+    assert reasons["rows"][0]["unparseable_rows"] == 1
+    assert reasons["rows"][0]["ingested_rows"] == 3
 
 
 def _progress(name: str, duration: int) -> str:

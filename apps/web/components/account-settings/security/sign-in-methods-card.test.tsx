@@ -213,6 +213,23 @@ describe("SignInMethodsCard", () => {
       expect(authClient.accountInfo).not.toHaveBeenCalled();
     });
 
+    it("drops the connected tiles once the session has ended", async () => {
+      withAccounts([GITHUB_ROW]);
+      const { rerender } = render(<SignInMethodsCard />);
+      await waitFor(() =>
+        expect(
+          tile("GitHub").getByRole("button", { name: "signInMethods.disconnect" }),
+        ).toBeInTheDocument(),
+      );
+
+      signedInAs(null);
+      rerender(<SignInMethodsCard />);
+
+      expect(
+        screen.queryByRole("button", { name: "signInMethods.disconnect" }),
+      ).not.toBeInTheDocument();
+    });
+
     it("lets an account with a confirmed address disconnect its only provider", async () => {
       withAccounts([GITHUB_ROW]);
 
