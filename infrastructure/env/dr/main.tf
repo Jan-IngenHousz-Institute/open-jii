@@ -8,7 +8,8 @@
 #     no DNS validation wait. The regional ALB cert (eu-west-1) is still created
 #     fresh since prod's ALB cert lives in eu-central-1.
 #   - Databricks modules are OMITTED — it's a global SaaS service unaffected by
-#     an AWS regional outage; prod workspace credentials are passed via tfvars
+#     an AWS regional outage; prod workspace ids are passed via tfvars and its
+#     credential is set with `pnpm secrets:set dr`
 #   - The large-payload and export buckets are DR-local: the backend signs links against them,
 #     but the prod Databricks workspace neither reads nor writes them, so large payloads wait
 #     for failback and exports started during a failover fail

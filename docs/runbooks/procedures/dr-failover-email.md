@@ -19,7 +19,9 @@ DR's distributions claim the primary environment's domain names, which CloudFron
 primary's exist ([OJD-2871](https://linear.app/openjii/issue/OJD-2871)).
 
 While SES in eu-central-1 still works, DR's backend sends through it. Copy the primary
-environment's address and its other secrets into DR's, then redeploy DR's backend:
+environment's address and its other secrets into DR's, then redeploy DR's backend. Do this before
+anyone opens DR's web address: the web server reads the Contentful secret once when it starts, and
+keeps empty settings if the secret had no value then.
 
 ```bash
 for secret in auth databricks contentful mailchimp; do

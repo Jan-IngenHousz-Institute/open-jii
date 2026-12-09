@@ -105,6 +105,7 @@ export const secrets = {
     ],
   },
   ses: {
+    dr: true,
     name: (env: Environment) => `openjii-ses-secrets-${env}`,
     keys: ["AUTH_EMAIL_SERVER", "BACKEND_EMAIL_SERVER"],
   },

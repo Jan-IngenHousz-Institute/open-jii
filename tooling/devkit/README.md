@@ -453,7 +453,7 @@ start.
 | `play-review`          | `openjii-play-review-sign-in-<env>`  | `AUTH_PLAY_REVIEW_EMAIL`, `AUTH_PLAY_REVIEW_OTP`                                                                                                          |
 | `serving-store-<role>` | `openjii-serving-store-<env>-<role>` | `username`, `password`, for each of `admin`, `writer`, `reloader` and `reader`                                                                            |
 
-DR holds `auth`, `contentful`, `mailchimp` and `databricks` too, in eu-west-1. `pnpm secrets:set dr
+DR holds `auth`, `contentful`, `mailchimp`, `databricks` and `ses` too, in eu-west-1. `pnpm secrets:set dr
 <secret>` writes them with the `openjii-prod` profile, since DR runs in the account of the
 environment it stands in for. `pnpm secrets:set dr <secret> --copy-from prod` copies the keys above
 from prod's secret instead of reading stdin, and prints only their names; a drill against dev uses

@@ -58,7 +58,7 @@ describe("parseArgs", () => {
 
   it("offers DR only the secrets DR holds, and copies only into DR", () => {
     expect(() => parseArgs(["dr", "serving-store-reader"])).toThrow(
-      "DR has no serving-store-reader; it holds auth, contentful, mailchimp, databricks",
+      "DR has no serving-store-reader; it holds auth, contentful, mailchimp, databricks, ses",
     );
     expect(() => parseArgs(["prod", "auth", "--copy-from", "dev"])).toThrow("only for dr");
     expect(() => parseArgs(["dr", "auth", "--copy-from", "prod", "--key", "AUTH_SECRET"])).toThrow(
