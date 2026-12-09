@@ -1,6 +1,5 @@
 "use client";
 
-import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
 import { modifierLabel } from "@/lib/platform";
 import { useHotkey } from "@tanstack/react-hotkeys";
@@ -16,11 +15,12 @@ import { GoToSequence } from "./go-to-sequence";
 import type { GoToShortcut } from "./go-to-shortcut";
 import { blockedByFocus, focusInlineSearch } from "./keyboard-shortcut-target";
 import { runListShortcut, trackListInteraction } from "./list-shortcuts";
-import { isKeyedShortcut, MOD_KEY, shortcutById, shortcutsFor } from "./shortcut-catalogue";
+import { isKeyedShortcut, MOD_KEY, shortcutById } from "./shortcut-catalogue";
 import type { KeyedShortcut } from "./shortcut-catalogue";
 import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
 import { useRequestCreate } from "./use-request-create";
 import { showShortcutHint } from "./use-shortcut-hint";
+import { useShortcuts } from "./use-shortcuts";
 
 const GUARD_OPTS = { preventDefault: false, stopPropagation: false } as const;
 
@@ -29,13 +29,9 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   const pathname = usePathname();
   const requestCreate = useRequestCreate(locale);
   const { toggleSidebar } = useSidebar();
-  const isCalibrationEnabled = useIsCalibrationEnabled();
   const { t } = useTranslation("navigation");
 
-  const shortcuts = React.useMemo(
-    () => shortcutsFor({ locale, flags: { calibrations: isCalibrationEnabled } }),
-    [locale, isCalibrationEnabled],
-  );
+  const shortcuts = useShortcuts(locale);
   const commandPalette = shortcutById(shortcuts, "commandPalette");
   const toggleSidebarKey = shortcutById(shortcuts, "toggleSidebar");
   const openSheet = shortcutById(shortcuts, "openSheet");

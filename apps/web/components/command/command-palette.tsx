@@ -1,11 +1,11 @@
 "use client";
 
-import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
 import type { CreateSection } from "@/components/shortcuts/create-request";
-import { isKeyedShortcut, shortcutsFor } from "@/components/shortcuts/shortcut-catalogue";
+import { isKeyedShortcut } from "@/components/shortcuts/shortcut-catalogue";
 import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { useRequestCreate } from "@/components/shortcuts/use-request-create";
+import { useShortcuts } from "@/components/shortcuts/use-shortcuts";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { HelpCircle } from "lucide-react";
 import * as React from "react";
@@ -32,7 +32,7 @@ export function CommandPalette({ locale }: { locale: string }) {
   const [query, setQuery] = React.useState("");
   const router = useDepartureRouter();
   const requestCreate = useRequestCreate(locale);
-  const isCalibrationEnabled = useIsCalibrationEnabled();
+  const shortcuts = useShortcuts(locale);
   const { t } = useTranslation("navigation");
 
   React.useEffect(() => {
@@ -68,7 +68,7 @@ export function CommandPalette({ locale }: { locale: string }) {
   );
 
   const entries: PaletteEntry[] = React.useMemo(() => {
-    const fromCatalogue = shortcutsFor({ locale, flags: { calibrations: isCalibrationEnabled } })
+    const fromCatalogue = shortcuts
       .flatMap((shortcut) =>
         shortcut.palette
           ? [
@@ -106,7 +106,7 @@ export function CommandPalette({ locale }: { locale: string }) {
         },
       },
     ];
-  }, [locale, navigate, create, isCalibrationEnabled]);
+  }, [shortcuts, navigate, create]);
 
   // Filtering is disabled on the Command (server results are pre-ranked), so we filter the static
   // navigation entries ourselves with a simple case-insensitive substring match.

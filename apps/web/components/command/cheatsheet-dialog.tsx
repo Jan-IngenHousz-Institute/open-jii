@@ -1,10 +1,9 @@
 "use client";
 
-import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { Kbd, KbdSequence } from "@/components/command/kbd";
-import { shortcutsFor } from "@/components/shortcuts/shortcut-catalogue";
 import { CHEATSHEET_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { useShortcutHint } from "@/components/shortcuts/use-shortcut-hint";
+import { useShortcuts } from "@/components/shortcuts/use-shortcuts";
 import { useLocale } from "@/hooks/useLocale";
 import { modifierLabel } from "@/lib/platform";
 import * as React from "react";
@@ -17,15 +16,10 @@ import { buildSections } from "./cheatsheet-sections";
 export function CheatsheetDialog() {
   const [open, setOpen] = React.useState(false);
   const [mod, setMod] = React.useState("⌘");
-  const isCalibrationEnabled = useIsCalibrationEnabled();
-  const locale = useLocale();
+  const shortcuts = useShortcuts(useLocale());
   const { t } = useTranslation("navigation");
   React.useEffect(() => setMod(modifierLabel()), []);
-  const sections = React.useMemo(
-    () =>
-      buildSections(shortcutsFor({ locale, flags: { calibrations: isCalibrationEnabled } }), mod),
-    [locale, mod, isCalibrationEnabled],
-  );
+  const sections = React.useMemo(() => buildSections(shortcuts, mod), [shortcuts, mod]);
 
   React.useEffect(() => {
     const onToggle = () => setOpen((prev) => !prev);
