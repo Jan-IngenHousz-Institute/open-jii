@@ -10,7 +10,7 @@ import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { createSearchResult } from "@/test/factories";
 import { render, renderHook, screen, userEvent, act, waitFor } from "@/test/test-utils";
 import { usePathname } from "next/navigation";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { env } from "~/env";
 
 import type { SearchResult } from "@repo/api/domains/search/search.schema";
@@ -44,6 +44,8 @@ function openPalette() {
     window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
   });
 }
+
+afterEach(() => sessionStorage.clear());
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -191,7 +193,6 @@ describe("CommandPalette", () => {
       const create = vi.fn();
       renderHook(() => useCreateRequest("calibrations", create));
       expect(create).toHaveBeenCalledTimes(1);
-      sessionStorage.clear();
     },
   );
 
