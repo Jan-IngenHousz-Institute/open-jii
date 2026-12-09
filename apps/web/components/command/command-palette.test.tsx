@@ -1,4 +1,5 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
+import { useCreateRequest } from "@/components/shortcuts/create-request";
 import {
   CHEATSHEET_OPEN_EVENT,
   COMMAND_PALETTE_OPEN_EVENT,
@@ -7,7 +8,8 @@ import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
 import { WorkbookCreateDialog } from "@/components/workbook-overview/workbook-create-dialog";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { createSearchResult } from "@/test/factories";
-import { render, screen, userEvent, act, waitFor } from "@/test/test-utils";
+import { render, renderHook, screen, userEvent, act, waitFor } from "@/test/test-utils";
+import { usePathname } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { env } from "~/env";
 
@@ -118,6 +120,7 @@ describe("CommandPalette", () => {
       "commandPalette.entries.createWorkbook",
       "commandPalette.entries.createOrganization",
       "commandPalette.entries.registerDevice",
+      "commandPalette.entries.createCalibration",
       "commandPalette.entries.openWhatsNew",
       "commandPalette.entries.showKeyboardShortcuts",
       "commandPalette.entries.openDocumentation",
@@ -169,6 +172,34 @@ describe("CommandPalette", () => {
     openPalette();
     await screen.findByPlaceholderText("commandPalette.placeholder");
     expect(screen.queryByText("commandPalette.entries.calibrations")).not.toBeInTheDocument();
+  });
+
+  it.each(["/en-US/platform/experiments", "/en-US/platform/calibrations/cal-1"])(
+    "creates a calibration from %s on arrival at the calibration list",
+    async (pathname) => {
+      vi.mocked(usePathname).mockReturnValue(pathname);
+      const user = userEvent.setup();
+      const { router } = render(
+        <CalibrationFlagProvider isEnabled>
+          <CommandPalette locale="en-US" />
+        </CalibrationFlagProvider>,
+      );
+      openPalette();
+      await user.click(await screen.findByText("commandPalette.entries.createCalibration"));
+
+      expect(router.push).toHaveBeenCalledExactlyOnceWith("/en-US/platform/calibrations");
+      const create = vi.fn();
+      renderHook(() => useCreateRequest("calibrations", create));
+      expect(create).toHaveBeenCalledTimes(1);
+      sessionStorage.clear();
+    },
+  );
+
+  it("offers no calibration create while calibration is flagged off", async () => {
+    render(<CommandPalette locale="en-US" />);
+    openPalette();
+    await screen.findByPlaceholderText("commandPalette.placeholder");
+    expect(screen.queryByText("commandPalette.entries.createCalibration")).not.toBeInTheDocument();
   });
 
   it("closes and clears the query on Escape", async () => {

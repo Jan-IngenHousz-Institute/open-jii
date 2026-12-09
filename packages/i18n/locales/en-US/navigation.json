@@ -83,7 +83,8 @@
       "createMacro": "Create macro",
       "createWorkbook": "Create workbook",
       "createOrganization": "Create organization",
-      "registerDevice": "Register device"
+      "registerDevice": "Register device",
+      "createCalibration": "Create calibration"
     },
     "result": {
       "inParent": "in {{title}}"
