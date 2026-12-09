@@ -209,6 +209,16 @@ jobs:
           zip-name: server-function.zip
           assets-bucket: ${{ env.ASSETS_BUCKET }}
           sha: ${{ steps.get-sha.outputs.sha }}
+          # Next loads the packages it leaves out of its chunks through these links, on first use.
+          smoke-test: |
+            cd apps/web/.next
+            for external in node_modules/*; do
+              name="$(basename "$external")"
+              node --input-type=module -e 'await import(process.argv[1])' "$name" || {
+                echo "::error::The packed server function cannot load ${name}"
+                exit 1
+              }
+            done
 
       - name: Get Previous Server Alias Version
         id: get-server-alias
