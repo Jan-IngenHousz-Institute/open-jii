@@ -1,5 +1,6 @@
 "use client";
 
+import { SortableChipList } from "@/components/shared/sortable-chips/sortable-chip-list";
 import { Plus, X } from "lucide-react";
 import type { ChangeEvent, KeyboardEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -10,7 +11,6 @@ import {
   zProfileInterests,
 } from "@repo/api/domains/user/user.schema";
 import { useTranslation } from "@repo/i18n";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 
@@ -41,8 +41,15 @@ export function ResearchInterestsField({
   const addRef = useRef<HTMLButtonElement>(null);
   const removeRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const handledFocus = useRef<FocusTarget>(null);
-  const atLimit = interests.length >= PROFILE_INTERESTS_MAX;
-
+  // A dropped order shows at once and stays until the saved list arrives, or a failure undoes it.
+  const [movedOrder, setMovedOrder] = useState<string[] | null>(null);
+  const [storedInterests, setStoredInterests] = useState(interests);
+  if (storedInterests !== interests) {
+    setStoredInterests(interests);
+    setMovedOrder(null);
+  }
+  const shown = movedOrder ?? interests;
+  const atLimit = shown.length >= PROFILE_INTERESTS_MAX;
   useEffect(() => {
     if (!focusTarget || handledFocus.current === focusTarget) return;
     handledFocus.current = focusTarget;
@@ -58,10 +65,10 @@ export function ResearchInterestsField({
   };
 
   const add = async () => {
-    const next = [...interests, draft];
+    const next = [...shown, draft];
     const parsed = zProfileInterests.safeParse(next);
     if (!parsed.success) {
-      const issue = parsed.error.issues.find((candidate) => candidate.path[0] === interests.length);
+      const issue = parsed.error.issues.find((candidate) => candidate.path[0] === shown.length);
       if (issue?.code === "custom") {
         const duplicate = (issue.params as { duplicate?: string } | undefined)?.duplicate;
         setError(
@@ -98,14 +105,26 @@ export function ResearchInterestsField({
     }
   };
 
-  const remove = async (index: number) => {
-    const next = interests.filter((_, position) => position !== index);
+  const remove = async (interest: string) => {
+    const index = shown.indexOf(interest);
+    const next = shown.filter((item) => item !== interest);
     try {
       await onSave(next);
     } catch {
       return;
     }
     setFocusTarget(index < next.length ? { kind: "chip", index } : { kind: "add" });
+  };
+
+  // A drop that changed the order saves at once; a failure puts the stored order back.
+  const saveOrder = async (order: string[]) => {
+    setMovedOrder(order);
+    try {
+      await onSave(order);
+    } catch {
+      // The page's own toast says why.
+      setMovedOrder(null);
+    }
   };
 
   const handleDraftChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -138,66 +157,80 @@ export function ResearchInterestsField({
           })}
         </span>
       </div>
-      <ul className="flex flex-wrap items-center gap-2">
-        {interests.map((interest, index) => (
-          <li key={interest}>
-            <Badge variant="secondary">
-              {interest}
-              {readOnly ? null : (
+      <SortableChipList
+        ids={shown}
+        onReorder={(order) => void saveOrder(order)}
+        reorderable={!readOnly}
+        waiting={isPending}
+        label={(interest) => interest}
+        handleLabel={(interest) =>
+          t("settings.ProfileInformationCard.reorderInterest", { interest })
+        }
+        trailing={
+          readOnly
+            ? undefined
+            : (interest, { index, copy, reordering }) =>
+                copy ? (
+                  <Button type="button" variant="ghost" size="icon-xs" tabIndex={-1}>
+                    <X aria-hidden />
+                  </Button>
+                ) : (
+                  // While a chip is lifted the remove buttons wait, so none acts on an order mid-move.
+                  <Button
+                    ref={(element) => {
+                      removeRefs.current[index] = element;
+                    }}
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => void remove(interest)}
+                    disabled={isPending || reordering}
+                    aria-label={t("settings.ProfileInformationCard.removeInterest", { interest })}
+                  >
+                    <X aria-hidden />
+                  </Button>
+                )
+        }
+        after={(reordering) =>
+          !atLimit && !readOnly ? (
+            <li>
+              {/* Hidden while a chip is lifted, so nothing is added to an order mid-move. */}
+              {isAdding && !reordering ? (
+                <>
+                  <label htmlFor={inputId} className="sr-only">
+                    {t("settings.ProfileInformationCard.addInterest")}
+                  </label>
+                  <Input
+                    id={inputId}
+                    value={draft}
+                    onChange={handleDraftChange}
+                    onBlur={() => closeInput(false)}
+                    // Read-only rather than disabled, so focus stays here through each save.
+                    readOnly={isPending}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? errorId : undefined}
+                    className="h-7 w-48"
+                    autoFocus
+                    onKeyDown={handleDraftKeyDown}
+                  />
+                </>
+              ) : (
                 <Button
-                  ref={(element) => {
-                    removeRefs.current[index] = element;
-                  }}
+                  ref={addRef}
                   type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => void remove(index)}
-                  disabled={isPending}
-                  aria-label={t("settings.ProfileInformationCard.removeInterest", { interest })}
+                  variant="dashed"
+                  size="chip"
+                  onClick={() => setIsAdding(true)}
+                  disabled={isPending || reordering}
                 >
-                  <X aria-hidden />
+                  <Plus aria-hidden />
+                  {t("settings.ProfileInformationCard.addInterest")}
                 </Button>
               )}
-            </Badge>
-          </li>
-        ))}
-        {!atLimit && !readOnly ? (
-          <li>
-            {isAdding ? (
-              <>
-                <label htmlFor={inputId} className="sr-only">
-                  {t("settings.ProfileInformationCard.addInterest")}
-                </label>
-                <Input
-                  id={inputId}
-                  value={draft}
-                  onChange={handleDraftChange}
-                  onBlur={() => closeInput(false)}
-                  // Read-only rather than disabled, so focus stays here through each save.
-                  readOnly={isPending}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? errorId : undefined}
-                  className="h-7 w-48"
-                  autoFocus
-                  onKeyDown={handleDraftKeyDown}
-                />
-              </>
-            ) : (
-              <Button
-                ref={addRef}
-                type="button"
-                variant="dashed"
-                size="chip"
-                onClick={() => setIsAdding(true)}
-                disabled={isPending}
-              >
-                <Plus aria-hidden />
-                {t("settings.ProfileInformationCard.addInterest")}
-              </Button>
-            )}
-          </li>
-        ) : null}
-      </ul>
+            </li>
+          ) : null
+        }
+      />
       {error ? (
         <p id={errorId} className="text-destructive text-xs">
           {error}

@@ -44,6 +44,7 @@
       "interestsHeading": "Research interests",
       "addInterest": "Add interest",
       "removeInterest": "Remove {{interest}}",
+      "reorderInterest": "Reorder {{interest}}",
       "interestsLimit": "Ten interests is the most a profile holds. Remove one to add another.",
       "interestDuplicate": "{{interest}} is already on your list.",
       "interestEmpty": "Type an interest before you press Enter.",

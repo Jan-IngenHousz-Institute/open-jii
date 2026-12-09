@@ -44,6 +44,7 @@
       "interestsHeading": "Onderzoeksinteresses",
       "addInterest": "Interesse toevoegen",
       "removeInterest": "{{interest}} verwijderen",
+      "reorderInterest": "{{interest}} verplaatsen",
       "interestsLimit": "Een profiel bevat maximaal tien interesses. Verwijder er een om een nieuwe toe te voegen.",
       "interestDuplicate": "{{interest}} staat al in je lijst.",
       "interestEmpty": "Typ een interesse voordat je op Enter drukt.",

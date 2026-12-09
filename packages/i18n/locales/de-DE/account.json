@@ -44,6 +44,7 @@
       "interestsHeading": "Forschungsinteressen",
       "addInterest": "Interesse hinzufügen",
       "removeInterest": "{{interest}} entfernen",
+      "reorderInterest": "{{interest}} verschieben",
       "interestsLimit": "Ein Profil enthält höchstens zehn Interessen. Entfernen Sie eines, um ein weiteres hinzuzufügen.",
       "interestDuplicate": "{{interest}} steht bereits auf Ihrer Liste.",
       "interestEmpty": "Geben Sie ein Interesse ein, bevor Sie die Eingabetaste drücken.",
