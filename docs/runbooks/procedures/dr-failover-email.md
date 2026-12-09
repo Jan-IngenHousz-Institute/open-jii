@@ -30,7 +30,13 @@ aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force
 A drill against dev copies dev's address with `--copy-from dev` and redeploys with
 `--profile openjii-dev`. The copy carries the primary environment's current access key, and running
 tasks keep the address they started with. So after [rotating](rotate-a-secret.md) that key, copy it
-again and redeploy DR's backend, and delete the older key only once the new tasks run.
+again, redeploy DR's backend, and delete the older key only once the old tasks have stopped. This
+returns when DR runs only the new deployment:
+
+```bash
+aws ecs wait services-stable --cluster backend-cluster-dr --services backend-dr \
+  --region eu-west-1 --profile openjii-prod
+```
 
 ## During a failover
 
