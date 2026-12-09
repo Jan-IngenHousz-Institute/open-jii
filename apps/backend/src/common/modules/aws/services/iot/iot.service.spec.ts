@@ -615,6 +615,62 @@ describe("AwsIotService", () => {
       },
     );
 
+    it.each([false, true])(
+      "caps concurrent searches across lookups (two lookups: %s)",
+      async (two) => {
+        const names = Array.from({ length: 400 }, (_, i) => `D${String(i)}`);
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        let active = 0;
+        let peak = 0;
+        iotMock.on(SearchIndexCommand).callsFake(async (input: SearchIndexCommandInput) => {
+          active++;
+          peak = Math.max(peak, active);
+          await gate;
+          active--;
+          return { things: namesFromQuery(input.queryString).map(indexedThing) };
+        });
+        const first = service.searchThingsConnectivity(names);
+        const second = two ? service.searchThingsConnectivity(names) : undefined;
+        expect(active).toBe(4);
+        release();
+        expectConnectivity(await first, names);
+        if (second) expectConnectivity(await second, names);
+        expect(peak).toBe(4);
+        expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(two ? 68 : 34);
+      },
+    );
+
+    it("keeps a slot through pagination and skips queued chunks after a late failure", async () => {
+      const names = Array.from({ length: 72 }, (_, i) => `D${String(i)}`);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      iotMock.on(SearchIndexCommand).callsFake(async (input: SearchIndexCommandInput) => {
+        const batch = namesFromQuery(input.queryString);
+        if (batch[0] === "D0") {
+          if (input.nextToken) throw new Error("page unavailable");
+          return { nextToken: "next" };
+        }
+        await gate;
+        return { things: batch.map(indexedThing) };
+      });
+      const pending = service.searchThingsConnectivity(names);
+      const result = await pending;
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_SEARCH_INDEX_FAILED);
+      expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(5);
+      expect(iotMock.commandCalls(SearchIndexCommand)[4].args[0].input.nextToken).toBe("next");
+      release();
+      iotMock.on(SearchIndexCommand).callsFake((input: SearchIndexCommandInput) => ({
+        things: namesFromQuery(input.queryString).map(indexedThing),
+      }));
+      expectConnectivity(await service.searchThingsConnectivity(["later"]), ["later"]);
+    });
+
     it("maps an AWS failure to the search-index error code", async () => {
       iotMock.on(SearchIndexCommand).rejects(new Error("index not ready"));
 

@@ -18,6 +18,7 @@ import { Injectable } from "@nestjs/common";
 import { ErrorCodes } from "../../../../utils/error-codes";
 import { AppError, Result, success, tryCatch } from "../../../../utils/fp-utils";
 import { AwsConfigService } from "../config/config.service";
+import { ConcurrencyLimiter } from "./concurrency-limiter";
 import type {
   CreateThingInput,
   CreatedThing,
@@ -30,6 +31,7 @@ import type {
 // both limits, keeping a conservative character budget.
 const SEARCH_INDEX_MAX_QUERY_CHARS = 900;
 const SEARCH_INDEX_MAX_TERMS = 12;
+const SEARCH_INDEX_MAX_CONCURRENCY = 4;
 // Thing names are quoted in the query: colons and hyphens are operators in the
 // fleet-index syntax, and an unquoted name makes the whole query invalid
 // (InvalidQueryException), which would degrade every device to "unknown".
@@ -38,6 +40,7 @@ const SEARCH_INDEX_TERM_OVERHEAD = 'thingName:""'.length + " OR ".length;
 @Injectable()
 export class AwsIotService {
   private readonly iotClient: IoTClient;
+  private readonly searchIndexLimiter = new ConcurrencyLimiter(SEARCH_INDEX_MAX_CONCURRENCY);
   private cachedDataEndpoint: string | null = null;
 
   constructor(private readonly awsConfig: AwsConfigService) {
@@ -210,8 +213,21 @@ export class AwsIotService {
     return tryCatch(
       async () => {
         const chunks = this.chunkThingNames(thingNames);
+        let failed = false;
         const documents = (
-          await Promise.all(chunks.map((chunk) => this.searchThingsChunk(chunk)))
+          await Promise.all(
+            chunks.map((chunk) =>
+              this.searchIndexLimiter.run(async () => {
+                if (failed) return [];
+                try {
+                  return await this.searchThingsChunk(chunk);
+                } catch (error) {
+                  failed = true;
+                  throw error;
+                }
+              }),
+            ),
+          )
         ).flat();
 
         const connectivity = new Map<string, ThingConnectivity>();
