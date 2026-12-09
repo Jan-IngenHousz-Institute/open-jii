@@ -57,6 +57,29 @@ function invite(overrides: Partial<NonNullable<PickerProps["emailInvite"]>> = {}
 const box = () => screen.getByRole("textbox", { name: "search" });
 
 describe("<PeoplePicker />", () => {
+  it("drops a G pressed while its results were open, even once they close", async () => {
+    const user = userEvent.setup();
+    const { router } = render(
+      <SidebarProvider>
+        <CalibrationFlagProvider isEnabled={false}>
+          <Harness rows={[person("u-1", "Cora Admin")]} clearLabel="Clear" />
+          <ShortcutsRoot locale="en-US" />
+        </CalibrationFlagProvider>
+      </SidebarProvider>,
+    );
+    await user.type(box(), "Co");
+    expect(await screen.findByText("Cora Admin")).toBeVisible();
+
+    const clear = screen.getByRole("button", { name: "Clear" });
+    clear.focus();
+    fireEvent.keyDown(clear, { key: "g" });
+    await user.click(clear);
+    await waitFor(() => expect(screen.queryByText("Cora Admin")).not.toBeInTheDocument());
+    fireEvent.keyDown(document.body, { key: "d" });
+
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("keeps single-key shortcuts out while its results are open", async () => {
     const { router } = render(
       <SidebarProvider>

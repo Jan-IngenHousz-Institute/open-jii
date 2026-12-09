@@ -2,6 +2,7 @@
 
 import { useHotkeySequence } from "@tanstack/react-hotkeys";
 
+import { goPrefixBlocked } from "./go-prefix";
 import type { GoToShortcut } from "./go-to-shortcut";
 import { blockedByFocus } from "./keyboard-shortcut-target";
 
@@ -18,7 +19,7 @@ export function GoToSequence({
   useHotkeySequence(
     ["G", shortcut.key],
     (event) => {
-      if (blockedByFocus(event)) return;
+      if (blockedByFocus(event) || goPrefixBlocked()) return;
       event.preventDefault();
       onNavigate(shortcut);
     },

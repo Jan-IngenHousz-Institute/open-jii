@@ -11,6 +11,7 @@ import { useTranslation } from "@repo/i18n";
 import { useSidebar } from "@repo/ui/components/sidebar";
 
 import { shortcutCreateSection } from "./create-request";
+import { trackGoPrefix } from "./go-prefix";
 import { GoToSequence } from "./go-to-sequence";
 import type { GoToShortcut } from "./go-to-shortcut";
 import { blockedByFocus, focusInlineSearch } from "./keyboard-shortcut-target";
@@ -75,7 +76,9 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   React.useEffect(() => {
     document.addEventListener("pointerdown", trackListInteraction, true);
     document.addEventListener("focusin", trackListInteraction, true);
+    document.addEventListener("keydown", trackGoPrefix, true);
     return () => {
+      document.removeEventListener("keydown", trackGoPrefix, true);
       document.removeEventListener("pointerdown", trackListInteraction, true);
       document.removeEventListener("focusin", trackListInteraction, true);
     };
