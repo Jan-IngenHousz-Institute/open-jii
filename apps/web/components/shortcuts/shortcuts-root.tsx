@@ -10,7 +10,7 @@ import * as React from "react";
 import { useTranslation } from "@repo/i18n";
 import { useSidebar } from "@repo/ui/components/sidebar";
 
-import { sectionFromPath } from "./create-request";
+import { shortcutCreateSection } from "./create-request";
 import { GoToSequence } from "./go-to-sequence";
 import type { GoToShortcut } from "./go-to-shortcut";
 import { blockedByFocus, focusInlineSearch } from "./keyboard-shortcut-target";
@@ -139,8 +139,8 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
     create.keys[0] as Hotkey,
     (event) => {
       if (blockedByFocus(event) || pathname.endsWith("/new")) return;
-      const section = sectionFromPath(pathname);
-      if (!section || section === "calibrations") return;
+      const section = shortcutCreateSection(pathname);
+      if (!section) return;
       event.preventDefault();
       requestCreate(section);
       hint(create);

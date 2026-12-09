@@ -7,12 +7,14 @@ const PENDING_CREATE_TTL_MS = 10_000;
 
 interface FormSection {
   opensInPlace: false;
+  byShortcut?: false;
 }
 
 interface DialogSection {
   opensInPlace: true;
   event: string;
   listPageOnly: boolean;
+  byShortcut?: false;
 }
 
 const SECTIONS = {
@@ -22,7 +24,12 @@ const SECTIONS = {
   organizations: { opensInPlace: false },
   workbooks: { opensInPlace: true, event: "openjii:create-workbook", listPageOnly: false },
   devices: { opensInPlace: true, event: "openjii:register-device", listPageOnly: false },
-  calibrations: { opensInPlace: true, event: "openjii:create-calibration", listPageOnly: true },
+  calibrations: {
+    opensInPlace: true,
+    event: "openjii:create-calibration",
+    listPageOnly: true,
+    byShortcut: false,
+  },
 } as const satisfies Record<string, FormSection | DialogSection>;
 
 export type CreateSection = keyof typeof SECTIONS;
@@ -47,6 +54,13 @@ export function sectionFromPath(pathname: string): CreateSection | undefined {
   const platformIndex = segments.indexOf("platform");
   const segment = platformIndex < 0 ? undefined : segments[platformIndex + 1];
   return isCreateSection(segment) ? segment : undefined;
+}
+
+export function shortcutCreateSection(pathname: string): CreateSection | undefined {
+  const section = sectionFromPath(pathname);
+  if (!section) return undefined;
+  const row: FormSection | DialogSection = SECTIONS[section];
+  return row.byShortcut === false ? undefined : section;
 }
 
 export function requestCreate(

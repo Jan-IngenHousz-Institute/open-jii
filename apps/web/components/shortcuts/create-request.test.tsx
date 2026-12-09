@@ -8,7 +8,12 @@ import { renderHook as renderBareHook } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { requestCreate, sectionFromPath, useCreateRequest } from "./create-request";
+import {
+  requestCreate,
+  sectionFromPath,
+  shortcutCreateSection,
+  useCreateRequest,
+} from "./create-request";
 import type { CreateSection, DialogCreateSection } from "./create-request";
 
 function request(section: CreateSection, pathname: string) {
@@ -61,6 +66,22 @@ describe("sectionFromPath", () => {
     "finds none on %s",
     (pathname) => {
       expect(sectionFromPath(pathname)).toBeUndefined();
+    },
+  );
+});
+
+describe("shortcutCreateSection", () => {
+  it.each([
+    ["/en-US/platform/experiments", "experiments"],
+    ["/en-US/platform/devices/device-1", "devices"],
+  ])("lets C create from %s", (pathname, section) => {
+    expect(shortcutCreateSection(pathname)).toBe(section);
+  });
+
+  it.each(["/en-US/platform/calibrations", "/en-US/platform/calibrations/cal-1"])(
+    "keeps C away from %s, where creating posts at once",
+    (pathname) => {
+      expect(shortcutCreateSection(pathname)).toBeUndefined();
     },
   );
 });
