@@ -11,7 +11,7 @@ import * as React from "react";
 import { useTranslation } from "@repo/i18n";
 import { useSidebar } from "@repo/ui/components/sidebar";
 
-import { requestCreate, sectionFromPath } from "./create-request";
+import { sectionFromPath } from "./create-request";
 import { GoToSequence } from "./go-to-sequence";
 import type { GoToShortcut } from "./go-to-shortcut";
 import { blockedByFocus, focusInlineSearch } from "./keyboard-shortcut-target";
@@ -19,6 +19,7 @@ import { runListShortcut, trackListInteraction } from "./list-shortcuts";
 import { isKeyedShortcut, MOD_KEY, shortcutById, shortcutsFor } from "./shortcut-catalogue";
 import type { KeyedShortcut } from "./shortcut-catalogue";
 import { CHEATSHEET_OPEN_EVENT, COMMAND_PALETTE_OPEN_EVENT } from "./shortcut-events";
+import { useRequestCreate } from "./use-request-create";
 import { showShortcutHint } from "./use-shortcut-hint";
 
 const GUARD_OPTS = { preventDefault: false, stopPropagation: false } as const;
@@ -26,6 +27,7 @@ const GUARD_OPTS = { preventDefault: false, stopPropagation: false } as const;
 export function ShortcutsRoot({ locale }: { locale: string }) {
   const router = useDepartureRouter();
   const pathname = usePathname();
+  const requestCreate = useRequestCreate(locale);
   const { toggleSidebar } = useSidebar();
   const isCalibrationEnabled = useIsCalibrationEnabled();
   const { t } = useTranslation("navigation");
@@ -144,11 +146,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
       const section = sectionFromPath(pathname);
       if (!section || section === "calibrations") return;
       event.preventDefault();
-      requestCreate(section, {
-        locale,
-        pathname,
-        navigate: router.pushThen,
-      });
+      requestCreate(section);
       hint(create);
     },
     GUARD_OPTS,

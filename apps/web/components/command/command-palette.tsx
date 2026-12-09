@@ -2,13 +2,12 @@
 
 import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
-import { requestCreate } from "@/components/shortcuts/create-request";
 import type { CreateSection } from "@/components/shortcuts/create-request";
 import { isKeyedShortcut, shortcutsFor } from "@/components/shortcuts/shortcut-catalogue";
 import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
+import { useRequestCreate } from "@/components/shortcuts/use-request-create";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { HelpCircle } from "lucide-react";
-import { usePathname } from "next/navigation";
 import * as React from "react";
 import { env } from "~/env";
 
@@ -32,7 +31,7 @@ export function CommandPalette({ locale }: { locale: string }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useDepartureRouter();
-  const pathname = usePathname();
+  const requestCreate = useRequestCreate(locale);
   const isCalibrationEnabled = useIsCalibrationEnabled();
   const { t } = useTranslation("navigation");
 
@@ -63,13 +62,9 @@ export function CommandPalette({ locale }: { locale: string }) {
     (section: CreateSection) => {
       setOpen(false);
       setQuery("");
-      requestCreate(section, {
-        locale,
-        pathname,
-        navigate: router.pushThen,
-      });
+      requestCreate(section);
     },
-    [locale, pathname, router],
+    [requestCreate],
   );
 
   const entries: PaletteEntry[] = React.useMemo(() => {
