@@ -1,4 +1,10 @@
-import { createSession, createUserProfile, createUserProfileResponse } from "@/test/factories";
+import {
+  createMyOrganization,
+  createSession,
+  createUserProfile,
+  createUserProfileResponse,
+} from "@/test/factories";
+import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import {
   createTestQueryClient,
@@ -8,10 +14,12 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { http, HttpResponse } from "msw";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { CreateUserProfileBody } from "@repo/api/domains/user/user.schema";
+import { useSession } from "@repo/auth/client";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { AccountSettings } from "./account-settings";
@@ -285,6 +293,54 @@ describe("<AccountSettings />", () => {
       expect(screen.getByTestId("profile-picture-card")).toHaveAttribute("data-readonly", readOnly);
     },
   );
+
+  it("says the save failed in plain words when the request has no error body", async () => {
+    mountGetProfile();
+    server.use(http.post(`${API_URL}/api/v1/users/profile`, () => HttpResponse.error()));
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />);
+
+    await user.click(await screen.findByRole("button", { name: "save-affiliation" }));
+
+    await waitFor(() => expect(saveRejected).toHaveBeenCalledTimes(1));
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith({
+      description: "settings.saveFailed",
+      variant: "destructive",
+    });
+  });
+
+  describe("Member of card", () => {
+    const signIn = (user: typeof signedInUser | null) =>
+      vi.mocked(useSession).mockReturnValue({
+        data: user ? { user } : null,
+        isPending: false,
+      } as ReturnType<typeof useSession>);
+
+    // The organizations query waits for a signed-in principal.
+    beforeEach(() => {
+      signIn(signedInUser);
+    });
+
+    afterEach(() => {
+      signIn(null);
+    });
+
+    it.each([
+      [false, true],
+      [true, false],
+    ])("with activated %s, disables the Member of switches: %s", async (activated, disabled) => {
+      mountGetProfile({ body: { ...profile, activated } });
+      server.mount(contract.organizations.listMyOrganizations, {
+        body: [createMyOrganization({ name: "Cowpea Drought Consortium", visibility: "public" })],
+      });
+      render(<AccountSettings user={signedInUser} />);
+
+      const memberSwitch = await screen.findByRole("switch");
+      if (disabled) expect(memberSwitch).toBeDisabled();
+      else expect(memberSwitch).toBeEnabled();
+    });
+  });
 
   describe("ORCID iD card", () => {
     const recordUrl = "https://orcid.org/0000-0002-1825-0097";

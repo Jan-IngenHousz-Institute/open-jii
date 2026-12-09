@@ -33,6 +33,15 @@ describe("ProfileLinksField", () => {
     expect(screen.getByText(`${P}.countOfMax:5:2`)).toBeInTheDocument();
   });
 
+  it("shows two identical links without a duplicate-key warning", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    setup([lab, lab]);
+
+    expect(screen.getAllByRole("link", { name: lab.url })).toHaveLength(2);
+    expect(consoleError.mock.calls.flat().join(" ")).not.toContain("same key");
+    consoleError.mockRestore();
+  });
+
   it("shows the empty prompt without links", () => {
     setup([]);
 
@@ -161,6 +170,28 @@ describe("ProfileLinksField", () => {
     expect(screen.getByLabelText(`${P}.linkAddress 1`)).toHaveValue("");
     expect(screen.queryByLabelText(`${P}.linkLabel 2`)).not.toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByLabelText(`${P}.linkLabel 1`));
+  });
+
+  it("stays open with what was typed when focus moves on to another control", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(
+      <>
+        <ProfileLinksField links={[lab]} onSave={onSave} />
+        <button type="button">elsewhere</button>
+      </>,
+    );
+
+    await openEditor(user);
+    await user.click(screen.getByRole("button", { name: `${P}.addLink` }));
+    await user.type(screen.getByLabelText(`${P}.linkLabel 2`), "Group page");
+    screen.getByRole("button", { name: "settings.save" }).focus();
+    await user.tab();
+
+    expect(screen.getByRole("button", { name: "elsewhere" })).toHaveFocus();
+    expect(screen.getByRole("group")).toBeInTheDocument();
+    expect(screen.getByLabelText(`${P}.linkLabel 2`)).toHaveValue("Group page");
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("closes on Escape and returns focus to the heading", async () => {

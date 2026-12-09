@@ -57,7 +57,9 @@ export function ProfileCountryField({
   // Sorted here rather than by cmdk, so replacing the whole search re-sorts the list too.
   const shown = query ? matching(countries, query, locale) : countries;
 
+  // The line stays focusable through a save, so focus can return to it; the save refuses instead.
   const handleOpenChange = (next: boolean) => {
+    if (next && isPending) return;
     if (next) closedOutside.current = false;
     setOpen(next);
     if (!next) setSearch("");
@@ -66,7 +68,7 @@ export function ProfileCountryField({
   const pick = async (code: string | null) => {
     handleOpenChange(false);
     const parsed = zProfileCountry.safeParse(code);
-    if (!parsed.success || parsed.data === value) return;
+    if (isPending || !parsed.success || parsed.data === value) return;
     try {
       await onSave(parsed.data);
     } catch {
@@ -139,7 +141,6 @@ export function ProfileCountryField({
             ref={lineRef}
             type="button"
             variant="ghost"
-            disabled={isPending}
             className="group flex h-auto w-full items-start justify-between gap-3 whitespace-normal px-3 py-2 text-left font-normal"
           >
             {line}

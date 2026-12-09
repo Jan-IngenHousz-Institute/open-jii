@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { Logger } from "@nestjs/common";
 import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
@@ -10,7 +11,7 @@ import type {
   UserProfileResponse,
 } from "@repo/api/domains/user/user.schema";
 import type { ErrorResponse } from "@repo/api/shared/errors";
-import { accounts, eq, users } from "@repo/database";
+import { accounts, eq, profiles, users } from "@repo/database";
 
 import { failure, AppError } from "../../common/utils/fp-utils";
 import type { SuperTestResponse } from "../../test/test-harness";
@@ -415,6 +416,41 @@ describe("UserController", () => {
         lastName: "Okafor",
         affiliation: "KNUST",
       });
+    });
+
+    it.each([
+      ["an empty body", {}],
+      ["only unknown keys", { junk: 1 }],
+    ])(
+      "answers 400 to %s for an existing profile, writes nothing and logs no error",
+      async (_, body) => {
+        const profileRow = () =>
+          testApp.database.select().from(profiles).where(eq(profiles.userId, testUserId));
+        const before = await profileRow();
+        const errorLog = vi.spyOn(Logger.prototype, "error");
+
+        const res: SuperTestResponse<ErrorResponse> = await testApp
+          .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
+          .withAuth(testUserId)
+          .send(body)
+          .expect(StatusCodes.BAD_REQUEST);
+
+        expect(res.body.message).toBe("There is nothing to save in this request");
+        expect(await profileRow()).toEqual(before);
+        expect(errorLog).not.toHaveBeenCalled();
+      },
+    );
+
+    it("answers a first profile with an empty body by asking for the name", async () => {
+      const newUserId = await testApp.createTestUser({ createProfile: false });
+
+      const res: SuperTestResponse<ErrorResponse> = await testApp
+        .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
+        .withAuth(newUserId)
+        .send({})
+        .expect(StatusCodes.BAD_REQUEST);
+
+      expect(res.body.message).toBe("A first and last name are needed to create a profile");
     });
 
     it("still refuses a name shorter than two characters", async () => {

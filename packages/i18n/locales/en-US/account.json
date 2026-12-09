@@ -64,7 +64,7 @@
     },
     "MemberOfCard": {
       "title": "Member of",
-      "description": "Public organizations you belong to. Choose which ones your researcher profile shows once profiles are available.",
+      "description": "Organizations you belong to. Choose which public ones your researcher profile shows once profiles are available.",
       "showOnProfile": "Show on profile",
       "help": "Membership of an openJII organization, not verified employment. A private organization is listed only while you have it switched on. Your personal workspace is never listed.",
       "privateNote": "This organization went private, so it no longer shows on your profile. It will show again if it becomes public, unless you switch this off. Once off, you can only switch it back on when the organization is public.",
@@ -111,7 +111,8 @@
     "cancel": "Cancel",
     "save": "Save changes",
     "saving": "Saving...",
-    "saved": "Account settings saved"
+    "saved": "Account settings saved",
+    "saveFailed": "We couldn't save your changes. Please try again."
   },
   "dangerZone": {
     "title": "Danger Zone",

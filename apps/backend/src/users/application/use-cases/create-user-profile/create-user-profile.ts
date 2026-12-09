@@ -46,6 +46,10 @@ export class CreateUserProfileUseCase {
       if (existingProfileResult.isFailure()) {
         return existingProfileResult;
       }
+      // Unknown keys are stripped by the contract, so a body can arrive with nothing to change.
+      if (existingProfileResult.value && Object.keys(data).length === 0) {
+        return failure(AppError.badRequest("There is nothing to save in this request"));
+      }
 
       const userProfileResult = await this.userRepository.transaction(async (tx) => {
         const profile = await this.userRepository.createOrUpdateUserProfile(tx, userId, data);

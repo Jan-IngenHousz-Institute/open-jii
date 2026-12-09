@@ -64,7 +64,7 @@
     },
     "MemberOfCard": {
       "title": "Mitglied von",
-      "description": "Öffentliche Organisationen, denen Sie angehören. Wählen Sie, welche Ihr Forschendenprofil zeigt, sobald Profile verfügbar sind.",
+      "description": "Organisationen, denen Sie angehören. Wählen Sie, welche öffentlichen Ihr Forschendenprofil zeigt, sobald Profile verfügbar sind.",
       "showOnProfile": "Im Profil zeigen",
       "help": "Mitgliedschaft in einer openJII-Organisation, keine bestätigte Anstellung. Eine private Organisation wird nur aufgeführt, solange Sie sie eingeschaltet haben. Ihr persönlicher Arbeitsbereich wird nie aufgeführt.",
       "privateNote": "Diese Organisation ist privat geworden und wird daher nicht mehr in Ihrem Profil gezeigt. Sie wird wieder gezeigt, wenn sie öffentlich wird, es sei denn, Sie schalten dies aus. Ausgeschaltet können Sie es erst wieder einschalten, wenn die Organisation öffentlich ist.",
@@ -111,7 +111,8 @@
     "cancel": "Abbrechen",
     "save": "Änderungen speichern",
     "saving": "Speichern...",
-    "saved": "Kontoeinstellungen gespeichert"
+    "saved": "Kontoeinstellungen gespeichert",
+    "saveFailed": "Ihre Änderungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut."
   },
   "dangerZone": {
     "title": "Gefahrenzone",

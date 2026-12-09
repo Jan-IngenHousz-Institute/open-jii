@@ -41,8 +41,8 @@ export function ProfileLinksField({
     max: PROFILE_LINKS_MAX,
   });
 
-  const closeEditor = (focusOpener: boolean) => {
-    returnFocus.current = focusOpener;
+  const closeEditor = () => {
+    returnFocus.current = true;
     setIsEditing(false);
   };
 
@@ -98,8 +98,9 @@ export function ProfileLinksField({
       )}
       {links.length > 0 ? (
         <ul className="space-y-1 px-3">
-          {links.map((link) => (
-            <li key={`${link.label}-${link.url}`} className="min-w-0 break-words text-sm">
+          {/* Keyed by position: two links can be identical, and this list is never reordered. */}
+          {links.map((link, index) => (
+            <li key={index} className="min-w-0 break-words text-sm">
               <span className="font-medium">{link.label}</span>{" "}
               <a
                 href={link.url}

@@ -116,7 +116,8 @@ export function ResearchInterestsField({
   const handleDraftKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      void add();
+      // The box stays focused through a save, so a second Enter must not send it again.
+      if (!isPending) void add();
     }
     if (event.key === "Escape") {
       event.preventDefault();

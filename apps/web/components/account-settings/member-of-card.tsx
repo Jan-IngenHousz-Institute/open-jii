@@ -15,7 +15,12 @@ import { useTranslation } from "@repo/i18n";
 import { Badge } from "@repo/ui/components/badge";
 import { Switch } from "@repo/ui/components/switch";
 
-export function MemberOfCard() {
+interface MemberOfCardProps {
+  /** A deactivated account sees its organizations but cannot change what its profile shows. */
+  readOnly?: boolean;
+}
+
+export function MemberOfCard({ readOnly = false }: MemberOfCardProps) {
   const { t } = useTranslation("account");
   const locale = useLocale();
   const organizationsQuery = useMyOrganizations();
@@ -66,7 +71,12 @@ export function MemberOfCard() {
       <div className="space-y-4">
         <ul className="divide-y">
           {organizations.map((organization) => (
-            <MemberOfRow key={organization.id} organization={organization} locale={locale} />
+            <MemberOfRow
+              key={organization.id}
+              organization={organization}
+              locale={locale}
+              readOnly={readOnly}
+            />
           ))}
         </ul>
         <p className="text-muted-foreground text-xs">{t("settings.MemberOfCard.help")}</p>
@@ -85,7 +95,15 @@ export function MemberOfCard() {
   );
 }
 
-function MemberOfRow({ organization, locale }: { organization: MyOrganization; locale: string }) {
+function MemberOfRow({
+  organization,
+  locale,
+  readOnly,
+}: {
+  organization: MyOrganization;
+  locale: string;
+  readOnly: boolean;
+}) {
   const { t } = useTranslation("account");
   const { t: tCommon } = useTranslation("common");
   const nameId = useId();
@@ -136,7 +154,7 @@ function MemberOfRow({ organization, locale }: { organization: MyOrganization; l
           aria-labelledby={`${labelId} ${nameId}`}
           aria-describedby={isPrivate ? noteId : undefined}
           checked={checked}
-          disabled={setDisplay.isPending}
+          disabled={readOnly || setDisplay.isPending}
           onCheckedChange={(showOnProfile) =>
             setDisplay.mutate({ id: organization.id, showOnProfile })
           }

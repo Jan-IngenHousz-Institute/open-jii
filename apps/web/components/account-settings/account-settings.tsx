@@ -98,7 +98,11 @@ function AccountSettingsContent({
     updateProfile(body, {
       onSuccess: () => setProfile((current) => ({ ...current, ...body })),
       onError: (error) =>
-        toast({ description: parseApiError(error)?.message, variant: "destructive" }),
+        toast({
+          // A failure with no API error body, such as a dropped connection, has no message.
+          description: parseApiError(error)?.message ?? t("settings.saveFailed"),
+          variant: "destructive",
+        }),
     });
 
   const saveName = async (displayName: string) => {
@@ -149,7 +153,7 @@ function AccountSettingsContent({
         isPending={isPending}
         readOnly={readOnly}
       />
-      <MemberOfCard />
+      <MemberOfCard readOnly={readOnly} />
       <OrcidIdCard orcidId={orcidId} />
       <NewsletterSubscriptionCard />
       <DangerZoneCard profile={profile} userId={userId} />

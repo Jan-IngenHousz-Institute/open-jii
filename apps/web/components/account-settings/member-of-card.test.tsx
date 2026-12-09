@@ -120,6 +120,21 @@ describe("MemberOfCard", () => {
     expect(switchFor(consortium.name)).toBeChecked();
   });
 
+  it("disables every switch and sends nothing when read-only", async () => {
+    mountMyOrganizations([consortium, lab]);
+    const patch = server.mount(contract.organizations.setOrganizationProfileDisplay, {
+      body: { showOnProfile: true },
+    });
+    const user = userEvent.setup();
+    render(<MemberOfCard readOnly />);
+
+    await screen.findAllByRole("switch");
+    expect(switchFor(consortium.name)).toBeDisabled();
+    expect(switchFor(lab.name)).toBeDisabled();
+    await user.click(switchFor(consortium.name));
+    expect(patch.called).toBe(false);
+  });
+
   it("disables the switch while its save is pending", async () => {
     mountMyOrganizations([consortium, lab]);
     let release: () => void = () => undefined;

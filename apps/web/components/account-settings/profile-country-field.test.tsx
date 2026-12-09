@@ -1,4 +1,5 @@
-import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import { act, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 
 import type { CountryCode } from "@repo/api/domains/user/country-codes";
@@ -9,6 +10,25 @@ function setup(value: CountryCode | null = null) {
   const onSave = vi.fn().mockResolvedValue(undefined);
   render(<ProfileCountryField value={value} onSave={onSave} />);
   return { onSave, user: userEvent.setup() };
+}
+
+let finishSave = () => undefined;
+
+/** Holds isPending true until the test finishes the save, as the page's mutation does. */
+function SlowSave() {
+  const [value, setValue] = useState<CountryCode | null>("NL");
+  const [isPending, setIsPending] = useState(false);
+  const onSave = (next: CountryCode | null) => {
+    setIsPending(true);
+    return new Promise<void>((resolve) => {
+      finishSave = () => {
+        setValue(next);
+        setIsPending(false);
+        resolve();
+      };
+    });
+  };
+  return <ProfileCountryField value={value} onSave={onSave} isPending={isPending} />;
 }
 
 const optionNames = () =>
@@ -132,6 +152,23 @@ describe("ProfileCountryField", () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole("button", { name: /countryLabel/ })),
     );
+  });
+
+  it("keeps focus on the line through a slow save, and opens nothing until it ends", async () => {
+    const user = userEvent.setup();
+    render(<SlowSave />);
+    const line = () => screen.getByRole("button", { name: /countryLabel/ });
+
+    await user.click(line());
+    await user.click(screen.getByRole("option", { name: "Ghana" }));
+    await waitFor(() => expect(line()).toHaveFocus());
+
+    await user.click(line());
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    act(() => finishSave());
+    await waitFor(() => expect(line()).toHaveTextContent("Ghana"));
+    expect(line()).toHaveFocus();
   });
 
   it("leaves no unhandled rejection when the save fails", async () => {

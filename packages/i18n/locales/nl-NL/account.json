@@ -64,7 +64,7 @@
     },
     "MemberOfCard": {
       "title": "Lid van",
-      "description": "Openbare organisaties waar je lid van bent. Kies welke je onderzoekersprofiel toont zodra profielen beschikbaar zijn.",
+      "description": "Organisaties waar je lid van bent. Kies welke openbare organisaties je onderzoekersprofiel toont zodra profielen beschikbaar zijn.",
       "showOnProfile": "Tonen op profiel",
       "help": "Lidmaatschap van een openJII-organisatie, geen geverifieerd dienstverband. Een privéorganisatie wordt alleen getoond zolang je die hebt aangezet. Je persoonlijke werkruimte wordt nooit getoond.",
       "privateNote": "Deze organisatie is privé geworden en wordt daarom niet meer op je profiel getoond. Ze wordt weer getoond als ze openbaar wordt, tenzij je dit uitzet. Eenmaal uit kun je het pas weer aanzetten als de organisatie openbaar is.",
@@ -111,7 +111,8 @@
     "cancel": "Annuleren",
     "save": "Wijzigingen opslaan",
     "saving": "Opslaan...",
-    "saved": "Accountinstellingen opgeslagen"
+    "saved": "Accountinstellingen opgeslagen",
+    "saveFailed": "We konden je wijzigingen niet opslaan. Probeer het opnieuw."
   },
   "dangerZone": {
     "title": "Gevarenzone",

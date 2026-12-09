@@ -1,4 +1,4 @@
-import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 
@@ -18,6 +18,26 @@ function Stateful({ initial }: { initial: string[] }) {
       }}
     />
   );
+}
+
+let finishSave = () => undefined;
+
+/** Holds isPending true until the test finishes the save, as the page's mutation does. */
+function SlowSave({ onSave }: { onSave: (interests: string[]) => void }) {
+  const [interests, setInterests] = useState(["cowpea"]);
+  const [isPending, setIsPending] = useState(false);
+  const save = (next: string[]) => {
+    onSave(next);
+    setIsPending(true);
+    return new Promise<void>((resolve) => {
+      finishSave = () => {
+        setInterests(next);
+        setIsPending(false);
+        resolve();
+      };
+    });
+  };
+  return <ResearchInterestsField interests={interests} onSave={save} isPending={isPending} />;
 }
 
 const removeButton = (interest: string) =>
@@ -211,6 +231,21 @@ describe("ResearchInterestsField", () => {
     expect(screen.getByText("cowpea")).toBeInTheDocument();
     expect(unhandled).not.toHaveBeenCalled();
     process.off("unhandledRejection", unhandled);
+  });
+
+  it("sends one save for two Enters during a pending save", async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<SlowSave onSave={onSave} />);
+
+    await user.click(screen.getByRole("button", { name: ADD }));
+    await user.type(screen.getByLabelText(ADD), "landraces{Enter}");
+    await user.keyboard("{Enter}");
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    act(() => finishSave());
+    await waitFor(() => expect(screen.getByText("landraces")).toBeInTheDocument());
+    expect(onSave).toHaveBeenCalledTimes(1);
   });
 
   it("shows the chips without any control when read-only", () => {

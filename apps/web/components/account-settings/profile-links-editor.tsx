@@ -17,7 +17,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { Check, Plus, X } from "lucide-react";
-import type { FocusEvent, KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 import { useId, useRef, useState } from "react";
 
 import type { ProfileLink } from "@repo/api/domains/user/user.schema";
@@ -37,8 +37,8 @@ import { ProfileLinkRow, sortableId } from "./profile-link-row";
 interface ProfileLinksEditorProps {
   links: ProfileLink[];
   onSave: (links: ProfileLink[]) => Promise<void>;
-  /** Ends the edit; the field returns focus to its opener when asked. */
-  onClose: (focusOpener: boolean) => void;
+  /** Ends the edit by the tick, the cross or Escape; the field returns focus to its opener. */
+  onClose: () => void;
   isPending: boolean;
 }
 
@@ -139,20 +139,14 @@ export function ProfileLinksEditor({ links, onSave, onClose, isPending }: Profil
       // The page's own toast says why; the rows stay as typed.
       return;
     }
-    onClose(true);
-  };
-
-  const handleBlur = (event: FocusEvent<HTMLElement>) => {
-    const next = event.relatedTarget as Node | null;
-    // Focus moving to another control on the page closes the editor, as the other fields do.
-    if (next && !event.currentTarget.contains(next)) onClose(false);
+    onClose();
   };
 
   const handleEditorKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     // Escape during a drag belongs to dnd-kit, which cancels the drag and keeps the editor open.
     if (event.key === "Escape" && !isDragging.current) {
       event.preventDefault();
-      onClose(true);
+      onClose();
     }
   };
 
@@ -161,7 +155,6 @@ export function ProfileLinksEditor({ links, onSave, onClose, isPending }: Profil
       className="gap-3 p-3"
       role="group"
       aria-labelledby={headingId}
-      onBlur={handleBlur}
       onKeyDown={handleEditorKeyDown}
     >
       <div className="flex items-baseline justify-between gap-3">
@@ -220,7 +213,7 @@ export function ProfileLinksEditor({ links, onSave, onClose, isPending }: Profil
             type="button"
             variant="secondary"
             size="icon"
-            onClick={() => onClose(true)}
+            onClick={() => onClose()}
             disabled={isPending}
             aria-label={t("settings.cancel")}
           >
