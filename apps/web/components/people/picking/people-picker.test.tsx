@@ -1,6 +1,10 @@
+import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
+import { ShortcutsRoot } from "@/components/shortcuts/shortcuts-root";
 import { fireEvent, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+
+import { SidebarProvider } from "@repo/ui/components/sidebar";
 
 import { PeoplePicker } from "./people-picker";
 import type { PickerRow } from "./picking-rule";
@@ -53,6 +57,27 @@ function invite(overrides: Partial<NonNullable<PickerProps["emailInvite"]>> = {}
 const box = () => screen.getByRole("textbox", { name: "search" });
 
 describe("<PeoplePicker />", () => {
+  it("keeps single-key shortcuts out while its results are open", async () => {
+    const { router } = render(
+      <SidebarProvider>
+        <CalibrationFlagProvider isEnabled={false}>
+          <Harness rows={[person("u-1", "Cora Admin")]} clearLabel="Clear" />
+          <ShortcutsRoot locale="en-US" />
+        </CalibrationFlagProvider>
+      </SidebarProvider>,
+    );
+    await userEvent.type(box(), "Co");
+    expect(await screen.findByText("Cora Admin")).toBeVisible();
+
+    const clear = screen.getByRole("button", { name: "Clear" });
+    clear.focus();
+    fireEvent.keyDown(clear, { key: "c" });
+    fireEvent.keyDown(clear, { key: "g" });
+    fireEvent.keyDown(clear, { key: "d" });
+
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("marks its search box as the page's inline search for the / shortcut", () => {
     render(<Harness />);
 
