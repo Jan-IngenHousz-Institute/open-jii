@@ -83,8 +83,7 @@
       "createMacro": "Makro erstellen",
       "createWorkbook": "Arbeitsmappe erstellen",
       "createOrganization": "Organisation erstellen",
-      "registerDevice": "Gerät registrieren",
-      "createCalibration": "Kalibrierung erstellen"
+      "registerDevice": "Gerät registrieren"
     },
     "result": {
       "inParent": "in {{title}}"

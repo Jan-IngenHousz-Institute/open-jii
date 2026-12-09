@@ -164,9 +164,6 @@ export function shortcutsFor({
     create("workbooks", "create-workbook", "createWorkbook"),
     create("organizations", "create-organization", "createOrganization"),
     create("devices", "register-device", "registerDevice"),
-    ...(flags.calibrations
-      ? [create("calibrations", "create-calibration", "createCalibration")]
-      : []),
     {
       id: "notifications",
       keys: ["G", "N"],

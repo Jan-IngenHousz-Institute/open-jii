@@ -79,8 +79,7 @@
       "createMacro": "Macro aanmaken",
       "createWorkbook": "Werkboek aanmaken",
       "createOrganization": "Organisatie aanmaken",
-      "registerDevice": "Apparaat registreren",
-      "createCalibration": "Kalibratie aanmaken"
+      "registerDevice": "Apparaat registreren"
     },
     "result": {
       "inParent": "in {{title}}"
