@@ -17,6 +17,11 @@ on:
         required: false
         type: string
         default: ""
+      allow_deletions:
+        description: "Resource addresses this run may delete or replace although they hold data, comma-separated. Leave empty unless a plan stopped on them."
+        required: false
+        type: string
+        default: ""
 
   workflow_call:
     inputs:
@@ -26,6 +31,11 @@ on:
         type: string
       ref:
         description: "Git ref (commit SHA, branch, or tag) to deploy"
+        required: false
+        type: string
+        default: ""
+      allow_deletions:
+        description: "Resource addresses this run may delete or replace although they hold data, comma-separated"
         required: false
         type: string
         default: ""
@@ -115,6 +125,12 @@ jobs:
           TF_VAR_grafana_auth_service_token: ${{ steps.grafana.outputs.token }}
         with:
           out: ${{ runner.temp }}/tfplan
+
+      - name: Check for deleted stored data
+        uses: ./.github/actions/tofu/tofu-deletion-check
+        with:
+          plan_file: ${{ runner.temp }}/tfplan
+          allowed: ${{ inputs.allow_deletions }}
 
       # The saved plan holds the configuration's secret values, as the state does, so it is kept
       # beside the state and never as a workflow artifact. Both jobs derive the key from the run

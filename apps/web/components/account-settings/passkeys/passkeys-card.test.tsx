@@ -16,6 +16,7 @@ vi.mock("@repo/i18n", () => ({
 
 describe("PasskeysCard", () => {
   beforeEach(() => {
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
     vi.mocked(authClient.passkey.listUserPasskeys).mockResolvedValue({ data: [], error: null });
   });
 
@@ -88,6 +89,20 @@ describe("PasskeysCard", () => {
 
     await user.click(screen.getByRole("button", { name: "passkeys.retry" }));
     await waitFor(() => expect(authClient.passkey.listUserPasskeys).toHaveBeenCalledTimes(2));
+  });
+
+  it("drops the passkey rows once the session has ended", async () => {
+    vi.mocked(authClient.passkey.listUserPasskeys).mockResolvedValue({
+      data: [createPasskey({ name: "MacBook" })],
+      error: null,
+    });
+    const { rerender } = render(<PasskeysCard />);
+    expect(await screen.findByText("MacBook")).toBeInTheDocument();
+
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+    rerender(<PasskeysCard />);
+
+    expect(screen.queryByText("MacBook")).not.toBeInTheDocument();
   });
 
   it("renders a row per passkey with the sync badge", async () => {

@@ -1,9 +1,11 @@
+import { createSession, createUseSessionResult } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { Notification } from "@repo/api/domains/notification/notification.schema";
+import { useSession } from "@repo/auth/client";
 
 import { NotificationsSection } from "./notifications-section";
 
@@ -29,6 +31,14 @@ const page = (items: Notification[]) => ({
 });
 
 describe("NotificationsSection", () => {
+  beforeEach(() => {
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
+  });
+
+  afterEach(() => {
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+  });
+
   it("lists unread notifications under the bell's count, with See all", async () => {
     const list = server.mount(contract.notifications.listNotifications, {
       body: page([
