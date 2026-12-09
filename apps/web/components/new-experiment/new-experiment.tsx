@@ -35,6 +35,21 @@ import {
 } from "./steps/form-step";
 import { ReviewStep, reviewSchema } from "./steps/review-step/review-step";
 
+function createFormStep(cards: Parameters<typeof FormStep>[0]["cards"]) {
+  const Component = (props: WizardStepProps<CreateExperimentBody>) => (
+    <FormStep {...props} cards={cards} />
+  );
+  return Component;
+}
+
+// Built once so a parent re-render never hands the wizard new step types to remount.
+const DetailsStep = createFormStep([NewExperimentDetailsCard]);
+const MembersVisibilityStep = createFormStep([
+  NewExperimentMembersCard,
+  NewExperimentVisibilityCard,
+]);
+const LocationsStep = createFormStep([NewExperimentLocationsCard]);
+
 export function NewExperimentForm() {
   const router = useRouter();
   const { t } = useTranslation();
@@ -46,14 +61,6 @@ export function NewExperimentForm() {
   const [showDialog, setShowDialog] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
 
-  // Helper to create FormStep with specific cards
-  const createFormStep = (cards: Parameters<typeof FormStep>[0]["cards"]) => {
-    const Component = (props: WizardStepProps<CreateExperimentBody>) => (
-      <FormStep {...props} cards={cards} />
-    );
-    return Component;
-  };
-
   // Wizard steps
   const steps: WizardStep<CreateExperimentBody>[] = useMemo(
     () => [
@@ -61,19 +68,19 @@ export function NewExperimentForm() {
         title: t("experiments.detailsTitle"),
         description: t("experiments.detailsDescription"),
         validationSchema: detailsSchema,
-        component: createFormStep([NewExperimentDetailsCard]),
+        component: DetailsStep,
       },
       {
         title: t("experiments.collaboratorsVisibilityTitle"),
         description: t("experiments.collaboratorsVisibilityDescription"),
         validationSchema: membersVisibilitySchema,
-        component: createFormStep([NewExperimentMembersCard, NewExperimentVisibilityCard]),
+        component: MembersVisibilityStep,
       },
       {
         title: t("experiments.locationsTitle"),
         description: t("experiments.locationsDescription"),
         validationSchema: locationsSchema,
-        component: createFormStep([NewExperimentLocationsCard]),
+        component: LocationsStep,
       },
       {
         title: t("experiments.reviewTitle"),
