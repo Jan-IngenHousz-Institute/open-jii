@@ -238,6 +238,17 @@ describe("ShortcutsRoot", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
+  it("ignores / and ? typed with Option", () => {
+    const sheet = vi.fn();
+    window.addEventListener(CHEATSHEET_OPEN_EVENT, sheet);
+    renderShortcuts(<input data-inline-search="" />);
+    key("/", { altKey: true });
+    key("?", { altKey: true, shiftKey: true });
+    expect(document.activeElement).toBe(document.body);
+    expect(sheet).not.toHaveBeenCalled();
+    window.removeEventListener(CHEATSHEET_OPEN_EVENT, sheet);
+  });
+
   it("leaves [ and ] alone with Ctrl or ⌘ held", () => {
     const next = vi.fn();
     renderShortcuts(
