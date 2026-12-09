@@ -124,6 +124,7 @@ describe("SortableChipList", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -432,6 +433,8 @@ describe("SortableChipList", () => {
   });
 
   it("slides a chip the row re-wraps around without changing its index", async () => {
+    // Frames run only when the test says, so the one frame the inverse transform lasts is seen.
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
     setup();
 
     // Carrying the first chip to before "leaf temperature" moves "leaf temperature" along its
@@ -447,7 +450,11 @@ describe("SortableChipList", () => {
     expect(chip("leaf temperature").style.transform).toBe(
       `translate(${before.x - after.x}px, ${before.y - after.y}px)`,
     );
-    await waitFor(() => expect(chip("leaf temperature").style.transform).toBe(""));
+
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
+    expect(chip("leaf temperature").style.transform).toBe("");
     fireEvent.mouseUp(document);
   });
 });
