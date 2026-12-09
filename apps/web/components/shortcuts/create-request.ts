@@ -14,6 +14,7 @@ interface DialogSection {
   opensInPlace: true;
   event: string;
   byShortcut?: false;
+  opensOnArrival?: false;
 }
 
 const SECTIONS = {
@@ -23,7 +24,12 @@ const SECTIONS = {
   organizations: { opensInPlace: false },
   workbooks: { opensInPlace: true, event: "openjii:create-workbook" },
   devices: { opensInPlace: true, event: "openjii:register-device" },
-  calibrations: { opensInPlace: true, event: "openjii:create-calibration", byShortcut: false },
+  calibrations: {
+    opensInPlace: true,
+    event: "openjii:create-calibration",
+    byShortcut: false,
+    opensOnArrival: false,
+  },
 } as const satisfies Record<string, FormSection | DialogSection>;
 
 export type CreateSection = keyof typeof SECTIONS;
@@ -70,6 +76,7 @@ export function requestCreate(
 
   if (sectionFromPath(pathname) !== section) {
     navigate(base, () => {
+      if (row.opensOnArrival === false) return;
       sessionStorage.setItem(PENDING_CREATE_KEY, JSON.stringify({ section, at: Date.now() }));
     });
     return;
@@ -102,17 +109,21 @@ function readPendingCreate(): { section: string } | undefined {
 }
 
 function listenForCreateRequest(section: DialogCreateSection, open: () => void): () => void {
-  const { event } = SECTIONS[section];
+  const row: DialogSection = SECTIONS[section];
+  const { event } = row;
   window.addEventListener(event, open);
+  const stop = () => window.removeEventListener(event, open);
+  if (row.opensOnArrival === false) return stop;
   const pending = readPendingCreate();
   if (pending?.section === section) {
     sessionStorage.removeItem(PENDING_CREATE_KEY);
     open();
   }
-  return () => window.removeEventListener(event, open);
+  return stop;
 }
 
-/** Opens the dialog on every request for its section, and once on arrival from another page. */
+/** Opens the dialog on every request for its section, and once on arrival from another page
+ * unless the section's row opts out. */
 export function useCreateRequest(section: DialogCreateSection, open: () => void): void {
   useEffect(() => listenForCreateRequest(section, open), [section, open]);
 }

@@ -113,7 +113,6 @@ describe("requestCreate and useCreateRequest", () => {
   it.each([
     ["workbooks", "/en-US/platform/experiments"],
     ["devices", "/en-US/platform/protocols"],
-    ["calibrations", "/en-US/platform/macros"],
   ] as const)("opens the %s dialog once on arrival from %s", (section, pathname) => {
     const navigate = request(section, pathname);
     expect(navigate).toHaveBeenCalledWith(`/en-US/platform/${section}`, expect.any(Function));
@@ -124,6 +123,28 @@ describe("requestCreate and useCreateRequest", () => {
 
     const revisit = mountOwner(section);
     expect(revisit.open).not.toHaveBeenCalled();
+  });
+
+  // Creating a calibration posts at once, so only a click on the list may start one.
+  it("never stores a calibration create for arrival", () => {
+    const navigate = request("calibrations", "/en-US/platform/macros");
+
+    expect(navigate).toHaveBeenCalledWith("/en-US/platform/calibrations", expect.any(Function));
+    expect(sessionStorage.length).toBe(0);
+    expect(mountOwner("calibrations").open).not.toHaveBeenCalled();
+  });
+
+  it("ignores a stored calibration create but still creates on the header's request", () => {
+    const stored = JSON.stringify({ section: "calibrations", at: Date.now() });
+    sessionStorage.setItem("openjii:pending-create", stored);
+
+    const { open } = mountOwner("calibrations");
+
+    expect(open).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("openjii:pending-create")).toBe(stored);
+
+    request("calibrations", "/en-US/platform/calibrations");
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it("leaves a dialog closed when the request was for another section", () => {
