@@ -1,7 +1,7 @@
 # Build Artifacts Workflow
 # Builds, scans and pushes the image of every app a release deploys, tagged with the release's
-# commit, before the release applies or rolls out anything. An image an earlier run of the same
-# commit pushed is reused.
+# commit, and builds the web app as a workflow artifact, before the release applies or rolls out
+# anything. An image an earlier run of the same commit pushed is reused.
 
 name: Build Artifacts Workflow
 
@@ -33,6 +33,11 @@ on:
         default: "[]"
       calibration:
         description: "Build the calibration sandbox image"
+        required: false
+        type: boolean
+        default: false
+      web:
+        description: "Build the web app"
         required: false
         type: boolean
         default: false
@@ -121,3 +126,95 @@ jobs:
           trivyignores: ${{ matrix.trivyignores }}
           use-gha-cache: ${{ matrix.cache }}
           cache-scope: ${{ matrix.cache_scope }}
+
+  # The web rollout deploys this artifact, found by its name from any run. The repository is public,
+  # and so are its artifacts.
+  web:
+    name: Build web
+    if: inputs.web
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Build with OpenNext
+        uses: ./.github/actions/opennext-build
+        with:
+          environment: ${{ inputs.environment }}
+          web-base-origin: ${{ vars.WEB_BASE_ORIGIN }}
+          posthog-key: ${{ secrets.POSTHOG_KEY }}
+          contentful-space-id: ${{ secrets.CONTENTFUL_SPACE_ID }}
+          contentful-access-token: ${{ secrets.CONTENTFUL_ACCESS_TOKEN }}
+
+      # PostHog maps minified browser stack traces back to source with these. Injecting marks each
+      # chunk with an id, so it runs before the assets are published. A PostHog outage or a missing
+      # key must not block a release, so the step never fails the job.
+      - name: Upload Browser Source Maps to PostHog
+        continue-on-error: true
+        env:
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+          POSTHOG_CLI_PROJECT_ID: "80726"
+          POSTHOG_CLI_HOST: https://eu.posthog.com
+          RELEASE_VERSION: ${{ inputs.ref }}
+        run: |
+          if [[ -z "${POSTHOG_CLI_API_KEY}" ]]; then
+            echo "POSTHOG_CLI_API_KEY is not set; skipping the source map upload"
+            exit 0
+          fi
+          pnpm dlx @posthog/cli@0.18.7 sourcemap process \
+            --directory apps/web/.open-next/assets/_next/static \
+            --release-name openjii-web \
+            --release-version "${RELEASE_VERSION}" \
+            --delete-after
+
+      # Source maps stay out of the public bucket and the artifact whether or not the upload ran.
+      - name: Remove Source Maps from the Public Assets
+        run: find apps/web/.open-next/assets -name '*.map' -type f -delete
+
+      # The build reads both, and neither may reach the public artifact. The space ID is left out:
+      # prerendered pages carry it in their image URLs.
+      - name: Check the build holds no secret
+        env:
+          CONTENTFUL_ACCESS_TOKEN: ${{ secrets.CONTENTFUL_ACCESS_TOKEN }}
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+        run: |
+          for name in CONTENTFUL_ACCESS_TOKEN POSTHOG_CLI_API_KEY; do
+            if [[ -n "${!name}" ]] && grep -rqF -- "${!name}" apps/web/.open-next; then
+              echo "::error::The web build contains the value of $name, so it was not kept."
+              exit 1
+            fi
+          done
+
+      - name: Scan the build with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          scan-type: rootfs
+          scan-ref: apps/web/.open-next
+          format: table
+          exit-code: 1
+          severity: CRITICAL
+          scanners: vuln
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+
+      # A tarball keeps the symlinks the server bundle's node_modules holds.
+      - name: Pack the build
+        run: tar -czf "$RUNNER_TEMP/web.tar.gz" -C apps/web .open-next
+
+      - name: Upload the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-${{ inputs.environment }}-${{ inputs.ref }}
+          path: ${{ runner.temp }}/web.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          # Already compressed.
+          compression-level: 0

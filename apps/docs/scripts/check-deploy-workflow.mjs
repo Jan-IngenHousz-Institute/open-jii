@@ -276,6 +276,24 @@ for (const [jobName, workflow, stage] of [
   );
 }
 
+// The web rollout deploys the build a release kept, and the release builds web with the images.
+assert.equal(
+  load(
+    await readFile(path.join(repoRoot, ".github/workflows/build-artifacts.yml"), "utf8"),
+  ).jobs?.web?.steps?.some((step) => step.uses === "./.github/actions/opennext-build"),
+  true,
+  "the release does not build web",
+);
+assert.equal(buildJob.with?.web, "${{ needs.detect.outputs.frontend_needed == 'true' }}");
+const webSteps = Object.values(
+  load(await readFile(path.join(repoRoot, ".github/workflows/deploy-nextjs-opennext.yml"), "utf8"))
+    .jobs,
+).flatMap((job) => job.steps ?? []);
+assert.ok(
+  !webSteps.some((step) => step.uses === "./.github/actions/opennext-build"),
+  "the web rollout builds web",
+);
+
 // The image rollouts deploy what a release built and never build or push one themselves.
 for (const file of [
   "deploy-backend.yml",
