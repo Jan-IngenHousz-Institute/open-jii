@@ -75,9 +75,9 @@ export const DELIVERY_OUTAGE_LATENCY_MINUTES = 60;
 export const ITERATOR_AGE_DEGRADED_MINUTES = 10;
 
 /**
- * A reader resuming after a pause can report the whole retention, a day on dev and three on prod,
- * for the minute it resumes in. An age that high counts only when it climbed there: when the age
- * stayed over ten minutes for the 20 minutes before, as a backlog does.
+ * A reader resuming after a pause can report the whole retention, a week on dev and three days on
+ * prod, for the minute it resumes in. An age that high counts only when it climbed there: when the
+ * age stayed over ten minutes for the 20 minutes before, as a backlog does.
  */
 export const ITERATOR_AGE_RESTART_MINUTES = 24 * 60;
 

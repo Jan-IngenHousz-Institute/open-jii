@@ -58,12 +58,13 @@ locals {
     timezone   = "Europe/Amsterdam"
   }
 
-  # While they are stopped, and for two hours after a start, the alerts and the status page do not
-  # read lateness, a stall or a backlog as a fault. Two hours, because a slow cluster start puts the
-  # night's records in the heartbeat's second half hour, which it reports at the end of the first hour.
+  # While they are stopped, and for three hours after a start, the alerts and the status page do not
+  # read lateness, a stall or a backlog as a fault. Three hours, because the macro pipeline can still
+  # be catching up an hour and a half after the start, and a latency reading stays the newest one
+  # for up to 75 minutes when nothing follows it.
   pipeline_quiet_hours = {
     from_hour  = local.pipeline_hours.stop_hour
-    until_hour = local.pipeline_hours.start_hour + 2
+    until_hour = local.pipeline_hours.start_hour + 3
     timezone   = local.pipeline_hours.timezone
   }
 

@@ -9,7 +9,7 @@ the retention, 72 hours on prod, Kinesis starts dropping data and no amount of c
 it.
 
 Dev's stream keeps a week, because dev's pipelines are stopped outside weekdays 07:00 to 19:00,
-Amsterdam time. The rule stays quiet there from the stop until two hours after the next start, so on
+Amsterdam time. The rule stays quiet there from the stop until three hours after the next start, so on
 dev it only speaks for a consumer that falls behind while it is meant to run.
 
 ## First, decide whether this is the cause or a symptom
