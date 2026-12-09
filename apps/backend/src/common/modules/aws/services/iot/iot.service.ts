@@ -32,6 +32,7 @@ import type {
 const SEARCH_INDEX_MAX_QUERY_CHARS = 900;
 const SEARCH_INDEX_MAX_TERMS = 12;
 const SEARCH_INDEX_MAX_CONCURRENCY = 4;
+const SEARCH_INDEX_BATCH_TIMEOUT_MS = 10_000;
 // Thing names are quoted in the query: colons and hyphens are operators in the
 // fleet-index syntax, and an unquoted name makes the whole query invalid
 // (InvalidQueryException), which would degrade every device to "unknown".
@@ -219,11 +220,17 @@ export class AwsIotService {
             chunks.map((chunk) =>
               this.searchIndexLimiter.run(async () => {
                 if (failed) return [];
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), SEARCH_INDEX_BATCH_TIMEOUT_MS);
                 try {
-                  return await this.searchThingsChunk(chunk);
+                  return await this.searchThingsChunk(chunk, controller.signal);
                 } catch (error) {
                   failed = true;
+                  if (controller.signal.aborted)
+                    throw new Error("AWS IoT search index batch timed out");
                   throw error;
+                } finally {
+                  clearTimeout(timer);
                 }
               }),
             ),
@@ -243,15 +250,21 @@ export class AwsIotService {
     );
   }
 
-  private async searchThingsChunk(thingNames: string[]): Promise<ThingDocument[]> {
+  private async searchThingsChunk(
+    thingNames: string[],
+    signal: AbortSignal,
+  ): Promise<ThingDocument[]> {
     const queryString = thingNames.map((name) => `thingName:"${name}"`).join(" OR ");
     const things: ThingDocument[] = [];
     let nextToken: string | undefined;
 
     do {
+      signal.throwIfAborted();
       const response = await this.iotClient.send(
         new SearchIndexCommand({ queryString, nextToken }),
+        { abortSignal: signal },
       );
+      signal.throwIfAborted();
       things.push(...(response.things ?? []));
       nextToken = response.nextToken;
     } while (nextToken !== undefined);

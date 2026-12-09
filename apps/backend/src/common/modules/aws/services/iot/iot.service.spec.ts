@@ -689,6 +689,58 @@ describe("AwsIotService", () => {
       results.forEach((value, i) => expectConnectivity(value, [`later${String(i)}`]));
     });
 
+    it("aborts stalled batches and lets a queued lookup proceed", async () => {
+      vi.useFakeTimers();
+      try {
+        const signals: AbortSignal[] = [];
+        iotMock.on(SearchIndexCommand).callsFake(async (input: SearchIndexCommandInput) => {
+          const batch = namesFromQuery(input.queryString);
+          if (batch[0] === "healthy") return { things: batch.map(indexedThing) };
+          const call = iotMock.commandCalls(SearchIndexCommand).at(-1);
+          const args = call?.args as unknown as [SearchIndexCommand, { abortSignal?: AbortSignal }];
+          const signal = args[1].abortSignal;
+          if (!signal) throw new Error("Missing abort signal");
+          signals.push(signal);
+          return await new Promise<never>((_, reject) => {
+            signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+          });
+        });
+        const stalled = service.searchThingsConnectivity(
+          Array.from({ length: 48 }, (_, i) => `D${String(i)}`),
+        );
+        const healthy = service.searchThingsConnectivity(["healthy"]);
+        expect(signals).toHaveLength(4);
+        await vi.advanceTimersByTimeAsync(10_000);
+        const result = await stalled;
+        assertFailure(result);
+        expect(result.error.code).toBe(ErrorCodes.AWS_IOT_SEARCH_INDEX_FAILED);
+        expect(result.error.message).toContain("timed out");
+        expect(signals.every((signal) => signal.aborted)).toBe(true);
+        expectConnectivity(await healthy, ["healthy"]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("times out a batch that continues to return pages", async () => {
+      vi.useFakeTimers();
+      try {
+        iotMock.on(SearchIndexCommand).callsFake(async () => {
+          await new Promise<void>((resolve) => setTimeout(resolve, 1_000));
+          return { nextToken: "next" };
+        });
+        const pending = service.searchThingsConnectivity(["D0"]);
+        await vi.advanceTimersByTimeAsync(10_000);
+        const result = await pending;
+        assertFailure(result);
+        expect(result.error.code).toBe(ErrorCodes.AWS_IOT_SEARCH_INDEX_FAILED);
+        expect(result.error.message).toContain("timed out");
+        expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(10);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("maps an AWS failure to the search-index error code", async () => {
       iotMock.on(SearchIndexCommand).rejects(new Error("index not ready"));
 
