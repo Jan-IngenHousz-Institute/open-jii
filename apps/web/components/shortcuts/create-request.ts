@@ -77,7 +77,8 @@ export function requestCreate(
   if (sectionFromPath(pathname) !== section) {
     navigate(base, () => {
       if (row.opensOnArrival === false) return;
-      sessionStorage.setItem(PENDING_CREATE_KEY, JSON.stringify({ section, at: Date.now() }));
+      const pending = JSON.stringify({ section, at: Date.now() });
+      withSessionStorage((storage) => storage.setItem(PENDING_CREATE_KEY, pending), undefined);
     });
     return;
   }

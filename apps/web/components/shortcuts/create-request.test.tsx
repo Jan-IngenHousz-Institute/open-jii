@@ -252,4 +252,27 @@ describe("requestCreate behind a leave guard", () => {
     expect(useRouter().push).toHaveBeenCalledWith("/en-US/platform/workbooks");
     expect(mountOwner("workbooks").open).toHaveBeenCalledTimes(1);
   });
+
+  it("still leaves when the pending create cannot be stored", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    try {
+      const { result } = renderBareHook(() => useDepartureRouter(), {
+        wrapper: ListDepartureProvider,
+      });
+
+      expect(() =>
+        requestCreate("workbooks", {
+          locale: "en-US",
+          pathname: "/en-US/platform/experiments",
+          navigate: result.current.pushThen,
+        }),
+      ).not.toThrow();
+
+      expect(useRouter().push).toHaveBeenCalledExactlyOnceWith("/en-US/platform/workbooks");
+    } finally {
+      setItem.mockRestore();
+    }
+  });
 });
