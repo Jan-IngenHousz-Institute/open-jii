@@ -32,11 +32,11 @@ aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force
   --region eu-west-1 --profile openjii-prod
 ```
 
-A drill against dev copies dev's address with `--copy-from dev`, and runs the `aws` commands in this
-section with `--profile openjii-dev`. The copy carries the primary environment's current access key, and running
-tasks keep the address they started with. So after [rotating](rotate-a-secret.md) that key, copy it
-again, redeploy DR's backend, and delete the older key only once the old tasks have stopped. This
-returns when DR runs only the new deployment:
+A drill against dev copies from dev, with `--copy-from dev` in each command, and runs the `aws`
+commands in this section with `--profile openjii-dev`. The copied address carries the primary
+environment's current access key, and running tasks keep the address they started with. So after
+[rotating](rotate-a-secret.md) that key, copy it again, redeploy DR's backend, and delete the older
+key only once the old tasks have stopped. This returns when DR runs only the new deployment:
 
 ```bash
 aws ecs wait services-stable --cluster backend-cluster-dr --services backend-dr \
