@@ -110,7 +110,7 @@ export function OrganizationResourceRows({
 
   return (
     <TooltipProvider>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3" data-shortcut-list="">
         <ListFilterBar
           search={
             <SearchInput

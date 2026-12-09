@@ -308,8 +308,8 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 121096,
-      "sha256": "335f040d68cee55f9b0e5a0741e7d3ffc1b272df44afed7025f3ecbca403ffd9",
+      "bytes": 89100,
+      "sha256": "53082e78c4a1b45732438d39eb704e90dfe52715d9c3703f33b0011d08353b26",
       "disposition": "published",
       "scope": "Command palette open over the dashboard"
     },
@@ -319,8 +319,8 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 163028,
-      "sha256": "b0006b17fc0789eb2af61e6295aa6ea2c2ce54e75bd461d430933c2e5e644779",
+      "bytes": 116686,
+      "sha256": "0493b84396b9fc3710d3f80c495512afe98325fab5aec5d6d2e1315e6dcec489",
       "disposition": "published",
       "scope": "Keyboard shortcut cheatsheet"
     },

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCreateRequest } from "@/components/shortcuts/create-request";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 import { RegisterIotDeviceDialog } from "./register-iot-device-dialog";
@@ -22,6 +23,8 @@ export function DevicesRegisterProvider({ children }: { children: React.ReactNod
   const [open, setOpen] = useState(false);
   const openRegister = useCallback(() => setOpen(true), []);
   const value = useMemo(() => ({ openRegister }), [openRegister]);
+
+  useCreateRequest("devices", openRegister);
 
   return (
     <DevicesRegisterContext.Provider value={value}>

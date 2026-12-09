@@ -1,11 +1,13 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
-import { render, screen } from "@/test/test-utils";
+import { useCreateRequest } from "@/components/shortcuts/create-request";
+import { render, renderHook, screen, userEvent } from "@/test/test-utils";
 import { usePathname } from "next/navigation";
 import { describe, it, expect, vi } from "vitest";
 
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 
 import { PlatformHeaderDetail, PlatformHeaderProvider } from "./platform-header-context";
+import { OPEN_DEVICE_BULK_REGISTER_EVENT } from "./platform-header-events";
 import { SiteHeader } from "./site-header";
 
 function renderHeader(
@@ -115,6 +117,18 @@ describe("SiteHeader", () => {
     expect(register.querySelector("svg")).toBeInTheDocument();
   });
 
+  it("opens the bulk register dialog from the devices header", async () => {
+    const user = userEvent.setup();
+    const handler = vi.fn();
+    window.addEventListener(OPEN_DEVICE_BULK_REGISTER_EVENT, handler);
+    renderHeader("/en/platform/devices");
+
+    await user.click(screen.getByRole("button", { name: "iot.devices.bulkDialog.open" }));
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    window.removeEventListener(OPEN_DEVICE_BULK_REGISTER_EVENT, handler);
+  });
+
   // A calibration is created in place rather than on a form page, so the header's action
   // is an event the library listens for, as the workbooks list does.
   it("gives the calibration library a create action with a plus icon", () => {
@@ -123,6 +137,25 @@ describe("SiteHeader", () => {
     const create = screen.getByRole("button", { name: "iot.calibration.library.create" });
     expect(create.querySelector("svg")).toBeInTheDocument();
   });
+
+  it.each([
+    ["/en/platform/workbooks", "workbooks", "workbooks.create"],
+    ["/en/platform/devices", "devices", "iot.devices.register"],
+    ["/en/platform/calibrations", "calibrations", "iot.calibration.library.create"],
+  ] as const)(
+    "opens the dialog on %s in place from its header button",
+    async (pathname, section, label) => {
+      const user = userEvent.setup();
+      const open = vi.fn();
+      renderHook(() => useCreateRequest(section, open));
+      const { router } = renderHeader(pathname, undefined, { isCalibrationEnabled: true });
+
+      await user.click(screen.getByRole("button", { name: label }));
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(router.push).not.toHaveBeenCalled();
+    },
+  );
 
   it("offers no calibration create action while calibration is flagged off", () => {
     renderHeader("/en/platform/calibrations");
