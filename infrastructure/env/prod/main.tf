@@ -3530,6 +3530,7 @@ module "grafana_dashboard" {
   slack_webhook_url              = local.slack_webhooks.grafana
   posthog_project_id             = "80726"
   kinesis_shard_count            = module.kinesis.shard_count
+  kinesis_retention_hours        = module.kinesis.retention_period_hours
   payload_samples_log_group_name = module.iot_core.payload_samples_log_group_name
   storage_buckets = {
     "Raw payload archive"  = module.iot_raw_archive_s3.bucket_id

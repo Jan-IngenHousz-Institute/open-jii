@@ -132,6 +132,9 @@ module "kinesis" {
   source      = "../../modules/kinesis"
   stream_name = "open-jii-${var.environment}-data-ingest-stream"
 
+  # The pipelines that read it are stopped from Friday evening to Monday morning (local.pipeline_hours).
+  retention_period_hours = 168
+
   workspace_kinesis_credential_id = var.kinesis_credential_id
 }
 
@@ -1015,6 +1018,87 @@ module "macro_execution_pipeline" {
   }
 
   depends_on = [module.macro_cluster_policy, module.centrum_pipeline]
+}
+
+# Centrum and the macro pipeline stay continuous, so inside the hours dev behaves as prod does.
+# Nothing else starts them: a stopped continuous pipeline waits for a start or a change to its settings.
+module "pipeline_hours" {
+  source = "../../modules/databricks/job"
+
+  name        = "Pipeline-Hours-DEV"
+  description = "Starts the always-on pipelines on weekday mornings and stops them in the evening"
+
+  # On the hour and the half hour at the start, at the stop, and at 01:00 for a pipeline that a
+  # deploy or a person started after hours. The half hours are for the macro pipeline.
+  # Format: "seconds minutes hours day-of-month month day-of-week"
+  schedule          = "0 0/30 1,${local.pipeline_hours.start_hour},${local.pipeline_hours.stop_hour} * * ?"
+  schedule_timezone = local.pipeline_hours.timezone
+
+  max_concurrent_runs           = 1
+  use_serverless                = true
+  continuous                    = false
+  serverless_performance_target = "STANDARD"
+
+  run_as = {
+    service_principal_name = module.node_service_principal.service_principal_application_id
+  }
+
+  task_retry_config = {
+    retries                   = 2
+    min_retry_interval_millis = 60000
+    retry_on_timeout          = true
+  }
+
+  environments = [
+    {
+      environment_key = "pipeline_hours"
+      spec = {
+        environment_version = "4"
+        dependencies = [
+          "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/openjii-0.1.0-py3-none-any.whl"
+        ]
+      }
+    }
+  ]
+
+  tasks = [
+    {
+      key           = "keep_pipeline_hours"
+      task_type     = "notebook"
+      compute_type  = "serverless"
+      notebook_path = "/Workspace/Shared/.bundle/open-jii/dev/notebooks/src/tasks/pipeline_hours_task"
+
+      parameters = {
+        # Minutes behind the hours. The macro pipeline reads what Centrum writes, so it starts once
+        # Centrum is up and stops once it has worked through what Centrum left.
+        "PIPELINES" = jsonencode({
+          (module.centrum_pipeline.pipeline_id)         = 0
+          (module.macro_execution_pipeline.pipeline_id) = 30
+        })
+        "START_HOUR" = tostring(local.pipeline_hours.start_hour)
+        "STOP_HOUR"  = tostring(local.pipeline_hours.stop_hour)
+        "TIMEZONE"   = local.pipeline_hours.timezone
+      }
+    }
+  ]
+
+  # A missed start leaves dev without new data for the day, so a failed run has to reach someone.
+  webhook_notifications = {
+    on_failure = [
+      module.slack_notification_destination.notification_destination_id
+    ]
+  }
+
+  permissions = [
+    {
+      principal_application_id = module.node_service_principal.service_principal_application_id
+      permission_level         = "CAN_MANAGE_RUN"
+    }
+  ]
+
+  providers = {
+    databricks.workspace = databricks.workspace
+  }
 }
 
 module "metrics_pipeline" {
@@ -3496,6 +3580,7 @@ module "grafana_dashboard" {
   slack_webhook_url              = local.slack_webhooks.grafana
   posthog_project_id             = "80726"
   kinesis_shard_count            = module.kinesis.shard_count
+  kinesis_retention_hours        = module.kinesis.retention_period_hours
   payload_samples_log_group_name = module.iot_core.payload_samples_log_group_name
   storage_buckets = {
     "Raw payload archive"  = module.iot_raw_archive_s3.bucket_id
@@ -3504,6 +3589,7 @@ module "grafana_dashboard" {
   }
   posthog_grafana_api_key    = var.posthog_grafana_api_key
   serving_store_feed_enabled = local.serving_store_feed
+  pipeline_quiet_hours       = local.pipeline_quiet_hours
 
   # Passed in rather than interpolated: a rule watching a misspelled function is NoData
   # forever, which is either permanently firing or permanently silent.
@@ -3608,6 +3694,8 @@ module "status_publisher" {
   # An ARN is not a secret, and a sensitive one would hide the role policy's diff.
   contentful_secret_arn = nonsensitive(module.status_contentful_secrets.secret_arn)
   page_url              = "https://${module.route53.status_domain}"
+
+  pipeline_quiet_hours = local.pipeline_quiet_hours
 }
 
 # The webhook is the whole secret value, a plain address and not JSON.
