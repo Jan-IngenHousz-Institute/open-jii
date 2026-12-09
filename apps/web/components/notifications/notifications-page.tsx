@@ -71,6 +71,12 @@ export function NotificationsPage() {
     setPage(1);
   };
 
+  const clearFilters = () => {
+    setReadState("all");
+    setCategory(undefined);
+    setPage(1);
+  };
+
   const openNotification = (notification: Notification) => {
     if (notification.readAt === null) {
       markRead.mutate({ ids: [notification.id] });
@@ -100,7 +106,7 @@ export function NotificationsPage() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-shortcut-list="">
       <div className="flex flex-wrap items-center gap-2">
         <Tabs value={readState} onValueChange={changeReadState}>
           <TabsList>
@@ -110,7 +116,11 @@ export function NotificationsPage() {
         </Tabs>
 
         <Select value={category ?? ALL_CATEGORIES} onValueChange={changeCategory}>
-          <SelectTrigger className="w-full sm:w-[240px]" aria-label={t("filters.category")}>
+          <SelectTrigger
+            className="w-full sm:w-[240px]"
+            aria-label={t("filters.category")}
+            data-shortcut-filter=""
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -122,6 +132,18 @@ export function NotificationsPage() {
             ))}
           </SelectContent>
         </Select>
+
+        {isFiltered && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            data-shortcut-clear=""
+            onClick={clearFilters}
+          >
+            {t("common.clearFilters", { ns: "common" })}
+          </Button>
+        )}
 
         <Button
           type="button"

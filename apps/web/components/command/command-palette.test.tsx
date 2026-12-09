@@ -1,12 +1,14 @@
+import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import {
   CHEATSHEET_OPEN_EVENT,
   COMMAND_PALETTE_OPEN_EVENT,
-} from "@/components/shortcuts/shortcuts-root";
+} from "@/components/shortcuts/shortcut-events";
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
+import { WorkbookCreateDialog } from "@/components/workbook-overview/workbook-create-dialog";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { createSearchResult } from "@/test/factories";
 import { render, screen, userEvent, act, waitFor } from "@/test/test-utils";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { env } from "~/env";
 
 import type { SearchResult } from "@repo/api/domains/search/search.schema";
@@ -40,6 +42,8 @@ function openPalette() {
     window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
   });
 }
+
+afterEach(() => sessionStorage.clear());
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -85,6 +89,43 @@ describe("CommandPalette", () => {
     expect(screen.getByText("commandPalette.entries.openDocumentation")).toBeInTheDocument();
   });
 
+  it("lists pages and actions in their fixed order", async () => {
+    render(
+      <CalibrationFlagProvider isEnabled>
+        <CommandPalette locale="en-US" />
+      </CalibrationFlagProvider>,
+    );
+    openPalette();
+    await screen.findByPlaceholderText("commandPalette.placeholder");
+
+    const labels = screen
+      .getAllByRole("option")
+      .map((option) => option.textContent.replace(/\s*(G [A-Z]|\?)$/u, ""));
+    expect(labels).toEqual([
+      "commandPalette.entries.home",
+      "commandPalette.entries.experiments",
+      "commandPalette.entries.workbooks",
+      "commandPalette.entries.devices",
+      "commandPalette.entries.calibrations",
+      "commandPalette.entries.archive",
+      "commandPalette.entries.protocols",
+      "commandPalette.entries.macros",
+      "commandPalette.entries.organizations",
+      "commandPalette.entries.transferRequests",
+      "commandPalette.entries.security",
+      "commandPalette.entries.account",
+      "commandPalette.entries.createExperiment",
+      "commandPalette.entries.createProtocol",
+      "commandPalette.entries.createMacro",
+      "commandPalette.entries.createWorkbook",
+      "commandPalette.entries.createOrganization",
+      "commandPalette.entries.registerDevice",
+      "commandPalette.entries.openWhatsNew",
+      "commandPalette.entries.showKeyboardShortcuts",
+      "commandPalette.entries.openDocumentation",
+    ]);
+  });
+
   it("navigates to each page / create action it lists", async () => {
     const user = userEvent.setup();
     const { router } = render(<CommandPalette locale="en-US" />);
@@ -96,14 +137,82 @@ describe("CommandPalette", () => {
       ["commandPalette.entries.macros", "/en-US/platform/macros"],
       ["commandPalette.entries.organizations", "/en-US/platform/organizations"],
       ["commandPalette.entries.transferRequests", "/en-US/platform/transfer-request"],
-      ["commandPalette.entries.settings", "/en-US/platform/account"],
+      ["commandPalette.entries.security", "/en-US/platform/account/security"],
+      ["commandPalette.entries.account", "/en-US/platform/account"],
+      ["commandPalette.entries.devices", "/en-US/platform/devices"],
+      ["commandPalette.entries.archive", "/en-US/platform/experiments-archive"],
       ["commandPalette.entries.createExperiment", "/en-US/platform/experiments/new"],
+      ["commandPalette.entries.createProtocol", "/en-US/platform/protocols/new"],
+      ["commandPalette.entries.createMacro", "/en-US/platform/macros/new"],
+      ["commandPalette.entries.createOrganization", "/en-US/platform/organizations/new"],
+      ["commandPalette.entries.registerDevice", "/en-US/platform/devices"],
     ];
     for (const [label, path] of cases) {
+      vi.mocked(router.push).mockClear();
       openPalette();
       await user.click(await screen.findByText(label));
-      expect(router.push).toHaveBeenCalledWith(path);
+      expect(router.push).toHaveBeenCalledExactlyOnceWith(path);
     }
+  }, 10000);
+
+  it("lists the calibrations page only when the calibration flag is on", async () => {
+    const user = userEvent.setup();
+    const { router, unmount } = render(
+      <CalibrationFlagProvider isEnabled>
+        <CommandPalette locale="en-US" />
+      </CalibrationFlagProvider>,
+    );
+    openPalette();
+    await user.click(await screen.findByText("commandPalette.entries.calibrations"));
+    expect(router.push).toHaveBeenCalledWith("/en-US/platform/calibrations");
+    unmount();
+
+    render(<CommandPalette locale="en-US" />);
+    openPalette();
+    await screen.findByPlaceholderText("commandPalette.placeholder");
+    expect(screen.queryByText("commandPalette.entries.calibrations")).not.toBeInTheDocument();
+  });
+
+  it("closes and clears the query on Escape", async () => {
+    const user = userEvent.setup();
+    render(<CommandPalette locale="en-US" />);
+    openPalette();
+    const input = await screen.findByPlaceholderText("commandPalette.placeholder");
+    await user.type(input, "zzz");
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByPlaceholderText("commandPalette.placeholder")).not.toBeInTheDocument(),
+    );
+    openPalette();
+    expect(await screen.findByPlaceholderText("commandPalette.placeholder")).toHaveValue("");
+  });
+
+  it.each([
+    ["experiment", "experiments"],
+    ["protocol", "protocols"],
+    ["macro", "macros"],
+    ["calibration_definition", "calibrations"],
+  ] as const)("navigates to a selected %s result", async (type, segment) => {
+    const id = crypto.randomUUID();
+    const title = `Found ${type} ${id}`;
+    mockSearch({ enabled: true, results: [createSearchResult({ type, id, title })] });
+    const user = userEvent.setup();
+    const { router } = render(<CommandPalette locale="en-US" />);
+    openPalette();
+    await user.type(await screen.findByPlaceholderText("commandPalette.placeholder"), "found");
+    await user.click(await screen.findByText(title));
+    expect(router.push).toHaveBeenCalledWith(`/en-US/platform/${segment}/${id}`);
+  });
+
+  it("opens the workbook dialog after navigating from another section", async () => {
+    const user = userEvent.setup();
+    const { router } = render(<CommandPalette locale="en-US" />);
+    openPalette();
+    await user.click(await screen.findByText("commandPalette.entries.createWorkbook"));
+    expect(router.push).toHaveBeenCalledWith("/en-US/platform/workbooks");
+
+    render(<WorkbookCreateDialog />);
+    expect(await screen.findByText("workbooks.createDescription")).toBeInTheDocument();
   });
 
   it("dispatches the cheatsheet event from the palette action", async () => {

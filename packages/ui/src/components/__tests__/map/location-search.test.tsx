@@ -39,6 +39,14 @@ describe("LocationSearch", () => {
     expect(screen.getByPlaceholderText("Search for locations...")).toBeInTheDocument();
   });
 
+  it("marks its input as the page's inline search for the / shortcut", () => {
+    render(<LocationSearch onLocationSelect={mockOnLocationSelect} />);
+
+    expect(screen.getByPlaceholderText("Search for locations...")).toHaveAttribute(
+      "data-inline-search",
+    );
+  });
+
   it("renders with custom placeholder", () => {
     render(
       <LocationSearch onLocationSelect={mockOnLocationSelect} placeholder="Find a place..." />,

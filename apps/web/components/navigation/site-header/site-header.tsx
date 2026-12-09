@@ -12,14 +12,10 @@ import { SidebarTrigger } from "@repo/ui/components/sidebar";
 
 import { mainNavigation, userNavigation } from "../navigation-config";
 import type { NavLink } from "../navigation-config";
+import { CreateAction } from "./create-action";
+import { DialogCreateAction } from "./dialog-create-action";
 import { usePlatformHeaderDetail } from "./platform-header-context";
-import {
-  OPEN_CALIBRATION_CREATE_EVENT,
-  OPEN_DEVICE_BULK_REGISTER_EVENT,
-  OPEN_DEVICE_REGISTER_EVENT,
-  OPEN_WORKBOOK_CREATE_EVENT,
-} from "./platform-header-events";
-import type { PlatformHeaderEvent } from "./platform-header-events";
+import { OPEN_DEVICE_BULK_REGISTER_EVENT } from "./platform-header-events";
 
 interface SectionCandidate {
   url: string;
@@ -150,30 +146,6 @@ export function SiteHeader({ locale }: { locale: string }) {
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-function dispatch(name: PlatformHeaderEvent) {
-  window.dispatchEvent(new Event(name));
-}
-
-function CreateAction({ href, label }: { href: string; label: string }) {
-  return (
-    <Button asChild size="sm" title={label}>
-      <DepartureLink href={href} aria-label={label}>
-        <Plus className="size-4" aria-hidden />
-        <span className="hidden sm:inline">{label}</span>
-      </DepartureLink>
-    </Button>
-  );
-}
-
-function EventCreateAction({ event, label }: { event: PlatformHeaderEvent; label: string }) {
-  return (
-    <Button size="sm" title={label} aria-label={label} onClick={() => dispatch(event)}>
-      <Plus className="size-4" aria-hidden />
-      <span className="hidden sm:inline">{label}</span>
-    </Button>
-  );
-}
-
 function overviewActions(
   pathname: string,
   locale: string,
@@ -224,8 +196,9 @@ function overviewActions(
 
   if (pathname === `/${locale}/platform/workbooks`) {
     return (
-      <EventCreateAction
-        event={OPEN_WORKBOOK_CREATE_EVENT}
+      <DialogCreateAction
+        section="workbooks"
+        locale={locale}
         label={t("workbooks.create", { ns: "workbook" })}
       />
     );
@@ -234,8 +207,9 @@ function overviewActions(
   // The page is not there while calibration is flagged off, so neither is its create action.
   if (isCalibrationEnabled && pathname === `/${locale}/platform/calibrations`) {
     return (
-      <EventCreateAction
-        event={OPEN_CALIBRATION_CREATE_EVENT}
+      <DialogCreateAction
+        section="calibrations"
+        locale={locale}
         label={t("iot.calibration.library.create", { ns: "iot" })}
       />
     );
@@ -258,13 +232,14 @@ function overviewActions(
           size="sm"
           className="hidden md:inline-flex"
           aria-label={t("iot.devices.bulkDialog.open", { ns: "iot" })}
-          onClick={() => dispatch(OPEN_DEVICE_BULK_REGISTER_EVENT)}
+          onClick={() => window.dispatchEvent(new Event(OPEN_DEVICE_BULK_REGISTER_EVENT))}
         >
           <Plus className="size-4" aria-hidden />
           {t("iot.devices.bulkDialog.open", { ns: "iot" })}
         </Button>
-        <EventCreateAction
-          event={OPEN_DEVICE_REGISTER_EVENT}
+        <DialogCreateAction
+          section="devices"
+          locale={locale}
           label={t("iot.devices.register", { ns: "iot" })}
         />
       </>
