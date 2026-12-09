@@ -36,15 +36,15 @@ export function WorkbookCreateDialog() {
   const [newName, setNewName] = useState("");
   const [newVisibility, setNewVisibility] = useState<"public" | "private">("public");
   const [newOrganizationId, setNewOrganizationId] = useState<string | undefined>();
-  const resetFields = () => {
+  const closeCreate = () => {
+    setCreateOpen(false);
     setNewName("");
     setNewVisibility("public");
     setNewOrganizationId(undefined);
   };
   const { mutate: createWorkbook, isPending: isCreating } = useWorkbookCreate({
     onSuccess: (data) => {
-      setCreateOpen(false);
-      resetFields();
+      closeCreate();
       router.push(`/${locale}/platform/workbooks/${data.id}`);
     },
   });
@@ -60,13 +60,7 @@ export function WorkbookCreateDialog() {
   };
 
   return (
-    <Dialog
-      open={createOpen}
-      onOpenChange={(open) => {
-        setCreateOpen(open);
-        if (!open) resetFields();
-      }}
-    >
+    <Dialog open={createOpen} onOpenChange={(open) => (open ? setCreateOpen(true) : closeCreate())}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("workbooks.create")}</DialogTitle>
@@ -107,7 +101,7 @@ export function WorkbookCreateDialog() {
           disabled={isCreating}
         />
         <DialogFooter>
-          <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={isCreating}>
+          <Button variant="outline" onClick={closeCreate} disabled={isCreating}>
             {t("workbooks.cancel")}
           </Button>
           <Button onClick={handleCreate} disabled={!newName.trim() || isCreating}>

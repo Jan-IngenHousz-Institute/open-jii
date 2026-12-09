@@ -67,6 +67,23 @@ describe("ListWorkbooks", () => {
     );
   });
 
+  it("resets the name field when the dialog is cancelled", async () => {
+    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+
+    const user = userEvent.setup();
+    renderWorkbooks();
+
+    openCreateDialog();
+    await user.type(await screen.findByPlaceholderText("workbooks.namePlaceholder"), "Draft");
+    await user.click(screen.getByRole("button", { name: "workbooks.cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByText("workbooks.createDescription")).not.toBeInTheDocument(),
+    );
+
+    openCreateDialog();
+    expect(await screen.findByPlaceholderText("workbooks.namePlaceholder")).toHaveValue("");
+  });
+
   it("resets the name field when the dialog is dismissed", async () => {
     server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
 
