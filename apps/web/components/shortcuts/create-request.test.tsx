@@ -155,6 +155,13 @@ describe("requestCreate and useCreateRequest", () => {
     expect(mountOwner("workbooks").open).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["not json", "null", "{}"])("drops an unreadable pending request (%s)", (raw) => {
+    sessionStorage.setItem("openjii:pending-create", raw);
+
+    expect(mountOwner("workbooks").open).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+  });
+
   it("stops opening the dialog once its owner unmounts", () => {
     const { open, unmount } = mountOwner("workbooks");
     unmount();

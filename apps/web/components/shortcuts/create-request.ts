@@ -84,20 +84,24 @@ export function requestCreate(
   window.dispatchEvent(new Event(row.event));
 }
 
+function parsePendingCreate(raw: string): { section?: unknown; at?: unknown } {
+  try {
+    return (JSON.parse(raw) as { section?: unknown; at?: unknown } | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+
 function readPendingCreate(): { section: string } | undefined {
   const raw = sessionStorage.getItem(PENDING_CREATE_KEY);
   if (raw === null) return undefined;
-  try {
-    const pending = JSON.parse(raw) as { section?: unknown; at?: unknown };
-    if (
-      typeof pending.section === "string" &&
-      typeof pending.at === "number" &&
-      Date.now() - pending.at <= PENDING_CREATE_TTL_MS
-    ) {
-      return { section: pending.section };
-    }
-  } catch {
-    // Unreadable entries are dropped below like expired ones.
+  const pending = parsePendingCreate(raw);
+  if (
+    typeof pending.section === "string" &&
+    typeof pending.at === "number" &&
+    Date.now() - pending.at <= PENDING_CREATE_TTL_MS
+  ) {
+    return { section: pending.section };
   }
   sessionStorage.removeItem(PENDING_CREATE_KEY);
   return undefined;
