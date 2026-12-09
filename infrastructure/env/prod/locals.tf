@@ -27,12 +27,21 @@ locals {
     investigations = { warehouse_id = module.investigations_warehouse.warehouse_id }
   }
 
-  # The version each feed sink starts at when its checkpoint is new, as in dev. With every one empty
-  # the feed and its alerts are off; switching on means filling in every table dev lists, each gold
-  # table's version read from gold on the day they ship (docs/runbooks/store-feed-stalled.md).
-  # device_events, silver's, waits for its change feed.
+  # The gold version each feed sink starts at when its checkpoint is new. Gold keeps old versions'
+  # files for seven days, so read these on the day the feed first ships, and again before any
+  # checkpoint reset (docs/runbooks/store-feed-stalled.md). With every one empty the feed and its
+  # alerts are off. Only device_events may be empty while others hold a version, which keeps its sink
+  # off. Any other empty one fails its own pipeline at start: Centrum for measurements, uploads and
+  # metadata_rows, the macro pipeline for macro_results. device_events is silver's lifecycle events,
+  # whose change feed starts at the version that switched it on.
   serving_store_feed_start_versions = {
-    device_events = ""
+    measurements  = "668268"
+    uploads       = "168"
+    macro_results = "636558"
+    # The sheets' copy needs no history: the first load owes every sheet to it once
+    # (docs/runbooks/procedures/serving-store-reload.md).
+    metadata_rows = "latest"
+    device_events = "103310"
   }
   serving_store_feed_settings = {
     for table, version in local.serving_store_feed_start_versions :
