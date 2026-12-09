@@ -155,6 +155,15 @@ jobs:
               }
             done
 
+      # Read before the syncs, so a failed sync also removes the version this run published.
+      - name: Get Previous Server Alias Version
+        id: get-server-alias
+        run: |
+          ALIAS_NAME="live"
+          PREV_VERSION=$(aws lambda get-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --query 'FunctionVersion' --output text || echo "")
+          echo "prev_version=$PREV_VERSION" >> $GITHUB_OUTPUT
+          echo "Current alias version: $PREV_VERSION"
+
       - name: Upload Static Assets and Cache to S3
         id: upload-assets
         run: |
@@ -221,14 +230,6 @@ jobs:
           fi
 
           echo "uploaded=${UPLOADED}" >> "$GITHUB_OUTPUT"
-
-      - name: Get Previous Server Alias Version
-        id: get-server-alias
-        run: |
-          ALIAS_NAME="live"
-          PREV_VERSION=$(aws lambda get-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --query 'FunctionVersion' --output text || echo "")
-          echo "prev_version=$PREV_VERSION" >> $GITHUB_OUTPUT
-          echo "Current alias version: $PREV_VERSION"
 
       - name: Wait Until Lambda Is Active
         id: wait-lambda-active
