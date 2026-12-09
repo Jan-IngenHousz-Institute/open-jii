@@ -75,6 +75,7 @@ module "logs_bucket" {
     Project     = "open-jii"
     ManagedBy   = "Terraform"
     Component   = "logging"
+    TestTag     = "deletion-check"
   }
 
   providers = {
