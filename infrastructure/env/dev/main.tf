@@ -891,8 +891,8 @@ module "centrum_pipeline" {
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
   }, local.serving_store_feed_settings)
 
-  # AUTO CDC needs PRO, and the silver expectations need ADVANCED.
-  edition = "ADVANCED"
+  # Neither AUTO CDC nor expectations, so CORE is enough.
+  edition = "CORE"
 
   continuous_mode = true
   # Production mode restarts the cluster and retries after a recoverable failure.

@@ -866,7 +866,8 @@ module "centrum_pipeline" {
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
   }, local.serving_store_feed_settings)
 
-  # AUTO CDC needs PRO, and the silver expectations need ADVANCED.
+  # Centrum uses neither AUTO CDC nor expectations. Production follows dev to CORE once dev has
+  # run on it.
   edition = "ADVANCED"
 
   continuous_mode = true
