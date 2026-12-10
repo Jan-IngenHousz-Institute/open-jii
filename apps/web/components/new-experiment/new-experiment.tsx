@@ -1,10 +1,11 @@
 "use client";
 
+import { useLeaveGuard } from "@/components/navigation/list-departure/list-departure";
 import { useAttachWorkbook } from "@/hooks/experiment/useAttachWorkbook/useAttachWorkbook";
 import { useExperimentCreate } from "@/hooks/experiment/useExperimentCreate/useExperimentCreate";
 import { useLocale } from "@/hooks/useLocale";
 import { useRouter } from "next/navigation";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useCallback, useState, useEffect, useMemo, useRef } from "react";
 
 import type { CreateExperimentBody } from "@repo/api/domains/experiment/experiment.schema";
 import { zExperimentVisibility } from "@repo/api/domains/experiment/experiment.schema";
@@ -19,37 +20,25 @@ import {
   DialogTitle,
 } from "@repo/ui/components/dialog";
 import { WizardForm } from "@repo/ui/components/wizard-form";
-import type { WizardStep, WizardStepProps } from "@repo/ui/components/wizard-form";
+import type { WizardStep } from "@repo/ui/components/wizard-form";
 import { toast } from "@repo/ui/hooks/use-toast";
 
-import { NewExperimentDetailsCard } from "./new-experiment-details-card";
-import { NewExperimentLocationsCard } from "./new-experiment-locations-card";
-import { NewExperimentMembersCard } from "./new-experiment-members-card";
-import { NewExperimentVisibilityCard } from "./new-experiment-visibility-card";
-import {
-  detailsSchema,
-  FormStep,
-  locationsSchema,
-  membersVisibilitySchema,
-} from "./steps/form-step";
+import { DetailsStep } from "./steps/details-step";
+import { detailsSchema, locationsSchema, membersVisibilitySchema } from "./steps/form-step";
+import { LocationsStep } from "./steps/locations-step";
+import { MembersVisibilityStep } from "./steps/members-visibility-step";
 import { ReviewStep, reviewSchema } from "./steps/review-step/review-step";
 
 export function NewExperimentForm() {
   const router = useRouter();
   const { t } = useTranslation();
   const locale = useLocale();
-  const [hasFormData, setHasFormData] = useState(false);
+  const [hasTyped, setHasTyped] = useState(false);
+  const [isFormDirty, setIsFormDirty] = useState(false);
+  const hasFormData = hasTyped || isFormDirty;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
-  const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
-
-  // Helper to create FormStep with specific cards
-  const createFormStep = (cards: Parameters<typeof FormStep>[0]["cards"]) => {
-    const Component = (props: WizardStepProps<CreateExperimentBody>) => (
-      <FormStep {...props} cards={cards} />
-    );
-    return Component;
-  };
+  const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
 
   // Wizard steps
   const steps: WizardStep<CreateExperimentBody>[] = useMemo(
@@ -58,19 +47,19 @@ export function NewExperimentForm() {
         title: t("experiments.detailsTitle"),
         description: t("experiments.detailsDescription"),
         validationSchema: detailsSchema,
-        component: createFormStep([NewExperimentDetailsCard]),
+        component: DetailsStep,
       },
       {
         title: t("experiments.collaboratorsVisibilityTitle"),
         description: t("experiments.collaboratorsVisibilityDescription"),
         validationSchema: membersVisibilitySchema,
-        component: createFormStep([NewExperimentMembersCard, NewExperimentVisibilityCard]),
+        component: MembersVisibilityStep,
       },
       {
         title: t("experiments.locationsTitle"),
         description: t("experiments.locationsDescription"),
         validationSchema: locationsSchema,
-        component: createFormStep([NewExperimentLocationsCard]),
+        component: LocationsStep,
       },
       {
         title: t("experiments.reviewTitle"),
@@ -115,13 +104,13 @@ export function NewExperimentForm() {
     // The card only surfaces the embargo editor in the private branch, but its
     // default-90-day effect can still leave a stale value on the form.
     const payload = data.visibility === "private" ? data : { ...data, embargoUntil: undefined };
-    createExperiment(payload);
+    createExperiment(payload, { onError: () => setIsSubmitting(false) });
   }
 
   // Track if user has entered any data
   const handleFormChange = () => {
-    if (!hasFormData) {
-      setHasFormData(true);
+    if (!hasTyped) {
+      setHasTyped(true);
     }
   };
 
@@ -157,7 +146,10 @@ export function NewExperimentForm() {
         e.preventDefault();
         e.stopPropagation();
 
-        setPendingNavigation(link.pathname + link.search + link.hash);
+        const href = link.pathname + link.search + link.hash;
+        setPendingNavigation(() => () => {
+          router.push(href);
+        });
         setShowDialog(true);
       }
     };
@@ -176,7 +168,13 @@ export function NewExperimentForm() {
       window.removeEventListener("beforeunload", handleBeforeUnload);
       document.removeEventListener("click", handleLinkClick, true);
     };
-  }, [hasFormData, isSubmitting, showDialog]);
+  }, [hasFormData, isSubmitting, showDialog, router]);
+
+  const leaveGuard = useCallback((leave: () => void) => {
+    setPendingNavigation(() => leave);
+    setShowDialog(true);
+  }, []);
+  useLeaveGuard(hasFormData && !isSubmitting ? leaveGuard : null);
 
   const handleCancelNavigation = () => {
     setShowDialog(false);
@@ -186,7 +184,7 @@ export function NewExperimentForm() {
   const handleConfirmNavigation = () => {
     setShowDialog(false);
     if (pendingNavigation) {
-      router.push(pendingNavigation);
+      pendingNavigation();
       setPendingNavigation(null);
     }
   };
@@ -205,6 +203,7 @@ export function NewExperimentForm() {
           }}
           onSubmit={onSubmit}
           isSubmitting={isPending}
+          onDirtyChange={setIsFormDirty}
           showStepIndicator={true}
           showStepTitles={true}
         />

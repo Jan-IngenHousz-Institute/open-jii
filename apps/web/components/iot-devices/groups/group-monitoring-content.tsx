@@ -88,7 +88,7 @@ export function GroupMonitoringContent() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-shortcut-list="">
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

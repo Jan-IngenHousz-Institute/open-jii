@@ -615,6 +615,132 @@ describe("AwsIotService", () => {
       },
     );
 
+    it.each([false, true])(
+      "caps concurrent searches across lookups (two lookups: %s)",
+      async (two) => {
+        const names = Array.from({ length: 400 }, (_, i) => `D${String(i)}`);
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        let active = 0;
+        let peak = 0;
+        iotMock.on(SearchIndexCommand).callsFake(async (input: SearchIndexCommandInput) => {
+          active++;
+          peak = Math.max(peak, active);
+          await gate;
+          active--;
+          return { things: namesFromQuery(input.queryString).map(indexedThing) };
+        });
+        const first = service.searchThingsConnectivity(names);
+        const second = two ? service.searchThingsConnectivity(names) : undefined;
+        await vi.waitFor(() => expect(active).toBe(4));
+        release();
+        expectConnectivity(await first, names);
+        if (second) expectConnectivity(await second, names);
+        expect(peak).toBe(4);
+        expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(two ? 68 : 34);
+      },
+    );
+
+    it("keeps a slot through pagination and skips queued chunks after a late failure", async () => {
+      const names = Array.from({ length: 72 }, (_, i) => `D${String(i)}`);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const completed: string[] = [];
+      iotMock.on(SearchIndexCommand).callsFake(async (input: SearchIndexCommandInput) => {
+        const batch = namesFromQuery(input.queryString);
+        if (batch[0] === "D0") {
+          if (input.nextToken) throw new Error("page unavailable");
+          return { nextToken: "next" };
+        }
+        await gate;
+        completed.push(batch[0]);
+        return { things: batch.map(indexedThing) };
+      });
+      const result = await service.searchThingsConnectivity(names);
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_SEARCH_INDEX_FAILED);
+      expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(5);
+      expect(iotMock.commandCalls(SearchIndexCommand)[4].args[0].input.nextToken).toBe("next");
+      release();
+      await vi.waitFor(() => expect(completed).toEqual(["D12", "D24", "D36"]));
+      let releaseNext!: () => void;
+      const nextGate = new Promise<void>((resolve) => {
+        releaseNext = resolve;
+      });
+      let active = 0;
+      iotMock.on(SearchIndexCommand).callsFake(async (input: SearchIndexCommandInput) => {
+        active++;
+        await nextGate;
+        return { things: namesFromQuery(input.queryString).map(indexedThing) };
+      });
+      const nextLookups = Array.from({ length: 4 }, (_, i) =>
+        service.searchThingsConnectivity([`later${String(i)}`]),
+      );
+      try {
+        await vi.waitFor(() => expect(active).toBe(4));
+      } finally {
+        releaseNext();
+      }
+      const results = await Promise.all(nextLookups);
+      results.forEach((value, i) => expectConnectivity(value, [`later${String(i)}`]));
+    });
+
+    it("aborts stalled batches and lets a queued lookup proceed", async () => {
+      vi.useFakeTimers();
+      try {
+        const signals: AbortSignal[] = [];
+        iotMock.on(SearchIndexCommand).callsFake(async (input: SearchIndexCommandInput) => {
+          const batch = namesFromQuery(input.queryString);
+          if (batch[0] === "healthy") return { things: batch.map(indexedThing) };
+          const call = iotMock.commandCalls(SearchIndexCommand).at(-1);
+          const args = call?.args as unknown as [SearchIndexCommand, { abortSignal?: AbortSignal }];
+          const signal = args[1].abortSignal;
+          if (!signal) throw new Error("Missing abort signal");
+          signals.push(signal);
+          return await new Promise<never>((_, reject) => {
+            signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+          });
+        });
+        const stalled = service.searchThingsConnectivity(
+          Array.from({ length: 48 }, (_, i) => `D${String(i)}`),
+        );
+        const healthy = service.searchThingsConnectivity(["healthy"]);
+        expect(signals).toHaveLength(4);
+        await vi.advanceTimersByTimeAsync(10_000);
+        const result = await stalled;
+        assertFailure(result);
+        expect(result.error.code).toBe(ErrorCodes.AWS_IOT_SEARCH_INDEX_FAILED);
+        expect(result.error.message).toContain("timed out");
+        expect(signals.every((signal) => signal.aborted)).toBe(true);
+        expectConnectivity(await healthy, ["healthy"]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("times out a batch that continues to return pages", async () => {
+      vi.useFakeTimers();
+      try {
+        iotMock.on(SearchIndexCommand).callsFake(async () => {
+          await new Promise<void>((resolve) => setTimeout(resolve, 1_000));
+          return { nextToken: "next" };
+        });
+        const pending = service.searchThingsConnectivity(["D0"]);
+        await vi.advanceTimersByTimeAsync(10_000);
+        const result = await pending;
+        assertFailure(result);
+        expect(result.error.code).toBe(ErrorCodes.AWS_IOT_SEARCH_INDEX_FAILED);
+        expect(result.error.message).toContain("timed out");
+        expect(iotMock.commandCalls(SearchIndexCommand)).toHaveLength(10);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("maps an AWS failure to the search-index error code", async () => {
       iotMock.on(SearchIndexCommand).rejects(new Error("index not ready"));
 

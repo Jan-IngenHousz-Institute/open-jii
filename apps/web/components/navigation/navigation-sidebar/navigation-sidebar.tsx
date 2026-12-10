@@ -4,7 +4,7 @@ import { CommandKHint } from "@/components/command/kbd";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { DepartureLink } from "@/components/navigation/list-departure/departure-link";
 import { NotificationsPopover } from "@/components/notifications/notifications-popover";
-import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcuts-root";
+import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { WhatsNewFooterItem } from "@/components/whats-new/whats-new-footer-item";
 import { Search } from "lucide-react";
 import Image from "next/image";

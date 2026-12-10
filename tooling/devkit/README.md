@@ -531,6 +531,12 @@ aws iam create-access-key --user-name <env>-ses-smtp-user --profile openjii-<env
 It derives the SMTP password, stores the full address as both `AUTH_EMAIL_SERVER` and
 `BACKEND_EMAIL_SERVER`, and prints the new key's id, never the password.
 
+`dr` writes DR's secret in eu-west-1 and signs for SES there, with the `openjii-prod` profile, since
+DR runs in the account it stands in for. Before a failover, `pnpm secrets:ses-smtp dr --copy-from
+prod` copies prod's address into it instead, so DR's backend sends through prod's SES; a drill in
+dev's account uses `--copy-from dev` and the `openjii-dev` profile. The order of a failover is in
+[`docs/runbooks/procedures/dr-failover-email.md`](../../docs/runbooks/procedures/dr-failover-email.md).
+
 A service reads its secrets when it starts, so a new value needs a restart. Rotating one, and what
 to restart for each secret, is in
 [`docs/runbooks/procedures/rotate-a-secret.md`](../../docs/runbooks/procedures/rotate-a-secret.md).

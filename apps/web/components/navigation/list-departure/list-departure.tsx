@@ -1,12 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useMemo, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
+
+type LeaveGuard = (leave: () => void) => void;
 
 interface ListDeparture {
   register: (flush: () => void) => () => void;
   flush: () => void;
+  guard: (onLeave: LeaveGuard) => () => void;
+  intercept: (leave: () => void) => boolean;
 }
 
 const ListDepartureContext = createContext<ListDeparture | null>(null);
@@ -22,7 +26,23 @@ export function ListDepartureProvider({ children }: { children: ReactNode }) {
   const flush = useCallback(() => {
     for (const callback of callbacks.current) callback();
   }, []);
-  const value = useMemo(() => ({ register, flush }), [register, flush]);
+  const guards = useRef(new Set<LeaveGuard>());
+  const guard = useCallback((onLeave: LeaveGuard) => {
+    guards.current.add(onLeave);
+    return () => {
+      guards.current.delete(onLeave);
+    };
+  }, []);
+  const intercept = useCallback((leave: () => void) => {
+    const next = guards.current.values().next();
+    if (next.done) return false;
+    next.value(leave);
+    return true;
+  }, []);
+  const value = useMemo(
+    () => ({ register, flush, guard, intercept }),
+    [register, flush, guard, intercept],
+  );
   return <ListDepartureContext.Provider value={value}>{children}</ListDepartureContext.Provider>;
 }
 
@@ -37,17 +57,40 @@ export function useDepartureRouter() {
     () => ({
       ...router,
       push: (...args: Parameters<typeof router.push>) => {
-        departure?.flush();
-        router.push(...args);
+        const leave = () => {
+          departure?.flush();
+          router.push(...args);
+        };
+        if (!departure?.intercept(leave)) leave();
+      },
+      pushThen: (href: string, onLeave?: () => void) => {
+        const leave = () => {
+          onLeave?.();
+          departure?.flush();
+          router.push(href);
+        };
+        if (!departure?.intercept(leave)) leave();
       },
       replace: (...args: Parameters<typeof router.replace>) => {
-        if (new URL(args[0], window.location.href).pathname !== window.location.pathname)
+        if (new URL(args[0], window.location.href).pathname === window.location.pathname) {
+          router.replace(...args);
+          return;
+        }
+        const leave = () => {
           departure?.flush();
-        router.replace(...args);
+          router.replace(...args);
+        };
+        if (!departure?.intercept(leave)) leave();
       },
     }),
     [router, departure],
   );
+}
+
+/** While `onLeave` is set, router navigation is held for it instead of leaving. */
+export function useLeaveGuard(onLeave: LeaveGuard | null) {
+  const departure = useListDeparture();
+  useEffect(() => (onLeave ? departure?.guard(onLeave) : undefined), [departure, onLeave]);
 }
 
 interface NavigationEvent {

@@ -230,7 +230,7 @@ export function DataTable({
       if (!table.getCanNextPage()) return;
       event.preventDefault();
       table.nextPage();
-      showShortcutHint({ keys: ["→"], label: "Next page" });
+      showShortcutHint({ keys: ["→"], label: t("shortcuts.nextPage", { ns: "navigation" }) });
     },
     { preventDefault: false, stopPropagation: false },
   );
@@ -243,13 +243,13 @@ export function DataTable({
       if (!table.getCanPreviousPage()) return;
       event.preventDefault();
       table.previousPage();
-      showShortcutHint({ keys: ["←"], label: "Previous page" });
+      showShortcutHint({ keys: ["←"], label: t("shortcuts.previousPage", { ns: "navigation" }) });
     },
     { preventDefault: false, stopPropagation: false },
   );
 
   return (
-    <div className={cn("grid max-w-full", className)}>
+    <div className={cn("grid max-w-full", className)} data-shortcut-list="">
       {toolbar}
 
       <div
@@ -318,6 +318,7 @@ export function DataTable({
             <PaginationContent className="grid w-full grid-cols-[auto_1fr_auto] items-center">
               <PaginationItem className="shrink-0">
                 <PaginationPrevious
+                  data-shortcut-previous=""
                   className={cn(
                     "border",
                     !table.getCanPreviousPage() &&
@@ -338,6 +339,7 @@ export function DataTable({
               </PaginationItem>
               <PaginationItem className="shrink-0">
                 <PaginationNext
+                  data-shortcut-next=""
                   className={cn(
                     "border",
                     !table.getCanNextPage() && "pointer-events-none cursor-not-allowed opacity-50",

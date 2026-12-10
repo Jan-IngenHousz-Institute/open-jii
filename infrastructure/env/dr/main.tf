@@ -404,8 +404,9 @@ module "mailchimp_secrets" {
 # NOTE: SES creates DKIM TXT records in the prod Route53 zone.
 # This is gated behind var.enable_ses_cutover to prevent drill runs from
 # overwriting prod DKIM records and disrupting live transactional email.
-# During drills (enable_ses_cutover=false) the backend reuses the prod SES
-# SMTP endpoint via var.prod_ses_smtp_server — no DNS records are touched.
+# During drills (enable_ses_cutover=false) the backend sends through the
+# primary region's SES, with the SMTP address `pnpm secrets:ses-smtp dr
+# --copy-from <env>` copies into DR's secret. No DNS records are touched.
 # During an actual failover set enable_ses_cutover=true (eu-central-1 SES is
 # also down, so DR needs its own SES identity in eu-west-1).
 module "ses" {
@@ -437,18 +438,12 @@ module "ses" {
   }
 }
 
+# The SMTP address with the access key in it, set with `pnpm secrets:ses-smtp dr`.
 module "ses_secrets" {
-  source = "../../modules/secrets-manager"
+  source = "../../modules/secrets-manager/container"
 
   name        = "openjii-ses-secrets-${var.environment}"
   description = "SES SMTP credentials for transactional email sending"
-
-  secret_string = jsonencode({
-    AUTH_EMAIL_SERVER    = var.enable_ses_cutover ? var.dr_ses_smtp_server : var.prod_ses_smtp_server
-    AUTH_EMAIL_FROM      = "auth@mail.${var.domain_name}"
-    BACKEND_EMAIL_SERVER = var.enable_ses_cutover ? var.dr_ses_smtp_server : var.prod_ses_smtp_server
-    BACKEND_EMAIL_FROM   = "notifications@mail.${var.domain_name}"
-  })
 
   tags = {
     Environment = var.environment
@@ -636,7 +631,6 @@ module "backend_ecs" {
     { name = "AUTH_SECRET", valueFrom = "${module.auth_secrets.secret_arn}:AUTH_SECRET::" },
     { name = "NOTIFICATION_UNSUBSCRIBE_SECRET", valueFrom = "${module.auth_secrets.secret_arn}:NOTIFICATION_UNSUBSCRIBE_SECRET::" },
     { name = "AUTH_EMAIL_SERVER", valueFrom = "${module.ses_secrets.secret_arn}:AUTH_EMAIL_SERVER::" },
-    { name = "AUTH_EMAIL_FROM", valueFrom = "${module.ses_secrets.secret_arn}:AUTH_EMAIL_FROM::" },
     { name = "DATABRICKS_CLIENT_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_CLIENT_ID::" },
     { name = "DATABRICKS_CLIENT_SECRET", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_CLIENT_SECRET::" },
     { name = "DATABRICKS_HOST", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_HOST::" },
@@ -648,7 +642,6 @@ module "backend_ecs" {
     { name = "DATABRICKS_WEBHOOK_SECRET", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WEBHOOK_SECRET::" },
     { name = "DB_CREDENTIALS", valueFrom = module.aurora_db.master_user_secret_arn },
     { name = "EMAIL_SERVER", valueFrom = "${module.ses_secrets.secret_arn}:BACKEND_EMAIL_SERVER::" },
-    { name = "EMAIL_FROM", valueFrom = "${module.ses_secrets.secret_arn}:BACKEND_EMAIL_FROM::" },
     { name = "MAILCHIMP_API_KEY", valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_API_KEY::" },
     { name = "MAILCHIMP_SERVER_PREFIX", valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_SERVER_PREFIX::" },
     { name = "MAILCHIMP_AUDIENCE_ID", valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_AUDIENCE_ID::" },
@@ -658,6 +651,8 @@ module "backend_ecs" {
   ]
 
   environment_variables = [
+    { name = "AUTH_EMAIL_FROM", value = "auth@mail.${var.domain_name}" },
+    { name = "EMAIL_FROM", value = "notifications@mail.${var.domain_name}" },
     { name = "DATABRICKS_CATALOG_NAME", value = var.databricks_catalog_name },
     { name = "DATABRICKS_CENTRUM_SCHEMA_NAME", value = "centrum" },
     { name = "DATABRICKS_RAW_DATA_TABLE_NAME", value = "enriched_experiment_raw_data" },
