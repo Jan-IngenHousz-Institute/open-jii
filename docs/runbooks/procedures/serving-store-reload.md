@@ -283,11 +283,22 @@ rollout. Every read through the views then merges those parts as it reads, and C
 background merges can leave them that way for a day or more. On dev, a 37M-row experiment's count
 took 1.5 to 2.9 s in that state and 0.4 s once merged; its pages took up to twice as long.
 
-When the run has finished, merge the tables it wrote once, as the admin, starting
-`clickhouse-client` with `--receive_timeout=3600`. A merge writes each month's new part beside the
-old ones, which leave the disk about eight minutes after it ends, and ClickHouse starts a month's
-merge only while more than twice that month's size is free. So first compare the largest months
-with the free space:
+When the run has finished, merge the tables it wrote once, as the admin. Start the client with a
+longer timeout and two settings, and start it the same way after every reconnect, since they hold
+for one session only:
+
+```bash
+clickhouse-client --user openjii_admin --password --receive_timeout=3600 \
+  --optimize_throw_if_noop=1 --optimize_skip_merged_partitions=1
+```
+
+The first setting makes a month the store has no room for an error: without it the statement stops
+at that month, leaves the months it had not reached unmerged and still answers `Ok.`. The second
+leaves a month that is already one part alone.
+
+A merge writes each month's new part beside the old ones, which leave the disk about eight minutes
+after it ends, and ClickHouse starts a month's merge only while more than twice that month's size
+is free. So first compare the largest months with the free space:
 
 ```sql
 SELECT table, partition, formatReadableSize(sum(bytes_on_disk)) AS size FROM system.parts
@@ -297,13 +308,9 @@ GROUP BY table, partition ORDER BY sum(bytes_on_disk) DESC LIMIT 5;
 SELECT formatReadableSize(free_space) FROM system.disks;
 ```
 
-Then merge. The first setting makes a month the store has no room for an error: without it the
-statement stops at that month, leaves the months it had not reached unmerged and still answers
-`Ok.`. The second leaves a month that is already one part alone:
+Then merge:
 
 ```sql
-SET optimize_throw_if_noop = 1;
-SET optimize_skip_merged_partitions = 1;
 OPTIMIZE TABLE store.measurements FINAL;
 OPTIMIZE TABLE store.measurements_by_device FINAL;
 OPTIMIZE TABLE store.macro_results FINAL;

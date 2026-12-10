@@ -2166,9 +2166,11 @@ module "serving_store_secret_scope" {
   }
 }
 
-# Two write partitions at a time on one worker, so a reload leaves the store's second core to its
-# merges and reads, behind a driver that only collects counts. Both are r6id, whose local disk a job
-# cluster needs: Databricks refuses a node type without one, such as m7i, unless EBS is attached.
+# One worker behind a driver that only collects counts. The worker's 16 cores send all four of the
+# writer's partitions to the store at once, where dev's two-core worker sends two and leaves the
+# store's second core to its merges and reads. Prod's first load ran that way into a store nobody
+# read; a reload while users read it is not measured. Both are r6id, whose local disk a job cluster
+# needs: Databricks refuses a node type without one, such as m7i, unless EBS is attached.
 module "serving_store_reload_cluster_policy" {
   source = "../../modules/databricks/cluster-policy"
 
