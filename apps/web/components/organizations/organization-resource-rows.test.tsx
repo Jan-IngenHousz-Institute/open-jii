@@ -256,7 +256,8 @@ describe("<OrganizationResourceRows />", () => {
 
     it("narrows the list to the picked types and writes them to the URL", async () => {
       const user = userEvent.setup();
-      const replace = vi.mocked(nav.useRouter().replace);
+      const replace = vi.spyOn(window.history, "replaceState");
+      replace.mockClear();
       const { container } = render(<OrganizationResourceRows resources={mixedEstate()} />);
 
       const types = await openTypeFilter(user);
@@ -268,9 +269,7 @@ describe("<OrganizationResourceRows />", () => {
       );
 
       expect(rowNames(container)).toEqual(["Dark adaptation", "Batch fit"]);
-      expect(replace).toHaveBeenLastCalledWith(`${ORG_PATH}?type=protocol,macro`, {
-        scroll: false,
-      });
+      expect(replace).toHaveBeenLastCalledWith(null, "", `${ORG_PATH}?type=protocol,macro`);
     });
 
     it("shows a removable chip for each picked type and Clear filters only then", async () => {
@@ -294,7 +293,8 @@ describe("<OrganizationResourceRows />", () => {
 
     it("reorders the list when a sort is chosen and writes it to the URL", async () => {
       const user = userEvent.setup();
-      const replace = vi.mocked(nav.useRouter().replace);
+      const replace = vi.spyOn(window.history, "replaceState");
+      replace.mockClear();
       const { container } = render(<OrganizationResourceRows resources={mixedEstate()} />);
 
       await user.click(
@@ -316,7 +316,7 @@ describe("<OrganizationResourceRows />", () => {
       const sort = encodeURIComponent(
         JSON.stringify([{ field: "name", direction: "asc" }]),
       ).replace(/%2C/gu, ",");
-      expect(replace).toHaveBeenLastCalledWith(`${ORG_PATH}?sort=${sort}`, { scroll: false });
+      expect(replace).toHaveBeenLastCalledWith(null, "", `${ORG_PATH}?sort=${sort}`);
     });
 
     it("opens on the sort a shared link carries, and on recent for one it cannot honour", () => {

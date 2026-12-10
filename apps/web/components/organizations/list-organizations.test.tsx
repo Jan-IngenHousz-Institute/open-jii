@@ -2,7 +2,6 @@ import { createOrganizationDirectoryEntry } from "@/test/factories";
 import { arrayParam, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
-import * as nav from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -108,13 +107,14 @@ describe("<ListOrganizations />", () => {
       "organizations.types.university",
     ]);
 
-    const replace = vi.mocked(nav.useRouter().replace);
+    const replace = vi.spyOn(window.history, "replaceState");
+    replace.mockClear();
     replace.mockClear();
     const spy = mountDirectory([]);
     await user.click(within(types).getByRole("option", { name: "organizations.types.university" }));
 
     expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenLastCalledWith(`${PATH}?type=university`, { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith(null, "", `${PATH}?type=university`);
     await waitFor(() =>
       expect(arrayParam(spy.calls.at(-1)?.url ?? "", "type")).toEqual(["university"]),
     );

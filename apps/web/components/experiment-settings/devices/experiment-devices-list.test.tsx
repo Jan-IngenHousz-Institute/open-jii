@@ -48,7 +48,8 @@ describe("ExperimentDevicesList", () => {
     const user = userEvent.setup();
     openOnUrl(PATH, "other=1&page=2");
     const request = mountList();
-    const { router } = render(<List />);
+    const replace = vi.spyOn(window.history, "replaceState");
+    render(<List />);
     await screen.findByText("unregistered-publisher");
     expect(request.calls[0].query.page).toBe("2");
 
@@ -57,9 +58,7 @@ describe("ExperimentDevicesList", () => {
     await user.click(screen.getByRole("option", { name: /iot.devices.status.registered.*12/ }));
     await waitFor(() => expect(request.calls.at(-1)?.query.page).toBe("1"));
     expect(arrayParam(request.url, "status")).toEqual(["registered"]);
-    expect(router.replace).toHaveBeenLastCalledWith(`${PATH}?other=1&status=registered`, {
-      scroll: false,
-    });
+    expect(replace).toHaveBeenLastCalledWith(null, "", `${PATH}?other=1&status=registered`);
     await waitFor(() =>
       expect(screen.queryByText("unregistered-publisher")).not.toBeInTheDocument(),
     );

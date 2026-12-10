@@ -75,41 +75,17 @@ test("typing then following a row before 300 ms preserves the source entry", asy
   );
 });
 
-test("a delayed router replacement cannot undo a newer departure flush", async ({ page }) => {
+test("a newer search draft is flushed before departure", async ({ page }) => {
   const search = await openList(page);
   const row = page.getByRole("link", { name: rowName }).first();
   const destination = await row.getAttribute("href");
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let markBlocked: () => void = () => undefined;
-  const blocked = new Promise<void>((resolve) => {
-    markBlocked = resolve;
-  });
-  await page.route(
-    (url) => url.pathname === listPath && url.searchParams.get("q") === "Winter",
-    async (route) => {
-      if (!route.request().headers().rsc) return route.continue();
-      const response = await route.fetch();
-      markBlocked();
-      await held;
-      await route.fulfill({ response });
-    },
-  );
   await freeze(page);
   await search.fill("Winter");
-  await page.clock.runFor(300);
-  await blocked;
+  await page.clock.runFor(200);
   await search.fill("Winter Wheat");
-  const navigating = page.waitForRequest(
-    (request) => new URL(request.url()).pathname === destination && !!request.headers().rsc,
-  );
   await row.click({ force: true });
   await page.clock.runFor(400);
   await page.clock.resume();
-  await navigating;
-  release();
   await expect(page).toHaveURL(
     (url) => url.pathname === destination && !url.searchParams.has("q"),
     { timeout: 20_000 },

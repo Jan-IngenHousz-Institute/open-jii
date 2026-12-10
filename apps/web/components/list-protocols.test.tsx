@@ -75,6 +75,8 @@ describe("ListProtocols", () => {
   it("lists the authored families without mobile and filters by one", async () => {
     openOnUrl("/platform/protocols", "");
     const replace = vi.mocked(nav.useRouter().replace);
+    const native = vi.spyOn(window.history, "replaceState");
+    native.mockClear();
     replace.mockClear();
     const spy = server.mount(contract.protocols.listProtocols, { body: listEnvelope([]) });
     const user = userEvent.setup();
@@ -88,10 +90,16 @@ describe("ListProtocols", () => {
       within(families).getByRole("option", { name: getSensorFamilyLabel("ambyte") }),
     );
 
-    expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenLastCalledWith("/platform/protocols?family=ambyte", {
-      scroll: false,
-    });
+    expect(replace).not.toHaveBeenCalled();
+    expect(native).toHaveBeenCalledExactlyOnceWith(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
+    native.mockRestore();
+    expect(window.location.pathname + window.location.search).toBe(
+      "/platform/protocols?family=ambyte",
+    );
     await waitFor(() =>
       expect(arrayParam(spy.calls.at(-1)?.url ?? "http://x", "family")).toEqual(["ambyte"]),
     );
@@ -100,6 +108,8 @@ describe("ListProtocols", () => {
   it("lists both visibilities and filters by one", async () => {
     openOnUrl("/platform/protocols", "");
     const replace = vi.mocked(nav.useRouter().replace);
+    const native = vi.spyOn(window.history, "replaceState");
+    native.mockClear();
     replace.mockClear();
     const spy = server.mount(contract.protocols.listProtocols, { body: listEnvelope([]) });
     const user = userEvent.setup();
@@ -109,10 +119,16 @@ describe("ListProtocols", () => {
     expect(optionTexts(visibilities)).toEqual(["protocols.private", "protocols.public"]);
     await user.click(within(visibilities).getByRole("option", { name: "protocols.private" }));
 
-    expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenLastCalledWith("/platform/protocols?visibility=private", {
-      scroll: false,
-    });
+    expect(replace).not.toHaveBeenCalled();
+    expect(native).toHaveBeenCalledExactlyOnceWith(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
+    native.mockRestore();
+    expect(window.location.pathname + window.location.search).toBe(
+      "/platform/protocols?visibility=private",
+    );
     await waitFor(() =>
       expect(arrayParam(spy.calls.at(-1)?.url ?? "http://x", "visibility")).toEqual(["private"]),
     );

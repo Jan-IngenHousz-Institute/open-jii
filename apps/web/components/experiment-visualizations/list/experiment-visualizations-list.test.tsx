@@ -213,7 +213,8 @@ describe("ExperimentVisualizationsList", () => {
 
     it("sorts by update from its header and writes the sort to the URL", async () => {
       const user = userEvent.setup();
-      const replace = vi.mocked(nav.useRouter().replace);
+      const replace = vi.spyOn(window.history, "replaceState");
+      replace.mockClear();
       render(<ExperimentVisualizationsList visualizations={items()} experimentId={expId} />);
 
       await user.click(sortButton("updated"));
@@ -222,7 +223,7 @@ describe("ExperimentVisualizationsList", () => {
       const sort = encodeURIComponent(
         JSON.stringify([{ field: "updatedAt", direction: "asc" }]),
       ).replace(/%2C/gu, ",");
-      expect(replace).toHaveBeenLastCalledWith(`${PATH}?sort=${sort}`, { scroll: false });
+      expect(replace).toHaveBeenLastCalledWith(null, "", `${PATH}?sort=${sort}`);
     });
 
     it("offers Reset sorting once a sort is chosen, which returns to the default", async () => {

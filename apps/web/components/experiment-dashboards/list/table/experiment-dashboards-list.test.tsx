@@ -161,7 +161,8 @@ describe("ExperimentDashboardsList", () => {
 
     it("sorts by name from its header and writes the sort to the URL", async () => {
       const user = userEvent.setup();
-      const replace = vi.mocked(nav.useRouter().replace);
+      const replace = vi.spyOn(window.history, "replaceState");
+      replace.mockClear();
       render(<ExperimentDashboardsList dashboards={items()} experimentId="exp-1" />);
 
       await user.click(sortButton("name"));
@@ -174,7 +175,7 @@ describe("ExperimentDashboardsList", () => {
       const sort = encodeURIComponent(
         JSON.stringify([{ field: "name", direction: "desc" }]),
       ).replace(/%2C/gu, ",");
-      expect(replace).toHaveBeenLastCalledWith(`${PATH}?sort=${sort}`, { scroll: false });
+      expect(replace).toHaveBeenLastCalledWith(null, "", `${PATH}?sort=${sort}`);
     });
 
     it("adds a second sort on shift-click", async () => {
