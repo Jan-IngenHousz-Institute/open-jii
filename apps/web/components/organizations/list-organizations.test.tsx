@@ -29,6 +29,8 @@ function rowFor(name: string): HTMLElement {
   return row;
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("<ListOrganizations />", () => {
   beforeEach(() => {
     openOnUrl(PATH, "");

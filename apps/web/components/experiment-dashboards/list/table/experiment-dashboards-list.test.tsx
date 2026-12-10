@@ -3,7 +3,7 @@ import { openOnUrl } from "@/test/list-request";
 import { render, screen, userEvent, within } from "@/test/test-utils";
 import { formatDate } from "@/util/date";
 import * as nav from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ExperimentDashboardsList from "./experiment-dashboards-list";
 
@@ -24,6 +24,8 @@ const rowNames = () =>
 
 const sortButton = (column: "name" | "updated") =>
   screen.getByRole("button", { name: new RegExp(`^ui\\.labels\\.columns\\.${column}:`, "u") });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ExperimentDashboardsList", () => {
   beforeEach(() => {

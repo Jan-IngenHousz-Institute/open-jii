@@ -3,7 +3,7 @@ import { arrayParam, listEnvelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import * as nav from "next/navigation";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
 import { contract } from "@repo/api/contract";
@@ -21,6 +21,8 @@ const optionTexts = (root: HTMLElement) =>
   within(root)
     .getAllByRole("option")
     .map((option) => option.textContent);
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ListProtocols", () => {
   it("has no my/all toggle and no route-wide create action in the toolbar", async () => {

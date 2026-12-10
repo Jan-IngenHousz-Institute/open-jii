@@ -3,7 +3,7 @@ import { openOnUrl } from "@/test/list-request";
 import { render, screen, userEvent, within } from "@/test/test-utils";
 import { formatDate } from "@/util/date";
 import * as nav from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
@@ -41,6 +41,8 @@ const rowNames = () =>
 
 const sortButton = (column: "name" | "updated") =>
   screen.getByRole("button", { name: new RegExp(`^ui\\.labels\\.columns\\.${column}:`, "u") });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ExperimentVisualizationsList", () => {
   it("offers Duplicate when an active experiment allows it", async () => {

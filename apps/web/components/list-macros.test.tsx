@@ -3,7 +3,7 @@ import { arrayParam, listEnvelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import * as nav from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getMacroLanguageLabel } from "~/util/macro-language";
 
 import { contract } from "@repo/api/contract";
@@ -21,6 +21,8 @@ const optionTexts = (list: HTMLElement) =>
   within(list)
     .getAllByRole("option")
     .map((option) => option.textContent);
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ListMacros", () => {
   beforeEach(() => {

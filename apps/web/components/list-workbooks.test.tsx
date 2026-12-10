@@ -3,7 +3,7 @@ import { createWorkbook } from "@/test/factories";
 import { arrayParam, listEnvelope as envelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { act, render, screen, waitFor, userEvent, within } from "@/test/test-utils";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
@@ -28,6 +28,8 @@ function openCreateDialog() {
     });
   });
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ListWorkbooks", () => {
   it("opens create from the contextual header event instead of a collection-toolbar button", async () => {

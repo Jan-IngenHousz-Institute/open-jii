@@ -1,12 +1,14 @@
 import { openOnUrl } from "@/test/list-request";
 import { act, renderHook } from "@/test/test-utils";
 import * as nav from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useOrganizationResourceListState } from "./useOrganizationResourceListState";
 
 const PATH = "/en-US/platform/organizations/org-1";
 const sortParam = (value: unknown) => `sort=${encodeURIComponent(JSON.stringify(value))}`;
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("useOrganizationResourceListState", () => {
   beforeEach(() => {

@@ -6,7 +6,7 @@ import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { useParams } from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import {
@@ -82,6 +82,8 @@ function mountMonitoring(body: MonitoringBody) {
     },
   });
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("GroupMonitoringContent", () => {
   beforeEach(() => {

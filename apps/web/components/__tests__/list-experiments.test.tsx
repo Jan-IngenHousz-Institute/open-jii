@@ -2,7 +2,7 @@ import { createExperiment } from "@/test/factories";
 import { arrayParam, listEnvelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
@@ -21,6 +21,8 @@ const optionTexts = (root: HTMLElement) =>
   within(root)
     .getAllByRole("option")
     .map((option) => option.textContent);
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ListExperiments", () => {
   it("has no create, archive, transfer links or my/all toggle", () => {

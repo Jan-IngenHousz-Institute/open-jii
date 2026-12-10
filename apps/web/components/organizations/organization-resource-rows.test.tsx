@@ -79,6 +79,8 @@ function mixedEstate() {
   ];
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("<OrganizationResourceRows />", () => {
   it("renders one flat list, with no group headers or per-group counts", () => {
     const { container } = render(<OrganizationResourceRows resources={mixedEstate()} />);

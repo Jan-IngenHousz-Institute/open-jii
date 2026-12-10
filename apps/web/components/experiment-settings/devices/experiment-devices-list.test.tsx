@@ -3,7 +3,7 @@ import { arrayParam, openOnUrl } from "@/test/list-request";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ExperimentDeviceEntry } from "@repo/api/domains/experiment/devices/experiment-devices.schema";
@@ -42,6 +42,8 @@ function List({ onSelect = vi.fn() }: { onSelect?: (entry: ExperimentDeviceEntry
   const list = useExperimentDevicesList(EXPERIMENT_ID);
   return <ExperimentDevicesList list={list} selectedClientId="bench" onSelect={onSelect} />;
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ExperimentDevicesList", () => {
   it("shows server status counts and requests the selected status from page one", async () => {

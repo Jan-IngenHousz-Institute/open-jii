@@ -36,7 +36,7 @@ const withPage = { ...withSearch, pageKey: "page" as const };
 
 const sortParam = (value: unknown) => `sort=${encodeURIComponent(JSON.stringify(value))}`;
 
-describe("native writer compatibility with A", () => {
+describe("useListUrlState", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.spyOn(window.history, "replaceState").mockImplementation((data, unused, url) => {
@@ -618,5 +618,19 @@ describe("native writer compatibility with A", () => {
       vi.advanceTimersByTime(200);
     });
     expect(replace).toHaveBeenCalledExactlyOnceWith("/list?q=draft#section", { scroll: false });
+  });
+  it("keeps history length while a filter flushes a special-character draft", () => {
+    setSearchParams("page=3");
+    const length = window.history.length;
+    const { result } = renderHook(() => useListUrlState(withPage));
+    act(() => result.current.setSearch(" +&葉 "));
+    act(() => {
+      vi.advanceTimersByTime(299);
+    });
+    expect(window.location.search).toBe("?page=3");
+    act(() => result.current.setFilter("status", ["active", "stale"]));
+    expect(new URLSearchParams(window.location.search).get("q")).toBe(" +&葉 ");
+    expect(window.location.search).toContain("status=active,stale");
+    expect(window.history.length).toBe(length);
   });
 });

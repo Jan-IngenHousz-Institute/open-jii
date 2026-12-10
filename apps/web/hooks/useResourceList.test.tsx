@@ -50,6 +50,8 @@ function renderList(respond: (view: View) => ListResponse<Row>, searchKey: "q" |
   return { ...hook, views: fake.views };
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("useResourceList", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/list");
