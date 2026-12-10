@@ -9,7 +9,7 @@
 #     fresh since prod's ALB cert lives in eu-central-1.
 #   - Databricks modules are OMITTED — it's a global SaaS service unaffected by
 #     an AWS regional outage; prod workspace ids are passed via tfvars and its
-#     credential is set with `pnpm secrets:set dr`
+#     credential is read from the replica of prod's Databricks secret
 #   - The large-payload and export buckets are DR-local: the backend signs links against them,
 #     but the prod Databricks workspace neither reads nor writes them, so large payloads wait
 #     for failback and exports started during a failover fail
@@ -303,67 +303,24 @@ data "aws_ecr_repository" "migration_runner" {
 
 # ─── Secrets ─────────────────────────────────────────────────────────────────
 
-module "auth_secrets" {
-  source = "../../modules/secrets-manager/container"
-
-  name        = "openjii-auth-secrets-${var.environment}"
-  description = "Authentication and OAuth secrets for the openJII services"
-
-  tags = {
-    Environment = var.environment
-    Project     = "open-jii"
-    ManagedBy   = "terraform"
-    Component   = "backend"
-    SecretType  = "authentication"
-  }
+# The primary environment's secrets, read through the replicas Secrets Manager keeps of them in this
+# region. They stay readable while the primary's region is down and follow every rotation, so DR
+# holds no copy of its own. The Databricks credential and webhook key are prod's, since the prod
+# workspace stays live in a failover; the ids beside them are plain settings on the backend task.
+data "aws_secretsmanager_secret" "auth" {
+  name = "openjii-auth-secrets-${var.primary_environment}"
 }
 
-# The backend's Databricks credential and the webhook key it shares with the pipelines, set with
-# `pnpm secrets:set dr`. The prod workspace stays live in a failover, so prod's values hold here.
-# The ids beside them are plain settings on the backend task.
-module "databricks_secrets" {
-  source = "../../modules/secrets-manager/container"
-
-  name        = "openjii-databricks-secrets-${var.environment}"
-  description = "Databricks connection secrets for the openJII services"
-
-  tags = {
-    Environment = var.environment
-    Project     = "open-jii"
-    ManagedBy   = "terraform"
-    Component   = "backend"
-    SecretType  = "databricks"
-  }
+data "aws_secretsmanager_secret" "databricks" {
+  name = "openjii-databricks-secrets-${var.primary_environment}"
 }
 
-module "contentful_secrets" {
-  source = "../../modules/secrets-manager/container"
-
-  name        = "openjii-contentful-secrets-${var.environment}"
-  description = "Contentful API secrets for the openJII services"
-
-  tags = {
-    Environment = var.environment
-    Project     = "open-jii"
-    ManagedBy   = "terraform"
-    Component   = "web"
-    SecretType  = "contentful"
-  }
+data "aws_secretsmanager_secret" "contentful" {
+  name = "openjii-contentful-secrets-${var.primary_environment}"
 }
 
-module "mailchimp_secrets" {
-  source = "../../modules/secrets-manager/container"
-
-  name        = "openjii-mailchimp-secrets-${var.environment}"
-  description = "Mailchimp API secrets for the openJII backend service"
-
-  tags = {
-    Environment = var.environment
-    Project     = "open-jii"
-    ManagedBy   = "terraform"
-    Component   = "backend"
-    SecretType  = "mailchimp"
-  }
+data "aws_secretsmanager_secret" "mailchimp" {
+  name = "openjii-mailchimp-secrets-${var.primary_environment}"
 }
 
 # NOTE: SES creates DKIM TXT records in the prod Route53 zone.
@@ -589,25 +546,25 @@ module "backend_ecs" {
   cognito_identity_pool_arn = module.cognito.identity_pool_arn
 
   secrets = [
-    { name = "AUTH_GITHUB_ID", valueFrom = "${module.auth_secrets.secret_arn}:AUTH_GITHUB_ID::" },
-    { name = "AUTH_GITHUB_SECRET", valueFrom = "${module.auth_secrets.secret_arn}:AUTH_GITHUB_SECRET::" },
-    { name = "AUTH_ORCID_ID", valueFrom = "${module.auth_secrets.secret_arn}:AUTH_ORCID_ID::" },
-    { name = "AUTH_ORCID_SECRET", valueFrom = "${module.auth_secrets.secret_arn}:AUTH_ORCID_SECRET::" },
-    { name = "AUTH_SECRET", valueFrom = "${module.auth_secrets.secret_arn}:AUTH_SECRET::" },
-    { name = "NOTIFICATION_UNSUBSCRIBE_SECRET", valueFrom = "${module.auth_secrets.secret_arn}:NOTIFICATION_UNSUBSCRIBE_SECRET::" },
+    { name = "AUTH_GITHUB_ID", valueFrom = "${data.aws_secretsmanager_secret.auth.arn}:AUTH_GITHUB_ID::" },
+    { name = "AUTH_GITHUB_SECRET", valueFrom = "${data.aws_secretsmanager_secret.auth.arn}:AUTH_GITHUB_SECRET::" },
+    { name = "AUTH_ORCID_ID", valueFrom = "${data.aws_secretsmanager_secret.auth.arn}:AUTH_ORCID_ID::" },
+    { name = "AUTH_ORCID_SECRET", valueFrom = "${data.aws_secretsmanager_secret.auth.arn}:AUTH_ORCID_SECRET::" },
+    { name = "AUTH_SECRET", valueFrom = "${data.aws_secretsmanager_secret.auth.arn}:AUTH_SECRET::" },
+    { name = "NOTIFICATION_UNSUBSCRIBE_SECRET", valueFrom = "${data.aws_secretsmanager_secret.auth.arn}:NOTIFICATION_UNSUBSCRIBE_SECRET::" },
     { name = "AUTH_EMAIL_SERVER", valueFrom = "${module.ses_secrets.secret_arn}:AUTH_EMAIL_SERVER::" },
-    { name = "DATABRICKS_CLIENT_SECRET", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_CLIENT_SECRET::" },
-    { name = "DATABRICKS_WEBHOOK_API_KEY_ID", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WEBHOOK_API_KEY_ID::" },
-    { name = "DATABRICKS_WEBHOOK_API_KEY", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WEBHOOK_API_KEY::" },
-    { name = "DATABRICKS_WEBHOOK_SECRET", valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WEBHOOK_SECRET::" },
+    { name = "DATABRICKS_CLIENT_SECRET", valueFrom = "${data.aws_secretsmanager_secret.databricks.arn}:DATABRICKS_CLIENT_SECRET::" },
+    { name = "DATABRICKS_WEBHOOK_API_KEY_ID", valueFrom = "${data.aws_secretsmanager_secret.databricks.arn}:DATABRICKS_WEBHOOK_API_KEY_ID::" },
+    { name = "DATABRICKS_WEBHOOK_API_KEY", valueFrom = "${data.aws_secretsmanager_secret.databricks.arn}:DATABRICKS_WEBHOOK_API_KEY::" },
+    { name = "DATABRICKS_WEBHOOK_SECRET", valueFrom = "${data.aws_secretsmanager_secret.databricks.arn}:DATABRICKS_WEBHOOK_SECRET::" },
     { name = "DB_CREDENTIALS", valueFrom = module.aurora_db.master_user_secret_arn },
     { name = "EMAIL_SERVER", valueFrom = "${module.ses_secrets.secret_arn}:BACKEND_EMAIL_SERVER::" },
-    { name = "MAILCHIMP_API_KEY", valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_API_KEY::" },
-    { name = "MAILCHIMP_SERVER_PREFIX", valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_SERVER_PREFIX::" },
-    { name = "MAILCHIMP_AUDIENCE_ID", valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_AUDIENCE_ID::" },
-    { name = "MAILCHIMP_COMMUNITY_KIND", valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_COMMUNITY_KIND::" },
-    { name = "MAILCHIMP_COMMUNITY_ID", valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_COMMUNITY_ID::" },
-    { name = "MAILCHIMP_COMMUNITY_NAME", valueFrom = "${module.mailchimp_secrets.secret_arn}:MAILCHIMP_COMMUNITY_NAME::" },
+    { name = "MAILCHIMP_API_KEY", valueFrom = "${data.aws_secretsmanager_secret.mailchimp.arn}:MAILCHIMP_API_KEY::" },
+    { name = "MAILCHIMP_SERVER_PREFIX", valueFrom = "${data.aws_secretsmanager_secret.mailchimp.arn}:MAILCHIMP_SERVER_PREFIX::" },
+    { name = "MAILCHIMP_AUDIENCE_ID", valueFrom = "${data.aws_secretsmanager_secret.mailchimp.arn}:MAILCHIMP_AUDIENCE_ID::" },
+    { name = "MAILCHIMP_COMMUNITY_KIND", valueFrom = "${data.aws_secretsmanager_secret.mailchimp.arn}:MAILCHIMP_COMMUNITY_KIND::" },
+    { name = "MAILCHIMP_COMMUNITY_ID", valueFrom = "${data.aws_secretsmanager_secret.mailchimp.arn}:MAILCHIMP_COMMUNITY_ID::" },
+    { name = "MAILCHIMP_COMMUNITY_NAME", valueFrom = "${data.aws_secretsmanager_secret.mailchimp.arn}:MAILCHIMP_COMMUNITY_NAME::" },
   ]
 
   environment_variables = [
@@ -798,7 +755,7 @@ module "opennext" {
   enable_logging = true
   log_bucket     = module.logs_bucket.bucket_id
 
-  contentful_secret_arn = module.contentful_secrets.secret_arn
+  contentful_secret_arn = data.aws_secretsmanager_secret.contentful.arn
 
   server_environment_variables = {
     COOKIE_DOMAIN = ".${var.domain_name}"

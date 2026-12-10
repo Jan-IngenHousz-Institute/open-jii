@@ -48,11 +48,12 @@ someone who could read it leaves, or when it may have leaked.
 4. **Check** the restarted app works with the new value: it now reads nothing else, so this is the
    proof that the new value is right. For Contentful, see below: a page that renders proves little,
    because cached content keeps it rendering after a bad token.
-5. **Revoke the old value** at its source. If DR holds a copy of the prod secret, copy it again
-   first with `pnpm secrets:set dr <secret> --copy-from prod` and restart DR's backend, as
-   [dr-failover-email](dr-failover-email.md) shows: the copy and DR's running backend still hold the
-   old value. DR's web reads the Contentful token too, once per instance, and has no restart step
-   yet, so after a Contentful rotation it keeps the old token until DR's web is next deployed.
+5. **Revoke the old value** at its source. DR reads the auth, Databricks, Contentful and Mailchimp
+   secrets through their replicas in eu-west-1, which take the new value by themselves. A running
+   DR stack reads it only when its apps restart, so while DR serves traffic, redeploy DR's backend
+   first, as [dr-failover-email](dr-failover-email.md) shows. DR's web reads the Contentful token
+   once per instance and has no restart step yet, so it keeps the old token until it is next
+   deployed.
 
 ## Secrets and what reads them
 

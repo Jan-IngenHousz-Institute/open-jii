@@ -10,6 +10,17 @@ variable "environment" {
   default     = "dr"
 }
 
+variable "primary_environment" {
+  description = "The environment DR stands in for, whose secrets it reads through their replicas: prod, or dev for a drill against dev"
+  type        = string
+  default     = "prod"
+
+  validation {
+    condition     = contains(["dev", "prod"], var.primary_environment)
+    error_message = "primary_environment must be dev or prod."
+  }
+}
+
 variable "aurora_snapshot_identifier" {
   description = "RDS snapshot ARN (arn:aws:rds:eu-west-1:...) to restore Aurora from. When null (default), the DR env automatically discovers the most recent snapshot copied to the DR region by AWS Backup. Override only when you need to restore from a specific point in time."
   type        = string

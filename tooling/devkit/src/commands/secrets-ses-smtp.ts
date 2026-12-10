@@ -2,15 +2,18 @@ import { createHmac } from "node:crypto";
 import { text } from "node:stream/consumers";
 
 import { optionAfter } from "../lib/args.ts";
-import {
-  accountOf,
-  copySourceOf,
-  isEnvironment,
-  parseObject,
-  secretsManager,
-  secretsRegion,
-} from "./secrets-set.ts";
-import type { Environment, Primary, SecretsSetDependencies } from "./secrets-set.ts";
+import { parseObject, secretsManager } from "./secrets-set.ts";
+import type { SecretsSetDependencies } from "./secrets-set.ts";
+
+type Primary = "dev" | "prod";
+type Environment = Primary | "dr";
+
+// SES's SMTP endpoint lives in the same region as the environment's secrets.
+const REGION: Record<Environment, string> = {
+  dev: "eu-central-1",
+  prod: "eu-central-1",
+  dr: "eu-west-1",
+};
 
 const USAGE =
   "Usage: aws iam create-access-key --user-name <env>-ses-smtp-user | " +
@@ -24,10 +27,22 @@ export interface SesSmtpArgs {
   copyFrom: Primary | null;
 }
 
+function isPrimary(value: string): value is Primary {
+  return value === "dev" || value === "prod";
+}
+
+function copySourceOf(environment: Environment, value: string | null): Primary | null {
+  if (value === null) return null;
+  if (environment !== "dr" || !isPrimary(value)) {
+    throw new Error(`--copy-from takes dev or prod, and only for dr. ${USAGE}`);
+  }
+  return value;
+}
+
 export function parseArgs(given: string[]): SesSmtpArgs {
   const args = given[0] === "--" ? given.slice(1) : given;
   const [environment] = args;
-  if (!isEnvironment(environment)) {
+  if (environment !== "dev" && environment !== "prod" && environment !== "dr") {
     throw new Error(USAGE);
   }
   for (const arg of args.slice(1)) {
@@ -36,11 +51,14 @@ export function parseArgs(given: string[]): SesSmtpArgs {
     }
   }
 
-  const copyFrom = copySourceOf(environment, optionAfter(args, "--copy-from"), USAGE);
+  const copyFrom = copySourceOf(environment, optionAfter(args, "--copy-from"));
+  // DR runs in the account of the environment it stands in for: prod's for a failover or the game
+  // day, dev's for a drill against dev.
+  const account = environment === "dr" ? (copyFrom ?? "prod") : environment;
 
   return {
     environment,
-    awsProfile: optionAfter(args, "--aws-profile") ?? `openjii-${accountOf(environment, copyFrom)}`,
+    awsProfile: optionAfter(args, "--aws-profile") ?? `openjii-${account}`,
     copyFrom,
   };
 }
@@ -102,8 +120,7 @@ export async function setSesSmtp(
   deps: Pick<SecretsSetDependencies, "readInput" | "read" | "put" | "write">,
 ): Promise<void> {
   const { id, secret } = accessKeyOf(await deps.readInput());
-  // SES's SMTP endpoint lives in the same region as the environment's secrets.
-  const region = secretsRegion[args.environment];
+  const region = REGION[args.environment];
   const server =
     `smtp://${encodeURIComponent(id)}:${encodeURIComponent(smtpPassword(secret, region))}` +
     `@email-smtp.${region}.amazonaws.com:587`;
@@ -141,13 +158,13 @@ export async function copySesSmtp(
 
 async function run(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
-  const store = secretsManager(args.awsProfile, secretsRegion[args.environment]);
+  const store = secretsManager(args.awsProfile, REGION[args.environment]);
   const write = (output: string) => {
     process.stdout.write(output);
   };
 
   if (args.copyFrom) {
-    const source = secretsManager(args.awsProfile, secretsRegion[args.copyFrom]);
+    const source = secretsManager(args.awsProfile, REGION[args.copyFrom]);
     await copySesSmtp(args.copyFrom, {
       readSource: source.read,
       read: store.read,

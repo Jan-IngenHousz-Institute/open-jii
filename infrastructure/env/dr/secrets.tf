@@ -15,29 +15,33 @@ removed {
   }
 }
 
+# DR's own copies of the primary's secrets, which it now reads through their replicas. If a DR
+# state has them, these blocks forget them instead of deleting them, and the secrets named
+# `openjii-<name>-secrets-dr` are then deleted by hand.
+
 removed {
-  from = module.auth_secrets.aws_secretsmanager_secret_version.secret_version
+  from = module.auth_secrets
   lifecycle {
     destroy = false
   }
 }
 
 removed {
-  from = module.databricks_secrets.aws_secretsmanager_secret_version.secret_version
+  from = module.databricks_secrets
   lifecycle {
     destroy = false
   }
 }
 
 removed {
-  from = module.contentful_secrets.aws_secretsmanager_secret_version.secret_version
+  from = module.contentful_secrets
   lifecycle {
     destroy = false
   }
 }
 
 removed {
-  from = module.mailchimp_secrets.aws_secretsmanager_secret_version.secret_version
+  from = module.mailchimp_secrets
   lifecycle {
     destroy = false
   }

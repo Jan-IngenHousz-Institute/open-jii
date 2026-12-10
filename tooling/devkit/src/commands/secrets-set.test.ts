@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { copySecret, parseArgs, servingStoreReloader, setSecret } from "./secrets-set.ts";
+import { parseArgs, servingStoreReloader, setSecret } from "./secrets-set.ts";
 import type { SecretsSetDependencies, SsmCommands } from "./secrets-set.ts";
 
 function deps(current: string | null, input = "s3cr3t-value\n") {
@@ -30,7 +30,6 @@ describe("parseArgs", () => {
       key: "AUTH_SECRET",
       awsProfile: "openjii-dev",
       databricksProfile: "dev",
-      copyFrom: null,
     });
     expect(parseArgs(["prod", "status-slack", "--aws-profile", "Prod"]).awsProfile).toBe("Prod");
     expect(
@@ -42,80 +41,6 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["staging", "auth"])).toThrow("Usage");
     expect(() => parseArgs(["dev", "database"])).toThrow("Usage");
     expect(() => parseArgs(["dev", "auth", "--force"])).toThrow("Unknown argument --force");
-  });
-
-  it("takes DR's profile from the account it stands in for", () => {
-    expect(parseArgs(["dr", "auth", "--key", "AUTH_SECRET"])).toMatchObject({
-      environment: "dr",
-      awsProfile: "openjii-prod",
-      copyFrom: null,
-    });
-    expect(parseArgs(["dr", "databricks", "--copy-from", "dev"])).toMatchObject({
-      awsProfile: "openjii-dev",
-      copyFrom: "dev",
-    });
-  });
-
-  it("offers DR only the secrets DR holds, and copies only into DR", () => {
-    expect(() => parseArgs(["dr", "serving-store-reader"])).toThrow(
-      "DR has no serving-store-reader; it holds auth, contentful, mailchimp, databricks, ses",
-    );
-    expect(() => parseArgs(["prod", "auth", "--copy-from", "dev"])).toThrow("only for dr");
-    expect(() => parseArgs(["dr", "auth", "--copy-from", "prod", "--key", "AUTH_SECRET"])).toThrow(
-      "leave out --key",
-    );
-  });
-});
-
-describe("copySecret", () => {
-  it("copies the keys it knows into DR's secret and prints no value", async () => {
-    const put = vi.fn<SecretsSetDependencies["put"]>().mockResolvedValue(undefined);
-    const lines: string[] = [];
-
-    await copySecret("databricks", "prod", {
-      readSource: (name) =>
-        Promise.resolve(
-          name === "openjii-databricks-secrets-prod"
-            ? JSON.stringify({
-                DATABRICKS_CLIENT_SECRET: "client-secret",
-                DATABRICKS_WEBHOOK_API_KEY_ID: "key-id",
-                DATABRICKS_WEBHOOK_API_KEY: "api-key",
-                DATABRICKS_HOST: "left-from-before",
-              })
-            : null,
-        ),
-      read: () => Promise.resolve(JSON.stringify({ KEPT: "kept" })),
-      put,
-      write: (text) => lines.push(text),
-    });
-
-    expect(put).toHaveBeenCalledWith(
-      "openjii-databricks-secrets-dr",
-      JSON.stringify({
-        KEPT: "kept",
-        DATABRICKS_CLIENT_SECRET: "client-secret",
-        DATABRICKS_WEBHOOK_API_KEY_ID: "key-id",
-        DATABRICKS_WEBHOOK_API_KEY: "api-key",
-      }),
-    );
-    const output = lines.join("");
-    expect(output).toContain("has no value for DATABRICKS_WEBHOOK_SECRET");
-    expect(output).not.toContain("client-secret");
-    expect(output).not.toContain("api-key");
-  });
-
-  it("refuses a source with nothing to copy", async () => {
-    const put = vi.fn<SecretsSetDependencies["put"]>();
-
-    await expect(
-      copySecret("auth", "dev", {
-        readSource: () => Promise.resolve(null),
-        read: () => Promise.resolve(null),
-        put,
-        write: () => undefined,
-      }),
-    ).rejects.toThrow("openjii-auth-secrets-dev holds none of AUTH_SECRET");
-    expect(put).not.toHaveBeenCalled();
   });
 });
 

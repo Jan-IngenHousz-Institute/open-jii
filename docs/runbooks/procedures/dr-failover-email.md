@@ -13,34 +13,30 @@ game day, dev's for a drill against dev. `pnpm secrets:ses-smtp dr` uses the `op
 
 ## Before a failover, and in a drill
 
-OpenTofu creates DR's secrets empty, and ECS starts no backend task while a secret it reads has no
-value, so fill them straight after DR's first apply. That apply cannot complete on today's stack:
-DR's distributions claim the primary environment's domain names, which CloudFront refuses while the
-primary's exist ([OJD-2871](https://linear.app/openjii/issue/OJD-2871)).
+OpenTofu creates DR's secret empty, and ECS starts no backend task while a secret it reads has no
+value, so set the address straight after DR's first apply. That apply cannot complete on today's
+stack: DR's distributions claim the primary environment's domain names, which CloudFront refuses
+while the primary's exist ([OJD-2871](https://linear.app/openjii/issue/OJD-2871)).
+
+DR's other secrets, for auth, Databricks, Contentful and Mailchimp, need nothing here. DR reads the
+primary environment's through the replicas Secrets Manager keeps of them in eu-west-1, which follow
+every rotation and stay readable while eu-central-1 is down.
 
 While SES in eu-central-1 still works, DR's backend sends through it. Copy the primary
-environment's address and its other secrets into DR's, then redeploy DR's backend. Do this before
-anyone opens DR's web address: the web server reads the Contentful secret once when it starts, and
-keeps empty settings if the secret had no value then. The block stops at the first copy that
-fails, before the redeploy:
+environment's address into DR's secret, then redeploy DR's backend:
 
 ```bash
-(
-  set -e
-  for secret in auth databricks contentful mailchimp; do
-    pnpm secrets:set dr "$secret" --copy-from prod
-  done
-  pnpm secrets:ses-smtp dr --copy-from prod
-  aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force-new-deployment \
-    --region eu-west-1 --profile openjii-prod
-)
+pnpm secrets:ses-smtp dr --copy-from prod
+aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force-new-deployment \
+  --region eu-west-1 --profile openjii-prod
 ```
 
-A drill against dev copies from dev, with `--copy-from dev` in each command, and runs the `aws`
-commands in this section with `--profile openjii-dev`. The copied address carries the primary
-environment's current access key, and running tasks keep the address they started with. So after
-[rotating](rotate-a-secret.md) that key, copy it again, redeploy DR's backend, and delete the older
-key only once the old tasks have stopped. This returns when DR runs only the new deployment:
+A drill against dev sets `primary_environment = "dev"` in DR's tfvars, so DR reads dev's replicas.
+It copies dev's address with `--copy-from dev`, and runs the `aws` commands in this section with
+`--profile openjii-dev`. The copy carries the primary environment's current access key, and running
+tasks keep the address they started with. So after [rotating](rotate-a-secret.md) that key, copy it
+again, redeploy DR's backend, and delete the older key only once the old tasks have stopped. This
+returns when DR runs only the new deployment:
 
 ```bash
 aws ecs wait services-stable --cluster backend-cluster-dr --services backend-dr \
