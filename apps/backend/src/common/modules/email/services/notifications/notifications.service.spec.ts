@@ -1,6 +1,6 @@
 import { Logger } from "@nestjs/common";
-import type { SendMailOptions } from "nodemailer";
 import { inspect } from "node:util";
+import type { SendMailOptions } from "nodemailer";
 import type { MockInstance } from "vitest";
 
 import {
