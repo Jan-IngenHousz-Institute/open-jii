@@ -21,15 +21,19 @@ primary's exist ([OJD-2871](https://linear.app/openjii/issue/OJD-2871)).
 While SES in eu-central-1 still works, DR's backend sends through it. Copy the primary
 environment's address and its other secrets into DR's, then redeploy DR's backend. Do this before
 anyone opens DR's web address: the web server reads the Contentful secret once when it starts, and
-keeps empty settings if the secret had no value then.
+keeps empty settings if the secret had no value then. The block stops at the first copy that
+fails, before the redeploy:
 
 ```bash
-for secret in auth databricks contentful mailchimp; do
-  pnpm secrets:set dr "$secret" --copy-from prod
-done
-pnpm secrets:ses-smtp dr --copy-from prod
-aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force-new-deployment \
-  --region eu-west-1 --profile openjii-prod
+(
+  set -e
+  for secret in auth databricks contentful mailchimp; do
+    pnpm secrets:set dr "$secret" --copy-from prod
+  done
+  pnpm secrets:ses-smtp dr --copy-from prod
+  aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force-new-deployment \
+    --region eu-west-1 --profile openjii-prod
+)
 ```
 
 A drill against dev copies from dev, with `--copy-from dev` in each command, and runs the `aws`
