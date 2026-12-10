@@ -32,7 +32,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   deploy-opennext:
@@ -45,7 +44,6 @@ jobs:
     permissions:
       id-token: write
       contents: read
-      actions: read
     steps:
       - name: Validate environment
         env:
@@ -73,35 +71,6 @@ jobs:
       - name: Capture Deployment Start Time
         uses: ./.github/actions/capture-dora-start
 
-      # A release builds and scans this commit's build before it changes anything, and keeps it as
-      # an artifact. A dispatch redeploys one a release built, from whichever run made it.
-      - name: Find this commit's build
-        id: build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NAME: web-${{ inputs.environment }}-${{ steps.get-sha.outputs.sha }}
-        run: |
-          RUN_ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${NAME}&per_page=20" \
-            --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty')
-          if [[ -z "$RUN_ID" ]]; then
-            echo "::error::No run has kept ${NAME}. A release builds the web app before it changes anything, so deploy this commit through the release workflow with web in deploy_app."
-            exit 1
-          fi
-          echo "Deploying ${NAME} from run ${RUN_ID}"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-
-      - name: Download the build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ steps.build.outputs.name }}
-          run-id: ${{ steps.build.outputs.run_id }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/web
-
-      - name: Unpack the build
-        run: tar -xzf "$RUNNER_TEMP/web/web.tar.gz" -C apps/web
-
       # The server function's smoke test loads its packages on the Node the build and Lambda run.
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -116,6 +85,30 @@ jobs:
           mask-aws-account-id: true
           role-duration-seconds: 3600 # 1 hour
           output-credentials: true
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      # A release builds and scans this commit's build before it changes anything, and keeps it in
+      # the private open-jii-web registry. A dispatch redeploys one a release built.
+      - name: Find this commit's build
+        id: build
+        uses: ./.github/actions/ecr-image-lookup
+        with:
+          registry: ${{ steps.login-ecr.outputs.registry }}
+          repository: open-jii-web
+          tag: ${{ steps.get-sha.outputs.sha }}
+          require: "true"
+
+      - name: Unpack the build
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          docker pull --quiet "$IMAGE"
+          CONTAINER=$(docker create "$IMAGE" /none)
+          docker cp "$CONTAINER:/.open-next" apps/web/
+          docker rm "$CONTAINER" > /dev/null
 
       - name: Get Infrastructure Configuration
         uses: ./.github/actions/get-infrastructure-config

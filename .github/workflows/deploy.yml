@@ -354,7 +354,6 @@ jobs:
     permissions:
       id-token: write
       contents: read
-      actions: read
     uses: ./.github/workflows/deploy-nextjs-opennext.yml
     with:
       environment: ${{ inputs.environment }}

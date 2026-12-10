@@ -49,6 +49,8 @@ someone who could read it leaves, or when it may have leaked.
        --name live --query Description --output text)
      gh workflow run deploy-nextjs-opennext.yml --ref main -f environment=dev -f ref="${sha#sha=}"
      ```
+     An alias deployed before releases kept web's build names no commit, and the command prints
+     `None`. Then release web instead, as for prod.
    - prod: start the PROD Release Workflow from the current `release/*` branch with the app in
      `deploy_app` and `deploy_infrastructure` off. It passes the `prod-approval` gate like any release.
 4. **Check** the restarted app works with the new value: it now reads nothing else, so this is the

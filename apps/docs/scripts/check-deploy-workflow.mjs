@@ -277,12 +277,20 @@ for (const [jobName, workflow, stage] of [
 }
 
 // The web rollout deploys the build a release kept, and the release builds web with the images.
+const releaseBuild = load(
+  await readFile(path.join(repoRoot, ".github/workflows/build-artifacts.yml"), "utf8"),
+);
 assert.equal(
-  load(
-    await readFile(path.join(repoRoot, ".github/workflows/build-artifacts.yml"), "utf8"),
-  ).jobs?.web?.steps?.some((step) => step.uses === "./.github/actions/opennext-build"),
+  releaseBuild.jobs?.web?.steps?.some((step) => step.uses === "./.github/actions/opennext-build"),
   true,
   "the release does not build web",
+);
+// The web build holds keys Next generates, and this public repository publishes its artifacts.
+assert.ok(
+  !Object.values(releaseBuild.jobs)
+    .flatMap((job) => job.steps ?? [])
+    .some((step) => step.uses?.startsWith("actions/upload-artifact@")),
+  "the release keeps a build as a public workflow artifact",
 );
 assert.equal(buildJob.with?.web, "${{ needs.detect.outputs.frontend_needed == 'true' }}");
 const webSteps = Object.values(
