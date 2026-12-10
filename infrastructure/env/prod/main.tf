@@ -2131,8 +2131,10 @@ module "serving_store" {
   security_group_id = module.vpc.serving_store_security_group_id
   http_port         = module.vpc.serving_store_port
 
-  instance_type       = "r7g.large"
-  data_volume_size_gb = 200
+  instance_type = "r7g.large"
+  # Room for a reload of all beside the rows it replaces, and for the merge after it, which needs
+  # twice its largest month free (docs/runbooks/procedures/serving-store-reload.md).
+  data_volume_size_gb = 400
 
   tags = {
     Environment = var.environment
