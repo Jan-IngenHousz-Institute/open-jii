@@ -7,10 +7,11 @@ import { DATABRICKS_PORT } from "../ports/databricks.port";
 import type { DatabricksPort } from "../ports/databricks.port";
 
 /**
- * The documents one MERGE carries, at least one sheet. The statement API takes 16 MiB of SQL text
- * and does not say whether bound values count, and a backlog can owe hundreds of 5 MB sheets.
+ * The documents one MERGE carries, at least one sheet. The warehouse refuses a statement whose
+ * parameters together pass 1,048,576 characters; the rest of that is room for the ids and times
+ * of a claim's sheets.
  */
-const MERGE_BYTES = 4 * 1024 * 1024;
+const MERGE_BYTES = 900_000;
 
 interface SheetDocument {
   sheet: MetadataSheetRecord;
