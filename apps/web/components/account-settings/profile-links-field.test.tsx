@@ -1,4 +1,4 @@
-import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 
 import type { ProfileLink } from "@repo/api/domains/user/user.schema";
@@ -236,20 +236,34 @@ describe("ProfileLinksField", () => {
   it("stays open with the rows as typed and leaves no unhandled rejection when the save fails", async () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
-    const user = userEvent.setup();
-    render(
-      <ProfileLinksField links={[lab]} onSave={vi.fn().mockRejectedValue(new Error("offline"))} />,
-    );
+    try {
+      let failSave: (error: Error) => void = () => undefined;
+      const onSave = vi.fn(
+        () =>
+          new Promise<void>((_, reject) => {
+            failSave = reject;
+          }),
+      );
+      const user = userEvent.setup();
+      render(<ProfileLinksField links={[lab]} onSave={onSave} />);
 
-    await openEditor(user);
-    await user.clear(screen.getByLabelText(`${P}.linkLabel 1`));
-    await user.type(screen.getByLabelText(`${P}.linkLabel 1`), "Group page");
-    await save(user);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+      await openEditor(user);
+      await user.clear(screen.getByLabelText(`${P}.linkLabel 1`));
+      await user.type(screen.getByLabelText(`${P}.linkLabel 1`), "Group page");
+      await save(user);
+      expect(onSave).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        failSave(new Error("offline"));
+        await Promise.resolve();
+      });
+      // A keystroke rendered after the failure means the rejection has been dealt with.
+      await user.type(screen.getByLabelText(`${P}.linkLabel 1`), "!");
 
-    expect(screen.getByLabelText(`${P}.linkLabel 1`)).toHaveValue("Group page");
-    expect(unhandled).not.toHaveBeenCalled();
-    process.off("unhandledRejection", unhandled);
+      expect(screen.getByLabelText(`${P}.linkLabel 1`)).toHaveValue("Group page!");
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
   });
 
   it("shows the links and no editor when read-only", () => {

@@ -174,15 +174,32 @@ describe("ProfileCountryField", () => {
   it("leaves no unhandled rejection when the save fails", async () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
-    const user = userEvent.setup();
-    render(<ProfileCountryField value={null} onSave={vi.fn().mockRejectedValue(new Error("x"))} />);
+    try {
+      let failSave: (error: Error) => void = () => undefined;
+      const onSave = vi.fn(
+        () =>
+          new Promise<void>((_, reject) => {
+            failSave = reject;
+          }),
+      );
+      const user = userEvent.setup();
+      render(<ProfileCountryField value={null} onSave={onSave} />);
 
-    await user.click(screen.getByRole("button", { name: /countryLabel/ }));
-    await user.click(screen.getByRole("option", { name: "Ghana" }));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+      await user.click(screen.getByRole("button", { name: /countryLabel/ }));
+      await user.click(screen.getByRole("option", { name: "Ghana" }));
+      expect(onSave).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        failSave(new Error("x"));
+        await Promise.resolve();
+      });
+      // The picker opening again after the failure means the rejection has been dealt with.
+      await user.click(screen.getByRole("button", { name: /countryLabel/ }));
 
-    expect(unhandled).not.toHaveBeenCalled();
-    process.off("unhandledRejection", unhandled);
+      expect(await screen.findByRole("option", { name: "Ghana" })).toBeInTheDocument();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
   });
 
   it("shows the country and opens nothing when read-only", () => {

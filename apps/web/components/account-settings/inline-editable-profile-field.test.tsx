@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { act, fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { BriefcaseBusiness } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -106,6 +106,21 @@ describe("InlineEditableProfileField", () => {
 
       await waitFor(() => expect(onSave).toHaveBeenCalledWith("edited"));
     });
+
+    it("neither saves nor closes on an Enter or Escape that belongs to an input method", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderField({ value: "start" });
+
+      await user.click(screen.getByRole("button"));
+      const input = screen.getByRole("textbox");
+      await user.clear(input);
+      await user.type(input, "かな");
+      fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+      fireEvent.keyDown(input, { key: "Escape", isComposing: true });
+
+      expect(onSave).not.toHaveBeenCalled();
+      expect(screen.getByRole("textbox")).toHaveValue("かな");
+    });
   });
 
   describe("cancelling", () => {
@@ -179,18 +194,34 @@ describe("InlineEditableProfileField", () => {
     it("stays open with what was typed and leaves no unhandled rejection", async () => {
       const unhandled = vi.fn();
       process.on("unhandledRejection", unhandled);
-      const user = userEvent.setup();
-      renderField({ value: "old", onSave: vi.fn().mockRejectedValue(new Error("offline")) });
+      try {
+        let failSave: (error: Error) => void = () => undefined;
+        const onSave = vi.fn(
+          () =>
+            new Promise<void>((_, reject) => {
+              failSave = reject;
+            }),
+        );
+        const user = userEvent.setup();
+        renderField({ value: "old", onSave });
 
-      await user.click(screen.getByRole("button"));
-      const input = screen.getByRole("textbox");
-      await user.clear(input);
-      await user.type(input, "typed{Enter}");
-      await new Promise((resolve) => setTimeout(resolve, 20));
+        await user.click(screen.getByRole("button"));
+        const input = screen.getByRole("textbox");
+        await user.clear(input);
+        await user.type(input, "typed{Enter}");
+        expect(onSave).toHaveBeenCalledTimes(1);
+        await act(async () => {
+          failSave(new Error("offline"));
+          await Promise.resolve();
+        });
+        // A keystroke rendered after the failure means the rejection has been dealt with.
+        await user.type(screen.getByRole("textbox"), "!");
 
-      expect(screen.getByRole("textbox")).toHaveValue("typed");
-      expect(unhandled).not.toHaveBeenCalled();
-      process.off("unhandledRejection", unhandled);
+        expect(screen.getByRole("textbox")).toHaveValue("typed!");
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off("unhandledRejection", unhandled);
+      }
     });
   });
 

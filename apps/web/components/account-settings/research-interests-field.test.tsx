@@ -129,6 +129,19 @@ describe("ResearchInterestsField", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it("neither adds nor closes on an Enter or Escape that belongs to an input method", async () => {
+    const { user, onSave } = setup();
+
+    await user.click(screen.getByRole("button", { name: ADD }));
+    const box = screen.getByLabelText(ADD);
+    await user.type(box, "ささげ");
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(box, { key: "Escape", isComposing: true });
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(ADD)).toHaveValue("ささげ");
+  });
+
   it("closes the input on Escape without saving", async () => {
     const { user, onSave } = setup();
 
@@ -215,24 +228,41 @@ describe("ResearchInterestsField", () => {
   it("keeps what was typed and leaves no unhandled rejection when the save fails", async () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
-    const user = userEvent.setup();
-    render(
-      <ResearchInterestsField
-        interests={["cowpea"]}
-        onSave={vi.fn().mockRejectedValue(new Error("offline"))}
-      />,
-    );
+    try {
+      let failSave: (error: Error) => void = () => undefined;
+      const onSave = vi.fn(
+        (_next: string[]) =>
+          new Promise<void>((_, reject) => {
+            failSave = reject;
+          }),
+      );
+      const fail = () =>
+        act(async () => {
+          failSave(new Error("offline"));
+          await Promise.resolve();
+        });
+      const user = userEvent.setup();
+      render(<ResearchInterestsField interests={["cowpea"]} onSave={onSave} />);
 
-    await user.click(screen.getByRole("button", { name: ADD }));
-    await user.type(screen.getByLabelText(ADD), "landraces{Enter}");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.getByLabelText(ADD)).toHaveValue("landraces");
+      await user.click(screen.getByRole("button", { name: ADD }));
+      await user.type(screen.getByLabelText(ADD), "landraces{Enter}");
+      expect(onSave).toHaveBeenCalledTimes(1);
+      await fail();
+      // A keystroke rendered after the failure means the rejection has been dealt with.
+      await user.type(screen.getByLabelText(ADD), "!");
+      expect(screen.getByLabelText(ADD)).toHaveValue("landraces!");
 
-    await user.click(removeButton("cowpea"));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.getByText("cowpea")).toBeInTheDocument();
-    expect(unhandled).not.toHaveBeenCalled();
-    process.off("unhandledRejection", unhandled);
+      await user.click(removeButton("cowpea"));
+      expect(onSave).toHaveBeenCalledTimes(2);
+      await fail();
+      // The box opening again after the failure means the rejection has been dealt with.
+      await user.click(screen.getByRole("button", { name: ADD }));
+      expect(screen.getByLabelText(ADD)).toBeInTheDocument();
+      expect(screen.getByText("cowpea")).toBeInTheDocument();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
   });
 
   it("sends one save for two Enters during a pending save", async () => {

@@ -129,6 +129,8 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
   };
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter and Escape while an input method is composing belong to it, not to the editor.
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter") {
       event.preventDefault();
       void saveValue();

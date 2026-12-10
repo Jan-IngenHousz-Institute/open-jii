@@ -766,13 +766,18 @@ export class UserRepository {
     const result = await tx.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
 
     if (result.length > 0) {
-      // The org name is set once at registration, not synced here.
-      await tx
+      // The org name is set once at registration, not synced here. A deleted profile is not
+      // matched, so a save that waited on the deletion's row lock cannot write over the scrub.
+      const updated = await tx
         .update(profiles)
         .set({
           ...createUserProfileDto,
         })
-        .where(eq(profiles.userId, userId));
+        .where(and(eq(profiles.userId, userId), isNull(profiles.deletedAt)))
+        .returning({ userId: profiles.userId });
+      if (updated.length === 0) {
+        throw AppError.notFound("This account has been deleted");
+      }
     } else {
       const { firstName, lastName } = createUserProfileDto;
       if (!firstName || !lastName) {

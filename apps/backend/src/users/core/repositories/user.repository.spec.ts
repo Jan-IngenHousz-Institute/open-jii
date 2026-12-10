@@ -2117,6 +2117,24 @@ describe("UserRepository", () => {
       expect(await readRow(testUserId)).toMatchObject({ ...name, ...fields, country: "NL" });
     });
 
+    it("refuses a save for a deleted account and leaves the scrubbed profile as it was", async () => {
+      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+      assertSuccess(await closeAccount(repository, testUserId));
+      const scrubbed = await readRow(testUserId);
+
+      const result = await saveProfile(repository, testUserId, { ...name, ...fields });
+
+      assertFailure(result);
+      expect(result.error.code).toBe("NOT_FOUND");
+      expect(await readRow(testUserId)).toEqual(scrubbed);
+      expect(scrubbed).toMatchObject({
+        firstName: "Deleted",
+        lastName: "User",
+        bio: null,
+        ...empty,
+      });
+    });
+
     it("refuses to create a profile without both names and inserts nothing", async () => {
       const newUserId = await testApp.createTestUser({ createProfile: false });
 

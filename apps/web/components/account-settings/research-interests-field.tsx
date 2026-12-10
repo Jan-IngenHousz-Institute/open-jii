@@ -133,6 +133,8 @@ export function ResearchInterestsField({
   };
 
   const handleDraftKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter and Escape while an input method is composing belong to it, not to the editor.
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter") {
       event.preventDefault();
       // The box stays focused through a save, so a second Enter must not send it again.

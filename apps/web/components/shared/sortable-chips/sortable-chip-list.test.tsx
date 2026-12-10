@@ -310,7 +310,8 @@ describe("SortableChipList", () => {
 
     await waitFor(() => expect(chip("cowpea")).toHaveClass("opacity-40"));
     const copy = screen.getAllByText("cowpea").find((text) => !text.closest("li"));
-    expect(copy?.closest("[inert]")).not.toBeNull();
+    expect(copy).toBeDefined();
+    expect(copy?.closest("[inert]")).toBeInTheDocument();
     await user.keyboard("{Escape}");
   });
 
