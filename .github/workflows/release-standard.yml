@@ -1,0 +1,14 @@
+name: Release standard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release-standard:
+    name: Release standard
+    uses: Jan-IngenHousz-Institute/.github/.github/workflows/release-standard.yml@main

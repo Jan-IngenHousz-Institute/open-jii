@@ -128,6 +128,11 @@ A PR is ready for review only when its proposed title and body satisfy that cont
 `Linear ref check` can pass. When handing work back without opening the PR, provide the exact title
 and Linear relation lines the author should use.
 
+Every JII repository releases the same way, written down in the org's
+[RELEASES.md](https://github.com/Jan-IngenHousz-Institute/.github/blob/main/RELEASES.md) and enforced
+by the `Release standard` check. Change that page before adding a release pin, gate or mechanism
+here.
+
 ## Agent skills
 
 Configuration the vendored `mattpocock/skills` guides read. These files answer "where do issues
