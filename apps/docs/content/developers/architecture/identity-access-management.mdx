@@ -269,6 +269,8 @@ the same refusal for an absent organization and one outside the caller's members
 the lookup, openJII controls which fields are returned. The after hook omits the invitations
 field for ordinary members. On the **Invited** tab, owners can see and withdraw live
 invitations for all three roles. Admins can do so for Member and Admin invitations.
+The cancellation endpoint checks ownership in the invitation's organization when
+withdrawing an Owner invitation.
 
 **Those read gates are attached to the plugin, not to the auth instance or to a
 Nest hook.** Anything mounting `openJiiOrganization()` — the server config and

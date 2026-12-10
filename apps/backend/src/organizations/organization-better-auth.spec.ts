@@ -917,6 +917,64 @@ describe("organization plugin configuration and protection hooks", () => {
       });
     });
 
+    describe("invitation cancellation", () => {
+      it.each(["owner", " owner ", "member, owner"])(
+        "keeps a pending invitation with role %j when an admin tries to cancel it",
+        async (role) => {
+          const { owner, admin, org } = await orgWithAdmin();
+          const otherOrg = await createOrganization(admin);
+          const active = await auth.api.setActiveOrganization({
+            body: { organizationId: otherOrg.id },
+            headers: admin.headers,
+          });
+          expect(active?.id).toBe(otherOrg.id);
+          const invitation = await auth.api.createInvitation({
+            body: { email: "successor@example.com", role: "owner", organizationId: org.id },
+            headers: owner.headers,
+          });
+          await testApp.database
+            .update(organizationInvitations)
+            .set({ role })
+            .where(eq(organizationInvitations.id, invitation.id));
+
+          await expect(
+            auth.api.cancelInvitation({
+              body: { invitationId: invitation.id },
+              headers: admin.headers,
+            }),
+          ).rejects.toMatchObject({
+            statusCode: 403,
+            body: { message: "Only an organization owner can cancel an owner invitation." },
+          });
+          expect(await invitationsOf(org.id)).toEqual([
+            { id: invitation.id, role, status: "pending" },
+          ]);
+        },
+      );
+
+      it.each([
+        ["owner", "owner"],
+        ["admin", "admin"],
+        ["admin", "member"],
+      ] as const)("lets an %s cancel an invitation for %s", async (actor, role) => {
+        const { owner, admin, org } = await orgWithAdmin();
+        const invitation = await auth.api.createInvitation({
+          body: { email: "invitee@example.com", role, organizationId: org.id },
+          headers: owner.headers,
+        });
+
+        const canceled = await auth.api.cancelInvitation({
+          body: { invitationId: invitation.id },
+          headers: (actor === "owner" ? owner : admin).headers,
+        });
+
+        expect(canceled?.status).toBe("canceled");
+        expect(await invitationsOf(org.id)).toEqual([
+          { id: invitation.id, role, status: "canceled" },
+        ]);
+      });
+    });
+
     it("expires an invitation 48 hours out", async () => {
       const owner = await signIn("owner");
       const org = await createOrganization(owner);

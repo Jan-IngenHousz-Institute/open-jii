@@ -18,6 +18,7 @@ import {
   assertSlugAllowed,
   assertVisibilityChangeAllowed,
   canListInvitations,
+  findMemberRole,
   findOrganizationSlug,
   resolveCreateVisibility,
 } from "./guards.ts";
@@ -30,6 +31,7 @@ import {
   tearDownTeamGrants,
 } from "./lifecycle.ts";
 import { withoutOtherUsersEmails } from "./member-emails.ts";
+import { isOwnerRole } from "./rules.ts";
 import { MANAGER_INVITATION_PATHS, answerWithSentToAddresses } from "./sent-to-address.ts";
 
 // Re-exported so the raced-delete refusal is reachable on its own.
@@ -136,6 +138,15 @@ export const openJiiOrganization = () => {
         assertNotPersonalOrganization(organization.slug, "members to invite");
         assertCanonicalOrgRole(invitation.role);
         return Promise.resolve();
+      },
+      async beforeCancelInvitation({ invitation, cancelledBy }) {
+        if (!isOwnerRole(invitation.role)) return;
+        const role = await findMemberRole(invitation.organizationId, cancelledBy.id);
+        if (!isOwnerRole(role)) {
+          throw new APIError("FORBIDDEN", {
+            message: "Only an organization owner can cancel an owner invitation.",
+          });
+        }
       },
       // The server-side add hook checks the normalized name against openJII's role set.
       beforeAddMember({ member, organization }) {
