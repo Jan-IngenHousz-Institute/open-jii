@@ -431,8 +431,12 @@ ON CONFLICT (record_type, record_id, destination) WHERE claimed_at IS NULL DO NO
 ```
 
 Wait until `SELECT count(*) FROM experiment_data_outbox WHERE record_type = 'metadata_sheet'` reads
-0, which takes seconds (`experiment-data-outbox-waiting` covers a count that stays), then until the
-feed has sent the last batch, and compare the sheets the store holds with the sheets Postgres holds. The two counts match unless a batch went without its schemas, which
+0, which takes seconds (`experiment-data-outbox-waiting` covers a count that stays). Then wait until
+the feed has sent the copies' last commit: `SELECT max(_commit_version) FROM store.metadata_sheets`
+is at least the newest `MERGE` or `DELETE` version that
+`DESCRIBE HISTORY <catalog>.centrum.experiment_custom_metadata` lists. A batch sends its sheets after
+its rows, so a commit's sheets in the store mean its rows went first. Then compare the sheets the
+store holds with the sheets Postgres holds. The two counts match unless a batch went without its schemas, which
 `store-feed-rejects` reports for `metadata_rows`:
 
 ```sql
