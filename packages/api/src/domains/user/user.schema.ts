@@ -117,14 +117,14 @@ export const zCreateUserProfileBody = z.object({
     .max(PROFILE_EXPECTED_ITEMS_MAX)
     .optional()
     .describe(
-      "The research interests this edit started from. With researchInterests, the save is refused with 409 when the stored list, order included, is different",
+      "The research interests this edit started from. Required with researchInterests when the profile exists; the save is refused with 409 when the stored list, order included, is different",
     ),
   expectedLinks: z
     .array(z.object({ label: zExpectedText, url: zExpectedText }))
     .max(PROFILE_EXPECTED_ITEMS_MAX)
     .optional()
     .describe(
-      "The links this edit started from. With links, the save is refused with 409 when the stored list, order included, is different",
+      "The links this edit started from. Required with links when the profile exists; the save is refused with 409 when the stored list, order included, is different",
     ),
 });
 

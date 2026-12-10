@@ -767,6 +767,15 @@ export class UserRepository {
     const result = await tx.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
 
     if (result.length > 0) {
+      // A list replaces the stored one whole, so it is checked against the list it started from.
+      if (
+        (fields.researchInterests !== undefined && expectedResearchInterests === undefined) ||
+        (fields.links !== undefined && expectedLinks === undefined)
+      ) {
+        throw AppError.badRequest(
+          "A list saved to an existing profile needs the list its edit started from",
+        );
+      }
       // The org name is set once at registration, not synced here. A deleted profile is not
       // matched, so a save that waited on the deletion's row lock cannot write over the scrub.
       // A list sent with the list its edit started from is written only while that is still

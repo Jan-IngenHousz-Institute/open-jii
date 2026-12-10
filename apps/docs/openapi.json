@@ -39592,7 +39592,7 @@
                       "type": "string",
                       "maxLength": 1000
                     },
-                    "description": "The research interests this edit started from. With researchInterests, the save is refused with 409 when the stored list, order included, is different"
+                    "description": "The research interests this edit started from. Required with researchInterests when the profile exists; the save is refused with 409 when the stored list, order included, is different"
                   },
                   "expectedLinks": {
                     "type": "array",
@@ -39614,7 +39614,7 @@
                         "url"
                       ]
                     },
-                    "description": "The links this edit started from. With links, the save is refused with 409 when the stored list, order included, is different"
+                    "description": "The links this edit started from. Required with links when the profile exists; the save is refused with 409 when the stored list, order included, is different"
                   }
                 }
               }

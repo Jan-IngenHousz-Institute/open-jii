@@ -109,6 +109,25 @@ describe("AccountIdentityCard", () => {
     expect(screen.getByText("settings.AccountIdentityCard.emptyUrl")).toBeInTheDocument();
   });
 
+  it("leaves the Image URL field empty and previews the sign-in image when the profile has none", () => {
+    render(
+      <AccountIdentityCard
+        profile={{ ...profile, avatarUrl: null }}
+        email="ada@example.com"
+        onSaveName={vi.fn()}
+        onSaveAvatarUrl={vi.fn()}
+        providerImage="https://provider.example.org/ada.png"
+      />,
+    );
+
+    expect(screen.getByText("settings.AccountIdentityCard.emptyUrl")).toBeInTheDocument();
+    expect(screen.queryByText("https://provider.example.org/ada.png")).not.toBeInTheDocument();
+    expect(document.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://provider.example.org/ada.png",
+    );
+  });
+
   // `Card` brings `py-6` and `gap-6`, which left a 24px band of card background
   // above the accent bar instead of running it along the card's top edge.
   it("runs the accent bar flush against the top of the card", () => {

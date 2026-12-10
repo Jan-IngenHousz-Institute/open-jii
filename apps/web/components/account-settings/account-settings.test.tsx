@@ -40,15 +40,18 @@ vi.mock("./account-identity-card", () => ({
     onSaveName,
     onSaveAvatarUrl,
     readOnly,
+    providerImage,
   }: {
     profile: CreateUserProfileBody;
     email?: string | null;
     onSaveName: (displayName: string) => Promise<void>;
     onSaveAvatarUrl: (avatarUrl: string) => Promise<void>;
     readOnly?: boolean;
+    providerImage?: string | null;
   }) => (
     <div data-testid="profile-picture-card" data-readonly={String(!!readOnly)}>
       <span data-testid="avatarUrl">{profile.avatarUrl ?? ""}</span>
+      <span data-testid="providerImage">{providerImage ?? ""}</span>
       <span data-testid="email">{email ?? ""}</span>
       <button type="button" onClick={() => void onSaveName("Grace Hopper")}>
         save-name
@@ -76,6 +79,8 @@ vi.mock("./profile-information-card", () => ({
     readOnly?: boolean;
   }) => (
     <div data-testid="profile-information-card" data-readonly={String(!!readOnly)}>
+      {/* Stands in for an open editor's draft, which lives in the card's own state. */}
+      <input aria-label="draft" />
       <span data-testid="firstName">{profile.firstName}</span>
       <span data-testid="lastName">{profile.lastName}</span>
       <span data-testid="bio">{profile.bio ?? ""}</span>
@@ -343,6 +348,40 @@ describe("<AccountSettings />", () => {
       variant: "destructive",
     });
     expect(screen.getByTestId("researchInterests")).toHaveTextContent("cowpea|drought tolerance");
+  });
+
+  it("passes the profile's own image URL and the sign-in image apart", async () => {
+    mountGetProfile({ body: { ...profile, avatarUrl: null } });
+    const user = { ...signedInUser, image: "https://provider.example.org/vlad.png" };
+    render(<AccountSettings user={user} />);
+
+    expect(await screen.findByTestId("providerImage")).toHaveTextContent(
+      "https://provider.example.org/vlad.png",
+    );
+    expect(screen.getByTestId("avatarUrl")).toHaveTextContent("");
+  });
+
+  it("drops an open editor's draft when the account turns read-only, not on an ordinary refetch", async () => {
+    const queryClient = createTestQueryClient();
+    const stored = mountStoredProfile({ ...profile, activated: true });
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />, { queryClient });
+    await user.type(await screen.findByRole("textbox", { name: "draft" }), "typed");
+
+    stored.changeElsewhere({ bio: "Changed elsewhere" });
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(screen.getByTestId("bio")).toHaveTextContent("Changed elsewhere"));
+    expect(screen.getByRole("textbox", { name: "draft" })).toHaveValue("typed");
+
+    stored.changeElsewhere({ activated: false });
+    await queryClient.invalidateQueries();
+    await waitFor(() =>
+      expect(screen.getByTestId("profile-information-card")).toHaveAttribute(
+        "data-readonly",
+        "true",
+      ),
+    );
+    expect(screen.getByRole("textbox", { name: "draft" })).toHaveValue("");
   });
 
   it("makes the cards read-only when a refetch reports the account deactivated", async () => {

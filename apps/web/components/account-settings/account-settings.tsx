@@ -42,7 +42,7 @@ export function AccountSettings({ user }: { user: User | null }) {
         lastName: userProfile.lastName,
         bio: userProfile.bio ?? "",
         activated: userProfile.activated ?? true,
-        avatarUrl: userProfile.avatarUrl ?? user?.image ?? null,
+        avatarUrl: userProfile.avatarUrl ?? null,
         position: userProfile.position,
         affiliation: userProfile.affiliation,
         // A stored code outside the current list reads as no country.
@@ -55,7 +55,7 @@ export function AccountSettings({ user }: { user: User | null }) {
         lastName: "",
         bio: "",
         activated: true,
-        avatarUrl: user?.image ?? null,
+        avatarUrl: null,
         position: null,
         affiliation: null,
         country: null,
@@ -66,6 +66,7 @@ export function AccountSettings({ user }: { user: User | null }) {
   return (
     <AccountSettingsContent
       profile={profile}
+      providerImage={user?.image ?? null}
       userId={user?.id ?? ""}
       email={user?.email ?? null}
       orcidId={userProfile?.orcidId ?? null}
@@ -76,11 +77,13 @@ export function AccountSettings({ user }: { user: User | null }) {
 // The cards always show the profile query as it now stands; only an open editor keeps a draft.
 function AccountSettingsContent({
   profile,
+  providerImage,
   userId,
   email,
   orcidId,
 }: {
   profile: EditableProfile;
+  providerImage: string | null;
   userId: string;
   email?: string | null;
   orcidId: string | null;
@@ -144,8 +147,11 @@ function AccountSettingsContent({
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
+      {/* Turning read-only remounts the cards that hold editors, so none stays open with a draft. */}
       <AccountIdentityCard
+        key={`identity-${readOnly}`}
         profile={profile}
+        providerImage={providerImage}
         email={email}
         onSaveName={saveName}
         onSaveAvatarUrl={saveAvatarUrl}
@@ -153,6 +159,7 @@ function AccountSettingsContent({
         readOnly={readOnly}
       />
       <ProfileInformationCard
+        key={`information-${readOnly}`}
         profile={profile}
         onSaveBio={saveBio}
         onSaveFields={saveFields}

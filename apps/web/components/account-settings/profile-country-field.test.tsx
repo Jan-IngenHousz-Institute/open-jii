@@ -66,6 +66,16 @@ describe("ProfileCountryField", () => {
     expect(names.at(-1)).toBe("settings.ProfileInformationCard.countryNone");
   });
 
+  it("keeps its dropdown, portalled out of the card, out of analytics", async () => {
+    const { user } = setup();
+
+    await user.click(screen.getByRole("button", { name: /countryLabel/ }));
+
+    expect(
+      (await screen.findByRole("option", { name: "Ghana" })).closest(".ph-no-capture"),
+    ).toBeInTheDocument();
+  });
+
   it("narrows the list to what is typed", async () => {
     const { user } = setup();
 

@@ -45,7 +45,9 @@ export function MemberOfCard({ readOnly = false }: MemberOfCardProps) {
     }
 
     // A private organization stays listed while it is switched on, so it can be switched off.
+    // A read-only account shows no choice as on, whatever the cached list still holds.
     const organizations = organizationsQuery.data
+      .map((organization) => (readOnly ? { ...organization, showOnProfile: false } : organization))
       .filter(
         (organization) =>
           !organization.isPersonal &&

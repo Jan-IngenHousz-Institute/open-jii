@@ -198,7 +198,15 @@ describe("GetUserProfileUseCase", () => {
 
     beforeEach(async () => {
       const created = await createProfileUseCase.execute(
-        { firstName: "Amara", lastName: "Okafor", bio: "Plant physiologist", ...fields },
+        {
+          firstName: "Amara",
+          lastName: "Okafor",
+          bio: "Plant physiologist",
+          ...fields,
+          // The harness's profile starts with empty lists.
+          expectedResearchInterests: [],
+          expectedLinks: [],
+        },
         testUserId,
       );
       assertSuccess(created);

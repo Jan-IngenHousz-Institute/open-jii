@@ -135,6 +135,29 @@ describe("MemberOfCard", () => {
     expect(patch.called).toBe(false);
   });
 
+  it("shows every choice off while read-only, dropping a private one listed only because it was on", async () => {
+    const gonePrivate = createMyOrganization({
+      id: "org-gone-private",
+      name: "Field Station Ghana",
+      visibility: "private",
+      role: "member",
+      showOnProfile: true,
+    });
+    // The cached list still holds the choices made before the account was deactivated.
+    mountMyOrganizations([gonePrivate, consortium, lab]);
+    render(<MemberOfCard readOnly />);
+
+    const list = await screen.findByRole("list");
+    expect(
+      within(list)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Cowpea Drought Consortium", "KNUST Plant Physiology Lab"]);
+    expect(switchFor(consortium.name)).not.toBeChecked();
+    expect(switchFor(lab.name)).not.toBeChecked();
+    expect(switchFor(lab.name)).toBeDisabled();
+  });
+
   it("disables the switch while its save is pending", async () => {
     mountMyOrganizations([consortium, lab]);
     let release: () => void = () => undefined;

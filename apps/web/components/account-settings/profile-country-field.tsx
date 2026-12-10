@@ -148,8 +148,9 @@ export function ProfileCountryField({
           </Button>
         </PopoverTrigger>
       )}
+      {/* Portalled out of the card, so it carries the card's analytics exclusion itself. */}
       <PopoverContent
-        className="w-72 p-0"
+        className="ph-no-capture w-72 p-0"
         align="start"
         onInteractOutside={handleInteractOutside}
         onCloseAutoFocus={handleCloseAutoFocus}

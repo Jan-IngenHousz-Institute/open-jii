@@ -2076,6 +2076,14 @@ describe("UserRepository", () => {
       researchInterests: [],
     };
 
+    // A list saved to an existing profile goes with the list it started from; the harness's
+    // profile starts with empty lists.
+    const fromEmpty = { expectedResearchInterests: [], expectedLinks: [] };
+    const fromFilled = {
+      expectedResearchInterests: fields.researchInterests,
+      expectedLinks: fields.links,
+    };
+
     const readRow = async (userId: string) => {
       const [row] = await testApp.database
         .select()
@@ -2097,7 +2105,9 @@ describe("UserRepository", () => {
     });
 
     it("leaves the other four when one is saved", async () => {
-      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+      assertSuccess(
+        await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+      );
 
       assertSuccess(
         await saveProfile(repository, testUserId, { ...name, affiliation: "University of Ghana" }),
@@ -2110,7 +2120,9 @@ describe("UserRepository", () => {
     });
 
     it("leaves the stored name when a save carries no name", async () => {
-      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+      assertSuccess(
+        await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+      );
 
       assertSuccess(await saveProfile(repository, testUserId, { country: "NL" }));
 
@@ -2118,11 +2130,17 @@ describe("UserRepository", () => {
     });
 
     it("refuses a save for a deleted account and leaves the scrubbed profile as it was", async () => {
-      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+      assertSuccess(
+        await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+      );
       assertSuccess(await closeAccount(repository, testUserId));
       const scrubbed = await readRow(testUserId);
 
-      const result = await saveProfile(repository, testUserId, { ...name, ...fields });
+      const result = await saveProfile(repository, testUserId, {
+        ...name,
+        ...fields,
+        ...fromFilled,
+      });
 
       assertFailure(result);
       expect(result.error.code).toBe("NOT_FOUND");
@@ -2156,13 +2174,34 @@ describe("UserRepository", () => {
       ])(
         "refuses %s with a conflict and writes nothing when the stored list differs",
         async (_, body) => {
-          assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+          assertSuccess(
+            await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+          );
           const before = await readRow(testUserId);
 
           const result = await saveProfile(repository, testUserId, { ...body, position: "PI" });
 
           assertFailure(result);
           expect(result.error.code).toBe("CONFLICT");
+          expect(await readRow(testUserId)).toEqual(before);
+        },
+      );
+
+      it.each<[string, CreateUserProfileDto]>([
+        ["researchInterests", { researchInterests: ["cowpea", "sorghum"] }],
+        ["links", { links: other }],
+      ])(
+        "refuses %s on an existing profile without the list it started from, and writes nothing",
+        async (_, body) => {
+          assertSuccess(
+            await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+          );
+          const before = await readRow(testUserId);
+
+          const result = await saveProfile(repository, testUserId, { ...body, position: "PI" });
+
+          assertFailure(result);
+          expect(result.error.code).toBe("BAD_REQUEST");
           expect(await readRow(testUserId)).toEqual(before);
         },
       );
@@ -2180,7 +2219,9 @@ describe("UserRepository", () => {
       });
 
       it("writes both lists when each still matches what its edit started from", async () => {
-        assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+        assertSuccess(
+          await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+        );
 
         assertSuccess(
           await saveProfile(repository, testUserId, {
@@ -2202,6 +2243,7 @@ describe("UserRepository", () => {
         assertSuccess(
           await saveProfile(repository, testUserId, {
             ...name,
+            ...fromEmpty,
             researchInterests: awkward,
             links: [{ label: 'Lab "A"', url: "https://lab.example.org/?a=1&b={2}" }],
           }),
@@ -2218,10 +2260,13 @@ describe("UserRepository", () => {
       });
 
       it("counts a reorder elsewhere as a change", async () => {
-        assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+        assertSuccess(
+          await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+        );
         assertSuccess(
           await saveProfile(repository, testUserId, {
             researchInterests: [...fields.researchInterests].reverse(),
+            expectedResearchInterests: fields.researchInterests,
           }),
         );
 
@@ -2238,7 +2283,9 @@ describe("UserRepository", () => {
       });
 
       it("ignores an expected list sent without its list", async () => {
-        assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+        assertSuccess(
+          await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+        );
 
         assertSuccess(
           await saveProfile(repository, testUserId, {
@@ -2252,7 +2299,9 @@ describe("UserRepository", () => {
       });
 
       it("still answers a deleted account as not found", async () => {
-        assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+        assertSuccess(
+          await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+        );
         assertSuccess(await closeAccount(repository, testUserId));
 
         const result = await saveProfile(repository, testUserId, {
@@ -2280,7 +2329,9 @@ describe("UserRepository", () => {
           }
           throw new Error(`backend ${pid} never blocked on the profile row`);
         };
-        assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+        assertSuccess(
+          await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+        );
         const first = createSecondaryDatabase();
         const second = createSecondaryDatabase();
         try {
@@ -2346,6 +2397,7 @@ describe("UserRepository", () => {
         await saveProfile(repository, testUserId, {
           ...name,
           ...fields,
+          ...fromEmpty,
           bio: "Plant physiologist",
           avatarUrl: "https://example.com/a.png",
         }),
@@ -2364,15 +2416,21 @@ describe("UserRepository", () => {
     });
 
     it("clears with null and empty lists", async () => {
-      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+      assertSuccess(
+        await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+      );
 
-      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...empty }));
+      assertSuccess(
+        await saveProfile(repository, testUserId, { ...name, ...empty, ...fromFilled }),
+      );
 
       expect(await readRow(testUserId)).toMatchObject(empty);
     });
 
     it("are read back by findUserProfile", async () => {
-      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+      assertSuccess(
+        await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+      );
 
       const result = await repository.findUserProfile(testUserId);
 
@@ -2381,7 +2439,9 @@ describe("UserRepository", () => {
     });
 
     it("read as nulls and empty lists while the profile is deactivated, and stay stored", async () => {
-      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+      assertSuccess(
+        await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+      );
       assertSuccess(await saveProfile(repository, testUserId, { ...name, activated: false }));
 
       const result = await repository.findUserProfile(testUserId);
@@ -2392,7 +2452,9 @@ describe("UserRepository", () => {
     });
 
     it("are cleared when the account is deleted", async () => {
-      assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+      assertSuccess(
+        await saveProfile(repository, testUserId, { ...name, ...fields, ...fromEmpty }),
+      );
 
       assertSuccess(await closeAccount(repository, testUserId));
 
