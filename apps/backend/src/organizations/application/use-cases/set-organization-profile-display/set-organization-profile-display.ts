@@ -3,6 +3,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { isPersonalOrgSlug } from "@repo/database";
 
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
+import { UserRepository } from "../../../../users/core/repositories/user.repository";
 import type { OrganizationProfileDisplayDto } from "../../../core/models/organization.model";
 import { OrganizationRepository } from "../../../core/repositories/organization.repository";
 
@@ -15,7 +16,10 @@ import { OrganizationRepository } from "../../../core/repositories/organization.
 export class SetOrganizationProfileDisplayUseCase {
   private readonly logger = new Logger(SetOrganizationProfileDisplayUseCase.name);
 
-  constructor(private readonly organizationRepository: OrganizationRepository) {}
+  constructor(
+    private readonly organizationRepository: OrganizationRepository,
+    private readonly userRepository: UserRepository,
+  ) {}
 
   async execute(
     organizationId: string,
@@ -40,6 +44,16 @@ export class SetOrganizationProfileDisplayUseCase {
     }
     if (isPersonalOrgSlug(access.slug)) {
       return failure(AppError.badRequest("Your personal workspace cannot be shown on a profile"));
+    }
+
+    const profileResult = await this.userRepository.findUserProfile(userId);
+    if (profileResult.isFailure()) {
+      return profileResult;
+    }
+    if (profileResult.value?.activated !== true) {
+      return failure(
+        AppError.forbidden("A deactivated profile cannot change which organizations it lists"),
+      );
     }
     if (showOnProfile && access.visibility !== "public") {
       return failure(AppError.badRequest("Only a public organization can be shown on a profile"));

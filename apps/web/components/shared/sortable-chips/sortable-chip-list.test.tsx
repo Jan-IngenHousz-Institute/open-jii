@@ -276,6 +276,38 @@ describe("SortableChipList", () => {
     expect(order()).toEqual([...nine, "rice"]);
   });
 
+  it("reports the order the drag began from when the same chips arrive in another order", async () => {
+    const onReorder = vi.fn();
+    function Reordered() {
+      const [ids, setIds] = useState(nine);
+      return (
+        <>
+          <SortableChipList
+            ids={ids}
+            onReorder={onReorder}
+            reorderable
+            waiting={false}
+            label={(id) => id}
+            handleLabel={(id) => `Move ${id}`}
+          />
+          <button type="button" onClick={() => setIds([...nine].reverse())}>
+            Reorder elsewhere
+          </button>
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Reordered />);
+
+    await lift(user, "photosynthetic efficiency");
+    await user.keyboard("[ArrowRight]");
+    fireEvent.click(screen.getByRole("button", { name: "Reorder elsewhere" }));
+    await user.keyboard("[Space]");
+
+    await waitFor(() => expect(onReorder).toHaveBeenCalledTimes(1));
+    expect(onReorder.mock.calls[0][1]).toEqual(nine);
+  });
+
   it("reports nothing when a drag ends after the list is gone", async () => {
     const onReorder = vi.fn();
     function Leaving() {

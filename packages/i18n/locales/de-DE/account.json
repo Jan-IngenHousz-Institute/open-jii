@@ -113,7 +113,8 @@
     "save": "Änderungen speichern",
     "saving": "Speichern...",
     "saved": "Kontoeinstellungen gespeichert",
-    "saveFailed": "Ihre Änderungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut."
+    "saveFailed": "Ihre Änderungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+    "saveConflict": "Dies wurde in einem anderen Tab oder auf einem anderen Gerät geändert, daher wurde Ihre Änderung nicht gespeichert. Versuchen Sie es erneut."
   },
   "dangerZone": {
     "title": "Gefahrenzone",

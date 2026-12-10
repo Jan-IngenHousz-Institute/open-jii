@@ -421,6 +421,7 @@ describe("UserController", () => {
     it.each([
       ["an empty body", {}],
       ["only unknown keys", { junk: 1 }],
+      ["only the lists an edit started from", { expectedResearchInterests: [], expectedLinks: [] }],
     ])(
       "answers 400 to %s for an existing profile, writes nothing and logs no error",
       async (_, body) => {
@@ -678,6 +679,22 @@ describe("UserController", () => {
         .expect(StatusCodes.OK);
       return res.body;
     };
+
+    it("answers 409 with a message when a list changed since the edit started, and writes nothing", async () => {
+      await save(testUserId, { ...name, ...fields }).expect(StatusCodes.CREATED);
+
+      const res: SuperTestResponse<ErrorResponse> = await save(testUserId, {
+        researchInterests: ["cowpea", "drought", "sorghum"],
+        expectedResearchInterests: ["cowpea"],
+      }).expect(StatusCodes.CONFLICT);
+
+      expect(res.body.message).toBe(
+        "The list was changed since this edit started, so the change was not saved",
+      );
+      expect((await readProfile(testUserId, testUserId)).researchInterests).toEqual(
+        fields.researchInterests,
+      );
+    });
 
     it("are empty on a profile that never set them", async () => {
       await save(testUserId, name).expect(StatusCodes.CREATED);

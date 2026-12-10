@@ -1,4 +1,6 @@
 import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { ORPCError } from "@orpc/client";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 
 import type { ProfileLink } from "@repo/api/domains/user/user.schema";
@@ -58,11 +60,10 @@ describe("ProfileLinksField", () => {
     await save(user);
 
     await waitFor(() =>
-      expect(onSave).toHaveBeenCalledWith([
-        lab,
-        scholar,
-        { label: "ORCID", url: "https://orcid.org/0000" },
-      ]),
+      expect(onSave).toHaveBeenCalledWith(
+        [lab, scholar, { label: "ORCID", url: "https://orcid.org/0000" }],
+        [lab, scholar],
+      ),
     );
   });
 
@@ -73,7 +74,7 @@ describe("ProfileLinksField", () => {
     await user.click(screen.getByRole("button", { name: `${P}.removeLinkNamed:Lab website` }));
     await save(user);
 
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith([scholar]));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith([scholar], [lab, scholar]));
   });
 
   it("shows a bad address under that row's address and saves nothing", async () => {
@@ -139,7 +140,62 @@ describe("ProfileLinksField", () => {
     await user.click(screen.getByRole("button", { name: `${P}.addLink` }));
     await save(user);
 
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith([lab, scholar]));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith([lab, scholar], [lab, scholar]));
+  });
+
+  it("hands up the list it opened with across a refetch and a failed save, and stays open after the failure", async () => {
+    const group: ProfileLink = { label: "Group", url: "https://group.example.org" };
+    const onSave = vi.fn().mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    const { rerender } = render(<ProfileLinksField links={[lab, scholar]} onSave={onSave} />);
+    await openEditor(user);
+
+    // A refetch brings another tab's link while the editor is open.
+    rerender(<ProfileLinksField links={[lab, scholar, group]} onSave={onSave} />);
+    await save(user);
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenLastCalledWith([lab, scholar], [lab, scholar]);
+    expect(screen.getByLabelText(`${P}.linkLabel 1`)).toHaveValue(lab.label);
+
+    await save(user);
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    expect(onSave).toHaveBeenLastCalledWith([lab, scholar], [lab, scholar]);
+  });
+
+  it("closes onto the stored list, focus on the opener, when a save is refused for a list changed elsewhere", async () => {
+    const group: ProfileLink = { label: "Group", url: "https://group.example.org" };
+    const changedElsewhere = new ORPCError("CONFLICT", {
+      status: 409,
+      message: "The list was changed since this edit started",
+      data: { code: "CONFLICT" },
+    });
+    function ChangedElsewhere() {
+      const [links, setLinks] = useState([lab, scholar]);
+      return (
+        <ProfileLinksField
+          links={links}
+          onSave={() => {
+            // Refused, and the refetch that follows brings the other tab's link.
+            setLinks([lab, scholar, group]);
+            return Promise.reject(changedElsewhere);
+          }}
+        />
+      );
+    }
+    const user = userEvent.setup();
+    render(<ChangedElsewhere />);
+    await openEditor(user);
+    await user.clear(screen.getByLabelText(`${P}.linkLabel 1`));
+    await user.type(screen.getByLabelText(`${P}.linkLabel 1`), "Typed here");
+
+    await save(user);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "settings.save" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Group")).toBeInTheDocument();
+    expect(screen.queryByText("Typed here")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: new RegExp(`${P}.linksHeading`) })).toHaveFocus();
   });
 
   it("cancels without saving", async () => {
@@ -315,7 +371,7 @@ describe("ProfileLinksField reordering", () => {
     await waitFor(() => expect(labels()).toEqual([scholar.label, lab.label]));
     expect(onSave).not.toHaveBeenCalled();
     await save(user);
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith([scholar, lab]));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith([scholar, lab], [lab, scholar]));
   });
 
   it("restores the saved order when the edit is cancelled", async () => {

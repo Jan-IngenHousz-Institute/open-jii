@@ -2135,6 +2135,202 @@ describe("UserRepository", () => {
       });
     });
 
+    describe("a list saved with the list its edit started from", () => {
+      const other = [{ label: "Group", url: "https://group.example.org" }];
+
+      it.each<[string, CreateUserProfileDto]>([
+        [
+          "researchInterests",
+          {
+            researchInterests: ["cowpea", "sorghum"],
+            expectedResearchInterests: ["drought", "cowpea"],
+          },
+        ],
+        [
+          "links",
+          {
+            links: other,
+            expectedLinks: [{ label: "Scholar", url: "https://scholar.example.org" }],
+          },
+        ],
+      ])(
+        "refuses %s with a conflict and writes nothing when the stored list differs",
+        async (_, body) => {
+          assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+          const before = await readRow(testUserId);
+
+          const result = await saveProfile(repository, testUserId, { ...body, position: "PI" });
+
+          assertFailure(result);
+          expect(result.error.code).toBe("CONFLICT");
+          expect(await readRow(testUserId)).toEqual(before);
+        },
+      );
+
+      it.each<[string, CreateUserProfileDto]>([
+        ["interest", { researchInterests: ["cowpea"], expectedResearchInterests: [] }],
+        ["link", { links: other, expectedLinks: [] }],
+      ])("accepts the first %s onto the empty list a profile starts with", async (_, body) => {
+        assertSuccess(await saveProfile(repository, testUserId, name));
+
+        assertSuccess(await saveProfile(repository, testUserId, body));
+
+        const { expectedResearchInterests: _interests, expectedLinks: _links, ...saved } = body;
+        expect(await readRow(testUserId)).toMatchObject(saved);
+      });
+
+      it("writes both lists when each still matches what its edit started from", async () => {
+        assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+
+        assertSuccess(
+          await saveProfile(repository, testUserId, {
+            researchInterests: [...fields.researchInterests, "sorghum"],
+            expectedResearchInterests: fields.researchInterests,
+            links: other,
+            expectedLinks: fields.links,
+          }),
+        );
+
+        expect(await readRow(testUserId)).toMatchObject({
+          researchInterests: [...fields.researchInterests, "sorghum"],
+          links: other,
+        });
+      });
+
+      it("compares values that need quoting as the stored list", async () => {
+        const awkward = ['say "hi"', "a, b", "{braced}", "back\\slash", "naïve"];
+        assertSuccess(
+          await saveProfile(repository, testUserId, {
+            ...name,
+            researchInterests: awkward,
+            links: [{ label: 'Lab "A"', url: "https://lab.example.org/?a=1&b={2}" }],
+          }),
+        );
+
+        assertSuccess(
+          await saveProfile(repository, testUserId, {
+            researchInterests: ["cowpea"],
+            expectedResearchInterests: awkward,
+            links: other,
+            expectedLinks: [{ label: 'Lab "A"', url: "https://lab.example.org/?a=1&b={2}" }],
+          }),
+        );
+      });
+
+      it("counts a reorder elsewhere as a change", async () => {
+        assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+        assertSuccess(
+          await saveProfile(repository, testUserId, {
+            researchInterests: [...fields.researchInterests].reverse(),
+          }),
+        );
+
+        const result = await saveProfile(repository, testUserId, {
+          researchInterests: [...fields.researchInterests, "sorghum"],
+          expectedResearchInterests: fields.researchInterests,
+        });
+
+        assertFailure(result);
+        expect(result.error.code).toBe("CONFLICT");
+        expect((await readRow(testUserId)).researchInterests).toEqual(
+          [...fields.researchInterests].reverse(),
+        );
+      });
+
+      it("ignores an expected list sent without its list", async () => {
+        assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+
+        assertSuccess(
+          await saveProfile(repository, testUserId, {
+            position: "PI",
+            expectedResearchInterests: ["nothing like the stored list"],
+            expectedLinks: [],
+          }),
+        );
+
+        expect(await readRow(testUserId)).toMatchObject({ ...fields, position: "PI" });
+      });
+
+      it("still answers a deleted account as not found", async () => {
+        assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+        assertSuccess(await closeAccount(repository, testUserId));
+
+        const result = await saveProfile(repository, testUserId, {
+          researchInterests: ["cowpea"],
+          expectedResearchInterests: fields.researchInterests,
+        });
+
+        assertFailure(result);
+        expect(result.error.code).toBe("NOT_FOUND");
+      });
+
+      it("lets exactly one of two saves from the same list through", async () => {
+        const backendPidOf = async (db: DatabaseInstance) => {
+          const [{ pid }] = await db.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+          return Number(pid);
+        };
+        const waitUntilBlocked = async (pid: number) => {
+          for (let attempt = 0; attempt < 100; attempt++) {
+            const [{ waiting }] = await testApp.database.execute<{ waiting: number }>(
+              sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+                  WHERE pid = ${pid} AND wait_event_type = 'Lock'`,
+            );
+            if (Number(waiting) > 0) return;
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          throw new Error(`backend ${pid} never blocked on the profile row`);
+        };
+        assertSuccess(await saveProfile(repository, testUserId, { ...name, ...fields }));
+        const first = createSecondaryDatabase();
+        const second = createSecondaryDatabase();
+        try {
+          let release!: () => void;
+          let saved!: () => void;
+          const released = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          const held = new Promise<void>((resolve) => {
+            saved = resolve;
+          });
+          const from = { expectedResearchInterests: fields.researchInterests };
+          const holding = first.database.transaction(async (tx) => {
+            await repository.createOrUpdateUserProfile(tx, testUserId, {
+              researchInterests: [...fields.researchInterests, "sorghum"],
+              ...from,
+            });
+            saved();
+            await released;
+          });
+          await held;
+
+          const secondPid = await backendPidOf(second.database);
+          const racing = second.database
+            .transaction((tx) =>
+              repository.createOrUpdateUserProfile(tx, testUserId, {
+                researchInterests: [...fields.researchInterests, "millet"],
+                ...from,
+              }),
+            )
+            .then(
+              () => "saved",
+              (error: { code?: string }) => error.code,
+            );
+          // The second save waits on the first one's row lock, then finds the list changed.
+          await waitUntilBlocked(secondPid);
+          release();
+          await holding;
+
+          expect(await racing).toBe("CONFLICT");
+          expect((await readRow(testUserId)).researchInterests).toEqual([
+            ...fields.researchInterests,
+            "sorghum",
+          ]);
+        } finally {
+          await Promise.all([first.close(), second.close()]);
+        }
+      });
+    });
+
     it("refuses to create a profile without both names and inserts nothing", async () => {
       const newUserId = await testApp.createTestUser({ createProfile: false });
 

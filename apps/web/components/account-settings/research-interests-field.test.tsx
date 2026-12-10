@@ -69,11 +69,10 @@ describe("ResearchInterestsField", () => {
     await user.type(screen.getByLabelText(ADD), " chlorophyll fluorescence {Enter}");
 
     await waitFor(() =>
-      expect(onSave).toHaveBeenCalledWith([
-        "drought tolerance",
-        "cowpea",
-        "chlorophyll fluorescence",
-      ]),
+      expect(onSave).toHaveBeenCalledWith(
+        ["drought tolerance", "cowpea", "chlorophyll fluorescence"],
+        ["drought tolerance", "cowpea"],
+      ),
     );
   });
 
@@ -86,7 +85,9 @@ describe("ResearchInterestsField", () => {
       }),
     );
 
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(["cowpea"]));
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(["cowpea"], ["drought tolerance", "cowpea"]),
+    );
   });
 
   it("refuses an interest already on the list in another case", async () => {
@@ -159,6 +160,42 @@ describe("ResearchInterestsField", () => {
     expect(screen.getByText("settings.ProfileInformationCard.interestsLimit")).toBeInTheDocument();
   });
 
+  it("keeps what was typed after a save refused for a list changed elsewhere, and builds the next add on the stored list", async () => {
+    const onSave = vi.fn((_next: string[], _startedFrom: string[]) => Promise.resolve());
+    function ChangedElsewhere() {
+      const [interests, setInterests] = useState(["cowpea"]);
+      return (
+        <ResearchInterestsField
+          interests={interests}
+          onSave={(next, startedFrom) => {
+            const result = onSave(next, startedFrom);
+            if (onSave.mock.calls.length === 1) {
+              // Refused, and the refetch that follows brings the other tab's interest.
+              setInterests(["cowpea", "maize"]);
+              return Promise.reject(new Error("changed elsewhere"));
+            }
+            setInterests(next);
+            return result;
+          }}
+        />
+      );
+    }
+    const user = userEvent.setup();
+    render(<ChangedElsewhere />);
+
+    await user.click(screen.getByRole("button", { name: ADD }));
+    await user.type(screen.getByLabelText(ADD), "rice{Enter}");
+
+    await waitFor(() => expect(screen.getByText("maize")).toBeInTheDocument());
+    expect(onSave).toHaveBeenLastCalledWith(["cowpea", "rice"], ["cowpea"]);
+    expect(screen.getByLabelText(ADD)).toHaveValue("rice");
+
+    await user.type(screen.getByLabelText(ADD), "{Enter}");
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    expect(onSave).toHaveBeenLastCalledWith(["cowpea", "maize", "rice"], ["cowpea", "maize"]);
+  });
+
   it("keeps the box open after an add, so another can be typed straight away", async () => {
     const { user, onSave } = setup();
 
@@ -170,7 +207,10 @@ describe("ResearchInterestsField", () => {
     expect(document.activeElement).toBe(screen.getByLabelText(ADD));
     await user.type(screen.getByLabelText(ADD), "water stress{Enter}");
     await waitFor(() =>
-      expect(onSave).toHaveBeenLastCalledWith(["drought tolerance", "cowpea", "water stress"]),
+      expect(onSave).toHaveBeenLastCalledWith(
+        ["drought tolerance", "cowpea", "water stress"],
+        ["drought tolerance", "cowpea"],
+      ),
     );
   });
 
@@ -309,7 +349,7 @@ describe("ResearchInterestsField reordering", () => {
 
     const moved = ["cowpea", "drought tolerance", "chlorophyll fluorescence", "landraces"];
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave).toHaveBeenCalledWith(moved);
+    expect(onSave).toHaveBeenCalledWith(moved, four);
     expect(order()).toEqual(moved);
   });
 

@@ -21,7 +21,10 @@ import { ResearchInterestsField } from "./research-interests-field";
 export type EditableProfile = CreateUserProfileBody &
   ProfileFields & { firstName: string; lastName: string };
 
-export type ProfileFieldsUpdate = Pick<CreateUserProfileBody, keyof ProfileFields>;
+export type ProfileFieldsUpdate = Pick<
+  CreateUserProfileBody,
+  keyof ProfileFields | "expectedResearchInterests" | "expectedLinks"
+>;
 
 interface ProfileInformationCardProps {
   profile: EditableProfile;
@@ -43,6 +46,8 @@ export function ProfileInformationCard({
 
   return (
     <SettingsCard
+      // Someone's own links: analytics captures no click in here, and replay masks the card.
+      className="ph-no-capture"
       icon={UserRound}
       title={t("settings.ProfileInformationCard.title")}
       description={t("settings.ProfileInformationCard.description")}
@@ -86,13 +91,15 @@ export function ProfileInformationCard({
       </div>
       <ResearchInterestsField
         interests={profile.researchInterests}
-        onSave={(researchInterests) => onSaveFields({ researchInterests })}
+        onSave={(researchInterests, expectedResearchInterests) =>
+          onSaveFields({ researchInterests, expectedResearchInterests })
+        }
         isPending={isPending}
         readOnly={readOnly}
       />
       <ProfileLinksField
         links={profile.links}
-        onSave={(links) => onSaveFields({ links })}
+        onSave={(links, expectedLinks) => onSaveFields({ links, expectedLinks })}
         isPending={isPending}
         readOnly={readOnly}
       />

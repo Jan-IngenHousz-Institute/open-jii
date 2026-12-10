@@ -42,6 +42,9 @@ describe("ProfileInformationCard", () => {
     setup();
     expect(screen.getByText("settings.ProfileInformationCard.title")).toBeInTheDocument();
     expect(screen.getByText("Math enjoyer")).toBeInTheDocument();
+    expect(
+      screen.getByText("settings.ProfileInformationCard.title").closest(".ph-no-capture"),
+    ).toBeInTheDocument();
   });
 
   it("saves bio inline", async () => {
@@ -98,6 +101,44 @@ describe("ProfileInformationCard", () => {
 
     await waitFor(() =>
       expect(onSaveFields).toHaveBeenCalledWith({ affiliation: "University of Ghana" }),
+    );
+  });
+
+  it("saves an added interest with the list it was added to", async () => {
+    const user = userEvent.setup();
+    const { onSaveFields } = setup({ researchInterests: ["cowpea"] });
+
+    await user.click(
+      screen.getByRole("button", { name: "settings.ProfileInformationCard.addInterest" }),
+    );
+    await user.type(
+      screen.getByLabelText("settings.ProfileInformationCard.addInterest"),
+      "rice{Enter}",
+    );
+
+    await waitFor(() =>
+      expect(onSaveFields).toHaveBeenCalledWith({
+        researchInterests: ["cowpea", "rice"],
+        expectedResearchInterests: ["cowpea"],
+      }),
+    );
+  });
+
+  it("saves the links with the list the editor opened with", async () => {
+    const user = userEvent.setup();
+    const lab = { label: "Lab", url: "https://lab.example.org" };
+    const { onSaveFields } = setup({ links: [lab] });
+
+    await user.click(
+      screen.getByRole("button", { name: /settings\.ProfileInformationCard\.linksHeading/ }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "settings.ProfileInformationCard.removeLinkNamed:Lab" }),
+    );
+    await user.click(screen.getByRole("button", { name: "settings.save" }));
+
+    await waitFor(() =>
+      expect(onSaveFields).toHaveBeenCalledWith({ links: [], expectedLinks: [lab] }),
     );
   });
 

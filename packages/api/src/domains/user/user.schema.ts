@@ -85,6 +85,12 @@ export const zProfileInterests = z
     });
   });
 
+// What a list edit started from. Looser than the list rules, so a list stored under an older
+// rule can still be sent back as it is; only bounded in size.
+const PROFILE_EXPECTED_ITEMS_MAX = 50;
+const PROFILE_EXPECTED_TEXT_MAX = 1000;
+const zExpectedText = z.string().max(PROFILE_EXPECTED_TEXT_MAX);
+
 export const zCreateUserProfileBody = z.object({
   firstName: z
     .string()
@@ -106,6 +112,20 @@ export const zCreateUserProfileBody = z.object({
   researchInterests: zProfileInterests
     .optional()
     .describe("Research interests; an empty list clears them"),
+  expectedResearchInterests: z
+    .array(zExpectedText)
+    .max(PROFILE_EXPECTED_ITEMS_MAX)
+    .optional()
+    .describe(
+      "The research interests this edit started from. With researchInterests, the save is refused with 409 when the stored list, order included, is different",
+    ),
+  expectedLinks: z
+    .array(z.object({ label: zExpectedText, url: zExpectedText }))
+    .max(PROFILE_EXPECTED_ITEMS_MAX)
+    .optional()
+    .describe(
+      "The links this edit started from. With links, the save is refused with 409 when the stored list, order included, is different",
+    ),
 });
 
 export const zCreateUserProfileResponse = z.object({});

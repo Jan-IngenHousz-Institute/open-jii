@@ -56,7 +56,10 @@ function insertionOrder(list: HTMLElement, order: string[], dragged: string, at:
 }
 
 /** Drag state for a row of chips: a new order is reported only on the drop. */
-export function useChipReorder(shown: string[], onReorder: (order: string[]) => void) {
+export function useChipReorder(
+  shown: string[],
+  onReorder: (order: string[], from: string[]) => void,
+) {
   const [dragOrder, setDragOrder] = useState<string[] | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -133,7 +136,7 @@ export function useChipReorder(shown: string[], onReorder: (order: string[]) => 
     const final = liveOrder.current;
     finish();
     if (!final || !listRef.current || !sameMembers(startIds.current, shown)) return;
-    if (!sameOrder(final, shown)) onReorder(final);
+    if (!sameOrder(final, shown)) onReorder(final, startIds.current);
   };
 
   return {

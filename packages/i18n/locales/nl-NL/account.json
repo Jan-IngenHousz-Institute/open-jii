@@ -113,7 +113,8 @@
     "save": "Wijzigingen opslaan",
     "saving": "Opslaan...",
     "saved": "Accountinstellingen opgeslagen",
-    "saveFailed": "We konden je wijzigingen niet opslaan. Probeer het opnieuw."
+    "saveFailed": "We konden je wijzigingen niet opslaan. Probeer het opnieuw.",
+    "saveConflict": "Dit is in een ander tabblad of op een ander apparaat gewijzigd, dus je wijziging is niet opgeslagen. Probeer het opnieuw."
   },
   "dangerZone": {
     "title": "Gevarenzone",

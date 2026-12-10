@@ -1,5 +1,5 @@
 import type { ProfileLink, SQL } from "@repo/database";
-import { sql, profiles, users } from "@repo/database";
+import { sql, organizationMembers, profiles, users } from "@repo/database";
 
 /**
  * Creates SQL CASE expressions to anonymize profile fields when activated = false
@@ -38,3 +38,7 @@ export const getAnonymizedResearchInterests = (): SQL<string[]> =>
 
 export const getAnonymizedEmail = (): SQL<string | null> =>
   sql`CASE WHEN ${profiles.activated} = true THEN ${users.email} ELSE NULL END`;
+
+// A deactivated profile lists nothing; the stored choice comes back on reactivation.
+export const getAnonymizedShowOnProfile = (): SQL<boolean> =>
+  sql`CASE WHEN ${profiles.activated} = true THEN ${organizationMembers.showOnProfile} ELSE false END`;

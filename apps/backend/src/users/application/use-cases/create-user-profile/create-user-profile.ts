@@ -46,8 +46,12 @@ export class CreateUserProfileUseCase {
       if (existingProfileResult.isFailure()) {
         return existingProfileResult;
       }
-      // Unknown keys are stripped by the contract, so a body can arrive with nothing to change.
-      if (existingProfileResult.value && Object.keys(data).length === 0) {
+      // Unknown keys are stripped by the contract, so a body can arrive with nothing to change;
+      // the lists an edit started from change nothing on their own.
+      const changes = Object.keys(data).filter(
+        (key) => key !== "expectedResearchInterests" && key !== "expectedLinks",
+      );
+      if (existingProfileResult.value && changes.length === 0) {
         return failure(AppError.badRequest("There is nothing to save in this request"));
       }
 

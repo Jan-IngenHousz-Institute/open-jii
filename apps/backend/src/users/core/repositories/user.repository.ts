@@ -763,29 +763,51 @@ export class UserRepository {
     userId: string,
     createUserProfileDto: CreateUserProfileDto,
   ): Promise<Pick<CreateUserProfileDto, "firstName" | "lastName" | "bio" | "activated">> {
+    const { expectedResearchInterests, expectedLinks, ...fields } = createUserProfileDto;
     const result = await tx.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
 
     if (result.length > 0) {
       // The org name is set once at registration, not synced here. A deleted profile is not
       // matched, so a save that waited on the deletion's row lock cannot write over the scrub.
+      // A list sent with the list its edit started from is written only while that is still
+      // the stored one, order included.
       const updated = await tx
         .update(profiles)
-        .set({
-          ...createUserProfileDto,
-        })
-        .where(and(eq(profiles.userId, userId), isNull(profiles.deletedAt)))
+        .set(fields)
+        .where(
+          and(
+            eq(profiles.userId, userId),
+            isNull(profiles.deletedAt),
+            fields.researchInterests !== undefined && expectedResearchInterests !== undefined
+              ? eq(profiles.researchInterests, expectedResearchInterests)
+              : undefined,
+            fields.links !== undefined && expectedLinks !== undefined
+              ? eq(profiles.links, expectedLinks)
+              : undefined,
+          ),
+        )
         .returning({ userId: profiles.userId });
       if (updated.length === 0) {
-        throw AppError.notFound("This account has been deleted");
+        // Read again here, after the update waited on any lock, to say which of the two it was.
+        const current = await tx
+          .select({ deletedAt: profiles.deletedAt })
+          .from(profiles)
+          .where(eq(profiles.userId, userId));
+        if (current.length === 0 || current[0].deletedAt !== null) {
+          throw AppError.notFound("This account has been deleted");
+        }
+        throw AppError.conflict(
+          "The list was changed since this edit started, so the change was not saved",
+        );
       }
     } else {
-      const { firstName, lastName } = createUserProfileDto;
+      const { firstName, lastName } = fields;
       if (!firstName || !lastName) {
         throw AppError.badRequest("A first and last name are needed to create a profile");
       }
 
       await tx.insert(profiles).values({
-        ...createUserProfileDto,
+        ...fields,
         firstName,
         lastName,
         userId,
@@ -798,10 +820,10 @@ export class UserRepository {
     }
 
     return {
-      firstName: createUserProfileDto.firstName,
-      lastName: createUserProfileDto.lastName,
-      bio: createUserProfileDto.bio,
-      activated: createUserProfileDto.activated,
+      firstName: fields.firstName,
+      lastName: fields.lastName,
+      bio: fields.bio,
+      activated: fields.activated,
     };
   }
 

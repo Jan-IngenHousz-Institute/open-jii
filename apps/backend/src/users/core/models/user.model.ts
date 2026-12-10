@@ -32,6 +32,9 @@ export const createUserProfileSchema = createInsertSchema(profiles)
     avatarUrl: z.string().nullable().optional(),
     links: z.array(z.object({ label: z.string(), url: z.string() })).optional(),
     researchInterests: z.array(z.string()).optional(),
+    // The lists an edit started from; checked against the stored lists, never written.
+    expectedLinks: z.array(z.object({ label: z.string(), url: z.string() })).optional(),
+    expectedResearchInterests: z.array(z.string()).optional(),
   });
 export const selectUserProfileSchema = createSelectSchema(profiles)
   .omit({

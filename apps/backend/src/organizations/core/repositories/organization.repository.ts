@@ -52,6 +52,7 @@ import {
   getAnonymizedEmail,
   getAnonymizedFirstName,
   getAnonymizedLastName,
+  getAnonymizedShowOnProfile,
 } from "../../../common/utils/profile-anonymization";
 import {
   RESOURCE_TIER,
@@ -662,10 +663,11 @@ export class OrganizationRepository {
           // routed through the scoped fragment: one definition, no exceptions.
           resourceCount: resourceCountSql(this.database, userId),
           memberCount: memberCountSql(),
-          showOnProfile: organizationMembers.showOnProfile,
+          showOnProfile: getAnonymizedShowOnProfile(),
         })
         .from(organizationMembers)
         .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
+        .leftJoin(profiles, eq(profiles.userId, organizationMembers.userId))
         .where(eq(organizationMembers.userId, userId))
         .orderBy(asc(organizations.name));
 

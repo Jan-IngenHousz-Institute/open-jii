@@ -1,9 +1,4 @@
-import {
-  createMyOrganization,
-  createSession,
-  createUserProfile,
-  createUserProfileResponse,
-} from "@/test/factories";
+import { createMyOrganization, createSession, createUserProfileResponse } from "@/test/factories";
 import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import {
@@ -85,6 +80,18 @@ vi.mock("./profile-information-card", () => ({
       <span data-testid="lastName">{profile.lastName}</span>
       <span data-testid="bio">{profile.bio ?? ""}</span>
       <span data-testid="affiliation">{profile.affiliation ?? ""}</span>
+      <span data-testid="researchInterests">{profile.researchInterests.join("|")}</span>
+      <button
+        type="button"
+        onClick={() =>
+          onSaveFields({
+            researchInterests: [...profile.researchInterests, "landraces"],
+            expectedResearchInterests: profile.researchInterests,
+          }).catch(saveRejected)
+        }
+      >
+        add-interest
+      </button>
       <button type="button" onClick={() => onSaveBio("Updated bio").catch(saveRejected)}>
         save-bio
       </button>
@@ -117,8 +124,7 @@ const signedInUser = createSession({
   user: { id: "u-1", email: "hello@example.com", name: "Vlad" },
 }).user;
 
-const profile = createUserProfile({
-  userId: "u-1",
+const profile = createUserProfileResponse({
   firstName: "Ada",
   lastName: "Lovelace",
   bio: "Math enjoyer",
@@ -242,9 +248,46 @@ describe("<AccountSettings />", () => {
     expect(spy.body).toEqual({ [field]: value });
   });
 
+  /** A profile the server keeps: each save is merged into it, and the next read returns it. */
+  function mountStoredProfile(initial: typeof profile) {
+    let stored = initial;
+    const saves: unknown[] = [];
+    server.use(
+      http.get(`${API_URL}/api/v1/users/:id/profile`, () => HttpResponse.json(stored)),
+      http.post(`${API_URL}/api/v1/users/profile`, async ({ request }) => {
+        const { expectedResearchInterests, ...body } = (await request.json()) as Partial<
+          typeof profile
+        > & { expectedResearchInterests?: string[] };
+        saves.push(expectedResearchInterests ? { ...body, expectedResearchInterests } : body);
+        if (
+          expectedResearchInterests &&
+          JSON.stringify(expectedResearchInterests) !== JSON.stringify(stored.researchInterests)
+        ) {
+          return HttpResponse.json(
+            {
+              defined: false,
+              code: "CONFLICT",
+              status: 409,
+              message: "The list was changed since this edit started, so the change was not saved",
+              data: { code: "CONFLICT" },
+            },
+            { status: 409 },
+          );
+        }
+        stored = { ...stored, ...body };
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    return {
+      saves,
+      changeElsewhere: (change: Partial<typeof profile>) => {
+        stored = { ...stored, ...change };
+      },
+    };
+  }
+
   it("keeps a saved field and sends it no further", async () => {
-    mountGetProfile();
-    const spy = mountCreateProfile();
+    const stored = mountStoredProfile(profile);
     const user = userEvent.setup();
     render(<AccountSettings user={signedInUser} />);
 
@@ -255,7 +298,74 @@ describe("<AccountSettings />", () => {
 
     await user.click(screen.getByRole("button", { name: "save-bio" }));
 
-    await waitFor(() => expect(spy.body).toEqual({ bio: "Updated bio" }));
+    await waitFor(() => expect(stored.saves.at(-1)).toEqual({ bio: "Updated bio" }));
+  });
+
+  it("shows a list changed elsewhere once the profile refetches, and builds the next save on it", async () => {
+    const queryClient = createTestQueryClient();
+    const stored = mountStoredProfile({ ...profile, researchInterests: ["cowpea"] });
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />, { queryClient });
+    expect(await screen.findByTestId("researchInterests")).toHaveTextContent("cowpea");
+
+    stored.changeElsewhere({ researchInterests: ["cowpea", "drought tolerance"] });
+    await queryClient.invalidateQueries();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("researchInterests")).toHaveTextContent("cowpea|drought tolerance"),
+    );
+    await user.click(screen.getByRole("button", { name: "add-interest" }));
+    await waitFor(() =>
+      expect(stored.saves).toEqual([
+        {
+          researchInterests: ["cowpea", "drought tolerance", "landraces"],
+          expectedResearchInterests: ["cowpea", "drought tolerance"],
+        },
+      ]),
+    );
+  });
+
+  it("says a list changed elsewhere was not saved, and shows the stored list", async () => {
+    const stored = mountStoredProfile({ ...profile, researchInterests: ["cowpea"] });
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />);
+    expect(await screen.findByTestId("researchInterests")).toHaveTextContent("cowpea");
+
+    stored.changeElsewhere({ researchInterests: ["cowpea", "drought tolerance"] });
+    await user.click(screen.getByRole("button", { name: "add-interest" }));
+
+    await waitFor(() => expect(saveRejected).toHaveBeenCalledTimes(1));
+    expect(stored.saves).toEqual([
+      { researchInterests: ["cowpea", "landraces"], expectedResearchInterests: ["cowpea"] },
+    ]);
+    expect(toast).toHaveBeenCalledWith({
+      description: "settings.saveConflict",
+      variant: "destructive",
+    });
+    expect(screen.getByTestId("researchInterests")).toHaveTextContent("cowpea|drought tolerance");
+  });
+
+  it("makes the cards read-only when a refetch reports the account deactivated", async () => {
+    const queryClient = createTestQueryClient();
+    const stored = mountStoredProfile({ ...profile, activated: true });
+    render(<AccountSettings user={signedInUser} />, { queryClient });
+    await waitFor(() =>
+      expect(screen.getByTestId("profile-information-card")).toHaveAttribute(
+        "data-readonly",
+        "false",
+      ),
+    );
+
+    stored.changeElsewhere({ activated: false });
+    await queryClient.invalidateQueries();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("profile-information-card")).toHaveAttribute(
+        "data-readonly",
+        "true",
+      ),
+    );
+    expect(screen.getByTestId("profile-picture-card")).toHaveAttribute("data-readonly", "true");
   });
 
   it("toasts a failed save once, keeps the page as it was and rejects to the editor", async () => {

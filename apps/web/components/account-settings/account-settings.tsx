@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useCreateUserProfile } from "~/hooks/profile/useCreateUserProfile/useCreateUserProfile";
 import { useGetUserProfile } from "~/hooks/profile/useGetUserProfile/useGetUserProfile";
 import { parseApiError } from "~/util/apiError";
@@ -37,7 +36,7 @@ export function AccountSettings({ user }: { user: User | null }) {
     return <ErrorDisplay error={error} title={t("settings.errorTitle")} />;
   }
 
-  const initialValues: EditableProfile = userProfile
+  const profile: EditableProfile = userProfile
     ? {
         firstName: userProfile.firstName,
         lastName: userProfile.lastName,
@@ -66,7 +65,7 @@ export function AccountSettings({ user }: { user: User | null }) {
 
   return (
     <AccountSettingsContent
-      initialValues={initialValues}
+      profile={profile}
       userId={user?.id ?? ""}
       email={user?.email ?? null}
       orcidId={userProfile?.orcidId ?? null}
@@ -74,35 +73,42 @@ export function AccountSettings({ user }: { user: User | null }) {
   );
 }
 
+// The cards always show the profile query as it now stands; only an open editor keeps a draft.
 function AccountSettingsContent({
-  initialValues,
+  profile,
   userId,
   email,
   orcidId,
 }: {
-  initialValues: EditableProfile;
+  profile: EditableProfile;
   userId: string;
   email?: string | null;
   orcidId: string | null;
 }) {
   const { t } = useTranslation("account");
-  const [profile, setProfile] = useState(initialValues);
   const { mutateAsync: updateProfile, isPending } = useCreateUserProfile({
     onSuccess: () => {
       toast({ description: t("settings.saved") });
     },
   });
 
-  // Each save sends only what changed, so a stale tab cannot overwrite what another save stored.
+  // Each save sends only the fields it changed, so it leaves the others as another save stored
+  // them. Interests and links go as whole lists with the list the edit started from, and the
+  // server refuses one whose list has changed since.
   const saveProfile = (body: CreateUserProfileBody) =>
     updateProfile(body, {
-      onSuccess: () => setProfile((current) => ({ ...current, ...body })),
-      onError: (error) =>
+      onError: (error) => {
+        const parsed = parseApiError(error);
         toast({
+          // A list changed elsewhere since the edit started; the refetch shows the stored one.
           // A failure with no API error body, such as a dropped connection, has no message.
-          description: parseApiError(error)?.message ?? t("settings.saveFailed"),
+          description:
+            parsed?.code === "CONFLICT"
+              ? t("settings.saveConflict")
+              : (parsed?.message ?? t("settings.saveFailed")),
           variant: "destructive",
-        }),
+        });
+      },
     });
 
   const saveName = async (displayName: string) => {

@@ -113,7 +113,8 @@
     "save": "Save changes",
     "saving": "Saving...",
     "saved": "Account settings saved",
-    "saveFailed": "We couldn't save your changes. Please try again."
+    "saveFailed": "We couldn't save your changes. Please try again.",
+    "saveConflict": "This was changed in another tab or on another device, so your change was not saved. Try again."
   },
   "dangerZone": {
     "title": "Danger Zone",

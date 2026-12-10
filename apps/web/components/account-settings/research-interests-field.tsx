@@ -16,7 +16,8 @@ import { Input } from "@repo/ui/components/input";
 
 interface ResearchInterestsFieldProps {
   interests: string[];
-  onSave: (interests: string[]) => Promise<void>;
+  /** The new list, and the list it was computed from. */
+  onSave: (interests: string[], startedFrom: string[]) => Promise<void>;
   isPending?: boolean;
   readOnly?: boolean;
 }
@@ -90,7 +91,7 @@ export function ResearchInterestsField({
     }
 
     try {
-      await onSave(parsed.data);
+      await onSave(parsed.data, shown);
     } catch {
       // The page's own toast says why; what was typed stays in the box.
       return;
@@ -109,7 +110,7 @@ export function ResearchInterestsField({
     const index = shown.indexOf(interest);
     const next = shown.filter((item) => item !== interest);
     try {
-      await onSave(next);
+      await onSave(next, shown);
     } catch {
       return;
     }
@@ -117,10 +118,10 @@ export function ResearchInterestsField({
   };
 
   // A drop that changed the order saves at once; a failure puts the stored order back.
-  const saveOrder = async (order: string[]) => {
+  const saveOrder = async (order: string[], from: string[]) => {
     setMovedOrder(order);
     try {
-      await onSave(order);
+      await onSave(order, from);
     } catch {
       // The page's own toast says why.
       setMovedOrder(null);
@@ -161,7 +162,7 @@ export function ResearchInterestsField({
       </div>
       <SortableChipList
         ids={shown}
-        onReorder={(order) => void saveOrder(order)}
+        onReorder={(order, from) => void saveOrder(order, from)}
         reorderable={!readOnly}
         waiting={isPending}
         label={(interest) => interest}

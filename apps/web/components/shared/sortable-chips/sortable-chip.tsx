@@ -123,8 +123,12 @@ export function SortableChip({
 /** What follows the pointer during a drag: the chip's look only, out of focus and of the a11y tree. */
 export function SortableChipCopy({ label, children }: { label: string; children?: ReactNode }) {
   return (
-    // Shaped like the chip, so its shadow lifts it off any chip it passes over.
-    <div inert className="inline-flex max-w-full cursor-grabbing rounded-full shadow-md">
+    // Shaped like the chip, so its shadow lifts it off any chip it passes over. The shadow fades
+    // in on the lift and out over the drop animation, which marks the overlay as dropping.
+    <div
+      inert
+      className="starting:shadow-none in-[.sortable-chip-dropping]:shadow-none in-[.sortable-chip-dropping]:duration-250 inline-flex max-w-full cursor-grabbing rounded-full shadow-md transition-shadow duration-150 motion-reduce:transition-none"
+    >
       <Badge variant="secondary" className="max-w-full">
         <span className="min-w-0 truncate">{label}</span>
         {children}

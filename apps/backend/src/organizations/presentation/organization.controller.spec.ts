@@ -1668,6 +1668,45 @@ describe("OrganizationController", () => {
       },
     );
 
+    const setActivated = (userId: string, activated: boolean) =>
+      testApp.database.execute(
+        `UPDATE profiles SET activated = ${activated} WHERE user_id = '${userId}'`,
+      );
+
+    const storedChoice = async (userId: string, organizationId: string) => {
+      const [row] = await testApp.database.execute<{ show_on_profile: boolean }>(
+        `SELECT show_on_profile FROM organization_members WHERE user_id = '${userId}' AND organization_id = '${organizationId}'`,
+      );
+      return row.show_on_profile;
+    };
+
+    it("reports every choice off while the profile is deactivated, and the stored one after reactivation", async () => {
+      const organizationId = await seedPublicOrg();
+      await setShown(memberId, organizationId, true).expect(StatusCodes.OK);
+
+      await setActivated(memberId, false);
+
+      expect((await myOrganization(memberId, organizationId)).showOnProfile).toBe(false);
+      expect(await storedChoice(memberId, organizationId)).toBe(true);
+
+      await setActivated(memberId, true);
+
+      expect((await myOrganization(memberId, organizationId)).showOnProfile).toBe(true);
+    });
+
+    it.each([true, false])(
+      "answers 403 when asked for %s while the profile is deactivated, and writes nothing",
+      async (showOnProfile) => {
+        const organizationId = await seedPublicOrg();
+        await setShown(memberId, organizationId, true).expect(StatusCodes.OK);
+        await setActivated(memberId, false);
+
+        await setShown(memberId, organizationId, showOnProfile).expect(StatusCodes.FORBIDDEN);
+
+        expect(await storedChoice(memberId, organizationId)).toBe(true);
+      },
+    );
+
     it("answers 400 for a body without the flag", async () => {
       const organizationId = await seedPublicOrg();
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { DndContext, DragOverlay } from "@dnd-kit/core";
+import { DndContext, DragOverlay, defaultDropAnimationSideEffects } from "@dnd-kit/core";
+import type { DropAnimation } from "@dnd-kit/core";
 import { SortableContext } from "@dnd-kit/sortable";
 import type { ReactNode } from "react";
 
@@ -8,6 +9,14 @@ import { usePrefersReducedMotion } from "@repo/ui/hooks/use-prefers-reduced-moti
 
 import { SortableChip, SortableChipCopy } from "./sortable-chip";
 import { reflowStrategy, useChipReorder } from "./use-chip-reorder";
+
+// dnd-kit's own drop, with one class added so the copy can fade its shadow out as it lands.
+const dropAnimation: DropAnimation = {
+  sideEffects: defaultDropAnimationSideEffects({
+    styles: { active: { opacity: "0" } },
+    className: { dragOverlay: "sortable-chip-dropping" },
+  }),
+};
 
 interface TrailingState {
   /** The chip's place in the order shown, which changes while a drag runs. */
@@ -20,8 +29,8 @@ interface TrailingState {
 
 interface SortableChipListProps {
   ids: string[];
-  /** Called once, with the whole new order, when a drop changed it. */
-  onReorder: (order: string[]) => void;
+  /** Called once, with the whole new order and the order the drag began from, when a drop changed it. */
+  onReorder: (order: string[], from: string[]) => void;
   /** Whether the chips can be reordered at all; a single chip never can. */
   reorderable: boolean;
   /** No drag starts while this is true, such as while the last change is saving. */
@@ -71,7 +80,7 @@ export function SortableChipList({
         </SortableContext>
         {after?.(reordering)}
       </ul>
-      <DragOverlay dropAnimation={reduceMotion ? null : undefined}>
+      <DragOverlay dropAnimation={reduceMotion ? null : dropAnimation}>
         {reorder.activeId ? (
           <SortableChipCopy label={label(reorder.activeId)}>
             {trailing?.(reorder.activeId, { index: -1, copy: true, reordering })}

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import {
+  PROFILE_INTEREST_MAX_LENGTH,
   zUser,
   zUserList,
   zSearchUsersQuery,
@@ -222,6 +223,25 @@ describe("User Schema", () => {
       };
 
       expect(() => zCreateUserProfileBody.parse(profile)).toThrow();
+    });
+
+    it("takes as expected lists ones the list rules would refuse, and bounds their size", () => {
+      const stored = {
+        expectedResearchInterests: [
+          "Cowpea",
+          "cowpea",
+          "x".repeat(PROFILE_INTEREST_MAX_LENGTH + 1),
+        ],
+        expectedLinks: [{ label: "", url: "knust.edu.gh/lab" }],
+      };
+
+      expect(zCreateUserProfileBody.parse(stored)).toEqual(stored);
+      expect(() =>
+        zCreateUserProfileBody.parse({ expectedResearchInterests: Array(51).fill("cowpea") }),
+      ).toThrow();
+      expect(() =>
+        zCreateUserProfileBody.parse({ expectedLinks: [{ label: "x".repeat(1001), url: "" }] }),
+      ).toThrow();
     });
   });
 

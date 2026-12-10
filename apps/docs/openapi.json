@@ -39584,6 +39584,37 @@
                       "maxLength": 40
                     },
                     "description": "Research interests; an empty list clears them"
+                  },
+                  "expectedResearchInterests": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 1000
+                    },
+                    "description": "The research interests this edit started from. With researchInterests, the save is refused with 409 when the stored list, order included, is different"
+                  },
+                  "expectedLinks": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "url": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "url"
+                      ]
+                    },
+                    "description": "The links this edit started from. With links, the save is refused with 409 when the stored list, order included, is different"
                   }
                 }
               }

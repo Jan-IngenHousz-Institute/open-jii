@@ -12,7 +12,8 @@ import { ProfileLinksEditor } from "./profile-links-editor";
 
 interface ProfileLinksFieldProps {
   links: ProfileLink[];
-  onSave: (links: ProfileLink[]) => Promise<void>;
+  /** The new list, and the list the editor opened with. */
+  onSave: (links: ProfileLink[], startedFrom: ProfileLink[]) => Promise<void>;
   isPending?: boolean;
   readOnly?: boolean;
 }

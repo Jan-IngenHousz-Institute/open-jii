@@ -19,6 +19,7 @@ import {
 import { Check, Plus, X } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { useId, useRef, useState } from "react";
+import { parseApiError } from "~/util/apiError";
 
 import type { ProfileLink } from "@repo/api/domains/user/user.schema";
 import {
@@ -36,7 +37,7 @@ import { ProfileLinkRow, sortableId } from "./profile-link-row";
 
 interface ProfileLinksEditorProps {
   links: ProfileLink[];
-  onSave: (links: ProfileLink[]) => Promise<void>;
+  onSave: (links: ProfileLink[], startedFrom: ProfileLink[]) => Promise<void>;
   /** Ends the edit by the tick, the cross or Escape; the field returns focus to its opener. */
   onClose: () => void;
   isPending: boolean;
@@ -55,6 +56,8 @@ export function ProfileLinksEditor({ links, onSave, onClose, isPending }: Profil
   const headingId = useId();
   const fieldId = useId();
   const [rows, setRows] = useState(() => rowsFor(links));
+  // What the rows were copied from, sent with each save; a refetch while open leaves it.
+  const [startedFrom] = useState(links);
   const [nextKey, setNextKey] = useState(Math.max(links.length, 1));
   const [errors, setErrors] = useState<Record<number, RowErrors>>({});
   const isDragging = useRef(false);
@@ -134,9 +137,11 @@ export function ProfileLinksEditor({ links, onSave, onClose, isPending }: Profil
     }
 
     try {
-      await onSave(parsed.data);
-    } catch {
-      // The page's own toast says why; the rows stay as typed.
+      await onSave(parsed.data, startedFrom);
+    } catch (error) {
+      // The page's own toast says why. A list changed elsewhere closes the editor onto the list
+      // now stored; any other failure keeps the rows as typed.
+      if (parseApiError(error)?.code === "CONFLICT") onClose();
       return;
     }
     onClose();
