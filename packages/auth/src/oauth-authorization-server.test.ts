@@ -432,6 +432,7 @@ describe("the approval write reports what it changed to the request that made it
       approvalId: approval.id,
       userId,
       clientId,
+      created: true,
       scopesBefore: [],
       scopesAfter: scopes,
       savedAt: approval.updatedAt,
@@ -448,6 +449,7 @@ describe("the approval write reports what it changed to the request that made it
     const [approval] = await approvals(userId);
     expect(upgrade).toMatchObject({
       approvalId: approval.id,
+      created: false,
       scopesBefore: scopes,
       scopesAfter: readAndWrite,
       savedAt: approval.updatedAt,
@@ -462,7 +464,7 @@ describe("the approval write reports what it changed to the request that made it
 
     const again = await approve(clientId, cookie, scopes, { prompt: "consent" });
 
-    expect(again).toMatchObject({ scopesBefore: scopes, scopesAfter: scopes });
+    expect(again).toMatchObject({ created: false, scopesBefore: scopes, scopesAfter: scopes });
   });
 
   it("gives each of two overlapping requests only its own write", async () => {

@@ -82,7 +82,8 @@ export class AppConnectionAuthHook {
       if ((await getSessionFromCtx(ctx))?.user.id !== write.userId) return;
 
       const permissions = appPermissions.filter((scope) => write.scopesAfter.includes(scope));
-      if (!permissions.some((scope) => !write.scopesBefore.includes(scope))) return;
+      if (!write.created && !permissions.some((scope) => !write.scopesBefore.includes(scope)))
+        return;
       const apps = await this.database
         .select({ name: oauthClients.name })
         .from(oauthClients)

@@ -132,7 +132,7 @@ async function assertOpenAccount(tx: Transaction, userId: string) {
 async function committedWrite(
   tx: Transaction,
   row: unknown,
-  scopesBefore: string[],
+  before?: { scopes: string[] },
 ): Promise<OAuthApprovalWrite> {
   const approval = writtenApproval.parse(row);
   const [{ writeId }] = await tx.execute<{ writeId: string }>(
@@ -143,7 +143,8 @@ async function committedWrite(
     approvalId: approval.id,
     userId: approval.userId,
     clientId: approval.clientId,
-    scopesBefore,
+    created: before === undefined,
+    scopesBefore: before?.scopes ?? [],
     scopesAfter: approval.scopes,
     savedAt: approval.updatedAt,
   };
@@ -170,7 +171,7 @@ export function withOAuthConsentStorage(
         const { row, write } = await database.transaction(async (tx) => {
           await assertOpenAccount(tx, userId);
           const created = await adapterOver(tx).create<T, R>(input);
-          return { row: created, write: await committedWrite(tx, created, []) };
+          return { row: created, write: await committedWrite(tx, created) };
         });
         await recordOAuthApprovalWrite(write);
         return row;
@@ -225,7 +226,7 @@ export function withOAuthConsentStorage(
         );
         if (!before) return { row: null, write: undefined };
         const updated = await adapterOver(tx).update<T>(input);
-        const write = owner?.userId ? await committedWrite(tx, updated, before.scopes) : undefined;
+        const write = owner?.userId ? await committedWrite(tx, updated, before) : undefined;
         return { row: updated, write };
       });
       if (write) await recordOAuthApprovalWrite(write);

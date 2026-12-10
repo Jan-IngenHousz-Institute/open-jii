@@ -825,6 +825,37 @@ describe("app connection notices", () => {
     expect(received).toHaveLength(1);
   });
 
+  it("notifies on the first openid-only approval and stays quiet on an unchanged repeat", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient({ name: appName, scopes: ["openid"] });
+    const first = await authorize(app.clientId, owner.cookie, { scope: "openid" });
+    await approve(first.location, owner.cookie);
+
+    const notices = await appNotices();
+    expect(notices).toHaveLength(1);
+    const [notice] = notices;
+    const connectedAt = z.iso.datetime().parse(notice.params.connectedAt);
+    expect(notice).toEqual({
+      recipientId: owner.userId,
+      type: "app_connected",
+      params: { appName, connectedAt },
+    });
+    const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
+
+    const repeat = await authorize(app.clientId, owner.cookie, {
+      scope: "openid",
+      prompt: "consent",
+    });
+    await approve(repeat.location, owner.cookie);
+    expect(await appNotices()).toEqual(notices);
+    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(deliveries);
+
+    const worker = testApp.module.get(NotificationOutboxWorker);
+    expect(await worker.drain()).toMatchObject({ sent: 1 });
+    expect(received).toHaveLength(1);
+    expect(received[0].to).toBe(owner.email);
+  });
+
   it("notifies once when overlapping approvals save the same permission upgrade", async () => {
     const owner = await signInResearcher();
     const approvedScopes = [...scopes, MCP_SCOPES.write];
