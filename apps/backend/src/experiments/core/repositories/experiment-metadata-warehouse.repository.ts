@@ -6,12 +6,14 @@ import type { MetadataSheetRecord } from "../models/experiment-metadata.model";
 import { DATABRICKS_PORT } from "../ports/databricks.port";
 import type { DatabricksPort } from "../ports/databricks.port";
 
+/** The characters of bound parameters the warehouse takes in one statement. */
+const PARAMETER_LIMIT = 1024 * 1024;
+
 /**
- * The documents one MERGE carries, at least one sheet. The warehouse refuses a statement whose
- * parameters together pass 1,048,576 characters; the rest of that is room for the ids and times
- * of a claim's sheets.
+ * The documents one MERGE carries, at least one sheet. What it leaves of the limit is room for
+ * the ids and times of a claim's sheets.
  */
-const MERGE_BYTES = 900_000;
+const MERGE_BYTES = PARAMETER_LIMIT - 128 * 1024;
 
 interface SheetDocument {
   sheet: MetadataSheetRecord;
