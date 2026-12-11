@@ -63,12 +63,14 @@ export const backendPinoHttpOptions: Options = {
   },
   serializers: {
     ...pinoConfig.serializers,
-    // The request is a child binding, which pino writes through this serializer and never through
-    // the policy: it keeps only the id, the method and, for an MCP request, the constant path.
-    req: (req: { id: string; method: string; url: string }) => ({
-      id: req.id,
-      method: req.method,
-      url: isMcpRequest(req.url) ? MCP_PATH : redactRequestUrl(req.url),
-    }),
+    // Pino serializes the request before the child-binding policy checks its id, method and path.
+    req: (req: { id: string; method: string; url?: string }) =>
+      typeof req?.url === "string"
+        ? {
+            id: req.id,
+            method: req.method,
+            url: isMcpRequest(req.url) ? MCP_PATH : redactRequestUrl(req.url),
+          }
+        : undefined,
   },
 };
