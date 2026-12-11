@@ -22,6 +22,7 @@ export function ListPagination({ page, totalPages, onPageChange }: ListPaginatio
           variant="outline"
           size="sm"
           disabled={page <= 1}
+          data-shortcut-previous=""
           onClick={() => onPageChange(page - 1)}
         >
           {t("pagination.previous")}
@@ -30,6 +31,7 @@ export function ListPagination({ page, totalPages, onPageChange }: ListPaginatio
           variant="outline"
           size="sm"
           disabled={page >= totalPages}
+          data-shortcut-next=""
           onClick={() => onPageChange(page + 1)}
         >
           {t("pagination.next")}

@@ -120,6 +120,50 @@ jobs:
           environment: ${{ inputs.environment }}
           prefix: "/opennext"
 
+      - name: Check Server Function
+        id: check-server
+        run: |
+          SERVER_FUNCTION="${{ env.SERVER_FUNCTION }}"
+          if [[ -d "apps/web/.open-next/server-functions/default" && -n "${SERVER_FUNCTION}" ]]; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "Server function found at apps/web/.open-next/server-functions/default"
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "No server function found or SERVER_FUNCTION not set"
+          fi
+
+      # Before anything is uploaded: a failed pack or test leaves the buckets and the function as they were.
+      - name: Deploy Server Function
+        id: deploy-server
+        if: steps.check-server.outputs.exists == 'true'
+        uses: ./.github/actions/deploy-lambda-zip
+        with:
+          function-name: ${{ env.SERVER_FUNCTION }}
+          source-dir: apps/web/.open-next/server-functions/default
+          zip-name: server-function.zip
+          assets-bucket: ${{ env.ASSETS_BUCKET }}
+          sha: ${{ steps.get-sha.outputs.sha }}
+          # Next loads the packages it leaves out of its chunks through these links, on first use.
+          smoke-test: |
+            cd apps/web/.next
+            shopt -s nullglob
+            for external in node_modules/[!@]* node_modules/@*/*; do
+              name="${external#node_modules/}"
+              node --input-type=module -e 'await import(process.argv[1])' "$name" || {
+                echo "::error::The packed server function cannot load ${name}"
+                exit 1
+              }
+            done
+
+      # Read before the syncs, so a failed sync also removes the version this run published.
+      - name: Get Previous Server Alias Version
+        id: get-server-alias
+        run: |
+          ALIAS_NAME="live"
+          PREV_VERSION=$(aws lambda get-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --query 'FunctionVersion' --output text || echo "")
+          echo "prev_version=$PREV_VERSION" >> $GITHUB_OUTPUT
+          echo "Current alias version: $PREV_VERSION"
+
       - name: Upload Static Assets and Cache to S3
         id: upload-assets
         run: |
@@ -186,37 +230,6 @@ jobs:
           fi
 
           echo "uploaded=${UPLOADED}" >> "$GITHUB_OUTPUT"
-
-      - name: Check Server Function
-        id: check-server
-        run: |
-          SERVER_FUNCTION="${{ env.SERVER_FUNCTION }}"
-          if [[ -d "apps/web/.open-next/server-functions/default" && -n "${SERVER_FUNCTION}" ]]; then
-            echo "exists=true" >> $GITHUB_OUTPUT
-            echo "Server function found at apps/web/.open-next/server-functions/default"
-          else
-            echo "exists=false" >> $GITHUB_OUTPUT
-            echo "No server function found or SERVER_FUNCTION not set"
-          fi
-
-      - name: Deploy Server Function
-        id: deploy-server
-        if: steps.check-server.outputs.exists == 'true'
-        uses: ./.github/actions/deploy-lambda-zip
-        with:
-          function-name: ${{ env.SERVER_FUNCTION }}
-          source-dir: apps/web/.open-next/server-functions/default
-          zip-name: server-function.zip
-          assets-bucket: ${{ env.ASSETS_BUCKET }}
-          sha: ${{ steps.get-sha.outputs.sha }}
-
-      - name: Get Previous Server Alias Version
-        id: get-server-alias
-        run: |
-          ALIAS_NAME="live"
-          PREV_VERSION=$(aws lambda get-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --query 'FunctionVersion' --output text || echo "")
-          echo "prev_version=$PREV_VERSION" >> $GITHUB_OUTPUT
-          echo "Current alias version: $PREV_VERSION"
 
       - name: Wait Until Lambda Is Active
         id: wait-lambda-active

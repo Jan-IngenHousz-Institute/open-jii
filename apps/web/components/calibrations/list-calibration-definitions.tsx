@@ -1,18 +1,19 @@
 "use client";
 
-import { OPEN_CALIBRATION_CREATE_EVENT } from "@/components/navigation/site-header/platform-header-events";
 import { OverviewTable } from "@/components/overview-table/overview-table";
 import { OverviewToolbar } from "@/components/overview-toolbar";
+import { useCreateRequest } from "@/components/shortcuts/create-request";
 import { useAllCalibrationDefinitions } from "@/hooks/iot/useAllCalibrationDefinitions/useAllCalibrationDefinitions";
 import { useCreateCalibrationDefinition } from "@/hooks/iot/useCreateCalibrationDefinition/useCreateCalibrationDefinition";
 import { useLocale } from "@/hooks/useLocale";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
 import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
+import { Button } from "@repo/ui/components/button";
 import { SearchInput } from "@repo/ui/components/search-input";
 import {
   Select,
@@ -52,11 +53,8 @@ export function ListCalibrationDefinitions() {
   }, [create, definitions.data, isCreating]);
 
   // The create action sits in the page header, as on every library page, and reaches
-  // this list as an event.
-  useEffect(() => {
-    window.addEventListener(OPEN_CALIBRATION_CREATE_EVENT, createDefinition);
-    return () => window.removeEventListener(OPEN_CALIBRATION_CREATE_EVENT, createDefinition);
-  }, [createDefinition]);
+  // this list as a create request.
+  useCreateRequest("calibrations", createDefinition);
 
   const needle = search.trim().toLowerCase();
   const hasSearch = needle !== "";
@@ -91,7 +89,7 @@ export function ListCalibrationDefinitions() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-shortcut-list="">
       <OverviewToolbar
         search={
           <SearchInput
@@ -102,17 +100,29 @@ export function ListCalibrationDefinitions() {
           />
         }
         filters={
-          <Select value={family} onValueChange={handleFamilyChange}>
-            <SelectTrigger className="md:w-50 w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_FAMILIES}>
-                {t("iot.calibration.library.allFamilies")}
-              </SelectItem>
-              {zCalibrationFamily.options.map(renderFamilyOption)}
-            </SelectContent>
-          </Select>
+          <>
+            <Select value={family} onValueChange={handleFamilyChange}>
+              <SelectTrigger className="md:w-50 w-full" data-shortcut-filter="">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_FAMILIES}>
+                  {t("iot.calibration.library.allFamilies")}
+                </SelectItem>
+                {zCalibrationFamily.options.map(renderFamilyOption)}
+              </SelectContent>
+            </Select>
+            {family !== ALL_FAMILIES && (
+              <Button
+                variant="ghost"
+                size="sm"
+                data-shortcut-clear=""
+                onClick={() => setFamily(ALL_FAMILIES)}
+              >
+                {t("common.clearFilters", { ns: "common" })}
+              </Button>
+            )}
+          </>
         }
       />
 
