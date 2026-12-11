@@ -10,7 +10,7 @@ import { ExperimentVisualizationRepository } from "../../../experiments/core/rep
 import { ExperimentRepository } from "../../../experiments/core/repositories/experiment.repository";
 import {
   IotCalibrationDefinitionRepository,
-  parseCalibrationDefinitionFields,
+  validateRawCalibrationSearchFields,
 } from "../../../iot/core/repositories/iot-calibration-definition.repository";
 import { IotDeviceRepository } from "../../../iot/core/repositories/iot-device.repository";
 import { MacroRepository } from "../../../macros/core/repositories/macro.repository";
@@ -22,7 +22,10 @@ type RankedResult = SearchResult & { score: number };
 
 type Candidate = RankedResult & {
   branch_order: number;
-  calibration_fields: Omit<Parameters<typeof parseCalibrationDefinitionFields>[0], "family"> | null;
+  calibration_fields: Omit<
+    Parameters<typeof validateRawCalibrationSearchFields>[0],
+    "family"
+  > | null;
 };
 
 interface SearchBranch {
@@ -123,7 +126,7 @@ export class GlobalSearchRepository {
       // The standalone calibration search validates every candidate before the global limit.
       for (const { meta, calibration_fields } of rows) {
         if (calibration_fields) {
-          parseCalibrationDefinitionFields({ family: meta, ...calibration_fields });
+          validateRawCalibrationSearchFields({ family: meta, ...calibration_fields });
         }
       }
 

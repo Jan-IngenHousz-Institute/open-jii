@@ -1,10 +1,14 @@
 import type { SearchResult, SearchResultType } from "@repo/api/domains/search/search.schema";
 import {
+  calibrationDefinitions,
   eq,
   experiments,
   experimentDashboards,
   experimentVisualizations,
+  macros,
   organizationMembers,
+  protocols,
+  workbooks,
 } from "@repo/database";
 
 import type { Result } from "../../../../common/utils/fp-utils";
@@ -239,6 +243,76 @@ describe("GlobalSearchUseCase", () => {
         }
       }
     }
+  });
+
+  it("finds a legacy calibration definition whose JSONB columns contain serialized objects", async () => {
+    const definition = await testApp.createCalibrationDefinition({
+      name: "Photosynthesis bench calibration",
+      createdBy: userId,
+    });
+    await testApp.database
+      .update(calibrationDefinitions)
+      .set({
+        captureProcedure: JSON.stringify(definition.captureProcedure),
+        outputSchema: JSON.stringify(definition.outputSchema),
+      })
+      .where(eq(calibrationDefinitions.id, definition.id));
+
+    const standalone = await testApp.module
+      .get(IotCalibrationDefinitionRepository)
+      .search("photosynthesis", userId, 20);
+    const global = await useCase.execute(userId, "photosynthesis", 20, true);
+
+    assertSuccess(standalone);
+    expect(standalone.value).toMatchObject([
+      {
+        id: definition.id,
+        captureProcedure: definition.captureProcedure,
+        outputSchema: definition.outputSchema,
+      },
+    ]);
+    assertSuccess(global);
+    expect(global.value.results).toEqual([
+      {
+        type: "calibration_definition",
+        id: definition.id,
+        title: definition.name,
+        subtitle: definition.description,
+        meta: definition.family,
+        parent: null,
+      },
+    ]);
+  });
+
+  it("breaks equal scores by ID and then by branch order at the global cutoff", async () => {
+    const firstId = "00000000-0000-4000-8000-000000000001";
+    const sharedId = "00000000-0000-4000-8000-000000000002";
+    const name = "Paleotrellis";
+    const common = { name, createdBy: userId };
+    await testApp.database
+      .insert(protocols)
+      .values({ ...common, id: sharedId, family: "multispeq", code: [] });
+    await testApp.database
+      .insert(macros)
+      .values({ ...common, id: firstId, language: "python", filename: name, code: "" });
+    await testApp.database.insert(workbooks).values({ ...common, id: sharedId });
+
+    const expected = await standaloneSearch(testApp, userId, name, 3, false);
+    expect(expected.map(({ type, id }) => [type, id])).toEqual([
+      ["macro", firstId],
+      ["protocol", sharedId],
+      ["workbook", sharedId],
+    ]);
+    expect(new Set(expected.map(({ score }) => score)).size).toBe(1);
+
+    const combined = testApp.module.get(GlobalSearchRepository);
+    const all = await combined.search(userId, name, 3, false);
+    const firstTwo = await combined.search(userId, name, 2, false);
+
+    assertSuccess(all);
+    assertSuccess(firstTwo);
+    expect(all.value).toEqual(expected);
+    expect(firstTwo.value).toEqual(expected.slice(0, 2));
   });
 
   it("matches description text (FTS) and tolerates typos in the name (trigram)", async () => {

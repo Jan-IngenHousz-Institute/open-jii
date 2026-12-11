@@ -34,16 +34,27 @@ import type {
 const { searchVector: _searchVector, ...definitionColumns } =
   getTableColumns(calibrationDefinitions);
 
-export function parseCalibrationDefinitionFields(row: {
+interface CalibrationDefinitionFields {
   family: unknown;
   captureProcedure: unknown;
   outputSchema: unknown;
-}) {
+}
+
+function parseCalibrationDefinitionFields(row: CalibrationDefinitionFields) {
   return {
     family: zCalibrationFamily.parse(row.family),
     captureProcedure: zCaptureProcedure.parse(row.captureProcedure),
     outputSchema: zCalibrationOutputSchema.parse(row.outputSchema),
   };
+}
+
+export function validateRawCalibrationSearchFields(row: CalibrationDefinitionFields): void {
+  // The union returns these fields inside an object, so Drizzle cannot decode each column.
+  parseCalibrationDefinitionFields({
+    family: row.family,
+    captureProcedure: definitionColumns.captureProcedure.mapFromDriverValue(row.captureProcedure),
+    outputSchema: definitionColumns.outputSchema.mapFromDriverValue(row.outputSchema),
+  });
 }
 
 @Injectable()
