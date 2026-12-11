@@ -26,6 +26,7 @@ import { RevokeInvitationUseCase } from "./application/use-cases/revoke-invitati
 import { SearchUsersUseCase } from "./application/use-cases/search-users/search-users";
 import { DATABRICKS_PORT } from "./core/ports/databricks.port";
 import { EMAIL_PORT } from "./core/ports/email.port";
+import { AppConnectionRepository } from "./core/repositories/app-connection.repository";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
 import { UserRepositoryModule } from "./core/repositories/user-repository.module";
 import { AccountSecurityAuthHook } from "./presentation/hooks/account-security-auth.hook";
@@ -50,6 +51,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
   controllers: [UserController, InvitationController, WhatsNewController, OAuthMetadataController],
   providers: [
     // Repositories
+    AppConnectionRepository,
     InvitationRepository,
 
     // Ports

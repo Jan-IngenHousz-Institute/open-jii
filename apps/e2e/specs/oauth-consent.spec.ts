@@ -17,7 +17,7 @@ test("approves or declines a named app and remembers approval", async ({ page, b
 
   await withOAuthApp(redirectUri, async (clientId) => {
     const read = "openid offline_access openjii:read";
-    const readWrite = `${read} openjii:write`;
+    const withProfile = `${read} profile`;
     const first = authorization(clientId, redirectUri, read);
     await page.goto(first.url);
     await dismissCookieBanner(page);
@@ -32,7 +32,8 @@ test("approves or declines a named app and remembers approval", async ({ page, b
         },
       ),
     ).toBeVisible();
-    await expect(page.getByText("Can make changes you approve")).toHaveCount(0);
+    await expect(page.getByText("Unverified app")).toBeVisible();
+    await expect(page.getByText(`Returns to ${new URL(redirectUri).host}`)).toBeVisible();
     await page.getByRole("button", { name: "Approve" }).click();
     await page.waitForURL(`${redirectUri}?**`);
 
@@ -63,9 +64,11 @@ test("approves or declines a named app and remembers approval", async ({ page, b
     expect(repeated.get("state")).toBe(again.state);
     expect(repeated.get("code")).toBeTruthy();
 
-    const decline = authorization(clientId, redirectUri, readWrite);
+    const decline = authorization(clientId, redirectUri, withProfile);
     await page.goto(decline.url);
-    await expect(page.getByText("Can make changes you approve")).toBeVisible();
+    await expect(
+      page.getByText("Can see your name and, if you have one, your profile picture"),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Decline" }).click();
     await page.waitForURL(`${redirectUri}?**`);
     const declined = new URL(page.url()).searchParams;

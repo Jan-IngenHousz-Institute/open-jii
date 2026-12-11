@@ -38,6 +38,7 @@ import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { createDpopProofSigner } from "../../../scripts/dpop-proof.mts";
 import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
+import { NotificationDispatchService } from "../../notifications/application/services/notification-dispatch.service";
 import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
 import { queuedDeliveriesFor } from "../../test/notification-deliveries";
 import type { ReceivedMail } from "../../test/notification-smtp";
@@ -46,6 +47,7 @@ import { startPostHogFlagReceiver } from "../../test/posthog-flag-receiver";
 import { TestHarness } from "../../test/test-harness";
 import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
 import { NotifyAppConnectionUseCase } from "../application/use-cases/notify-app-connection/notify-app-connection";
+import { AppConnectionRepository } from "../core/repositories/app-connection.repository";
 import { AppConnectionAuthHook } from "./hooks/app-connection-auth.hook";
 
 nock.disableNetConnect();
@@ -488,7 +490,7 @@ describe("OAuth authorization server", () => {
     { kind: "empty", scope: "" },
     { kind: "whitespace", scope: " \t " },
   ])("uses the default scopes for an $kind scope", async ({ scope }) => {
-    const { clientId } = await seedClient({ scopes: [...scopes, MCP_SCOPES.write] });
+    const { clientId } = await seedClient({ scopes: [...scopes, "profile"] });
     const { query } = authorizationParameters(clientId, { scope });
     for (const method of ["GET", "POST"] as const) {
       const response = await requestAuthorization(query, method, {
@@ -541,7 +543,7 @@ describe("OAuth authorization server", () => {
     expect(accessClaims.exp - accessClaims.iat).toBe(900);
   });
 
-  it("uses default scopes for a metadata client and grants write after explicit consent", async () => {
+  it("uses default scopes for a metadata client and refuses requests for write access", async () => {
     const { cookie } = await signIn();
     const metadataOrigin = "https://8.8.8.8";
     const clientId = `${metadataOrigin}/oauth/client.json`;
@@ -570,18 +572,13 @@ describe("OAuth authorization server", () => {
     expect(tokens.scope).toBe(scopes.join(" "));
     expect(accessTokenScope(tokens.access_token)).toBe(scopes.join(" "));
 
-    const writeScope = [...scopes, MCP_SCOPES.write].join(" ");
     const writing = await authorize(clientId, cookie, {
       resource: mcpResource,
-      scope: writeScope,
+      scope: [...scopes, "openjii:write"].join(" "),
     });
-    expect(writing.location.searchParams.get("scope")).toBe(writeScope);
-    const writeCode = await approve(writing.location, cookie);
-    const writeResult = await exchange(clientId, writeCode, writing.verifier, mcpResource);
-    expect(writeResult.status).toBe(200);
-    const writeTokens = tokenResponse.parse(await writeResult.json());
-    expect(writeTokens.scope).toBe(writeScope);
-    expect(accessTokenScope(writeTokens.access_token)).toBe(writeScope);
+    expect(writing.location.origin).toBe(new URL(redirectUri).origin);
+    expect(writing.location.searchParams.get("error")).toBe("invalid_scope");
+    expect(writing.location.searchParams.has("code")).toBe(false);
     expect(metadata.isDone()).toBe(true);
     const [client] = await db
       .select()
@@ -592,6 +589,7 @@ describe("OAuth authorization server", () => {
       tokenEndpointAuthMethod: "none",
       userId: null,
     });
+    expect(client.scopes).not.toContain("openjii:write");
   });
 
   it("removes a closed account's app approvals, stored tokens and unused codes", async () => {
@@ -714,6 +712,7 @@ describe("OAuth authorization server", () => {
 
 describe("app connection notices", () => {
   const appName = "Research Notebook";
+  const signInScopes = ["openid", "offline_access"];
   const hooks: NonNullable<BetterAuthOptions["hooks"]> = auth.options.hooks;
   const originalHooks = { ...hooks };
   const hookDatabase = createSecondaryDatabase();
@@ -724,10 +723,12 @@ describe("app connection notices", () => {
       imports: [BetterAuthModule.forRoot({ auth, disableGlobalAuthGuard: true })],
       providers: [
         AppConnectionAuthHook,
+        AppConnectionRepository,
+        NotifyAppConnectionUseCase,
         { provide: "DATABASE", useValue: hookDatabase.database },
         {
-          provide: NotifyAppConnectionUseCase,
-          useValue: testApp.module.get<NotifyAppConnectionUseCase>(NotifyAppConnectionUseCase),
+          provide: NotificationDispatchService,
+          useValue: testApp.module.get(NotificationDispatchService),
         },
       ],
     }).compile();
@@ -876,9 +877,12 @@ describe("app connection notices", () => {
 
   it("notifies once when overlapping approvals save the same permission upgrade", async () => {
     const owner = await signInResearcher();
-    const approvedScopes = [...scopes, MCP_SCOPES.write];
+    const approvedScopes = scopes;
     const app = await seedClient({ name: appName, scopes: approvedScopes });
-    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    await approve(
+      (await authorize(app.clientId, owner.cookie, { scope: signInScopes.join(" ") })).location,
+      owner.cookie,
+    );
     const priorNotices = await appNotices();
 
     const requestUpgrade = () =>
@@ -930,7 +934,6 @@ describe("app connection notices", () => {
       params: {
         appName,
         readAccess: "true",
-        writeAccess: "true",
         connectedAt: firstSavedAt.toISOString(),
       },
     });
@@ -939,14 +942,14 @@ describe("app connection notices", () => {
 
   it("notifies for each overlapping approval that grants a permission again", async () => {
     const owner = await signInResearcher();
-    const approvedScopes = [...scopes, MCP_SCOPES.write];
+    const approvedScopes = scopes;
     const app = await seedClient({ name: appName, scopes: approvedScopes });
     const requestApproval = (requestedScopes: string[]) =>
       authorize(app.clientId, owner.cookie, {
         scope: requestedScopes.join(" "),
         prompt: "consent",
       });
-    await approve((await requestApproval(scopes)).location, owner.cookie);
+    await approve((await requestApproval(signInScopes)).location, owner.cookie);
     const [{ id }] = await listConsents(owner.cookie);
     const savedApproval = async () => {
       const [saved] = await db
@@ -978,8 +981,8 @@ describe("app connection notices", () => {
       const firstSaved = await savedApproval();
       expect(firstSaved.scopes).toEqual(approvedScopes);
 
-      await approve((await requestApproval(scopes)).location, owner.cookie);
-      expect((await savedApproval()).scopes).toEqual(scopes);
+      await approve((await requestApproval(signInScopes)).location, owner.cookie);
+      expect((await savedApproval()).scopes).toEqual(signInScopes);
       await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
 
       await expect
@@ -1002,15 +1005,18 @@ describe("app connection notices", () => {
       notices: 3,
       emails: 3,
     });
-    expect(notices.filter(({ params }) => params.writeAccess === "true")).toHaveLength(2);
+    expect(notices.filter(({ params }) => params.readAccess === "true")).toHaveLength(2);
     await expectQueuedEmails(owner.userId, "app_connected", "app_connected", "app_connected");
   });
 
   it("uses the committed upgrade when its notice runs after a later approval", async () => {
     const owner = await signInResearcher();
-    const approvedScopes = [...scopes, MCP_SCOPES.write];
+    const approvedScopes = scopes;
     const app = await seedClient({ name: appName, scopes: approvedScopes });
-    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    await approve(
+      (await authorize(app.clientId, owner.cookie, { scope: signInScopes.join(" ") })).location,
+      owner.cookie,
+    );
     const [{ id }] = await listConsents(owner.cookie);
     const { location } = await authorize(app.clientId, owner.cookie, {
       scope: approvedScopes.join(" "),
@@ -1038,10 +1044,13 @@ describe("app connection notices", () => {
       await expect
         .poll(Date.now, { timeout: 2_000 })
         .toBeGreaterThanOrEqual(saved.updatedAt.getTime() + 1_000);
-      const downgrade = await authorize(app.clientId, owner.cookie, { prompt: "consent" });
+      const downgrade = await authorize(app.clientId, owner.cookie, {
+        prompt: "consent",
+        scope: signInScopes.join(" "),
+      });
       await approve(downgrade.location, owner.cookie);
       const [latest] = await db.select().from(oauthConsents).where(eq(oauthConsents.id, id));
-      expect(latest.scopes).toEqual(scopes);
+      expect(latest.scopes).toEqual(signInScopes);
       expect(latest.updatedAt.getTime()).toBeGreaterThan(saved.updatedAt.getTime());
       await expectQueuedEmails(owner.userId, "app_connected");
       gate.release();
@@ -1057,7 +1066,7 @@ describe("app connection notices", () => {
     expect(notices).toContainEqual({
       recipientId: owner.userId,
       type: "app_connected",
-      params: { appName, readAccess: "true", writeAccess: "true", connectedAt },
+      params: { appName, readAccess: "true", connectedAt },
     });
     await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
   });
@@ -1114,7 +1123,7 @@ describe("app connection notices", () => {
 
   it("notifies again when a previously removed permission is granted", async () => {
     const owner = await signInResearcher();
-    const approvedScopes = [...scopes, MCP_SCOPES.write];
+    const approvedScopes = scopes;
     const app = await seedClient({ scopes: approvedScopes });
     const approveWith = async (requestedScopes: string[]) => {
       const { location } = await authorize(app.clientId, owner.cookie, {
@@ -1127,15 +1136,15 @@ describe("app connection notices", () => {
     const firstApprovalTime = Date.now();
     vi.setSystemTime(firstApprovalTime);
     try {
-      await approveWith(scopes);
+      await approveWith(signInScopes);
       await approveWith(approvedScopes);
-      await approveWith(scopes);
+      await approveWith(signInScopes);
       const [{ id }] = await listConsents(owner.cookie);
       const [saved] = await db
         .select({ scopes: oauthConsents.scopes })
         .from(oauthConsents)
         .where(eq(oauthConsents.id, id));
-      expect(saved.scopes).toEqual(scopes);
+      expect(saved.scopes).toEqual(signInScopes);
       expect(await appNotices()).toHaveLength(2);
 
       vi.setSystemTime(firstApprovalTime + 1_000);
@@ -1145,7 +1154,7 @@ describe("app connection notices", () => {
     }
     const notices = await appNotices();
     expect(notices).toHaveLength(3);
-    expect(notices.filter(({ params }) => params.writeAccess === "true")).toHaveLength(2);
+    expect(notices.filter(({ params }) => params.readAccess === "true")).toHaveLength(2);
     await expectQueuedEmails(owner.userId, "app_connected", "app_connected", "app_connected");
   });
 
@@ -1265,7 +1274,8 @@ describe("app connection notices", () => {
   it("keeps the approval and removal when dispatch throws", async () => {
     const owner = await signInResearcher();
     const app = await seedClient();
-    vi.spyOn(testApp.module.get(NotifyAppConnectionUseCase), "execute").mockRejectedValue(
+    if (!hookApp) throw new Error("App connection hooks were not registered");
+    vi.spyOn(hookApp.get(NotifyAppConnectionUseCase), "execute").mockRejectedValue(
       new Error("Notification dispatch unavailable"),
     );
 

@@ -982,7 +982,6 @@ export class NotificationsService {
           msg: "Failed to send app connection notification",
           operation: "sendAppConnectionNotification",
           type: details.type,
-          error,
         }),
     );
   }
