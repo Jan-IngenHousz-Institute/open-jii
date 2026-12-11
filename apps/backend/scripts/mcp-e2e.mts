@@ -633,16 +633,19 @@ async function checkOperationCatalogue(
         wire,
         second,
       );
+      // Count only the tool calls: an older revision's initialisation POSTs alternate too.
+      const calls = wire.filter(({ body }) => isToolCall(body));
       check(
         `call_operation works across alternating backend processes over ${revision}`,
-        answers.every(
-          (answer) =>
-            answer.isError !== true &&
-            isDeepStrictEqual(answer.structuredContent, answers[0].structuredContent),
-        ) &&
-          wire.some(({ origin }) => origin === api.origin) &&
-          wire.some(({ origin }) => origin === second.origin),
-        `${wire.length} POSTs`,
+        calls.length === answers.length &&
+          answers.every(
+            (answer) =>
+              answer.isError !== true &&
+              isDeepStrictEqual(answer.structuredContent, answers[0].structuredContent),
+          ) &&
+          calls.some(({ origin }) => origin === api.origin) &&
+          calls.some(({ origin }) => origin === second.origin),
+        `${calls.length} tool calls`,
       );
     }
   } finally {
@@ -652,6 +655,14 @@ async function checkOperationCatalogue(
       headers: { Cookie: owner.cookie },
     });
     check("Delete the private workbook", deleted.ok, String(deleted.status));
+  }
+}
+
+function isToolCall(body: string) {
+  try {
+    return z.object({ method: z.literal("tools/call") }).safeParse(JSON.parse(body)).success;
+  } catch {
+    return false;
   }
 }
 
