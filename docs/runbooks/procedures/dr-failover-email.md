@@ -34,16 +34,24 @@ aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force
 A drill against dev sets `primary_environment = "dev"` in DR's tfvars, so DR reads dev's replicas.
 DR's tfvars then also take dev's Databricks inputs: the workspace host, the service principal's
 client id, the job and warehouse ids, and `databricks_catalog_name = "open_jii_dev"`, which
-otherwise defaults to prod's catalog. The drill copies dev's address with `--copy-from dev`, and runs the `aws` commands in this section with
-`--profile openjii-dev`. The copy carries the primary environment's current access key, and running
-tasks keep the address they started with. So after [rotating](rotate-a-secret.md) that key, copy it
-again, redeploy DR's backend, and delete the older key only once the old tasks have stopped. This
-returns when DR runs only the new deployment:
+otherwise defaults to prod's catalog. The drill copies dev's address with `--copy-from dev`, and
+runs the `aws` commands in this section with `--profile openjii-dev`. The copy carries the primary
+environment's current access key, and running tasks keep the address they started with. So after
+[rotating](rotate-a-secret.md) that key, copy it again, redeploy DR's backend, and delete the older
+key only once the new deployment has replaced the old tasks:
 
 ```bash
+deployment=$(aws ecs update-service --cluster backend-cluster-dr --service backend-dr \
+  --force-new-deployment --region eu-west-1 --profile openjii-prod \
+  --query "service.deployments[?status=='PRIMARY'].id" --output text)
 aws ecs wait services-stable --cluster backend-cluster-dr --services backend-dr \
   --region eu-west-1 --profile openjii-prod
+aws ecs describe-services --cluster backend-cluster-dr --services backend-dr --region eu-west-1 \
+  --profile openjii-prod --query "services[0].deployments[?id=='$deployment'].rolloutState" --output text
 ```
+
+The last command prints `COMPLETED` once that has happened. Anything else means the deployment
+rolled back and the old tasks still hold the older key, so keep it.
 
 ## During a failover
 

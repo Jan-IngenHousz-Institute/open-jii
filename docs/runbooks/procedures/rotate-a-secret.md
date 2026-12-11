@@ -57,16 +57,22 @@ someone who could read it leaves, or when it may have leaked.
    secrets through their replicas in eu-west-1, which take the new value by themselves. A running
    DR stack reads it only when its apps restart. So while DR serves traffic, first check that the
    replica is current, which prints `InSync`, then redeploy DR's backend and wait until it runs
-   only the new deployment:
+   only the new deployment. `<env>` and `<profile>` are those of the environment DR stands in for,
+   prod, or dev for a drill:
    ```bash
-   aws secretsmanager describe-secret --secret-id openjii-<secret>-secrets-prod --region eu-central-1 \
-     --profile openjii-prod --query 'ReplicationStatus[0].Status'
-   aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force-new-deployment \
-     --region eu-west-1 --profile openjii-prod
+   aws secretsmanager describe-secret --secret-id openjii-<secret>-secrets-<env> --region eu-central-1 \
+     --profile <profile> --query 'ReplicationStatus[0].Status'
+   deployment=$(aws ecs update-service --cluster backend-cluster-dr --service backend-dr \
+     --force-new-deployment --region eu-west-1 --profile <profile> \
+     --query "service.deployments[?status=='PRIMARY'].id" --output text)
    aws ecs wait services-stable --cluster backend-cluster-dr --services backend-dr \
-     --region eu-west-1 --profile openjii-prod
+     --region eu-west-1 --profile <profile>
+   aws ecs describe-services --cluster backend-cluster-dr --services backend-dr --region eu-west-1 \
+     --profile <profile> --query "services[0].deployments[?id=='$deployment'].rolloutState" --output text
    ```
-   DR's web reads the Contentful token once per instance and has no restart step yet, so it keeps
+   The last command prints `COMPLETED` once the new deployment has replaced the old tasks. Anything
+   else means it rolled back and the old tasks still hold the old value, so keep that value. DR's
+   web reads the Contentful token once per instance and has no restart step yet, so it keeps
    the old token until it is next deployed.
 
 ## Secrets and what reads them
