@@ -40,18 +40,15 @@ vi.mock("./account-identity-card", () => ({
     onSaveName,
     onSaveAvatarUrl,
     readOnly,
-    providerImage,
   }: {
     profile: CreateUserProfileBody;
     email?: string | null;
     onSaveName: (displayName: string) => Promise<void>;
     onSaveAvatarUrl: (avatarUrl: string) => Promise<void>;
     readOnly?: boolean;
-    providerImage?: string | null;
   }) => (
     <div data-testid="profile-picture-card" data-readonly={String(!!readOnly)}>
       <span data-testid="avatarUrl">{profile.avatarUrl ?? ""}</span>
-      <span data-testid="providerImage">{providerImage ?? ""}</span>
       <span data-testid="email">{email ?? ""}</span>
       <button type="button" onClick={() => void onSaveName("Grace Hopper")}>
         save-name
@@ -350,15 +347,13 @@ describe("<AccountSettings />", () => {
     expect(screen.getByTestId("researchInterests")).toHaveTextContent("cowpea|drought tolerance");
   });
 
-  it("passes the profile's own image URL and the sign-in image apart", async () => {
+  it("passes the profile's own image URL down, not the sign-in image", async () => {
     mountGetProfile({ body: { ...profile, avatarUrl: null } });
     const user = { ...signedInUser, image: "https://provider.example.org/vlad.png" };
     render(<AccountSettings user={user} />);
 
-    expect(await screen.findByTestId("providerImage")).toHaveTextContent(
-      "https://provider.example.org/vlad.png",
-    );
-    expect(screen.getByTestId("avatarUrl")).toHaveTextContent("");
+    expect(await screen.findByTestId("avatarUrl")).toHaveTextContent("");
+    expect(screen.queryByText("https://provider.example.org/vlad.png")).not.toBeInTheDocument();
   });
 
   it("drops an open editor's draft when the account turns read-only, not on an ordinary refetch", async () => {

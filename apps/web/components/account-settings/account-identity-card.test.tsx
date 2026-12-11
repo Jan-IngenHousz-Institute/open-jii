@@ -109,23 +109,12 @@ describe("AccountIdentityCard", () => {
     expect(screen.getByText("settings.AccountIdentityCard.emptyUrl")).toBeInTheDocument();
   });
 
-  it("leaves the Image URL field empty and previews the sign-in image when the profile has none", () => {
-    render(
-      <AccountIdentityCard
-        profile={{ ...profile, avatarUrl: null }}
-        email="ada@example.com"
-        onSaveName={vi.fn()}
-        onSaveAvatarUrl={vi.fn()}
-        providerImage="https://provider.example.org/ada.png"
-      />,
-    );
+  it("leaves the Image URL field empty and shows initials in the preview when the profile has none", () => {
+    renderCard({ avatarUrl: null });
 
     expect(screen.getByText("settings.AccountIdentityCard.emptyUrl")).toBeInTheDocument();
-    expect(screen.queryByText("https://provider.example.org/ada.png")).not.toBeInTheDocument();
-    expect(document.querySelector("img")).toHaveAttribute(
-      "src",
-      "https://provider.example.org/ada.png",
-    );
+    expect(document.querySelector("img")).not.toBeInTheDocument();
+    expect(screen.getByText("AL")).toBeInTheDocument();
   });
 
   // `Card` brings `py-6` and `gap-6`, which left a 24px band of card background

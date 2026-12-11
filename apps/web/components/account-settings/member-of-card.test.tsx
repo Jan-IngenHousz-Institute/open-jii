@@ -158,6 +158,28 @@ describe("MemberOfCard", () => {
     expect(switchFor(lab.name)).toBeDisabled();
   });
 
+  it("shows a switch off while read-only, even with a request to turn it on still pending", async () => {
+    mountMyOrganizations([consortium, lab]);
+    let release: () => void = () => undefined;
+    server.mount(contract.organizations.setOrganizationProfileDisplay, {
+      body: { showOnProfile: true },
+      unblock: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    });
+    const user = userEvent.setup();
+    const { rerender } = render(<MemberOfCard />);
+    await screen.findByRole("list");
+    await user.click(switchFor(consortium.name));
+    await waitFor(() => expect(switchFor(consortium.name)).toBeChecked());
+
+    rerender(<MemberOfCard readOnly />);
+
+    expect(switchFor(consortium.name)).not.toBeChecked();
+    expect(switchFor(consortium.name)).toBeDisabled();
+    release();
+  });
+
   it("disables the switch while its save is pending", async () => {
     mountMyOrganizations([consortium, lab]);
     let release: () => void = () => undefined;

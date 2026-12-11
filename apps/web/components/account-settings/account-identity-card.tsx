@@ -19,8 +19,6 @@ interface AccountIdentityCardProps {
   onSaveAvatarUrl: (avatarUrl: string) => Promise<void>;
   isPending?: boolean;
   readOnly?: boolean;
-  /** The sign-in provider's image, shown in the preview while the profile has no image URL. */
-  providerImage?: string | null;
 }
 
 function getAvatarPreviewUrl(avatarUrl?: string | null) {
@@ -43,12 +41,11 @@ export function AccountIdentityCard({
   onSaveAvatarUrl,
   isPending = false,
   readOnly = false,
-  providerImage = null,
 }: AccountIdentityCardProps) {
   const { t } = useTranslation("account");
   const displayName = personName(profile, t);
   const own = ownName(profile);
-  const previewAvatarUrl = getAvatarPreviewUrl(profile.avatarUrl ?? providerImage);
+  const previewAvatarUrl = getAvatarPreviewUrl(profile.avatarUrl);
 
   // `Card` brings `py-6` and `gap-6`, which left a 24px band of card background
   // above the accent bar and another below it. CardContent carries the padding.

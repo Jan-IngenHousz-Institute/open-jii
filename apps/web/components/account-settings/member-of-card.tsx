@@ -121,9 +121,10 @@ function MemberOfRow({
   };
 
   // While the save runs the switch shows what was asked; afterwards the refetched list decides.
-  const checked = setDisplay.isPending
-    ? setDisplay.variables.showOnProfile
-    : organization.showOnProfile;
+  // A read-only account shows it off either way.
+  const checked =
+    !readOnly &&
+    (setDisplay.isPending ? setDisplay.variables.showOnProfile : organization.showOnProfile);
   const isPrivate = organization.visibility === "private";
 
   return (
