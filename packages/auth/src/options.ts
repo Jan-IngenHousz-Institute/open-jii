@@ -8,6 +8,8 @@ import type { BetterAuthOptions } from "better-auth";
 
 import * as schema from "@repo/database/schema";
 
+export const AUTH_CLIENT_NETWORK_KEY_HEADER = "x-openjii-auth-client-network-key";
+
 export const authSchema = {
   user: schema.users,
   session: schema.sessions,
@@ -21,6 +23,14 @@ export const authSchema = {
   teamMember: schema.teamMembers,
   apikey: schema.apiKeys,
   passkey: schema.passkeys,
+  jwks: schema.jwks,
+  oauthClient: schema.oauthClients,
+  oauthResource: schema.oauthResources,
+  oauthClientResource: schema.oauthClientResources,
+  oauthRefreshToken: schema.oauthRefreshTokens,
+  oauthAccessToken: schema.oauthAccessTokens,
+  oauthConsent: schema.oauthConsents,
+  oauthClientAssertion: schema.oauthClientAssertions,
 };
 
 export const sharedAuthOptions = {

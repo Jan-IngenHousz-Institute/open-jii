@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { checkToolRegistry } from "./check-tool-registry.ts";
+import { TOOL_REGISTRY } from "./tool-registry.ts";
 
-const entry = { name: "test_tool", title: "Test tool", description: "Runs a test." };
+const entry = {
+  ...TOOL_REGISTRY.who_am_i,
+  name: "test_tool",
+  title: "Test tool",
+  description: "Runs a test.",
+};
 
 describe("checkToolRegistry", () => {
   it("accepts a tool with matching metadata", () => {
@@ -28,7 +34,10 @@ describe("checkToolRegistry", () => {
 
   it("reports changed and omitted metadata", () => {
     expect(
-      checkToolRegistry([entry], [{ name: entry.name, description: "Different description." }]),
+      checkToolRegistry(
+        [entry],
+        [{ ...entry, title: undefined, description: "Different description." }],
+      ),
     ).toEqual({
       missingEntries: [],
       missingTools: [],
@@ -43,6 +52,18 @@ describe("checkToolRegistry", () => {
       ],
       duplicateServedNames: [],
     });
+  });
+
+  it("reports a changed annotation and required scope", () => {
+    const changed = {
+      ...entry,
+      annotations: { ...entry.annotations, destructiveHint: true },
+      scopes: ["openjii:write"],
+    };
+    expect(checkToolRegistry([entry], [changed]).differences).toEqual([
+      { name: entry.name, field: "annotations.destructiveHint", expected: false, actual: true },
+      { name: entry.name, field: "scopes", expected: ["openjii:read"], actual: ["openjii:write"] },
+    ]);
   });
 
   it.each([2, 3])("reports a served name once when it appears %i times", (count) => {

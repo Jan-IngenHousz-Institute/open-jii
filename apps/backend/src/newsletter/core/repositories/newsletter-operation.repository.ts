@@ -7,6 +7,7 @@ import {
   gt,
   inArray,
   isNull,
+  lockUserAccount,
   lt,
   lte,
   ne,
@@ -21,7 +22,6 @@ import {
 import type { DatabaseInstance, DbOrTx, SQL, Transaction } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
-import { lockUserAccount } from "../../../sharing/core/resource-staffing";
 import { zOperationKind, zOperationStatus } from "../models/newsletter-operation.model";
 import type {
   ClaimedOperation,

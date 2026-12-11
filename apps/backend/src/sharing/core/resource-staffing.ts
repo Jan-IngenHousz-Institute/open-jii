@@ -11,8 +11,9 @@ import {
   inArray,
   deviceGroups,
   iotDevices,
-  isNotNull,
+  isLivingUser,
   isNotPersonalOrgSql,
+  lockUserAccount,
   macros,
   organizationMembers,
   organizations,
@@ -112,41 +113,6 @@ const CLOSED_ACCOUNT_CREATE_MESSAGE =
 /** {@link orgRoleIncludes} for callers writing raw SQL against their own alias. */
 export function orgRoleIsOwnerSql(roleRef: SQL): SQL {
   return orgRoleIncludes(roleRef, [ORG_OWNER_ROLE]);
-}
-
-/**
- * A **shared** lock on the user's own row, ordering anything that depends on the
- * account still being open against its deletion. `users` not `profiles` — that row
- * always exists. Shared so concurrent creates by one person do not queue; only the
- * deletion takes it exclusively. Grant writes against an existing resource acquire
- * user → organization → resource → grants, so no cycle.
- */
-export async function lockUserAccount(
-  tx: DbOrTx,
-  userId: string,
-  mode: "share" | "update" = "share",
-): Promise<boolean> {
-  const rows = await tx
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.id, userId))
-    .for(mode === "share" ? "share" : "update");
-  return rows.length > 0;
-}
-
-/**
- * Whether an account is still open. Closure stamps `profiles.deleted_at` — deletion
- * inserts a tombstone row when there was no profile to stamp — so a missing row
- * means somebody mid-onboarding rather than somebody gone.
- */
-export async function isLivingUser(tx: DbOrTx, userId: string): Promise<boolean> {
-  const closed = await tx
-    .select({ userId: profiles.userId })
-    .from(profiles)
-    .where(and(eq(profiles.userId, userId), isNotNull(profiles.deletedAt)))
-    .limit(1);
-
-  return closed.length === 0;
 }
 
 export interface StaffedResourceRow extends Record<string, unknown> {

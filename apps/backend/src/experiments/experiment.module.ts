@@ -147,6 +147,7 @@ import { ExperimentMetadataController } from "./presentation/experiment-metadata
 import { ExperimentVisualizationsController } from "./presentation/experiment-visualizations.controller";
 import { ExperimentWorkbooksController } from "./presentation/experiment-workbooks.controller";
 import { ExperimentController } from "./presentation/experiment.controller";
+import { ExperimentTools } from "./presentation/experiment.tools";
 import { JoinCodeThrottlerGuard } from "./presentation/join-code-throttler.guard";
 import { ProjectTransferRequestsController } from "./presentation/project-transfer-requests.controller";
 import { ProjectTransferWebhookController } from "./presentation/project-transfer-webhook.controller";
@@ -279,6 +280,7 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
     UploadRunReconcilerService,
 
     // General experiment use cases
+    ExperimentTools,
     CreateExperimentUseCase,
     GetExperimentUseCase,
     GetExperimentAccessUseCase,
