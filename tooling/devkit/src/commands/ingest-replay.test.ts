@@ -840,7 +840,7 @@ describe("runReplay", () => {
 
       await runReplay(
         window(true),
-        deps({ archive: reader(), warehouse: lake, now: new Date("2026-10-08T12:30:00Z") }),
+        deps({ archive: reader(), warehouse: lake, now: new Date("2026-10-15T12:30:00Z") }),
       );
 
       const progress = vi

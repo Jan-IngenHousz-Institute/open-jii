@@ -526,6 +526,25 @@ export const SHOTS: readonly Shot[] = [
     },
     scope: "Delete Account dialog blocked by sole organization ownership, action disabled",
   },
+  {
+    slug: "account-profile",
+    publish: "img/guide/web/account-profile.webp",
+    frame: "desktop",
+    route: "/platform/account",
+    async prepare(page) {
+      // Profile Information and Member of fill the frame; the header would cover a card at the top edge.
+      await page
+        .getByText(/^profile information$/i)
+        .first()
+        .evaluate((heading) => {
+          heading.scrollIntoView({ block: "start" });
+          window.scrollBy(0, -112);
+        });
+      await settle(page, 900);
+    },
+    scope:
+      "Account → General with Profile Information filled in and Member of listing the public organizations, one shown on the profile",
+  },
 
   // ----------------------------------------------- tier 3: the workbook editor
   {
