@@ -423,7 +423,8 @@ jobs:
           fi
 
   # The docs build runs this guard too, but only when the docs package is affected, which a change
-  # to the workflows alone does not make it.
+  # to the workflows alone does not make it. It runs on every pull request, because a path filter
+  # in this file is one a pull request could edit to skip it.
   deploy_workflow_guard:
     name: Deploy Workflow Guard
     runs-on: ubuntu-latest
@@ -434,35 +435,14 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
 
-      - name: Detect workflow changes
-        id: changed
-        shell: bash
-        run: |
-          BASE_SHA=${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
-          # Fail closed: an unresolvable base would otherwise skip the guard.
-          if ! CHANGES=$(git diff --name-only "$BASE_SHA" HEAD -- .github/workflows/ .github/actions/); then
-            echo "::error::Could not diff against base $BASE_SHA; refusing to skip the deploy workflow guard."
-            exit 1
-          fi
-          if [ -n "$CHANGES" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "✅ Workflow changes detected"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No workflow changes detected"
-          fi
-
       - name: Setup Node.js and pnpm
-        if: steps.changed.outputs.changed == 'true'
         uses: ./.github/actions/setup-nodejs-pnpm
         with:
           node-version: "26"
 
       - name: Check the deploy workflows
-        if: steps.changed.outputs.changed == 'true'
         shell: bash
         run: pnpm --filter docs check-deploy-workflow
 

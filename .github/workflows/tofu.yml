@@ -25,10 +25,12 @@ on:
         default: ""
 
 # The release's lock, held from plan to apply, so a manual run and a release never plan from the
-# same state. Each stage releases its own opentofu-* lock when it ends.
+# same state. Each stage releases its own opentofu-* lock when it ends. Runs waiting for this one
+# queue, rather than a newer one cancelling the one before it.
 concurrency:
   group: deploy-${{ inputs.environment }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   plan-infrastructure:

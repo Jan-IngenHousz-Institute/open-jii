@@ -348,14 +348,14 @@ assert.ok(
   driftSteps.indexOf(setupStep) < driftSteps.indexOf(contractCheckStep),
   "MQTT contract check would run before pnpm is installed",
 );
-// The docs build runs this script only when the docs package is affected, so a pull request that
-// changes only workflows runs it in a job of its own, which the required check waits for.
+// The docs build runs this script only when the docs package is affected, so every pull request
+// also runs it in a job of its own, with no condition it could edit to skip it, and the required
+// check waits for that job.
 const guardSteps = workflowSteps(prWorkflow, "deploy_workflow_guard");
-const guardDetectStep = stepByName(guardSteps, "Detect workflow changes");
-for (const requiredPath of [".github/workflows/", ".github/actions/"]) {
-  assert.ok(guardDetectStep.run.includes(requiredPath), `deploy workflow guard omits ${requiredPath}`);
-}
-assert.match(guardDetectStep.run, /::error::/, "deploy workflow guard detection fails open");
+assert.ok(
+  prWorkflow.jobs.deploy_workflow_guard.if === undefined && guardSteps.every((step) => step.if === undefined),
+  "the deploy workflow guard can be skipped",
+);
 assert.match(
   stepByName(guardSteps, "Check the deploy workflows").run,
   /pnpm --filter docs check-deploy-workflow/,
