@@ -550,6 +550,36 @@ describe("OAuth authorization server over HTTP", () => {
     expect(found.status).toBe(404);
     expect(removed.status).toBe(404);
   });
+
+  it("accepts PostgreSQL UUID spellings when finding and removing an approval", async () => {
+    const { cookie, userId } = await signIn();
+    const clientId = await seedClient();
+    await approveFor(clientId, cookie, scopes);
+    const [{ id }] = await approvals(userId);
+    const compact = id.replaceAll("-", "");
+    const inBraces = `{${compact.replace(/(.{4})(?!$)/g, "$1-").toUpperCase()}}`;
+
+    for (const spelling of [id.toUpperCase(), compact, inBraces]) {
+      const found = await overHttp(
+        "GET",
+        `/oauth2/get-consent?${new URLSearchParams({ id: spelling })}`,
+        {
+          cookie,
+          ...answers,
+        },
+      );
+      expect(found.status, found.text).toBe(200);
+      expect(JSON.parse(found.text)).toMatchObject({ id });
+    }
+
+    const removed = await overHttp(
+      "POST",
+      "/oauth2/delete-consent",
+      { cookie, ...answers },
+      JSON.stringify({ id: compact }),
+    );
+    expect(removed.status, removed.text).toBe(200);
+  });
 });
 
 describe("the approval write reports what it changed to the request that made it", () => {
