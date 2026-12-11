@@ -621,6 +621,20 @@ describe("MetadataUploadStep", () => {
       expect(mockMutateAsync).not.toHaveBeenCalled();
     });
 
+    it("shows why a sheet over 1 MB is refused, and sends nothing", async () => {
+      await loadDataAndSave({
+        data: {
+          ...sampleData,
+          rows: [{ _id: "row_0", col_0: 1, col_1: "x".repeat(1_000_000) }],
+        },
+      });
+
+      fireEvent.click(getSaveButton());
+
+      expect(await screen.findByText("Metadata cannot be larger than 1 MB")).toBeInTheDocument();
+      expect(mockMutateAsync).not.toHaveBeenCalled();
+    });
+
     it("shows error when save fails with Error", async () => {
       await loadDataAndSave({ mutateError: new Error("Server error") });
 

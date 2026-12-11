@@ -11,7 +11,9 @@ function isAllowedMetadataColumnChar(c: string): boolean {
   return (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9") || c === "_";
 }
 
-const MAX_METADATA_BYTES = 5_000_000;
+// The lakehouse copy binds a sheet as one statement parameter, and the warehouse refuses a
+// statement whose parameters together pass 1,048,576 characters.
+export const MAX_METADATA_BYTES = 1_000_000;
 
 // Half of a UTF-16 surrogate pair, which Postgres cannot keep in a jsonb document.
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
@@ -120,7 +122,7 @@ export const zExperimentCustomMetadataPayload = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["rows"],
-        message: "Metadata cannot be larger than 5 MB",
+        message: "Metadata cannot be larger than 1 MB",
       });
     }
 
