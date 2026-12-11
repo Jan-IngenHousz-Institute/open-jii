@@ -66,17 +66,28 @@ const records = () =>
 
 let auth: typeof AuthServer.auth;
 let postHog: Awaited<ReturnType<typeof startPostHogFlagReceiver>>;
+let closeReceiver: (() => Promise<void>) | undefined;
 
 beforeAll(async () => {
   ({ auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server"));
   postHog = await startPostHogFlagReceiver(() => ({
     [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: true,
   }));
-  vi.stubEnv("POSTHOG_KEY", "phc_test");
-  vi.stubEnv("POSTHOG_HOST", postHog.origin);
-  // Only the deployed service sends PostHog anything, and these specs read what it would send.
-  vi.stubEnv("NODE_ENV", "production");
-  await app.setup({ useProductionBodyParser: true, logTo: sink });
+  closeReceiver = postHog.close;
+  try {
+    vi.stubEnv("POSTHOG_KEY", "phc_test");
+    vi.stubEnv("POSTHOG_HOST", postHog.origin);
+    // Only the deployed service sends PostHog anything, and these specs read what it would send.
+    vi.stubEnv("NODE_ENV", "production");
+    await app.setup({ useProductionBodyParser: true, logTo: sink });
+  } catch (error) {
+    try {
+      await teardown();
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], "MCP spec setup and cleanup both failed");
+    }
+    throw error;
+  }
 });
 
 beforeEach(async () => {
@@ -87,11 +98,19 @@ beforeEach(async () => {
   recordsFail = false;
 });
 
-afterAll(async () => {
-  await app.teardown();
-  vi.unstubAllEnvs();
-  await postHog.close();
-});
+afterAll(teardown);
+
+async function teardown() {
+  const close = closeReceiver;
+  if (!close) return;
+  closeReceiver = undefined;
+  try {
+    await app.teardown();
+  } finally {
+    vi.unstubAllEnvs();
+    await close();
+  }
+}
 
 async function tokenFor(sub: string, clientId = agent) {
   const { token } = await auth.api.signJWT({
@@ -827,13 +846,19 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
       } finally {
         await client.close();
       }
-      // The deployed client is posthog-node's, which batches captures until a flush.
-      await (getPostHogServerClient() as unknown as { flush(): Promise<void> } | null)?.flush();
+      const reports = await exceptionProperties();
+      const failedSearch = mcpLines().find(
+        ({ msg, tool, outcome }) =>
+          msg === MCP_CALL_MESSAGE && tool === "search" && outcome === "failed",
+      );
+      const { id } = z.object({ id: z.string() }).parse(failedSearch?.req);
+      expect(reports).toContainEqual(
+        expect.objectContaining({ route: MCP_PATH, tool: "search", request_id: id }),
+      );
 
       // The tools did answer with the sentinels, so their absence below means something.
       expect(JSON.stringify(answers)).toContain(answered);
       expect(records()).toHaveLength(24);
-      expect(postHog.sent.join("")).toContain("$exception");
       for (const line of mcpLines()) {
         const extra = Object.keys(line).filter(
           (key) =>
