@@ -31,7 +31,7 @@ const basePath = auth.options.basePath;
 const webOrigin = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const redirectUri = "https://research-app.example/callback";
 const scopes = ["openid", "offline_access", MCP_SCOPES.read];
-const readAndWrite = [...scopes, MCP_SCOPES.write];
+const scopesWithProfile = [...scopes, "profile"];
 const navigation = { origin: webOrigin, accept: "text/html", "sec-fetch-mode": "navigate" };
 const answers = {
   origin: webOrigin,
@@ -298,6 +298,7 @@ describe("OAuth authorization server over HTTP", () => {
     expect(answer.status, answer.text).toBe(200);
     const document = JSON.parse(answer.text) as Record<string, unknown>;
     expect(document).toHaveProperty("authorization_endpoint");
+    expect(document.scopes_supported).not.toContain("openjii:write");
     expect(document).not.toHaveProperty("dpop_signing_alg_values_supported");
   });
 
@@ -393,14 +394,14 @@ describe("OAuth authorization server over HTTP", () => {
 
   it("refuses a code when the app is disconnected and approved again for less before the code is stored", async () => {
     const { cookie, userId } = await signIn();
-    const clientId = await seedClient({ scopes: readAndWrite });
-    await approveFor(clientId, cookie, readAndWrite);
+    const clientId = await seedClient({ scopes: scopesWithProfile });
+    await approveFor(clientId, cookie, scopesWithProfile);
     const [approval] = await approvals(userId);
 
     // The provider reads the approval without a lock; the code write waits on the table lock.
     const answer = await whileHeld(
       (tx) => tx.execute(sql`lock table oauth_consents in exclusive mode`),
-      () => authorize(clientId, cookie, readAndWrite.join(" ")),
+      () => authorize(clientId, cookie, scopesWithProfile.join(" ")),
       async (tx) => {
         await tx.delete(oauthConsents).where(eq(oauthConsents.id, approval.id));
         await removeAuthorizationCodes(tx, userId, clientId);
@@ -415,14 +416,14 @@ describe("OAuth authorization server over HTTP", () => {
 
   it("refuses a code when the approval is narrowed in place while the code is stored", async () => {
     const { cookie, userId } = await signIn();
-    const clientId = await seedClient({ scopes: readAndWrite });
-    await approveFor(clientId, cookie, readAndWrite);
+    const clientId = await seedClient({ scopes: scopesWithProfile });
+    await approveFor(clientId, cookie, scopesWithProfile);
     const [approval] = await approvals(userId);
     const before = await issuedCodes(clientId);
 
     const answer = await whileHeld(
       (tx) => tx.update(oauthConsents).set({ scopes }).where(eq(oauthConsents.id, approval.id)),
-      () => authorize(clientId, cookie, readAndWrite.join(" ")),
+      () => authorize(clientId, cookie, scopesWithProfile.join(" ")),
     );
 
     expectServerError(answer);
@@ -445,11 +446,11 @@ describe("OAuth authorization server over HTTP", () => {
 
   it("withdraws the previous refresh token and unspent code when an approval narrows", async () => {
     const { cookie } = await signIn();
-    const clientId = await seedClient({ scopes: readAndWrite });
-    const issued = await postToken(await exchangeParams(clientId, cookie, readAndWrite));
+    const clientId = await seedClient({ scopes: scopesWithProfile });
+    const issued = await postToken(await exchangeParams(clientId, cookie, scopesWithProfile));
     expect(issued.status, issued.text).toBe(200);
     const tokens = z.object({ refresh_token: z.string() }).parse(JSON.parse(issued.text));
-    const previousCode = await exchangeParams(clientId, cookie, readAndWrite);
+    const previousCode = await exchangeParams(clientId, cookie, scopesWithProfile);
 
     const newCode = await exchangeParams(clientId, cookie, scopes);
 
@@ -495,13 +496,10 @@ describe("OAuth authorization server over HTTP", () => {
 
   it("withdraws an opaque access token without a refresh token when an approval narrows", async () => {
     const { cookie } = await signIn();
-    const clientId = await seedClient({ scopes: readAndWrite });
-    const code = await exchangeParams(
-      clientId,
-      cookie,
-      ["openid", MCP_SCOPES.read, MCP_SCOPES.write],
-      { resource: null },
-    );
+    const clientId = await seedClient({ scopes: scopesWithProfile });
+    const code = await exchangeParams(clientId, cookie, ["openid", MCP_SCOPES.read, "profile"], {
+      resource: null,
+    });
     const issued = await postToken(code);
     expect(issued.status, issued.text).toBe(200);
     const tokens = z.object({ access_token: z.string() }).parse(JSON.parse(issued.text));
@@ -517,8 +515,8 @@ describe("OAuth authorization server over HTTP", () => {
 
   it("refuses to store a refresh of a grant that narrows while the refresh is in flight", async () => {
     const { cookie, userId } = await signIn();
-    const clientId = await seedClient({ scopes: readAndWrite });
-    const issued = await postToken(await exchangeParams(clientId, cookie, readAndWrite));
+    const clientId = await seedClient({ scopes: scopesWithProfile });
+    const issued = await postToken(await exchangeParams(clientId, cookie, scopesWithProfile));
     expect(issued.status, issued.text).toBe(200);
     const { refresh_token } = z
       .object({ refresh_token: z.string() })
@@ -633,16 +631,16 @@ describe("the approval write reports what it changed to the request that made it
 
   it("reports an upgrade with the narrower scopes before it", async () => {
     const { cookie, userId } = await signIn();
-    const clientId = await seedClient({ scopes: readAndWrite });
+    const clientId = await seedClient({ scopes: scopesWithProfile });
     const first = await approve(clientId, cookie, scopes);
 
-    const upgrade = await approve(clientId, cookie, readAndWrite);
+    const upgrade = await approve(clientId, cookie, scopesWithProfile);
 
     const [approval] = await approvals(userId);
     expect(upgrade).toMatchObject({
       approvalId: approval.id,
       scopesBefore: scopes,
-      scopesAfter: readAndWrite,
+      scopesAfter: scopesWithProfile,
       savedAt: approval.updatedAt,
     });
     expect(upgrade?.writeId).not.toBe(first?.writeId);
@@ -660,10 +658,10 @@ describe("the approval write reports what it changed to the request that made it
 
   it("gives each of two overlapping requests only its own write", async () => {
     const { cookie, userId } = await signIn();
-    const clientId = await seedClient({ scopes: readAndWrite });
+    const clientId = await seedClient({ scopes: scopesWithProfile });
     await approve(clientId, cookie, scopes);
     const [approval] = await approvals(userId);
-    const upgradePage = await consentPage(clientId, cookie, readAndWrite.join(" "));
+    const upgradePage = await consentPage(clientId, cookie, scopesWithProfile.join(" "));
     const narrowPage = await consentPage(clientId, cookie, scopes.join(" "), { prompt: "consent" });
     let narrowing: Promise<Answer> | undefined;
 
@@ -681,8 +679,8 @@ describe("the approval write reports what it changed to the request that made it
 
     const upgrade = await approvalWriteOf("upgrade");
     const narrow = await approvalWriteOf("narrow");
-    expect(upgrade).toMatchObject({ scopesBefore: scopes, scopesAfter: readAndWrite });
-    expect(narrow).toMatchObject({ scopesBefore: readAndWrite, scopesAfter: scopes });
+    expect(upgrade).toMatchObject({ scopesBefore: scopes, scopesAfter: scopesWithProfile });
+    expect(narrow).toMatchObject({ scopesBefore: scopesWithProfile, scopesAfter: scopes });
     expect(narrow?.writeId).not.toBe(upgrade?.writeId);
   });
 });
