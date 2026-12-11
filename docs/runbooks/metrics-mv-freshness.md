@@ -14,8 +14,9 @@ this is downstream of them and will recover when they do. Fix the top of the cha
 
 ## Then the metrics pipeline itself
 
-`Metrics-DLT-Pipeline-<ENV>`, triggered by `Metrics-Pipeline-Scheduler-<ENV>` every hour.
-Read the last update.
+`Metrics-DLT-Pipeline-<ENV>`, triggered by `Metrics-Pipeline-Scheduler-<ENV>` every hour. On dev the
+scheduler runs only at half past the hour from 07:30 to 19:30, Amsterdam time, every day, and this
+alert is muted from 21:00 until 09:00. Read the last update.
 
 A failure in any one flow can hold back the whole update, which is why the ops tables in that
 pipeline are deliberately written to avoid failing expectations: a monitoring flow must not be able

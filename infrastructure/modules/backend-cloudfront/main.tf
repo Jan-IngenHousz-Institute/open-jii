@@ -57,7 +57,7 @@ resource "aws_cloudfront_distribution" "api_distribution" {
     default_ttl = var.default_ttl # Short caching for APIs, can be 0
     max_ttl     = var.max_ttl     # Maximum cache duration, can be low for APIs
 
-    # Forward all headers, cookies, and query strings to origin for APIs
+    # Forward the selected headers and all cookies and query strings.
     forwarded_values {
       query_string = true
       headers      = var.forwarded_headers
@@ -75,6 +75,41 @@ resource "aws_cloudfront_distribution" "api_distribution" {
     content {
       error_code            = custom_error_response.value
       error_caching_min_ttl = 0
+    }
+  }
+
+  dynamic "ordered_cache_behavior" {
+    for_each = var.enable_mcp ? [1] : []
+    content {
+      path_pattern           = "/mcp"
+      allowed_methods        = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
+      cached_methods         = ["GET", "HEAD"]
+      target_origin_id       = "alb-${var.service_name}-${var.environment}"
+      viewer_protocol_policy = "redirect-to-https"
+      compress               = false
+      min_ttl                = 0
+      default_ttl            = 0
+      max_ttl                = 0
+
+      forwarded_values {
+        query_string = true
+        headers = [
+          "Accept",
+          "Accept-Encoding",
+          "Authorization",
+          "Content-Type",
+          "Host",
+          "MCP-Protocol-Version",
+          "Mcp-Method",
+          "Mcp-Name",
+          "Origin",
+          "User-Agent",
+        ]
+
+        cookies {
+          forward = "all"
+        }
+      }
     }
   }
 
