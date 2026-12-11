@@ -20,7 +20,7 @@ pipeline.
 
 The heartbeat file's `flow_batches` roster gives each flow's batch count, p95 and busy share for the
 same hour. The driver logs a progress record for every batch that carried rows, in
-`/Volumes/<catalog>/centrum/pipeline-logs/<pipeline>/<cluster id>/driver/log4j-<YYYY-MM-DD-HH>.log.gz`.
+`/Volumes/<catalog>/centrum/cluster-logs/<pipeline>/<cluster id>/driver/log4j-<YYYY-MM-DD-HH>.log.gz`.
 The running driver's folder is the one written to last, and its `log4j-active.log` holds the current
 hour. Each record starts with `Streaming query made progress:`, and its `batchDuration` is in
 milliseconds:
