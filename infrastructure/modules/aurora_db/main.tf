@@ -56,6 +56,13 @@ resource "aws_rds_cluster_parameter_group" "aurora_security" {
     value = "1000" # Log queries taking longer than 1 second
   }
 
+  # Keeps bind values out of the statement lines the two settings above write: by default every
+  # value is logged, so a slow search would log its search text and every write its row.
+  parameter {
+    name  = "log_parameter_max_length"
+    value = "0"
+  }
+
   # Logs each successful connection attempt to the database
   # Helps with auditing and security monitoring
   parameter {
