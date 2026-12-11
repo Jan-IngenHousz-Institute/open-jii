@@ -6,7 +6,6 @@ export const providerUrl = `${mcpIssuer}/oauth2`;
 
 const permissions = new Map([
   [MCP_SCOPES.read, "auth.consent.read"],
-  [MCP_SCOPES.write, "auth.consent.write"],
   ["profile", "auth.consent.profile"],
   ["offline_access", "auth.consent.offlineAccess"],
   ["openid", null],
@@ -69,8 +68,9 @@ export function getOAuthConsentRequest(searchParams: Record<string, SearchParamT
   if (query.has("claims")) return null;
 
   const clientId = query.get("client_id");
+  const redirect = getOAuthAppRedirectUri(query.get("redirect_uri"));
   const expiry = Number(query.get("exp"));
-  if (!clientId || !query.get("sig") || !getOAuthAppRedirectUri(query.get("redirect_uri"))) {
+  if (!clientId || !query.get("sig") || !redirect) {
     return null;
   }
   if (query.get("response_type") !== "code" || !Number.isSafeInteger(expiry) || expiry <= 0) {
@@ -80,8 +80,15 @@ export function getOAuthConsentRequest(searchParams: Record<string, SearchParamT
   const scopes = new Set(query.get("scope")?.split(" ").filter(Boolean));
   if ([...scopes].some((scope) => !permissions.has(scope))) return null;
 
+  const clientUrl = URL.canParse(clientId) ? new URL(clientId) : null;
   return {
     clientId,
+    clientHost: clientUrl?.host || undefined,
+    redirectHost: redirect.host || redirect.protocol,
+    localRedirect:
+      redirect.hostname === "localhost" ||
+      redirect.hostname === "[::1]" ||
+      /^127(?:\.\d{1,3}){3}$/.test(redirect.hostname),
     expiresAt: expiry * 1_000,
     query: query.toString(),
     permissionKeys: [...permissions].flatMap(([scope, key]) =>
@@ -101,8 +108,8 @@ export async function getOAuthAppName(clientId: string, cookie: string) {
     if (!response.ok) return null;
     const data: unknown = await response.json();
     if (!data || typeof data !== "object" || !("client_name" in data)) return null;
-    return typeof data.client_name === "string" && data.client_name.trim()
-      ? data.client_name
+    return typeof data.client_name === "string"
+      ? data.client_name.replace(/\p{Bidi_Control}/gu, "").trim() || null
       : null;
   } catch {
     return null;

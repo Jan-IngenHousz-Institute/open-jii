@@ -31,9 +31,9 @@ export async function withOAuthApp(redirectUri: string, run: (clientId: string) 
   try {
     await sql`insert into oauth_clients
       (client_id, name, redirect_uris, scopes, token_endpoint_auth_method, grant_types, require_pkce)
-      values (${clientId}, ${appName}, array[${redirectUri}], array['openid', 'profile', 'offline_access', 'openjii:read', 'openjii:write'], 'none', array['authorization_code', 'refresh_token'], true)`;
+      values (${clientId}, ${appName}, array[${redirectUri}], array['openid', 'profile', 'offline_access', 'openjii:read'], 'none', array['authorization_code', 'refresh_token'], true)`;
     await sql`insert into oauth_resources (identifier, name, allowed_scopes)
-      values (${resource}, 'openJII', array['openjii:read', 'openjii:write'])
+      values (${resource}, 'openJII', array['openjii:read'])
       on conflict (identifier) do nothing`;
     await sql`insert into oauth_client_resources (client_id, resource_id)
       values (${clientId}, ${resource})`;
