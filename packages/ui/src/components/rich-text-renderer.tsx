@@ -3,7 +3,7 @@
 import "quill/dist/quill.snow.css";
 import React from "react";
 
-import { sanitizeRichText } from "../lib/sanitize-rich-text";
+import { sanitizeRichTextToReact } from "../lib/sanitize-rich-text";
 import { cn } from "../lib/utils";
 
 // Editor output is a run of its blocks, whose opening tags may carry attributes. Quill's code blocks are divs.
@@ -76,8 +76,9 @@ export function RichTextRenderer({
           className,
         )}
         style={lineClampStyle}
-        dangerouslySetInnerHTML={{ __html: sanitizeRichText(content) }}
-      />
+      >
+        {sanitizeRichTextToReact(content)}
+      </div>
       <style
         dangerouslySetInnerHTML={{
           __html: `
