@@ -1,46 +1,87 @@
 # mcp-calls-failing
 
-**More than a tenth of external agents' tool calls and address reads failed in the last hour.** An external agent is
-an AI assistant outside openJII, such as Claude or VS Code, that a researcher connected to their
-account. It calls tools and reads `openjii://` addresses through the backend's `/mcp` endpoint, and the
-backend writes one `MCP call` line for each, with the tool or the kind of address (`resource`, such
-as `experiment`, never the address itself), the agent's OAuth client, the researcher's account, the
-outcome and the time taken (`apps/backend/src/mcp/mcp-calls.ts`). Two metric filters count all of
-those lines and the failed ones. The rule needs ten calls and reads in the hour, so a quiet hour
-with two failures does not page.
+**More than a tenth of external agents' tool calls and address reads failed in the last hour.** An
+external agent is an AI assistant outside openJII, such as Claude or VS Code, that a researcher
+connected to their account. It calls tools and reads `openjii://` addresses through the backend's
+`/mcp` endpoint. The rule needs ten calls and reads in the hour, so a quiet hour with two failures
+does not page.
 
-A failed call or read is one the server could not answer. A refused one (no access, nothing by that
-ID, arguments the tool or address does not take, or an account that is closed) is the agent's side
-and is not counted here. A rise in refusals from one agent shows a misconfigured agent, and it is on the
-Platform dashboard's External agents section, not on this alert.
+## What is recorded
+
+The backend writes exactly one `MCP call` line for each tool call or address read that got past the
+token check and arrived as a well-formed MCP request (`apps/backend/src/mcp/mcp-calls.ts`). A request
+turned away before that, with no token, a bad token or a body that is not MCP, names no verified
+agent and no tool. It is only in the request log, as a 401 or 400 on `/mcp`.
+
+Each line carries:
+
+| Field                | What it holds                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tool` or `resource` | The tool, or the kind of address such as `experiment`, never the address. `unknown` when the agent named a tool or address openJII does not have. |
+| `clientId`, `userId` | The agent's OAuth client and the researcher's account, from the verified token.                                                                   |
+| `outcome`, `reason`  | `succeeded`; `refused` with a reason; or `failed` with `invalid_result` or `error`.                                                               |
+| `durationMs`         | From the moment the call was dispatched to its outcome.                                                                                           |
+| `req.id`             | The request id. The ALB trace root when the agent sent a well-formed one, otherwise generated.                                                    |
+
+A **failed** call is one the server could not answer: an error inside the tool, or an answer that
+does not match the tool's own output schema (`invalid_result`). A **refused** one is the agent's
+side and is not counted here. Its reasons are `unauthorized`, `forbidden`, `insufficient_scope`,
+`not_found` (also for an unknown tool or address), `invalid_argument` (also for arguments past the
+size limit), `rejected` (any other 4xx, such as a stale item revision) and `cancelled`. On the
+2026-07-28 protocol revision an agent that cancels or hangs up ends the call as `cancelled`. On the
+older stateless revision a cancel cannot reach the running call, so the line shows how the tool
+finished.
+
+A rise in refusals from one agent shows a misconfigured agent. It is on the Platform dashboard's
+External agents row, not on this alert.
 
 ## See what happened
 
-The Platform dashboard's **External agents** section charts calls and reads by agent, tool or
-address, and outcome. To
-read the lines themselves:
+The backend's log group is the source of truth. Start there:
 
 ```bash
 aws logs tail /aws/ecs/backend-service-<env> --since 1h \
   --filter-pattern '{ ($.msg = "MCP call") && ($.outcome = "failed") }'
 ```
 
-Each line names the tool or kind of address and the agent, but never what the agent asked for or
-what it was answered. Its `req.id` leads to the rest of that request's lines, and the error behind it is in
-PostHog error tracking under the tool's or address kind's name, without its message.
+Each failed line's `req.id` finds the rest of that request: an `MCP request failed` line with the
+failure's `errorCode` (such as `REPOSITORY_ERROR`) and, for a database failure, a
+`Repository operation failed` line with the same `errorCode` and the driver's `databaseCode`:
+
+```bash
+aws logs tail /aws/ecs/backend-service-<env> --since 1h \
+  --filter-pattern '{ $.req.id = "<req.id>" }'
+```
+
+To see how widespread one failure is, search by its code:
+
+```bash
+aws logs tail /aws/ecs/backend-service-<env> --since 1h \
+  --filter-pattern '{ $.errorCode = "<errorCode>" }'
+```
+
+No line written during an agent's request holds what the agent asked for or what it was answered,
+and no error message. PostHog error tracking is the second place to look: the same failure is there
+under the tool's or address kind's name, with its class name, stack frames, `errorCode` and
+`request_id`, but no message.
+
+The Platform dashboard's **External agents** row starts collapsed. Open it for calls and reads by
+agent, tool or address, and outcome. Its table lists the 200 largest groups only.
 
 ## Likely causes, most common first
 
 - **One tool or kind of address fails for everyone.** The failed lines share a `tool` or
   `resource`. An address read and the `fetch` tool load the same item, so they usually fail
-  together. Its use case is failing on the
-  web too, so look for the same error under the web route in PostHog and follow that issue's
-  runbook, such as `dependency-health.md` for a store or database that is down.
+  together. Its use case is failing on the web too, so look for the same `errorCode` under the web
+  route and follow that issue's runbook, such as `dependency-health.md` for a store or database that
+  is down.
 - **The backend is failing as a whole.** `backend-5xx` and `dependency-health` fire too. Work from
   those.
+- **A tool answers outside its schema.** The failed lines have `reason` `invalid_result`. A change
+  to the tool or the API it calls broke its output. Open a ticket with the tool's name.
 - **One agent sends calls that crash a tool.** The failed lines share an agent. A crash is a bug in
   the tool, since an argument the tool does not take should be refused, not fail. Open a ticket with
-  the tool's name and the PostHog issue.
+  the tool's name, the `errorCode` and the PostHog issue.
 
 ## Closing
 
