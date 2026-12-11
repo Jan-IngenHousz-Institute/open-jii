@@ -99,7 +99,7 @@ FLOW_BATCH_P95_METRIC = "FlowBatchP95Seconds"
 # its cluster rotates no hourly log to read, so its cluster ids are all that show it.
 PIPELINE_CLUSTER_STARTS_METRIC = "PipelineClusterStarts"
 
-# The flows a streamed measurement waits on, under each pipeline's pipeline-logs folder.
+# The flows a streamed measurement waits on, under each pipeline's cluster-logs folder.
 WATCHED_FLOWS = {
     "centrum": ("raw_data", "clean_data", "experiment_raw_data"),
     "macro": ("experiment_macro_data",),
