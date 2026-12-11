@@ -65,12 +65,17 @@ aws logs tail /aws/ecs/backend-service-<env> --since 1h \
   --filter-pattern '{ $.errorCode = "<errorCode>" }'
 ```
 
-No line written during an agent's request holds what the agent asked for or what it was answered,
-and no error message. PostHog error tracking is the second place to look: a failure the error filter
-saw is there under the tool's or address kind's name, with its class name, stack frames,
-`errorCode` and `request_id`, but no message. Not every failed line has an issue: an answer outside
-the tool's schema (`invalid_result`) never reaches the filter, and only deployed environments
-report.
+The backend's CloudWatch logs and PostHog analytics omit tool arguments, resource addresses,
+and results. PostHog error tracking records failures the error filter saw with the tool's or
+address kind's name, the error class, stack frames, `errorCode` and `request_id`. It substitutes
+a fixed error message. An answer outside the tool's schema (`invalid_result`) skips the filter,
+and only deployed environments report.
+
+AWS WAF substitutes `Authorization` and `Mcp-Name` in its logs and sampled requests. The query
+string goes into `httpRequest.args`, and every other header is outside that protection. When a
+managed SQL injection or cross-site scripting rule blocks a request, its match details can quote
+a snippet of the body. The load balancer and CloudFront access logs can also record the query
+string.
 
 Postgres statement logs are not covered. They still record bind values for writes and for
 statements that take over a second, so a value an agent sent can appear there. The fix is tracked
