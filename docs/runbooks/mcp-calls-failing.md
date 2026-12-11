@@ -40,9 +40,12 @@ a cancel notification cannot reach the running call, so the line shows how the t
 A rise in refusals from one agent shows a misconfigured agent. It is on the Platform dashboard's
 External agents row, not on this alert.
 
-For an OAuth client whose metadata document URL has a query string, the backend and PostHog use a
-keyed digest of the full client ID. Grafana groups by that same value. Rotating the backend auth
-secret changes the digest.
+Backend logs and PostHog keep UUIDs and 32-letter client IDs as they appear in the verified token.
+They also keep HTTPS metadata URLs with a path and no query, fragment or credentials. For other
+IDs, they use a keyed digest of the full ID. The prefix is `cimd-` for HTTPS URLs with a query
+string and `client-` for the rest, including custom IDs with punctuation. Grafana groups calls by
+the same `clientId`. Rotating the backend auth secret changes the digest, so the same client
+appears in a new group after rotation.
 
 ## See what happened
 

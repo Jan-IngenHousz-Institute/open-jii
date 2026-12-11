@@ -3,7 +3,7 @@ import { openOnUrl } from "@/test/list-request";
 import { render, screen, userEvent, within } from "@/test/test-utils";
 import { formatDate } from "@/util/date";
 import * as nav from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ExperimentDashboardsList from "./experiment-dashboards-list";
 
@@ -24,6 +24,8 @@ const rowNames = () =>
 
 const sortButton = (column: "name" | "updated") =>
   screen.getByRole("button", { name: new RegExp(`^ui\\.labels\\.columns\\.${column}:`, "u") });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ExperimentDashboardsList", () => {
   beforeEach(() => {
@@ -161,7 +163,8 @@ describe("ExperimentDashboardsList", () => {
 
     it("sorts by name from its header and writes the sort to the URL", async () => {
       const user = userEvent.setup();
-      const replace = vi.mocked(nav.useRouter().replace);
+      const replace = vi.spyOn(window.history, "replaceState");
+      replace.mockClear();
       render(<ExperimentDashboardsList dashboards={items()} experimentId="exp-1" />);
 
       await user.click(sortButton("name"));
@@ -174,7 +177,7 @@ describe("ExperimentDashboardsList", () => {
       const sort = encodeURIComponent(
         JSON.stringify([{ field: "name", direction: "desc" }]),
       ).replace(/%2C/gu, ",");
-      expect(replace).toHaveBeenLastCalledWith(`${PATH}?sort=${sort}`, { scroll: false });
+      expect(replace).toHaveBeenLastCalledWith(null, "", `${PATH}?sort=${sort}`);
     });
 
     it("adds a second sort on shift-click", async () => {

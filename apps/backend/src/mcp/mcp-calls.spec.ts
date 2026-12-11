@@ -20,15 +20,17 @@ import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
 import { AGENT_LOG_FIELDS, WITHHELD_MESSAGE } from "../common/config/agent-log-fields";
-import { runAsAgent } from "../common/config/agent-requests";
+import { agentLogClientId, runAsAgent } from "../common/config/agent-requests";
 import { ExperimentRepository } from "../experiments/core/repositories/experiment.repository";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
+import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
 import { MCP_CALL_MESSAGE, McpCalls, UNKNOWN_TARGET, settle } from "./mcp-calls";
 import { MCP_PATH } from "./mcp-routes";
 
 const app = TestHarness.App;
 const agent = "https://agent.example.org/oauth-client.json";
+const customClientId = String.raw`research%_\app`;
 const REVISIONS = { legacy: "legacy", modern: { pin: "2026-07-28" } } as const;
 type Revision = keyof typeof REVISIONS;
 
@@ -475,6 +477,23 @@ describe("a log line written during an agent's request", () => {
 });
 
 describe("the record's boundary", () => {
+  it("keeps a custom ID for authorization and withholds it without a valid digest", async () => {
+    const verifier = app.module.get(BetterAuthTokenVerifier);
+    const token = await tokenFor(await app.createTestUser(), customClientId);
+    const caller = await verifier.verifyAccessToken(token);
+    if (!caller) throw new Error("The signed token was rejected");
+    expect(caller.clientId === customClientId).toBe(true);
+    for (const logClientId of [undefined, customClientId, "client-short"]) {
+      const partial = { ...caller, extra: { ...caller.extra, logClientId } };
+      expect(agentLogClientId(partial) === undefined).toBe(true);
+      runAsAgent(partial, () =>
+        PinoLogger.root.info({ msg: MCP_CALL_MESSAGE, clientId: caller.clientId }),
+      );
+    }
+    expect(records().length).toBe(3);
+    expect(records().some((line) => "clientId" in line)).toBe(false);
+  });
+
   it("writes no record, and no diagnostic naming either tool, for a 2026 call whose Mcp-Name does not match its body", async () => {
     const named = "header-named-tool-5c1a";
     const called = "body-named-tool-9e7d";
@@ -630,41 +649,69 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
       expect(JSON.stringify(lines())).not.toContain("an-agent-naming-itself");
     });
 
-    it("groups CIMD IDs with queries by opaque client ID in logs and PostHog", async () => {
-      const userId = await app.createTestUser();
-      const first = "client-query-first-d40c";
-      const second = "client-query-second-110a";
-      const failing = "term-the-database-fails-on";
-      failQueriesBinding(failing);
+    it.each([
+      {
+        kind: "CIMD IDs with queries",
+        first: `${agent}?tenant=client-query-first-d40c`,
+        second: `${agent}?tenant=client-query-second-110a`,
+        privatePart: "client-query-",
+        pattern: /^cimd-[0-9a-f]{64}$/,
+      },
+      {
+        kind: "pre-registered custom IDs",
+        first: customClientId,
+        second: String.raw`research%_\other`,
+        privatePart: "research%_",
+        pattern: /^client-[0-9a-f]{64}$/,
+      },
+      {
+        kind: "UUIDs and generated client IDs",
+        first: crypto.randomUUID(),
+        second: "AbCd".repeat(8),
+      },
+    ])(
+      "groups $kind by verified client in logs and PostHog",
+      async ({ first, second, privatePart, pattern }) => {
+        const userId = await app.createTestUser();
+        const failing = "term-the-database-fails-on";
+        failQueriesBinding(failing);
 
-      for (const value of [first, second, first]) {
-        const client = await connect(userId, revision, { clientId: `${agent}?tenant=${value}` });
-        try {
-          const result = await client.callTool({ name: "search", arguments: { query: failing } });
-          expect(result.isError).toBe(true);
-        } finally {
-          await client.close();
+        for (const clientId of [first, second, first]) {
+          const client = await connect(userId, revision, { clientId });
+          try {
+            const result = await client.callTool({ name: "search", arguments: { query: failing } });
+            expect(result.isError).toBe(true);
+          } finally {
+            await client.close();
+          }
         }
-      }
 
-      const calls = mcpLines().filter(({ msg }) => msg === MCP_CALL_MESSAGE);
-      const ids = calls.map(({ clientId }) => clientId);
-      expect(ids).toHaveLength(3);
-      expect(ids[0]).toMatch(/^cimd-[0-9a-f]{64}$/);
-      expect(ids[1]).toMatch(/^cimd-[0-9a-f]{64}$/);
-      expect(ids[0]).not.toBe(ids[1]);
-      expect(ids[2]).toBe(ids[0]);
-      const reports = await exceptionProperties();
-      for (const { req, clientId } of calls) {
-        const { id } = z.object({ id: z.string() }).parse(req);
-        expect(reports).toContainEqual(
-          expect.objectContaining({ request_id: id, tool: "search", clientId }),
-        );
-      }
-      const sent = [...written, ...postHog.sent, ...postHog.flagRequests].join("");
-      expect(sent).not.toContain(first);
-      expect(sent).not.toContain(second);
-    });
+        const reports = await exceptionProperties();
+        const calls = mcpLines().filter(({ msg }) => msg === MCP_CALL_MESSAGE);
+        const ids = calls.map(({ clientId }) => clientId);
+        expect(ids).toHaveLength(3);
+        if (pattern) {
+          const sent = [...written, ...postHog.sent, ...postHog.flagRequests].join("");
+          expect(sent.includes(privatePart)).toBe(false);
+          expect(ids[0]).toMatch(pattern);
+          expect(ids[1]).toMatch(pattern);
+        } else {
+          expect(ids).toEqual([first, second, first]);
+        }
+        expect(ids[0]).not.toBe(ids[1]);
+        expect(ids[2]).toBe(ids[0]);
+        const failures = mcpLines().filter(({ msg }) => msg === "MCP request failed");
+        for (const { req, clientId } of calls) {
+          const { id } = z.object({ id: z.string() }).parse(req);
+          expect(failures).toContainEqual(
+            expect.objectContaining({ req, tool: "search", clientId }),
+          );
+          expect(reports).toContainEqual(
+            expect.objectContaining({ request_id: id, tool: "search", clientId }),
+          );
+        }
+      },
+    );
 
     // A 2025 client cancels with a notification on its own request, which a stateless server serves
     // apart from the call, so that call ends as its handler does. A 2026 request is aborted.

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import { auth } from "@repo/auth/server";
 
-import { isCimdClientIdWithQuery } from "../common/config/agent-requests";
+import { clientIdDigestPrefix } from "../common/config/agent-requests";
 
 type AuthInfo = NonNullable<Awaited<ReturnType<McpTokenVerifier["verifyAccessToken"]>>>;
 
@@ -108,13 +108,14 @@ export class BetterAuthTokenVerifier implements McpTokenVerifier {
     }
 
     let logClientId: string | undefined;
-    if (isCimdClientIdWithQuery(claims.azp)) {
+    const prefix = clientIdDigestPrefix(claims.azp);
+    if (prefix) {
       const secret = auth.options.secret ?? (await auth.$context).secret;
       const digest = createHmac("sha256", secret)
         .update("openjii/mcp/log-client-id/v1\0")
         .update(claims.azp)
         .digest("hex");
-      logClientId = `cimd-${digest}`;
+      logClientId = prefix + digest;
     }
 
     return {
