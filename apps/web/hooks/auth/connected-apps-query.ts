@@ -3,6 +3,7 @@ import type { QueryClient, QueryFilters } from "@tanstack/react-query";
 import { unwrapAuthResult } from "~/hooks/organization/auth-organization-result";
 
 import { authClient } from "@repo/auth/client";
+import { oauthConsentPageSize } from "@repo/auth/mcp";
 
 const CONNECTED_APPS_KEY = ["auth", "connected-apps"] as const;
 
@@ -19,34 +20,41 @@ export function clearConnectedAppsCache(queryClient: QueryClient, keepUserId?: s
   queryClient.removeQueries(filters);
 }
 
-async function loadAppName(clientId: string, signal: AbortSignal) {
-  try {
-    const response = await authClient.oauth2.publicClient({
-      query: { client_id: clientId },
-      fetchOptions: { signal },
-    });
-    const name = response.data?.client_name?.trim();
-    return name === "" ? undefined : name;
-  } catch {
-    return undefined;
-  }
-}
-
 async function listConnectedApps(userId: string, signal: AbortSignal) {
-  const approvals =
-    unwrapAuthResult(await authClient.oauth2.getConsents({ fetchOptions: { signal } })) ?? [];
-  signal.throwIfAborted();
-  if (approvals.some((approval) => approval.userId !== userId)) {
-    throw new Error("Connected app approvals belong to a different account");
+  async function loadPage(after?: string) {
+    const approvals =
+      unwrapAuthResult(
+        await authClient.oauth2.getConsents({
+          fetchOptions: { signal, query: after ? { after } : undefined },
+        }),
+      ) ?? [];
+    signal.throwIfAborted();
+    if (approvals.some((approval) => approval.userId !== userId)) {
+      throw new Error("Connected app approvals belong to a different account");
+    }
+    return approvals;
   }
-  return Promise.all(
-    approvals.map(async ({ id, clientId, scopes, createdAt }) => ({
-      id,
-      scopes,
-      createdAt,
-      name: await loadAppName(clientId, signal),
-    })),
-  );
+
+  let page = await loadPage();
+  const approvals = [...page];
+  while (page.length === oauthConsentPageSize) {
+    const after = page[page.length - 1].id;
+    page = await loadPage(after);
+    if (page.some(({ id }) => id <= after)) {
+      throw new Error("Connected app approvals did not advance to the next page");
+    }
+    approvals.push(...page);
+  }
+  return approvals.map((approval) => ({
+    id: approval.id,
+    clientId: approval.clientId,
+    scopes: approval.scopes,
+    createdAt: approval.createdAt,
+    name:
+      "appName" in approval && typeof approval.appName === "string"
+        ? approval.appName.replace(/\p{Bidi_Control}/gu, "").trim() || undefined
+        : undefined,
+  }));
 }
 
 export function connectedAppsOptions(userId: string) {

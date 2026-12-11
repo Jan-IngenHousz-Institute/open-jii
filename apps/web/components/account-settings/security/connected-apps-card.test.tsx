@@ -41,7 +41,6 @@ vi.unmock("@/hooks/useLocale");
 const i18n = createInstance();
 const authUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth`;
 const approvalsUrl = `${authUrl}/oauth2/get-consents`;
-const namesUrl = `${authUrl}/oauth2/public-client`;
 const disconnectUrl = `${authUrl}/oauth2/delete-consent`;
 const notebook = "Research Notebook";
 const fieldApp = "Field Data Collector";
@@ -90,15 +89,10 @@ function showCard(translations = i18n, queryClient = createTestQueryClient()) {
 }
 
 function mountApps(...apps: [ReturnType<typeof createOAuthApproval>, string | null][]) {
-  const names = new Map(apps.map(([approval, name]) => [approval.clientId, name]));
   server.use(
-    http.get(approvalsUrl, () => HttpResponse.json(apps.map(([approval]) => approval))),
-    http.get(namesUrl, ({ request }) => {
-      const name = names.get(new URL(request.url).searchParams.get("client_id") ?? "");
-      return name
-        ? HttpResponse.json({ client_name: name })
-        : new HttpResponse(null, { status: 404 });
-    }),
+    http.get(approvalsUrl, () =>
+      HttpResponse.json(apps.map(([approval, appName]) => ({ ...approval, appName }))),
+    ),
   );
 }
 
@@ -190,17 +184,10 @@ it("keeps each app's permissions on its own row and uses plain copy when no perm
   expect(card.queryByText(unknown)).not.toBeInTheDocument();
 });
 
-it("uses the unnamed app label if one name request fails and displays the other app", async () => {
+it("uses the unnamed app label if one approval has no name and displays the other app", async () => {
   const unavailable = createOAuthApproval();
   const named = createOAuthApproval();
-  server.use(
-    http.get(approvalsUrl, () => HttpResponse.json([unavailable, named])),
-    http.get(namesUrl, ({ request }) =>
-      new URL(request.url).searchParams.get("client_id") === named.clientId
-        ? HttpResponse.json({ client_name: notebook })
-        : new HttpResponse(null, { status: 500 }),
-    ),
-  );
+  mountApps([unavailable, null], [named, notebook]);
   showCard();
 
   expect(await screen.findByRole("button", { name: disconnectLabel("An app") })).toBeVisible();
@@ -285,12 +272,63 @@ it("reports a failed disconnect and keeps the app", async () => {
   expect(screen.getByText(notebook)).toBeVisible();
 });
 
-it("shows the details fallback when an app was only approved for sign-in", async () => {
+it("explains an approval for sign-in only", async () => {
   mountApps([createOAuthApproval({ scopes: ["openid"] }), notebook]);
   showCard();
 
-  expect(await screen.findByText("Permission details are unavailable.")).toBeVisible();
+  expect(await screen.findByText(common.auth.consent.signIn)).toBeVisible();
   expect(screen.queryByText(common.auth.consent.read)).not.toBeInTheDocument();
+});
+
+it("lists and disconnects an app beyond the first page", async () => {
+  const first = Array.from({ length: 100 }, (_, index) =>
+    createOAuthApproval({ id: String(index).padStart(3, "0") }),
+  );
+  const last = createOAuthApproval({ id: "100" });
+  const disconnect = vi.fn<(id: unknown) => void>();
+  const cursors = vi.fn<(cursor: string | null) => void>();
+  server.use(
+    http.get(approvalsUrl, ({ request }) => {
+      const after = new URL(request.url).searchParams.get("after");
+      cursors(after);
+      return HttpResponse.json(
+        after
+          ? [{ ...last, appName: fieldApp }]
+          : first.map((approval, index) => ({
+              ...approval,
+              appName: `App ${index}`,
+            })),
+      );
+    }),
+    http.post(disconnectUrl, async ({ request }) => {
+      disconnect(await request.json());
+      return new HttpResponse(null, { status: 200 });
+    }),
+  );
+
+  const user = userEvent.setup();
+  showCard();
+  const dialog = await openDisconnect(user, fieldApp);
+  expect(cursors.mock.calls).toEqual([[null], ["099"]]);
+  await user.click(dialog.getByRole("button", { name: "Disconnect" }));
+  await waitFor(() => expect(disconnect).toHaveBeenCalledWith({ id: last.id }));
+});
+
+it("distinguishes apps with the same name and connection date", async () => {
+  const alpha = createOAuthApproval({ clientId: "https://alpha.example/client.json" });
+  const beta = createOAuthApproval({ clientId: "https://beta.example/client.json" });
+  mountApps([alpha, notebook], [beta, `Research\u202e Notebook`]);
+  const user = userEvent.setup();
+  showCard();
+
+  const first = `${notebook} (${alpha.clientId})`;
+  const second = `${notebook} (${beta.clientId})`;
+  expect(await screen.findByText(first)).toBeVisible();
+  expect(await screen.findByText(second)).toBeVisible();
+  await openDisconnect(user, second);
+  expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
+    expect.stringContaining(second),
+  );
 });
 
 it.each([notebook, null])("distinguishes rows named %s by the connection date", async (name) => {
@@ -530,14 +568,14 @@ it("cancels a list read that overlapped the removal and never restores the old r
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
 });
 
-it("rejects foreign approvals before name lookup and drops old data when another tab signs in", async () => {
+it("rejects foreign approvals and drops old data when another tab signs in", async () => {
   const alice = createSession({ user: { id: "alice", email: "alice@example.test" } });
   const bob = createSession({
     user: { id: "bob", email: "bob@example.test" },
     session: { id: "session-bob" },
   });
-  const aliceApproval = createOAuthApproval({ userId: alice.user.id });
-  const bobApproval = createOAuthApproval({ userId: bob.user.id });
+  const aliceApproval = { ...createOAuthApproval({ userId: alice.user.id }), appName: notebook };
+  const bobApproval = { ...createOAuthApproval({ userId: bob.user.id }), appName: fieldApp };
   const aliceKey = connectedAppsKey(alice.user.id);
   const bobKey = connectedAppsKey(bob.user.id);
   const sessionReply = Promise.withResolvers<Response>();
@@ -545,7 +583,6 @@ it("rejects foreign approvals before name lookup and drops old data when another
   const delayedList = Promise.withResolvers<Response>();
   const oldReadStarted = Promise.withResolvers<Request>();
   let switching = false;
-  const lookedUp = vi.fn<(id: string | null) => void>();
   server.use(
     http.get(`${authUrl}/get-session`, () => {
       if (!switching) return HttpResponse.json(alice);
@@ -553,13 +590,6 @@ it("rejects foreign approvals before name lookup and drops old data when another
       return sessionReply.promise;
     }),
     http.get(approvalsUrl, () => HttpResponse.json([switching ? bobApproval : aliceApproval])),
-    http.get(namesUrl, ({ request }) => {
-      const id = new URL(request.url).searchParams.get("client_id");
-      lookedUp(id);
-      return HttpResponse.json({
-        client_name: id === aliceApproval.clientId ? notebook : fieldApp,
-      });
-    }),
   );
   const session = renderHook(() => useSession());
   await act(() => session.result.current.refetch());
@@ -574,7 +604,6 @@ it("rejects foreign approvals before name lookup and drops old data when another
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(card.queryByText(notebook)).not.toBeInTheDocument();
   expect(card.queryByText(fieldApp)).not.toBeInTheDocument();
-  expect(lookedUp).not.toHaveBeenCalledWith(bobApproval.clientId);
 
   server.use(
     http.get(approvalsUrl, ({ request }) => {

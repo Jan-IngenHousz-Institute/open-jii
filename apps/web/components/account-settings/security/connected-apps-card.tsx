@@ -229,8 +229,15 @@ function ConnectedAppsAccountCard({
       ) : (
         <ul role="list" className="divide-y rounded-lg border">
           {apps.data.map((app, index, rows) => {
-            const name = app.name ?? t("notifications:unnamedApp");
+            const appName = app.name ?? t("notifications:unnamedApp");
             const date = formatShortDate(app.createdAt, locale);
+            const sharedName = rows.some(
+              (other) =>
+                other.id !== app.id &&
+                (other.name ?? t("notifications:unnamedApp")) === appName &&
+                formatShortDate(other.createdAt, locale) === date,
+            );
+            const name = sharedName ? `${appName} (${app.clientId})` : appName;
             const permissionKeys = getOAuthPermissionKeys(app.scopes);
             return (
               <li
@@ -273,6 +280,10 @@ function ConnectedAppsAccountCard({
                         <li key={key}>{t(`common:${key}`)}</li>
                       ))}
                     </ul>
+                  ) : app.scopes.length === 1 && app.scopes.includes("openid") ? (
+                    <p className="text-muted-foreground text-sm">
+                      {t("common:auth.consent.signIn")}
+                    </p>
                   ) : (
                     <p className="text-muted-foreground text-sm">
                       {t("connectedApps.permissionsUnavailable")}
