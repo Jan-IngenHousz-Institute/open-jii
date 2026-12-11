@@ -51,8 +51,14 @@ variable "max_ttl" {
   default     = 0 # Default to no caching for APIs
 }
 
+variable "enable_mcp" {
+  description = "Enable the separate non-caching CloudFront behavior for /mcp."
+  type        = bool
+  default     = false
+}
+
 variable "forwarded_headers" {
-  description = "List of headers to forward to the origin"
+  description = "List of headers to forward to the origin from the default cache behavior"
   type        = list(string)
   default = [
     # The origin compresses its own responses, so it has to see what the viewer accepts.
