@@ -7,6 +7,7 @@ import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { InternalOperationDispatch } from "./internal-operation-dispatch";
 import { McpCaller } from "./mcp-caller";
+import { McpCalls } from "./mcp-calls";
 import { enrolledOperation, findOperations } from "./operation-catalogue";
 
 const findInput = z.strictObject({
@@ -35,6 +36,7 @@ export class OperationTools {
   constructor(
     private readonly caller: McpCaller,
     private readonly dispatch: InternalOperationDispatch,
+    private readonly calls: McpCalls,
   ) {}
 
   @Tool({ ...TOOL_REGISTRY.find_operation, inputSchema: findInput, outputSchema: findOutput })
@@ -47,8 +49,7 @@ export class OperationTools {
   async call({ name, input }: z.infer<typeof callInput>, context: McpContext) {
     const principal = await this.caller.resolve(context);
     const operation = enrolledOperation(name);
-    // OJD-2820 seam: once the tool-call record exists, add `operation: operation.name` to this
-    // call's record. Never its input or its answer.
+    this.calls.nameOperation(operation.name);
     const result = await this.dispatch.get(await operation.requestPath(input), principal, {
       requestId: requestIdOf(context.request),
       signal: context.signal,
