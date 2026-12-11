@@ -11,7 +11,9 @@ function isAllowedMetadataColumnChar(c: string): boolean {
   return (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9") || c === "_";
 }
 
-const MAX_METADATA_BYTES = 5_000_000;
+// The lakehouse copy binds a sheet as one statement parameter, and the warehouse refuses a
+// statement whose parameters together pass 1,048,576 characters.
+export const MAX_METADATA_BYTES = 1_000_000;
 
 // Half of a UTF-16 surrogate pair, which Postgres cannot keep in a jsonb document.
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
@@ -52,12 +54,8 @@ const zMetadataRow = z
   })
   .catchall(z.unknown());
 
-/**
- * Custom metadata payload as stored on the wire and persisted to the lakehouse's
- * `experiment_custom_metadata.metadata` (VARIANT) and Postgres's `experiment_metadata_sheets.metadata`
- * (jsonb).
- */
-export const zExperimentCustomMetadataPayload = z
+// A sheet as the form edits it and as the API takes it, but for its size.
+const zCustomMetadataSheet = z
   .object({
     // Empty allowed: the client auto-generates "Untitled Metadata N" when blank.
     name: z.string().max(120),
@@ -115,15 +113,6 @@ export const zExperimentCustomMetadataPayload = z
       }
     });
 
-    // Reported on the rows, which make a sheet large, so the form can show it.
-    if (new TextEncoder().encode(JSON.stringify(blob)).length > MAX_METADATA_BYTES) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["rows"],
-        message: "Metadata cannot be larger than 5 MB",
-      });
-    }
-
     // Postgres keeps no NUL character and no half of a character pair in a jsonb document, in a key
     // or in a value. Reported on the field that holds it, so the form can show it there.
     Object.entries(blob).forEach(([field, value]) => {
@@ -160,8 +149,27 @@ export const zExperimentMetadata = z.object({
   updatedAt: z.string().datetime(),
 });
 
+export const METADATA_TOO_LARGE = "Metadata cannot be larger than 1 MB";
+
+/** Whether a sheet, as it is sent and stored, is past the size the lakehouse copy can take. */
+export function exceedsMetadataSize(sheet: unknown): boolean {
+  return new TextEncoder().encode(JSON.stringify(sheet)).length > MAX_METADATA_BYTES;
+}
+
 /**
- * Compose `zExperimentCustomMetadataPayload` with a flow-aware refinement that rejects
+ * Custom metadata payload as stored on the wire and persisted to the lakehouse's
+ * `experiment_custom_metadata.metadata` (VARIANT) and Postgres's `experiment_metadata_sheets.metadata`
+ * (jsonb).
+ */
+export const zExperimentCustomMetadataPayload = zCustomMetadataSheet.superRefine((blob, ctx) => {
+  // Reported on the rows, which make a sheet large, so the form can show it.
+  if (exceedsMetadataSize(blob)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["rows"], message: METADATA_TOO_LARGE });
+  }
+});
+
+/**
+ * Compose the sheet's schema with a flow-aware refinement that rejects
  * any column name that collides with a sanitized question label from the
  * experiment's flow. The collision set must be supplied by the caller (the FE
  * form, which already has the flow loaded), since zod cannot read the DB.
@@ -169,9 +177,12 @@ export const zExperimentMetadata = z.object({
  * The identifier column is exempt: it's the column that joins against a
  * question's answers, the pipeline filters it out of `custom_metadata` before
  * the gold tables, and naming it after the question it matches is natural.
+ *
+ * It leaves the size out: the form edits rows under other keys than it sends, so it measures what
+ * it sends with `exceedsMetadataSize` when it saves.
  */
 export function makeCustomMetadataFormSchema(reservedQuestionLabels: ReadonlySet<string>) {
-  return zExperimentCustomMetadataPayload.superRefine((blob, ctx) => {
+  return zCustomMetadataSheet.superRefine((blob, ctx) => {
     blob.columns.forEach((col, idx) => {
       if (col.id === blob.identifierColumnId) return;
       if (reservedQuestionLabels.has(sanitizeQuestionLabel(col.name))) {
