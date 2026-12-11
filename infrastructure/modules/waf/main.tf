@@ -437,13 +437,11 @@ resource "aws_wafv2_web_acl" "main" {
         priority           = 9
         limit              = var.mcp_ip_rate_limit
         aggregate_key_type = "IP"
-        action             = var.rate_limit_action
       }
       McpRateLimitRule = {
         priority           = 10
         limit              = var.mcp_rate_limit
         aggregate_key_type = "CUSTOM_KEYS"
-        action             = "block"
       }
     } : {}
     content {
@@ -451,15 +449,7 @@ resource "aws_wafv2_web_acl" "main" {
       priority = rule.value.priority
 
       action {
-        dynamic "block" {
-          for_each = rule.value.action == "block" ? [1] : []
-          content {}
-        }
-
-        dynamic "count" {
-          for_each = rule.value.action == "count" ? [1] : []
-          content {}
-        }
+        block {}
       }
 
       statement {

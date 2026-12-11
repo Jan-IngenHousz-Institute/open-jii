@@ -1,0 +1,33 @@
+mock_provider "aws" {
+  alias = "us_east_1"
+
+  mock_resource "aws_wafv2_web_acl" {
+    defaults = { arn = "arn:aws:wafv2:us-east-1:123456789012:global/webacl/test/00000000-0000-0000-0000-000000000000" }
+  }
+
+  mock_resource "aws_cloudwatch_log_group" {
+    defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:aws-waf-logs-test" }
+  }
+}
+
+run "mcp_ip_rule_blocks_with_general_count" {
+  command = plan
+
+  variables {
+    service_name              = "mcp-rate-test"
+    environment               = "test"
+    rate_limit_action         = "count"
+    enable_mcp_rate_limit     = true
+    protected_request_headers = ["authorization"]
+  }
+
+  assert {
+    condition = length([
+      for rule in aws_wafv2_web_acl.main.rule : rule
+      if rule.name == "McpIpRateLimitRule" &&
+      length(rule.action[0].block) == 1 &&
+      one(rule.statement[0].rate_based_statement).aggregate_key_type == "IP"
+    ]) == 1
+    error_message = "The MCP source IP limit must block when the general limit counts."
+  }
+}

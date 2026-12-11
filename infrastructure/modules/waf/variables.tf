@@ -9,7 +9,7 @@ variable "environment" {
 }
 
 variable "rate_limit_action" {
-  description = "Action for requests over the general, read, or MCP source IP limit. Options are block and count."
+  description = "Action for requests over the general or read limit. Options are block and count."
   type        = string
   default     = "block"
 
@@ -58,7 +58,7 @@ variable "mcp_rate_limit" {
 }
 
 variable "mcp_ip_rate_limit" {
-  description = "Rate limit for POST /mcp requests per source IP in a 60-second window."
+  description = "Blocking rate limit for POST /mcp requests per source IP in a 60-second window."
   type        = number
   default     = 600
   nullable    = false
