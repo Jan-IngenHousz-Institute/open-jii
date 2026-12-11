@@ -5,6 +5,7 @@ import { McpExecutionContext } from "@nestjs/mcp";
 import { APIError } from "better-auth/api";
 import type { Request } from "express";
 
+import { classNameOf, errorCodeOf } from "../../../../utils/error-names";
 import { ErrorReporterService } from "./error-reporter.service";
 
 /**
@@ -33,7 +34,7 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
           typeof request === "object" && request !== null
             ? this.reporter.requestIdOf(request)
             : undefined;
-        const errorCode = codeOf(exception);
+        const errorCode = errorCodeOf(exception);
         const details = {
           route: "/mcp",
           status: exception instanceof HttpException ? exception.getStatus() : 500,
@@ -84,19 +85,8 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
   }
 }
 
-const CLASS_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/;
-const ERROR_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const FRAME =
   /^ {4}at (?:(?:async )?(?:new )?[\w$.<>]+(?: \[as [\w$]+\])? \()?(?:file:\/\/|node:)?[\w/.@+-]+:\d+:\d+\)?$/;
-
-/** A failure code such as `REPOSITORY_ERROR`, when the error carries one. */
-function codeOf(exception: unknown): string | undefined {
-  const code: unknown =
-    typeof exception === "object" && exception !== null && "code" in exception
-      ? exception.code
-      : undefined;
-  return typeof code === "string" && ERROR_CODE.test(code) ? code : undefined;
-}
 
 /**
  * The error's class and stack frames without its message or cause, which can quote what an
@@ -106,8 +96,8 @@ function codeOf(exception: unknown): string | undefined {
 function withoutMessage(exception: unknown): Error {
   const reported = new Error("MCP call failed");
   if (!(exception instanceof Error)) return reported;
-  const name = exception.constructor.name;
-  if (CLASS_NAME.test(name)) reported.name = name;
+  const name = classNameOf(exception);
+  if (name) reported.name = name;
   const header = `${exception.name}${exception.message ? `: ${exception.message}` : ""}\n`;
   const stack = exception.stack ?? "";
   const frames = stack.startsWith(header) ? stack.slice(header.length).split("\n") : [];

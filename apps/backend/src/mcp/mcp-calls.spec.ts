@@ -1,6 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
-import { ConflictException, ForbiddenException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Logger } from "@nestjs/common";
+import { PinoLogger } from "nestjs-pino";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { getPostHogServerClient } from "@repo/analytics/server";
@@ -11,7 +12,8 @@ import { eq, workbooks } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
-import { AGENT_LOG_FIELDS } from "../common/config/backend-logger";
+import { runAsAgent } from "../common/config/agent-requests";
+import { AGENT_LOG_FIELDS, WITHHELD_MESSAGE } from "../common/config/backend-logger";
 import { ExperimentRepository } from "../experiments/core/repositories/experiment.repository";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
@@ -211,6 +213,59 @@ describe("settle", () => {
     ["an unexpected error", new Error("connection reset"), "failed", "error"],
   ])("settles %s from its status", (_, error, outcome, reason) => {
     expect(settle(error)).toEqual({ outcome, reason });
+  });
+});
+
+describe("a log line written during an agent's request", () => {
+  const sentinel = "agent-input-4b2e";
+  const probe = new Logger("Probe");
+  const asAgent = (log: () => void) => {
+    runAsAgent({ token: "unused", clientId: agent, scopes: [] }, log);
+    return lines();
+  };
+
+  it.each([
+    ["an error", () => probe.error(new Error(sentinel))],
+    ["an error under err", () => probe.error({ err: new Error(sentinel) })],
+    ["an interpolated message", () => probe.warn(`found ${sentinel}`)],
+    ["printf-style arguments", () => probe.log("found %s", sentinel)],
+    ["printf-style arguments to pino", () => PinoLogger.root.info("found %s", sentinel)],
+    ["a static Nest logger's last argument", () => Logger.log("found", sentinel)],
+  ])("withholds the message of %s and still writes the line", (_, log) => {
+    const written = asAgent(log);
+    expect(written).toEqual([expect.objectContaining({ msg: WITHHELD_MESSAGE })]);
+    expect(JSON.stringify(written)).not.toContain(sentinel);
+  });
+
+  it("keeps the level, context, class and failure code of an error", () => {
+    const forged = Object.assign(new TypeError(sentinel), { code: sentinel });
+    const coded = Object.assign(new TypeError(sentinel), { code: "REPOSITORY_ERROR" });
+
+    expect(asAgent(() => [coded, forged].forEach((error) => probe.error(error)))).toEqual([
+      expect.objectContaining({
+        level: 50,
+        context: "Probe",
+        msg: WITHHELD_MESSAGE,
+        errorName: "TypeError",
+        errorCode: "REPOSITORY_ERROR",
+      }),
+      expect.not.objectContaining({ errorCode: expect.anything() as unknown }),
+    ]);
+    expect(written.join("")).not.toContain(sentinel);
+  });
+
+  it("keeps a fixed message and leaves other requests' lines as they are", () => {
+    probe.warn(`found ${sentinel}`);
+    expect(
+      asAgent(() => probe.log({ msg: "Repository operation failed", errorCode: "NOT_FOUND" })),
+    ).toEqual([
+      expect.objectContaining({ msg: `found ${sentinel}` }),
+      expect.objectContaining({
+        context: "Probe",
+        msg: "Repository operation failed",
+        errorCode: "NOT_FOUND",
+      }),
+    ]);
   });
 });
 
