@@ -27,5 +27,8 @@ export class McpCaller {
 }
 
 export function throwMcpFailure(failure: Failure<AppError>): never {
-  throw new HttpException(failure.error.message, failure.error.statusCode);
+  // The code names the failure for the error report, which leaves the message out.
+  throw Object.assign(new HttpException(failure.error.message, failure.error.statusCode), {
+    code: failure.error.code,
+  });
 }

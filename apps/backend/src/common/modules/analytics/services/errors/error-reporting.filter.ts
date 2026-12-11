@@ -28,13 +28,23 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
         const call = McpExecutionContext.create(host);
         const name = call.getName();
         const kind = call.getKind() === "resource" ? "resource" : "tool";
+        const request: unknown = call.getRequest();
+        const requestId =
+          typeof request === "object" && request !== null
+            ? this.reporter.requestIdOf(request)
+            : undefined;
+        const errorCode = codeOf(exception);
         const details = {
           route: "/mcp",
           status: exception instanceof HttpException ? exception.getStatus() : 500,
           ...(typeof name === "string" && { [kind]: name }),
+          ...(errorCode && { errorCode }),
         };
         this.mcpLogger.error({ msg: "MCP request failed", ...details });
-        this.reporter.report(withoutMessage(exception), details);
+        this.reporter.report(withoutMessage(exception), {
+          ...details,
+          ...(requestId && { request_id: requestId }),
+        });
       }
       throw exception;
     }
@@ -74,18 +84,36 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
   }
 }
 
+const CLASS_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/;
+const ERROR_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
+const FRAME =
+  /^ {4}at (?:(?:async )?(?:new )?[\w$.<>]+(?: \[as [\w$]+\])? \()?(?:file:\/\/|node:)?[\w/.@+-]+:\d+:\d+\)?$/;
+
+/** A failure code such as `REPOSITORY_ERROR`, when the error carries one. */
+function codeOf(exception: unknown): string | undefined {
+  const code: unknown =
+    typeof exception === "object" && exception !== null && "code" in exception
+      ? exception.code
+      : undefined;
+  return typeof code === "string" && ERROR_CODE.test(code) ? code : undefined;
+}
+
 /**
- * The error's type and stack frames without its message or cause, which can quote what an
- * external agent sent: a driver error repeats the query it ran.
+ * The error's class and stack frames without its message or cause, which can quote what an
+ * external agent sent: a driver error repeats the query it ran. Frames are read only after the
+ * stack's own header, so a message shaped like a frame is never one.
  */
 function withoutMessage(exception: unknown): Error {
-  const name = exception instanceof Error ? exception.name : "Error";
   const reported = new Error("MCP call failed");
-  reported.name = name;
-  const frames = exception instanceof Error ? (exception.stack ?? "").split("\n") : [];
+  if (!(exception instanceof Error)) return reported;
+  const name = exception.constructor.name;
+  if (CLASS_NAME.test(name)) reported.name = name;
+  const header = `${exception.name}${exception.message ? `: ${exception.message}` : ""}\n`;
+  const stack = exception.stack ?? "";
+  const frames = stack.startsWith(header) ? stack.slice(header.length).split("\n") : [];
   reported.stack = [
-    `${name}: ${reported.message}`,
-    ...frames.filter((line) => /^\s+at /.test(line)),
+    `${reported.name}: ${reported.message}`,
+    ...frames.filter((line) => FRAME.test(line)),
   ].join("\n");
   return reported;
 }

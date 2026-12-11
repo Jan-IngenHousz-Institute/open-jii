@@ -13,10 +13,10 @@ import { ServerResponse } from "node:http";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
 
+import { runAsAgent } from "../common/config/agent-requests";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
 import { isSingleBearerAuthorization } from "./mcp-authorization-header";
-import { McpCalls } from "./mcp-calls";
 
 export const MCP_PATH = "/mcp";
 export const MCP_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource";
@@ -35,7 +35,6 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
   constructor(
     private readonly analytics: AnalyticsAdapter,
     private readonly verifier: BetterAuthTokenVerifier,
-    private readonly calls: McpCalls,
   ) {}
 
   async use(request: Request, response: Response, next: NextFunction): Promise<void> {
@@ -79,6 +78,8 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
       return;
     }
 
+    // Checked before the body is read. A request refused here names no verified caller or tool, so
+    // it is in the request log and not in the MCP call record.
     let caller: Awaited<ReturnType<typeof verifyBearerToken>>;
     try {
       if (!isSingleBearerAuthorization(request.headersDistinct.authorization)) {
@@ -103,6 +104,6 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
       response.status(refusal.status).end(await refusal.text());
       return;
     }
-    this.calls.runAs(caller, next);
+    runAsAgent(caller, next);
   }
 }

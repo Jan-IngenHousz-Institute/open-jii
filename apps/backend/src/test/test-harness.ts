@@ -6,6 +6,7 @@ import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
 import type { AnyContractProcedure } from "@orpc/contract";
 import { config } from "dotenv";
+import { Logger as PinoNestLogger, PARAMS_PROVIDER_TOKEN } from "nestjs-pino";
 import nock from "nock";
 import { resolve } from "path";
 import type request from "supertest";
@@ -57,6 +58,7 @@ import {
 } from "@repo/database";
 
 import { AppModule } from "../app.module";
+import { backendPinoHttpOptions } from "../common/config/backend-logger";
 import { configureJsonBodyParser } from "../common/config/body-parser";
 import { SingleReplyExpressAdapter } from "../common/http/single-reply-express.adapter";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
@@ -94,6 +96,23 @@ type AdapterKey = keyof typeof ADAPTERS;
 export interface TestSetupOptions {
   mock?: Partial<Record<AdapterKey, boolean>>;
   useProductionBodyParser?: boolean;
+  /**
+   * Writes the app's log lines here as the deployed backend's pino would, at every level, instead
+   * of dropping them.
+   */
+  logTo?: { write(line: string): void };
+}
+
+/**
+ * nestjs-pino builds one pino-http per process on first use, and backend specs share a process, so
+ * a sink only takes effect after this test-only reset, which its package entry does not export.
+ */
+async function resetPinoRoot(): Promise<void> {
+  const entry = import.meta.resolve("nestjs-pino");
+  const pinoLogger = (await import(new URL("./PinoLogger.js", entry).href)) as {
+    __resetOutOfContextForTests(): void;
+  };
+  pinoLogger.__resetOutOfContextForTests();
 }
 
 export type SuperTestResponse<T> = Omit<Response, "body"> & { body: T };
@@ -107,6 +126,7 @@ export class TestHarness {
   private _request: ReturnType<typeof request> | null = null;
   private _store: ClickHouseClient | null = null;
   private storeUsed = false;
+  private loggedToSink = false;
 
   private constructor(imports: ModuleMetadata["imports"]) {
     this._imports = imports;
@@ -156,6 +176,17 @@ export class TestHarness {
         moduleBuilder.overrideProvider(real).useClass(useMock ? mock : real);
       }
 
+      if (options.logTo) {
+        await resetPinoRoot();
+        this.loggedToSink = true;
+        moduleBuilder.overrideProvider(PARAMS_PROVIDER_TOKEN).useValue({
+          pinoHttp: [
+            { ...backendPinoHttpOptions, transport: undefined, level: "trace" },
+            options.logTo,
+          ],
+        });
+      }
+
       this._module = await moduleBuilder.compile();
 
       const app = this._module.createNestApplication<NestExpressApplication>(
@@ -163,6 +194,7 @@ export class TestHarness {
         { logger: false, ...(options.useProductionBodyParser ? { bodyParser: false } : {}) },
       );
       if (options.useProductionBodyParser) configureJsonBodyParser(app);
+      if (options.logTo) app.useLogger(app.get(PinoNestLogger));
       this.app = app;
 
       this._request = await requestsTo(this.app);
@@ -199,6 +231,10 @@ export class TestHarness {
     if (this.app) {
       await this.app.close();
       this.app = null;
+    }
+    if (this.loggedToSink) {
+      await resetPinoRoot();
+      this.loggedToSink = false;
     }
 
     // Clean up nock
