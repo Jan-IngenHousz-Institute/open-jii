@@ -10,9 +10,11 @@ import { macroContract } from "@repo/api/domains/macro/macro.contract";
 import { protocolContract } from "@repo/api/domains/protocol/protocol.contract";
 import {
   FETCH_MAX_CHARACTERS,
+  zFetchItemType,
   zFetchToolOutput,
 } from "@repo/api/domains/search/fetch.tools.schema";
 import type { FetchItemType, FetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
+import { zSearchToolOutput } from "@repo/api/domains/search/search.tools.schema";
 import { workbookContract } from "@repo/api/domains/workbook/workbook.contract";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
@@ -501,6 +503,69 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
     }
   });
 
+  it("keeps the owner's answer at each address while another account is refused", async () => {
+    const ownerId = await app.createTestUser();
+    const outsiderId = await app.createTestUser();
+    const items = await createItems(ownerId);
+    const owner = await connect(ownerId);
+    const outsider = await connect(outsiderId);
+
+    try {
+      for (const type of types) {
+        const uri = `openjii://${type}/${items[type].id}`;
+        const first = await owner.readResource({ uri });
+        expect(await readError(outsider, uri)).toMatchObject({
+          code: -32602,
+          data: { uri, status: 403 },
+        });
+        expect(await owner.readResource({ uri })).toEqual(first);
+      }
+    } finally {
+      await owner.close();
+      await outsider.close();
+    }
+  });
+
+  it.each([
+    [FETCH_MAX_CHARACTERS, null],
+    [FETCH_MAX_CHARACTERS + 1, FETCH_MAX_CHARACTERS],
+  ])("answers content of %i characters with nextOffset %j", async (size, nextOffset) => {
+    const userId = await app.createTestUser();
+    const macro = await app.createMacro({
+      name: "Sized macro",
+      code: Buffer.from("x", "utf8").toString("base64"),
+      createdBy: userId,
+    });
+    const client = await connect(userId);
+    const resize = async (codeLength: number) => {
+      await app.database
+        .update(macros)
+        .set({ code: Buffer.from("x".repeat(codeLength), "utf8").toString("base64") })
+        .where(eq(macros.id, macro.id));
+    };
+
+    try {
+      const overhead = (await fetchItem(client, { id: macro.id, type: "macro" })).length - 1;
+      await resize(size - overhead);
+      const first = await fetchItem(client, { id: macro.id, type: "macro" });
+      expect(first).toMatchObject({ length: size, nextOffset });
+      expect(first.content.length).toBe(Math.min(size, FETCH_MAX_CHARACTERS));
+      if (first.nextOffset !== null) {
+        const last = await fetchItem(client, {
+          id: macro.id,
+          offset: first.nextOffset,
+          revision: first.revision,
+        });
+        expect(last).toMatchObject({ offset: FETCH_MAX_CHARACTERS, nextOffset: null });
+        expect(JSON.parse(first.content + last.content)).toMatchObject({
+          code: "x".repeat(size - overhead),
+        });
+      }
+    } finally {
+      await client.close();
+    }
+  });
+
   it("answers another account at the address exactly as fetch does", async () => {
     const ownerId = await app.createTestUser();
     const readerId = await app.createTestUser();
@@ -600,10 +665,10 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
         arguments: { query: "stomata" },
       });
       expect(result.isError).not.toBe(true);
-      const links = z
-        .array(z.object({ type: z.string() }).loose())
-        .parse(result.content)
-        .filter(({ type }) => type === "resource_link");
+      const blocks = z.array(z.object({ type: z.string() }).loose()).parse(result.content);
+      const text = z.object({ type: z.literal("text"), text: z.string() }).parse(blocks[0]);
+      expect(JSON.parse(text.text)).toEqual(result.structuredContent);
+      const links = blocks.filter(({ type }) => type === "resource_link");
       expect(links).toHaveLength(types.length);
       expect(links).toEqual(
         expect.arrayContaining(
@@ -615,6 +680,18 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
           })),
         ),
       );
+
+      const { results } = zSearchToolOutput.parse(result.structuredContent);
+      const hits = results.filter((hit) => zFetchItemType.safeParse(hit.type).success);
+      expect(hits).toHaveLength(types.length);
+      for (const hit of hits) {
+        expect(await fetchItem(client, { id: hit.id, type: hit.type })).toMatchObject({
+          type: hit.type,
+          id: hit.id,
+          title: hit.title,
+          url: hit.url,
+        });
+      }
     } finally {
       await client.close();
     }
