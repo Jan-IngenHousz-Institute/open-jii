@@ -9,7 +9,9 @@ import {
   inArray,
   isLivingUser,
   lockUserAccount,
+  oauthAccessTokens,
   oauthConsents,
+  oauthRefreshTokens,
   sql,
   verifications,
 } from "@repo/database";
@@ -34,8 +36,6 @@ const codeGrant = authorizationCodeOwner.extend({
   resource: z.array(z.string()).optional(),
 });
 
-type CodeGrant = z.infer<typeof codeGrant>;
-
 const userInfoRequest = z.object({ userinfo: z.record(z.string(), z.unknown()) });
 
 const providerClaims = z.object({
@@ -43,19 +43,30 @@ const providerClaims = z.object({
   advertisedMetadata: z.object({ claims_supported: z.array(z.string()).optional() }).optional(),
 });
 
-const writtenApproval = z.object({
-  id: z.string(),
+const approvalGrant = z.object({
+  scopes: z.array(z.string()),
+  resources: z.array(z.string()).nullish(),
+  requestedUserInfoClaims: z.array(z.string()).nullish(),
+});
+
+const approvalInput = approvalGrant.extend({
   userId: z.string(),
   clientId: z.string(),
-  scopes: z.array(z.string()),
   updatedAt: z.date(),
 });
 
-interface ApprovalGrant {
-  scopes: string[];
-  resources: string[] | null;
-  requestedUserInfoClaims: string[] | null;
-}
+const writtenApproval = approvalInput.extend({ id: z.string() });
+
+type ApprovalGrant = z.infer<typeof approvalGrant>;
+type ApprovalUpdate = Parameters<DBAdapter["update"]>[0];
+
+const postgresUuid = /^[0-9a-f]{4}(?:-?[0-9a-f]{4}){7}$/i;
+
+// PostgreSQL accepts braces and optional separators between four-digit groups.
+export const oauthConsentId = z.string().refine((id) => {
+  const digits = id.startsWith("{") && id.endsWith("}") ? id.slice(1, -1) : id;
+  return postgresUuid.test(digits);
+});
 
 // The claims the provider matches userinfo requests against.
 function supportedClaims(options: BetterAuthOptions) {
@@ -76,17 +87,13 @@ function requestedUserInfoClaims(claims: string | undefined, supported: readonly
   return Object.keys(userinfo).filter((name) => supported.includes(name));
 }
 
-// The provider's own check before it issues a code: scopes, userinfo claims, then resources.
-function approvalCovers(approval: ApprovalGrant, code: CodeGrant, supported: readonly string[]) {
-  const within = (requested: string[], granted: string[] | null) =>
-    requested.every((entry) => (granted ?? []).includes(entry));
+function approvalCovers(approval: ApprovalGrant, grant: ApprovalGrant) {
+  const within = (requested: string[] | null | undefined, granted: string[] | null | undefined) =>
+    (requested ?? []).every((entry) => granted?.includes(entry));
   return (
-    within(code.query.scope?.split(" ").filter(Boolean) ?? [], approval.scopes) &&
-    within(
-      requestedUserInfoClaims(code.query.claims, supported),
-      approval.requestedUserInfoClaims,
-    ) &&
-    within(code.resource ?? [], approval.resources)
+    within(grant.scopes, approval.scopes) &&
+    within(grant.requestedUserInfoClaims, approval.requestedUserInfoClaims) &&
+    within(grant.resources, approval.resources)
   );
 }
 
@@ -105,6 +112,23 @@ export async function removeAuthorizationCodes(tx: DbOrTx, userId: string, clien
   }
 }
 
+async function revokeNarrowedGrant(
+  tx: Transaction,
+  before: ApprovalGrant,
+  after: z.infer<typeof writtenApproval>,
+) {
+  if (approvalCovers(after, before)) return;
+  const { userId, clientId } = after;
+  // The refresh-token delete also cascades to its access tokens. Some opaque tokens have no refresh token.
+  await tx
+    .delete(oauthRefreshTokens)
+    .where(and(eq(oauthRefreshTokens.userId, userId), eq(oauthRefreshTokens.clientId, clientId)));
+  await tx
+    .delete(oauthAccessTokens)
+    .where(and(eq(oauthAccessTokens.userId, userId), eq(oauthAccessTokens.clientId, clientId)));
+  await removeAuthorizationCodes(tx, userId, clientId);
+}
+
 function firstRow<Row>(rows: Row[]): Row | undefined {
   return rows[0];
 }
@@ -116,6 +140,32 @@ function textField(data: object, field: string) {
 
 function approvalUserId({ model, data }: CreateInput<unknown>) {
   return model === "oauthConsent" ? textField(data, "userId") : undefined;
+}
+
+function userToken({ model, data }: CreateInput<unknown>) {
+  if (model !== "oauthAccessToken" && model !== "oauthRefreshToken") return undefined;
+  const userId = textField(data, "userId");
+  if (!userId) return undefined;
+  return {
+    userId,
+    clientId: z.string().parse(textField(data, "clientId")),
+    grant: approvalGrant.parse(data),
+  };
+}
+
+async function lockedApproval(
+  tx: Transaction,
+  userId: string,
+  clientId: string,
+  lock: "share" | "update",
+) {
+  return firstRow(
+    await tx
+      .select()
+      .from(oauthConsents)
+      .where(and(eq(oauthConsents.userId, userId), eq(oauthConsents.clientId, clientId)))
+      .for(lock),
+  );
 }
 
 // Account closure takes this lock in update mode and removes approvals before it commits.
@@ -131,10 +181,9 @@ async function assertOpenAccount(tx: Transaction, userId: string) {
 // The transaction id never repeats, and each transaction here writes one approval.
 async function committedWrite(
   tx: Transaction,
-  row: unknown,
-  before?: { scopes: string[] },
+  approval: z.infer<typeof writtenApproval>,
+  before?: ApprovalGrant,
 ): Promise<OAuthApprovalWrite> {
-  const approval = writtenApproval.parse(row);
   const [{ writeId }] = await tx.execute<{ writeId: string }>(
     sql`select pg_current_xact_id()::text as "writeId"`,
   );
@@ -156,6 +205,27 @@ function storedCode({ model, data }: CreateInput<unknown>) {
   return codeGrant.safeParse(JSON.parse(value)).data ?? null;
 }
 
+async function updateApproval<T>(
+  tx: Transaction,
+  adapter: DBAdapter,
+  input: ApprovalUpdate,
+  before: ApprovalGrant,
+) {
+  const updated = await adapter.update<T>({
+    ...input,
+    update: {
+      ...input.update,
+      ...("resources" in input.update
+        ? { resources: approvalGrant.shape.resources.parse(input.update.resources) ?? null }
+        : {}),
+    },
+  });
+  if (!updated) return { row: updated, write: undefined };
+  const after = writtenApproval.parse(updated);
+  await revokeNarrowedGrant(tx, before, after);
+  return { row: updated, write: await committedWrite(tx, after, before) };
+}
+
 export function withOAuthConsentStorage(
   adapterOver: AdapterOver,
   database: DatabaseInstance,
@@ -165,16 +235,62 @@ export function withOAuthConsentStorage(
   const claims = supportedClaims(options);
   return {
     ...adapter,
+    async findOne<T>(input: Parameters<DBAdapter["findOne"]>[0]): Promise<T | null> {
+      const id = approvalTargetId(input);
+      if (id !== undefined && !oauthConsentId.safeParse(id).success) return null;
+      return adapter.findOne<T>(input);
+    },
     async create<T extends Record<string, unknown>, R = T>(input: CreateInput<T>): Promise<R> {
       const userId = approvalUserId(input);
-      if (userId !== undefined) {
+      const clientId = userId === undefined ? undefined : textField(input.data, "clientId");
+      if (userId !== undefined && clientId !== undefined) {
         const { row, write } = await database.transaction(async (tx) => {
           await assertOpenAccount(tx, userId);
-          const created = await adapterOver(tx).create<T, R>(input);
-          return { row: created, write: await committedWrite(tx, created) };
+          // A first approval has no row to lock. Recheck after serializing creates for this pair.
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtext('oauth_consent'), hashtext(${JSON.stringify([userId, clientId])}))`,
+          );
+          const before = await lockedApproval(tx, userId, clientId, "update");
+          const transactionAdapter = adapterOver(tx);
+          if (before) {
+            const { scopes, resources, requestedUserInfoClaims, updatedAt } = approvalInput.parse(
+              input.data,
+            );
+            return updateApproval<R>(
+              tx,
+              transactionAdapter,
+              {
+                model: input.model,
+                where: [{ field: "id", value: before.id }],
+                update: { scopes, resources, requestedUserInfoClaims, updatedAt },
+              },
+              before,
+            );
+          }
+          const created = await transactionAdapter.create<T, R>(input);
+          return {
+            row: created,
+            write: await committedWrite(tx, writtenApproval.parse(created)),
+          };
         });
-        await recordOAuthApprovalWrite(write);
-        return row;
+        if (write) await recordOAuthApprovalWrite(write);
+        return row as R;
+      }
+
+      const token = userToken(input);
+      if (token) {
+        return database.transaction(async (tx) => {
+          // Keep the account, approval and token lock order used during grant removal.
+          await lockUserAccount(tx, token.userId);
+          const approval = await lockedApproval(tx, token.userId, token.clientId, "share");
+          if (!approval || !approvalCovers(approval, token.grant)) {
+            throw new APIError("BAD_REQUEST", {
+              error: "invalid_grant",
+              error_description: "The approval does not cover this grant.",
+            });
+          }
+          return adapterOver(tx).create<T, R>(input);
+        });
       }
 
       const code = storedCode(input);
@@ -184,27 +300,20 @@ export function withOAuthConsentStorage(
       // a code stored while the row is held here is swept or predates the change, and one that
       // waits reads the approval as it now stands.
       return database.transaction(async (tx) => {
-        const approval = firstRow(
-          await tx
-            .select({
-              scopes: oauthConsents.scopes,
-              resources: oauthConsents.resources,
-              requestedUserInfoClaims: oauthConsents.requestedUserInfoClaims,
-            })
-            .from(oauthConsents)
-            .where(
-              and(
-                eq(oauthConsents.userId, code.userId),
-                eq(oauthConsents.clientId, code.query.client_id),
-              ),
-            )
-            .for("share"),
-        );
-        if (!approval || !approvalCovers(approval, code, claims)) return null as R;
+        const approval = await lockedApproval(tx, code.userId, code.query.client_id, "share");
+        if (
+          !approval ||
+          !approvalCovers(approval, {
+            scopes: code.query.scope?.split(" ").filter(Boolean) ?? [],
+            requestedUserInfoClaims: requestedUserInfoClaims(code.query.claims, claims),
+            resources: code.resource,
+          })
+        )
+          return null as R;
         return adapterOver(tx).create<T, R>(input);
       });
     },
-    async update<T>(input: Parameters<DBAdapter["update"]>[0]): Promise<T | null> {
+    async update<T>(input: ApprovalUpdate): Promise<T | null> {
       const id = approvalTargetId(input);
       if (id === undefined) return adapter.update<T>(input);
 
@@ -216,18 +325,22 @@ export function withOAuthConsentStorage(
             .where(eq(oauthConsents.id, id)),
         );
         // The account before the approval row: the order account closure locks them in.
-        if (owner?.userId) await assertOpenAccount(tx, owner.userId);
+        if (!owner) return { row: null, write: undefined };
+        if (!owner.userId) return { row: await adapterOver(tx).update<T>(input), write: undefined };
+        await assertOpenAccount(tx, owner.userId);
         const before = firstRow(
           await tx
-            .select({ scopes: oauthConsents.scopes })
+            .select({
+              scopes: oauthConsents.scopes,
+              resources: oauthConsents.resources,
+              requestedUserInfoClaims: oauthConsents.requestedUserInfoClaims,
+            })
             .from(oauthConsents)
             .where(eq(oauthConsents.id, id))
             .for("update"),
         );
         if (!before) return { row: null, write: undefined };
-        const updated = await adapterOver(tx).update<T>(input);
-        const write = owner?.userId ? await committedWrite(tx, updated, before) : undefined;
-        return { row: updated, write };
+        return updateApproval<T>(tx, adapterOver(tx), input, before);
       });
       if (write) await recordOAuthApprovalWrite(write);
       return row;
