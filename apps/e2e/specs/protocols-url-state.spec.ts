@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import postgres from "postgres";
 
@@ -43,11 +44,12 @@ async function withFixtureDb<T>(run: (sql: postgres.Sql) => Promise<T>): Promise
 }
 
 /**
- * 25 extra multispeq protocols so `family=multispeq` has 31 rows: a genuine, unclamped page 2.
- * Inserted in one transaction and removed by id, so a failed setup leaves nothing behind and the
- * teardown never touches rows another user or run created under the same name.
+ * 25 extra multispeq protocols named with a per-run token, so searching the token yields 25 rows:
+ * a genuine, unclamped page 2. Protocol names are globally unique, so the token keeps parallel runs
+ * and rows left by an interrupted run from colliding. Inserted in one transaction and removed by
+ * id, so a failed setup leaves nothing behind and the teardown touches only this run's rows.
  */
-async function insertOverflowProtocols(): Promise<string[]> {
+async function insertOverflowProtocols(token: string): Promise<string[]> {
   return withFixtureDb(async (sql) => {
     const rows = await sql<{ organizationId: string | null; createdBy: string }[]>`
       select p.organization_id as "organizationId", p.created_by as "createdBy"
@@ -61,7 +63,7 @@ async function insertOverflowProtocols(): Promise<string[]> {
     return sql.begin(async (tx) => {
       const ids: string[] = [];
       for (let index = 1; index <= OVERFLOW_COUNT; index += 1) {
-        const name = `${OVERFLOW_PREFIX} ${String(index).padStart(2, "0")}`;
+        const name = `${OVERFLOW_PREFIX} ${token} ${String(index).padStart(2, "0")}`;
         const [row] = await tx<[{ id: string }]>`
           insert into protocols (name, family, code, created_by, organization_id)
           values (
@@ -220,30 +222,35 @@ test("an old link with spaces, punctuation, ampersand and Unicode in the search 
 });
 
 test("a valid non-default page reaches the API and renders its own rows", async ({ page }) => {
+  const token = randomUUID().slice(0, 8);
   let overflowIds: string[] = [];
   try {
-    overflowIds = await insertOverflowProtocols();
+    overflowIds = await insertOverflowProtocols(token);
     const sort = JSON.stringify([{ field: "name", direction: "asc" }]);
     const response = page.waitForResponse(
       (candidate) =>
         protocolListUrl.test(candidate.url()) &&
         new URL(candidate.url()).searchParams.get("page") === "2",
     );
-    await page.goto(`${listPath}?family=multispeq&sort=${encodeURIComponent(sort)}&page=2`);
+    await page.goto(
+      `${listPath}?family=multispeq&q=${token}&sort=${encodeURIComponent(sort)}&page=2`,
+    );
     await dismissCookieBanner(page);
     await response;
     await checkpoint(page, "page-2-loaded");
 
-    // Page size is 20; 6 seeded + 25 overflow multispeq rows sorted by name asc put
-    // Overflow 01-14 on page 1 and Overflow 15-25 on page 2, with every [Seed] row on page 1.
+    // Page size is 20; the token matches only this run's 25 rows, sorted by name asc, so
+    // 01-20 sit on page 1 and 21-25 on page 2.
     await expect(
-      page.getByRole("link", { name: `${OVERFLOW_PREFIX} 15`, exact: true }),
+      page.getByRole("link", { name: `${OVERFLOW_PREFIX} ${token} 21`, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: `${OVERFLOW_PREFIX} 14`, exact: true }),
+      page.getByRole("link", { name: `${OVERFLOW_PREFIX} ${token} 20`, exact: true }),
     ).toHaveCount(0);
     await expect(page.getByRole("link", { name: /^\[Seed\]/ })).toHaveCount(0);
-    expect(new URL(page.url()).searchParams.get("page")).toBe("2");
+    const current = new URL(page.url());
+    expect(current.searchParams.get("page")).toBe("2");
+    expect(current.searchParams.get("q")).toBe(token);
   } finally {
     await removeOverflowProtocols(overflowIds);
   }
