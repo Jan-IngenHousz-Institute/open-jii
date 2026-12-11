@@ -50,6 +50,24 @@ locals {
   }
   serving_store_feed = length(local.serving_store_feed_settings) > 0
 
+  # Dev's always-on pipelines run on weekdays between these hours. The stream keeps a week, so what
+  # arrives over a weekend waits for Monday's start.
+  pipeline_hours = {
+    start_hour = 7
+    stop_hour  = 19
+    timezone   = "Europe/Amsterdam"
+  }
+
+  # While they are stopped, and for three hours after a start, the alerts and the status page do not
+  # read lateness, a stall or a backlog as a fault. Three hours, because the macro pipeline can still
+  # be catching up an hour and a half after the start, and a latency reading stays the newest one
+  # for up to 75 minutes when nothing follows it.
+  pipeline_quiet_hours = {
+    from_hour  = local.pipeline_hours.stop_hour
+    until_hour = local.pipeline_hours.start_hour + 3
+    timezone   = local.pipeline_hours.timezone
+  }
+
   # Only while the feed is on do the pipelines carry it: a settings change starts a pipeline
   # before a release has deployed the notebook.
   centrum_feed_notebooks = local.serving_store_feed ? ["/Workspace/Shared/.bundle/open-jii/dev/notebooks/src/pipelines/centrum/serving_store_feed"] : []

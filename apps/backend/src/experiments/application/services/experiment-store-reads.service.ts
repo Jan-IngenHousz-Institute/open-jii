@@ -95,6 +95,17 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
     return this.numberAnswers.typed(experimentId, withCustomMetadata.value);
   }
 
+  latestRowAt(
+    experimentId: string,
+    tableType: ExperimentTableType,
+    identifier: string,
+    signal: AbortSignal,
+  ): Promise<Result<string | null>> {
+    return this.store.readUntil(signal, () =>
+      this.store.getExperimentTableLatestRowAt(experimentId, tableType, identifier),
+    );
+  }
+
   viewColumns(
     tableType: ExperimentTableType,
     identifier: string,

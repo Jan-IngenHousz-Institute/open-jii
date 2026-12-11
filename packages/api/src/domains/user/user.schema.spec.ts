@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import {
+  PROFILE_INTEREST_MAX_LENGTH,
   zUser,
   zUserList,
   zSearchUsersQuery,
@@ -10,6 +11,13 @@ import {
   zUserMetadata,
   zUserProfileResponse,
   zUserSearchResult,
+  zProfilePosition,
+  zProfileAffiliation,
+  zProfileCountry,
+  zProfileLink,
+  zProfileLinks,
+  zProfileInterest,
+  zProfileInterests,
 } from "./user.schema.ts";
 
 describe("User Schema", () => {
@@ -193,6 +201,12 @@ describe("User Schema", () => {
       expect(result).toEqual(profile);
     });
 
+    it("accepts a body without the name, for a profile that already exists", () => {
+      expect(zCreateUserProfileBody.parse({ affiliation: "KNUST" })).toEqual({
+        affiliation: "KNUST",
+      });
+    });
+
     it("should reject short first name", () => {
       const profile = {
         firstName: "J",
@@ -210,6 +224,25 @@ describe("User Schema", () => {
 
       expect(() => zCreateUserProfileBody.parse(profile)).toThrow();
     });
+
+    it("takes as expected lists ones the list rules would refuse, and bounds their size", () => {
+      const stored = {
+        expectedResearchInterests: [
+          "Cowpea",
+          "cowpea",
+          "x".repeat(PROFILE_INTEREST_MAX_LENGTH + 1),
+        ],
+        expectedLinks: [{ label: "", url: "knust.edu.gh/lab" }],
+      };
+
+      expect(zCreateUserProfileBody.parse(stored)).toEqual(stored);
+      expect(() =>
+        zCreateUserProfileBody.parse({ expectedResearchInterests: Array(51).fill("cowpea") }),
+      ).toThrow();
+      expect(() =>
+        zCreateUserProfileBody.parse({ expectedLinks: [{ label: "x".repeat(1001), url: "" }] }),
+      ).toThrow();
+    });
   });
 
   describe("zUserProfileResponse", () => {
@@ -219,6 +252,11 @@ describe("User Schema", () => {
       bio: null,
       activated: true,
       avatarUrl: null,
+      position: null,
+      affiliation: null,
+      country: null,
+      links: [],
+      researchInterests: [],
     };
 
     it.each(["0000-0002-1825-0097", "0000-0002-9079-593X"])("accepts the iD %s", (orcidId) => {
@@ -231,6 +269,63 @@ describe("User Schema", () => {
 
     it("rejects a missing iD", () => {
       expect(zUserProfileResponse.safeParse(profile).success).toBe(false);
+    });
+  });
+
+  describe("profile fields on the response", () => {
+    const profile = {
+      firstName: "Amara",
+      lastName: "Okafor",
+      bio: null,
+      activated: true,
+      avatarUrl: null,
+      orcidId: null,
+      position: "Lab manager",
+      affiliation: "Kwame Nkrumah University of Science and Technology",
+      country: "GH",
+      links: [{ label: "Lab", url: "https://knust.edu.gh/x" }],
+      researchInterests: ["cowpea"],
+    };
+
+    it("carries the five fields", () => {
+      expect(zUserProfileResponse.parse(profile)).toEqual(profile);
+    });
+
+    it.each(["position", "affiliation", "country", "links", "researchInterests"])(
+      "requires %s",
+      (key) => {
+        const { [key as keyof typeof profile]: _dropped, ...rest } = profile;
+        expect(zUserProfileResponse.safeParse(rest).success).toBe(false);
+      },
+    );
+  });
+
+  describe("the affiliation stays off the shapes other people read", () => {
+    const userId = "123e4567-e89b-12d3-a456-426614174000";
+
+    it("drops it from a search row", () => {
+      const parsed = zUserSearchResult.parse({
+        userId,
+        firstName: "Lin",
+        lastName: "Zhao",
+        email: null,
+        bio: null,
+        activated: true,
+        matchedEmail: false,
+        affiliation: "KNUST",
+      });
+      expect(parsed).not.toHaveProperty("affiliation");
+    });
+
+    it("drops it from user metadata", () => {
+      const parsed = zUserMetadata.parse({
+        userId,
+        firstName: "Lin",
+        lastName: "Zhao",
+        avatarUrl: null,
+        affiliation: "KNUST",
+      });
+      expect(parsed).not.toHaveProperty("affiliation");
     });
   });
 
@@ -321,5 +416,159 @@ describe("user search exact-match evidence", () => {
       matchedEmail: true,
     });
     expect(zUserSearchResult.parse({ ...row, matchedEmail: false }).matchedEmail).toBe(false);
+  });
+});
+
+describe("profile field rules", () => {
+  describe.each([
+    ["zProfilePosition", zProfilePosition, 120],
+    ["zProfileAffiliation", zProfileAffiliation, 200],
+  ] as const)("%s", (_name, schema, max) => {
+    it(`accepts ${max} characters`, () => {
+      expect(schema.parse("a".repeat(max))).toBe("a".repeat(max));
+    });
+
+    it(`refuses ${max + 1} characters`, () => {
+      expect(schema.safeParse("a".repeat(max + 1)).success).toBe(false);
+    });
+
+    it("trims before measuring", () => {
+      expect(schema.parse(`  ${"a".repeat(max)}  `)).toBe("a".repeat(max));
+    });
+
+    it("turns an empty or blank string into null", () => {
+      expect(schema.parse("")).toBeNull();
+      expect(schema.parse("   ")).toBeNull();
+    });
+
+    it("accepts null", () => {
+      expect(schema.parse(null)).toBeNull();
+    });
+  });
+
+  describe("zProfileCountry", () => {
+    it("accepts a code from the list", () => {
+      expect(zProfileCountry.parse("GH")).toBe("GH");
+    });
+
+    it.each(["gh", "XK", "GHA", ""])("refuses %j", (code) => {
+      expect(zProfileCountry.safeParse(code).success).toBe(false);
+    });
+
+    it("accepts null", () => {
+      expect(zProfileCountry.parse(null)).toBeNull();
+    });
+  });
+
+  describe("zProfileLink", () => {
+    const link = (url: string, label = "Lab") => ({ label, url });
+
+    it("accepts an https address", () => {
+      expect(zProfileLink.parse(link("https://knust.edu.gh/x"))).toEqual(
+        link("https://knust.edu.gh/x"),
+      );
+    });
+
+    it.each(["javascript:alert(1)", "data:text/html,x", "knust.edu.gh/x", "ftp://knust.edu.gh/x"])(
+      "refuses %j",
+      (url) => {
+        expect(zProfileLink.safeParse(link(url)).success).toBe(false);
+      },
+    );
+
+    it("accepts an address of 500 characters and refuses 501", () => {
+      const base = "https://knust.edu.gh/";
+      expect(zProfileLink.safeParse(link(base + "a".repeat(500 - base.length))).success).toBe(true);
+      expect(zProfileLink.safeParse(link(base + "a".repeat(501 - base.length))).success).toBe(
+        false,
+      );
+    });
+
+    it("trims the label and holds it to 1 to 40 characters", () => {
+      const url = "https://knust.edu.gh/x";
+      expect(zProfileLink.parse(link(url, `  ${"a".repeat(40)}  `)).label).toBe("a".repeat(40));
+      expect(zProfileLink.safeParse(link(url, "a".repeat(41))).success).toBe(false);
+      expect(zProfileLink.safeParse(link(url, "a")).success).toBe(true);
+      expect(zProfileLink.safeParse(link(url, "   ")).success).toBe(false);
+    });
+  });
+
+  describe("zProfileLinks", () => {
+    const links = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ label: `Link ${i}`, url: `https://a.org/${i}` }));
+
+    it("accepts five and refuses six", () => {
+      expect(zProfileLinks.safeParse(links(5)).success).toBe(true);
+      expect(zProfileLinks.safeParse(links(6)).success).toBe(false);
+    });
+  });
+
+  describe("zProfileInterest", () => {
+    it("trims and holds it to 1 to 40 characters", () => {
+      expect(zProfileInterest.parse(`  ${"a".repeat(40)}  `)).toBe("a".repeat(40));
+      expect(zProfileInterest.safeParse("a".repeat(41)).success).toBe(false);
+      expect(zProfileInterest.safeParse("a").success).toBe(true);
+      expect(zProfileInterest.safeParse("  ").success).toBe(false);
+    });
+  });
+
+  describe("zProfileInterests", () => {
+    const interests = (count: number) => Array.from({ length: count }, (_, i) => `interest ${i}`);
+
+    it("accepts ten and refuses eleven", () => {
+      expect(zProfileInterests.safeParse(interests(10)).success).toBe(true);
+      expect(zProfileInterests.safeParse(interests(11)).success).toBe(false);
+    });
+
+    it("refuses two that differ only in case", () => {
+      const result = zProfileInterests.safeParse(["Cowpea", "drought", "cowpea"]);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual([2]);
+    });
+
+    it("refuses two that differ only in surrounding spaces", () => {
+      expect(zProfileInterests.safeParse(["cowpea", " cowpea "]).success).toBe(false);
+    });
+  });
+
+  describe("zCreateUserProfileBody with the profile fields", () => {
+    const name = { firstName: "Amara", lastName: "Okafor" };
+
+    it("leaves keys that were not sent absent", () => {
+      const parsed = zCreateUserProfileBody.parse(name);
+      for (const key of ["position", "affiliation", "country", "links", "researchInterests"]) {
+        expect(parsed).not.toHaveProperty(key);
+      }
+    });
+
+    it("accepts all five and keeps null and empty lists", () => {
+      expect(
+        zCreateUserProfileBody.parse({
+          ...name,
+          position: " Lab manager ",
+          affiliation: "",
+          country: null,
+          links: [],
+          researchInterests: [],
+        }),
+      ).toEqual({
+        ...name,
+        position: "Lab manager",
+        affiliation: null,
+        country: null,
+        links: [],
+        researchInterests: [],
+      });
+    });
+
+    it("refuses a sixth link and an eleventh interest", () => {
+      const links = Array.from({ length: 6 }, (_, i) => ({
+        label: "L",
+        url: `https://a.org/${i}`,
+      }));
+      const researchInterests = Array.from({ length: 11 }, (_, i) => `i${i}`);
+      expect(zCreateUserProfileBody.safeParse({ ...name, links }).success).toBe(false);
+      expect(zCreateUserProfileBody.safeParse({ ...name, researchInterests }).success).toBe(false);
+    });
   });
 });
