@@ -318,9 +318,10 @@ async function passToServingStore(
   deps.write(`${instance} now accepts the new password. ${user.restart}\n`);
 }
 
-export function secretsManager(profile: string) {
-  // The secrets live in eu-central-1 in both accounts, whatever region the profile names.
-  const client = new SecretsManagerClient({ profile, region: "eu-central-1" });
+export function secretsManager(profile: string, region = "eu-central-1") {
+  // The secrets live in eu-central-1 in both accounts, whatever region the profile names. DR's live
+  // in eu-west-1.
+  const client = new SecretsManagerClient({ profile, region });
   return {
     read: async (name: string): Promise<string | null> => {
       try {

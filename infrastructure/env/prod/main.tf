@@ -2135,8 +2135,10 @@ module "serving_store" {
   security_group_id = module.vpc.serving_store_security_group_id
   http_port         = module.vpc.serving_store_port
 
-  instance_type       = "r7g.large"
-  data_volume_size_gb = 200
+  instance_type = "r7g.large"
+  # Room for a reload of all beside the rows it replaces, and for the merge after it, which needs
+  # twice its largest month free (docs/runbooks/procedures/serving-store-reload.md).
+  data_volume_size_gb = 400
 
   tags = {
     Environment = var.environment
@@ -2168,9 +2170,11 @@ module "serving_store_secret_scope" {
   }
 }
 
-# Two write partitions at a time on one worker, so a reload leaves the store's second core to its
-# merges and reads, behind a driver that only collects counts. Both are r6id, whose local disk a job
-# cluster needs: Databricks refuses a node type without one, such as m7i, unless EBS is attached.
+# One worker behind a driver that only collects counts. The worker's 16 cores send all four of the
+# writer's partitions to the store at once, where dev's two-core worker sends two and leaves the
+# store's second core to its merges and reads. Prod's first load ran that way into a store nobody
+# read; a reload while users read it is not measured. Both are r6id, whose local disk a job cluster
+# needs: Databricks refuses a node type without one, such as m7i, unless EBS is attached.
 module "serving_store_reload_cluster_policy" {
   source = "../../modules/databricks/cluster-policy"
 
@@ -2182,9 +2186,11 @@ module "serving_store_reload_cluster_policy" {
       type  = "fixed"
       value = "job"
     }
+    # The worker's local disk holds the load's shuffle, which for a reload of all is every row of a
+    # gold table. Prod's tables need more than r6id.large's 118 GB.
     node_type_id = {
       type  = "fixed"
-      value = "r6id.large"
+      value = "r6id.4xlarge"
     }
     driver_node_type_id = {
       type  = "fixed"
@@ -2261,7 +2267,7 @@ module "serving_store_reload_job" {
       compute_type  = "new_cluster"
       notebook_path = "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/tasks/serving_store_reload_task"
 
-      node_type_id        = "r6id.large"
+      node_type_id        = "r6id.4xlarge"
       driver_node_type_id = "r6id.large"
       num_workers         = 1
       data_security_mode  = "SINGLE_USER"
