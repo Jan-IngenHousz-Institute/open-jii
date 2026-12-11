@@ -1,7 +1,7 @@
 # Build Artifacts Workflow
-# Builds, scans and pushes the image of every app a release deploys, tagged with the release's
-# commit, before the release applies or rolls out anything. An image an earlier run of the same
-# commit pushed is reused.
+# Builds, scans and pushes the image of every app a release deploys, and the web app's build packed
+# as an image, each tagged with the release's commit, before the release applies or rolls out
+# anything. An image an earlier run of the same commit pushed is reused.
 
 name: Build Artifacts Workflow
 
@@ -33,6 +33,11 @@ on:
         default: "[]"
       calibration:
         description: "Build the calibration sandbox image"
+        required: false
+        type: boolean
+        default: false
+      web:
+        description: "Build the web app"
         required: false
         type: boolean
         default: false
@@ -121,3 +126,120 @@ jobs:
           trivyignores: ${{ matrix.trivyignores }}
           use-gha-cache: ${{ matrix.cache }}
           cache-scope: ${{ matrix.cache_scope }}
+
+  # The build holds keys Next generates, such as the preview mode's, so it is kept in the private
+  # open-jii-web registry, packed as an image, and never as a workflow artifact, which this public
+  # repository would publish.
+  web:
+    name: Build web
+    if: inputs.web
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      # The tag cannot be overwritten, so a rerun of a commit reuses its build.
+      - name: Look for this commit's build
+        id: lookup
+        uses: ./.github/actions/ecr-image-lookup
+        with:
+          registry: ${{ steps.login-ecr.outputs.registry }}
+          repository: open-jii-web
+          tag: ${{ inputs.ref }}
+
+      - name: Build with OpenNext
+        if: steps.lookup.outputs.exists != 'true'
+        uses: ./.github/actions/opennext-build
+        with:
+          environment: ${{ inputs.environment }}
+          web-base-origin: ${{ vars.WEB_BASE_ORIGIN }}
+          posthog-key: ${{ secrets.POSTHOG_KEY }}
+          contentful-space-id: ${{ secrets.CONTENTFUL_SPACE_ID }}
+          contentful-access-token: ${{ secrets.CONTENTFUL_ACCESS_TOKEN }}
+
+      # PostHog maps minified browser stack traces back to source with these. Injecting marks each
+      # chunk with an id, so it runs before the assets are published. A PostHog outage or a missing
+      # key must not block a release, so the step never fails the job.
+      - name: Upload Browser Source Maps to PostHog
+        if: steps.lookup.outputs.exists != 'true'
+        continue-on-error: true
+        env:
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+          POSTHOG_CLI_PROJECT_ID: "80726"
+          POSTHOG_CLI_HOST: https://eu.posthog.com
+          RELEASE_VERSION: ${{ inputs.ref }}
+        run: |
+          if [[ -z "${POSTHOG_CLI_API_KEY}" ]]; then
+            echo "POSTHOG_CLI_API_KEY is not set; skipping the source map upload"
+            exit 0
+          fi
+          pnpm dlx @posthog/cli@0.18.7 sourcemap process \
+            --directory apps/web/.open-next/assets/_next/static \
+            --release-name openjii-web \
+            --release-version "${RELEASE_VERSION}" \
+            --delete-after
+
+      # Source maps stay out of the public bucket whether or not the upload ran.
+      - name: Remove Source Maps from the Public Assets
+        if: steps.lookup.outputs.exists != 'true'
+        run: find apps/web/.open-next/assets -name '*.map' -type f -delete
+
+      - name: Scan the build with Trivy
+        if: steps.lookup.outputs.exists != 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          scan-type: rootfs
+          scan-ref: apps/web/.open-next
+          format: table
+          exit-code: 1
+          severity: CRITICAL
+          scanners: vuln
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+
+      # Next loads the packages it leaves out of its chunks through these links, on first use. The
+      # test unpacks the same zip the rollout uploads and loads each package as Lambda's Node does,
+      # without require() of ES modules, so a build that cannot load one is never tagged.
+      - name: Check the server function loads its packages
+        if: steps.lookup.outputs.exists != 'true'
+        run: |
+          UNPACKED="$RUNNER_TEMP/server-function"
+          (cd apps/web/.open-next/server-functions/default && zip -rqy "$RUNNER_TEMP/server-function.zip" .)
+          unzip -q "$RUNNER_TEMP/server-function.zip" -d "$UNPACKED"
+          cd "$UNPACKED/apps/web/.next"
+          shopt -s nullglob
+          for external in node_modules/[!@]* node_modules/@*/*; do
+            name="${external#node_modules/}"
+            node --no-experimental-require-module --input-type=module -e 'await import(process.argv[1])' "$name" || {
+              echo "::error::The packed server function cannot load ${name}"
+              exit 1
+            }
+          done
+
+      # An image holding only the files, which keeps the symlinks the server bundle's node_modules has.
+      - name: Pack and push the build
+        if: steps.lookup.outputs.exists != 'true'
+        env:
+          IMAGE: ${{ steps.lookup.outputs.image }}
+        run: |
+          printf 'FROM scratch\nCOPY . /.open-next\n' | docker build --quiet --tag "$IMAGE" --file - apps/web/.open-next
+          docker push --quiet "$IMAGE"
