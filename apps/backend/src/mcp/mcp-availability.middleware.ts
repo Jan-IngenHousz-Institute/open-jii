@@ -16,7 +16,7 @@ import { MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
 import { isSingleBearerAuthorization } from "./mcp-authorization-header";
-import { McpToolCalls } from "./mcp-tool-calls";
+import { McpCalls } from "./mcp-calls";
 
 export const MCP_PATH = "/mcp";
 export const MCP_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource";
@@ -35,7 +35,7 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
   constructor(
     private readonly analytics: AnalyticsAdapter,
     private readonly verifier: BetterAuthTokenVerifier,
-    private readonly toolCalls: McpToolCalls,
+    private readonly calls: McpCalls,
   ) {}
 
   async use(request: Request, response: Response, next: NextFunction): Promise<void> {
@@ -103,6 +103,6 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
       response.status(refusal.status).end(await refusal.text());
       return;
     }
-    this.toolCalls.runAs(caller, next);
+    this.calls.runAs(caller, next);
   }
 }

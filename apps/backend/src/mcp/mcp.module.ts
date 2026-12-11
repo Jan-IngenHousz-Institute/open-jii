@@ -16,7 +16,7 @@ import {
   MCP_READ_SCOPES,
   MCP_RESOURCE_METADATA_PATH,
 } from "./mcp-availability.middleware";
-import { McpToolCalls } from "./mcp-tool-calls";
+import { McpCalls } from "./mcp-calls";
 
 @Module({
   providers: [
@@ -53,7 +53,7 @@ class McpSigningModule {}
       }),
     }),
   ],
-  providers: [UserTools, McpToolCalls],
+  providers: [UserTools, McpCalls],
 })
 export class OpenJiiMcpModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

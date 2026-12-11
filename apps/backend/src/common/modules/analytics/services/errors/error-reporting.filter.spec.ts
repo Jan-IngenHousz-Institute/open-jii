@@ -133,35 +133,41 @@ describe("ErrorReportingFilter", () => {
     }
   });
 
-  it("logs and reports an unexpected MCP tool failure by its tool before rethrowing it", () => {
-    const error = new TypeError("Tool failed");
-    const host = new ExecutionContextHost([{}, { kind: "tool", name: "search" }]);
-    host.setType("mcp");
-    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
-    try {
-      expect(() => filter.catch(error, host)).toThrow(error);
-      expect(log).toHaveBeenCalledWith({
-        msg: "MCP tool request failed",
-        route: "/mcp",
-        status: 500,
-        tool: "search",
-      });
-      expect(reporter.reports).toEqual([
-        {
-          error: expect.any(Error) as unknown,
-          properties: { route: "/mcp", status: 500, tool: "search" },
-        },
-      ]);
-      const reported = reporter.reports[0]?.error as Error;
-      expect(reported.name).toBe("TypeError");
-      expect(reported.stack?.split("\n").slice(1)).toEqual(
-        error.stack?.split("\n").filter((line) => line.startsWith("    at ")),
-      );
-      expect(respond).not.toHaveBeenCalled();
-    } finally {
-      log.mockRestore();
-    }
-  });
+  it.each([
+    ["tool", "search"],
+    ["resource", "experiment"],
+  ] as const)(
+    "logs and reports an unexpected MCP %s failure by its name before rethrowing it",
+    (kind, name) => {
+      const error = new TypeError("Tool failed");
+      const host = new ExecutionContextHost([{}, { kind, name }]);
+      host.setType("mcp");
+      const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+      try {
+        expect(() => filter.catch(error, host)).toThrow(error);
+        expect(log).toHaveBeenCalledWith({
+          msg: "MCP request failed",
+          route: "/mcp",
+          status: 500,
+          [kind]: name,
+        });
+        expect(reporter.reports).toEqual([
+          {
+            error: expect.any(Error) as unknown,
+            properties: { route: "/mcp", status: 500, [kind]: name },
+          },
+        ]);
+        const reported = reporter.reports[0]?.error as Error;
+        expect(reported.name).toBe("TypeError");
+        expect(reported.stack?.split("\n").slice(1)).toEqual(
+          error.stack?.split("\n").filter((line) => line.startsWith("    at ")),
+        );
+        expect(respond).not.toHaveBeenCalled();
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
 
   it("reports an MCP tool failure without the message or cause that quote the agent", () => {
     const sentinel = "agent-argument-7f3c";

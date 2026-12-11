@@ -1,5 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { Logger } from "@nestjs/common";
+import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
+import { ForbiddenException, Logger } from "@nestjs/common";
 import type { LoggerService } from "@nestjs/common";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -13,7 +14,7 @@ import { GlobalSearchUseCase } from "../search/application/use-cases/global-sear
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { MCP_PATH } from "./mcp-availability.middleware";
-import { MCP_TOOL_CALL_MESSAGE } from "./mcp-tool-calls";
+import { MCP_CALL_MESSAGE, settle } from "./mcp-calls";
 
 const app = TestHarness.App;
 const agent = "agent-registered-for-the-token";
@@ -38,7 +39,7 @@ function records() {
         typeof message === "object" &&
         message !== null &&
         "msg" in message &&
-        message.msg === MCP_TOOL_CALL_MESSAGE,
+        message.msg === MCP_CALL_MESSAGE,
     );
 }
 
@@ -93,14 +94,14 @@ async function connect(userId: string) {
 }
 
 function record(
-  tool: ToolName,
+  target: ToolName | { resource: string },
   userId: string,
   outcome: "succeeded" | "refused" | "failed",
   reason?: string,
 ) {
   return {
-    msg: MCP_TOOL_CALL_MESSAGE,
-    tool,
+    msg: MCP_CALL_MESSAGE,
+    ...(typeof target === "string" ? { tool: target } : target),
     clientId: agent,
     userId,
     outcome,
@@ -109,11 +110,54 @@ function record(
   };
 }
 
-describe("MCP tool call records", () => {
+/** Reads an address and keeps the answer, or the refusal an agent would see. */
+async function read(client: Client, uri: string) {
+  try {
+    return await client.readResource({ uri });
+  } catch (error) {
+    return error;
+  }
+}
+
+describe("settle", () => {
+  it.each([
+    ["an HTTP refusal", new ForbiddenException("No access"), "refused", "forbidden"],
+    [
+      "invalid params carrying the refusal's status",
+      new ProtocolError(ProtocolErrorCode.InvalidParams, "No access", { status: 403 }),
+      "refused",
+      "forbidden",
+    ],
+    [
+      "an internal error carrying a refusal's status",
+      new ProtocolError(ProtocolErrorCode.InternalError, "No access", { status: 403 }),
+      "refused",
+      "forbidden",
+    ],
+    [
+      "invalid params without a status",
+      new ProtocolError(ProtocolErrorCode.InvalidParams, "Bad id"),
+      "refused",
+      "invalid_argument",
+    ],
+    [
+      "an internal error without a status",
+      new ProtocolError(ProtocolErrorCode.InternalError, "Down"),
+      "failed",
+      "error",
+    ],
+    ["an unexpected error", new Error("connection reset"), "failed", "error"],
+  ])("settles %s from its status", (_, error, outcome, reason) => {
+    expect(settle(error)).toEqual({ outcome, reason });
+  });
+});
+
+describe("MCP call records", () => {
   it("writes one line per call with the outcome and only the allowed fields", async () => {
     const userId = await app.createTestUser();
     const owner = await app.createTestUser();
     const { experiment } = await app.createExperiment({ name: "Private trial", userId: owner });
+    const { experiment: own } = await app.createExperiment({ name: "Own trial", userId });
     const missingId = crypto.randomUUID();
     const client = await connect(userId);
     vi.spyOn(app.module.get(GlobalSearchUseCase), "execute").mockRejectedValueOnce(
@@ -133,6 +177,9 @@ describe("MCP tool call records", () => {
       for (const [name, args] of calls) {
         await client.callTool({ name, arguments: args });
       }
+      await read(client, `openjii://experiment/${own.id}`);
+      await read(client, `openjii://experiment/${experiment.id}`);
+      await read(client, `openjii://experiment/${missingId}`);
     } finally {
       await client.close();
     }
@@ -145,6 +192,9 @@ describe("MCP tool call records", () => {
       record("fetch", userId, "refused", "invalid_argument"),
       record("search", userId, "refused", "invalid_argument"),
       record("search", userId, "failed", "error"),
+      record({ resource: "experiment" }, userId, "succeeded"),
+      record({ resource: "experiment" }, userId, "refused", "forbidden"),
+      record({ resource: "experiment" }, userId, "refused", "not_found"),
     ]);
   });
 
@@ -162,7 +212,7 @@ describe("MCP tool call records", () => {
     expect(JSON.stringify(records())).not.toContain("an-agent-naming-itself");
   });
 
-  it("keeps what the agent sent and what the tools answered out of the logs and error reports", async () => {
+  it("keeps what the agent sent and what it was answered out of the logs and error reports", async () => {
     const asked = "sentinel-asked-5d1e";
     const answered = "sentinel-answered-93ab";
     const userId = await app.createTestUser({ name: `Researcher ${answered}` });
@@ -203,13 +253,16 @@ describe("MCP tool call records", () => {
       ] as const) {
         answers.push(await client.callTool({ name, arguments: args }));
       }
+      for (const id of [experiment.id, hidden.id, missingId]) {
+        answers.push(await read(client, `openjii://experiment/${id}`));
+      }
     } finally {
       await client.close();
     }
 
     // The tools did answer with the sentinels, so their absence below means something.
     expect(JSON.stringify(answers)).toContain(answered);
-    expect(records()).toHaveLength(10);
+    expect(records()).toHaveLength(13);
     expect(reports).toHaveLength(1);
 
     const secrets = [asked, answered, experiment.id, hidden.id, missingId];

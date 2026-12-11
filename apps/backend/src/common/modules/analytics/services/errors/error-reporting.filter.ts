@@ -25,13 +25,15 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
   override catch(exception: unknown, host: ArgumentsHost): void {
     if (host.getType<string>() === "mcp") {
       if (this.reporter.isServerError(exception)) {
-        const tool = McpExecutionContext.create(host).getName();
+        const call = McpExecutionContext.create(host);
+        const name = call.getName();
+        const kind = call.getKind() === "resource" ? "resource" : "tool";
         const details = {
           route: "/mcp",
           status: exception instanceof HttpException ? exception.getStatus() : 500,
-          ...(typeof tool === "string" && { tool }),
+          ...(typeof name === "string" && { [kind]: name }),
         };
-        this.mcpLogger.error({ msg: "MCP tool request failed", ...details });
+        this.mcpLogger.error({ msg: "MCP request failed", ...details });
         this.reporter.report(withoutMessage(exception), details);
       }
       throw exception;
