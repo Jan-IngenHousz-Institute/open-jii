@@ -35,6 +35,11 @@ jobs:
           dockerfile: apps/backend/Dockerfile
           build-args: PROJECT=backend
           trivyignores: .trivyignore.docker-images.yaml
+      # The image copies workspace packages into node_modules, where Node strips no types, so a
+      # module that loads from the checkout can still fail to load in the image.
+      - name: Load Backend App Module in the image
+        shell: bash
+        run: docker run --rm --entrypoint node open-jii-backend:pr-check --input-type=module -e "await import('./dist/app.module.js')"
 
   database:
     name: Docker Build (Database Migrations)
