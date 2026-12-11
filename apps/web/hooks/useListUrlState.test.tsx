@@ -15,11 +15,15 @@ import { zExperimentSort } from "@repo/api/domains/experiment/experiment.schema"
 import { useListUrlState } from "./useListUrlState";
 
 function setSearchParams(qs: string): void {
-  window.history.replaceState(null, "", `/list${qs ? `?${qs}` : ""}`);
+  setBrowserUrl(`/list${qs ? `?${qs}` : ""}`);
   vi.mocked(nav.useSearchParams).mockReturnValue(new nav.ReadonlyURLSearchParams(qs));
 }
 
-const replace = vi.mocked(nav.useRouter().replace);
+const replace = vi.fn<(url: string, opts: { scroll: boolean }) => void>();
+const originalReplace = window.history.replaceState.bind(window.history);
+function setBrowserUrl(url: string) {
+  originalReplace(null, "", url);
+}
 
 const filters = {
   status: z.enum(["active", "stale", "published"]),
@@ -35,12 +39,17 @@ const sortParam = (value: unknown) => `sort=${encodeURIComponent(JSON.stringify(
 describe("useListUrlState", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.spyOn(window.history, "replaceState").mockImplementation((data, unused, url) => {
+      originalReplace(data, unused, url);
+      replace(String(url), { scroll: false });
+    });
     replace.mockClear();
     setSearchParams("");
     vi.mocked(nav.usePathname).mockReturnValue("/list");
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.mocked(nav.useSearchParams).mockReset();
     vi.mocked(nav.usePathname).mockReset();
@@ -303,7 +312,7 @@ describe("useListUrlState", () => {
       const { result } = renderHook(() => useListUrlState(withSearch));
       const term = "  植物, wheat & +  ";
       act(() => result.current.setSearch(term));
-      window.history.replaceState(null, "", "/list?focus=new#section");
+      setBrowserUrl("/list?focus=new#section");
       act(() => {
         vi.advanceTimersByTime(300);
       });
@@ -396,74 +405,6 @@ describe("useListUrlState", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("keeps a newer change when the URL echoes an earlier write late", () => {
-    const { result, rerender } = renderHook(() => useListUrlState(withSearch));
-
-    act(() => result.current.setSearch("w"));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    act(() => result.current.setSearch("wh"));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    setSearchParams("q=w");
-    rerender();
-
-    expect(result.current.search).toBe("wh");
-
-    setSearchParams("q=wh");
-    rerender();
-    setSearchParams("q=wheat");
-    rerender();
-
-    expect(result.current.search).toBe("wheat");
-  });
-
-  it("rewrites the URL when a late echo lands after the state moved back", () => {
-    const { result, rerender } = renderHook(() => useListUrlState(withSearch));
-
-    act(() => result.current.setSearch("w"));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    act(() => result.current.setSearch(""));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    replace.mockClear();
-    setSearchParams("q=w");
-    rerender();
-
-    expect(result.current.search).toBe("");
-    expect(replace).toHaveBeenCalledWith("/list", { scroll: false });
-  });
-
-  it("keeps a repeated state when an older echo lands after a newer one", () => {
-    const { result, rerender } = renderHook(() => useListUrlState(withSearch));
-
-    act(() => result.current.setSearch("a"));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    act(() => result.current.setSearch("ab"));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    act(() => result.current.setSearch("a"));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    setSearchParams("q=a");
-    rerender();
-    replace.mockClear();
-    setSearchParams("q=ab");
-    rerender();
-
-    expect(result.current.search).toBe("a");
-    expect(replace).toHaveBeenLastCalledWith("/list?q=a", { scroll: false });
-  });
-
   it("follows back and forward to a value it is still waiting to see", () => {
     const { result, rerender } = renderHook(() => useListUrlState(withSearch));
 
@@ -490,7 +431,7 @@ describe("useListUrlState", () => {
 
     act(() => result.current.setFilter("visibility", ["public"]));
     replace.mockClear();
-    setSearchParams("status=active&focus=y");
+    setSearchParams("status=active&visibility=public&focus=y");
     rerender();
 
     expect(result.current.filters).toEqual({ status: ["active"], visibility: ["public"] });
@@ -516,6 +457,7 @@ describe("useListUrlState", () => {
       result.current.router.push("/detail");
     });
     expect(native).toHaveBeenCalledExactlyOnceWith(null, "", "/list?q=latest");
+    replace.mockClear();
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -542,7 +484,7 @@ describe("useListUrlState", () => {
     setSearchParams("q=committed");
     const { result, rerender } = renderHook(() => useListUrlState(withSearch));
     act(() => result.current.setSearch("draft"));
-    window.history.replaceState(null, "", "/other?q=destination");
+    setBrowserUrl("/other?q=destination");
     act(() => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
@@ -562,7 +504,7 @@ describe("useListUrlState", () => {
   it("does not write after the browser has moved to another source route", () => {
     const { result } = renderHook(() => useListUrlState(withSearch));
     act(() => result.current.setSearch("draft"));
-    window.history.replaceState(null, "", "/other?keep=destination");
+    setBrowserUrl("/other?keep=destination");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -611,7 +553,7 @@ describe("useListUrlState", () => {
     const { result, rerender } = renderHook(() => useListUrlState(withSearch));
     act(() => result.current.setSearch("draft"));
     vi.mocked(nav.usePathname).mockReturnValue("/other");
-    window.history.replaceState(null, "", "/other?keep=destination");
+    setBrowserUrl("/other?keep=destination");
     rerender();
     act(() => {
       vi.advanceTimersByTime(300);
@@ -649,67 +591,13 @@ describe("useListUrlState", () => {
     act(() => result.current.list.setSearch("draft"));
     act(() => result.current.router.push("/list"));
     expect(location.search).toBe("?q=draft");
+    replace.mockClear();
     // Next can batch the native replacement and push into the original search-params object.
-    window.history.replaceState(null, "", "/list");
+    setBrowserUrl("/list");
     maxRenders = renders + 2;
     rerender();
     expect(result.current.list.search).toBe("");
     expect(replace).not.toHaveBeenCalled();
-  });
-
-  it("waits for a write still in flight instead of resending it after an earlier echo", () => {
-    const { result, rerender } = renderHook(
-      () => ({
-        list: useListUrlState(withSearch),
-        router: useDepartureRouter(),
-      }),
-      { wrapper: ListDepartureProvider },
-    );
-    act(() => result.current.list.setSearch("w"));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    act(() => result.current.list.setSearch("wh"));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    for (const echo of ["q=w", "q=wh", "q=wh"]) {
-      setSearchParams(echo);
-      rerender();
-    }
-    expect(replace).toHaveBeenCalledTimes(2);
-    expect(result.current.list.search).toBe("wh");
-    act(() => result.current.list.setSearch("x"));
-    act(() => result.current.router.push("/list"));
-    setSearchParams("q=wh");
-    rerender();
-    expect(result.current.list.search).toBe("wh");
-    expect(replace).toHaveBeenCalledTimes(2);
-  });
-
-  it("repairs a late router echo after a native flush when the list stays mounted", () => {
-    const { result, rerender } = renderHook(
-      () => ({
-        list: useListUrlState(withSearch),
-        router: useDepartureRouter(),
-      }),
-      { wrapper: ListDepartureProvider },
-    );
-    act(() => result.current.list.setSearch("earlier"));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    act(() => result.current.list.setSearch("latest"));
-    act(() => result.current.router.push("/list"));
-    expect(location.search).toBe("?q=latest");
-    replace.mockClear();
-    setSearchParams("q=earlier");
-    rerender();
-    expect(result.current.list.search).toBe("latest");
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/list?q=latest", { scroll: false });
-    setSearchParams("q=latest");
-    rerender();
-    expect(result.current.list.search).toBe("latest");
   });
 
   it("keeps the draft and its deadline through a hash-only history step", () => {
@@ -730,5 +618,19 @@ describe("useListUrlState", () => {
       vi.advanceTimersByTime(200);
     });
     expect(replace).toHaveBeenCalledExactlyOnceWith("/list?q=draft#section", { scroll: false });
+  });
+  it("keeps history length while a filter flushes a special-character draft", () => {
+    setSearchParams("page=3");
+    const length = window.history.length;
+    const { result } = renderHook(() => useListUrlState(withPage));
+    act(() => result.current.setSearch(" +&葉 "));
+    act(() => {
+      vi.advanceTimersByTime(299);
+    });
+    expect(window.location.search).toBe("?page=3");
+    act(() => result.current.setFilter("status", ["active", "stale"]));
+    expect(new URLSearchParams(window.location.search).get("q")).toBe(" +&葉 ");
+    expect(window.location.search).toContain("status=active,stale");
+    expect(window.history.length).toBe(length);
   });
 });

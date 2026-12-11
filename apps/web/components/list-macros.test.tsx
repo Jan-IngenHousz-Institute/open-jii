@@ -3,7 +3,7 @@ import { arrayParam, listEnvelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import * as nav from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getMacroLanguageLabel } from "~/util/macro-language";
 
 import { contract } from "@repo/api/contract";
@@ -21,6 +21,8 @@ const optionTexts = (list: HTMLElement) =>
   within(list)
     .getAllByRole("option")
     .map((option) => option.textContent);
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ListMacros", () => {
   beforeEach(() => {
@@ -57,7 +59,8 @@ describe("ListMacros", () => {
 
   it("lists the three languages and filters by one through the URL and the API", async () => {
     const user = userEvent.setup();
-    const replace = vi.mocked(nav.useRouter().replace);
+    const replace = vi.spyOn(window.history, "replaceState");
+    replace.mockClear();
     const spy = server.mount(contract.macros.listMacros, { body: listEnvelope([]) });
     render(<ListMacros />);
 
@@ -66,9 +69,7 @@ describe("ListMacros", () => {
     await user.click(within(languages).getByRole("option", { name: "Python" }));
 
     expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenLastCalledWith("/platform/macros?language=python", {
-      scroll: false,
-    });
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/platform/macros?language=python");
     await waitFor(() =>
       expect(arrayParam(spy.calls.at(-1)?.url ?? "", "language")).toEqual(["python"]),
     );
@@ -76,7 +77,8 @@ describe("ListMacros", () => {
 
   it("lists both visibilities and filters by one through the URL and the API", async () => {
     const user = userEvent.setup();
-    const replace = vi.mocked(nav.useRouter().replace);
+    const replace = vi.spyOn(window.history, "replaceState");
+    replace.mockClear();
     const spy = server.mount(contract.macros.listMacros, { body: listEnvelope([]) });
     render(<ListMacros />);
 
@@ -85,9 +87,7 @@ describe("ListMacros", () => {
     await user.click(within(visibilities).getByRole("option", { name: "macros.private" }));
 
     expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenLastCalledWith("/platform/macros?visibility=private", {
-      scroll: false,
-    });
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/platform/macros?visibility=private");
     await waitFor(() =>
       expect(arrayParam(spy.calls.at(-1)?.url ?? "", "visibility")).toEqual(["private"]),
     );

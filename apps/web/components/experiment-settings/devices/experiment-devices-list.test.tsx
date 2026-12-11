@@ -3,7 +3,7 @@ import { arrayParam, openOnUrl } from "@/test/list-request";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ExperimentDeviceEntry } from "@repo/api/domains/experiment/devices/experiment-devices.schema";
@@ -43,12 +43,15 @@ function List({ onSelect = vi.fn() }: { onSelect?: (entry: ExperimentDeviceEntry
   return <ExperimentDevicesList list={list} selectedClientId="bench" onSelect={onSelect} />;
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("ExperimentDevicesList", () => {
   it("shows server status counts and requests the selected status from page one", async () => {
     const user = userEvent.setup();
     openOnUrl(PATH, "other=1&page=2");
     const request = mountList();
-    const { router } = render(<List />);
+    const replace = vi.spyOn(window.history, "replaceState");
+    render(<List />);
     await screen.findByText("unregistered-publisher");
     expect(request.calls[0].query.page).toBe("2");
 
@@ -57,9 +60,7 @@ describe("ExperimentDevicesList", () => {
     await user.click(screen.getByRole("option", { name: /iot.devices.status.registered.*12/ }));
     await waitFor(() => expect(request.calls.at(-1)?.query.page).toBe("1"));
     expect(arrayParam(request.url, "status")).toEqual(["registered"]);
-    expect(router.replace).toHaveBeenLastCalledWith(`${PATH}?other=1&status=registered`, {
-      scroll: false,
-    });
+    expect(replace).toHaveBeenLastCalledWith(null, "", `${PATH}?other=1&status=registered`);
     await waitFor(() =>
       expect(screen.queryByText("unregistered-publisher")).not.toBeInTheDocument(),
     );
