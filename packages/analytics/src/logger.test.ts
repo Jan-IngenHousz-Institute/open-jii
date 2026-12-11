@@ -1,3 +1,4 @@
+import pino from "pino";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { pinoConfig, setLogPolicy } from "./logger.ts";
@@ -34,6 +35,22 @@ describe("the log policy", () => {
 
   it("writes a line's fields as given without a policy", () => {
     expect(format({ msg: "hello", id: 1 })).toEqual({ msg: "hello", id: 1 });
+  });
+
+  it("applies the policy to the bindings a child adds, and leaves its parent's", () => {
+    const written: Record<string, unknown>[] = [];
+    const root = pino(
+      { ...pinoConfig, transport: undefined },
+      { write: (line: string) => written.push(JSON.parse(line) as Record<string, unknown>) },
+    );
+    const parent = root.child({ kept: "parent", dropped: "parent" });
+    setLogPolicy(({ dropped: _dropped, ...rest }) => rest);
+    parent.child({ dropped: "child", own: 1 }).info("hello");
+
+    expect(written).toEqual([
+      expect.objectContaining({ kept: "parent", dropped: "parent", own: 1, msg: "hello" }),
+    ]);
+    expect(JSON.stringify(written)).not.toContain('"child"');
   });
 
   it("applies the policy set after the config was read", () => {

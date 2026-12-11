@@ -303,6 +303,22 @@ describe("a log line written during an agent's request", () => {
     expect(JSON.stringify(written)).not.toContain(sentinel);
   });
 
+  it("drops what a child logger created during the request binds outside the allowed fields", () => {
+    const written = asAgent(() =>
+      PinoLogger.root.child({ extra: sentinel, tool: "search" }).info({ msg: MCP_CALL_MESSAGE }),
+    );
+    expect(written).toEqual([expect.objectContaining({ tool: "search", msg: MCP_CALL_MESSAGE })]);
+    expect(JSON.stringify(written)).not.toContain(sentinel);
+  });
+
+  it("keeps what a child logger bound before the request", () => {
+    const bound = PinoLogger.root.child({ deployment: "bound-before-the-request" });
+    const written = asAgent(() => bound.info({ msg: MCP_CALL_MESSAGE }));
+    expect(written).toEqual([
+      expect.objectContaining({ deployment: "bound-before-the-request", msg: MCP_CALL_MESSAGE }),
+    ]);
+  });
+
   it("keeps a fixed message and leaves other requests' lines as they are", () => {
     probe.warn(`found ${sentinel}`);
     expect(
