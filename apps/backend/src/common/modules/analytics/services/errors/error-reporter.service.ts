@@ -38,8 +38,9 @@ export class ErrorReporterService {
    * the one `withRequest` set for the running request applies.
    */
   report(error: unknown, properties: Record<string, unknown> = {}, userId?: string): void {
-    const request = agentBridgedRequest();
-    if (request) {
+    const bridge = agentBridgedRequest();
+    if (bridge) {
+      const { request } = bridge;
       const code: unknown = error instanceof ORPCError ? error.code : undefined;
       const errorCode =
         typeof code === "string" && Object.hasOwn(COMMON_ORPC_ERROR_DEFS, code) ? code : undefined;
@@ -63,18 +64,27 @@ export class ErrorReporterService {
           $exception_fingerprint: `mcp-operation:${operation}:${status}:${reported.name}:${errorCode ?? "unknown"}`,
         },
         this.userIdOf(request),
+        () => {
+          bridge.reportedStatus = status;
+        },
       );
       return;
     }
     this.capture(error, properties, userId);
   }
 
-  private capture(error: unknown, properties: Record<string, unknown>, userId?: string): void {
+  private capture(
+    error: unknown,
+    properties: Record<string, unknown>,
+    userId?: string,
+    onCaptured?: () => void,
+  ): void {
     void reportException(this.getPostHogClient(), error, {
       service: "backend",
       environment: this.configService.environment,
       distinctId: userId,
       properties,
+      onCaptured,
     });
   }
 
