@@ -557,8 +557,8 @@ describe("AcceptPendingInvitationsUseCase", () => {
     });
 
     it("resolves a genuine accept-vs-revoke race with terms matching the final status", async () => {
-      // Driven across two connections so the two statements really overlap; with the
-      // app's `max: 1` pool alone they would simply serialize.
+      // Driven across two connections so the two statements really overlap; through
+      // the app's pool alone they could land on one connection and serialize.
       const secondary = createSecondaryDatabase();
       try {
         const secondaryRepo = new InvitationRepository(secondary.database);

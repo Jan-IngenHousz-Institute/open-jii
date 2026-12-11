@@ -3025,7 +3025,7 @@ describe("UserRepository", () => {
      * await points, so a run can serialize itself by accident and pass with no
      * locking whatsoever (verified — the earlier version of these tests did).
      */
-    /** The backend PID a `max: 1` connection will run everything on. */
+    /** The backend PID a secondary handle, which holds one connection, runs everything on. */
     const backendPidOf = async (db: DatabaseInstance) => {
       const [{ pid }] = await db.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
       return Number(pid);

@@ -26,10 +26,10 @@ import { RedeemJoinCodeUseCase } from "./redeem-join-code";
 import { RevokeJoinCodeUseCase } from "./revoke-join-code";
 
 /**
- * Races driven across **two** connections. The backend pool holds one, so two
- * "concurrent" operations through the harness handle are serialized by the driver
- * and never contend in Postgres: a row lock could be missing entirely and a
- * same-pool race would still pass.
+ * Races driven across **two** handles. Two "concurrent" operations through the
+ * harness pool can land on one connection, where the driver runs them one after the
+ * other and they never contend in Postgres: a row lock could be missing entirely and
+ * a same-pool race would still pass. The second handle has a connection of its own.
  */
 describe("join code concurrency", () => {
   const testApp = TestHarness.App;
