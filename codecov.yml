@@ -96,6 +96,19 @@ coverage:
         flags:
           - api
         informational: false # Now blocking with 75% target
+      mcp:
+        paths:
+          - "packages/mcp/"
+        target: 75%
+        threshold: 5%
+        informational: false
+    patch:
+      mcp:
+        paths:
+          - "packages/mcp/"
+        target: 75%
+        threshold: 5%
+        informational: false
 
 # Comment configuration for PR
 comment:

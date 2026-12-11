@@ -138,6 +138,12 @@ resource "aws_lambda_function" "status_publisher" {
         untilHour = var.pipeline_quiet_hours.until_hour
         timezone  = var.pipeline_quiet_hours.timezone
       })
+      }, var.heartbeat_quiet_hours == null ? {} : {
+      HEARTBEAT_QUIET_HOURS = jsonencode({
+        fromHour  = var.heartbeat_quiet_hours.from_hour
+        untilHour = var.heartbeat_quiet_hours.until_hour
+        timezone  = var.heartbeat_quiet_hours.timezone
+      })
     })
   }
 
