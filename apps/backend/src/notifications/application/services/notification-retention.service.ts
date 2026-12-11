@@ -36,26 +36,8 @@ export class NotificationRetentionService {
     await this.run();
   }
 
-  /** Every task fires the schedule; the lock lets one of them do the work. */
+  /** Every task fires the schedule. Only one task can delete a batch at a time. */
   async run(periods: RetentionPeriods = RETENTION_PERIODS): Promise<void> {
-    const outcome = await this.notificationRepository.withRetentionLock(() =>
-      this.deleteExpired(periods),
-    );
-
-    if (outcome.isFailure()) {
-      this.reportFailure(outcome.error, "lock");
-      return;
-    }
-
-    if (!outcome.value.ran) {
-      this.logger.log({
-        msg: "Notification retention skipped: another task is running it",
-        operation: OPERATION,
-      });
-    }
-  }
-
-  private async deleteExpired(periods: RetentionPeriods): Promise<void> {
     let deleted = 0;
     let batches = 0;
     let removed = 0;
@@ -63,10 +45,17 @@ export class NotificationRetentionService {
     do {
       const batch = await this.notificationRepository.deleteExpiredBatch(periods);
       if (batch.isFailure()) {
-        this.reportFailure(batch.error, "delete");
+        this.reportFailure(batch.error);
         return;
       }
-      removed = batch.value;
+      if (batch.value.skipped) {
+        this.logger.log({
+          msg: "Notification retention skipped: another task is running it",
+          operation: OPERATION,
+        });
+        return;
+      }
+      removed = batch.value.deleted;
       deleted += removed;
       batches++;
     } while (removed === periods.batchSize);
@@ -79,7 +68,8 @@ export class NotificationRetentionService {
     });
   }
 
-  private reportFailure(error: AppError, stage: "lock" | "delete"): void {
+  private reportFailure(error: AppError): void {
+    const stage = "delete";
     this.logger.error({
       msg: "Notification retention failed",
       errorCode: ErrorCodes.NOTIFICATION_RETENTION_FAILED,

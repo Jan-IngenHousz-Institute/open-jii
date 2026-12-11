@@ -17,18 +17,14 @@ const PERIODS = { readAfterDays: 90, allAfterDays: 365, batchSize: 2000 };
 
 describe("NotificationRetentionService", () => {
   let service: NotificationRetentionService;
-  let withRetentionLock: Mock<(work: () => Promise<unknown>) => Promise<unknown>>;
-  let deleteExpiredBatch: Mock<(periods: unknown) => Promise<unknown>>;
+  let deleteExpiredBatch: Mock<NotificationRepository["deleteExpiredBatch"]>;
   let reportError: ReturnType<typeof vi.fn>;
   let logSpy: ReturnType<typeof vi.spyOn>;
   let warnSpy: ReturnType<typeof vi.spyOn>;
   let errorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
-    withRetentionLock = vi.fn(async (work: () => Promise<unknown>) =>
-      success({ ran: true, value: await work() }),
-    );
-    deleteExpiredBatch = vi.fn().mockResolvedValue(success(0));
+    deleteExpiredBatch = vi.fn().mockResolvedValue(success({ skipped: false, deleted: 0 }));
     reportError = vi.fn();
 
     const module = await Test.createTestingModule({
@@ -36,7 +32,7 @@ describe("NotificationRetentionService", () => {
         NotificationRetentionService,
         {
           provide: NotificationRepository,
-          useValue: { withRetentionLock, deleteExpiredBatch },
+          useValue: { deleteExpiredBatch },
         },
         { provide: ANALYTICS_PORT, useValue: { reportError } },
       ],
@@ -59,47 +55,17 @@ describe("NotificationRetentionService", () => {
     vi.restoreAllMocks();
   });
 
-  const expectReportedOnce = (error: AppError, stage: string) => {
-    expect(errorSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        errorCode: ErrorCodes.NOTIFICATION_RETENTION_FAILED,
-        operation: "notification-retention",
-        stage,
-      }),
-    );
-    expect(reportError).toHaveBeenCalledTimes(1);
-    expect(reportError).toHaveBeenCalledWith(error, {
-      operation: "notification-retention",
-      stage,
-      error_code: ErrorCodes.NOTIFICATION_RETENTION_FAILED,
-      $exception_fingerprint: `notification-retention:${stage}`,
-    });
-  };
-
-  it("deletes with the retention periods and a batch of 2,000 while it holds the lock", async () => {
-    let inside = false;
-    withRetentionLock.mockImplementation(async (work: () => Promise<unknown>) => {
-      inside = true;
-      const value = await work();
-      inside = false;
-      return success({ ran: true, value });
-    });
-    deleteExpiredBatch.mockImplementation(() => {
-      expect(inside).toBe(true);
-      return Promise.resolve(success(0));
-    });
-
+  it("deletes with the retention periods and a batch of 2,000", async () => {
     await service.run();
 
-    expect(withRetentionLock).toHaveBeenCalledTimes(1);
-    expect(deleteExpiredBatch).toHaveBeenCalledWith(PERIODS);
+    expect(deleteExpiredBatch).toHaveBeenCalledExactlyOnceWith(PERIODS);
   });
 
   it("deletes batches until one comes back short, and logs the counts", async () => {
     deleteExpiredBatch
-      .mockResolvedValueOnce(success(2000))
-      .mockResolvedValueOnce(success(2000))
-      .mockResolvedValueOnce(success(5));
+      .mockResolvedValueOnce(success({ skipped: false, deleted: 2000 }))
+      .mockResolvedValueOnce(success({ skipped: false, deleted: 2000 }))
+      .mockResolvedValueOnce(success({ skipped: false, deleted: 5 }));
 
     await service.run();
 
@@ -111,12 +77,14 @@ describe("NotificationRetentionService", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("skips the run when another task holds the lock, and reports nothing", async () => {
-    withRetentionLock.mockResolvedValue(success({ ran: false }));
+  it("stops and logs a skip when another task acquires the lock between batches", async () => {
+    deleteExpiredBatch
+      .mockResolvedValueOnce(success({ skipped: false, deleted: 2000 }))
+      .mockResolvedValueOnce(success({ skipped: true }));
 
     await service.run();
 
-    expect(deleteExpiredBatch).not.toHaveBeenCalled();
+    expect(deleteExpiredBatch).toHaveBeenCalledTimes(2);
     expect(logSpy).toHaveBeenCalledTimes(1);
     expect(logSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -128,38 +96,29 @@ describe("NotificationRetentionService", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("reports a failed lock once, and deletes nothing", async () => {
-    const error = AppError.repositoryError("connection refused");
-    withRetentionLock.mockResolvedValue(failure(error));
-
-    await expect(service.run()).resolves.toBeUndefined();
-
-    expect(deleteExpiredBatch).not.toHaveBeenCalled();
-    expectReportedOnce(error, "lock");
-  });
-
   it("stops at a failed batch and reports the delete once", async () => {
     const error = AppError.repositoryError("connection reset");
-    deleteExpiredBatch.mockResolvedValueOnce(success(2000)).mockResolvedValueOnce(failure(error));
+    deleteExpiredBatch
+      .mockResolvedValueOnce(success({ skipped: false, deleted: 2000 }))
+      .mockResolvedValueOnce(failure(error));
 
     await expect(service.run()).resolves.toBeUndefined();
 
     expect(deleteExpiredBatch).toHaveBeenCalledTimes(2);
-    expect(withRetentionLock).toHaveBeenCalledTimes(1);
-    expectReportedOnce(error, "delete");
-  });
-
-  it("reports the lock once when its transaction fails to end after the batches", async () => {
-    const error = AppError.repositoryError("connection gone");
-    withRetentionLock.mockImplementation(async (work: () => Promise<unknown>) => {
-      await work();
-      return failure(error);
+    expect(logSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        errorCode: ErrorCodes.NOTIFICATION_RETENTION_FAILED,
+        operation: "notification-retention",
+        stage: "delete",
+      }),
+    );
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+      operation: "notification-retention",
+      stage: "delete",
+      error_code: ErrorCodes.NOTIFICATION_RETENTION_FAILED,
+      $exception_fingerprint: "notification-retention:delete",
     });
-
-    await expect(service.run()).resolves.toBeUndefined();
-
-    expect(logSpy).toHaveBeenCalledWith(expect.objectContaining({ deleted: 0, batches: 1 }));
-    expectReportedOnce(error, "lock");
   });
 
   it("keeps the periods the page states: read notifications are kept for 90 days, unread ones for a year", () => {
