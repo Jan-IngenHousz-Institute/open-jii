@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
+import { BadRequestException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ResourceTemplate, Tool } from "@nestjs/mcp";
 import type { McpContext } from "@nestjs/mcp";
@@ -117,6 +118,27 @@ export class FetchTools {
     id: unknown,
     type: FetchItemType | undefined,
     offset = 0,
+  ): Promise<FetchToolOutput> {
+    try {
+      return await this.answer(context, id, type, offset);
+    } catch (error) {
+      const status = error instanceof HttpException ? error.getStatus() : undefined;
+      if (context.kind === "resource" && context.uri && (status === 401 || status === 403)) {
+        // MCP defines no "not allowed" code; invalid params is the nearest, and not a server fault.
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, (error as Error).message, {
+          uri: context.uri.href,
+          status,
+        });
+      }
+      throw error;
+    }
+  }
+
+  private async answer(
+    context: McpContext,
+    id: unknown,
+    type: FetchItemType | undefined,
+    offset: number,
   ): Promise<FetchToolOutput> {
     const user = await this.caller.resolve(context);
     const kind = type ?? (await this.findType(id));

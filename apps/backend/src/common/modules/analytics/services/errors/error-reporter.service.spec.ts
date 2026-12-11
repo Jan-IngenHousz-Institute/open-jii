@@ -1,3 +1,4 @@
+import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import { HttpException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ORPCError } from "@orpc/nest";
@@ -156,5 +157,11 @@ describe("ErrorReporterService", () => {
     expect(reporter.isServerError(new APIError("TOO_MANY_REQUESTS"))).toBe(false);
     expect(reporter.isServerError(new APIError("INTERNAL_SERVER_ERROR"))).toBe(true);
     expect(reporter.isServerError(new TypeError("undefined is not a function"))).toBe(true);
+    expect(
+      reporter.isServerError(new ProtocolError(ProtocolErrorCode.InvalidParams, "refused")),
+    ).toBe(false);
+    expect(
+      reporter.isServerError(new ProtocolError(ProtocolErrorCode.InternalError, "broken")),
+    ).toBe(true);
   });
 });

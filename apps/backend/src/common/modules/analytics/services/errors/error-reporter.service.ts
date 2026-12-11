@@ -1,3 +1,4 @@
+import { INTERNAL_ERROR, ProtocolError } from "@modelcontextprotocol/server";
 import { HttpException, Injectable } from "@nestjs/common";
 import { ORPCError } from "@orpc/nest";
 import { APIError } from "better-auth/api";
@@ -29,6 +30,9 @@ export class ErrorReporterService {
     }
     if (error instanceof APIError) {
       return error.statusCode >= 500;
+    }
+    if (error instanceof ProtocolError) {
+      return error.code === INTERNAL_ERROR;
     }
     return true;
   }
