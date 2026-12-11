@@ -38,8 +38,7 @@ const FETCH = "fetch";
 const FIND_OPERATION = "find_operation";
 const CALL_OPERATION = "call_operation";
 
-// Pending: the operation catalogue's ticket id, once its draft is in Linear.
-const OPERATION_CATALOGUE_TICKET = "OJD-0";
+const OPERATION_CATALOGUE_TICKET = "OJD-2882";
 
 export const TOOL_NAMES = [
   WHO_AM_I,
