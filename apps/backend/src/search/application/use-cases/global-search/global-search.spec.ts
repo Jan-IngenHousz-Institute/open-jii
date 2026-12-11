@@ -305,6 +305,72 @@ describe("GlobalSearchUseCase", () => {
     }
   });
 
+  describe("scores for related matches", () => {
+    const query = "Solanprobe";
+
+    // Keeping the same record and reader fixes the lexical score and access tier.
+    async function scoreFor(type: "workbook" | "experiment", id: string) {
+      const repository = testApp.module.get(GlobalSearchRepository);
+      const result = await repository.search(otherUserId, query, 20, false);
+      assertSuccess(result);
+      const row = result.value.find((match) => match.type === type && match.id === id);
+      if (!row) throw new Error(`Expected ${type} ${id} in the search results.`);
+      return row.score;
+    }
+
+    it("adds one workbook bonus per visible matching kind, even when a cell repeats", async () => {
+      const common = { name: query, createdBy: userId, visibility: "public" as const };
+      const workbook = await testApp.createWorkbook(common);
+      const protocol = await testApp.createProtocol(common);
+      const hidden = await testApp.createProtocol({
+        name: "Solanprobe private",
+        createdBy: userId,
+        visibility: "private",
+      });
+      const macro = await testApp.createMacro(common);
+      const protocolCell = { type: "protocol", payload: { protocolId: protocol.id } };
+      const privateCell = { type: "protocol", payload: { protocolId: hidden.id } };
+      const macroCell = { type: "macro", payload: { macroId: macro.id } };
+      const base = await scoreFor("workbook", workbook.id);
+
+      async function bonusWith(cells: unknown[]) {
+        await testApp.database
+          .update(workbooks)
+          .set({ cells })
+          .where(eq(workbooks.id, workbook.id));
+        return (await scoreFor("workbook", workbook.id)) - base;
+      }
+
+      expect(await bonusWith([protocolCell])).toBeCloseTo(0.05, 8);
+      expect(await bonusWith([protocolCell, protocolCell])).toBeCloseTo(0.05, 8);
+      expect(await bonusWith([privateCell])).toBe(0);
+      expect(await bonusWith([protocolCell, macroCell])).toBeCloseTo(0.1, 8);
+    });
+
+    it("awards a single experiment bonus when both a member and a location match", async () => {
+      const { experiment } = await testApp.createExperiment({
+        name: query,
+        userId,
+        visibility: "public",
+      });
+      const member = await testApp.createTestUser({ name: "Solanprobe Rowan" });
+      const score = () => scoreFor("experiment", experiment.id);
+      const base = await score();
+
+      const grant = await testApp.addExperimentCollaborator(experiment.id, member);
+      expect((await score()) - base).toBeCloseTo(0.05, 8);
+
+      await testApp.addExperimentLocation({
+        experimentId: experiment.id,
+        name: "Solanprobe Station",
+      });
+      expect((await score()) - base).toBeCloseTo(0.05, 8);
+
+      await testApp.removeResourceGrant(grant.id);
+      expect((await score()) - base).toBeCloseTo(0.05, 8);
+    });
+  });
+
   it("ignores an invalid cell reference outside the reader's workbooks", async () => {
     await testApp.createWorkbook({
       name: "Private notebook",
