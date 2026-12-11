@@ -1215,6 +1215,40 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
     });
   });
 
+  it("sends the read only validated input and refuses the rest before dispatch", async () => {
+    const user = await app.createTestUser();
+    const server = app.module.get(HttpAdapterHost).httpAdapter.getHttpServer() as Server;
+    const inner: string[] = [];
+    const record = (request: IncomingMessage) => {
+      if (request.url?.startsWith("/api/v1/")) inner.push(request.url);
+    };
+    server.on("request", record);
+    try {
+      await withClients([await tokenFor(user)], async (client) => {
+        const sorted = await call(client, "protocols.listProtocols", {
+          sort: [{ field: "name", direction: "asc", injected: "sentinel-extra-key" }],
+        });
+        expect(sorted.isError).not.toBe(true);
+        expect(inner).toHaveLength(1);
+        expect(inner[0]).toContain("sort%5B0%5D%5Bfield%5D=name");
+        expect(inner[0]).not.toContain("sentinel-extra-key");
+        expect(inner[0]).not.toContain("injected");
+
+        for (const [input, field] of [
+          [{ page: true }, "page"],
+          [{ search: "x".repeat(9000) }, "search"],
+        ] as const) {
+          const refused = await call(client, "protocols.listProtocols", input);
+          expect(refused.isError, field).toBe(true);
+          expect(JSON.stringify(refused.content), field).toContain(field);
+        }
+        expect(inner).toHaveLength(1);
+      });
+    } finally {
+      server.off("request", record);
+    }
+  });
+
   it("finds reads with their schemas and refuses unknown reads and invalid input by field", async () => {
     const user = await app.createTestUser();
     await withClients([await tokenFor(user)], async (client) => {

@@ -3,6 +3,7 @@ import { contract } from "@repo/api/contract";
 import {
   ENROLLED_OPERATIONS,
   MAX_OPERATION_MATCHES,
+  MAX_OPERATION_REQUEST_BYTES,
   enrol,
   enrolledOperation,
   findOperations,
@@ -89,8 +90,8 @@ describe("operation catalogue", () => {
         unknownField: "dropped",
       }),
     ).resolves.toBe(
-      "/api/v1/protocols?search=a%26b%3Dc+d&page=2&family%5B0%5D=multispeq&family%5B1%5D=ambit" +
-        "&sort%5B0%5D%5Bfield%5D=name&sort%5B0%5D%5Bdirection%5D=asc",
+      "/api/v1/protocols?search=a%26b%3Dc+d&sort%5B0%5D%5Bfield%5D=name" +
+        "&sort%5B0%5D%5Bdirection%5D=asc&family%5B0%5D=multispeq&family%5B1%5D=ambit&page=2",
     );
 
     const version = enrolledOperation("workbooks.getWorkbookVersion");
@@ -102,5 +103,38 @@ describe("operation catalogue", () => {
       await expect(version.requestPath({ id, versionId })).rejects.toThrow(/versionId/);
     }
     await expect(list.requestPath({ pageSize: 500 })).rejects.toThrow(/pageSize/);
+  });
+
+  it("sends only the validated input and refuses what the route would", async () => {
+    const list = enrolledOperation("protocols.listProtocols");
+    const path = await list.requestPath({
+      sort: [{ field: "name", direction: "asc", injected: "x" }],
+      visibility: "public",
+    });
+    expect(path).toBe(
+      "/api/v1/protocols?sort%5B0%5D%5Bfield%5D=name&sort%5B0%5D%5Bdirection%5D=asc" +
+        "&visibility%5B0%5D=public",
+    );
+    expect(path).not.toContain("injected");
+    for (const page of [true, "2", null]) {
+      await expect(list.requestPath({ page })).rejects.toThrow(/→ at page/);
+    }
+    await expect(
+      list.requestPath({
+        sort: [
+          { field: "name", direction: "asc" },
+          { field: "name", direction: "desc" },
+        ],
+      }),
+    ).rejects.toThrow(/unique/);
+  });
+
+  it(`refuses a request longer than ${MAX_OPERATION_REQUEST_BYTES} bytes by its longest field`, async () => {
+    const list = enrolledOperation("protocols.listProtocols");
+    const fits = "a".repeat(MAX_OPERATION_REQUEST_BYTES - 100);
+    await expect(list.requestPath({ search: fits })).resolves.toContain(fits);
+    await expect(
+      list.requestPath({ search: "ü".repeat(MAX_OPERATION_REQUEST_BYTES / 4), page: 1 }),
+    ).rejects.toThrow(/longer than 8192 bytes, most of it `search`\. Shorten `search`/);
   });
 });
