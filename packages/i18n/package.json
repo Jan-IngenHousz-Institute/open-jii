@@ -21,7 +21,10 @@
       "types": "./src/client.ts"
     },
     "./locales/*": "./locales/*",
-    "./oauth-permissions": "./src/oauth-permissions.ts"
+    "./oauth-permissions": {
+      "types": "./src/oauth-permissions.d.ts",
+      "default": "./src/oauth-permissions.js"
+    }
   },
   "scripts": {
     "clean": "rm -rf dist",
