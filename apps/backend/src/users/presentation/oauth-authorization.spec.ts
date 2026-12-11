@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
 import type { BetterAuthOptions } from "better-auth";
@@ -274,6 +275,91 @@ afterAll(async () => {
 });
 
 describe("OAuth authorization server", () => {
+  it.each([
+    ["claims", JSON.stringify({ userinfo: { name: null } })],
+    ["prompt", "create"],
+    ["prompt", "select_account"],
+  ])("rejects an unsupported %s request before sign-in", async (name, value) => {
+    const { clientId } = await seedClient();
+    const { query } = authorizationParameters(clientId);
+    query.set(name, value);
+
+    for (const method of ["GET", "POST"] as const) {
+      const response = await requestAuthorization(query, method, { origin: webOrigin });
+      expect(response.status).toBe(400);
+      expect(response.headers.has("location")).toBe(false);
+      expect(await response.json()).toMatchObject({ error: "invalid_request" });
+    }
+  });
+
+  it("lists an account's approvals beyond the first page and lets it disconnect an omitted app", async () => {
+    const alice = await signIn();
+    const bob = await signIn();
+    const clients = await Promise.all(Array.from({ length: 102 }, () => seedClient()));
+    const now = new Date();
+    const approvals = await db
+      .insert(oauthConsents)
+      .values(
+        clients.map(({ clientId }, index) => ({
+          clientId,
+          userId: index === 101 ? bob.userId : alice.userId,
+          scopes,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .returning();
+    const owned = approvals
+      .filter(({ userId }) => userId === alice.userId)
+      .map(({ id }) => id)
+      .sort();
+    const first = await listConsents(alice.cookie);
+    expect(first.map(({ id }) => id)).toEqual(owned.slice(0, 100));
+    const after = first.at(-1)?.id;
+    const rest = await request(`/oauth2/get-consents?after=${after}`, {
+      headers: { cookie: alice.cookie },
+    });
+    expect(rest.status).toBe(200);
+    const remaining = consentsResponse.parse(await rest.json());
+    expect(remaining.map(({ id }) => id)).toEqual(owned.slice(100));
+    expect(
+      (await post("/oauth2/delete-consent", { id: remaining[0].id }, alice.cookie)).status,
+    ).toBe(200);
+    expect(await listConsents(alice.cookie)).toEqual(first);
+    expect((await listConsents(bob.cookie)).map(({ id }) => id)).toEqual([approvals[101].id]);
+    expect(
+      (await request("/oauth2/get-consents?after=invalid", { headers: { cookie: alice.cookie } }))
+        .status,
+    ).toBe(400);
+    expect((await request(`/oauth2/get-consents?after=${after}`)).status).toBe(401);
+  });
+
+  it("only identifies the app when the consent query and client ID match a signed request", async () => {
+    const { cookie } = await signIn();
+    const { clientId } = await seedClient();
+    const { location } = await authorize(clientId, cookie);
+    const original = location.search.slice(1);
+    const lookup = (oauth_query: string, client_id = clientId) =>
+      post("/oauth2/public-client-prelogin", { oauth_query, client_id }, cookie);
+
+    const verified = await lookup(original);
+    expect(verified.status).toBe(200);
+    expect(await verified.json()).toMatchObject({
+      client_id: clientId,
+      client_name: "Research app",
+    });
+
+    const changed = new URLSearchParams(original);
+    changed.set("redirect_uri", "https://different.example/callback");
+    const invalid = await lookup(changed.toString());
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).not.toHaveProperty("client_name");
+
+    const wrongClient = await lookup(original, "different-client");
+    expect(wrongClient.status).toBe(401);
+    expect(await wrongClient.json()).not.toHaveProperty("client_name");
+  });
+
   it("revokes all stored tokens for only the researcher's app and requires consent again", async () => {
     const alice = await signIn();
     const bob = await signIn();
@@ -802,7 +888,7 @@ describe("app connection notices", () => {
     expect(notice).toEqual({
       recipientId: owner.userId,
       type: "app_connected",
-      params: { appName, readAccess: "true", connectedAt },
+      params: { appName, readAccess: "true", connectedAt, grantedScopes: scopes.join(" ") },
     });
     const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
     await expectQueuedEmails(other.userId);
@@ -839,7 +925,7 @@ describe("app connection notices", () => {
     expect(notice).toEqual({
       recipientId: owner.userId,
       type: "app_connected",
-      params: { appName, connectedAt },
+      params: { appName, connectedAt, grantedScopes: "openid" },
     });
     const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
 
@@ -869,6 +955,35 @@ describe("app connection notices", () => {
     ]);
     await expectQueuedEmails(owner.userId, "app_connected");
   });
+
+  it.each(["profile", "offline_access"])(
+    "notifies when the researcher later grants %s",
+    async (addedScope) => {
+      const owner = await signInResearcher();
+      const grantedScopes = `openid ${addedScope}`;
+      const app = await seedClient({ name: appName, scopes: grantedScopes.split(" ") });
+      const approveWith = async (scope: string) => {
+        const { location } = await authorize(app.clientId, owner.cookie, {
+          scope,
+          prompt: "consent",
+        });
+        await approve(location, owner.cookie);
+      };
+
+      await approveWith("openid");
+      const worker = testApp.module.get(NotificationOutboxWorker);
+      expect(await worker.drain()).toMatchObject({ sent: 1 });
+      await approveWith(grantedScopes);
+
+      expect(await appNotices()).toMatchObject([
+        { type: "app_connected", params: { grantedScopes: "openid" } },
+        { type: "app_connected", params: { grantedScopes, addedScopes: addedScope } },
+      ]);
+      expect(await worker.drain()).toMatchObject({ sent: 1 });
+      expect(received).toHaveLength(2);
+      expect(received[1].to).toBe(owner.email);
+    },
+  );
 
   it("notifies once when overlapping approvals save the same permission upgrade", async () => {
     const owner = await signInResearcher();
@@ -930,6 +1045,8 @@ describe("app connection notices", () => {
         appName,
         readAccess: "true",
         connectedAt: firstSavedAt.toISOString(),
+        grantedScopes: approvedScopes.join(" "),
+        addedScopes: MCP_SCOPES.read,
       },
     });
     await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
@@ -1061,7 +1178,13 @@ describe("app connection notices", () => {
     expect(notices).toContainEqual({
       recipientId: owner.userId,
       type: "app_connected",
-      params: { appName, readAccess: "true", connectedAt },
+      params: {
+        appName,
+        readAccess: "true",
+        connectedAt,
+        grantedScopes: scopes.join(" "),
+        addedScopes: MCP_SCOPES.read,
+      },
     });
     await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
   });
@@ -1249,7 +1372,7 @@ describe("app connection notices", () => {
     await expectQueuedEmails(owner.userId, "app_connected");
   });
 
-  it("keeps the approval when the notification hook cannot read the app name", async () => {
+  it("sends an unnamed app notice when the name lookup fails", async () => {
     const owner = await signInResearcher();
     const app = await seedClient();
     const { location } = await authorize(app.clientId, owner.cookie);
@@ -1263,7 +1386,10 @@ describe("app connection notices", () => {
     expect((await listConsents(owner.cookie)).map(({ clientId }) => clientId)).toEqual([
       app.clientId,
     ]);
-    expect(await appNotices()).toEqual([]);
+    const [notice] = await appNotices();
+    expect(notice).toMatchObject({ type: "app_connected", recipientId: owner.userId });
+    expect(notice.params).not.toHaveProperty("appName");
+    await expectQueuedEmails(owner.userId, "app_connected");
   });
 
   it("keeps the approval and removal when dispatch throws", async () => {
@@ -1292,6 +1418,7 @@ describe("app connection notices", () => {
       check (type not in ('app_connected', 'app_disconnected'))
     `);
 
+    const errors = vi.spyOn(Logger.prototype, "error");
     try {
       await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
       const [{ id }] = await listConsents(owner.cookie);
@@ -1301,7 +1428,17 @@ describe("app connection notices", () => {
       expect(await listConsents(owner.cookie)).toEqual([]);
       expect(await appNotices()).toEqual([]);
       await expectQueuedEmails(owner.userId);
+      for (const type of ["app_connected", "app_disconnected"]) {
+        expect(errors).toHaveBeenCalledWith({
+          msg: "Failed to notify the owner about an app connection change",
+          operation: "notify-app-connection",
+          type,
+          consentId: id,
+          userId: owner.userId,
+        });
+      }
     } finally {
+      errors.mockRestore();
       await db.execute(sql`alter table notifications drop constraint test_app_notice_failure`);
     }
   });

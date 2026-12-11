@@ -23,24 +23,30 @@ export class AppConnectionAuthHook {
 
   @BeforeHook("/oauth2/delete-consent")
   async captureRemoval(ctx: AuthHookContext) {
+    const body = removal.safeParse(ctx.body).data;
+    if (!body) return;
+    let userId: string | undefined;
     try {
-      const body = removal.safeParse(ctx.body).data;
-      if (!body) return;
       const session = await getSessionFromCtx(ctx);
       if (!session) return;
 
-      const change = await this.notifyAppConnection.captureRemoval(session.user.id, body.id);
+      userId = session.user.id;
+      const change = await this.notifyAppConnection.captureRemoval(userId, body.id);
       if (change) this.removals.set(ctx.context, change);
-    } catch (error) {
-      this.logFailure("app_disconnected", error);
+    } catch {
+      this.logFailure("app_disconnected", body.id, userId);
     }
   }
 
   @AfterHook("/oauth2/consent")
   async notifyAppConnected(ctx: AuthHookContext) {
+    let consentId: string | undefined;
+    let userId: string | undefined;
     try {
       const write = await readOAuthApprovalWrite();
       if (!write) return;
+      consentId = write.approvalId;
+      userId = write.userId;
       const session = await getSessionFromCtx(ctx);
       if (session) {
         await this.notifyAppConnection.execute({
@@ -49,16 +55,16 @@ export class AppConnectionAuthHook {
           write,
         });
       }
-    } catch (error) {
-      this.logFailure("app_connected", error);
+    } catch {
+      this.logFailure("app_connected", consentId, userId);
     }
   }
 
   @AfterHook("/oauth2/delete-consent")
   async notifyAppDisconnected(ctx: AuthHookContext) {
+    const change = this.removals.get(ctx.context);
+    if (!change) return;
     try {
-      const change = this.removals.get(ctx.context);
-      if (!change) return;
       const session = await getSessionFromCtx(ctx);
       if (session) {
         await this.notifyAppConnection.execute({
@@ -67,17 +73,22 @@ export class AppConnectionAuthHook {
           removal: change,
         });
       }
-    } catch (error) {
-      this.logFailure("app_disconnected", error);
+    } catch {
+      this.logFailure("app_disconnected", change.consentId, change.userId);
     }
   }
 
-  private logFailure(type: "app_connected" | "app_disconnected", error: unknown) {
-    this.logger.warn({
+  private logFailure(
+    type: "app_connected" | "app_disconnected",
+    consentId?: string,
+    userId?: string,
+  ) {
+    this.logger.error({
       msg: "Failed to notify the owner about an app connection change",
       operation: "notify-app-connection",
       type,
-      error,
+      consentId,
+      userId,
     });
   }
 }

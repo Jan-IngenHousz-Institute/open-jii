@@ -2033,6 +2033,34 @@ describe("NotificationsService", () => {
       expect(message.html).toContain(`href="${securityUrl}"`);
     });
 
+    it.each([undefined, "profile"])(
+      "uses shared consent wording with added scopes %s",
+      async (addedScopes) => {
+        const sendMail = acceptingTransport();
+
+        const result = await service.sendAppConnectionNotification({
+          ...app,
+          type: "app_connected",
+          connectedAt: "2026-12-02T09:30:00.000Z",
+          grantedScopes: "openid openjii:read profile offline_access",
+          addedScopes,
+        });
+
+        assertSuccess(result);
+        expect(sendMail).toHaveBeenCalledOnce();
+        const [[message]] = sendMail.mock.calls;
+        const profile = "Can see your name and, if you have one, your profile picture";
+        for (const body of [message.html, message.text]) {
+          expect(body).toContain(
+            "Can read what you can open in openJII, including your name and email address",
+          );
+          expect(body).toContain("Stays connected after you sign out");
+          expect(body).toContain(addedScopes ? `New permission: ${profile}` : profile);
+          if (!addedScopes) expect(body).not.toContain("New permission");
+        }
+      },
+    );
+
     it("renders and sends the disconnected app's name and Security link", async () => {
       const sendMail = acceptingTransport();
 

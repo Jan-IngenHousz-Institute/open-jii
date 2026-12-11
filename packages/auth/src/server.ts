@@ -27,7 +27,8 @@ import {
   oauthScopes,
 } from "./mcp.ts";
 import { oauthAuthorizationScopes } from "./oauth-authorization-scopes.ts";
-import { oauthBearerTokens, withoutKeyBoundTokens } from "./oauth-bearer-tokens.ts";
+import { oauthBearerTokens, openJiiOAuthDiscovery } from "./oauth-bearer-tokens.ts";
+import { getOAuthConsents } from "./oauth-consent-list.ts";
 import { withOAuthConsentStorage } from "./oauth-consent-storage.ts";
 import { authSchema, sharedAuthOptions } from "./options.ts";
 import { openJiiOrganization } from "./organization/plugin.ts";
@@ -38,6 +39,26 @@ const environmentPrefix = process.env.ENVIRONMENT_PREFIX ?? "dev";
 const clientUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020";
 const cookieDomain = process.env.COOKIE_DOMAIN;
+
+const provider = mcp({
+  resource: mcpResource,
+  loginPage: oauthLoginPage,
+  consentPage: oauthConsentPage,
+  scopes: oauthScopes,
+  grantTypes: ["authorization_code", "refresh_token"],
+  accessTokenExpiresIn: 15 * 60,
+  storeTokens: "hashed",
+  storeClientSecret: "hashed",
+  refreshTokenReuseInterval: 0,
+  allowDynamicClientRegistration: false,
+  allowUnauthenticatedClientRegistration: false,
+  allowPublicClientPrelogin: true,
+  allowClientKeyRotation: false,
+  clientPrivileges: () => false,
+  resourcePrivileges: () => false,
+  clientRegistrationDefaultScopes: defaultOAuthScopes,
+  clientRegistrationAllowedScopes: oauthScopes,
+});
 
 // WebAuthn rpID must be a registrable suffix of the WEB origin's hostname
 // (ceremonies run on the web app, not on baseURL which is the backend).
@@ -203,24 +224,10 @@ export const auth = betterAuth({
     }),
     oauthAuthorizationScopes(),
     oauthBearerTokens(),
-    mcp({
-      resource: mcpResource,
-      loginPage: oauthLoginPage,
-      consentPage: oauthConsentPage,
-      scopes: oauthScopes,
-      grantTypes: ["authorization_code", "refresh_token"],
-      accessTokenExpiresIn: 15 * 60,
-      storeTokens: "hashed",
-      storeClientSecret: "hashed",
-      refreshTokenReuseInterval: 0,
-      allowDynamicClientRegistration: false,
-      allowUnauthenticatedClientRegistration: false,
-      allowClientKeyRotation: false,
-      clientPrivileges: () => false,
-      resourcePrivileges: () => false,
-      clientRegistrationDefaultScopes: defaultOAuthScopes,
-      clientRegistrationAllowedScopes: oauthScopes,
-    }),
+    {
+      ...provider,
+      endpoints: { ...provider.endpoints, getOAuthConsents },
+    },
     cimd({
       fetchClientMetadataResource,
       metadataProfile: "mcp-2026-07-28",
@@ -273,6 +280,6 @@ export type Auth = typeof auth;
 const authorizationServerDocument = oauthProviderAuthServerMetadata(auth);
 const openIdConfigurationDocument = oauthProviderOpenIdConfigMetadata(auth);
 export const oauthAuthorizationServerMetadata = async (request: Request) =>
-  withoutKeyBoundTokens(await authorizationServerDocument(request));
+  openJiiOAuthDiscovery(await authorizationServerDocument(request));
 export const oauthOpenIdConfigurationMetadata = async (request: Request) =>
-  withoutKeyBoundTokens(await openIdConfigurationDocument(request));
+  openJiiOAuthDiscovery(await openIdConfigurationDocument(request));

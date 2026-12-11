@@ -1,3 +1,4 @@
+import { env } from "~/env";
 import type { SearchParamType } from "~/util/searchParams";
 
 import { MCP_SCOPES, mcpIssuer } from "@repo/auth/mcp";
@@ -102,21 +103,38 @@ export function getOAuthConsentRequest(searchParams: Record<string, SearchParamT
   };
 }
 
-export async function getOAuthAppName(clientId: string, cookie: string) {
-  const query = new URLSearchParams({ client_id: clientId });
+export async function getVerifiedOAuthApp(
+  clientId: string,
+  query: string,
+  cookie: string,
+): Promise<{ name: string } | { error: "invalidRequest" | "appUnavailable" }> {
   try {
-    const response = await fetch(`${providerUrl}/public-client?${query}`, {
-      headers: { cookie },
+    const response = await fetch(`${providerUrl}/public-client-prelogin`, {
+      method: "POST",
+      headers: {
+        cookie,
+        origin: new URL(env.NEXT_PUBLIC_BASE_URL).origin,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ client_id: clientId, oauth_query: query }),
       cache: "no-store",
       redirect: "error",
+      signal: AbortSignal.timeout(15_000),
     });
-    if (!response.ok) return null;
+    if (response.status === 400 || response.status === 401) return { error: "invalidRequest" };
+    if (!response.ok) return { error: "appUnavailable" };
     const data: unknown = await response.json();
-    if (!data || typeof data !== "object" || !("client_name" in data)) return null;
-    return typeof data.client_name === "string"
-      ? data.client_name.replace(/\p{Bidi_Control}/gu, "").trim() || null
-      : null;
+    if (
+      !data ||
+      typeof data !== "object" ||
+      !("client_name" in data) ||
+      typeof data.client_name !== "string"
+    ) {
+      return { error: "appUnavailable" };
+    }
+    const name = data.client_name.replace(/\p{Bidi_Control}/gu, "").trim();
+    return name ? { name } : { error: "appUnavailable" };
   } catch {
-    return null;
+    return { error: "appUnavailable" };
   }
 }

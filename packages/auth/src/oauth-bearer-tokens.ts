@@ -2,7 +2,7 @@ import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import type { BetterAuthPlugin, DBAdapter } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 
-import { oauthConsentPage, oauthLoginPage } from "./mcp.ts";
+import { oauthConsentPage, oauthLoginPage, oauthSupportedPrompts } from "./mcp.ts";
 import { sharedAuthOptions } from "./options.ts";
 
 const keyBoundTokenField = "dpop_signing_alg_values_supported";
@@ -112,7 +112,7 @@ type ProviderAnswer = (
   request: Request,
 ) => Promise<{ response: Response } | { request: Request } | undefined | void>;
 
-export async function withoutKeyBoundTokens(response: Response) {
+export async function openJiiOAuthDiscovery(response: Response) {
   if (!response.headers.get("content-type")?.includes("application/json")) return response;
   let document: unknown;
   try {
@@ -120,11 +120,15 @@ export async function withoutKeyBoundTokens(response: Response) {
   } catch {
     return response;
   }
-  if (!document || typeof document !== "object" || Array.isArray(document)) return response;
-  if (!(keyBoundTokenField in document)) return response;
-  const offered = Object.fromEntries(
-    Object.entries(document).filter(([field]) => field !== keyBoundTokenField),
-  );
+  if (!isRecord(document)) return response;
+  const hasOpenIdOptions = "prompt_values_supported" in document;
+  if (!(keyBoundTokenField in document) && !hasOpenIdOptions) return response;
+  const offered = { ...document };
+  delete offered[keyBoundTokenField];
+  if (hasOpenIdOptions) {
+    offered.claims_parameter_supported = false;
+    offered.prompt_values_supported = oauthSupportedPrompts;
+  }
   const headers = new Headers(response.headers);
   headers.delete("content-length");
   return new Response(JSON.stringify(offered), {
@@ -165,7 +169,7 @@ export async function bearerTokensOnly(
   if (!handled || !("response" in handled)) {
     throw new Error(`The OAuth provider no longer answers ${path}`);
   }
-  return { response: await withoutKeyBoundTokens(handled.response) };
+  return { response: await openJiiOAuthDiscovery(handled.response) };
 }
 
 const storedClients = (ctx: {
