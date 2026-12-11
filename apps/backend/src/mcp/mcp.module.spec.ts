@@ -1,19 +1,30 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { ConfigService } from "@nestjs/config";
+import { HttpAdapterHost } from "@nestjs/core";
 import { McpRegistry } from "@nestjs/mcp";
 import { connectMcpClient } from "@nestjs/mcp/testing";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createORPCClient } from "@orpc/client";
+import { OpenAPILink } from "@orpc/openapi-client/fetch";
+import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
 import type { IncomingMessage } from "node:http";
 import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
+import { contract } from "@repo/api/contract";
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
 import type { SearchResultType } from "@repo/api/domains/search/search.schema";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
-import { eq, experimentDashboards, experimentVisualizations, jwks } from "@repo/database";
+import {
+  eq,
+  experimentDashboards,
+  experimentVisualizations,
+  jwks,
+  protocolMacros,
+  workbookVersions,
+} from "@repo/database";
 import { checkToolRegistry } from "@repo/mcp/check-tool-registry";
 import { TOOL_NAMES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
@@ -23,7 +34,14 @@ import { GlobalSearchUseCase } from "../search/application/use-cases/global-sear
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { DeleteUserUseCase } from "../users/application/use-cases/delete-user/delete-user";
+import {
+  InternalOperationDispatch,
+  MAX_OPERATION_RESPONSE_BYTES,
+  OPERATION_TIMEOUT_MS,
+} from "./internal-operation-dispatch";
+import type { OperationLimits } from "./internal-operation-dispatch";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-availability.middleware";
+import { ENROLLED_OPERATIONS, enrolledOperation } from "./operation-catalogue";
 
 const app = TestHarness.App;
 const resourceMetadataPath = `${MCP_RESOURCE_METADATA_PATH}${MCP_PATH}`;
@@ -385,6 +403,8 @@ describe("openJII tools", () => {
         search: { query: "experiment" },
         list_experiments: {},
         fetch: { id: experiment.id },
+        find_operation: { query: "protocols" },
+        call_operation: { name: "protocols.listProtocols", input: {} },
       } satisfies Record<ToolName, Record<string, unknown>>;
 
       assertSuccess(await app.module.get(DeleteUserUseCase).execute(userId));
@@ -883,5 +903,437 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
     } finally {
       await client.close();
     }
+  });
+});
+
+describe.each(protocolEras)("operation catalogue over %s", (era) => {
+  interface Researcher {
+    id: string;
+    email: string;
+    cookie: string;
+    token: string;
+  }
+  type Mcp = Awaited<ReturnType<typeof connectMcpClient>>;
+
+  async function researcher(email: string): Promise<Researcher> {
+    const id = await app.createTestUser({ email, emailVerified: true, name: email });
+    await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+    const { otp } = await auth.api.getVerificationOTP({ query: { email, type: "sign-in" } });
+    if (!otp) throw new Error("No sign-in code was stored");
+    const { headers } = await auth.api.signInEmailOTP({
+      body: { email, otp },
+      returnHeaders: true,
+    });
+    const cookie = headers
+      .getSetCookie()
+      .map((entry) => entry.split(";", 1)[0])
+      .join("; ");
+    return { id, email, cookie, token: await tokenFor(id) };
+  }
+
+  /** The path the web client's own oRPC link requests for this read and input. */
+  async function webPath(name: string, input: Record<string, unknown>) {
+    let requested: URL | undefined;
+    const web = createORPCClient<
+      Record<string, Record<string, (input: unknown) => Promise<unknown>>>
+    >(
+      new OpenAPILink(contract, {
+        url: "http://web.invalid",
+        fetch: (request) => {
+          requested = new URL(request.url);
+          return Promise.resolve(Response.json(null));
+        },
+      }),
+    );
+    const [domain, procedure] = name.split(".");
+    await web[domain][procedure](input);
+    if (!requested) throw new Error(`The web client sent no request for ${name}`);
+    return `${requested.pathname}${requested.search}`;
+  }
+
+  /** The web API's answer to a researcher's browser session. */
+  async function rest(name: string, input: Record<string, unknown>, cookie: string) {
+    const response = await app.get(await webPath(name, input)).set("Cookie", cookie);
+    return { status: response.status, body: response.body as unknown };
+  }
+
+  function call(client: Mcp, name: string, input: Record<string, unknown>) {
+    return client.callTool({ name: TOOL_REGISTRY.call_operation.name, arguments: { name, input } });
+  }
+
+  async function expectSameAnswer(
+    client: Mcp,
+    name: string,
+    input: Record<string, unknown>,
+    cookie: string,
+  ) {
+    const [tool, web] = await Promise.all([call(client, name, input), rest(name, input, cookie)]);
+    if (web.status === 200) {
+      expect(tool.isError, name).not.toBe(true);
+      expect(tool.structuredContent, name).toEqual({ result: web.body });
+    } else {
+      const { message } = z.object({ message: z.string().min(1) }).parse(web.body);
+      expectToolRefusal(tool, message, `${name} REST ${web.status}`);
+    }
+    return web;
+  }
+
+  async function fixtures() {
+    const owner = await researcher(`owner-${crypto.randomUUID()}@example.com`);
+    const other = await researcher(`other-${crypto.randomUUID()}@example.com`);
+    const protocol = await app.createProtocol({
+      name: "Private chlorophyll protocol",
+      createdBy: owner.id,
+      visibility: "private",
+    });
+    const otherProtocol = await app.createProtocol({
+      name: "Other private protocol",
+      createdBy: other.id,
+      visibility: "private",
+    });
+    const publicProtocol = await app.createProtocol({
+      name: "Public chlorophyll protocol",
+      createdBy: other.id,
+      visibility: "public",
+    });
+    const macro = await app.createMacro({
+      name: "Private chlorophyll macro",
+      createdBy: owner.id,
+      visibility: "private",
+    });
+    await app.database
+      .insert(protocolMacros)
+      .values({ protocolId: protocol.id, macroId: macro.id });
+    const workbook = await app.createWorkbook({
+      name: "Private chlorophyll workbook",
+      createdBy: owner.id,
+      visibility: "private",
+    });
+    const [version] = await app.database
+      .insert(workbookVersions)
+      .values({ workbookId: workbook.id, version: 1, cells: [], createdBy: owner.id })
+      .returning();
+    app.sessionLookup.mockImplementation((options) => auth.api.getSession(options));
+    return { owner, other, protocol, otherProtocol, publicProtocol, macro, workbook, version };
+  }
+
+  async function withClients<T>(
+    tokens: string[],
+    run: (...clients: Mcp[]) => Promise<T>,
+  ): Promise<T> {
+    const clients = await Promise.all(
+      tokens.map((token) => connectMcpClient(app.application, { token, era })),
+    );
+    try {
+      return await run(...clients);
+    } finally {
+      await Promise.all(clients.map((client) => client.close()));
+      app.afterEach();
+    }
+  }
+
+  it("answers and refuses every enrolled read as the web API does for each researcher", async () => {
+    const f = await fixtures();
+    const searchTerm = "chlorophyll & ü/+";
+    // One entry per enrolled read: a read joins the catalogue only with its comparison here.
+    const parity = {
+      "protocols.listProtocols": {
+        inputs: [
+          {},
+          {
+            search: "chlorophyll",
+            page: 1,
+            pageSize: 5,
+            visibility: ["private", "public"],
+            sort: [{ field: "name", direction: "asc" }],
+          },
+          { search: searchTerm, page: 2 },
+        ],
+        hidden: f.protocol.id,
+      },
+      "protocols.listCompatibleMacros": { inputs: [{ id: f.protocol.id }], private: true },
+      "macros.listMacros": {
+        inputs: [{}, { search: "chlorophyll", page: 1, fields: "summary" }],
+        hidden: f.macro.id,
+      },
+      "macros.listCompatibleProtocols": { inputs: [{ id: f.macro.id }], private: true },
+      "workbooks.listWorkbooks": {
+        inputs: [{}, { search: "chlorophyll", page: 1, pageSize: 1 }],
+        hidden: f.workbook.id,
+      },
+      "workbooks.listWorkbookVersions": { inputs: [{ id: f.workbook.id }], private: true },
+      "workbooks.getWorkbookVersion": {
+        inputs: [{ id: f.workbook.id, versionId: f.version.id }],
+        private: true,
+      },
+    } satisfies Record<
+      string,
+      { inputs: Record<string, unknown>[]; hidden?: string; private?: true }
+    >;
+    expect(Object.keys(parity).sort()).toEqual(ENROLLED_OPERATIONS.map(({ name }) => name).sort());
+
+    await withClients([f.owner.token, f.other.token], async (ownerMcp, otherMcp) => {
+      for (const [name, testCase] of Object.entries(parity)) {
+        for (const input of testCase.inputs) {
+          const mine = await expectSameAnswer(ownerMcp, name, input, f.owner.cookie);
+          const theirs = await expectSameAnswer(otherMcp, name, input, f.other.cookie);
+          expect(mine.status, name).toBe(200);
+          if ("private" in testCase) expect(theirs.status, name).toBe(403);
+          if ("hidden" in testCase && Object.keys(input).length === 0) {
+            const ids = (body: unknown) =>
+              z
+                .array(z.object({ id: z.string() }))
+                .parse(body)
+                .map(({ id }) => id);
+            expect(ids(mine.body), name).toContain(testCase.hidden);
+            expect(ids(theirs.body), name).not.toContain(testCase.hidden);
+          }
+        }
+      }
+      const ownList = await call(ownerMcp, "protocols.listProtocols", {});
+      const listed = z
+        .object({ result: z.array(z.object({ id: z.string() })) })
+        .parse(ownList.structuredContent);
+      expect(listed.result.map(({ id }) => id)).toEqual(
+        expect.arrayContaining([f.protocol.id, f.publicProtocol.id]),
+      );
+      expect(listed.result.map(({ id }) => id)).not.toContain(f.otherProtocol.id);
+    });
+  });
+
+  it("keeps refusing the MCP token at every enrolled REST route", async () => {
+    const f = await fixtures();
+    const inputs: Record<string, Record<string, string>> = {
+      "protocols.listProtocols": {},
+      "protocols.listCompatibleMacros": { id: f.protocol.id },
+      "macros.listMacros": {},
+      "macros.listCompatibleProtocols": { id: f.macro.id },
+      "workbooks.listWorkbooks": {},
+      "workbooks.listWorkbookVersions": { id: f.workbook.id },
+      "workbooks.getWorkbookVersion": { id: f.workbook.id, versionId: f.version.id },
+    };
+    expect(Object.keys(inputs).sort()).toEqual(ENROLLED_OPERATIONS.map(({ name }) => name).sort());
+    for (const { name } of ENROLLED_OPERATIONS) {
+      const path = await enrolledOperation(name).requestPath(inputs[name]);
+      await app.get(path).set("Authorization", `Bearer ${f.owner.token}`).expect(401);
+      for (const forged of [f.owner.id, randomBytes(32).toString("base64url")]) {
+        await app.get(path).set("x-openjii-operation-dispatch", forged).expect(401);
+        await app
+          .get(path)
+          .set("Authorization", `Bearer ${f.owner.token}`)
+          .set("x-openjii-operation-dispatch", forged)
+          .expect(401);
+      }
+    }
+    app.afterEach();
+  });
+
+  it("runs a read as the token's researcher alone, whatever else the MCP request carries", async () => {
+    const f = await fixtures();
+    const expected = await rest("protocols.listProtocols", {}, f.owner.cookie);
+    const resource = new URL(MCP_PATH, await app.application.getUrl());
+    const client = new Client(
+      { name: "operation-catalogue-spec", version: "1.0" },
+      { versionNegotiation: { mode: era === "modern" ? { pin: "2026-07-28" } : "legacy" } },
+    );
+    try {
+      await client.connect(
+        new StreamableHTTPClientTransport(resource, {
+          requestInit: {
+            headers: {
+              Authorization: `Bearer ${f.owner.token}`,
+              Cookie: f.other.cookie,
+              "x-api-key": "jii_not_a_key",
+            },
+          },
+        }),
+      );
+      app.sessionLookup.mockClear();
+      const listed = await call(client, "protocols.listProtocols", {});
+      expect(listed.structuredContent).toEqual({ result: expected.body });
+      const versions = await call(client, "workbooks.listWorkbookVersions", { id: f.workbook.id });
+      expect(versions.isError).not.toBe(true);
+      expect(app.sessionLookup).not.toHaveBeenCalled();
+    } finally {
+      await client.close();
+      app.afterEach();
+    }
+  });
+
+  it("answers concurrent calls from two researchers each as their own", async () => {
+    const f = await fixtures();
+    await withClients([f.owner.token, f.other.token], async (ownerMcp, otherMcp) => {
+      const input = { id: f.workbook.id };
+      const results = await Promise.all(
+        Array.from({ length: 12 }, (_, index) =>
+          call(index % 2 === 0 ? ownerMcp : otherMcp, "workbooks.listWorkbookVersions", input),
+        ),
+      );
+      results.forEach((result, index) => {
+        if (index % 2 === 0) {
+          expect(result.structuredContent).toMatchObject({ result: [{ id: f.version.id }] });
+        } else {
+          expect(result.isError).toBe(true);
+        }
+      });
+    });
+  });
+
+  it("finds reads with their schemas and refuses unknown reads and invalid input by field", async () => {
+    const user = await app.createTestUser();
+    await withClients([await tokenFor(user)], async (client) => {
+      const find = (query: string) =>
+        client.callTool({ name: TOOL_REGISTRY.find_operation.name, arguments: { query } });
+      const exact = await find("workbooks.getWorkbookVersion");
+      const { inputSchema } = contract.workbooks.getWorkbookVersion["~orpc"];
+      if (!inputSchema) throw new Error("Missing workbook version input schema");
+      expect(exact.isError).not.toBe(true);
+      expect(exact.structuredContent).toEqual({
+        operations: [
+          {
+            name: "workbooks.getWorkbookVersion",
+            description: enrolledOperation("workbooks.getWorkbookVersion").description,
+            inputSchema: z.toJSONSchema(inputSchema, { io: "input" }),
+          },
+        ],
+      });
+      const compatible = z
+        .object({ operations: z.array(z.object({ name: z.string() })) })
+        .parse((await find("macros compatible with a protocol")).structuredContent);
+      expect(compatible.operations[0].name).toBe("protocols.listCompatibleMacros");
+      expect((await find("delete")).structuredContent).toEqual({ operations: [] });
+
+      for (const name of [
+        "protocols.deleteProtocol",
+        "protocols.getProtocol",
+        "iot.getIotDevice",
+      ]) {
+        expectToolRefusal(
+          await call(client, name, {}),
+          `${name} is not a read this tool can run. Use find_operation to find one.`,
+        );
+      }
+      for (const [name, input, field] of [
+        [
+          "workbooks.getWorkbookVersion",
+          { id: crypto.randomUUID(), versionId: "nope" },
+          "versionId",
+        ],
+        ["protocols.listProtocols", { pageSize: 500 }, "pageSize"],
+        ["macros.listMacros", { language: "fortran" }, "language"],
+      ] as const) {
+        const refused = await call(client, name, input);
+        expect(refused.isError, name).toBe(true);
+        const [issue] = z
+          .array(z.object({ type: z.literal("text"), text: z.string() }))
+          .length(1)
+          .parse(refused.content);
+        expect(issue.text, name).toContain(field);
+      }
+    });
+  });
+});
+
+describe("internal operation dispatch", () => {
+  async function principal() {
+    const id = await app.createTestUser({
+      name: "Dispatch Researcher",
+      email: "dispatch@example.com",
+    });
+    await app.createWorkbook({ name: "Dispatch workbook", createdBy: id, visibility: "private" });
+    return { id, name: "Dispatch Researcher", email: "dispatch@example.com" };
+  }
+
+  function dispatchWith(limits: Partial<OperationLimits> = {}) {
+    return new InternalOperationDispatch(app.module.get(HttpAdapterHost), {
+      timeoutMs: OPERATION_TIMEOUT_MS,
+      maxResponseBytes: MAX_OPERATION_RESPONSE_BYTES,
+      ...limits,
+    });
+  }
+
+  it("listens on the loopback address only and closes on shutdown", async () => {
+    const user = await principal();
+    const served = app.module.get(InternalOperationDispatch);
+    await served.get("/api/v1/workbooks", user);
+    expect(served.address()?.address).toBe("127.0.0.1");
+
+    const dispatch = dispatchWith();
+    await expect(dispatch.get("/api/v1/workbooks", user)).resolves.toMatchObject([
+      { name: "Dispatch workbook" },
+    ]);
+    const port = dispatch.address()?.port;
+    expect(dispatch.address()?.address).toBe("127.0.0.1");
+    dispatch.onApplicationShutdown();
+    expect(dispatch.address()).toBeNull();
+    await expect(fetch(`http://127.0.0.1:${port}/api/v1/workbooks`)).rejects.toThrow();
+  });
+
+  it("accepts each dispatch value once, for its own path and method only", async () => {
+    const user = await principal();
+    const statuses: number[] = [];
+    class Replaying extends InternalOperationDispatch {
+      protected override async send(sent: Parameters<InternalOperationDispatch["send"]>[0]) {
+        const status = async (changes: Partial<typeof sent>) => {
+          const response = await super.send({ ...sent, ...changes });
+          response.resume();
+          return response.statusCode ?? 0;
+        };
+        if (sent.path.endsWith("?mode=other-path")) {
+          statuses.push(await status({ path: "/api/v1/macros" }));
+        } else if (sent.path.endsWith("?mode=post")) {
+          statuses.push(await status({ method: "POST" }));
+        } else {
+          statuses.push(await status({}), await status({}));
+        }
+        return super.send(sent);
+      }
+    }
+    const dispatch = new Replaying(app.module.get(HttpAdapterHost));
+    try {
+      for (const mode of ["other-path", "post", "replay"]) {
+        await expect(dispatch.get(`/api/v1/workbooks?mode=${mode}`, user)).rejects.toThrow(
+          "The read did not return an answer this tool can pass on.",
+        );
+      }
+      expect(statuses).toEqual([401, 401, 200, 401]);
+    } finally {
+      dispatch.onApplicationShutdown();
+    }
+  });
+
+  it("ends a read past its time limit with a message to narrow the request", async () => {
+    const user = await principal();
+    const dispatch = dispatchWith({ timeoutMs: 1 });
+    try {
+      await expect(dispatch.get("/api/v1/workbooks", user)).rejects.toThrow(
+        "The read took longer than 0.001 seconds. Narrow the request, for example with a search " +
+          "term or a page, and try again.",
+      );
+      await expect(
+        app.module.get(InternalOperationDispatch).get("/api/v1/workbooks", user),
+      ).resolves.toHaveLength(1);
+    } finally {
+      dispatch.onApplicationShutdown();
+    }
+  });
+
+  it("ends a read whose answer passes the size limit with a message to narrow the request", async () => {
+    const user = await principal();
+    const dispatch = dispatchWith({ maxResponseBytes: 64 });
+    try {
+      await expect(dispatch.get("/api/v1/workbooks", user)).rejects.toThrow(
+        /larger than .* MiB\. Narrow the request, for example with a search term, a page or a smaller pageSize/,
+      );
+    } finally {
+      dispatch.onApplicationShutdown();
+    }
+  });
+
+  it("passes on the web API's refusal for a path no route serves", async () => {
+    const user = await principal();
+    await expect(
+      app.module.get(InternalOperationDispatch).get("/api/v1/no-such-read", user),
+    ).rejects.toMatchObject({ status: 404 });
   });
 });
