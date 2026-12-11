@@ -1,8 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeBase64Text } from "./base64-text.ts";
+import { bytesToText, decodeBase64Text } from "./base64-text.ts";
 
 const utf8Base64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
+
+describe("bytesToText", () => {
+  it("reads UTF-8 bytes as UTF-8", () => {
+    expect(bytesToText(new TextEncoder().encode("#  😀 25°C"))).toBe("#  😀 25°C");
+  });
+
+  it("reads bytes that are not UTF-8 as one character per byte, 0x80 to 0x9F included", () => {
+    const bytes = Uint8Array.from({ length: 256 }, (_, byte) => byte);
+    const text = bytesToText(bytes);
+
+    expect(text).toHaveLength(256);
+    expect(Array.from(text, (c) => c.charCodeAt(0))).toEqual(Array.from(bytes));
+    expect(bytesToText(Uint8Array.of(0x80, 0x9f))).toBe("\u0080\u009f");
+  });
+
+  it("reads empty bytes as an empty string", () => {
+    expect(bytesToText(new Uint8Array())).toBe("");
+  });
+});
 
 describe("decodeBase64Text", () => {
   it.each([
