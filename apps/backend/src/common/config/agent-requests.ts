@@ -1,5 +1,6 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { IncomingMessage } from "node:http";
 
 const agents = new AsyncLocalStorage<AuthInfo>();
 
@@ -27,4 +28,19 @@ export function agentLogClientId(caller: AuthInfo | undefined): string | undefin
   if (!isCimdClientIdWithQuery(caller.clientId)) return caller.clientId;
   const id = caller.extra?.logClientId;
   return typeof id === "string" && /^cimd-[0-9a-f]{64}$/.test(id) ? id : undefined;
+}
+
+/** What a bridged read is logged under when its dispatch named no read. */
+export const BRIDGED_READ = "operation";
+
+const bridgedReads = new WeakMap<IncomingMessage, string>();
+
+/** Marks a loopback request as the bridged run of an enrolled read, which its log lines name. */
+export function markBridgedOperation(request: IncomingMessage, operation = BRIDGED_READ): void {
+  bridgedReads.set(request, operation);
+}
+
+/** The enrolled read a bridged request runs, which its log lines name instead of its path. */
+export function bridgedOperation(request: IncomingMessage): string | undefined {
+  return bridgedReads.get(request);
 }
