@@ -588,10 +588,11 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
     it("lets the SDK answer even if the record's address matcher throws", async () => {
       const userId = await app.createTestUser();
       const { experiment } = await app.createExperiment({ name: "Own trial", userId });
-      const calls = app.module.get(McpCalls) as unknown as {
+      const calls: unknown = app.module.get(McpCalls);
+      const { addresses } = calls as {
         addresses: { name: string; matches(uri: string): boolean }[];
       };
-      const matcher = calls.addresses.find(({ name }) => name === "experiment");
+      const matcher = addresses.find(({ name }) => name === "experiment");
       if (!matcher) throw new Error("Missing experiment address matcher");
       const match = vi.spyOn(matcher, "matches").mockImplementation(() => {
         throw new Error("The record could not classify the address");
