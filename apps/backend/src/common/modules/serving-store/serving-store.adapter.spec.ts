@@ -204,6 +204,15 @@ describe("ServingStoreAdapter", () => {
     expect(result.error.message).toBe("store down");
   });
 
+  it("passes on a failed read of a table's newest row time", async () => {
+    vi.spyOn(client, "query").mockResolvedValue(failure(AppError.internal("store down")));
+
+    const result = await adapter.getExperimentTableLatestRowAt("e1", "static", "raw_data");
+
+    assertFailure(result);
+    expect(result.error.message).toBe("store down");
+  });
+
   it("names and types a table's columns as the warehouse's view does", () => {
     const result = adapter.getExperimentTableColumns("upload", "t1");
 
@@ -1256,6 +1265,27 @@ describe("ServingStoreAdapter against a store", () => {
       rowCount: 2,
       latestRowAt: "2026-09-02T10:00:00.000Z",
     });
+  });
+
+  it("reads one table's newest row time as the listing reads it, and none for a table without rows", async () => {
+    const listing = await adapter.getExperimentTableMetadata(EXPERIMENT);
+    assertSuccess(listing);
+
+    const reads = await Promise.all(
+      listing.value.map(({ tableType, identifier }) =>
+        adapter.getExperimentTableLatestRowAt(EXPERIMENT, tableType, identifier),
+      ),
+    );
+    const missing = await adapter.getExperimentTableLatestRowAt(EXPERIMENT, "macro", "no-macro");
+
+    const times = reads.map((read) => {
+      assertSuccess(read);
+      return read.value;
+    });
+    expect(listing.value).toHaveLength(4);
+    expect(times).toEqual(listing.value.map(({ latestRowAt }) => latestRowAt));
+    assertSuccess(missing);
+    expect(missing.value).toBeNull();
   });
 
   it("answers the change mark inside a deadline as it does without one", async () => {

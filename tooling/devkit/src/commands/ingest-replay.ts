@@ -164,7 +164,7 @@ export function targetsOf(environment: Environment) {
     stream: `open-jii-${environment}-data-ingest-stream`,
     archiveStream: `open-jii-${environment}-iot-raw-archive`,
     bronze: `open_jii_${environment}.centrum.raw_data`,
-    retentionHours: environment === "prod" ? 72 : 24,
+    retentionHours: environment === "prod" ? 72 : 168,
   };
 }
 

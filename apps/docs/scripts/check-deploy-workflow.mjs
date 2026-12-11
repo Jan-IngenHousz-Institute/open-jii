@@ -235,6 +235,71 @@ for (const prerequisite of ["deploy-backend", "deploy-frontend", "deploy-databri
   assertWaitsFor("deploy-macro-sandbox", prerequisite);
 }
 
+// Images are built after the first approval, and nothing is applied or rolled out until every build
+// and scan has passed. A job without always() gets that from GitHub's implicit success().
+const buildJob = orchestratorJobs["build-artifacts"];
+assert.equal(buildJob?.uses, "./.github/workflows/build-artifacts.yml");
+assert.ok(buildJob.needs.includes("approval-gate"), "images are built before the approval");
+for (const jobName of [
+  "deploy-foundation",
+  "deploy-infrastructure",
+  "database-migrations",
+  "deploy-backend",
+  "deploy-frontend",
+  "deploy-docs",
+  "deploy-status",
+  "deploy-databricks",
+  "deploy-macro-sandbox",
+  "deploy-calibration-sandbox",
+]) {
+  const job = orchestratorJobs[jobName];
+  assert.ok(job?.needs?.includes("build-artifacts"), `${jobName} does not wait for the builds`);
+  if (job.if?.includes("always()")) {
+    assert.ok(
+      job.if.includes("needs.build-artifacts.result == 'success'"),
+      `${jobName} runs after a failed build`,
+    );
+  }
+}
+
+for (const [jobName, workflow, stage] of [
+  ["plan-foundation", "foundation.yml", "plan"],
+  ["deploy-foundation", "foundation.yml", "apply"],
+  ["plan-infrastructure", "tofu.yml", "plan"],
+  ["deploy-infrastructure", "tofu.yml", "apply"],
+]) {
+  assert.equal(orchestratorJobs[jobName]?.uses, `./.github/workflows/${workflow}`);
+  assert.equal(
+    orchestratorJobs[jobName].with?.stage,
+    stage,
+    `${jobName} is not the ${stage} stage`,
+  );
+}
+
+// The image rollouts deploy what a release built and never build or push one themselves.
+for (const file of [
+  "deploy-backend.yml",
+  "database-migrations.yml",
+  "deploy-macro-sandbox.yml",
+  "deploy-calibration-sandbox.yml",
+]) {
+  const workflow = load(await readFile(path.join(repoRoot, ".github/workflows", file), "utf8"));
+  const steps = Object.values(workflow.jobs).flatMap((job) => job.steps ?? []);
+  for (const step of steps) {
+    assert.ok(!/docker (build|push)/.test(step.run ?? ""), `${file} builds or pushes an image`);
+    assert.ok(
+      !/docker-build-check|image-build-push/.test(step.uses ?? ""),
+      `${file} builds or pushes an image`,
+    );
+  }
+  assert.ok(
+    steps.some(
+      (step) => step.uses === "./.github/actions/ecr-image-lookup" && step.with?.require === "true",
+    ),
+    `${file} does not require an image a release built`,
+  );
+}
+
 const prWorkflow = load(await readFile(prWorkflowPath, "utf8"));
 const driftSteps = workflowSteps(prWorkflow, "docs_spec_drift");
 const driftStep = stepByName(driftSteps, "Detect docs-relevant spec changes");
@@ -300,5 +365,5 @@ for (const [index, shellBlock] of shellBlocks.entries()) {
 }
 
 console.log(
-  "Deployment workflow checks passed: macro rollout order, rollback safety, cache classes, drift inputs, and rollback runbook are valid.",
+  "Deployment workflow checks passed: macro rollout order, builds before changes, rollback safety, cache classes, drift inputs, and rollback runbook are valid.",
 );

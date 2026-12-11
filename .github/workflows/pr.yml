@@ -762,6 +762,14 @@ jobs:
         with:
           lock: false
           refresh: false
+          out: ${{ runner.temp }}/tfplan
+
+      # The deploy stops on what this finds, so the author hears it before the merge.
+      - name: Check for deleted stored data
+        uses: ./.github/actions/tofu/tofu-deletion-check
+        with:
+          plan_file: ${{ runner.temp }}/tfplan
+          enforce: "false"
 
   tofu-foundation:
     name: OpenTofu Foundation (Plan) (${{ matrix.environment }})
@@ -825,3 +833,11 @@ jobs:
           root: foundation
           lock: false
           refresh: false
+          out: ${{ runner.temp }}/tfplan
+
+      - name: Check for deleted stored data
+        uses: ./.github/actions/tofu/tofu-deletion-check
+        with:
+          root: foundation
+          plan_file: ${{ runner.temp }}/tfplan
+          enforce: "false"

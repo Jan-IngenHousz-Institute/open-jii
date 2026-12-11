@@ -300,6 +300,8 @@ module "macro_sandbox" {
     r      = { memory = 1024, timeout = 65 }
   }
 
+  image_tag = var.release_sha
+
   log_retention_days      = 30
   flow_log_retention_days = 30
 
@@ -326,6 +328,8 @@ module "calibration_sandbox" {
   # function needs headroom above that for the graceful failure to win.
   memory  = 1024
   timeout = 45
+
+  image_tag = var.release_sha
 
   log_retention_days = 30
 
@@ -866,8 +870,8 @@ module "centrum_pipeline" {
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
   }, local.serving_store_feed_settings)
 
-  # AUTO CDC needs PRO, and the silver expectations need ADVANCED.
-  edition = "ADVANCED"
+  # Neither AUTO CDC nor expectations, so CORE is enough.
+  edition = "CORE"
 
   continuous_mode = true
   # Production mode restarts the cluster and retries after a recoverable failure.
@@ -2130,8 +2134,10 @@ module "serving_store" {
   security_group_id = module.vpc.serving_store_security_group_id
   http_port         = module.vpc.serving_store_port
 
-  instance_type       = "r7g.large"
-  data_volume_size_gb = 200
+  instance_type = "r7g.large"
+  # Room for a reload of all beside the rows it replaces, and for the merge after it, which needs
+  # twice its largest month free (docs/runbooks/procedures/serving-store-reload.md).
+  data_volume_size_gb = 400
 
   tags = {
     Environment = var.environment
@@ -2163,9 +2169,11 @@ module "serving_store_secret_scope" {
   }
 }
 
-# Two write partitions at a time on one worker, so a reload leaves the store's second core to its
-# merges and reads, behind a driver that only collects counts. Both are r6id, whose local disk a job
-# cluster needs: Databricks refuses a node type without one, such as m7i, unless EBS is attached.
+# One worker behind a driver that only collects counts. The worker's 16 cores send all four of the
+# writer's partitions to the store at once, where dev's two-core worker sends two and leaves the
+# store's second core to its merges and reads. Prod's first load ran that way into a store nobody
+# read; a reload while users read it is not measured. Both are r6id, whose local disk a job cluster
+# needs: Databricks refuses a node type without one, such as m7i, unless EBS is attached.
 module "serving_store_reload_cluster_policy" {
   source = "../../modules/databricks/cluster-policy"
 
@@ -2177,9 +2185,11 @@ module "serving_store_reload_cluster_policy" {
       type  = "fixed"
       value = "job"
     }
+    # The worker's local disk holds the load's shuffle, which for a reload of all is every row of a
+    # gold table. Prod's tables need more than r6id.large's 118 GB.
     node_type_id = {
       type  = "fixed"
-      value = "r6id.large"
+      value = "r6id.4xlarge"
     }
     driver_node_type_id = {
       type  = "fixed"
@@ -2256,7 +2266,7 @@ module "serving_store_reload_job" {
       compute_type  = "new_cluster"
       notebook_path = "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/tasks/serving_store_reload_task"
 
-      node_type_id        = "r6id.large"
+      node_type_id        = "r6id.4xlarge"
       driver_node_type_id = "r6id.large"
       num_workers         = 1
       data_security_mode  = "SINGLE_USER"
@@ -2575,6 +2585,28 @@ module "migration_runner_ecr" {
   }
 }
 
+# The web app's OpenNext build, packed as an image so it stays private. Only CI reads and writes it.
+module "web_ecr" {
+  source = "../../modules/ecr"
+
+  aws_region  = var.aws_region
+  environment = var.environment
+
+  repository_name               = "open-jii-web"
+  service_name                  = "web"
+  enable_vulnerability_scanning = true
+  encryption_type               = "KMS"
+  image_tag_mutability          = "IMMUTABLE"
+  create_repository_policy      = false
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "terraform"
+    Component   = "web"
+  }
+}
+
 module "ecr_replication" {
   source = "../../modules/ecr-replication"
 
@@ -2664,7 +2696,6 @@ module "backend_ecr" {
   environment                   = var.environment
   repository_name               = "open-jii-backend"
   service_name                  = "backend"
-  max_image_count               = 5
   enable_vulnerability_scanning = true
   encryption_type               = "KMS"
   image_tag_mutability          = "IMMUTABLE"
@@ -2826,6 +2857,15 @@ module "backend_ecs" {
       name      = "DATABRICKS_WEBHOOK_SECRET"
       valueFrom = "${module.databricks_secrets.secret_arn}:DATABRICKS_WEBHOOK_SECRET::"
     },
+    # The store's read-only user, which may read only experiment views and only under its caps.
+    {
+      name      = "SERVING_STORE_USERNAME"
+      valueFrom = "${module.serving_store.credentials_secret_arns["reader"]}:username::"
+    },
+    {
+      name      = "SERVING_STORE_PASSWORD"
+      valueFrom = "${module.serving_store.credentials_secret_arns["reader"]}:password::"
+    },
     {
       name      = "DB_CREDENTIALS"
       valueFrom = module.aurora_db.master_user_secret_arn
@@ -2925,6 +2965,10 @@ module "backend_ecs" {
     {
       name  = "DATABRICKS_UPLOADED_DATA_TABLE_NAME"
       value = "enriched_experiment_uploaded_data"
+    },
+    {
+      name  = "SERVING_STORE_URL"
+      value = module.serving_store.url
     },
     {
       name  = "DB_HOST"
@@ -3517,6 +3561,7 @@ module "grafana_dashboard" {
   slack_webhook_url              = local.slack_webhooks.grafana
   posthog_project_id             = "80726"
   kinesis_shard_count            = module.kinesis.shard_count
+  kinesis_retention_hours        = module.kinesis.retention_period_hours
   payload_samples_log_group_name = module.iot_core.payload_samples_log_group_name
   storage_buckets = {
     "Raw payload archive"  = module.iot_raw_archive_s3.bucket_id

@@ -215,7 +215,7 @@ HAVING count(*) > 1;
 
 | Source             | Holds                                         | From on dev                                           |
 | ------------------ | --------------------------------------------- | ----------------------------------------------------- |
-| The stream         | every message the rule delivered              | the last 24 hours, and 72 on prod                     |
+| The stream         | every message the rule delivered              | the last week on dev, and 72 hours on prod            |
 | `raw-iot/`         | every message the broker accepted             | 11 May 2026                                           |
 | `iot-rule-errors/` | every message a rule action failed to deliver | 7 October 2026, and empty while no rule action failed |
 

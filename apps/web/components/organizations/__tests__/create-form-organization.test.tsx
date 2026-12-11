@@ -1,9 +1,10 @@
 import { RegisterIotDeviceDialog } from "@/components/iot-devices/register-iot-device-dialog";
 import { ListWorkbooks } from "@/components/list-workbooks";
-import { OPEN_WORKBOOK_CREATE_EVENT } from "@/components/navigation/site-header/platform-header-events";
 import { NewExperimentForm } from "@/components/new-experiment/new-experiment";
 import { NewMacroForm } from "@/components/new-macro/new-macro";
 import { NewProtocolForm } from "@/components/new-protocol/new-protocol";
+import { requestCreate } from "@/components/shortcuts/create-request";
+import { WorkbookCreateDialog } from "@/components/workbook-overview/workbook-create-dialog";
 import {
   createMyOrganization,
   createProtocol,
@@ -229,10 +230,19 @@ describe("the owning organization a create form submits", () => {
         body: createWorkbook({ id: "00000000-0000-0000-0000-0000000000b1" }),
       });
 
-      render(<ListWorkbooks />);
+      render(
+        <>
+          <ListWorkbooks />
+          <WorkbookCreateDialog />
+        </>,
+      );
 
       act(() => {
-        window.dispatchEvent(new Event(OPEN_WORKBOOK_CREATE_EVENT));
+        requestCreate("workbooks", {
+          locale: "en-US",
+          pathname: "/en-US/platform/workbooks",
+          navigate: vi.fn(),
+        });
       });
       const dialog = within(await screen.findByRole("dialog"));
       fireEvent.change(dialog.getByPlaceholderText("workbooks.namePlaceholder"), {

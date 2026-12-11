@@ -38,6 +38,11 @@ on:
         required: false
         type: boolean
         default: false
+      allow_deletions:
+        description: "Resource addresses the OpenTofu applies may delete or replace although they hold data, comma-separated"
+        required: false
+        type: string
+        default: ""
 
 concurrency:
   group: deploy-${{ inputs.environment }}
@@ -56,7 +61,8 @@ jobs:
       foundation_changed: ${{ steps.infra.outputs.foundation_changed }}
       affected_apps: ${{ steps.apps.outputs.affected_apps }}
       has_affected_apps: ${{ steps.apps.outputs.has_affected_apps }}
-      macro_sandbox_languages: ${{ steps.apps.outputs.macro_sandbox_languages }}
+      # The languages the macro sandbox builds and rolls out when it is needed.
+      macro_languages: ${{ (inputs.deploy_all || contains(inputs.deploy_app, 'macro-sandbox')) && '["python","javascript","r"]' || steps.apps.outputs.macro_sandbox_languages }}
       # Whether each deploy job is wanted for this run. A skipped job publishes
       # no outputs, so a child cannot otherwise tell "not needed" from "skipped
       # because its own parent failed".
@@ -197,11 +203,30 @@ jobs:
       - name: Await Approval for Deployment
         run: echo "Approved deployment for ${{ inputs.environment }} environment."
 
+  # Every image the run deploys is built and scanned, or found from an earlier run of the commit,
+  # before anything is applied or rolled out, so a failed scan stops the release before it changes
+  # anything. Prod builds only after the first approval.
+  build-artifacts:
+    name: Build Artifacts
+    needs: [detect, approval-gate]
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/build-artifacts.yml
+    with:
+      environment: ${{ inputs.environment }}
+      ref: ${{ needs.detect.outputs.deploy_sha }}
+      backend: ${{ needs.detect.outputs.backend_needed == 'true' }}
+      migrations: ${{ needs.detect.outputs.migrations_needed == 'true' }}
+      macro_languages: ${{ needs.detect.outputs.macro_sandbox_needed == 'true' && needs.detect.outputs.macro_languages || '[]' }}
+      calibration: ${{ needs.detect.outputs.calibration_sandbox_needed == 'true' }}
+    secrets: inherit
+
   # CI's roles, the GitHub trust, the state backend and dev's Databricks workspace, applied before
   # the infrastructure that depends on them. It applies only when its plan changes something, after
   # the reviewers of foundation-<env> approve.
-  deploy-foundation:
-    name: Deploy Foundation
+  plan-foundation:
+    name: Plan Foundation
     needs: [detect, approval-gate]
     if: needs.detect.outputs.foundation_needed == 'true'
     permissions:
@@ -211,16 +236,35 @@ jobs:
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
+      allow_deletions: ${{ inputs.allow_deletions }}
+      stage: plan
     secrets: inherit
 
-  deploy-infrastructure:
-    name: Deploy Infrastructure
-    needs: [detect, approval-gate, deploy-foundation]
+  deploy-foundation:
+    name: Deploy Foundation
+    needs: [detect, plan-foundation, build-artifacts]
+    if: needs.plan-foundation.outputs.has_changes == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/foundation.yml
+    with:
+      environment: ${{ inputs.environment }}
+      ref: ${{ needs.detect.outputs.deploy_sha }}
+      stage: apply
+    secrets: inherit
+
+  # The plan and its approval, then the apply of exactly that plan, as two calls of one run. The
+  # plan runs beside the builds, after the foundation's plan but before its apply, so an
+  # infrastructure change that needs a foundation change of the same release goes out in the next.
+  plan-infrastructure:
+    name: Plan Infrastructure
+    needs: [detect, approval-gate, plan-foundation]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
       needs.approval-gate.result == 'success' &&
-      (needs.deploy-foundation.result == 'success' || (needs.deploy-foundation.result == 'skipped' && needs.detect.outputs.foundation_needed == 'false')) &&
+      (needs.plan-foundation.result == 'success' || (needs.plan-foundation.result == 'skipped' && needs.detect.outputs.foundation_needed == 'false')) &&
       needs.detect.outputs.infrastructure_needed == 'true'
     permissions:
       id-token: write
@@ -229,6 +273,26 @@ jobs:
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
+      allow_deletions: ${{ inputs.allow_deletions }}
+      stage: plan
+    secrets: inherit
+
+  deploy-infrastructure:
+    name: Deploy Infrastructure
+    needs: [detect, plan-foundation, deploy-foundation, plan-infrastructure, build-artifacts]
+    if: >-
+      always() &&
+      needs.plan-infrastructure.result == 'success' &&
+      needs.build-artifacts.result == 'success' &&
+      (needs.deploy-foundation.result == 'success' || (needs.deploy-foundation.result == 'skipped' && needs.plan-foundation.outputs.has_changes != 'true'))
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/tofu.yml
+    with:
+      environment: ${{ inputs.environment }}
+      ref: ${{ needs.detect.outputs.deploy_sha }}
+      stage: apply
     secrets: inherit
 
   # Each job below runs only if every deploy job it needs either succeeded or
@@ -236,11 +300,12 @@ jobs:
   # skipped (its own parent failed) stops the chain here too.
   database-migrations:
     name: Database Migrations
-    needs: [deploy-infrastructure, detect, approval-gate]
+    needs: [deploy-infrastructure, detect, approval-gate, build-artifacts]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
       needs.approval-gate.result == 'success' &&
+      needs.build-artifacts.result == 'success' &&
       (needs.deploy-infrastructure.result == 'success' || (needs.deploy-infrastructure.result == 'skipped' && needs.detect.outputs.infrastructure_needed == 'false')) &&
       needs.detect.outputs.migrations_needed == 'true'
     permissions:
@@ -256,11 +321,12 @@ jobs:
 
   deploy-backend:
     name: Deploy Backend
-    needs: [deploy-infrastructure, database-migrations, detect, approval-gate]
+    needs: [deploy-infrastructure, database-migrations, detect, approval-gate, build-artifacts]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
       needs.approval-gate.result == 'success' &&
+      needs.build-artifacts.result == 'success' &&
       (needs.deploy-infrastructure.result == 'success' || (needs.deploy-infrastructure.result == 'skipped' && needs.detect.outputs.infrastructure_needed == 'false')) &&
       (needs.database-migrations.result == 'success' || (needs.database-migrations.result == 'skipped' && needs.detect.outputs.migrations_needed == 'false')) &&
       needs.detect.outputs.backend_needed == 'true'
@@ -275,11 +341,12 @@ jobs:
 
   deploy-frontend:
     name: Deploy Frontend
-    needs: [deploy-infrastructure, deploy-backend, detect, approval-gate]
+    needs: [deploy-infrastructure, deploy-backend, detect, approval-gate, build-artifacts]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
       needs.approval-gate.result == 'success' &&
+      needs.build-artifacts.result == 'success' &&
       (needs.deploy-infrastructure.result == 'success' || (needs.deploy-infrastructure.result == 'skipped' && needs.detect.outputs.infrastructure_needed == 'false')) &&
       (needs.deploy-backend.result == 'success' || (needs.deploy-backend.result == 'skipped' && needs.detect.outputs.backend_needed == 'false')) &&
       needs.detect.outputs.frontend_needed == 'true'
@@ -294,11 +361,12 @@ jobs:
 
   deploy-docs:
     name: Deploy Documentation
-    needs: [deploy-infrastructure, detect, approval-gate]
+    needs: [deploy-infrastructure, detect, approval-gate, build-artifacts]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
       needs.approval-gate.result == 'success' &&
+      needs.build-artifacts.result == 'success' &&
       (needs.deploy-infrastructure.result == 'success' || (needs.deploy-infrastructure.result == 'skipped' && needs.detect.outputs.infrastructure_needed == 'false')) &&
       needs.detect.outputs.docs_needed == 'true'
     permissions:
@@ -312,11 +380,12 @@ jobs:
 
   deploy-status:
     name: Deploy Status Page
-    needs: [deploy-infrastructure, detect, approval-gate]
+    needs: [deploy-infrastructure, detect, approval-gate, build-artifacts]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
       needs.approval-gate.result == 'success' &&
+      needs.build-artifacts.result == 'success' &&
       (needs.deploy-infrastructure.result == 'success' || (needs.deploy-infrastructure.result == 'skipped' && needs.detect.outputs.infrastructure_needed == 'false')) &&
       needs.detect.outputs.status_needed == 'true'
     permissions:
@@ -333,11 +402,12 @@ jobs:
     # Mixed-version macro rollout: backend normalization lands before the
     # Databricks producer adapter. A backend this run does not need still
     # permits data-only deploys.
-    needs: [deploy-infrastructure, deploy-backend, detect, approval-gate]
+    needs: [deploy-infrastructure, deploy-backend, detect, approval-gate, build-artifacts]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
       needs.approval-gate.result == 'success' &&
+      needs.build-artifacts.result == 'success' &&
       (needs.deploy-infrastructure.result == 'success' || (needs.deploy-infrastructure.result == 'skipped' && needs.detect.outputs.infrastructure_needed == 'false')) &&
       (needs.deploy-backend.result == 'success' || (needs.deploy-backend.result == 'skipped' && needs.detect.outputs.backend_needed == 'false')) &&
       needs.detect.outputs.databricks_needed == 'true'
@@ -362,11 +432,13 @@ jobs:
         deploy-databricks,
         detect,
         approval-gate,
+        build-artifacts,
       ]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
       needs.approval-gate.result == 'success' &&
+      needs.build-artifacts.result == 'success' &&
       (needs.deploy-infrastructure.result == 'success' || (needs.deploy-infrastructure.result == 'skipped' && needs.detect.outputs.infrastructure_needed == 'false')) &&
       (needs.deploy-backend.result == 'success' || (needs.deploy-backend.result == 'skipped' && needs.detect.outputs.backend_needed == 'false')) &&
       (needs.deploy-frontend.result == 'success' || (needs.deploy-frontend.result == 'skipped' && needs.detect.outputs.frontend_needed == 'false')) &&
@@ -379,7 +451,7 @@ jobs:
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
-      languages: ${{ (inputs.deploy_all || contains(inputs.deploy_app, 'macro-sandbox')) && '["python","javascript","r"]' || needs.detect.outputs.macro_sandbox_languages }}
+      languages: ${{ needs.detect.outputs.macro_languages }}
     secrets: inherit
 
   deploy-calibration-sandbox:
@@ -394,11 +466,13 @@ jobs:
         deploy-databricks,
         detect,
         approval-gate,
+        build-artifacts,
       ]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
       needs.approval-gate.result == 'success' &&
+      needs.build-artifacts.result == 'success' &&
       (needs.deploy-infrastructure.result == 'success' || (needs.deploy-infrastructure.result == 'skipped' && needs.detect.outputs.infrastructure_needed == 'false')) &&
       (needs.deploy-backend.result == 'success' || (needs.deploy-backend.result == 'skipped' && needs.detect.outputs.backend_needed == 'false')) &&
       (needs.deploy-frontend.result == 'success' || (needs.deploy-frontend.result == 'skipped' && needs.detect.outputs.frontend_needed == 'false')) &&

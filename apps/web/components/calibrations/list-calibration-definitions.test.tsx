@@ -1,11 +1,11 @@
-import { OPEN_CALIBRATION_CREATE_EVENT } from "@/components/navigation/site-header/platform-header-events";
+import { requestCreate } from "@/components/shortcuts/create-request";
 import { createCalibrationDefinition, createCalibrationDefinitionSummary } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import { act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
@@ -43,6 +43,27 @@ describe("ListCalibrationDefinitions", () => {
 
     expect(screen.getByText("Factory bench")).toBeInTheDocument();
     expect(screen.queryByText("PAR bench")).toBeNull();
+  });
+
+  it("clears the family filter from the Clear filters button", async () => {
+    server.mount(contract.iot.listCalibrationDefinitions, {
+      body: [
+        createCalibrationDefinitionSummary({ name: "PAR bench", family: "minipar" }),
+        createCalibrationDefinitionSummary({ name: "Factory bench", family: "ambit" }),
+      ],
+    });
+
+    render(<ListCalibrationDefinitions />);
+    await screen.findByText("PAR bench");
+    expect(screen.queryByRole("button", { name: "common.clearFilters" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("combobox"));
+    await userEvent.click(await screen.findByRole("option", { name: "Ambit" }));
+    expect(screen.queryByText("PAR bench")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "common.clearFilters" }));
+    expect(await screen.findByText("PAR bench")).toBeInTheDocument();
+    expect(screen.getByText("Factory bench")).toBeInTheDocument();
   });
 
   // The description is where a procedure says what it is for, so a search reads it too.
@@ -93,7 +114,11 @@ describe("ListCalibrationDefinitions", () => {
     expect(await screen.findByText("iot.calibration.library.empty")).toBeInTheDocument();
 
     act(() => {
-      window.dispatchEvent(new Event(OPEN_CALIBRATION_CREATE_EVENT));
+      requestCreate("calibrations", {
+        locale: "en-US",
+        pathname: "/en-US/platform/calibrations",
+        navigate: vi.fn(),
+      });
     });
 
     await waitFor(() => {

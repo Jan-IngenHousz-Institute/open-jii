@@ -1,5 +1,5 @@
 # Database Migrations Workflow
-# Builds migration container and runs database migrations on ECS
+# Runs database migrations on ECS from the commit's image, which a release built and scanned
 
 name: Database Migrations Workflow
 
@@ -56,7 +56,7 @@ concurrency:
 
 jobs:
   migrate:
-    name: Build & Run Migrations
+    name: Run Migrations
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     permissions:
@@ -137,7 +137,7 @@ jobs:
       - name: Set environment variables
         run: |
           echo "ECR_REGISTRY=${{ steps.login-ecr.outputs.registry }}" >> $GITHUB_ENV
-          echo "IMAGE_TAG=migrations-$(echo ${{ steps.get-sha.outputs.sha }} | cut -c1-7)-$(date +%s)" >> $GITHUB_ENV
+          echo "IMAGE_TAG=${{ steps.get-sha.outputs.sha }}" >> $GITHUB_ENV
 
           # Get and validate AWS region
           AWS_REGION="${{ secrets.AWS_REGION }}"
@@ -148,64 +148,15 @@ jobs:
             echo "AWS_REGION=$AWS_REGION" >> $GITHUB_ENV
           fi
 
-      - name: Build, tag, and push image to Amazon ECR
-        id: build-image
-        env:
-          ECR_REGISTRY: ${{ env.ECR_REGISTRY }}
-          ECR_REPOSITORY: ${{ env.MIGRATION_RUNNER_ECR_REPOSITORY_NAME }}
-          IMAGE_TAG: ${{ env.IMAGE_TAG }}
-        run: |
-          echo "Building Docker image for database migrations"
-
-          # Check if Dockerfile exists
-          DATABASE_DIR="packages/database"
-          if [[ ! -f "${DATABASE_DIR}/Dockerfile" ]]; then
-            echo "::error::Dockerfile not found at ${DATABASE_DIR}/Dockerfile"
-            exit 1
-          fi
-
-          # Build image for linux/amd64 platform for AWS ECS compatibility
-          echo "Building Docker image for linux/amd64 platform (AWS ECS compatible)"
-          docker build \
-            --platform linux/amd64 \
-            -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
-            -f ${DATABASE_DIR}/Dockerfile . > /dev/null
-
-          if [ $? -ne 0 ]; then
-            echo "::error::Docker build failed"
-            exit 1
-          fi
-
-          # Define the full image reference for consistency
-          FULL_IMAGE_REF="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-
-          # Store the full image reference for later use
-          echo "full_image_ref=$FULL_IMAGE_REF" >> $GITHUB_OUTPUT
-          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
-
-          echo "✅ Successfully built Docker image"
-
-      - name: Scan image with Trivy
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      # A release builds and scans this commit's image before it changes anything.
+      - name: Find this commit's image
+        id: image
+        uses: ./.github/actions/ecr-image-lookup
         with:
-          image-ref: ${{ steps.build-image.outputs.image }}
-          format: table
-          exit-code: 1
-          severity: CRITICAL,HIGH
-          vuln-type: os,library
-          ignore-unfixed: true
-          trivyignores: .trivyignore.docker-images.yaml
-
-      - name: Push image to Amazon ECR
-        run: |
-          FULL_IMAGE_REF="${{ steps.build-image.outputs.image }}"
-          echo "Pushing image to ECR repository"
-          docker push $FULL_IMAGE_REF
-          if [ $? -ne 0 ]; then
-            echo "::error::Failed to push image to ECR"
-            exit 1
-          fi
-          echo "✅ Successfully pushed Docker image"
+          registry: ${{ env.ECR_REGISTRY }}
+          repository: ${{ env.MIGRATION_RUNNER_ECR_REPOSITORY_NAME }}
+          tag: ${{ env.IMAGE_TAG }}
+          require: "true"
 
       - name: Check for already running migration task
         id: check-running
@@ -337,7 +288,7 @@ jobs:
         with:
           task-definition: task-definition.json
           container-name: ${{ env.MIGRATION_RUNNER_CONTAINER_NAME }}
-          image: ${{ steps.build-image.outputs.full_image_ref }}
+          image: ${{ steps.image.outputs.image }}
           # Set on every run, since the next run starts from the revision this one registers.
           environment-variables: SKIP_CLICKHOUSE_MIGRATIONS=${{ inputs.skip_store_migrations }}
 

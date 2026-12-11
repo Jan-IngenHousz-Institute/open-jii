@@ -17,6 +17,11 @@ on:
         required: false
         type: string
         default: ""
+      allow_deletions:
+        description: "Resource addresses this run may delete or replace although they hold data, comma-separated. Leave empty unless a plan stopped on them."
+        required: false
+        type: string
+        default: ""
 
   workflow_call:
     inputs:
@@ -29,6 +34,16 @@ on:
         required: false
         type: string
         default: ""
+      allow_deletions:
+        description: "Resource addresses this run may delete or replace although they hold data, comma-separated"
+        required: false
+        type: string
+        default: ""
+      stage:
+        description: "plan: the plan and its approval. apply: the apply of the plan an earlier call in this run approved. Empty: both."
+        required: false
+        type: string
+        default: ""
 
 concurrency:
   group: opentofu-${{ inputs.environment }}
@@ -37,6 +52,7 @@ concurrency:
 jobs:
   plan:
     name: OpenTofu Plan
+    if: inputs.stage != 'apply'
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     permissions:
@@ -74,11 +90,13 @@ jobs:
 
       # The apply checks out this commit, so a branch that moves between the jobs cannot hand it
       # a lock file the saved plan was not made with. It goes as an artifact rather than a job
-      # output for the reason given at the plan's upload below.
+      # output for the reason given at the plan's upload below. A function the plan creates from
+      # an image starts from this commit's.
       - name: Record the planned commit
         run: |
           mkdir -p "$RUNNER_TEMP/planned-commit"
           git rev-parse HEAD > "$RUNNER_TEMP/planned-commit/sha"
+          echo "TF_VAR_release_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Upload the planned commit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -86,6 +104,7 @@ jobs:
           name: tofu-planned-commit-${{ inputs.environment }}
           path: ${{ runner.temp }}/planned-commit/sha
           retention-days: 7
+          overwrite: true
 
       - name: Setup OpenTofu and AWS Credentials
         uses: ./.github/actions/tofu/tofu-setup
@@ -116,6 +135,12 @@ jobs:
         with:
           out: ${{ runner.temp }}/tfplan
 
+      - name: Check for deleted stored data
+        uses: ./.github/actions/tofu/tofu-deletion-check
+        with:
+          plan_file: ${{ runner.temp }}/tfplan
+          allowed: ${{ inputs.allow_deletions }}
+
       # The saved plan holds the configuration's secret values, as the state does, so it is kept
       # beside the state and never as a workflow artifact. Both jobs derive the key from the run
       # ID: GitHub drops a job output that contains any secret's value, and a one-character secret
@@ -139,6 +164,7 @@ jobs:
   approval_gate:
     name: Approval Gate
     needs: plan
+    if: inputs.stage != 'apply'
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment == 'prod' && 'prod-approval' || 'approval-gate' }}
     permissions:
@@ -153,8 +179,8 @@ jobs:
     needs: [plan, approval_gate]
     if: >-
       always() &&
-      needs.plan.result == 'success' &&
-      needs.approval_gate.result == 'success'
+      inputs.stage != 'plan' &&
+      (inputs.stage == 'apply' || (needs.plan.result == 'success' && needs.approval_gate.result == 'success'))
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     permissions:
@@ -214,6 +240,11 @@ jobs:
 
       - name: OpenTofu Init and Validate
         uses: ./.github/actions/tofu/tofu-init-validate
+
+      - name: Check new functions' images
+        uses: ./.github/actions/tofu/tofu-image-check
+        with:
+          plan_file: ${{ runner.temp }}/tfplan
 
       - name: Create a Grafana token for this run
         id: grafana

@@ -1,0 +1,81 @@
+name: "OpenTofu Image Check"
+description: "Stops a saved plan that creates an image-based Lambda function whose image is not in its repository"
+inputs:
+  plan_file:
+    description: "Absolute path of the saved plan to check"
+    required: true
+runs:
+  using: "composite"
+  steps:
+    - name: Resolve Environment
+      shell: bash
+      run: |
+        if [[ "${{ env.environment }}" == "prod" ]]; then
+          echo "RESOLVED_ENV=prod" >> "$GITHUB_ENV"
+        else
+          echo "RESOLVED_ENV=dev" >> "$GITHUB_ENV"
+        fi
+    - name: Check new functions' images
+      shell: bash
+      working-directory: infrastructure/env/${{ env.RESOLVED_ENV }}
+      env:
+        PLAN_FILE: ${{ inputs.plan_file }}
+      # Lambda refuses to create a function from an image its repository does not hold, and the apply
+      # would stop part-way. An update keeps the image the rollout deployed, so only creations count.
+      # The JSON holds sensitive values, so it comes from the real binary, not the wrapper that copies
+      # stdout into step outputs, and only addresses and image URIs leave it.
+      run: |
+        TOFU=$(command -v tofu-bin || command -v tofu)
+        JSON="$RUNNER_TEMP/tfplan-images.json"
+        trap 'rm -f "$JSON"' EXIT
+        "$TOFU" show -json "$PLAN_FILE" > "$JSON"
+
+        CREATES=$(jq -r '.resource_changes[]?
+          | select(.mode == "managed" and .type == "aws_lambda_function" and any(.change.actions[]; . == "create"))
+          | select(.change.after.package_type == "Image")
+          | [.address, (.change.after_unknown.image_uri // false | tostring), (.change.after.image_uri // "")]
+          | @tsv' "$JSON")
+
+        if [[ -z "$CREATES" ]]; then
+          echo "The plan creates no function from an image."
+          exit 0
+        fi
+
+        FAILED=0
+        # The image goes last: read merges adjacent tabs, so an empty field anywhere else would shift.
+        while IFS=$'\t' read -r address unknown image; do
+          if [[ "$unknown" == true ]]; then
+            echo "::error title=Image unknown at plan time::$address would be created in the same apply as its repository, so its image cannot be there yet. Apply the repository alone first."
+            FAILED=1
+            continue
+          fi
+          if ! [[ "$image" =~ ^([0-9]{12})\.dkr\.ecr\.([a-z0-9-]+)\.amazonaws\.com/([^:@]+):([^:@]+)$ ]]; then
+            echo "::error title=Image not in ECR::$address would be created from '$image', which is not an ECR image tag."
+            FAILED=1
+            continue
+          fi
+          REGISTRY=${BASH_REMATCH[1]} REGION=${BASH_REMATCH[2]} REPOSITORY=${BASH_REMATCH[3]} TAG=${BASH_REMATCH[4]}
+
+          if ! RESULT=$(aws ecr batch-get-image --registry-id "$REGISTRY" --region "$REGION" \
+            --repository-name "$REPOSITORY" --image-ids "imageTag=$TAG" \
+            --query '{found: length(images), failure: failures[0].failureCode}' --output json); then
+            echo "::error title=Image lookup failed::Could not look up $image for $address."
+            FAILED=1
+            continue
+          fi
+
+          if [[ "$(jq '.found' <<<"$RESULT")" != 0 ]]; then
+            echo "$address will be created from $image."
+          elif [[ "$(jq -r '.failure' <<<"$RESULT")" == ImageNotFound ]]; then
+            echo "::error title=Image missing::$address would be created from $image, which its repository does not hold. A release builds the images of the apps it deploys, so start it again with this function's app in deploy_app."
+            FAILED=1
+          else
+            echo "::error title=Image lookup failed::Looking up $image for $address failed with $(jq -r '.failure' <<<"$RESULT")."
+            FAILED=1
+          fi
+        done <<<"$CREATES"
+
+        if (( FAILED )); then
+          echo "::error::This plan was not applied."
+          exit 1
+        fi

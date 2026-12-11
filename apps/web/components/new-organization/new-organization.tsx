@@ -1,10 +1,11 @@
 "use client";
 
+import { useLeaveGuard } from "@/components/navigation/list-departure/list-departure";
 import { useCreateOrganization } from "@/hooks/organization/useCreateOrganization/useCreateOrganization";
 import { useInviteOrganizationMember } from "@/hooks/organization/useInviteOrganizationMember/useInviteOrganizationMember";
 import { useLocale } from "@/hooks/useLocale";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { authErrorMessage } from "~/hooks/organization/auth-organization-result";
 
 import { useTranslation } from "@repo/i18n";
@@ -240,6 +241,12 @@ export function NewOrganizationForm() {
     };
   }, [hasFormData, isSubmitting, showDialog, router]);
 
+  const leaveGuard = useCallback((leave: () => void) => {
+    setPendingNavigation(() => leave);
+    setShowDialog(true);
+  }, []);
+  useLeaveGuard(hasFormData && !isSubmitting ? leaveGuard : null);
+
   const handleCancelNavigation = () => {
     setShowDialog(false);
     setPendingNavigation(null);
@@ -249,6 +256,7 @@ export function NewOrganizationForm() {
     setShowDialog(false);
     if (pendingNavigation) {
       pendingNavigation();
+      setPendingNavigation(null);
     }
   };
 

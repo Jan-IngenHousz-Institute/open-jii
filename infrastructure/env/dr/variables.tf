@@ -22,22 +22,9 @@ variable "existing_route53_zone_id" {
 }
 
 variable "enable_ses_cutover" {
-  description = "Set to true only during an actual failover (not drills). When true, creates a new SES identity in eu-west-1 and writes DKIM TXT records to the prod Route53 zone. When false (default), the backend reuses the existing prod SES SMTP endpoint via var.prod_ses_smtp_server — no DNS changes are made and prod email is unaffected."
+  description = "Set to true only during an actual failover (not drills). When true, creates a new SES identity in eu-west-1, with an SMTP user, and writes DKIM TXT records to the prod Route53 zone. When false (default), no DNS changes are made and prod email is unaffected. Either way the backend's SMTP address is set with `pnpm secrets:ses-smtp dr`, as docs/runbooks/procedures/dr-failover-email.md describes."
   type        = bool
   default     = false
-}
-
-variable "prod_ses_smtp_server" {
-  description = "Prod SES SMTP server endpoint (e.g. email-smtp.eu-central-1.amazonaws.com). Used when enable_ses_cutover=false to reuse prod SES without touching the Route53 zone. Retrieve from the openjii-ses-secrets-prod secret in eu-central-1."
-  type        = string
-  default     = "email-smtp.eu-central-1.amazonaws.com"
-}
-
-variable "dr_ses_smtp_server" {
-  description = "SMTP URL for the DR SES identity, used when enable_ses_cutover=true. The SES module creates the SMTP user but no access key: after the cutover apply, create one for that user and derive its SMTP password as `pnpm secrets:ses-smtp` does, then apply again with the URL here."
-  type        = string
-  default     = ""
-  sensitive   = true
 }
 
 variable "enable_dns_cutover" {

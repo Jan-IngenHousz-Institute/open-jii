@@ -79,7 +79,7 @@ export function ResourceList<Item extends RowData, F extends string>({
       : emptyMessages.empty;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-shortcut-list="">
       <ListFilterBar
         search={
           <SearchInput
