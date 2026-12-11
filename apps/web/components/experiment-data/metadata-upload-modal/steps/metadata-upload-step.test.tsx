@@ -635,6 +635,48 @@ describe("MetadataUploadStep", () => {
       expect(mockMutateAsync).not.toHaveBeenCalled();
     });
 
+    it("refuses a sheet that passes 1 MB only as sent, with its column names in every row", async () => {
+      await loadDataAndSave({
+        data: {
+          columns: [
+            { id: "col_0", name: "PlotCode", type: "number" as const },
+            { id: "col_1", name: "plot_identifier_for_irrigation_trial", type: "string" as const },
+          ],
+          rows: Array.from({ length: 10_000 }, (_, index) => ({
+            _id: `row_${index}`,
+            col_0: index,
+            col_1: "x".repeat(40),
+          })),
+        },
+      });
+
+      fireEvent.click(getSaveButton());
+
+      expect(await screen.findByText("Metadata cannot be larger than 1 MB")).toBeInTheDocument();
+      expect(mockMutateAsync).not.toHaveBeenCalled();
+    });
+
+    it("sends a sheet under 1 MB as sent, though its editing keys take it past", async () => {
+      await loadDataAndSave({
+        data: {
+          columns: [
+            { id: "col_0", name: "a", type: "number" as const },
+            { id: "col_1", name: "p", type: "string" as const },
+          ],
+          rows: Array.from({ length: 10_000 }, (_, index) => ({
+            _id: `row_${index}`,
+            col_0: index,
+            col_1: "x".repeat(62),
+          })),
+        },
+      });
+
+      fireEvent.click(getSaveButton());
+
+      await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText("Metadata cannot be larger than 1 MB")).not.toBeInTheDocument();
+    });
+
     it("shows error when save fails with Error", async () => {
       await loadDataAndSave({ mutateError: new Error("Server error") });
 
