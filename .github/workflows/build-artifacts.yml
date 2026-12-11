@@ -217,7 +217,8 @@ jobs:
           trivyignores: .trivyignore
 
       # Next loads the packages it leaves out of its chunks through these links, on first use. The
-      # test unpacks the same zip the rollout uploads, so a build that cannot load one is never tagged.
+      # test unpacks the same zip the rollout uploads and loads each package as Lambda's Node does,
+      # without require() of ES modules, so a build that cannot load one is never tagged.
       - name: Check the server function loads its packages
         if: steps.lookup.outputs.exists != 'true'
         run: |
@@ -228,7 +229,7 @@ jobs:
           shopt -s nullglob
           for external in node_modules/[!@]* node_modules/@*/*; do
             name="${external#node_modules/}"
-            node --input-type=module -e 'await import(process.argv[1])' "$name" || {
+            node --no-experimental-require-module --input-type=module -e 'await import(process.argv[1])' "$name" || {
               echo "::error::The packed server function cannot load ${name}"
               exit 1
             }

@@ -13,7 +13,7 @@ silence is the timer or ClickHouse stopping, not a quiet night. Device events ha
 since no heartbeat counts silver's events: a stall there shows only as `store-feed-latency` once
 events arrive again.
 
-The pipelines' logs are in `/Volumes/<catalog>/centrum/pipeline-logs/<centrum|macro>/<cluster id>/`,
+The pipelines' logs are in `/Volumes/<catalog>/centrum/cluster-logs/<centrum|macro>/<cluster id>/`,
 the driver's under `driver/` and the executors' under `executor/`. Every line the feed writes starts
 with `[serving store]`.
 

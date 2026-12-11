@@ -1,6 +1,6 @@
 """How much memory a classic pipeline's driver keeps, read from its JVM's GC log.
 
-The pipelines deliver each driver's stdout, which carries the GC log, to the pipeline-logs
+The pipelines deliver each driver's stdout, which carries the GC log, to the cluster-logs
 volume as `<pipeline>/<cluster id>/driver/stdout`, rotating it into a file per hour. The
 drivers run the parallel collector, whose old generation only a full collection empties, so
 what is left after one is memory the driver holds. Once that nears the whole old generation,

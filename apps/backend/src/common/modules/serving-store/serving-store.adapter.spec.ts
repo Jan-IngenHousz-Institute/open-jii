@@ -7,7 +7,10 @@ import { z } from "zod";
 
 import { PAGE_BYTE_LIMIT } from "../../../experiments/core/models/experiment-data.model";
 import { STORE_QUERY_TOO_LARGE } from "../../../experiments/core/ports/serving-store.port";
-import type { StoreQueryParams } from "../../../experiments/core/ports/serving-store.port";
+import type {
+  StoreQuery,
+  StoreQueryParams,
+} from "../../../experiments/core/ports/serving-store.port";
 import { emptyStore, storeSetting, testStoreAdmin } from "../../../test/store-admin";
 import { storeMigrationStatements, storeRefreshedViews } from "../../../test/store-migrations";
 import { STORE_READER_ACCESS, STORE_READER_PROFILE } from "../../../test/store-reader";
@@ -199,6 +202,15 @@ describe("ServingStoreAdapter", () => {
     vi.spyOn(client, "query").mockResolvedValue(failure(AppError.internal("store down")));
 
     const result = await adapter.getExperimentTableMetadata("e1");
+
+    assertFailure(result);
+    expect(result.error.message).toBe("store down");
+  });
+
+  it("passes on a failed read of a table's newest row time", async () => {
+    vi.spyOn(client, "query").mockResolvedValue(failure(AppError.internal("store down")));
+
+    const result = await adapter.getExperimentTableLatestRowAt("e1", "static", "raw_data");
 
     assertFailure(result);
     expect(result.error.message).toBe("store down");
@@ -479,6 +491,35 @@ describe("ServingStoreAdapter", () => {
     expect(joinedCall[0]).toContain("macro_results FINAL");
     expect(joinedCall[1]).toEqual({ [EXPERIMENT_SETTING]: "e1" });
     expect(joinedCountCall[1]).toEqual({ [EXPERIMENT_SETTING]: "e1" });
+  });
+
+  it("sends the experiment setting with a page's read of a path into a payload and its count", async () => {
+    const stream = vi.spyOn(client, "stream").mockResolvedValue(success({ complete: true }));
+    const read: StoreQueryParams = {
+      tableName: "m1",
+      tableType: "macro",
+      experimentId: "e1",
+      variants: [{ columnName: "macro_output", schema: "OBJECT<w: DOUBLE>", suffix: "output" }],
+    };
+    const reads: StoreQueryParams[] = [
+      { ...read, columns: ["w"], distinct: true, ordering: { column: "w" }, limit: 11 },
+      { ...read, ordering: { column: "w" }, limit: 10 },
+      { ...read, filters: [{ column: "w", operator: "greater_than", value: 1 }] },
+    ];
+
+    for (const params of reads) {
+      const query = adapter.buildExperimentQuery(params);
+      assertSuccess(query);
+      await adapter.executeQuery(query.value);
+      await adapter.executeQuery(adapter.countQuery(query.value));
+    }
+
+    expect(stream).toHaveBeenCalledTimes(6);
+    for (const [sql, settings] of stream.mock.calls) {
+      expect(sql).toContain("FROM macro_results FINAL");
+      expect(sql).not.toContain("experiment_macro_results");
+      expect(settings).toEqual({ [EXPERIMENT_SETTING]: "e1" });
+    }
   });
 
   it("sends the experiment as the setting the module's row policies read", () => {
@@ -1256,6 +1297,27 @@ describe("ServingStoreAdapter against a store", () => {
       rowCount: 2,
       latestRowAt: "2026-09-02T10:00:00.000Z",
     });
+  });
+
+  it("reads one table's newest row time as the listing reads it, and none for a table without rows", async () => {
+    const listing = await adapter.getExperimentTableMetadata(EXPERIMENT);
+    assertSuccess(listing);
+
+    const reads = await Promise.all(
+      listing.value.map(({ tableType, identifier }) =>
+        adapter.getExperimentTableLatestRowAt(EXPERIMENT, tableType, identifier),
+      ),
+    );
+    const missing = await adapter.getExperimentTableLatestRowAt(EXPERIMENT, "macro", "no-macro");
+
+    const times = reads.map((read) => {
+      assertSuccess(read);
+      return read.value;
+    });
+    expect(listing.value).toHaveLength(4);
+    expect(times).toEqual(listing.value.map(({ latestRowAt }) => latestRowAt));
+    assertSuccess(missing);
+    expect(missing.value).toBeNull();
   });
 
   it("answers the change mark inside a deadline as it does without one", async () => {
@@ -5036,6 +5098,27 @@ describe("ServingStoreAdapter against a store", () => {
         expect(idsOf((await rowsOf(chart)).rows)).toEqual(["4@"]);
         expect(idsOf((await rowsOf(params)).rows)).toEqual(["4@"]);
       });
+
+      it.each<[string, StoreQueryParams, string]>([
+        ["a macro's page", ofMacro({}), "ifNull(macro_id, '')"],
+        ["a macro's chart", ofMacro({ isChartRead: true }), "ifNull(macro_id, '')"],
+        ["an upload table's page", ofUpload({}), "ifNull(upload_table_id, '')"],
+        ["an upload table's chart", ofUpload({ isChartRead: true }), "ifNull(upload_table_id, '')"],
+      ])("narrows %s to its own rows by the sorting key", async (_, params, heldKey) => {
+        const plan = await admin.query({
+          query: `EXPLAIN indexes = 1 ${sqlOf(params)}`,
+          format: "JSONEachRow",
+        });
+        const steps = (await plan.json<{ explain: string }>()).map(({ explain }) => explain.trim());
+        const primaryKey = steps.slice(steps.indexOf("PrimaryKey"));
+
+        expect(primaryKey.slice(0, primaryKey.indexOf("Keys:") + 3)).toEqual([
+          "PrimaryKey",
+          "Keys:",
+          "experiment_id",
+          heldKey,
+        ]);
+      });
     });
 
     describe("of a window of processed times", () => {
@@ -5121,6 +5204,202 @@ describe("ServingStoreAdapter against a store", () => {
     });
   });
 
+  describe("a page's read of a path into a payload", () => {
+    const PATHS = "payload-paths";
+    const ELSEWHERE = "payload-paths-elsewhere";
+    // Its own month, so its parts hold no other test's rows.
+    const at = (second: number) => `2025-06-10 10:00:0${second}.000000`;
+    const output = (device: string, par: number) => ({
+      macro_output: { PAR: par, device },
+      macro_output_text: JSON.stringify({ PAR: par, device }),
+    });
+    const area = (value: number) => ({
+      uploaded_data: { Area: value },
+      uploaded_data_text: JSON.stringify({ Area: value }),
+    });
+    const result = {
+      experiment_id: PATHS,
+      macro_id: "pm1",
+      questions_data: {},
+      annotations: [],
+      _commit_version: 1,
+      _commit_timestamp: "2025-06-10 13:00:00",
+    };
+    const uploaded = {
+      experiment_id: PATHS,
+      upload_table_id: "pt1",
+      _commit_version: 1,
+      _commit_timestamp: "2025-06-10 13:00:00",
+    };
+    const RESULTS = [
+      { ...result, id: 1, raw_id: 1, timestamp: at(0), ...output("dev-a", 3) },
+      { ...result, id: 2, raw_id: 2, timestamp: at(1), ...output("dev-old", 1) },
+      { ...result, id: 3, raw_id: 3, timestamp: at(2), ...output("dev-b", 3) },
+      { ...result, id: 4, raw_id: 4, timestamp: at(3), ...output("dev-a", 2) },
+      { ...result, id: 5, raw_id: 1, timestamp: at(0), macro_id: "pm2", ...output("dev-c", 9) },
+      {
+        ...result,
+        experiment_id: ELSEWHERE,
+        id: 6,
+        raw_id: 1,
+        timestamp: at(0),
+        ...output("dev-z", 0),
+      },
+    ];
+    const UPLOADED = [
+      { ...uploaded, id: 1, uploaded_at: at(0), ...area(2.5) },
+      { ...uploaded, id: 2, uploaded_at: at(1), ...area(1) },
+      { ...uploaded, id: 3, uploaded_at: at(2), ...area(7) },
+      { ...uploaded, upload_table_id: "pt2", id: 4, uploaded_at: at(0), ...area(9) },
+      { ...uploaded, experiment_id: ELSEWHERE, id: 5, uploaded_at: at(0), ...area(0.5) },
+    ];
+    // Newer copies in a second part, which replace the first copies' values.
+    const REPLACED = [
+      { ...result, id: 2, raw_id: 2, timestamp: at(1), ...output("dev-b", 5), _commit_version: 2 },
+    ];
+    const UPLOADED_AGAIN = [
+      { ...uploaded, id: 2, uploaded_at: at(1), ...area(4), _commit_version: 2 },
+    ];
+
+    const ofMacro = (params: Partial<StoreQueryParams>): StoreQueryParams => ({
+      tableName: "pm1",
+      tableType: "macro",
+      experimentId: PATHS,
+      variants: [
+        {
+          columnName: "macro_output",
+          schema: "OBJECT<PAR: BIGINT, device: STRING>",
+          suffix: "output",
+        },
+      ],
+      ...params,
+    });
+    const ofUpload = (params: Partial<StoreQueryParams>): StoreQueryParams => ({
+      tableName: "pt1",
+      tableType: "upload",
+      experimentId: PATHS,
+      variants: [{ columnName: "uploaded_data", schema: "OBJECT<Area: DOUBLE>", suffix: "upload" }],
+      ...params,
+    });
+    /** The same statement through the view, as the read was written before it took the table. */
+    const throughView = (query: StoreQuery): StoreQuery => ({
+      sql: [MACRO_RESULTS_TABLE, UPLOADS_TABLE].reduce(
+        (sql, { table, view }) =>
+          sql.replaceAll(`FROM ${table} FINAL`, `FROM ${view}(experiment = '${PATHS}')`),
+        query.sql.replaceAll(` AND experiment_id = '${PATHS}'`, ""),
+      ),
+      columns: query.columns,
+    });
+
+    beforeAll(async () => {
+      await admin.command({ query: "SYSTEM STOP MERGES store.macro_results" });
+      await admin.command({ query: "SYSTEM STOP MERGES store.uploads" });
+      await admin.insert({ table: "macro_results", values: RESULTS, format: "JSONEachRow" });
+      await admin.insert({ table: "macro_results", values: REPLACED, format: "JSONEachRow" });
+      await admin.insert({ table: "uploads", values: UPLOADED, format: "JSONEachRow" });
+      await admin.insert({ table: "uploads", values: UPLOADED_AGAIN, format: "JSONEachRow" });
+    });
+
+    afterAll(async () => {
+      await admin.command({ query: "SYSTEM START MERGES store.macro_results" });
+      await admin.command({ query: "SYSTEM START MERGES store.uploads" });
+      for (const table of ["macro_results", "uploads"]) {
+        await admin.command({
+          query: `DELETE FROM ${table} WHERE experiment_id IN ('${PATHS}', '${ELSEWHERE}')`,
+        });
+      }
+    });
+
+    it.each<[string, StoreQueryParams, (string | null)[][]]>([
+      [
+        "a macro field's distinct values",
+        ofMacro({
+          columns: ["device"],
+          distinct: true,
+          ordering: { column: "device" },
+          limit: 201,
+        }),
+        [["dev-a"], ["dev-b"]],
+      ],
+      [
+        "a macro's page sorted by a field, cut inside a tie",
+        ofMacro({
+          columns: ["id", "PAR"],
+          ordering: { column: "PAR", direction: "DESC", rowId: "id" },
+          limit: 2,
+          offset: 2,
+        }),
+        [
+          ["3", "3"],
+          ["4", "2"],
+        ],
+      ],
+      [
+        "an upload field's distinct values",
+        ofUpload({ columns: ["Area"], distinct: true, ordering: { column: "Area" }, limit: 201 }),
+        [["2.5"], ["4.0"], ["7.0"]],
+      ],
+      [
+        "an upload table's page sorted by a field",
+        ofUpload({
+          columns: ["id", "Area"],
+          ordering: { column: "Area", rowId: "id" },
+          limit: 2,
+          offset: 1,
+        }),
+        [
+          ["2", "4.0"],
+          ["3", "7.0"],
+        ],
+      ],
+    ])("reads %s from the table, as the view did", async (_, params, rows) => {
+      const query = adapter.buildExperimentQuery(params);
+      assertSuccess(query);
+
+      expect(query.value.sql).toMatch(/\nFROM (macro_results|uploads) FINAL\n/);
+      expect(query.value.sql).not.toContain("(experiment = ");
+      expect(query.value.experiment).toBe(PATHS);
+      const fromTable = await adapter.executeQuery(query.value);
+      const fromView = await adapter.executeQuery(throughView(query.value));
+      assertSuccess(fromTable);
+      assertSuccess(fromView);
+      expect(fromTable.value.rows).toEqual(rows);
+      expect(fromTable.value.rows).toEqual(fromView.value.rows);
+    });
+
+    it.each<[string, StoreQueryParams, string]>([
+      [
+        "a macro's rows filtered by a field a newer copy changed",
+        ofMacro({
+          columns: ["id"],
+          filters: [{ column: "device", operator: "equals", value: "dev-b" }],
+        }),
+        "2",
+      ],
+      [
+        "an upload table's rows filtered by a field a newer copy changed",
+        ofUpload({
+          columns: ["id"],
+          filters: [{ column: "Area", operator: "greater_than", value: 3 }],
+        }),
+        "2",
+      ],
+    ])("counts %s from the table, as the view did", async (_, params, total) => {
+      const query = adapter.buildExperimentQuery(params);
+      assertSuccess(query);
+      const counted = adapter.countQuery(query.value);
+
+      expect(counted.sql).toMatch(/\nFROM (macro_results|uploads) FINAL\n/);
+      expect(counted.experiment).toBe(PATHS);
+      const fromTable = await adapter.executeQuery(counted);
+      const fromView = await adapter.executeQuery(adapter.countQuery(throughView(query.value)));
+      assertSuccess(fromTable);
+      assertSuccess(fromView);
+      expect(fromTable.value.rows).toEqual([[total]]);
+      expect(fromView.value.rows).toEqual([[total]]);
+    });
+  });
+
   describe("the reader's row policies", () => {
     let readerClient: ServingStoreClientService;
     let readerAdapter: ServingStoreAdapter;
@@ -5202,6 +5481,57 @@ describe("ServingStoreAdapter against a store", () => {
       const crossed = await readerAdapter.executeQuery({ ...query.value, experiment: "whole" });
       assertSuccess(crossed);
       expect(crossed.value.rows).toEqual([]);
+    });
+
+    it("keep a page's read of a path into a payload to its experiment, its statement's condition aside", async () => {
+      const elsewhere = "row-policy-elsewhere";
+      await admin.insert({
+        table: "macro_results",
+        values: [
+          {
+            ...MACRO_RESULTS[0],
+            experiment_id: elsewhere,
+            macro_output: { user_id: "another experiment's" },
+            macro_output_text: '{"user_id":"another experiment\'s"}',
+          },
+        ],
+        format: "JSONEachRow",
+      });
+      const query = readerAdapter.buildExperimentQuery({
+        tableName: "mac1",
+        tableType: "macro",
+        experimentId: EXPERIMENT,
+        variants: [
+          { columnName: "macro_output", schema: "OBJECT<user_id: STRING>", suffix: "output" },
+        ],
+        columns: ["user_id"],
+        distinct: true,
+        ordering: { column: "user_id" },
+        limit: 11,
+      });
+      assertSuccess(query);
+      const condition = ` AND experiment_id = '${EXPERIMENT}'`;
+      const unscoped = { ...query.value, sql: query.value.sql.replace(condition, "") };
+
+      const read = await readerAdapter.executeQuery(query.value);
+      const policed = await readerAdapter.executeQuery(unscoped);
+      const crossed = await readerAdapter.executeQuery({ ...query.value, experiment: elsewhere });
+      const unsent = await readerAdapter.executeQuery({ ...unscoped, experiment: undefined });
+      await admin.command({
+        query: `DELETE FROM macro_results WHERE experiment_id = '${elsewhere}'`,
+      });
+
+      expect(query.value.sql).toContain(
+        `FROM macro_results FINAL\nWHERE ifNull(macro_id, '') = 'mac1'${condition}`,
+      );
+      expect(query.value.experiment).toBe(EXPERIMENT);
+      assertSuccess(read);
+      assertSuccess(policed);
+      assertSuccess(crossed);
+      expect(read.value.rows).toEqual([[null], ["a field, not the column"]]);
+      expect(policed.value.rows).toEqual(read.value.rows);
+      expect(crossed.value.rows).toEqual([]);
+      assertFailure(unsent);
     });
 
     it("read a joined page's second table under the policy too", async () => {

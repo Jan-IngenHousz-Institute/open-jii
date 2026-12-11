@@ -52,6 +52,7 @@ import {
   getAnonymizedEmail,
   getAnonymizedFirstName,
   getAnonymizedLastName,
+  getAnonymizedShowOnProfile,
 } from "../../../common/utils/profile-anonymization";
 import {
   RESOURCE_TIER,
@@ -662,9 +663,11 @@ export class OrganizationRepository {
           // routed through the scoped fragment: one definition, no exceptions.
           resourceCount: resourceCountSql(this.database, userId),
           memberCount: memberCountSql(),
+          showOnProfile: getAnonymizedShowOnProfile(),
         })
         .from(organizationMembers)
         .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
+        .leftJoin(profiles, eq(profiles.userId, organizationMembers.userId))
         .where(eq(organizationMembers.userId, userId))
         .orderBy(asc(organizations.name));
 
@@ -673,6 +676,31 @@ export class OrganizationRepository {
         role: normalizeOrgRole(row.role),
         isPersonal: isPersonalOrgSlug(row.slug),
       }));
+    });
+  }
+
+  /**
+   * Sets the flag on the caller's own membership only. Answers `null` when there is no
+   * such membership, so nothing was written.
+   */
+  async setShowOnProfile(
+    organizationId: string,
+    userId: string,
+    showOnProfile: boolean,
+  ): Promise<Result<{ showOnProfile: boolean } | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .update(organizationMembers)
+        .set({ showOnProfile })
+        .where(
+          and(
+            eq(organizationMembers.organizationId, organizationId),
+            eq(organizationMembers.userId, userId),
+          ),
+        )
+        .returning({ showOnProfile: organizationMembers.showOnProfile });
+
+      return rows.length > 0 ? rows[0] : null;
     });
   }
 
