@@ -5,6 +5,8 @@ import { McpExecutionContext } from "@nestjs/mcp";
 import { APIError } from "better-auth/api";
 import type { Request } from "express";
 
+import { MCP_PATH } from "../../../../../mcp/mcp-availability.middleware";
+import { agentLogFields, isRequestId } from "../../../../config/agent-log-fields";
 import { classNameOf, errorCodeOf } from "../../../../utils/error-names";
 import { ErrorReporterService } from "./error-reporter.service";
 
@@ -35,16 +37,16 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
             ? this.reporter.requestIdOf(request)
             : undefined;
         const errorCode = errorCodeOf(exception);
-        const details = {
-          route: "/mcp",
+        const details = agentLogFields({
+          route: MCP_PATH,
           status: exception instanceof HttpException ? exception.getStatus() : 500,
-          ...(typeof name === "string" && { [kind]: name }),
-          ...(errorCode && { errorCode }),
-        };
+          [kind]: name,
+          errorCode,
+        });
         this.mcpLogger.error({ msg: "MCP request failed", ...details });
         this.reporter.report(withoutMessage(exception), {
           ...details,
-          ...(requestId && { request_id: requestId }),
+          ...(isRequestId(requestId) && { request_id: requestId }),
         });
       }
       throw exception;

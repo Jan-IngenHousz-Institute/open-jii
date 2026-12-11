@@ -192,6 +192,24 @@ describe("ErrorReportingFilter", () => {
     }
   });
 
+  it.each(["tool", "resource"])("drops unapproved MCP %s failure properties", (kind) => {
+    const sentinel = "agent-argument-7f3c";
+    const error = Object.assign(new HttpException(sentinel, 999), { code: sentinel });
+    const host = new ExecutionContextHost([
+      {},
+      { kind, name: sentinel, request: { id: sentinel } },
+    ]);
+    host.setType("mcp");
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      expect(() => filter.catch(error, host)).toThrow(error);
+      expect(reporter.reports[0]?.properties).toEqual({ route: "/mcp" });
+      expect(log).toHaveBeenCalledWith({ msg: "MCP request failed", route: "/mcp" });
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("reports only a class-like name and real frames of an error shaped by the agent", () => {
     const sentinel = "agent-argument-7f3c";
     const error = new TypeError(
