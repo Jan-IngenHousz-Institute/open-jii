@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { SchedulerRegistry } from "@nestjs/schedule";
+import { Test } from "@nestjs/testing";
 import type { MockInstance } from "vitest";
 
 import { NOTIFICATION_TYPES } from "@repo/api/domains/notification/notification.schema";
@@ -666,6 +667,50 @@ describe("NotificationOutboxWorker", () => {
       expect(counts).toEqual({ sent: 1, retried: 0, deferred: 0, skipped: 0, failed: 0 });
       expect(await deliveryById(first.id)).toMatchObject({ status: "sent" });
       expect((await deliveryRows()).filter((row) => row.status === "pending")).toHaveLength(1);
+    });
+
+    it("records the outcome of a pending claim before Nest finishes shutting down", async () => {
+      const first = await queueOne();
+      await queueOne(await testApp.createTestUser({ email: "second@example.com" }));
+      const claim = await deliveryRepository.claimDue(LEASE_MS);
+      let releaseClaim!: () => void;
+      const held = new Promise<void>((resolve) => {
+        releaseClaim = resolve;
+      });
+      const claimDue = vi.spyOn(deliveryRepository, "claimDue").mockImplementationOnce(async () => {
+        await held;
+        return claim;
+      });
+      const stoppingWorker = new NotificationOutboxWorker(
+        deliveryRepository,
+        testApp.module.get(NotificationRepository),
+        testApp.module.get(NotificationEmailService),
+        testApp.module.get(NotificationOutboxMetricsService),
+      );
+      const shutdownHook = vi.spyOn(stoppingWorker, "onApplicationShutdown");
+      const context = await Test.createTestingModule({
+        providers: [{ provide: NotificationOutboxWorker, useValue: stoppingWorker }],
+      }).compile();
+      await context.init();
+
+      const draining = stoppingWorker.drainOnSchedule();
+      expect(claimDue).toHaveBeenCalledTimes(1);
+      let stopped = false;
+      const shutdown = context.close("SIGTERM").then(() => {
+        stopped = true;
+      });
+      try {
+        await vi.waitFor(() => expect(shutdownHook).toHaveBeenCalled());
+        expect(stopped).toBe(false);
+        releaseClaim();
+        await shutdown;
+
+        expect(await deliveryById(first.id)).toMatchObject({ status: "sent" });
+        expect(claimDue).toHaveBeenCalledTimes(1);
+      } finally {
+        releaseClaim();
+        await Promise.allSettled([shutdown, draining]);
+      }
     });
 
     /** What the adapter hands back when our relay could not be reached at all. */

@@ -79,11 +79,10 @@ type RowOutcome = keyof DrainCounts;
 @Injectable()
 export class NotificationOutboxWorker implements OnApplicationShutdown {
   private readonly logger = new Logger(NotificationOutboxWorker.name);
-  private draining = false;
+  private running: Promise<DrainCounts> | null = null;
   private stopping = false;
   /** Overridden only by a spec that cannot wait three minutes for the real one. */
   protected readonly attemptDeadlineMs = ATTEMPT_DEADLINE_MS;
-  private inFlight: Promise<unknown> | null = null;
   /** A nudge that arrived mid-drain; the running drain owes it one more look. */
   private nudged = false;
 
@@ -104,7 +103,7 @@ export class NotificationOutboxWorker implements OnApplicationShutdown {
    * instead of waiting for the next tick. Not awaited: the request has already returned.
    */
   nudge(): void {
-    if (this.draining) {
+    if (this.running) {
       this.nudged = true;
       return;
     }
@@ -113,13 +112,11 @@ export class NotificationOutboxWorker implements OnApplicationShutdown {
   }
 
   /**
-   * The task is going away. Nothing new is claimed, and the attempt in flight is given
-   * the time it has left to record its outcome, so a shutdown mid-send does not leave a
-   * row for the lease to hand on five minutes later.
+   * Stop claiming new rows and wait for the drain, including a claim that has yet to return.
    */
   async onApplicationShutdown(): Promise<void> {
     this.stopping = true;
-    await this.inFlight;
+    await this.running;
   }
 
   /**
@@ -128,13 +125,21 @@ export class NotificationOutboxWorker implements OnApplicationShutdown {
    */
   async drain(): Promise<DrainCounts> {
     const counts: DrainCounts = { sent: 0, retried: 0, deferred: 0, skipped: 0, failed: 0 };
-    let relayStreak = 0;
-
-    if (this.draining) {
+    if (this.stopping || this.running) {
       return counts;
     }
 
-    this.draining = true;
+    this.running = this.drainRows(counts);
+    try {
+      return await this.running;
+    } finally {
+      this.running = null;
+      this.nudged = false;
+    }
+  }
+
+  private async drainRows(counts: DrainCounts): Promise<DrainCounts> {
+    let relayStreak = 0;
 
     try {
       for (;;) {
@@ -164,9 +169,7 @@ export class NotificationOutboxWorker implements OnApplicationShutdown {
           break;
         }
 
-        this.inFlight = this.handle(claim.value);
-        const outcome = await (this.inFlight as Promise<RowOutcome>);
-        this.inFlight = null;
+        const outcome = await this.handle(claim.value);
         counts[outcome] += 1;
 
         relayStreak = outcome === "deferred" ? relayStreak + 1 : 0;
@@ -186,10 +189,6 @@ export class NotificationOutboxWorker implements OnApplicationShutdown {
         operation: "notification-outbox",
         error,
       });
-    } finally {
-      this.draining = false;
-      this.nudged = false;
-      this.inFlight = null;
     }
 
     if (Object.values(counts).some((count) => count > 0)) {

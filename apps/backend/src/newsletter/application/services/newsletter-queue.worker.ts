@@ -114,7 +114,7 @@ function contactWritten(error: AppError): boolean {
 @Injectable()
 export class NewsletterQueueWorker implements OnApplicationShutdown {
   private readonly logger = new Logger(NewsletterQueueWorker.name);
-  private draining = false;
+  private running: Promise<NewsletterDrainCounts> | null = null;
   private stopping = false;
   /** Overridden only by specs that cannot wait for the real ones. */
   timings = {
@@ -143,7 +143,7 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
    * a second instead of waiting for the next tick. Not awaited: the request has already returned.
    */
   nudge(): void {
-    if (this.draining) {
+    if (this.running) {
       this.nudged = true;
       return;
     }
@@ -152,13 +152,11 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
   }
 
   /**
-   * The server is going away. Nothing new is claimed, and the attempts in flight are given the
-   * time they have left to record their outcome, so a shutdown mid-call does not leave a row
-   * for the lease to hand on five minutes later.
+   * Stop claiming new rows and wait for the drain and request-owned attempts.
    */
   async onApplicationShutdown(): Promise<void> {
     this.stopping = true;
-    await Promise.allSettled([...this.inFlight]);
+    await Promise.allSettled([this.running, ...this.inFlight]);
   }
 
   get isStopping(): boolean {
@@ -178,13 +176,21 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
       failed: 0,
       dropped: 0,
     };
-    let outageStreak = 0;
-
-    if (this.draining) {
+    if (this.stopping || this.running) {
       return counts;
     }
 
-    this.draining = true;
+    this.running = this.drainRows(counts);
+    try {
+      return await this.running;
+    } finally {
+      this.running = null;
+      this.nudged = false;
+    }
+  }
+
+  private async drainRows(counts: NewsletterDrainCounts): Promise<NewsletterDrainCounts> {
+    let outageStreak = 0;
 
     try {
       const swept = await this.operations.sweepDone(this.timings.doneKeptMs);
@@ -244,9 +250,6 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
         operation: "newsletter-queue",
         failure: failureKind(error),
       });
-    } finally {
-      this.draining = false;
-      this.nudged = false;
     }
 
     if (Object.values(counts).some((count) => count > 0)) {

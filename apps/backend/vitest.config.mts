@@ -15,7 +15,6 @@ const LAYER_ORDER: [string, number][] = [
   ["/utils/", 0],
   ["/src/test/", 0],
   ["/guards/", 1],
-  ["/common/database/", 1],
   ["/authorization/", 2],
   ["/services/", 2],
   ["/mcp/", 2],
