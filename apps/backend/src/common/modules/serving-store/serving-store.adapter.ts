@@ -407,6 +407,9 @@ export class ServingStoreAdapter
       if (params.offset !== undefined) {
         builder.offset(params.offset);
       }
+      if (params.rowCount !== undefined) {
+        builder.rowCount(params.rowCount);
+      }
       return this.withinQuerySize(params, {
         sql: builder.build(),
         columns: builder.outputColumns(),

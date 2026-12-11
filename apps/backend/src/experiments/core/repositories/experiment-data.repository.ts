@@ -89,6 +89,7 @@ interface PageQuery {
   ordering?: QueryOrdering;
   limit: number;
   offset: number;
+  rowCount?: number;
 }
 
 /** A chart's read of a table: what it reads of the table, its sort, and where it stops. */
@@ -409,6 +410,7 @@ export class ExperimentDataRepository {
       ordering,
       limit: usedPageSize,
       offset,
+      rowCount: shape.metadata.rowCount,
     });
     if (pageResult.isFailure()) {
       return pageResult;
@@ -1185,10 +1187,12 @@ export class ExperimentDataRepository {
       | "ordering"
       | "limit"
       | "offset"
+      | "rowCount"
       | "isChartRead"
     > = {},
   ): Promise<Result<TableQuery>> {
-    const { filters, aggregation, distinct, ordering, limit, offset, isChartRead } = options;
+    const { filters, aggregation, distinct, ordering, limit, offset, rowCount, isChartRead } =
+      options;
     const { metadata, variants, exceptColumns, reservedColumns } = shape;
     // Only a read of rows is merged, so only it needs the phone's annotations beside the column.
     const readsRows = !distinct && aggregation === undefined;
@@ -1268,6 +1272,7 @@ export class ExperimentDataRepository {
       ordering: effectiveOrdering,
       limit,
       offset,
+      rowCount,
       flagged: shape.flagged,
       isChartRead,
     });
