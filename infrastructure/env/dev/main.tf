@@ -3335,15 +3335,15 @@ resource "aws_cloudwatch_log_metric_filter" "sign_in_emails_failed" {
   }
 }
 
-# The backend writes one "MCP tool call" line for every call an external agent makes. Catalog entry
-# 153's rule divides the failed calls by all of them over an hour.
-resource "aws_cloudwatch_log_metric_filter" "mcp_tool_calls" {
-  name           = "mcp-tool-calls-${var.environment}"
+# The backend writes one "MCP call" line for every tool call or address read an external agent
+# makes. Catalog entry 153's rule divides the failed ones by all of them over an hour.
+resource "aws_cloudwatch_log_metric_filter" "mcp_calls" {
+  name           = "mcp-calls-${var.environment}"
   log_group_name = module.backend_ecs.cloudwatch_log_group_name
-  pattern        = "{ $.msg = \"MCP tool call\" }"
+  pattern        = "{ $.msg = \"MCP call\" }"
 
   metric_transformation {
-    name          = "McpToolCalls"
+    name          = "McpCalls"
     namespace     = "OpenJII/Backend"
     value         = "1"
     default_value = "0"
@@ -3351,13 +3351,13 @@ resource "aws_cloudwatch_log_metric_filter" "mcp_tool_calls" {
   }
 }
 
-resource "aws_cloudwatch_log_metric_filter" "mcp_tool_calls_failed" {
-  name           = "mcp-tool-calls-failed-${var.environment}"
+resource "aws_cloudwatch_log_metric_filter" "mcp_calls_failed" {
+  name           = "mcp-calls-failed-${var.environment}"
   log_group_name = module.backend_ecs.cloudwatch_log_group_name
-  pattern        = "{ ($.msg = \"MCP tool call\") && ($.outcome = \"failed\") }"
+  pattern        = "{ ($.msg = \"MCP call\") && ($.outcome = \"failed\") }"
 
   metric_transformation {
-    name          = "McpToolCallsFailed"
+    name          = "McpCallsFailed"
     namespace     = "OpenJII/Backend"
     value         = "1"
     default_value = "0"

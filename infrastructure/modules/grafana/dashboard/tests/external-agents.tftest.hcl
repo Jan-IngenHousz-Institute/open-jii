@@ -27,7 +27,7 @@ variables {
   ecs_log_group_name             = "/aws/ecs/backend-service-test"
 }
 
-run "alerts_when_a_tenth_of_an_hours_tool_calls_fail" {
+run "alerts_when_a_tenth_of_an_hours_calls_fail" {
   command = plan
 
   providers = {
@@ -50,12 +50,12 @@ run "alerts_when_a_tenth_of_an_hours_tool_calls_fail" {
       for data in one(grafana_rule_group.external_agents.rule).data :
       "${data.ref_id}:${jsondecode(data.model).metricName}:${data.relative_time_range[0].from}"
       if data.ref_id == "A" || data.ref_id == "C"
-    ])) == "A:McpToolCallsFailed:3600,C:McpToolCalls:3600"
+    ])) == "A:McpCallsFailed:3600,C:McpCalls:3600"
     error_message = "The rule must read the failed and all calls over the last hour."
   }
 }
 
-run "charts_tool_calls_by_agent_and_tool_on_the_platform_dashboard" {
+run "charts_calls_and_reads_by_agent_tool_and_address_on_the_platform_dashboard" {
   command = plan
 
   providers = {
@@ -69,12 +69,12 @@ run "charts_tool_calls_by_agent_and_tool_on_the_platform_dashboard" {
       panel.id => panel.targets[0].expression
       if contains([971, 972, 973, 974], panel.id)
       } == {
-      971 = "filter msg = \"MCP tool call\" | stats count() as calls by bin(1h), clientId"
-      972 = "filter msg = \"MCP tool call\" | fields coalesce(operation, tool) as target | stats count() as calls by bin(1h), target"
-      973 = "filter msg = \"MCP tool call\" | stats count() as calls by bin(1h), outcome"
-      974 = "filter msg = \"MCP tool call\" | fields coalesce(operation, tool) as target | stats count() as calls by clientId, target, outcome | sort calls desc | limit 200"
+      971 = "filter msg = \"MCP call\" | stats count() as calls by bin(1h), clientId"
+      972 = "filter msg = \"MCP call\" | fields coalesce(operation, tool, concat(\"openjii://\", resource)) as target | stats count() as calls by bin(1h), target"
+      973 = "filter msg = \"MCP call\" | stats count() as calls by bin(1h), outcome"
+      974 = "filter msg = \"MCP call\" | fields coalesce(operation, tool, concat(\"openjii://\", resource)) as target | stats count() as calls by clientId, target, outcome | sort calls desc | limit 200"
     }
-    error_message = "The Platform dashboard must chart calls by agent, tool and outcome from the backend's log lines."
+    error_message = "The Platform dashboard must chart calls and reads by agent, tool or address, and outcome from the backend's log lines."
   }
 
   assert {
