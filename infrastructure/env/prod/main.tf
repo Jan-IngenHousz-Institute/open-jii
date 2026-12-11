@@ -2377,6 +2377,8 @@ module "auth_secrets" {
   name        = "openjii-auth-secrets-${var.environment}"
   description = "Authentication and OAuth secrets for the openJII services"
 
+  replica_regions = [var.dr_region]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2394,6 +2396,8 @@ module "databricks_secrets" {
   name        = "openjii-databricks-secrets-${var.environment}"
   description = "Databricks connection secrets for the openJII services"
 
+  replica_regions = [var.dr_region]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2410,6 +2414,8 @@ module "contentful_secrets" {
   name        = "openjii-contentful-secrets-${var.environment}"
   description = "Contentful API secrets for the openJII services"
 
+  replica_regions = [var.dr_region]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2425,6 +2431,8 @@ module "mailchimp_secrets" {
 
   name        = "openjii-mailchimp-secrets-${var.environment}"
   description = "Mailchimp API secrets for the openJII backend service"
+
+  replica_regions = [var.dr_region]
 
   tags = {
     Environment = var.environment
