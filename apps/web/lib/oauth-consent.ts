@@ -83,7 +83,7 @@ export function getOAuthConsentRequest(searchParams: Record<string, SearchParamT
   const clientUrl = URL.canParse(clientId) ? new URL(clientId) : null;
   return {
     clientId,
-    clientHost: clientUrl?.host || undefined,
+    clientHost: clientUrl?.host,
     redirectHost: redirect.host || redirect.protocol,
     localRedirect:
       redirect.hostname === "localhost" ||
