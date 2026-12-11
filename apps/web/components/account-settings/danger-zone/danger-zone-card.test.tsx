@@ -102,10 +102,7 @@ describe("DangerZoneCard", () => {
       await user.click(confirmBtn);
 
       await waitFor(() => expect(spy.called).toBe(true));
-      expect(spy.body).toMatchObject({
-        ...profile,
-        activated: false,
-      });
+      expect(spy.body).toEqual({ activated: false });
     });
 
     it("shows success toast and signs out after deactivation", async () => {

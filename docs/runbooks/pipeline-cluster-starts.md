@@ -3,11 +3,11 @@
 **A pipeline started more than two clusters in an hour.** A planned change starts one or two, so more
 usually means its updates keep failing and starting again. While it does, its flows run little or not
 at all, and their input waits. For `centrum` that is measurements in Kinesis, which nothing loses while
-the stream keeps them, 24 hours on dev and 72 on prod. For `macro` it is gold's measurements, which
+the stream keeps them, a week on dev and 72 hours on prod. For `macro` it is gold's measurements, which
 stay in gold until the pipeline takes them.
 
 The heartbeat export counts the cluster folders created in the last closed hour under
-`/Volumes/<catalog>/centrum/pipeline-logs/<pipeline>/`, whose names start with the time they were
+`/Volumes/<catalog>/centrum/cluster-logs/<pipeline>/`, whose names start with the time they were
 created: `1030-173330-96v7f5e4` was created at 17:33:30 UTC on 30 October. It reads within half an
 hour of the hour closing. The alert's `Pipeline` label names the pipeline: `centrum` for
 `Centrum-DLT-Pipeline-<ENV>`, `macro` for `Macro-Execution-DLT-Pipeline-<ENV>`.

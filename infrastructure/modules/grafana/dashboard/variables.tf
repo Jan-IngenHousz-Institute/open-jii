@@ -53,6 +53,12 @@ variable "kinesis_shard_count" {
   type        = number
 }
 
+variable "kinesis_retention_hours" {
+  description = "Hours the ingest stream keeps a record, which the stalled-ingest alert names"
+  type        = number
+  default     = 24
+}
+
 variable "storage_buckets" {
   description = "S3 buckets the Throughput and storage dashboard sizes, by what they hold"
   type        = map(string)
@@ -192,6 +198,16 @@ variable "serving_store_feed_enabled" {
   description = "Whether the pipelines feed the serving store here. Off leaves the feed's rules out, which would otherwise read the switched-off feed as stalled; the board keeps the feed's rows, which then read zero."
   type        = bool
   default     = false
+}
+
+variable "pipeline_quiet_hours" {
+  description = "Where the always-on pipelines stop on a schedule: the weekday hour they stop, and the hour of the next working day by which they have started and caught up. Between the two, and over the weekend, the alerts that would only say so stay quiet."
+  type = object({
+    from_hour  = number
+    until_hour = number
+    timezone   = string
+  })
+  default = null
 }
 
 variable "runbook_base_url" {

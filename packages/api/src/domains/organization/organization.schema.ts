@@ -147,9 +147,19 @@ export const zMyOrganization = z.object({
    * owned type. Scoped like the rest, though the caller is always a member here.
    */
   resourceCount: z.number().int(),
+  /** Whether the caller chose to list this organization on their researcher profile. */
+  showOnProfile: z.boolean(),
 });
 
 export const zMyOrganizationList = z.array(zMyOrganization);
+
+export const zSetOrganizationProfileDisplayBody = z.object({
+  showOnProfile: z.boolean().describe("Whether the caller's profile lists this organization"),
+});
+
+export const zOrganizationProfileDisplay = z.object({
+  showOnProfile: z.boolean(),
+});
 
 /** Profile fields every people-shaped row in this domain carries. */
 const zOrganizationPerson = z.object({
@@ -336,6 +346,8 @@ export type OrganizationDirectory = z.infer<typeof zOrganizationDirectory>;
 export type OrganizationProfile = z.infer<typeof zOrganizationProfile>;
 export type MyOrganization = z.infer<typeof zMyOrganization>;
 export type MyOrganizationList = z.infer<typeof zMyOrganizationList>;
+export type SetOrganizationProfileDisplayBody = z.infer<typeof zSetOrganizationProfileDisplayBody>;
+export type OrganizationProfileDisplay = z.infer<typeof zOrganizationProfileDisplay>;
 export type OrganizationMember = z.infer<typeof zOrganizationMember>;
 export type OrganizationMembers = z.infer<typeof zOrganizationMembers>;
 export type OrganizationResource = z.infer<typeof zOrganizationResource>;

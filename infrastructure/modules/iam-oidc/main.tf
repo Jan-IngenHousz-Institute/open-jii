@@ -625,6 +625,8 @@ locals {
         "secretsmanager:UntagResource",
         "secretsmanager:RotateSecret",
         "secretsmanager:CancelRotateSecret",
+        "secretsmanager:ReplicateSecretToRegions",
+        "secretsmanager:RemoveRegionsFromReplication",
       ]
       resource = "*"
     }
