@@ -1,0 +1,58 @@
+name: "ECR Image Lookup"
+description: "Finds a commit's image in an ECR repository of this account and region"
+inputs:
+  registry:
+    description: "The account's ECR registry, as amazon-ecr-login outputs it"
+    required: true
+  repository:
+    description: "Repository name"
+    required: true
+  tag:
+    description: "Image tag, the commit SHA"
+    required: true
+  require:
+    description: "Fail when the image is missing, for a rollout that deploys only what a release built"
+    required: false
+    default: "false"
+outputs:
+  exists:
+    description: "Whether the repository holds the image"
+    value: ${{ steps.lookup.outputs.exists }}
+  image:
+    description: "The image's URI"
+    value: ${{ steps.lookup.outputs.image }}
+runs:
+  using: "composite"
+  steps:
+    # BatchGetImage is the lookup the deploy role is allowed in both accounts. It answers a per-image
+    # error, such as a KMS failure, with an empty list too, so only ImageNotFound means missing: a
+    # build after any other would fail at the push on the same tag.
+    - name: Look up the image
+      id: lookup
+      shell: bash
+      env:
+        REGISTRY: ${{ inputs.registry }}
+        REPOSITORY: ${{ inputs.repository }}
+        TAG: ${{ inputs.tag }}
+        REQUIRE: ${{ inputs.require }}
+      run: |
+        set -euo pipefail
+        IMAGE="$REGISTRY/$REPOSITORY:$TAG"
+        echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+        LOOKUP=$(aws ecr batch-get-image --repository-name "$REPOSITORY" --image-ids "imageTag=$TAG" \
+          --query '[length(images), failures[0].failureCode]' --output text)
+        read -r FOUND FAILURE <<<"$LOOKUP"
+
+        if [[ "$FOUND" -gt 0 ]]; then
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+          echo "$IMAGE is in ECR."
+        elif [[ "$FAILURE" != ImageNotFound ]]; then
+          echo "::error::ECR could not return $IMAGE ($FAILURE)."
+          exit 1
+        elif [[ "$REQUIRE" == true ]]; then
+          echo "::error::$IMAGE is not in ECR. A release builds the images of the apps it deploys before it changes anything, so deploy this commit through the release workflow with the app in deploy_app."
+          exit 1
+        else
+          echo "exists=false" >> "$GITHUB_OUTPUT"
+        fi

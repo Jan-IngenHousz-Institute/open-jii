@@ -33,6 +33,7 @@ module "lambda" {
 
   ecr_repository_url = module.ecr.repository_url
   ecr_repository_arn = module.ecr.repository_arn
+  image_tag          = var.image_tag
 
   memory  = var.memory
   timeout = var.timeout

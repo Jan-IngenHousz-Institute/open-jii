@@ -1,4 +1,5 @@
-import { createSession, createUserProfile, createUserProfileResponse } from "@/test/factories";
+import { createMyOrganization, createSession, createUserProfileResponse } from "@/test/factories";
+import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import {
   createTestQueryClient,
@@ -8,13 +9,19 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { http, HttpResponse } from "msw";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { CreateUserProfileBody } from "@repo/api/domains/user/user.schema";
+import { useSession } from "@repo/auth/client";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { AccountSettings } from "./account-settings";
+import type { EditableProfile, ProfileFieldsUpdate } from "./profile-information-card";
+
+// What a card's editor sees when a save fails: the promise it awaits rejects.
+const { saveRejected } = vi.hoisted(() => ({ saveRejected: vi.fn() }));
 
 vi.mock("./danger-zone/danger-zone-card", () => ({
   DangerZoneCard: ({ profile }: { profile: CreateUserProfileBody }) => (
@@ -32,13 +39,15 @@ vi.mock("./account-identity-card", () => ({
     email,
     onSaveName,
     onSaveAvatarUrl,
+    readOnly,
   }: {
     profile: CreateUserProfileBody;
     email?: string | null;
     onSaveName: (displayName: string) => Promise<void>;
     onSaveAvatarUrl: (avatarUrl: string) => Promise<void>;
+    readOnly?: boolean;
   }) => (
-    <div data-testid="profile-picture-card">
+    <div data-testid="profile-picture-card" data-readonly={String(!!readOnly)}>
       <span data-testid="avatarUrl">{profile.avatarUrl ?? ""}</span>
       <span data-testid="email">{email ?? ""}</span>
       <button type="button" onClick={() => void onSaveName("Grace Hopper")}>
@@ -58,20 +67,56 @@ vi.mock("./profile-information-card", () => ({
   ProfileInformationCard: ({
     profile,
     onSaveBio,
+    onSaveFields,
+    readOnly,
   }: {
-    profile: CreateUserProfileBody;
+    profile: EditableProfile;
     onSaveBio: (bio: string) => Promise<void>;
+    onSaveFields: (fields: ProfileFieldsUpdate) => Promise<void>;
+    readOnly?: boolean;
   }) => (
-    <div data-testid="profile-information-card">
+    <div data-testid="profile-information-card" data-readonly={String(!!readOnly)}>
+      {/* Stands in for an open editor's draft, which lives in the card's own state. */}
+      <input aria-label="draft" />
       <span data-testid="firstName">{profile.firstName}</span>
       <span data-testid="lastName">{profile.lastName}</span>
       <span data-testid="bio">{profile.bio ?? ""}</span>
-      <button type="button" onClick={() => void onSaveBio("Updated bio")}>
+      <span data-testid="affiliation">{profile.affiliation ?? ""}</span>
+      <span data-testid="researchInterests">{profile.researchInterests.join("|")}</span>
+      <button
+        type="button"
+        onClick={() =>
+          onSaveFields({
+            researchInterests: [...profile.researchInterests, "landraces"],
+            expectedResearchInterests: profile.researchInterests,
+          }).catch(saveRejected)
+        }
+      >
+        add-interest
+      </button>
+      <button type="button" onClick={() => onSaveBio("Updated bio").catch(saveRejected)}>
         save-bio
       </button>
+      {Object.entries(fieldEdits).map(([field, value]) => (
+        <button
+          key={field}
+          type="button"
+          onClick={() => onSaveFields({ [field]: value }).catch(saveRejected)}
+        >
+          {`save-${field}`}
+        </button>
+      ))}
     </div>
   ),
 }));
+
+const fieldEdits = {
+  position: "Lab manager",
+  affiliation: "Kwame Nkrumah University of Science and Technology",
+  country: "GH",
+  links: [{ label: "Lab", url: "https://knust.edu.gh/x" }],
+  researchInterests: ["cowpea", "drought tolerance"],
+};
 
 vi.mock("./newsletter-subscription-card", () => ({
   NewsletterSubscriptionCard: () => <div data-testid="newsletter-subscription-card" />,
@@ -81,8 +126,7 @@ const signedInUser = createSession({
   user: { id: "u-1", email: "hello@example.com", name: "Vlad" },
 }).user;
 
-const profile = createUserProfile({
-  userId: "u-1",
+const profile = createUserProfileResponse({
   firstName: "Ada",
   lastName: "Lovelace",
   bio: "Math enjoyer",
@@ -166,12 +210,7 @@ describe("<AccountSettings />", () => {
     await user.click(await screen.findByRole("button", { name: "save-name" }));
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.body).toMatchObject({
-      firstName: "Grace",
-      lastName: "Hopper",
-      bio: "Math enjoyer",
-      avatarUrl: "https://example.com/ada.png",
-    });
+    expect(spy.body).toEqual({ firstName: "Grace", lastName: "Hopper" });
     await waitFor(() => expect(toast).toHaveBeenCalledWith({ description: "settings.saved" }));
   });
 
@@ -184,11 +223,7 @@ describe("<AccountSettings />", () => {
     await user.click(await screen.findByRole("button", { name: "save-avatar" }));
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.body).toMatchObject({
-      firstName: "Ada",
-      lastName: "Lovelace",
-      avatarUrl: "https://example.com/new-avatar.png",
-    });
+    expect(spy.body).toEqual({ avatarUrl: "https://example.com/new-avatar.png" });
   });
 
   it("saves inline profile detail edits", async () => {
@@ -200,10 +235,254 @@ describe("<AccountSettings />", () => {
     await user.click(await screen.findByRole("button", { name: "save-bio" }));
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.body).toMatchObject({
-      firstName: "Ada",
-      lastName: "Lovelace",
-      bio: "Updated bio",
+    expect(spy.body).toEqual({ bio: "Updated bio" });
+  });
+
+  it.each(Object.entries(fieldEdits))("sends %s alone", async (field, value) => {
+    mountGetProfile();
+    const spy = mountCreateProfile();
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />);
+
+    await user.click(await screen.findByRole("button", { name: `save-${field}` }));
+
+    await waitFor(() => expect(spy.called).toBe(true));
+    expect(spy.body).toEqual({ [field]: value });
+  });
+
+  /** A profile the server keeps: each save is merged into it, and the next read returns it. */
+  function mountStoredProfile(initial: typeof profile) {
+    let stored = initial;
+    const saves: unknown[] = [];
+    server.use(
+      http.get(`${API_URL}/api/v1/users/:id/profile`, () => HttpResponse.json(stored)),
+      http.post(`${API_URL}/api/v1/users/profile`, async ({ request }) => {
+        const { expectedResearchInterests, ...body } = (await request.json()) as Partial<
+          typeof profile
+        > & { expectedResearchInterests?: string[] };
+        saves.push(expectedResearchInterests ? { ...body, expectedResearchInterests } : body);
+        if (
+          expectedResearchInterests &&
+          JSON.stringify(expectedResearchInterests) !== JSON.stringify(stored.researchInterests)
+        ) {
+          return HttpResponse.json(
+            {
+              defined: false,
+              code: "CONFLICT",
+              status: 409,
+              message: "The list was changed since this edit started, so the change was not saved",
+              data: { code: "CONFLICT" },
+            },
+            { status: 409 },
+          );
+        }
+        stored = { ...stored, ...body };
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    return {
+      saves,
+      changeElsewhere: (change: Partial<typeof profile>) => {
+        stored = { ...stored, ...change };
+      },
+    };
+  }
+
+  it("keeps a saved field and sends it no further", async () => {
+    const stored = mountStoredProfile(profile);
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />);
+
+    await user.click(await screen.findByRole("button", { name: "save-affiliation" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("affiliation")).toHaveTextContent(fieldEdits.affiliation),
+    );
+
+    await user.click(screen.getByRole("button", { name: "save-bio" }));
+
+    await waitFor(() => expect(stored.saves.at(-1)).toEqual({ bio: "Updated bio" }));
+  });
+
+  it("shows a list changed elsewhere once the profile refetches, and builds the next save on it", async () => {
+    const queryClient = createTestQueryClient();
+    const stored = mountStoredProfile({ ...profile, researchInterests: ["cowpea"] });
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />, { queryClient });
+    expect(await screen.findByTestId("researchInterests")).toHaveTextContent("cowpea");
+
+    stored.changeElsewhere({ researchInterests: ["cowpea", "drought tolerance"] });
+    await queryClient.invalidateQueries();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("researchInterests")).toHaveTextContent("cowpea|drought tolerance"),
+    );
+    await user.click(screen.getByRole("button", { name: "add-interest" }));
+    await waitFor(() =>
+      expect(stored.saves).toEqual([
+        {
+          researchInterests: ["cowpea", "drought tolerance", "landraces"],
+          expectedResearchInterests: ["cowpea", "drought tolerance"],
+        },
+      ]),
+    );
+  });
+
+  it("says a list changed elsewhere was not saved, and shows the stored list", async () => {
+    const stored = mountStoredProfile({ ...profile, researchInterests: ["cowpea"] });
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />);
+    expect(await screen.findByTestId("researchInterests")).toHaveTextContent("cowpea");
+
+    stored.changeElsewhere({ researchInterests: ["cowpea", "drought tolerance"] });
+    await user.click(screen.getByRole("button", { name: "add-interest" }));
+
+    await waitFor(() => expect(saveRejected).toHaveBeenCalledTimes(1));
+    expect(stored.saves).toEqual([
+      { researchInterests: ["cowpea", "landraces"], expectedResearchInterests: ["cowpea"] },
+    ]);
+    expect(toast).toHaveBeenCalledWith({
+      description: "settings.saveConflict",
+      variant: "destructive",
+    });
+    expect(screen.getByTestId("researchInterests")).toHaveTextContent("cowpea|drought tolerance");
+  });
+
+  it("passes the profile's own image URL down, not the sign-in image", async () => {
+    mountGetProfile({ body: { ...profile, avatarUrl: null } });
+    const user = { ...signedInUser, image: "https://provider.example.org/vlad.png" };
+    render(<AccountSettings user={user} />);
+
+    expect(await screen.findByTestId("avatarUrl")).toHaveTextContent("");
+    expect(screen.queryByText("https://provider.example.org/vlad.png")).not.toBeInTheDocument();
+  });
+
+  it("drops an open editor's draft when the account turns read-only, not on an ordinary refetch", async () => {
+    const queryClient = createTestQueryClient();
+    const stored = mountStoredProfile({ ...profile, activated: true });
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />, { queryClient });
+    await user.type(await screen.findByRole("textbox", { name: "draft" }), "typed");
+
+    stored.changeElsewhere({ bio: "Changed elsewhere" });
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(screen.getByTestId("bio")).toHaveTextContent("Changed elsewhere"));
+    expect(screen.getByRole("textbox", { name: "draft" })).toHaveValue("typed");
+
+    stored.changeElsewhere({ activated: false });
+    await queryClient.invalidateQueries();
+    await waitFor(() =>
+      expect(screen.getByTestId("profile-information-card")).toHaveAttribute(
+        "data-readonly",
+        "true",
+      ),
+    );
+    expect(screen.getByRole("textbox", { name: "draft" })).toHaveValue("");
+  });
+
+  it("makes the cards read-only when a refetch reports the account deactivated", async () => {
+    const queryClient = createTestQueryClient();
+    const stored = mountStoredProfile({ ...profile, activated: true });
+    render(<AccountSettings user={signedInUser} />, { queryClient });
+    await waitFor(() =>
+      expect(screen.getByTestId("profile-information-card")).toHaveAttribute(
+        "data-readonly",
+        "false",
+      ),
+    );
+
+    stored.changeElsewhere({ activated: false });
+    await queryClient.invalidateQueries();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("profile-information-card")).toHaveAttribute(
+        "data-readonly",
+        "true",
+      ),
+    );
+    expect(screen.getByTestId("profile-picture-card")).toHaveAttribute("data-readonly", "true");
+  });
+
+  it("toasts a failed save once, keeps the page as it was and rejects to the editor", async () => {
+    mountGetProfile();
+    mountCreateProfile({ status: 500, body: { message: "Profile save failed" } });
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />);
+
+    await user.click(await screen.findByRole("button", { name: "save-affiliation" }));
+
+    await waitFor(() => expect(saveRejected).toHaveBeenCalledTimes(1));
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith({
+      description: "Profile save failed",
+      variant: "destructive",
+    });
+    expect(screen.getByTestId("affiliation")).not.toHaveTextContent(fieldEdits.affiliation);
+  });
+
+  it.each([
+    [false, "true"],
+    [true, "false"],
+  ])(
+    "with activated %s, makes the name, Image URL and Profile Information read-only: %s",
+    async (activated, readOnly) => {
+      mountGetProfile({ body: { ...profile, activated } });
+      render(<AccountSettings user={signedInUser} />);
+
+      await waitFor(() =>
+        expect(screen.getByTestId("profile-information-card")).toHaveAttribute(
+          "data-readonly",
+          readOnly,
+        ),
+      );
+      expect(screen.getByTestId("profile-picture-card")).toHaveAttribute("data-readonly", readOnly);
+    },
+  );
+
+  it("says the save failed in plain words when the request has no error body", async () => {
+    mountGetProfile();
+    server.use(http.post(`${API_URL}/api/v1/users/profile`, () => HttpResponse.error()));
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />);
+
+    await user.click(await screen.findByRole("button", { name: "save-affiliation" }));
+
+    await waitFor(() => expect(saveRejected).toHaveBeenCalledTimes(1));
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith({
+      description: "settings.saveFailed",
+      variant: "destructive",
+    });
+  });
+
+  describe("Member of card", () => {
+    const signIn = (user: typeof signedInUser | null) =>
+      vi.mocked(useSession).mockReturnValue({
+        data: user ? { user } : null,
+        isPending: false,
+      } as ReturnType<typeof useSession>);
+
+    // The organizations query waits for a signed-in principal.
+    beforeEach(() => {
+      signIn(signedInUser);
+    });
+
+    afterEach(() => {
+      signIn(null);
+    });
+
+    it.each([
+      [false, true],
+      [true, false],
+    ])("with activated %s, disables the Member of switches: %s", async (activated, disabled) => {
+      mountGetProfile({ body: { ...profile, activated } });
+      server.mount(contract.organizations.listMyOrganizations, {
+        body: [createMyOrganization({ name: "Cowpea Drought Consortium", visibility: "public" })],
+      });
+      render(<AccountSettings user={signedInUser} />);
+
+      const memberSwitch = await screen.findByRole("switch");
+      if (disabled) expect(memberSwitch).toBeDisabled();
+      else expect(memberSwitch).toBeEnabled();
     });
   });
 

@@ -19,7 +19,7 @@ const profile: CreateUserProfileBody = {
   avatarUrl: "https://example.com/old.png",
 };
 
-function renderCard(values: Partial<CreateUserProfileBody> = {}) {
+function renderCard(values: Partial<CreateUserProfileBody> = {}, readOnly = false) {
   const onSaveName = vi.fn().mockResolvedValue(undefined);
   const onSaveAvatarUrl = vi.fn().mockResolvedValue(undefined);
 
@@ -29,6 +29,7 @@ function renderCard(values: Partial<CreateUserProfileBody> = {}) {
       email="ada@example.com"
       onSaveName={onSaveName}
       onSaveAvatarUrl={onSaveAvatarUrl}
+      readOnly={readOnly}
     />,
   );
 
@@ -44,7 +45,26 @@ describe("AccountIdentityCard", () => {
     renderCard();
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
     expect(screen.getByText("ada@example.com")).toBeInTheDocument();
-    expect(screen.getByText("Analytical Engines Inc.")).toBeInTheDocument();
+    expect(screen.getByText("settings.status.active")).toBeInTheDocument();
+  });
+
+  it("opens no editor for the name or the Image URL when read-only", async () => {
+    const user = userEvent.setup();
+    const { onSaveName, onSaveAvatarUrl } = renderCard({}, true);
+
+    await user.click(screen.getByText("Ada Lovelace"));
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    await user.click(screen.getByText("https://example.com/old.png"));
+
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(onSaveName).not.toHaveBeenCalled();
+    expect(onSaveAvatarUrl).not.toHaveBeenCalled();
+  });
+
+  it("shows no workspace chip, even when Better Auth reports an active organization", () => {
+    renderCard();
+    expect(screen.queryByText("Analytical Engines Inc.")).not.toBeInTheDocument();
     expect(screen.getByText("settings.status.active")).toBeInTheDocument();
   });
 
@@ -77,7 +97,7 @@ describe("AccountIdentityCard", () => {
     const input = screen.getByLabelText("settings.AccountIdentityCard.urlLabel");
     await user.clear(input);
     await user.type(input, "https://example.com/new.png");
-    await user.click(screen.getByLabelText("Save"));
+    await user.click(screen.getByLabelText("settings.save"));
 
     await waitFor(() =>
       expect(onSaveAvatarUrl).toHaveBeenCalledWith("https://example.com/new.png"),
@@ -87,6 +107,14 @@ describe("AccountIdentityCard", () => {
   it("shows an empty avatar URL state", () => {
     renderCard({ avatarUrl: null });
     expect(screen.getByText("settings.AccountIdentityCard.emptyUrl")).toBeInTheDocument();
+  });
+
+  it("leaves the Image URL field empty and shows initials in the preview when the profile has none", () => {
+    renderCard({ avatarUrl: null });
+
+    expect(screen.getByText("settings.AccountIdentityCard.emptyUrl")).toBeInTheDocument();
+    expect(document.querySelector("img")).not.toBeInTheDocument();
+    expect(screen.getByText("AL")).toBeInTheDocument();
   });
 
   // `Card` brings `py-6` and `gap-6`, which left a 24px band of card background
