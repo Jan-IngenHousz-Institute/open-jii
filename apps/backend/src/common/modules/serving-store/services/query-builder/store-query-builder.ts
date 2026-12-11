@@ -1422,22 +1422,13 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
         offsetClause,
       ]);
       const isOnPage = `(${key}) IN (${page})`;
-      return this.joinClauses(
-        isMetadataRead
-          ? [
-              this.withClause(),
-              `SELECT ${projection}`,
-              `FROM ${this.rowsFrom(true, [isOnPage])}`,
-              order,
-            ]
-          : [
-              this.withClause(),
-              `SELECT ${projection}`,
-              `FROM ${this.rowsFrom(false)}`,
-              `WHERE ${[...this.scoped(this.scope), isOnPage].join(" AND ")}`,
-              order,
-            ],
-      );
+      return this.joinClauses([
+        this.withClause(),
+        `SELECT ${projection}`,
+        `FROM ${this.rowsFrom(isMetadataRead)}`,
+        `WHERE ${[...this.scoped(this.scope), isOnPage].join(" AND ")}`,
+        order,
+      ]);
     }
 
     const isTableRead = this.isTableRead() && !isMetadataRead;
@@ -1547,46 +1538,34 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   /**
    * What a statement reads its rows from: the table's own, with the sheets' fields where the
-   * statement reads custom metadata, and an as-of read's second table beside them. Without the
-   * sheets the statement applies `rowConditions` itself.
+   * statement reads custom metadata, and an as-of read's second table beside them.
    */
-  private rowsFrom(isMetadataRead: boolean, rowConditions: string[] = []): string {
-    const rows = isMetadataRead ? this.withMetadata(rowConditions) : this.source();
+  private rowsFrom(isMetadataRead: boolean): string {
+    const rows = isMetadataRead ? this.withMetadata() : this.source();
     if (this.asOfJoin === undefined) {
       return rows;
     }
-    const table = this.finalTable ?? this.pathsTable();
-    const primary =
-      isMetadataRead || table === undefined
-        ? `${rows} AS ${ASOF_PRIMARY}`
-        : `${table} AS ${ASOF_PRIMARY} FINAL`;
+    const primary = isMetadataRead ? rows : this.aliasedSource(ASOF_PRIMARY);
     return `${primary} ${this.asOfJoin}`;
   }
 
   /**
-   * The table's rows with the fields of the row each sheet matches, one LEFT JOIN per sheet. The
-   * joins see only the rows of the table's scope that `rowConditions` keep, written on the left
-   * side rather than left to the store to push down.
+   * The rows with the fields of the row each sheet matches, one LEFT JOIN per sheet. The sheets join
+   * the rows' own source, not a subquery of it, through which the store reads a payload whole to
+   * take one path.
    */
-  private withMetadata(rowConditions: string[]): string {
-    const sheets = this.matchedSheets();
-    const joins = sheets.map(
+  private withMetadata(): string {
+    const joins = this.matchedSheets().map(
       ({ id, match, alias }) =>
-        `LEFT JOIN (SELECT identifier, fields FROM experiment_metadata_rows(experiment = ${this.experiment}) WHERE sheet_id = ${this.escapeValue(id)}) AS ${alias} ON ${alias}.identifier = ${match}`,
+        `LEFT JOIN (SELECT identifier, fields AS ${alias}_fields FROM experiment_metadata_rows(experiment = ${this.experiment}) WHERE sheet_id = ${this.escapeValue(id)}) AS ${alias} ON ${alias}.identifier = ${match}`,
     );
-    const fields = sheets.map(({ alias }) => `${alias}.fields AS ${alias}_fields`);
+    return this.joinClauses([this.aliasedSource("base"), ...joins]);
+  }
 
-    const conditions = [...this.scoped(this.scope), ...rowConditions];
-    const rows = this.joinClauses([
-      `SELECT * FROM ${this.source()}`,
-      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "",
-    ]);
-    const joined = this.joinClauses([
-      `SELECT ${["base.*", ...fields].join(", ")}`,
-      `FROM (${rows}) AS base`,
-      ...joins,
-    ]);
-    return `(${joined})`;
+  /** The rows' source under an alias, which comes before FINAL. */
+  private aliasedSource(alias: string): string {
+    const table = this.finalTable ?? this.pathsTable();
+    return table === undefined ? `${this.fromClause} AS ${alias}` : `${table} AS ${alias} FINAL`;
   }
 
   /** The sheets, oldest first, that match a question's answer or the device; a sheet matching any

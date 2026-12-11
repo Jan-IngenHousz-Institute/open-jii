@@ -309,7 +309,13 @@ describe("StoreQueryBuilder", () => {
         .filter({ column: "PAR", operator: "greater_than", value: 1 })
         .build();
 
-      expect(sql).toContain(`FROM (SELECT * FROM macro_results FINAL\nWHERE ${scope}) AS base`);
+      expect(sql).toContain(
+        [
+          "FROM macro_results AS base FINAL",
+          "LEFT JOIN (SELECT identifier, fields AS sheet_0_fields FROM experiment_metadata_rows(experiment = 'e1') WHERE sheet_id = 's1') AS sheet_0 ON sheet_0.identifier = base.questions_data['plot']",
+          `WHERE ifNull(macro_id, '') = 'm1' AND ${par} > 1 AND experiment_id = 'e1'`,
+        ].join("\n"),
+      );
     });
   });
 
@@ -971,18 +977,13 @@ describe("StoreQueryBuilder", () => {
         .build();
 
       const lines = sql.split("\n");
-      expect(lines.slice(1, 4)).toEqual([
-        "FROM (SELECT base.*, sheet_0.fields AS sheet_0_fields, sheet_1.fields AS sheet_1_fields",
-        "FROM (SELECT * FROM experiment_measurements(experiment = 'e1')",
+      expect(lines.slice(1, 5)).toEqual([
+        "FROM experiment_measurements(experiment = 'e1') AS base",
+        "LEFT JOIN (SELECT identifier, fields AS sheet_0_fields FROM experiment_metadata_rows(experiment = 'e1') WHERE sheet_id = 's1') AS sheet_0 ON sheet_0.identifier = base.questions_data['plot']",
+        "LEFT JOIN (SELECT identifier, fields AS sheet_1_fields FROM experiment_metadata_rows(experiment = 'e1') WHERE sheet_id = 's2') AS sheet_1 ON sheet_1.identifier = base.device_id",
         `WHERE (${key}) IN (SELECT ${key}`,
       ]);
-      expect(lines[4]).toBe("FROM experiment_measurements(experiment = 'e1')");
-      expect(sql).toContain(
-        "LEFT JOIN (SELECT identifier, fields FROM experiment_metadata_rows(experiment = 'e1') WHERE sheet_id = 's1') AS sheet_0 ON sheet_0.identifier = base.questions_data['plot']",
-      );
-      expect(sql).toContain(
-        "WHERE sheet_id = 's2') AS sheet_1 ON sheet_1.identifier = base.device_id",
-      );
+      expect(lines[5]).toBe("FROM experiment_measurements(experiment = 'e1')");
       expect(sql).not.toContain("'s3'");
     });
 
@@ -995,9 +996,8 @@ describe("StoreQueryBuilder", () => {
         .build();
 
       const page = sql.slice(sql.indexOf(`IN (SELECT ${key}`));
-      expect(page).toMatch(/^IN \(SELECT [^\n]+\nFROM \(SELECT base\.\*, sheet_0\.fields/);
-      expect(page).toContain(
-        "FROM (SELECT * FROM experiment_measurements(experiment = 'e1')) AS base",
+      expect(page).toMatch(
+        /^IN \(SELECT [^\n]+\nFROM experiment_measurements\(experiment = 'e1'\) AS base\nLEFT JOIN \(SELECT identifier, fields AS sheet_0_fields /,
       );
     });
 
@@ -1444,7 +1444,7 @@ describe("StoreQueryBuilder", () => {
     const schema = "OBJECT<soil: STRING>";
     const sheets = [{ id: "s1", matchOn: "plot", schema, version: "1" }];
     const sheetJoin =
-      "LEFT JOIN (SELECT identifier, fields FROM experiment_metadata_rows(experiment = 'e1') WHERE sheet_id = 's1') AS sheet_0";
+      "LEFT JOIN (SELECT identifier, fields AS sheet_0_fields FROM experiment_metadata_rows(experiment = 'e1') WHERE sheet_id = 's1') AS sheet_0 ON sheet_0.identifier = base.questions_data['plot']";
     const withMetadata = (macroId: string) =>
       new StoreQueryBuilder()
         .readForChart(MACRO_RESULTS_TABLE, "e1", macroId)
@@ -1458,16 +1458,42 @@ describe("StoreQueryBuilder", () => {
       });
     const match = { column: "device_id", time: "timestamp", toleranceMinutes: 60 };
 
-    it("reads a field from the sheets it joins to the table's own rows", () => {
-      const sql = withMetadata("m1").select(["soil"]).buildValues();
+    it("joins the sheets to the table itself, beside the payload paths the chart names", () => {
+      const sql = withMetadata("m1")
+        .parseVariant("macro_output", "OBJECT<fvfm: DOUBLE, passed: BOOLEAN>", "output")
+        .select(["soil", "fvfm"])
+        .filter({ column: "passed", operator: "equals", value: true })
+        .buildValues();
 
-      expect(sql).toContain(sheetJoin);
-      expect(sql).toContain(
-        "FROM (SELECT * FROM macro_results FINAL\nWHERE ifNull(macro_id, '') = 'm1' AND experiment_id = 'e1') AS base",
+      expect(sql).toBe(
+        [
+          "SELECT JSONExtract(multiIf(simpleJSONHas(sheet_0_fields, 'soil'), simpleJSONExtractRaw(sheet_0_fields, 'soil'), NULL), 'Nullable(String)') AS `soil`, accurateCastOrNull(macro_output.`fvfm`, 'Float64') AS `fvfm`",
+          "FROM macro_results AS base FINAL",
+          sheetJoin,
+          "WHERE ifNull(macro_id, '') = 'm1' AND experiment_id = 'e1' AND accurateCastOrNull(macro_output.`passed`, 'Bool') = true",
+        ].join("\n"),
       );
     });
 
-    it("joins the sheets inside the first table of an as-of read, before the second", () => {
+    it("keeps a capped chart's rows by their keys after it joins the sheets", () => {
+      const key = MACRO_RESULTS_TABLE.key.join(", ");
+      const sql = withMetadata("m1")
+        .select(["timestamp", "soil"])
+        .orderBy({ column: "timestamp" })
+        .limit(10)
+        .build();
+
+      expect(sql).toContain(
+        [
+          "FROM macro_results AS base FINAL",
+          sheetJoin,
+          `WHERE ifNull(macro_id, '') = 'm1' AND experiment_id = 'e1' AND (${key}) IN (SELECT ${key}`,
+          "FROM macro_results FINAL",
+        ].join("\n"),
+      );
+    });
+
+    it("joins the sheets to the first table of an as-of read, before the second", () => {
       const secondary = matched(
         new StoreQueryBuilder().readForChart(MACRO_RESULTS_TABLE, "e1", "m2"),
         "id",
@@ -1477,12 +1503,12 @@ describe("StoreQueryBuilder", () => {
         .select(["soil", "second__id"])
         .buildValues();
 
-      const primary = sql.indexOf(") AS __asof_primary ASOF LEFT JOIN (");
-      expect(sql.indexOf(sheetJoin)).toBeGreaterThan(-1);
-      expect(sql.indexOf(sheetJoin)).toBeLessThan(primary);
+      expect(sql).toContain(
+        `\nFROM macro_results AS base FINAL\n${sheetJoin} ASOF LEFT JOIN (SELECT device_id AS __asof_key`,
+      );
     });
 
-    it("reads a second table's field from the sheets joined to that table's rows", () => {
+    it("reads a second table's field from the sheets joined to that table itself", () => {
       const secondary = matched(withMetadata("m2"), "soil");
       const sql = new StoreQueryBuilder()
         .readForChart(MACRO_RESULTS_TABLE, "e1", "m1")
@@ -1490,7 +1516,7 @@ describe("StoreQueryBuilder", () => {
         .select(["id", "second__soil"])
         .buildValues();
 
-      expect(secondary.sql).toContain(sheetJoin);
+      expect(secondary.sql).toContain(`\nFROM macro_results AS base FINAL\n${sheetJoin}\nWHERE `);
       expect(sql).toContain("macro_results AS __asof_primary FINAL ASOF LEFT JOIN (");
     });
 
@@ -1515,10 +1541,10 @@ describe("StoreQueryBuilder", () => {
 
       // The key-picking pass and the pass that reads the rows each join the second table.
       for (const sql of [page, firstRows]) {
-        const primaries = sql.split(" AS __asof_primary ").length - 1;
-        const withSheets = sql.split("base.questions_data['plot']) AS __asof_primary ").length - 1;
-        expect(primaries).toBe(2);
-        expect(withSheets).toBe(primaries);
+        const passes = sql.split(" ASOF LEFT JOIN (").length - 1;
+        const withSheets = sql.split(`${sheetJoin} ASOF LEFT JOIN (`).length - 1;
+        expect(passes).toBe(2);
+        expect(withSheets).toBe(passes);
       }
     });
   });
