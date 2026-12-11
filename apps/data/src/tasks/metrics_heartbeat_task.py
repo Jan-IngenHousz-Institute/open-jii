@@ -100,7 +100,6 @@ from openjii.heartbeat import (
     protocol_failures_sql,
     researchers_started_sql,
     run_collectors,
-    slow_figures_due,
     silent_roster_sql,
     to_ndjson,
     weekly_measurements_sql,
@@ -794,6 +793,8 @@ records = [data_point(COLLECTOR_HEARTBEAT_METRIC, 1, now)]
 collectors = [
     ("experiment_status", collect_experiment_status),
     ("metrics_age", collect_metrics_age),
+    ("activity", collect_activity),
+    ("first_measurements", collect_first_measurements),
     ("device_silence", collect_device_silence),
     ("ingest_quality", collect_ingest_quality),
     ("ingest", collect_ingest),
@@ -809,15 +810,10 @@ collectors = [
     ("driver_heap", collect_driver_heap),
     ("flow_batches", collect_flow_batches),
     ("cluster_starts", collect_cluster_starts),
+    ("databricks_cost", collect_databricks_cost),
+    ("databricks_spend_limit", collect_databricks_spend_limit),
+    ("weekly_measurements", collect_weekly_measurements),
 ]
-if slow_figures_due(now):
-    collectors += [
-        ("activity", collect_activity),
-        ("first_measurements", collect_first_measurements),
-        ("databricks_cost", collect_databricks_cost),
-        ("databricks_spend_limit", collect_databricks_spend_limit),
-        ("weekly_measurements", collect_weekly_measurements),
-    ]
 records.extend(run_collectors(collectors, now, ENVIRONMENT, log))
 
 target = f"{HEARTBEAT_LOCATION.rstrip('/')}/{heartbeat_key(now)}"
