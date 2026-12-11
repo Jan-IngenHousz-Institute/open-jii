@@ -15,6 +15,7 @@ import {
 } from "@repo/api/domains/search/fetch.tools.schema";
 import type { FetchItemType, FetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 import { searchResultPath } from "@repo/api/domains/search/search-result-path";
+import { decodeBase64Text } from "@repo/api/transforms/base64-text";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
@@ -244,7 +245,7 @@ export class FetchTools {
             forkedFrom: macro.forkedFrom,
             createdAt: macro.createdAt,
             updatedAt: macro.updatedAt,
-            code: Buffer.from(macro.code, "base64").toString("utf8"),
+            code: decodeBase64Text(macro.code),
           },
         };
       }
