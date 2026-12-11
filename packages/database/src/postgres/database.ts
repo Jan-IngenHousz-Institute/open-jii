@@ -53,17 +53,22 @@ const getCredentials = (
   }
 };
 
-export const getClient = (secrets?: Record<string, unknown>) =>
-  postgres(getDatabaseUrl(secrets), { max: 1 });
+export const getClient = (secrets?: Record<string, unknown>, max = 1) =>
+  postgres(getDatabaseUrl(secrets), { max });
 
-export const db = drizzle({ client: getClient(), schema });
+const poolSize = Number(process.env.DB_POOL_SIZE ?? 1);
+if (!Number.isSafeInteger(poolSize) || poolSize < 1) {
+  throw new Error("DB_POOL_SIZE must be a positive integer");
+}
+
+export const db = drizzle({ client: getClient(undefined, poolSize), schema });
 
 export type DatabaseInstance = typeof db;
 
 /**
  * A second, independent database handle on its own connection, plus its closer.
  *
- * The shared {@link db} pools a single connection (`max: 1`), so two "concurrent"
+ * The shared {@link db} defaults to one connection, so two "concurrent"
  * operations through it are serialized by the driver and never contend in Postgres
  * — which makes row locking untestable: `SELECT … FOR UPDATE` can never block, so a
  * race spec would pass even with the lock absent. Specs that need to prove a lock
