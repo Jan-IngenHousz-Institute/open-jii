@@ -81,7 +81,8 @@ export function enrol<D extends Domain>(
 /**
  * The reads agents may run, by name. Enrol one only with a test that compares its answers and
  * refusals with the web API's, and only if the route reads nothing from the request but the
- * researcher: no web session, active organization or role crosses to it.
+ * researcher: no web session, active organization or role crosses to it. A bridged read arrives
+ * from 127.0.0.1, so a route that limits by address must not be enrolled without its own handling.
  */
 export const ENROLLED_OPERATIONS: readonly Operation[] = [
   enrol(
