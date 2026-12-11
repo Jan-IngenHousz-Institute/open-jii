@@ -1,0 +1,55 @@
+import { Injectable } from "@nestjs/common";
+import { Tool } from "@nestjs/mcp";
+import type { McpContext } from "@nestjs/mcp";
+import { z } from "zod";
+
+import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+
+import { InternalOperationDispatch } from "./internal-operation-dispatch";
+import { McpCaller } from "./mcp-caller";
+import { enrolledOperation, findOperations } from "./operation-catalogue";
+
+const findInput = z.strictObject({
+  query: z.string().trim().min(1).max(200).describe("Words to search for, or an exact read name"),
+});
+const findOutput = z.object({
+  operations: z.array(
+    z.object({
+      name: z.string(),
+      description: z.string(),
+      inputSchema: z.record(z.string(), z.unknown()),
+    }),
+  ),
+});
+const callInput = z.strictObject({
+  name: z.string().min(1).max(100).describe("The exact name find_operation returned"),
+  input: z
+    .record(z.string(), z.unknown())
+    .default({})
+    .describe("The read's input, fitting the inputSchema find_operation returned"),
+});
+const callOutput = z.object({ result: z.unknown() });
+
+@Injectable()
+export class OperationTools {
+  constructor(
+    private readonly caller: McpCaller,
+    private readonly dispatch: InternalOperationDispatch,
+  ) {}
+
+  @Tool({ ...TOOL_REGISTRY.find_operation, inputSchema: findInput, outputSchema: findOutput })
+  async find({ query }: z.infer<typeof findInput>, context: McpContext) {
+    await this.caller.resolve(context);
+    return { operations: findOperations(query) };
+  }
+
+  @Tool({ ...TOOL_REGISTRY.call_operation, inputSchema: callInput, outputSchema: callOutput })
+  async call({ name, input }: z.infer<typeof callInput>, context: McpContext) {
+    const principal = await this.caller.resolve(context);
+    const operation = enrolledOperation(name);
+    // OJD-2820 seam: once the tool-call record exists, add `operation: operation.name` to this
+    // call's record. Never its input or its answer.
+    const result = await this.dispatch.get(await operation.requestPath(input), principal);
+    return { result };
+  }
+}
