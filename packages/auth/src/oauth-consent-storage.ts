@@ -188,7 +188,7 @@ async function assertOpenAccount(tx: Transaction, userId: string) {
 async function committedWrite(
   tx: Transaction,
   approval: z.infer<typeof writtenApproval>,
-  scopesBefore: string[],
+  before?: ApprovalGrant,
 ): Promise<OAuthApprovalWrite> {
   const [{ writeId }] = await tx.execute<{ writeId: string }>(
     sql`select pg_current_xact_id()::text as "writeId"`,
@@ -198,7 +198,8 @@ async function committedWrite(
     approvalId: approval.id,
     userId: approval.userId,
     clientId: approval.clientId,
-    scopesBefore,
+    created: before === undefined,
+    scopesBefore: before?.scopes ?? [],
     scopesAfter: approval.scopes,
     savedAt: approval.updatedAt,
   };
@@ -228,7 +229,7 @@ async function updateApproval<T>(
   if (!updated) return { row: updated, write: undefined };
   const after = writtenApproval.parse(updated);
   await revokeNarrowedGrant(tx, before, after);
-  return { row: updated, write: await committedWrite(tx, after, before.scopes) };
+  return { row: updated, write: await committedWrite(tx, after, before) };
 }
 
 export function withOAuthConsentStorage(
@@ -275,7 +276,7 @@ export function withOAuthConsentStorage(
           const created = await transactionAdapter.create<T, R>(input);
           return {
             row: created,
-            write: await committedWrite(tx, writtenApproval.parse(created), []),
+            write: await committedWrite(tx, writtenApproval.parse(created)),
           };
         });
         if (write) await recordOAuthApprovalWrite(write);

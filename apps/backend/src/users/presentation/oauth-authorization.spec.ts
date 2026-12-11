@@ -1,3 +1,8 @@
+import { Logger } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
+import type { BetterAuthOptions } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { toNodeHandler } from "better-auth/node";
 import nock from "nock";
 import {
@@ -18,21 +23,34 @@ import { mcpIssuer, mcpResource, MCP_SCOPES, oauthLoginPage } from "@repo/auth/m
 import type * as AuthServer from "@repo/auth/server";
 import {
   and,
+  createSecondaryDatabase,
   db,
   eq,
   inArray,
   like,
+  notifications,
+  notificationPreferences,
   oauthAccessTokens,
   oauthClientResources,
   oauthClients,
   oauthConsents,
   oauthRefreshTokens,
   oauthResources,
+  profiles,
+  sql,
   verifications,
 } from "@repo/database";
 
+import { NotificationDispatchService } from "../../notifications/application/services/notification-dispatch.service";
+import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
+import { queuedDeliveriesFor } from "../../test/notification-deliveries";
+import type { ReceivedMail } from "../../test/notification-smtp";
+import { withNotificationSmtp } from "../../test/notification-smtp";
 import { TestHarness } from "../../test/test-harness";
 import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
+import { NotifyAppConnectionUseCase } from "../application/use-cases/notify-app-connection/notify-app-connection";
+import { AppConnectionRepository } from "../core/repositories/app-connection.repository";
+import { AppConnectionAuthHook } from "./hooks/app-connection-auth.hook";
 
 nock.disableNetConnect();
 nock.enableNetConnect(/^(localhost|127\.0\.0\.1):\d+$/);
@@ -42,6 +60,7 @@ const webOrigin = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const redirectUri = "https://research-app.example/callback";
 const scopes = ["openid", "offline_access", MCP_SCOPES.read];
 const testApp = TestHarness.App;
+const received: ReceivedMail[] = [];
 const clientIds: string[] = [];
 
 const tokenResponse = z.object({
@@ -109,7 +128,7 @@ async function signIn() {
     .getSetCookie()
     .map((entry) => entry.split(";", 1)[0])
     .join("; ");
-  return { cookie, userId: response.user.id };
+  return { cookie, userId: response.user.id, email };
 }
 
 async function seedClient(overrides: Partial<typeof oauthClients.$inferInsert> = {}) {
@@ -133,11 +152,12 @@ async function seedClient(overrides: Partial<typeof oauthClients.$inferInsert> =
 interface AuthorizationOptions {
   resource?: string;
   scope?: string | null;
+  prompt?: "consent";
 }
 
 function authorizationParameters(
   clientId: string,
-  { resource, scope = scopes.join(" ") }: AuthorizationOptions = {},
+  { resource, scope = scopes.join(" "), prompt }: AuthorizationOptions = {},
 ) {
   const verifier = randomBytes(32).toString("base64url");
   const query = new URLSearchParams({
@@ -149,6 +169,7 @@ function authorizationParameters(
     code_challenge_method: "S256",
     state: randomUUID(),
     ...(resource ? { resource } : {}),
+    ...(prompt ? { prompt } : {}),
   });
   return { query, verifier };
 }
@@ -228,11 +249,14 @@ async function listConsents(cookie: string) {
   return consentsResponse.parse(await response.json());
 }
 
+aroundAll((runSuite) => withNotificationSmtp(received, runSuite));
+
 beforeAll(async () => {
   await testApp.setup();
 });
 
 beforeEach(async () => {
+  received.length = 0;
   await testApp.beforeEach();
 });
 
@@ -764,6 +788,659 @@ describe("OAuth authorization server", () => {
     }
     expect((await post("/oauth2/register", registration)).status).toBe(403);
     expect(await db.select().from(oauthClients)).toEqual([client]);
+  });
+});
+
+describe("app connection notices", () => {
+  const appName = "Research Notebook";
+  const signInScopes = ["openid", "offline_access"];
+  const hooks: NonNullable<BetterAuthOptions["hooks"]> = auth.options.hooks;
+  const originalHooks = { ...hooks };
+  const hookDatabase = createSecondaryDatabase();
+  let hookApp: Awaited<ReturnType<typeof registerAppHook>> | undefined;
+
+  async function registerAppHook() {
+    const module = await Test.createTestingModule({
+      imports: [BetterAuthModule.forRoot({ auth, disableGlobalAuthGuard: true })],
+      providers: [
+        AppConnectionAuthHook,
+        AppConnectionRepository,
+        NotifyAppConnectionUseCase,
+        { provide: "DATABASE", useValue: hookDatabase.database },
+        {
+          provide: NotificationDispatchService,
+          useValue: testApp.module.get<NotificationDispatchService>(NotificationDispatchService),
+        },
+      ],
+    }).compile();
+    return module.createNestApplication().init();
+  }
+
+  beforeAll(async () => {
+    hookApp = await registerAppHook();
+  });
+
+  afterAll(async () => {
+    hooks.before = originalHooks.before;
+    hooks.after = originalHooks.after;
+    try {
+      await hookApp?.close();
+    } finally {
+      await hookDatabase.close();
+    }
+  });
+
+  const appNotices = () =>
+    db
+      .select({
+        recipientId: notifications.recipientId,
+        type: notifications.type,
+        params: notifications.params,
+      })
+      .from(notifications)
+      .where(inArray(notifications.type, ["app_connected", "app_disconnected"]));
+
+  const remove = (id: string, cookie: string) => post("/oauth2/delete-consent", { id }, cookie);
+
+  async function signInResearcher() {
+    const researcher = await signIn();
+    await db.insert(profiles).values({
+      userId: researcher.userId,
+      firstName: "Alice",
+      lastName: "Researcher",
+      activated: true,
+    });
+    return researcher;
+  }
+
+  async function expectQueuedEmails(recipientId: string, ...types: string[]) {
+    const deliveries = await queuedDeliveriesFor(db, recipientId);
+    expect(deliveries.toSorted((a, b) => a.type.localeCompare(b.type))).toMatchObject(
+      types.toSorted().map((type) => ({ type, channel: "email", status: "pending" })),
+    );
+    return deliveries;
+  }
+
+  function holdRequest() {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { pending, release };
+  }
+
+  it("emails only the researcher who connects an app and stays quiet on repeat approval", async () => {
+    const owner = await signInResearcher();
+    const other = await signInResearcher();
+    const app = await seedClient({ name: appName });
+    await db.insert(notificationPreferences).values({
+      userId: owner.userId,
+      category: "account_security",
+      channel: "email",
+      enabled: false,
+    });
+
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const notices = await appNotices();
+    expect(notices).toHaveLength(1);
+    const [notice] = notices;
+    const connectedAt = z.iso.datetime().parse(notice.params.connectedAt);
+    expect(notice).toEqual({
+      recipientId: owner.userId,
+      type: "app_connected",
+      params: { appName, readAccess: "true", connectedAt, grantedScopes: scopes.join(" ") },
+    });
+    const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
+    await expectQueuedEmails(other.userId);
+
+    const worker = testApp.module.get(NotificationOutboxWorker);
+    expect(await worker.drain()).toMatchObject({ sent: 1 });
+    expect(received).toHaveLength(1);
+    expect(received[0].to).toBe(owner.email);
+    const sent = [{ ...deliveries[0], status: "sent" }];
+
+    const { location } = await authorize(app.clientId, owner.cookie);
+    expect(location.searchParams.get("code")).toBeTruthy();
+    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
+
+    const repeat = await authorize(app.clientId, owner.cookie, { prompt: "consent" });
+    await approve(repeat.location, owner.cookie);
+    expect(await appNotices()).toEqual([notice]);
+    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(sent);
+    await expectQueuedEmails(other.userId);
+    expect(await worker.drain()).toMatchObject({ sent: 0 });
+    expect(received).toHaveLength(1);
+  });
+
+  it("notifies on the first openid-only approval and stays quiet on an unchanged repeat", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient({ name: appName, scopes: ["openid"] });
+    const first = await authorize(app.clientId, owner.cookie, { scope: "openid" });
+    await approve(first.location, owner.cookie);
+
+    const notices = await appNotices();
+    expect(notices).toHaveLength(1);
+    const [notice] = notices;
+    const connectedAt = z.iso.datetime().parse(notice.params.connectedAt);
+    expect(notice).toEqual({
+      recipientId: owner.userId,
+      type: "app_connected",
+      params: { appName, connectedAt, grantedScopes: "openid" },
+    });
+    const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
+
+    const repeat = await authorize(app.clientId, owner.cookie, {
+      scope: "openid",
+      prompt: "consent",
+    });
+    await approve(repeat.location, owner.cookie);
+    expect(await appNotices()).toEqual(notices);
+    expect(await queuedDeliveriesFor(db, owner.userId)).toEqual(deliveries);
+
+    const worker = testApp.module.get(NotificationOutboxWorker);
+    expect(await worker.drain()).toMatchObject({ sent: 1 });
+    expect(received).toHaveLength(1);
+    expect(received[0].to).toBe(owner.email);
+  });
+
+  it("sends one notice and email for overlapping first approvals", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient({ name: appName });
+    const { location } = await authorize(app.clientId, owner.cookie);
+
+    await Promise.all([approve(location, owner.cookie), approve(location, owner.cookie)]);
+
+    expect(await appNotices()).toMatchObject([
+      { recipientId: owner.userId, type: "app_connected" },
+    ]);
+    await expectQueuedEmails(owner.userId, "app_connected");
+  });
+
+  it.each(["profile", "offline_access"])(
+    "notifies when the researcher later grants %s",
+    async (addedScope) => {
+      const owner = await signInResearcher();
+      const grantedScopes = `openid ${addedScope}`;
+      const app = await seedClient({ name: appName, scopes: grantedScopes.split(" ") });
+      const approveWith = async (scope: string) => {
+        const { location } = await authorize(app.clientId, owner.cookie, {
+          scope,
+          prompt: "consent",
+        });
+        await approve(location, owner.cookie);
+      };
+
+      await approveWith("openid");
+      const worker = testApp.module.get(NotificationOutboxWorker);
+      expect(await worker.drain()).toMatchObject({ sent: 1 });
+      await approveWith(grantedScopes);
+
+      expect(await appNotices()).toMatchObject([
+        { type: "app_connected", params: { grantedScopes: "openid" } },
+        { type: "app_connected", params: { grantedScopes, addedScopes: addedScope } },
+      ]);
+      expect(await worker.drain()).toMatchObject({ sent: 1 });
+      expect(received).toHaveLength(2);
+      expect(received[1].to).toBe(owner.email);
+    },
+  );
+
+  it("notifies once when overlapping approvals save the same permission upgrade", async () => {
+    const owner = await signInResearcher();
+    const approvedScopes = scopes;
+    const app = await seedClient({ name: appName, scopes: approvedScopes });
+    await approve(
+      (await authorize(app.clientId, owner.cookie, { scope: signInScopes.join(" ") })).location,
+      owner.cookie,
+    );
+    const priorNotices = await appNotices();
+
+    const requestUpgrade = () =>
+      authorize(app.clientId, owner.cookie, { scope: approvedScopes.join(" ") });
+    const [first, second] = await Promise.all([requestUpgrade(), requestUpgrade()]);
+    const [{ id }] = await listConsents(owner.cookie);
+    const savedApproval = () =>
+      db
+        .select({ updatedAt: oauthConsents.updatedAt })
+        .from(oauthConsents)
+        .where(eq(oauthConsents.id, id));
+    const before = hooks.before;
+    const gates = [holdRequest(), holdRequest()];
+    let arrived = 0;
+    hooks.before = createAuthMiddleware(async (ctx) => {
+      await before?.(ctx);
+      if (ctx.path === "/oauth2/consent") {
+        await gates.at(arrived++)?.pending;
+      }
+    });
+    const updates = [approve(first.location, owner.cookie), approve(second.location, owner.cookie)];
+    const settled = Promise.allSettled(updates);
+    let firstSavedAt: Date;
+    try {
+      await expect.poll(() => arrived).toBe(2);
+      gates[0].release();
+      await Promise.race(updates);
+      [{ updatedAt: firstSavedAt }] = await savedApproval();
+      // Approval timestamps have one-second resolution.
+      await expect
+        .poll(Date.now, { timeout: 2_000 })
+        .toBeGreaterThanOrEqual(firstSavedAt.getTime() + 1_000);
+      gates[1].release();
+      await Promise.all(updates);
+      const [{ updatedAt: secondSavedAt }] = await savedApproval();
+      expect(secondSavedAt.getTime()).toBeGreaterThan(firstSavedAt.getTime());
+    } finally {
+      for (const gate of gates) gate.release();
+      await settled;
+      hooks.before = before;
+    }
+
+    const notices = await appNotices();
+    expect(notices).toHaveLength(2);
+    expect(notices).toContainEqual(priorNotices[0]);
+    expect(notices).toContainEqual({
+      recipientId: owner.userId,
+      type: "app_connected",
+      params: {
+        appName,
+        readAccess: "true",
+        connectedAt: firstSavedAt.toISOString(),
+        grantedScopes: approvedScopes.join(" "),
+        addedScopes: MCP_SCOPES.read,
+      },
+    });
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
+  });
+
+  it("notifies for each overlapping approval that grants a permission again", async () => {
+    const owner = await signInResearcher();
+    const approvedScopes = scopes;
+    const app = await seedClient({ name: appName, scopes: approvedScopes });
+    const requestApproval = (requestedScopes: string[]) =>
+      authorize(app.clientId, owner.cookie, {
+        scope: requestedScopes.join(" "),
+        prompt: "consent",
+      });
+    await approve((await requestApproval(signInScopes)).location, owner.cookie);
+    const [{ id }] = await listConsents(owner.cookie);
+    const savedApproval = async () => {
+      const [saved] = await db
+        .select({ scopes: oauthConsents.scopes, updatedAt: oauthConsents.updatedAt })
+        .from(oauthConsents)
+        .where(eq(oauthConsents.id, id));
+      return saved;
+    };
+
+    const [first, second] = await Promise.all([
+      requestApproval(approvedScopes),
+      requestApproval(approvedScopes),
+    ]);
+    const before = hooks.before;
+    let arrived = false;
+    const gate = holdRequest();
+    hooks.before = createAuthMiddleware(async (ctx) => {
+      await before?.(ctx);
+      if (ctx.path === "/oauth2/consent" && !arrived) {
+        arrived = true;
+        await gate.pending;
+      }
+    });
+    const secondUpgrade = approve(second.location, owner.cookie);
+    const settled = Promise.allSettled([secondUpgrade]);
+    try {
+      await expect.poll(() => arrived).toBe(true);
+      await approve(first.location, owner.cookie);
+      const firstSaved = await savedApproval();
+      expect(firstSaved.scopes).toEqual(approvedScopes);
+
+      await approve((await requestApproval(signInScopes)).location, owner.cookie);
+      expect((await savedApproval()).scopes).toEqual(signInScopes);
+      await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
+
+      await expect
+        .poll(Date.now, { timeout: 2_000 })
+        .toBeGreaterThanOrEqual(firstSaved.updatedAt.getTime() + 1_000);
+      gate.release();
+      await secondUpgrade;
+      const secondSaved = await savedApproval();
+      expect(secondSaved.scopes).toEqual(approvedScopes);
+      expect(secondSaved.updatedAt.getTime()).toBeGreaterThan(firstSaved.updatedAt.getTime());
+    } finally {
+      gate.release();
+      await settled;
+      hooks.before = before;
+    }
+
+    const notices = await appNotices();
+    const deliveries = await queuedDeliveriesFor(db, owner.userId);
+    expect({ notices: notices.length, emails: deliveries.length }).toEqual({
+      notices: 3,
+      emails: 3,
+    });
+    expect(notices.filter(({ params }) => params.readAccess === "true")).toHaveLength(2);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected", "app_connected");
+  });
+
+  it("uses the committed upgrade when its notice runs after a later approval", async () => {
+    const owner = await signInResearcher();
+    const approvedScopes = scopes;
+    const app = await seedClient({ name: appName, scopes: approvedScopes });
+    await approve(
+      (await authorize(app.clientId, owner.cookie, { scope: signInScopes.join(" ") })).location,
+      owner.cookie,
+    );
+    const [{ id }] = await listConsents(owner.cookie);
+    const { location } = await authorize(app.clientId, owner.cookie, {
+      scope: approvedScopes.join(" "),
+    });
+
+    const after = hooks.after;
+    const gate = holdRequest();
+    let arrived = false;
+    hooks.after = createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/oauth2/consent" && !arrived) {
+        arrived = true;
+        await gate.pending;
+      }
+      await after?.(ctx);
+    });
+    const upgrade = approve(location, owner.cookie);
+    const settled = Promise.allSettled([upgrade]);
+    let connectedAt: string;
+    try {
+      await expect.poll(() => arrived).toBe(true);
+      const [saved] = await db.select().from(oauthConsents).where(eq(oauthConsents.id, id));
+      expect(saved.scopes).toEqual(approvedScopes);
+      connectedAt = saved.updatedAt.toISOString();
+
+      await expect
+        .poll(Date.now, { timeout: 2_000 })
+        .toBeGreaterThanOrEqual(saved.updatedAt.getTime() + 1_000);
+      const downgrade = await authorize(app.clientId, owner.cookie, {
+        prompt: "consent",
+        scope: signInScopes.join(" "),
+      });
+      await approve(downgrade.location, owner.cookie);
+      const [latest] = await db.select().from(oauthConsents).where(eq(oauthConsents.id, id));
+      expect(latest.scopes).toEqual(signInScopes);
+      expect(latest.updatedAt.getTime()).toBeGreaterThan(saved.updatedAt.getTime());
+      await expectQueuedEmails(owner.userId, "app_connected");
+      gate.release();
+      await upgrade;
+    } finally {
+      gate.release();
+      await settled;
+      hooks.after = after;
+    }
+
+    const notices = await appNotices();
+    expect(notices).toHaveLength(2);
+    expect(notices).toContainEqual({
+      recipientId: owner.userId,
+      type: "app_connected",
+      params: {
+        appName,
+        readAccess: "true",
+        connectedAt,
+        grantedScopes: scopes.join(" "),
+        addedScopes: MCP_SCOPES.read,
+      },
+    });
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
+  });
+
+  it.each([
+    ["letter with a combining mark", "e\u0301"],
+    ["joined emoji", "👩‍🔬"],
+  ])("keeps a %s whole at the end of a shortened app name", async (_label, finalGrapheme) => {
+    const owner = await signInResearcher();
+    const first200 = `${"a".repeat(199)}${finalGrapheme}`;
+    const app = await seedClient({ name: `${first200}x` });
+
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const [{ id }] = await listConsents(owner.cookie);
+    expect((await remove(id, owner.cookie)).status).toBe(200);
+
+    const expected = `${first200}…`;
+    const notices = await appNotices();
+    expect(notices.map(({ type }) => type).sort()).toEqual(["app_connected", "app_disconnected"]);
+    expect(notices.map(({ params }) => params.appName)).toEqual([expected, expected]);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_disconnected");
+  });
+
+  it("notifies on a stored approval even when the app receives no code", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient({ name: appName });
+    const { location } = await authorize(app.clientId, owner.cookie);
+    await db
+      .update(oauthClients)
+      .set({ disabled: true })
+      .where(eq(oauthClients.clientId, app.clientId));
+    const answer = await post(
+      "/oauth2/consent",
+      { accept: true, oauth_query: location.search.slice(1) },
+      owner.cookie,
+    );
+    const redirect = z.object({ url: z.string() }).parse(await answer.json());
+    const returned = new URL(redirect.url, webOrigin);
+    expect(returned.searchParams.has("code")).toBe(false);
+    expect(returned.searchParams.has("error")).toBe(true);
+
+    expect((await listConsents(owner.cookie)).map(({ clientId }) => clientId)).toEqual([
+      app.clientId,
+    ]);
+    const notices = await appNotices();
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({
+      recipientId: owner.userId,
+      type: "app_connected",
+      params: { appName, readAccess: "true" },
+    });
+    await expectQueuedEmails(owner.userId, "app_connected");
+  });
+
+  it("notifies again when a previously removed permission is granted", async () => {
+    const owner = await signInResearcher();
+    const approvedScopes = scopes;
+    const app = await seedClient({ scopes: approvedScopes });
+    const approveWith = async (requestedScopes: string[]) => {
+      const { location } = await authorize(app.clientId, owner.cookie, {
+        scope: requestedScopes.join(" "),
+        prompt: "consent",
+      });
+      await approve(location, owner.cookie);
+    };
+
+    const firstApprovalTime = Date.now();
+    vi.setSystemTime(firstApprovalTime);
+    try {
+      await approveWith(signInScopes);
+      await approveWith(approvedScopes);
+      await approveWith(signInScopes);
+      const [{ id }] = await listConsents(owner.cookie);
+      const [saved] = await db
+        .select({ scopes: oauthConsents.scopes })
+        .from(oauthConsents)
+        .where(eq(oauthConsents.id, id));
+      expect(saved.scopes).toEqual(signInScopes);
+      expect(await appNotices()).toHaveLength(2);
+
+      vi.setSystemTime(firstApprovalTime + 1_000);
+      await approveWith(approvedScopes);
+    } finally {
+      vi.useRealTimers();
+    }
+    const notices = await appNotices();
+    expect(notices).toHaveLength(3);
+    expect(notices.filter(({ params }) => params.readAccess === "true")).toHaveLength(2);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected", "app_connected");
+  });
+
+  it("notifies again when the researcher reconnects the app", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    const connectApp = async () => {
+      await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+      const [{ id }] = await listConsents(owner.cookie);
+      return id;
+    };
+
+    const first = await connectApp();
+    expect((await remove(first, owner.cookie)).status).toBe(200);
+    expect(await connectApp()).not.toBe(first);
+    expect((await appNotices()).filter(({ type }) => type === "app_connected")).toHaveLength(2);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_connected", "app_disconnected");
+  });
+
+  it("stays quiet when a researcher declines or a request is refused", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    const { location } = await authorize(app.clientId, owner.cookie);
+    const oauth_query = location.search.slice(1);
+
+    const declined = await post("/oauth2/consent", { accept: false, oauth_query }, owner.cookie);
+    expect(declined.status).toBe(200);
+    const { url } = redirectResponse.parse(await declined.json());
+    expect(new URL(url).searchParams.get("error")).toBe("access_denied");
+    expect((await post("/oauth2/consent", { accept: true, oauth_query })).status).toBe(401);
+    const refused = await post(
+      "/oauth2/consent",
+      { accept: true, oauth_query, scope: "profile" },
+      owner.cookie,
+    );
+    expect(refused.status).toBe(400);
+
+    expect(await listConsents(owner.cookie)).toEqual([]);
+    expect(await appNotices()).toEqual([]);
+    await expectQueuedEmails(owner.userId);
+  });
+
+  it.each([appName, null])("notifies only the owner once when disconnecting %s", async (name) => {
+    const owner = await signInResearcher();
+    const other = await signInResearcher();
+    const app = await seedClient({ name });
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const [{ id }] = await listConsents(owner.cookie);
+
+    expect((await remove(id, other.cookie)).status).toBe(401);
+    expect(await listConsents(owner.cookie)).toEqual([{ id, clientId: app.clientId }]);
+    expect(await appNotices()).toHaveLength(1);
+    await expectQueuedEmails(owner.userId, "app_connected");
+    await expectQueuedEmails(other.userId);
+
+    expect((await remove(id, owner.cookie)).status).toBe(200);
+    expect((await remove(id, owner.cookie)).status).toBe(404);
+
+    expect(await listConsents(owner.cookie)).toEqual([]);
+    expect((await appNotices()).filter((notice) => notice.type === "app_disconnected")).toEqual([
+      {
+        recipientId: owner.userId,
+        type: "app_disconnected",
+        params: name ? { appName: name } : {},
+      },
+    ]);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_disconnected");
+    await expectQueuedEmails(other.userId);
+  });
+
+  it.each([
+    ["uppercase", (id: string) => id.toUpperCase()],
+    ["without hyphens", (id: string) => id.replaceAll("-", "")],
+  ])("notifies once after removing an approval using its ID %s", async (_format, spell) => {
+    const owner = await signInResearcher();
+    const app = await seedClient({ name: appName });
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const [{ id }] = await listConsents(owner.cookie);
+
+    expect((await remove(spell(id), owner.cookie)).status).toBe(200);
+    expect(await listConsents(owner.cookie)).toEqual([]);
+    expect((await appNotices()).filter(({ type }) => type === "app_disconnected")).toHaveLength(1);
+    await expectQueuedEmails(owner.userId, "app_connected", "app_disconnected");
+  });
+
+  it("leaves the approval and notices in place when the removal ID cannot be read", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const approvals = await listConsents(owner.cookie);
+    const notices = await appNotices();
+
+    const response = await remove("invalid-id", owner.cookie);
+    expect(response.ok).toBe(false);
+    expect(await listConsents(owner.cookie)).toEqual(approvals);
+    expect(await appNotices()).toEqual(notices);
+    await expectQueuedEmails(owner.userId, "app_connected");
+  });
+
+  it("sends an unnamed app notice when the name lookup fails", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    const { location } = await authorize(app.clientId, owner.cookie);
+    await hookDatabase.database.execute(sql`set search_path to pg_catalog`);
+    try {
+      await approve(location, owner.cookie);
+    } finally {
+      await hookDatabase.database.execute(sql`reset search_path`);
+    }
+
+    expect((await listConsents(owner.cookie)).map(({ clientId }) => clientId)).toEqual([
+      app.clientId,
+    ]);
+    const [notice] = await appNotices();
+    expect(notice).toMatchObject({ type: "app_connected", recipientId: owner.userId });
+    expect(notice.params).not.toHaveProperty("appName");
+    await expectQueuedEmails(owner.userId, "app_connected");
+  });
+
+  it("keeps the approval and removal when dispatch throws", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    if (!hookApp) throw new Error("App connection hooks were not registered");
+    vi.spyOn(hookApp.get(NotifyAppConnectionUseCase), "execute").mockRejectedValue(
+      new Error("Notification dispatch unavailable"),
+    );
+
+    await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+    const [{ id, clientId }] = await listConsents(owner.cookie);
+    expect(clientId).toBe(app.clientId);
+    expect(await appNotices()).toEqual([]);
+
+    expect((await remove(id, owner.cookie)).status).toBe(200);
+    expect(await listConsents(owner.cookie)).toEqual([]);
+    expect(await appNotices()).toEqual([]);
+  });
+
+  it("keeps the approval and the removal even when notification storage fails", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient();
+    await db.execute(sql`
+      alter table notifications add constraint test_app_notice_failure
+      check (type not in ('app_connected', 'app_disconnected'))
+    `);
+
+    const errors = vi.spyOn(Logger.prototype, "error");
+    try {
+      await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
+      const [{ id }] = await listConsents(owner.cookie);
+      expect(id).toBeTruthy();
+
+      expect((await remove(id, owner.cookie)).status).toBe(200);
+      expect(await listConsents(owner.cookie)).toEqual([]);
+      expect(await appNotices()).toEqual([]);
+      await expectQueuedEmails(owner.userId);
+      for (const type of ["app_connected", "app_disconnected"]) {
+        expect(errors).toHaveBeenCalledWith({
+          msg: "Failed to notify the owner about an app connection change",
+          operation: "notify-app-connection",
+          type,
+          consentId: id,
+          userId: owner.userId,
+        });
+      }
+    } finally {
+      errors.mockRestore();
+      await db.execute(sql`alter table notifications drop constraint test_app_notice_failure`);
+    }
   });
 });
 

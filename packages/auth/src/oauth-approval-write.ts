@@ -6,6 +6,7 @@ export interface OAuthApprovalWrite {
   approvalId: string;
   userId: string;
   clientId: string;
+  created: boolean;
   scopesBefore: string[];
   scopesAfter: string[];
   savedAt: Date;
