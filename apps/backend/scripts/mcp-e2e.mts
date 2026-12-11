@@ -278,6 +278,7 @@ async function signInAndApprove(
 }
 
 interface ToolRequest {
+  origin: string;
   headers: Headers;
   body: string;
 }
@@ -287,16 +288,24 @@ async function callWhoAmI(
   token: string,
   revision: typeof legacy | typeof modern,
   wire: ToolRequest[] = [],
+  alternate?: URL,
 ) {
   begin(`Connect the ${revision} MCP client`);
+  let nextTarget = url;
   const transport = new StreamableHTTPClientTransport(url, {
     requestInit: { headers: { Authorization: authorization(token) } },
     fetch: async (input, init) => {
       const request = new Request(input, init);
-      if (request.method === "POST") {
-        wire.push({ headers: request.headers, body: await request.clone().text() });
-      }
-      return send(request);
+      if (request.method !== "POST") return send(request);
+
+      const outgoing = alternate ? new Request(nextTarget, request) : request;
+      if (alternate) nextTarget = nextTarget === url ? alternate : url;
+      wire.push({
+        origin: new URL(outgoing.url).origin,
+        headers: outgoing.headers,
+        body: await outgoing.clone().text(),
+      });
+      return send(outgoing);
     },
   });
   const client = new Client(
@@ -408,7 +417,30 @@ async function deleteLocalKey(web: URL, issuer: string, id: string, cookie: stri
   );
 }
 
+async function checkDevEdge() {
+  const resource = new URL("https://api.dev.openjii.org/mcp");
+  allowedOrigins.add(resource.origin);
+  const token = process.env.MCP_DEV_ACCESS_TOKEN;
+  if (!token)
+    throw new CheckFailure("Set MCP_DEV_ACCESS_TOKEN to a token from an approved dev app");
+
+  await expectStatus(
+    "The dev edge forwards the authentication challenge",
+    () => post(resource),
+    401,
+  );
+  for (const revision of [legacy, modern] as const) {
+    await callWhoAmI(resource, token, revision);
+    check(`The dev edge serves who_am_i over MCP ${revision}`, true);
+  }
+}
+
 async function main() {
+  if (process.argv.includes("--dev-edge")) {
+    await checkDevEdge();
+    return;
+  }
+
   const api = readLocalAddress(
     "NEXT_PUBLIC_API_URL",
     process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020",
@@ -686,15 +718,17 @@ async function main() {
       legacyStream.firstEventMs === undefined ? "no data event" : `${legacyStream.firstEventMs} ms`,
     );
 
-    const accounts: string[] = [];
-    for (const url of [resource, second, resource, second]) {
-      accounts.push((await callWhoAmI(url, token, modern)).user.id);
+    for (const revision of [legacy, modern] as const) {
+      const wire: ToolRequest[] = [];
+      const account = await callWhoAmI(resource, token, revision, wire, second);
+      check(
+        `One ${revision} client works across alternating backend processes`,
+        account.user.id === ownerAccount.user.id &&
+          wire.length >= 2 &&
+          wire.every(({ origin }, index) => origin === (index % 2 === 0 ? api : second).origin),
+        `${wire.length} POSTs`,
+      );
     }
-    check(
-      "One token works on alternating backend processes",
-      accounts.every((id) => id === ownerAccount.user.id),
-      "4 calls",
-    );
 
     begin("Refresh the OAuth grant");
     const refreshed = await auth(owner.credentials, owner.options);

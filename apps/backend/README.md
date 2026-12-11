@@ -87,6 +87,11 @@ pnpm --filter backend mcp:check
 For the disabled case, restart the primary backend with the example
 `POSTHOG_KEY` and run `pnpm --filter backend mcp:check --flag-off`.
 
+To verify the deployed dev edge, use an access token from an app already approved
+for a dev test account. Pass it in `MCP_DEV_ACCESS_TOKEN` and run
+`pnpm --filter backend mcp:check --dev-edge`. This checks the 401 and uses
+`who_am_i` with both MCP revisions through the dev CloudFront distribution.
+
 ## Documentation
 
 - [API reference](https://docs.openjii.org/api) — generated REST and MQTT documentation

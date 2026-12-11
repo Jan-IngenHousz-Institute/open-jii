@@ -24,11 +24,12 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
   override catch(exception: unknown, host: ArgumentsHost): void {
     if (host.getType<string>() === "mcp") {
       if (this.reporter.isServerError(exception)) {
-        this.mcpLogger.error(exception);
-        this.reporter.report(exception, {
+        const details = {
           route: "/mcp",
           status: exception instanceof HttpException ? exception.getStatus() : 500,
-        });
+        };
+        this.mcpLogger.error({ msg: "MCP tool request failed", ...details });
+        this.reporter.report(exception, details);
       }
       throw exception;
     }
