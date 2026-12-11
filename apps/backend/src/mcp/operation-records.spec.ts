@@ -5,16 +5,20 @@ import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { AGENT_LOG_FIELDS } from "../common/config/backend-logger";
+import {
+  AGENT_LOG_FIELDS,
+  agentLogFields,
+  WITHHELD_MESSAGE,
+} from "../common/config/agent-log-fields";
+import { ProtocolRepository } from "../protocols/core/repositories/protocol.repository";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { MCP_PATH } from "./mcp-availability.middleware";
 import { MCP_CALL_MESSAGE } from "./mcp-calls";
-import { ENROLLED_OPERATIONS } from "./operation-catalogue";
 
 const app = TestHarness.App;
 const DISPATCH_HEADER = "x-openjii-operation-dispatch";
-const BASE_KEYS = new Set(["level", "time", "pid", "hostname", "name", "req"]);
+const BASE_KEYS = new Set(["level", "time", "pid", "hostname", "name"]);
 const agent = "agent-running-catalogue-reads";
 const REVISIONS = { legacy: "legacy", modern: { pin: "2026-07-28" } } as const;
 type Revision = keyof typeof REVISIONS;
@@ -23,6 +27,17 @@ type Revision = keyof typeof REVISIONS;
 const written: string[] = [];
 const lines = () => written.map((line) => JSON.parse(line) as Record<string, unknown>);
 const records = () => lines().filter((line) => line.msg === MCP_CALL_MESSAGE);
+
+it("keeps an enrolled name in records and GET bindings only", () => {
+  const operation = "workbooks.listWorkbooks";
+  const req = { id: crypto.randomUUID(), method: "GET", url: operation };
+  expect(agentLogFields({ operation, req })).toEqual({ operation, req });
+
+  for (const name of ["workbooks.exportWorkbooks", `${operation}?search=private`]) {
+    expect(agentLogFields({ operation: name, req: { ...req, url: name } })).toEqual({});
+  }
+  expect(agentLogFields({ req: { ...req, method: "POST" } })).toEqual({});
+});
 
 let auth: typeof AuthServer.auth;
 let postHog: Awaited<ReturnType<typeof startPostHogFlagReceiver>>;
@@ -126,7 +141,55 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
       ]);
     });
 
-    it("writes the read's lines under the agent policy, named by the read alone", async () => {
+    // A 2025 client cancels with a notification that a stateless server serves apart from the call,
+    // so that call ends as its read does. A 2026 request is aborted.
+    it("names the enrolled read of a call the agent cancels", async () => {
+      const userId = await app.createTestUser();
+      const protocols = app.module.get(ProtocolRepository);
+      const findAll = protocols.findAll.bind(protocols) as ProtocolRepository["findAll"];
+      let release = () => undefined as void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const reached = vi.spyOn(protocols, "findAll").mockImplementationOnce(async (...args) => {
+        await held;
+        return findAll(...args);
+      });
+      const client = await connect(userId, revision);
+      const cancel = new AbortController();
+      try {
+        const call = client.callTool(
+          {
+            name: TOOL_REGISTRY.call_operation.name,
+            arguments: { name: "protocols.listProtocols", input: {} },
+          },
+          { signal: cancel.signal },
+        );
+        await vi.waitFor(() => expect(reached).toHaveBeenCalled());
+        cancel.abort();
+        await expect(call).rejects.toThrow();
+        if (revision === "modern") {
+          await vi.waitFor(() => expect(records()).toHaveLength(1));
+        }
+        release();
+        await vi.waitFor(() => expect(records()).toHaveLength(1));
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      } finally {
+        release();
+        await client.close();
+      }
+
+      expect(records()).toEqual([
+        expect.objectContaining({
+          tool: TOOL_REGISTRY.call_operation.name,
+          operation: "protocols.listProtocols",
+          userId,
+          ...(revision === "modern"
+            ? { outcome: "refused", reason: "cancelled" }
+            : { outcome: "succeeded" }),
+        }),
+      ]);
+    });
+
+    it("links each read's safe lines to its call record", async () => {
       const searched = "sentinel-searched-6c1f";
       const userId = await app.createTestUser();
       const owner = await app.createTestUser();
@@ -140,42 +203,79 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
         createdBy: owner,
         visibility: "private",
       });
+      const versionId = crypto.randomUUID();
       const client = await connect(userId, revision);
+      const requestIds = new Set<string>();
       try {
-        const run = (name: string, input: Record<string, unknown>) =>
-          client.callTool({ name: TOOL_REGISTRY.call_operation.name, arguments: { name, input } });
-        expect((await run("protocols.listProtocols", { search: searched })).isError).not.toBe(true);
-        expect((await run("workbooks.listWorkbookVersions", { id: own.id })).isError).not.toBe(
-          true,
+        const run = async (
+          name: string,
+          input: Record<string, unknown>,
+          isError: boolean,
+          ...messages: string[]
+        ) => {
+          const before = written.length;
+          const answer = await client.callTool({
+            name: TOOL_REGISTRY.call_operation.name,
+            arguments: { name, input },
+          });
+          expect(answer.isError ?? false).toBe(isError);
+          const logged = lines().slice(before);
+          const outer = logged.filter(({ msg }) => msg === MCP_CALL_MESSAGE);
+          expect(outer).toHaveLength(1);
+          expect(outer[0]).toMatchObject({
+            operation: name,
+            req: { id: expect.any(String) as string, method: "POST", url: MCP_PATH },
+          });
+          const { id } = outer[0].req as { id: string };
+          expect(requestIds.has(id)).toBe(false);
+          requestIds.add(id);
+
+          const inner = logged.filter(
+            ({ req }) => (req as { method?: string } | undefined)?.method === "GET",
+          );
+          expect(inner.map(({ msg }) => msg)).toEqual(expect.arrayContaining(messages));
+          for (const line of inner) {
+            expect(line.req).toEqual({ id, method: "GET", url: name });
+            for (const [key, value] of Object.entries(line)) {
+              if (key === "req" || BASE_KEYS.has(key)) continue;
+              expect(AGENT_LOG_FIELDS.has(key), key).toBe(true);
+              expect(["string", "number", "boolean"], key).toContain(typeof value);
+            }
+          }
+        };
+        await run("workbooks.listWorkbooks", { search: searched }, false, "Listing workbooks");
+        await run(
+          "workbooks.listWorkbookVersions",
+          { id: own.id },
+          false,
+          "Listing workbook versions",
         );
-        expect((await run("workbooks.listWorkbookVersions", { id: hidden.id })).isError).toBe(true);
-        const broken = await run("protocols.listProtocols", { search: `${searched}\u0000` });
-        expect(broken.isError).toBe(true);
+        await run("workbooks.listWorkbookVersions", { id: hidden.id }, true, "Access denied");
+        await run(
+          "workbooks.getWorkbookVersion",
+          { id: own.id, versionId },
+          true,
+          "Workbook version not found in workbook",
+          WITHHELD_MESSAGE,
+        );
+        await run(
+          "protocols.listProtocols",
+          { search: `${searched}\u0000` },
+          true,
+          "Repository operation failed",
+        );
       } finally {
         await client.close();
       }
 
       const all = written.join("\n");
       expect(
-        [searched, own.id, hidden.id, DISPATCH_HEADER].filter((secret) => all.includes(secret)),
+        [searched, own.id, hidden.id, versionId, DISPATCH_HEADER].filter((secret) =>
+          all.includes(secret),
+        ),
       ).toEqual([]);
       // A dispatch value is 32 random bytes in base64url, 43 characters no line otherwise holds.
       expect(all).not.toMatch(/(?<![\w-])[\w-]{43}(?![\w-])/);
-
-      const names = new Set(ENROLLED_OPERATIONS.map(({ name }) => name));
-      const inner = lines().filter((line) => {
-        const url = (line.req as { url?: string } | undefined)?.url;
-        return url !== undefined && url !== MCP_PATH;
-      });
-      expect(inner.length).toBeGreaterThan(0);
-      for (const line of inner) {
-        expect(names).toContain((line.req as { url: string }).url);
-        expect(Object.keys(line.req as object).sort()).toEqual(["id", "method", "url"]);
-        const extra = Object.keys(line).filter(
-          (key) => !AGENT_LOG_FIELDS.has(key) && !BASE_KEYS.has(key),
-        );
-        expect(extra).toEqual([]);
-      }
     });
   },
 );
