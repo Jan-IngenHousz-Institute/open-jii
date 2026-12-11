@@ -3,8 +3,7 @@ import { createWorkbook } from "@/test/factories";
 import { arrayParam, listEnvelope as envelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { act, render, screen, waitFor, userEvent, within } from "@/test/test-utils";
-import * as nav from "next/navigation";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
@@ -29,6 +28,8 @@ function openCreateDialog() {
     });
   });
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ListWorkbooks", () => {
   it("opens create from the contextual header event instead of a collection-toolbar button", async () => {
@@ -235,7 +236,8 @@ describe("ListWorkbooks", () => {
   it("filters by visibility through the URL and the API", async () => {
     openOnUrl("/platform/workbooks", "");
     const user = userEvent.setup();
-    const replace = vi.mocked(nav.useRouter().replace);
+    const replace = vi.spyOn(window.history, "replaceState");
+    replace.mockClear();
     replace.mockClear();
     const spy = server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
     renderWorkbooks();
@@ -254,9 +256,7 @@ describe("ListWorkbooks", () => {
     await user.click(within(values).getByRole("option", { name: "workbooks.private" }));
 
     expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenLastCalledWith("/platform/workbooks?visibility=private", {
-      scroll: false,
-    });
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/platform/workbooks?visibility=private");
     await waitFor(() =>
       expect(arrayParam(spy.calls.at(-1)?.url ?? "", "visibility")).toEqual(["private"]),
     );
