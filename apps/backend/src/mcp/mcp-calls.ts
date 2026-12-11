@@ -13,8 +13,11 @@ import type { McpServing, McpToolEntry } from "@nestjs/mcp";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 
+import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+
 import { agentCaller, agentLogClientId } from "../common/config/agent-requests";
 import { OPERATION_CANCELLED_STATUS } from "./internal-operation-dispatch";
+import { ENROLLED_OPERATIONS } from "./operation-catalogue";
 
 export const MCP_CALL_MESSAGE = "MCP call";
 
@@ -309,10 +312,17 @@ export class McpCalls implements OnApplicationBootstrap {
       for (const signal of signals) signal.removeEventListener("abort", cancel);
       this.write(target, caller, started, settled, call.operation);
     };
-    const cancel = () => inRequest(() => finish({ outcome: "refused", reason: "cancelled" }));
+    const cancel = () =>
+      inRequest(() => {
+        call.operation ??= cancelledOperation(target, request);
+        finish({ outcome: "refused", reason: "cancelled" });
+      });
     for (const signal of signals) {
-      if (signal.aborted) cancel();
-      else signal.addEventListener("abort", cancel, { once: true });
+      if (signal.aborted) {
+        cancel();
+        break;
+      }
+      signal.addEventListener("abort", cancel, { once: true });
     }
 
     return this.calls.run(call, async () => {
@@ -374,6 +384,14 @@ export class McpCalls implements OnApplicationBootstrap {
 
 const SUCCEEDED: Settled = { outcome: "succeeded" };
 const FAILED: Settled = { outcome: "failed", reason: "error" };
+
+// A disconnect can precede the handler. Keep only a name found in the catalogue.
+function cancelledOperation(target: McpCallTarget, request: DispatchRequest): string | undefined {
+  if (!("tool" in target) || target.tool !== TOOL_REGISTRY.call_operation.name) return undefined;
+  const args = request.params?.arguments;
+  if (typeof args !== "object" || args === null || !("name" in args)) return undefined;
+  return ENROLLED_OPERATIONS.find((read) => read.name === args.name)?.name;
+}
 
 function isErrorResult(answer: unknown): boolean {
   return (

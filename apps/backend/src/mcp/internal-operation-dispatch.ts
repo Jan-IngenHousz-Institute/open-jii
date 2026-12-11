@@ -34,6 +34,12 @@ export interface OperationLimits {
 export const OPERATION_LIMITS = Symbol("operation-limits");
 export const OPERATION_CANCELLED_STATUS = 499;
 
+export class OperationCancelledException extends HttpException {
+  constructor() {
+    super("The read was cancelled.", OPERATION_CANCELLED_STATUS);
+  }
+}
+
 /** What a read carries from the MCP call that runs it. */
 export interface OperationCall {
   /** The MCP request's log id, which the read's own log lines then carry. */
@@ -106,7 +112,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
               "for example with a search term or a page, and try again.",
           );
         }
-        throw new HttpException("The read was cancelled.", OPERATION_CANCELLED_STATUS);
+        throw new OperationCancelledException();
       }
       throw error;
     } finally {

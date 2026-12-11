@@ -5,7 +5,10 @@ import { z } from "zod";
 
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { InternalOperationDispatch } from "./internal-operation-dispatch";
+import {
+  InternalOperationDispatch,
+  OperationCancelledException,
+} from "./internal-operation-dispatch";
 import { McpCaller } from "./mcp-caller";
 import { McpCalls } from "./mcp-calls";
 import { enrolledOperation, findOperations } from "./operation-catalogue";
@@ -47,12 +50,23 @@ export class OperationTools {
 
   @Tool({ ...TOOL_REGISTRY.call_operation, inputSchema: callInput, outputSchema: callOutput })
   async call({ name, input }: z.infer<typeof callInput>, context: McpContext) {
+    // A disconnect during 2025 server setup can abort only the HTTP request.
+    const signal = context.requestInfo
+      ? AbortSignal.any([context.signal, context.requestInfo.signal])
+      : context.signal;
+    const checkCancellation = () => {
+      if (signal.aborted) throw new OperationCancelledException();
+    };
+    checkCancellation();
     const principal = await this.caller.resolve(context);
+    checkCancellation();
     const operation = enrolledOperation(name);
     this.calls.nameOperation(operation.name);
-    const result = await this.dispatch.get(await operation.requestPath(input), principal, {
+    const path = await operation.requestPath(input);
+    checkCancellation();
+    const result = await this.dispatch.get(path, principal, {
       requestId: requestIdOf(context.request),
-      signal: context.signal,
+      signal,
       operation: operation.name,
       agent: context.authInfo,
     });
