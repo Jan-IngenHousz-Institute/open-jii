@@ -15,6 +15,14 @@ resource "aws_cloudtrail" "cloud_trail" {
   is_multi_region_trail         = true
   enable_log_file_validation    = true
 
+  # Control Tower's organization trail records every management event, reads included, and its
+  # first copy is free; this one keeps the changes, locked and under our own key. AWS bills each
+  # further copy, and reads are most of them.
+  event_selector {
+    read_write_type           = "WriteOnly"
+    include_management_events = true
+  }
+
   depends_on = [aws_s3_bucket_policy.cloud_trail_bucket_policy]
 }
 
