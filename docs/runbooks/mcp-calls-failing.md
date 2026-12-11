@@ -72,6 +72,10 @@ saw is there under the tool's or address kind's name, with its class name, stack
 the tool's schema (`invalid_result`) never reaches the filter, and only deployed environments
 report.
 
+Postgres statement logs are not covered. They still record bind values for writes and for
+statements that take over a second, so a value an agent sent can appear there. The fix is tracked
+in OJD-2883.
+
 The Platform dashboard's **External agents** row starts collapsed. Open it for calls and reads by
 agent, tool or address, and outcome. Its table lists the 200 largest groups only.
 
