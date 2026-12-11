@@ -6,17 +6,13 @@ import type { z } from "zod";
 
 import { experimentPath } from "@repo/api/domains/experiment/experiment-path";
 import {
-  zGetExperimentToolInput,
-  zGetExperimentToolOutput,
   zListExperimentsToolInput,
   zListExperimentsToolOutput,
 } from "@repo/api/domains/experiment/experiment.tools.schema";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { CanAccess } from "../../authorization/can-access.decorator";
 import { toPage } from "../../common/utils/pagination";
 import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
-import { GetExperimentAccessUseCase } from "../application/use-cases/get-experiment-access/get-experiment-access";
 import { ExperimentRepository } from "../core/repositories/experiment.repository";
 
 @Injectable()
@@ -24,7 +20,6 @@ export class ExperimentTools {
   constructor(
     private readonly caller: McpCaller,
     private readonly experiments: ExperimentRepository,
-    private readonly getAccess: GetExperimentAccessUseCase,
     private readonly config: ConfigService,
   ) {}
 
@@ -53,27 +48,7 @@ export class ExperimentTools {
     );
   }
 
-  @CanAccess({ resource: "experiment", action: "read" })
-  @Tool({
-    ...TOOL_REGISTRY.get_experiment,
-    inputSchema: zGetExperimentToolInput,
-    outputSchema: zGetExperimentToolOutput,
-  })
-  async getExperiment(input: z.infer<typeof zGetExperimentToolInput>, context: McpContext) {
-    const user = await this.caller.resolve(context);
-    const result = await this.getAccess.execute(input.id, user.id);
-    if (result.isFailure()) throwMcpFailure(result);
-
-    const { experiment } = result.value;
-    return zGetExperimentToolOutput.parse({
-      ...experiment,
-      owner: { id: experiment.organizationId, name: experiment.organizationName ?? null },
-      url: this.linkToExperiment(experiment.id, experiment.status === "archived"),
-    });
-  }
-
-  private linkToExperiment(id: string, archived = false) {
-    return new URL(experimentPath(id, archived), this.config.getOrThrow<string>("email.baseUrl"))
-      .href;
+  private linkToExperiment(id: string) {
+    return new URL(experimentPath(id), this.config.getOrThrow<string>("email.baseUrl")).href;
   }
 }

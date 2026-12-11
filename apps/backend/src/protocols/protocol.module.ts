@@ -50,6 +50,6 @@ import { ProtocolController } from "./presentation/protocol.controller";
     AddCompatibleMacrosUseCase,
     RemoveCompatibleMacroUseCase,
   ],
-  exports: [ProtocolRepository],
+  exports: [ProtocolRepository, GetProtocolUseCase],
 })
 export class ProtocolModule {}

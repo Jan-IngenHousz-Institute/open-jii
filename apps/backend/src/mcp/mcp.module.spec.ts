@@ -187,7 +187,7 @@ describe("MCP HTTP endpoint", () => {
   );
 
   it.each(["2025-11-25", "2026-07-28"])(
-    "refuses an unauthorized %s get_experiment call before the body ends",
+    "refuses an unauthorized %s fetch call before the body ends",
     async (revision) => {
       const userId = await app.createTestUser();
       const { experiment } = await app.createExperiment({
@@ -195,7 +195,7 @@ describe("MCP HTTP endpoint", () => {
         userId,
         visibility: "public",
       });
-      const name = TOOL_REGISTRY.get_experiment.name;
+      const name = TOOL_REGISTRY.fetch.name;
       const body = JSON.stringify({
         jsonrpc: "2.0",
         id: 1,
@@ -384,7 +384,7 @@ describe("openJII tools", () => {
         who_am_i: {},
         search: { query: "experiment" },
         list_experiments: {},
-        get_experiment: { id: experiment.id },
+        fetch: { id: experiment.id },
       } satisfies Record<ToolName, Record<string, unknown>>;
 
       assertSuccess(await app.module.get(DeleteUserUseCase).execute(userId));
@@ -418,7 +418,7 @@ describe("openJII tools", () => {
           await expectClosed(name, samples[name]);
         }
         for (const id of [privateExperiment.id, crypto.randomUUID(), "invalid"]) {
-          await expectClosed(TOOL_REGISTRY.get_experiment.name, { id });
+          await expectClosed(TOOL_REGISTRY.fetch.name, { id });
         }
         expect(statuses).toEqual(Array<number>(TOOL_NAMES.length + 3).fill(200));
       } finally {
@@ -532,9 +532,14 @@ describe("openJII tools", () => {
           duplicateServedNames: [],
         });
         expect(
-          tools.find(({ name }) => name === TOOL_REGISTRY.get_experiment.name)?.inputSchema,
+          tools.find(({ name }) => name === TOOL_REGISTRY.fetch.name)?.inputSchema,
         ).toMatchObject({
-          properties: { id: { type: "string", format: "uuid" } },
+          properties: {
+            id: { type: "string", format: "uuid" },
+            type: { enum: ["experiment", "protocol", "macro", "workbook"] },
+            offset: { type: "integer", minimum: 0 },
+            revision: { type: "string" },
+          },
           required: ["id"],
         });
         const result = await client.callTool(tool);
@@ -773,13 +778,15 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
       }
 
       const result = await client.callTool({
-        name: TOOL_REGISTRY.get_experiment.name,
+        name: TOOL_REGISTRY.fetch.name,
         arguments: { id: archived.id },
       });
       expect(result.isError).not.toBe(true);
+      const { content } = z.object({ content: z.string() }).parse(result.structuredContent);
+      expect(JSON.parse(content)).toMatchObject({ status: "archived" });
       expect(result.structuredContent).toMatchObject({
+        type: "experiment",
         id: archived.id,
-        status: "archived",
         url: new URL(`/platform/experiments-archive/${archived.id}`, webBaseUrl).href,
       });
     } finally {
@@ -823,18 +830,21 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
       ] as const) {
         const { id, name, description, status, visibility, organizationId } = experiment;
         const result = await client.callTool({
-          name: TOOL_REGISTRY.get_experiment.name,
+          name: TOOL_REGISTRY.fetch.name,
           arguments: { id },
         });
         expect(result.isError).not.toBe(true);
-        expect(result.structuredContent).toEqual({
-          id,
+        const answer = z
+          .object({ content: z.string(), title: z.string(), url: z.string() })
+          .parse(result.structuredContent);
+        expect(answer.title).toBe(name);
+        expect(answer.url).toBe(new URL(`/platform/${segment}/${id}`, webBaseUrl).href);
+        expect(JSON.parse(answer.content)).toMatchObject({
           name,
           description,
           status,
           visibility,
           owner: { id: organizationId, name: ownerName },
-          url: new URL(`/platform/${segment}/${id}`, webBaseUrl).href,
         });
       }
     } finally {
@@ -855,7 +865,7 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
       userId: otherId,
     });
     const client = await connect(userId);
-    const name = TOOL_REGISTRY.get_experiment.name;
+    const name = TOOL_REGISTRY.fetch.name;
 
     try {
       for (const [id, status] of [
@@ -867,7 +877,7 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
         const path = app.resolveOrpcPath(experimentContract.getExperiment, { id });
         const response = await app.get(path).withAuth(userId).expect(status);
         const { message } = z.object({ message: z.string().min(1) }).parse(response.body);
-        const result = await client.callTool({ name, arguments: { id } });
+        const result = await client.callTool({ name, arguments: { id, type: "experiment" } });
         expectToolRefusal(result, message, `REST ${status} for ${id}`);
       }
     } finally {

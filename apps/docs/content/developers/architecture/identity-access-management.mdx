@@ -108,10 +108,25 @@ organization's ID and name and your role.
 - `list_experiments` returns a page of experiments you can open, with their IDs,
   names, statuses, visibility and links. It excludes archived experiments, as
   the default web list does.
-- `get_experiment` reads one experiment by ID, including an archived experiment
-  you can open. It returns the name, description, status, visibility, owning
-  organization and link. Personal workspace names are left out, as on the
-  experiment page.
+- `fetch` reads one experiment, protocol, macro or workbook you can open, by the
+  ID that search or the experiment list returned, including an archived
+  experiment. It returns the item's link, its `openjii://<type>/<id>` address and
+  its content as JSON: the fields shown on its page with the owning organization,
+  a protocol's code, a macro's source or a workbook's cells. Personal workspace
+  names are left out, as on the item's page. An item you cannot open is refused
+  with the same reason the web app gives. Content longer than 50,000 characters
+  arrives in parts. Each part gives the offset where the next one starts and a
+  revision of the content. A later part is read with that revision, and it is
+  refused if the item changed after the first part, so parts from two versions
+  never join.
+
+An app can also read an item at its address. It gets the same answer as
+`fetch` without an offset. Addresses are not listed as resources.
+
+Clients must keep cached results separate for each account. On MCP revision
+`2026-07-28`, an address read includes a private cache hint with a lifetime of
+60 seconds. Revision `2025-11-25` sends no cache hint. Both revisions check
+your access on every read.
 
 After you disconnect an app, it cannot refresh its access token. A token the
 app already holds can still call the tools for up to fifteen minutes after

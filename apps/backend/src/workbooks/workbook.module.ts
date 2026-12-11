@@ -39,6 +39,7 @@ import { WorkbookController } from "./presentation/workbook.controller";
   ],
   exports: [
     WorkbookRepository,
+    GetWorkbookUseCase,
     WorkbookVersionRepository,
     PublishVersionUseCase,
     PublishIfDriftedUseCase,

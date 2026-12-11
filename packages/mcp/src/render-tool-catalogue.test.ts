@@ -20,16 +20,16 @@ it("renders the full catalogue for a fixed set of tools", () => {
     catalogueSection: "finding-work",
     ticket: "OJD-1001",
   } satisfies ToolEntry;
-  const getExperiment = {
+  const fetchItem = {
     ...listExperiments,
-    name: "get_experiment",
-    title: "Get an experiment",
-    description: "Reads one experiment.",
+    name: "fetch",
+    title: "Read an item",
+    description: "Reads one item.",
     catalogueSection: "reading-work",
     ticket: "OJD-1002",
   } satisfies ToolEntry;
 
-  const markdown = renderToolCatalogue([listExperiments, getExperiment]);
+  const markdown = renderToolCatalogue([listExperiments, fetchItem]);
 
   expect(markdown).toBe(
     [
@@ -41,7 +41,7 @@ it("renders the full catalogue for a fixed set of tools", () => {
       "## Finding work",
       "- `list_experiments`: Lists experiments. Requires `openjii:read`. Built by OJD-1001.",
       "## Reading work",
-      "- `get_experiment`: Reads one experiment. Requires `openjii:read`. Built by OJD-1002.",
+      "- `fetch`: Reads one item. Requires `openjii:read`. Built by OJD-1002.",
       "## Reading data",
       "No tool yet.",
       "## Not in the first release",
