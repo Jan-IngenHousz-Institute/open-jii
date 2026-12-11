@@ -1,5 +1,10 @@
 import { faker } from "@faker-js/faker";
 
+import {
+  MAX_METADATA_BYTES,
+  zExperimentCustomMetadataPayload,
+} from "@repo/api/domains/experiment/metadata/experiment-metadata.schema";
+
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import { AppError, assertSuccess, failure, success } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
@@ -128,6 +133,37 @@ describe("ExperimentMetadataWarehouseRepository", () => {
         (parameters ?? []).reduce((total, { value }) => total + (value ?? "").length, 0),
       );
       expect(sizes.length).toBeGreaterThan(1);
+      expect(Math.max(...sizes)).toBeLessThan(1_048_576);
+    });
+
+    it("sends the largest sheet the contract accepts in a statement the warehouse takes", async () => {
+      const execute = vi
+        .spyOn(databricksPort, "executeSqlQuery")
+        .mockResolvedValue(success(emptySchemaData));
+      const plots = (plot: string) => ({
+        name: "Plots",
+        columns: [{ id: "plot", name: "plot", type: "string" }],
+        rows: [{ _id: "row_1", plot }],
+        identifierColumnId: "plot",
+        experimentQuestionId: "plot_id",
+      });
+      const empty = zExperimentCustomMetadataPayload.parse(plots(""));
+      const fill = MAX_METADATA_BYTES - Buffer.byteLength(JSON.stringify(empty));
+      const largest = zExperimentCustomMetadataPayload.parse(plots("x".repeat(fill)));
+      const over = zExperimentCustomMetadataPayload.safeParse(plots("x".repeat(fill + 1)));
+      expect(over.success).toBe(false);
+
+      assertSuccess(
+        await repository.merge(
+          [sheet({ metadata: largest }), sheet({ metadata: largest })],
+          canContinue,
+        ),
+      );
+
+      const sizes = execute.mock.calls.map(([, , parameters]) =>
+        (parameters ?? []).reduce((total, { value }) => total + (value ?? "").length, 0),
+      );
+      expect(sizes).toHaveLength(2);
       expect(Math.max(...sizes)).toBeLessThan(1_048_576);
     });
 
