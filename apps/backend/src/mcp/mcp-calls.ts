@@ -62,6 +62,9 @@ export function settle(error: unknown): Settled {
   return { outcome: "refused", reason: REFUSALS[status] ?? "rejected" };
 }
 
+/** The library versions the wrap below reaches into; a boot check names them when it no longer fits. */
+const WRAPPED = "@modelcontextprotocol/server 2.4.0 under @nestjs/mcp 0.0.5";
+
 type Method = "tools/call" | "resources/read";
 const METHODS: readonly Method[] = ["tools/call", "resources/read"];
 
@@ -108,6 +111,8 @@ interface Call {
  * `create` is wrapped to wrap each server's `tools/call` and `resources/read` dispatch, which sees
  * unknown tools, argument and result checks, scope refusals and cancellation. Each registry handler
  * is wrapped too, only to note the status of a Nest exception the SDK's answer no longer carries.
+ * Those are private parts of both libraries, so the boot builds one server and stops the app when
+ * any of them is missing, naming the versions the wrap was written for.
  */
 @Injectable()
 export class McpCalls implements OnApplicationBootstrap {
@@ -121,7 +126,7 @@ export class McpCalls implements OnApplicationBootstrap {
     private readonly modules: ModulesContainer,
   ) {}
 
-  onApplicationBootstrap(): void {
+  async onApplicationBootstrap(): Promise<void> {
     for (const tool of this.registry.tools) {
       this.tools.add(tool.name);
       tool.handler = this.noting(tool.handler);
@@ -141,6 +146,8 @@ export class McpCalls implements OnApplicationBootstrap {
 
     const factory = this.factory();
     const create = factory.create.bind(factory) as ServerFactory["create"];
+    // A library upgrade that moved what the wrap reaches stops the boot here, not every call later.
+    this.watch(await create({ era: "modern", transport: "http" }));
     factory.create = async (serving) => this.watch(await create(serving));
   }
 
@@ -154,7 +161,9 @@ export class McpCalls implements OnApplicationBootstrap {
       }
     }
     if (factories.size !== 1) {
-      throw new Error(`McpCalls: found ${factories.size} @nestjs/mcp server factories, not one`);
+      throw new Error(
+        `McpCalls: found ${factories.size} @nestjs/mcp server factories, not one; written for ${WRAPPED}`,
+      );
     }
     return [...factories][0] as ServerFactory;
   }
@@ -176,17 +185,36 @@ export class McpCalls implements OnApplicationBootstrap {
   }
 
   private watch(server: McpServer): McpServer {
-    const dispatcher = server.server as unknown as Dispatcher;
+    const dispatcher = server.server as unknown as Partial<Dispatcher> | undefined;
+    const checks = server as unknown as Partial<ToolChecks>;
+    const missing = [
+      typeof dispatcher?._getRequestHandler !== "function" && "_getRequestHandler",
+      !(dispatcher?._requestHandlers instanceof Map) && "_requestHandlers",
+      typeof checks.validateToolInput !== "function" && "validateToolInput",
+      typeof checks.validateToolOutput !== "function" && "validateToolOutput",
+      typeof server.resolveScopeChallenge !== "function" && "resolveScopeChallenge",
+    ].filter(Boolean);
+    if (missing.length > 0) {
+      throw new Error(
+        `McpCalls: the MCP server has no ${missing.join(", ")}; written for ${WRAPPED}`,
+      );
+    }
+    const handlers = dispatcher as Dispatcher;
     for (const method of METHODS) {
-      const dispatch = dispatcher._getRequestHandler(method);
-      if (!dispatch) continue;
-      dispatcher._requestHandlers.set(method, (request, ctx) =>
+      const dispatch = handlers._getRequestHandler(method);
+      if (!dispatch) {
+        throw new Error(
+          `McpCalls: the MCP server has no ${method} handler; written for ${WRAPPED}`,
+        );
+      }
+      handlers._requestHandlers.set(method, (request, ctx) =>
         this.dispatch(method, dispatch, request, ctx),
       );
     }
 
-    const checks = server as unknown as ToolChecks;
-    const validateInput = checks.validateToolInput.bind(server) as ToolChecks["validateToolInput"];
+    const validateInput = (checks as ToolChecks).validateToolInput.bind(
+      server,
+    ) as ToolChecks["validateToolInput"];
     checks.validateToolInput = async (...args) => {
       try {
         return await validateInput(...args);
@@ -195,7 +223,7 @@ export class McpCalls implements OnApplicationBootstrap {
         throw error;
       }
     };
-    const validateOutput = checks.validateToolOutput.bind(
+    const validateOutput = (checks as ToolChecks).validateToolOutput.bind(
       server,
     ) as ToolChecks["validateToolOutput"];
     checks.validateToolOutput = async (...args) => {

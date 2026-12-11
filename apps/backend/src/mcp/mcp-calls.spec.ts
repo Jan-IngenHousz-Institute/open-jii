@@ -1,6 +1,8 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
+import { McpServer, ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import { ConflictException, ForbiddenException, Logger } from "@nestjs/common";
+import type { ModulesContainer } from "@nestjs/core";
+import type { McpRegistry } from "@nestjs/mcp";
 import { PinoLogger } from "nestjs-pino";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -18,7 +20,7 @@ import { ExperimentRepository } from "../experiments/core/repositories/experimen
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { MCP_PATH } from "./mcp-availability.middleware";
-import { MCP_CALL_MESSAGE, UNKNOWN_TARGET, settle } from "./mcp-calls";
+import { MCP_CALL_MESSAGE, McpCalls, UNKNOWN_TARGET, settle } from "./mcp-calls";
 
 const app = TestHarness.App;
 const agent = "agent-registered-for-the-token";
@@ -213,6 +215,42 @@ describe("settle", () => {
     ["an unexpected error", new Error("connection reset"), "failed", "error"],
   ])("settles %s from its status", (_, error, outcome, reason) => {
     expect(settle(error)).toEqual({ outcome, reason });
+  });
+});
+
+describe("McpCalls at boot", () => {
+  const registry = { tools: [], resources: [], resourceTemplates: [] } as unknown as McpRegistry;
+  const serving = (build: () => McpServer) =>
+    new Map([
+      [
+        "McpModule",
+        {
+          providers: new Map([
+            ["factory", { metatype: { name: "McpServerFactory" }, instance: { create: build } }],
+          ]),
+        },
+      ],
+    ]) as unknown as ModulesContainer;
+
+  it("stops the boot when a server the factory builds lacks a handler the record wraps", async () => {
+    const withToolsOnly = () => {
+      const server = new McpServer({ name: "probe", version: "0" });
+      server.registerTool("probe", { description: "Probe" }, () => ({ content: [] }));
+      return server;
+    };
+    await expect(
+      new McpCalls(registry, serving(withToolsOnly)).onApplicationBootstrap(),
+    ).rejects.toThrow(
+      "McpCalls: the MCP server has no resources/read handler; written for @modelcontextprotocol/server 2.4.0 under @nestjs/mcp 0.0.5",
+    );
+  });
+
+  it("stops the boot when the server no longer exposes its dispatch table", async () => {
+    const withoutTable = () =>
+      Object.assign(new McpServer({ name: "probe", version: "0" }), { server: {} });
+    await expect(
+      new McpCalls(registry, serving(withoutTable)).onApplicationBootstrap(),
+    ).rejects.toThrow(/has no _getRequestHandler, _requestHandlers; written for/);
   });
 });
 
