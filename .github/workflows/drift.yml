@@ -86,10 +86,11 @@ jobs:
               env_sha=$sha
               echo "Prod's environment root is compared with ${sha:0:7} from $branch"
             fi
-            # A foundation apply is skipped when its plan found nothing to change.
+            # A foundation apply is skipped when its plan found nothing to change. Since the plan and
+            # the apply became separate jobs, a skipped apply shows without its inner job's name.
             if [[ -z "$foundation_sha" ]] && jq -e '
-                any(.[]; (.name | endswith("Deploy Foundation / Foundation Plan")) and .conclusion == "success")
-                and any(.[]; (.name | endswith("Deploy Foundation / Foundation Apply")) and (.conclusion == "success" or .conclusion == "skipped"))' <<<"$jobs" >/dev/null; then
+                any(.[]; (.name | test("(Deploy|Plan) Foundation / Foundation Plan$")) and .conclusion == "success")
+                and any(.[]; (.name | test("Deploy Foundation( / Foundation Apply)?$")) and (.conclusion == "success" or .conclusion == "skipped"))' <<<"$jobs" >/dev/null; then
               foundation_sha=$sha
               echo "Prod's foundation is compared with ${sha:0:7} from $branch"
             fi
