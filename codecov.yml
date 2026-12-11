@@ -72,19 +72,6 @@ flag_management:
           target: 75% # 75% branch coverage for new API code
           threshold: 5%
           informational: false
-    - name: mcp
-      paths:
-        - packages/mcp/**
-      carryforward: true
-      statuses:
-        - type: project
-          target: 75%
-          threshold: 5%
-          informational: false
-        - type: patch
-          target: 75%
-          threshold: 5%
-          informational: false
 
 # Coverage status configuration (works with flag management)
 coverage:
@@ -110,8 +97,17 @@ coverage:
           - api
         informational: false # Now blocking with 75% target
       mcp:
-        flags:
-          - mcp
+        paths:
+          - "packages/mcp/"
+        target: 75%
+        threshold: 5%
+        informational: false
+    patch:
+      mcp:
+        paths:
+          - "packages/mcp/"
+        target: 75%
+        threshold: 5%
         informational: false
 
 # Comment configuration for PR
