@@ -856,6 +856,19 @@ describe("app connection notices", () => {
     expect(received[0].to).toBe(owner.email);
   });
 
+  it("sends one notice and email for overlapping first approvals", async () => {
+    const owner = await signInResearcher();
+    const app = await seedClient({ name: appName });
+    const { location } = await authorize(app.clientId, owner.cookie);
+
+    await Promise.all([approve(location, owner.cookie), approve(location, owner.cookie)]);
+
+    expect(await appNotices()).toMatchObject([
+      { recipientId: owner.userId, type: "app_connected" },
+    ]);
+    await expectQueuedEmails(owner.userId, "app_connected");
+  });
+
   it("notifies once when overlapping approvals save the same permission upgrade", async () => {
     const owner = await signInResearcher();
     const approvedScopes = [...scopes, MCP_SCOPES.write];
