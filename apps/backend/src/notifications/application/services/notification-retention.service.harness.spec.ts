@@ -164,7 +164,7 @@ describe("NotificationRetentionService", () => {
     expect(await remainingNotifications()).toEqual([notificationId]);
   });
 
-  it("skips the run while another session holds the lock, which holds only while the task's client is max: 1", async () => {
+  it("skips the run while another session holds the lock", async () => {
     const { notificationId } = await seed(recipientId, 91, true);
     const holder = createSecondaryDatabase();
 
@@ -174,11 +174,13 @@ describe("NotificationRetentionService", () => {
       );
       expect(held.locked).toBe(true);
 
-      const attempt = await repository.tryRetentionLock();
+      const work = vi.fn();
+      const attempt = await repository.withRetentionLock(work);
       await service.run();
 
       assertSuccess(attempt);
-      expect(attempt.value).toBe(false);
+      expect(attempt.value).toEqual({ ran: false });
+      expect(work).not.toHaveBeenCalled();
       expect(logSpy).toHaveBeenCalledWith(
         expect.objectContaining({ msg: expect.stringContaining("another task") as unknown }),
       );
@@ -192,6 +194,49 @@ describe("NotificationRetentionService", () => {
     await service.run();
 
     expect(await remainingNotifications()).toEqual([]);
+  });
+
+  it("holds the lock while the batches run", async () => {
+    await seed(recipientId, 91, true);
+    const heldDuringBatch: boolean[] = [];
+    const deleteExpiredBatch = repository.deleteExpiredBatch.bind(
+      repository,
+    ) as NotificationRepository["deleteExpiredBatch"];
+    vi.spyOn(repository, "deleteExpiredBatch").mockImplementation(async (periods) => {
+      heldDuringBatch.push(!(await lockIsFree()));
+      return deleteExpiredBatch(periods);
+    });
+
+    await service.run();
+
+    expect(heldDuringBatch).toEqual([true]);
+    expect(await remainingNotifications()).toEqual([]);
+    expect(await lockIsFree()).toBe(true);
+  });
+
+  it("releases the lock when the pool has several connections open", async () => {
+    // The driver hands statements to its idle connections in turn, so once several are open
+    // a run's statements land on different sessions.
+    await Promise.all(
+      Array.from({ length: 10 }, () => testApp.database.execute(sql`SELECT pg_sleep(0.05)`)),
+    );
+    await seed(recipientId, 91, true);
+    const { notificationId } = await seed(recipientId, 10, true);
+
+    await service.run();
+
+    expect(await remainingNotifications()).toEqual([notificationId]);
+    expect(await lockIsFree()).toBe(true);
+
+    await testApp.database
+      .update(notifications)
+      .set({ createdAt: daysAgo(91) })
+      .where(eq(notifications.id, notificationId));
+
+    await service.run();
+
+    expect(await remainingNotifications()).toEqual([]);
+    expect(await lockIsFree()).toBe(true);
   });
 
   it("releases the lock after a run, so another task can take it and the next run deletes", async () => {

@@ -326,22 +326,25 @@ export class NotificationRepository {
   }
 
   /**
-   * A session lock, held across the delete batches with no transaction around them;
-   * `false` means another task holds it. The task's client pools one connection
-   * (`max: 1`), so every batch runs on the session that took the lock, and a transaction
-   * would pin that one connection for every request in the task until the last batch. The
-   * driver also recycles that one connection at the end of its lifetime, so a release now
-   * and then finds the lock gone with the replaced session. If the pool ever grows, the
-   * release can land on a session that never locked, and the lock then needs a reserved
-   * connection.
+   * Runs `work` while this task holds the retention lock, or answers `ran: false` without
+   * running it when another task holds it. The lock belongs to a transaction that does nothing
+   * else, so it ends with that transaction however the run ends. `work`'s batches go through
+   * the pool's other connections and commit one by one, so the pool needs at least two.
    */
-  async tryRetentionLock(): Promise<Result<boolean>> {
-    return tryCatch(async () => {
-      const [row] = await this.database.execute<{ locked: boolean }>(
-        sql`SELECT pg_try_advisory_lock(${RETENTION_LOCK}) AS locked`,
-      );
-      return row.locked;
-    });
+  async withRetentionLock<T>(
+    work: () => Promise<T>,
+  ): Promise<Result<{ ran: false } | { ran: true; value: T }>> {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        const [row] = await tx.execute<{ locked: boolean }>(
+          sql`SELECT pg_try_advisory_xact_lock(${RETENTION_LOCK}) AS locked`,
+        );
+        if (!row.locked) {
+          return { ran: false as const };
+        }
+        return { ran: true as const, value: await work() };
+      }),
+    );
   }
 
   /**
@@ -377,16 +380,6 @@ export class NotificationRepository {
         .returning({ id: notifications.id });
 
       return rows.length;
-    });
-  }
-
-  /** `false` when this session no longer held the lock. */
-  async releaseRetentionLock(): Promise<Result<boolean>> {
-    return tryCatch(async () => {
-      const [row] = await this.database.execute<{ unlocked: boolean }>(
-        sql`SELECT pg_advisory_unlock(${RETENTION_LOCK}) AS unlocked`,
-      );
-      return row.unlocked;
     });
   }
 
