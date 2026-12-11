@@ -1761,29 +1761,6 @@ module "data_legacy_volume" {
   depends_on = [databricks_grants.centrum_schema]
 }
 
-# Holds the logs written before they moved to cluster-logs. Removing it deletes them.
-module "pipeline_logs_volume" {
-  source = "../../modules/databricks/volume"
-
-  catalog_name = module.databricks_catalog.catalog_name
-  schema_name  = "centrum"
-  volume_name  = "pipeline-logs"
-  comment      = "Logs the pipeline clusters wrote before cluster-logs"
-
-  grants = {
-    node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
-      privileges = ["READ_VOLUME", "WRITE_VOLUME"]
-    }
-  }
-
-  providers = {
-    databricks.workspace = databricks.workspace
-  }
-
-  depends_on = [databricks_grants.centrum_schema]
-}
-
 # The heartbeat reads only the latest hours of these logs, and two weeks covers looking back at an
 # incident.
 module "pipeline_logs_s3" {
