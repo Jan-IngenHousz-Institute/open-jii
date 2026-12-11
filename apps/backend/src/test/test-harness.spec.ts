@@ -1,5 +1,4 @@
 import { Logger } from "@nestjs/common";
-import type { Server } from "node:http";
 
 import { TestHarness } from "./test-harness";
 
@@ -22,14 +21,15 @@ describe("TestHarness", () => {
   it("logs to a second app's sink after the first app's cleanup fails", async () => {
     await app.setup({ logTo: sink });
     const first = app.application;
-    const server = first.getHttpServer<Server>();
+    const server = first.getHttpServer();
+    expect(server).toHaveProperty("listening", true);
     vi.spyOn(
       app as unknown as { clearDatabase(): Promise<void> },
       "clearDatabase",
     ).mockRejectedValueOnce(new Error("The database is gone"));
 
     await expect(app.teardown()).rejects.toThrow("The database is gone");
-    expect(server.listening).toBe(false);
+    expect(server).toHaveProperty("listening", false);
     expect(() => new Logger("Probe").log("after a failed teardown")).not.toThrow();
     expect(() => app.application).toThrow("Call setup()");
 

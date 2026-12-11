@@ -64,7 +64,7 @@ export const backendPinoHttpOptions: Options = {
     ...pinoConfig.serializers,
     // Pino serializes the request before the child-binding policy checks its id, method and path.
     req: (req: { id: string; method: string; url?: string }) =>
-      typeof req?.url === "string"
+      typeof req.url === "string"
         ? {
             id: req.id,
             method: req.method,
