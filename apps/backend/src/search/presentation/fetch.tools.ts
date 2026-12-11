@@ -1,5 +1,11 @@
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
-import { BadRequestException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  HttpException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ResourceTemplate, Tool } from "@nestjs/mcp";
 import type { McpContext } from "@nestjs/mcp";
@@ -15,6 +21,7 @@ import {
 } from "@repo/api/domains/search/fetch.tools.schema";
 import type { FetchItemType, FetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 import { searchResultPath } from "@repo/api/domains/search/search-result-path";
+import { zWorkbookCellArray } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { decodeBase64Text } from "@repo/api/transforms/base64-text";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
@@ -24,6 +31,7 @@ import { GetExperimentAccessUseCase } from "../../experiments/application/use-ca
 import { GetMacroUseCase } from "../../macros/application/use-cases/get-macro/get-macro";
 import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
 import { GetProtocolUseCase } from "../../protocols/application/use-cases/get-protocol/get-protocol";
+import { parseProtocolCode } from "../../protocols/presentation/protocol.controller";
 import { GetWorkbookUseCase } from "../../workbooks/application/use-cases/get-workbook/get-workbook";
 
 export const FETCH_CACHE_TTL_MS = 60_000;
@@ -70,6 +78,8 @@ export function resourceLink({
 
 @Injectable()
 export class FetchTools {
+  private readonly logger = new Logger(FetchTools.name);
+
   constructor(
     private readonly caller: McpCaller,
     private readonly access: CanAccessGuard,
@@ -225,7 +235,7 @@ export class FetchTools {
             forkedFrom: protocol.forkedFrom,
             createdAt: protocol.createdAt,
             updatedAt: protocol.updatedAt,
-            code: protocol.code,
+            code: parseProtocolCode(protocol.code, this.logger),
           },
         };
       }
@@ -265,7 +275,7 @@ export class FetchTools {
             createdAt: workbook.createdAt,
             updatedAt: workbook.updatedAt,
             metadata: workbook.metadata,
-            cells: workbook.cells,
+            cells: zWorkbookCellArray.parse(workbook.cells),
           },
         };
       }
