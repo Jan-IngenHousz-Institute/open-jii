@@ -41,8 +41,13 @@ someone who could read it leaves, or when it may have leaked.
        --profile <profile> --cluster backend-cluster-dev --services backend-dev \
        --query 'services[0].taskDefinition' --output text)" \
        --query 'taskDefinition.containerDefinitions[0].image' --output text)
-     gh workflow run deploy-backend.yml --ref main -f environment=dev -f ref="${image##*:}"
+     if [[ ${image##*:} =~ ^[0-9a-f]{40}$ ]]; then
+       gh workflow run deploy-backend.yml --ref main -f environment=dev -f ref="${image##*:}"
+     else
+       echo "The backend runs no image tagged with a commit: '$image'"
+     fi
      ```
+     A failed read dispatches nothing.
    - prod: start the PROD Release Workflow from the current `release/*` branch with the app in
      `deploy_app` and `deploy_infrastructure` off. It passes the `prod-approval` gate like any release.
 4. **Check** the restarted app works with the new value: it now reads nothing else, so this is the
