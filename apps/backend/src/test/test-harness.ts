@@ -1,5 +1,6 @@
 import type { ClickHouseClient } from "@clickhouse/client";
 import { faker } from "@faker-js/faker";
+import { Logger } from "@nestjs/common";
 import type { INestApplication, ModuleMetadata, Type } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { TestingModule } from "@nestjs/testing";
@@ -225,21 +226,26 @@ export class TestHarness {
    * Close the application after tests
    */
   public async teardown() {
-    await this.clearDatabase();
-    await this.clearStore();
+    try {
+      await this.clearDatabase();
+      await this.clearStore();
 
-    if (this.app) {
-      await this.app.close();
-      this.app = null;
-    }
-    if (this.loggedToSink) {
-      await resetPinoRoot();
-      this.loggedToSink = false;
-    }
+      if (this.app) {
+        await this.app.close();
+        this.app = null;
+      }
+    } finally {
+      if (this.loggedToSink) {
+        // Nest's global logger still points at the pino root reset below; the other apps run silent.
+        Logger.overrideLogger(false);
+        await resetPinoRoot();
+        this.loggedToSink = false;
+      }
 
-    // Clean up nock
-    nock.cleanAll();
-    nock.enableNetConnect();
+      // Clean up nock
+      nock.cleanAll();
+      nock.enableNetConnect();
+    }
   }
 
   /**
