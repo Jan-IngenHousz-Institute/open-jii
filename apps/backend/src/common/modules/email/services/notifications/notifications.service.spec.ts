@@ -2068,6 +2068,27 @@ describe("NotificationsService", () => {
       assertFailure(result);
       expect(result.error.message).toBe("Failed to send email: SMTP connection failed");
     });
+
+    it("keeps the recipient out of the error result and log context", async () => {
+      const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+      const rejected = Object.assign(new Error(`Recipient rejected: ${MOCK_EMAIL}`), {
+        code: "EENVELOPE",
+      });
+      mockCreateTransport.mockReturnValue({ sendMail: vi.fn().mockRejectedValue(rejected) });
+
+      try {
+        const result = await service.sendAppConnectionNotification({
+          ...app,
+          type: "app_disconnected",
+        });
+
+        assertFailure(result);
+        expect(log).toHaveBeenCalledOnce();
+        expect(inspect([result.error, log.mock.calls], { depth: 10 })).not.toContain(MOCK_EMAIL);
+      } finally {
+        log.mockRestore();
+      }
+    });
   });
 
   describe("the unsubscribe footer", () => {
