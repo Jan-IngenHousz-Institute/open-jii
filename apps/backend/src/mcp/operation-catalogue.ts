@@ -54,7 +54,13 @@ export function enrol<D extends Domain>(
       .join("[^/.][^/]*")}$`,
   );
 
-  const published = z.toJSONSchema(inputSchema, { io: "input" });
+  const published = z.toJSONSchema(inputSchema, {
+    io: "input",
+    override({ zodSchema, jsonSchema }) {
+      // Zod emits both the GUID pattern and the stricter UUID format. Only the pattern applies.
+      if ("format" in zodSchema && zodSchema.format === "guid") delete jsonSchema.format;
+    },
+  });
   // The input arrives as JSON, so it is held to the published types before the contract, whose
   // query coercion would otherwise turn a boolean page into 1.
   const asPublished = z.fromJSONSchema(published);

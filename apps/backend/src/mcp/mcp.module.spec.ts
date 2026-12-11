@@ -1109,6 +1109,40 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
     });
   });
 
+  it("publishes and accepts the web API's GUIDs in every path parameter", async () => {
+    const { owner, workbook, version } = await fixtures();
+    const guid = "11111111-1111-1111-1111-111111111111";
+    await withClients([owner.token], async (client) => {
+      for (const [name, field, rest] of [
+        ["protocols.listCompatibleMacros", "id", {}],
+        ["macros.listCompatibleProtocols", "id", {}],
+        ["workbooks.listWorkbookVersions", "id", {}],
+        ["workbooks.getWorkbookVersion", "id", { versionId: version.id }],
+        ["workbooks.getWorkbookVersion", "versionId", { id: workbook.id }],
+      ] as const) {
+        const found = await client.callTool({
+          name: TOOL_REGISTRY.find_operation.name,
+          arguments: { query: name },
+        });
+        const { operations } = z
+          .object({
+            operations: z.tuple([
+              z.object({ name: z.literal(name), inputSchema: z.record(z.string(), z.unknown()) }),
+            ]),
+          })
+          .parse(found.structuredContent);
+        const published = z.fromJSONSchema(operations[0].inputSchema);
+        expect(published.safeParse({ ...rest, [field]: "nope" }).success).toBe(false);
+        for (const value of [guid, crypto.randomUUID()]) {
+          const input = { ...rest, [field]: value };
+          expect(published.safeParse(input).success, `${name}.${field}`).toBe(true);
+          const missing = await expectSameAnswer(client, name, input, owner.cookie);
+          expect(missing.status, `${name}.${field}`).toBe(404);
+        }
+      }
+    });
+  });
+
   it("answers a published version with private sources as the web API does for a workbook reader", async () => {
     const f = await fixtures();
     const protocolCode = [{ sentinel: "frozen protocol code" }];
@@ -1353,15 +1387,15 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
     await withClients([await tokenFor(user)], async (client) => {
       const find = (query: string) =>
         client.callTool({ name: TOOL_REGISTRY.find_operation.name, arguments: { query } });
-      const exact = await find("workbooks.getWorkbookVersion");
-      const { inputSchema } = contract.workbooks.getWorkbookVersion["~orpc"];
-      if (!inputSchema) throw new Error("Missing workbook version input schema");
+      const exact = await find("workbooks.listWorkbooks");
+      const { inputSchema } = contract.workbooks.listWorkbooks["~orpc"];
+      if (!inputSchema) throw new Error("Missing workbook list input schema");
       expect(exact.isError).not.toBe(true);
       expect(exact.structuredContent).toEqual({
         operations: [
           {
-            name: "workbooks.getWorkbookVersion",
-            description: enrolledOperation("workbooks.getWorkbookVersion").description,
+            name: "workbooks.listWorkbooks",
+            description: enrolledOperation("workbooks.listWorkbooks").description,
             inputSchema: z.toJSONSchema(inputSchema, { io: "input" }),
           },
         ],
