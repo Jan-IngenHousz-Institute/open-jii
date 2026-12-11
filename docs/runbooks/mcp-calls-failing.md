@@ -27,10 +27,10 @@ A **failed** call is one the server could not answer: an error inside the tool, 
 does not match the tool's own output schema (`invalid_result`). A **refused** one is the agent's
 side and is not counted here. Its reasons are `unauthorized`, `forbidden`, `insufficient_scope`,
 `not_found` (also for an unknown tool or address), `invalid_argument` (also for arguments past the
-size limit), `rejected` (any other 4xx, such as a stale item revision) and `cancelled`. On the
-2026-07-28 protocol revision an agent that cancels or hangs up ends the call as `cancelled`. On the
-older stateless revision a cancel cannot reach the running call, so the line shows how the tool
-finished.
+size limit), `conflict` (a later part of an item that changed since its first part), `rejected`
+(any other 4xx) and `cancelled`. On the 2026-07-28 protocol revision an agent that cancels or hangs
+up ends the call as `cancelled`. On the older stateless revision a cancel cannot reach the running
+call, so the line shows how the tool finished.
 
 A rise in refusals from one agent shows a misconfigured agent. It is on the Platform dashboard's
 External agents row, not on this alert.
