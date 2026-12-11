@@ -10,6 +10,7 @@ import {
   MCP_CALL_REASONS,
   UNKNOWN_TARGET,
 } from "../../mcp/mcp-calls";
+import { ENROLLED_OPERATIONS } from "../../mcp/operation-catalogue";
 import { isClassName, isErrorCode } from "../utils/error-names";
 import { agentCaller, agentLogClientId } from "./agent-requests";
 
@@ -28,6 +29,14 @@ export const isAgentLogMessage = oneOf([
   "Global search",
   "Access denied",
   "Failed to parse protocol code",
+  "Listing compatible macros for protocol",
+  "Failed to list compatible macros",
+  "Listing macros",
+  "Listing compatible protocols for macro",
+  "Failed to list compatible protocols",
+  "Listing workbooks",
+  "Listing workbook versions",
+  "Workbook version not found in workbook",
 ]);
 
 const matches = (pattern: RegExp) => (value: unknown) =>
@@ -39,7 +48,7 @@ const isTraceRoot = matches(/^1-[0-9a-f]{8}-[0-9a-f]{24}$/);
 export const isRequestId = (value: unknown) => isUuid(value) || isTraceRoot(value);
 
 const isHttpMethod = oneOf(METHODS);
-const isAgentRequestUrl = (value: unknown) => value === MCP_PATH;
+const isEnrolledOperationName = oneOf(ENROLLED_OPERATIONS.map(({ name }) => name));
 
 function isAgentRequestBinding(value: unknown): boolean {
   return (
@@ -51,7 +60,7 @@ function isAgentRequestBinding(value: unknown): boolean {
     "method" in value &&
     isHttpMethod(value.method) &&
     "url" in value &&
-    isAgentRequestUrl(value.url)
+    (value.url === MCP_PATH || (value.method === "GET" && isEnrolledOperationName(value.url)))
   );
 }
 
@@ -75,6 +84,7 @@ export const AGENT_LOG_FIELDS = new Map<string, (value: unknown) => boolean>([
   ["context", isClassName],
   ["tool", oneOf([...TOOL_NAMES, UNKNOWN_TARGET])],
   ["resource", oneOf([...zFetchItemType.options, UNKNOWN_TARGET])],
+  ["operation", isEnrolledOperationName],
   ["clientId", isClientId],
   ["userId", (value) => isUuid(value) && value === agentCaller()?.extra?.userId],
   ["outcome", oneOf(MCP_CALL_OUTCOMES)],
