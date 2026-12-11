@@ -353,6 +353,49 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
     }
   });
 
+  it("reads the one item the caller can open when another kind has the same id", async () => {
+    const readerId = await app.createTestUser();
+    const otherId = await app.createTestUser();
+    const { protocol } = await createItems(readerId);
+    const { workbook } = await createItems(otherId);
+    await app.database
+      .update(workbooks)
+      .set({ id: protocol.id })
+      .where(eq(workbooks.id, workbook.id));
+    const client = await connect(readerId);
+
+    try {
+      expect(await fetchItem(client, { id: protocol.id })).toMatchObject({
+        type: "protocol",
+        title: protocol.name,
+      });
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("refuses an id held by several unreadable items without naming their kinds", async () => {
+    const ownerId = await app.createTestUser();
+    const readerId = await app.createTestUser();
+    const { protocol, macro, workbook } = await createItems(ownerId);
+    await app.database
+      .update(workbooks)
+      .set({ id: protocol.id })
+      .where(eq(workbooks.id, workbook.id));
+    const client = await connect(readerId);
+    const message = `You cannot read the item with ID ${protocol.id}`;
+
+    try {
+      expect(await refusal(client, { id: protocol.id })).toBe(message);
+      await app.database.update(macros).set({ id: protocol.id }).where(eq(macros.id, macro.id));
+      const text = await refusal(client, { id: protocol.id });
+      expect(text).toBe(message);
+      expect(text).not.toMatch(/protocol|macro|workbook/);
+    } finally {
+      await client.close();
+    }
+  });
+
   it.each(["", "#"])(
     "returns a long item in parts that join into the whole content (padding %j)",
     async (padding) => {
