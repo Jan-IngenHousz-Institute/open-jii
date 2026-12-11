@@ -16,6 +16,7 @@ import { MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
 import { isSingleBearerAuthorization } from "./mcp-authorization-header";
+import { McpToolCalls } from "./mcp-tool-calls";
 
 export const MCP_PATH = "/mcp";
 export const MCP_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource";
@@ -34,6 +35,7 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
   constructor(
     private readonly analytics: AnalyticsAdapter,
     private readonly verifier: BetterAuthTokenVerifier,
+    private readonly toolCalls: McpToolCalls,
   ) {}
 
   async use(request: Request, response: Response, next: NextFunction): Promise<void> {
@@ -77,11 +79,12 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
       return;
     }
 
+    let caller: Awaited<ReturnType<typeof verifyBearerToken>>;
     try {
       if (!isSingleBearerAuthorization(request.headersDistinct.authorization)) {
         throw new OAuthError(OAuthErrorCode.InvalidToken, "Invalid token");
       }
-      await verifyBearerToken(request.headers.authorization, {
+      caller = await verifyBearerToken(request.headers.authorization, {
         ...challengeOptions,
         expectedResource: resource,
         verifier: {
@@ -100,6 +103,6 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
       response.status(refusal.status).end(await refusal.text());
       return;
     }
-    next();
+    this.toolCalls.runAs(caller, next);
   }
 }
