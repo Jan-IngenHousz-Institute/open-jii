@@ -15,6 +15,7 @@ locals {
   # A read too long for a URL goes by POST. The provider nests a rate rule's scope-down too shallowly
   # to pair each method with its own paths, so read_rate_limit.path_regex must name no write route.
   read_methods_regex = "^(?:GET|POST)$"
+  mcp_rate_header    = "authorization"
 }
 
 # Web Application Firewall (WAF) v2 for comprehensive application-layer protection
@@ -30,6 +31,29 @@ resource "aws_wafv2_web_acl" "main" {
   # Consider changing to "block" for high-security environments with comprehensive rules
   default_action {
     allow {}
+  }
+
+  dynamic "data_protection_config" {
+    for_each = length(var.protected_request_headers) > 0 ? [var.protected_request_headers] : []
+    content {
+      data_protection {
+        action                     = "SUBSTITUTION"
+        exclude_rate_based_details = false
+        exclude_rule_match_details = false
+
+        field {
+          field_type = "SINGLE_HEADER"
+          field_keys = sort(distinct(data_protection_config.value))
+        }
+      }
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = !var.enable_mcp_rate_limit || contains(var.protected_request_headers, local.mcp_rate_header)
+      error_message = "The MCP rate limit requires data protection for the authorization header."
+    }
   }
 
   # Rule to block requests for sensitive paths like .git
@@ -342,8 +366,8 @@ resource "aws_wafv2_web_acl" "main" {
   }
 
   # The reads RateLimitRule leaves out, under their own higher limit. Each rate rule acts only on the
-  # requests in its scope, so the two never overlap. Its priority is last only because the others are
-  # taken; the allow rule before it takes only the large-body routes, none of them these reads.
+  # requests in its scope, so the two never overlap. The allow rule before it takes only the
+  # large-body routes, none of them these reads.
   dynamic "rule" {
     for_each = var.read_rate_limit == null ? [] : [var.read_rate_limit]
     content {
@@ -402,6 +426,88 @@ resource "aws_wafv2_web_acl" "main" {
       visibility_config {
         cloudwatch_metrics_enabled = true
         metric_name                = "ReadRateLimitRuleMetric"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = var.enable_mcp_rate_limit ? {
+      McpIpRateLimitRule = {
+        priority           = 9
+        limit              = var.mcp_ip_rate_limit
+        aggregate_key_type = "IP"
+      }
+      McpRateLimitRule = {
+        priority           = 10
+        limit              = var.mcp_rate_limit
+        aggregate_key_type = "CUSTOM_KEYS"
+      }
+    } : {}
+    content {
+      name     = rule.key
+      priority = rule.value.priority
+
+      action {
+        block {}
+      }
+
+      statement {
+        rate_based_statement {
+          limit                 = rule.value.limit
+          evaluation_window_sec = 60
+          aggregate_key_type    = rule.value.aggregate_key_type
+
+          dynamic "custom_key" {
+            for_each = rule.value.aggregate_key_type == "CUSTOM_KEYS" ? [local.mcp_rate_header] : []
+            content {
+              header {
+                name = custom_key.value
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
+            }
+          }
+
+          scope_down_statement {
+            and_statement {
+              statement {
+                byte_match_statement {
+                  search_string         = "POST"
+                  positional_constraint = "EXACTLY"
+                  field_to_match {
+                    method {}
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
+                  }
+                }
+              }
+
+              statement {
+                byte_match_statement {
+                  search_string         = "/mcp"
+                  positional_constraint = "EXACTLY"
+                  field_to_match {
+                    uri_path {}
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${rule.key}Metric"
         sampled_requests_enabled   = true
       }
     }

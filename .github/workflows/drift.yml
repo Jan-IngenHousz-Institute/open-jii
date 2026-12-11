@@ -121,8 +121,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    # The inputs the deploy passes (tofu.yml). A prod release older than a change to these may need
-    # one this no longer passes; its check then fails and says so until the next release.
+    # The inputs the deploy passes (tofu-plan.yml). A prod release older than a change to these may
+    # need one this no longer passes; its check then fails and says so until the next release.
     env:
       environment: ${{ matrix.environment }}
       TF_VAR_databricks_account_id: ${{ secrets.DATABRICKS_ACCOUNT_ID }}

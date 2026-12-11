@@ -34,19 +34,18 @@ export class GetExperimentAccessUseCase {
       userId,
     });
 
-    // Read access is enforced by the `@CanAccess({ resource: "experiment",
-    // action: "read" })` route guard, so reaching here means the caller can read
-    // the experiment. `checkAccess` is still used to derive `isAdmin`
-    // (= can(manage)); `hasAccess` reflects effective read access.
+    // Access can change between the route guard and the repository read.
     const accessCheckResult = await this.experimentRepository.checkAccess(id, userId);
 
     return accessCheckResult.chain(
       async ({
         experiment,
+        hasAccess,
         isAdmin,
         membershipStatus,
       }: {
         experiment: ExperimentDto | null;
+        hasAccess: boolean;
         isAdmin: boolean;
         membershipStatus: ExperimentMembershipStatus;
       }) => {
@@ -58,6 +57,7 @@ export class GetExperimentAccessUseCase {
           });
           return failure(AppError.notFound(`Experiment with ID ${id} not found`));
         }
+        if (!hasAccess) return failure(AppError.forbidden("You cannot read this experiment"));
 
         // The full capability set, so the page can gate on `canShare` —
         // the capability that owns access tiers now that the contributor roster

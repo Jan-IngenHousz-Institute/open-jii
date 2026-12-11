@@ -185,13 +185,16 @@ describe("UnifiedNavbar", () => {
     expect(within(dropdown).getByRole("menuitem", { name: /auth\.signOut/i })).toBeInTheDocument();
   });
 
-  it("calls signOut on Sign Out click", async () => {
+  it.each([
+    ["desktop", 0],
+    ["mobile", 1],
+  ] as const)("returns home after signing out from the %s menu", async (_menu, index) => {
     const user = userEvent.setup();
     const { router } = renderNavbar({ pathname: "/en-US/blog", session: makeSession() });
-    const dropdown = screen.getAllByTestId("dropdown-content")[0];
+    const dropdown = screen.getAllByTestId("dropdown-content")[index];
     await user.click(within(dropdown).getByRole("menuitem", { name: /auth\.signOut/i }));
-    await waitFor(() => expect(authClient.signOut).toHaveBeenCalled());
-    expect(router.push).toHaveBeenCalledWith("/");
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
+    expect(authClient.signOut).toHaveBeenCalled();
   });
 
   it("has mobile menu trigger button", () => {

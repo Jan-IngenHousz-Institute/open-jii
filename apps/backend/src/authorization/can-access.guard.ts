@@ -8,12 +8,14 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { McpExecutionContext } from "@nestjs/mcp";
 import type { Request } from "express";
 import { z } from "zod";
 
 import type { ResourceAction } from "@repo/auth/access";
 import type { ResourceType } from "@repo/database";
 
+import { McpCaller } from "../mcp/mcp-caller";
 import { AuthorizationService } from "./authorization.service";
 
 /** Reflector metadata key holding the `@CanAccess` requirement for a route. */
@@ -60,6 +62,7 @@ export class CanAccessGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly authz: AuthorizationService,
+    private readonly caller: McpCaller,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -69,6 +72,14 @@ export class CanAccessGuard implements CanActivate {
     ]);
     // No requirement declared on this route → nothing to enforce here.
     if (!meta) {
+      return true;
+    }
+
+    if (context.getType<string>() === "mcp") {
+      const mcp = McpExecutionContext.create(context);
+      const { id: userId } = await this.caller.resolve(mcp.getContext());
+      const input = asRecord(mcp.getInput<unknown>());
+      await this.decide(userId, meta, input?.[meta.param ?? "id"]);
       return true;
     }
 
@@ -101,6 +112,16 @@ export class CanAccessGuard implements CanActivate {
       });
       throw new ForbiddenException("Forbidden");
     }
+    await this.decide(userId, meta, candidateId);
+    return true;
+  }
+
+  private async decide(
+    userId: string,
+    meta: CanAccessMetadata,
+    candidateId: unknown,
+  ): Promise<void> {
+    const param = meta.param ?? "id";
     const parsed = z.string().guid().safeParse(candidateId);
     if (!parsed.success) {
       throw new BadRequestException(`Invalid ${param}`);
@@ -129,8 +150,6 @@ export class CanAccessGuard implements CanActivate {
       }
       throw new ForbiddenException(`You cannot ${meta.action} this ${meta.resource}`);
     }
-
-    return true;
   }
 
   /**

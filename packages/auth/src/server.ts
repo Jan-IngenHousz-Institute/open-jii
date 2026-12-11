@@ -1,9 +1,17 @@
 import { apiKey } from "@better-auth/api-key";
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { expo } from "@better-auth/expo";
+import { mcp } from "@better-auth/mcp";
+import {
+  oauthProviderAuthServerMetadata,
+  oauthProviderOpenIdConfigMetadata,
+} from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
+import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { genericOAuth, lastLoginMethod } from "better-auth/plugins";
+import { genericOAuth, jwt, lastLoginMethod } from "better-auth/plugins";
 
 import { db, ensurePersonalOrganization } from "@repo/database";
 
@@ -11,15 +19,47 @@ import { getApiKeyForSessionCheck } from "./api-key-session.ts";
 import { openJiiEmailOTP } from "./email-otp.ts";
 import { sendConfirmEmailOtpEmail } from "./email/confirmEmailOtpEmail.ts";
 import { sendOtpEmail } from "./email/otpEmail.ts";
-import { authSchema, sharedAuthOptions } from "./options.ts";
+import {
+  defaultOAuthScopes,
+  mcpResource,
+  oauthConsentPage,
+  oauthLoginPage,
+  oauthScopes,
+} from "./mcp.ts";
+import { oauthAuthorizationScopes } from "./oauth-authorization-scopes.ts";
+import { oauthBearerTokens, openJiiOAuthDiscovery } from "./oauth-bearer-tokens.ts";
+import { getOAuthConsents } from "./oauth-consent-list.ts";
+import { withOAuthConsentStorage } from "./oauth-consent-storage.ts";
+import { AUTH_CLIENT_NETWORK_KEY_HEADER, authSchema, sharedAuthOptions } from "./options.ts";
 import { openJiiOrganization } from "./organization/plugin.ts";
 import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in.ts";
 import { orcidProvider } from "./providers/orcid.ts";
+import { signInEmailRateLimit } from "./sign-in-email-rate-limit.ts";
 
 const environmentPrefix = process.env.ENVIRONMENT_PREFIX ?? "dev";
 const clientUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020";
 const cookieDomain = process.env.COOKIE_DOMAIN;
+
+const provider = mcp({
+  resource: mcpResource,
+  loginPage: oauthLoginPage,
+  consentPage: oauthConsentPage,
+  scopes: oauthScopes,
+  grantTypes: ["authorization_code", "refresh_token"],
+  accessTokenExpiresIn: 15 * 60,
+  storeTokens: "hashed",
+  storeClientSecret: "hashed",
+  refreshTokenReuseInterval: 0,
+  allowDynamicClientRegistration: false,
+  allowUnauthenticatedClientRegistration: false,
+  allowPublicClientPrelogin: true,
+  allowClientKeyRotation: false,
+  clientPrivileges: () => false,
+  resourcePrivileges: () => false,
+  clientRegistrationDefaultScopes: defaultOAuthScopes,
+  clientRegistrationAllowedScopes: oauthScopes,
+});
 
 // WebAuthn rpID must be a registrable suffix of the WEB origin's hostname
 // (ceremonies run on the web app, not on baseURL which is the backend).
@@ -49,12 +89,16 @@ export const auth = betterAuth({
     level: "info",
     disabled: false,
   },
-  database: drizzleAdapter(db, {
-    provider: "pg",
-    schema: authSchema,
-  }),
+  database: (options: BetterAuthOptions) =>
+    withOAuthConsentStorage(
+      (database) => drizzleAdapter(database, { provider: "pg", schema: authSchema })(options),
+      db,
+      options,
+    ),
   secret: process.env.AUTH_SECRET,
   baseURL: apiUrl, // Points to the backend where auth runs
+  // The jwt plugin's own session-to-JWT endpoint; the OAuth provider issues tokens instead.
+  disabledPaths: ["/token", "/oauth2/update-consent"],
   trustedOrigins: [
     clientUrl,
     "openjii://", // Primary mobile scheme
@@ -103,6 +147,10 @@ export const auth = betterAuth({
     },
   },
   advanced: {
+    ipAddress: {
+      ipAddressHeaders: [AUTH_CLIENT_NETWORK_KEY_HEADER],
+      ipv6Subnet: 128,
+    },
     cookiePrefix: `better-auth.${environmentPrefix}`,
     ...(cookieDomain
       ? {
@@ -115,6 +163,17 @@ export const auth = betterAuth({
     database: sharedAuthOptions.advanced.database,
   },
   plugins: [
+    signInEmailRateLimit(db),
+    {
+      id: "client-network-rate-limit",
+      onRequest(request) {
+        // Better Auth runs the rate limiter before request plugins and endpoint hooks.
+        if (!request.headers.has(AUTH_CLIENT_NETWORK_KEY_HEADER)) return Promise.resolve();
+        const headers = new Headers(request.headers);
+        headers.delete(AUTH_CLIENT_NETWORK_KEY_HEADER);
+        return Promise.resolve({ request: new Request(request, { headers }) });
+      },
+    },
     expo(), // Add Expo plugin for mobile app support
     openJiiEmailOTP({
       playReview: {
@@ -174,6 +233,21 @@ export const auth = betterAuth({
       rpName: "openJII",
       origin: clientUrl,
     }),
+    jwt({
+      disableSettingJwtHeader: true,
+      // OpenID Connect Discovery requires RS256 among the ID token signing algorithms.
+      jwks: { keyPairConfig: { alg: "RS256", modulusLength: 2048 } },
+    }),
+    oauthAuthorizationScopes(),
+    oauthBearerTokens(),
+    {
+      ...provider,
+      endpoints: { ...provider.endpoints, getOAuthConsents },
+    },
+    cimd({
+      fetchClientMetadataResource,
+      metadataProfile: "mcp-2026-07-28",
+    }),
     lastLoginMethod({
       customResolveMethod: (ctx) => {
         if (ctx.path.startsWith("/callback/")) return ctx.path.split("/callback/")[1];
@@ -199,6 +273,11 @@ export const auth = betterAuth({
   // there is no "active organization" concept on the session — new resources
   // default to the creator's personal org (or an explicit organizationId).
   databaseHooks: {
+    session: {
+      create: {
+        before: () => Promise.resolve({ data: { ipAddress: "" } }),
+      },
+    },
     user: {
       create: {
         after: async (user) => {
@@ -216,3 +295,12 @@ export const auth = betterAuth({
 });
 
 export type Auth = typeof auth;
+
+// The issuer has a path, so RFC 8414 puts these documents at the origin's root, outside the
+// base path Better Auth is mounted on; the backend serves them from there.
+const authorizationServerDocument = oauthProviderAuthServerMetadata(auth);
+const openIdConfigurationDocument = oauthProviderOpenIdConfigMetadata(auth);
+export const oauthAuthorizationServerMetadata = async (request: Request) =>
+  openJiiOAuthDiscovery(await authorizationServerDocument(request));
+export const oauthOpenIdConfigurationMetadata = async (request: Request) =>
+  openJiiOAuthDiscovery(await openIdConfigurationDocument(request));

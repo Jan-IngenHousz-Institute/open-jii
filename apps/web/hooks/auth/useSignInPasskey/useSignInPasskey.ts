@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { revalidateAuth } from "~/app/actions/revalidate";
 
-import { authClient } from "@repo/auth/client";
+import { authClient, didFollowAppRedirect } from "@repo/auth/client";
 
 export class PasskeySignInError extends Error {
   name = "PasskeySignInError";
@@ -40,10 +40,12 @@ export function useSignInPasskey({ errorToast = true }: UseSignInPasskeyOptions 
         | Awaited<ReturnType<typeof authClient.signIn.passkey>>
         | undefined;
       if (!response) throw new Error("Passkey sign-in returned no response");
-      if (response.error) throw new PasskeySignInError(response.error);
+      if (response.error)
+        throw Object.assign(new PasskeySignInError(response.error), response.error);
       return response.data;
     },
-    onSuccess: async () => {
+    onSuccess: async (data) => {
+      if (didFollowAppRedirect(data)) return;
       await queryClient.invalidateQueries({ queryKey: ["auth"] });
       await revalidateAuth();
     },
