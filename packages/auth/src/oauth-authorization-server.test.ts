@@ -470,29 +470,43 @@ describe("OAuth authorization server over HTTP", () => {
     expect(JSON.parse(current.text)).toMatchObject({ scope: scopes.join(" ") });
   });
 
-  it.each([
-    {
-      permission: "the resource",
-      before: { resource: mcpResource },
-      after: { resource: null },
-    },
-    {
-      permission: "a userinfo claim",
-      before: { claims: JSON.stringify({ userinfo: { name: null } }) },
-      after: { claims: null },
-    },
-  ])("withdraws earlier codes when an approval drops $permission", async ({ before, after }) => {
-    const { cookie } = await signIn();
-    const clientId = await seedClient();
-    const previousCode = await exchangeParams(clientId, cookie, scopes, before);
-    const newCode = await exchangeParams(clientId, cookie, scopes, after);
+  it.each(["the resource", "a stored userinfo claim"])(
+    "withdraws earlier codes when an approval drops %s",
+    async (permission) => {
+      const { cookie, userId } = await signIn();
+      const clientId = await seedClient();
+      const previousCode = await exchangeParams(clientId, cookie, scopes, {
+        resource: mcpResource,
+      });
+      if (permission === "a stored userinfo claim") {
+        const [approval] = await approvals(userId);
+        await db
+          .update(oauthConsents)
+          .set({ requestedUserInfoClaims: ["name"] })
+          .where(eq(oauthConsents.id, approval.id));
+        const claims = JSON.stringify({ userinfo: { name: null } });
+        const codeRow = eq(verifications.identifier, hash(previousCode.code));
+        const [stored] = await db
+          .select({ value: verifications.value })
+          .from(verifications)
+          .where(codeRow);
+        const value = z.looseObject({ query: z.looseObject({}) }).parse(JSON.parse(stored.value));
+        await db
+          .update(verifications)
+          .set({ value: JSON.stringify({ ...value, query: { ...value.query, claims } }) })
+          .where(codeRow);
+      }
+      const newCode = await exchangeParams(clientId, cookie, scopes, {
+        resource: permission === "the resource" ? null : mcpResource,
+      });
 
-    const refused = await postToken(previousCode);
-    expect(refused.status).toBe(400);
-    expect(JSON.parse(refused.text)).toMatchObject({ error: "invalid_grant" });
-    const current = await postToken(newCode);
-    expect(current.status, current.text).toBe(200);
-  });
+      const refused = await postToken(previousCode);
+      expect(refused.status).toBe(400);
+      expect(JSON.parse(refused.text)).toMatchObject({ error: "invalid_grant" });
+      const current = await postToken(newCode);
+      expect(current.status, current.text).toBe(200);
+    },
+  );
 
   it("withdraws an opaque access token without a refresh token when an approval narrows", async () => {
     const { cookie } = await signIn();
