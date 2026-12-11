@@ -3658,6 +3658,18 @@
                         "type": "string",
                         "format": "date-time",
                         "description": "UTC minute used to resolve rolling time filters for this read"
+                      },
+                      "latestRowAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "When the table's newest data reached the platform, read after this page rather than taken from the cached table listing, so no row in the page is newer. Set on paginated reads; null for an empty table or when it could not be read"
                       }
                     },
                     "required": [
@@ -4103,6 +4115,18 @@
                         "type": "string",
                         "format": "date-time",
                         "description": "UTC minute used to resolve rolling time filters for this read"
+                      },
+                      "latestRowAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "When the table's newest data reached the platform, read after this page rather than taken from the cached table listing, so no row in the page is newer. Set on paginated reads; null for an empty table or when it could not be read"
                       }
                     },
                     "required": [
@@ -33599,6 +33623,9 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
+                      },
+                      "showOnProfile": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -33610,9 +33637,66 @@
                       "role",
                       "isPersonal",
                       "memberCount",
-                      "resourceCount"
+                      "resourceCount",
+                      "showOnProfile"
                     ]
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/organizations/{id}": {
+      "patch": {
+        "operationId": "organizations.setOrganizationProfileDisplay",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID of the organization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "showOnProfile": {
+                    "type": "boolean",
+                    "description": "Whether the caller's profile lists this organization"
+                  }
+                },
+                "required": [
+                  "showOnProfile"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "showOnProfile": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "showOnProfile"
+                  ]
                 }
               }
             }
@@ -39157,12 +39241,12 @@
                   "firstName": {
                     "type": "string",
                     "minLength": 2,
-                    "description": "First name"
+                    "description": "First name; required when the profile is created, left as stored when absent"
                   },
                   "lastName": {
                     "type": "string",
                     "minLength": 2,
-                    "description": "Last name"
+                    "description": "Last name; required when the profile is created, left as stored when absent"
                   },
                   "bio": {
                     "type": "string",
@@ -39182,12 +39266,359 @@
                       }
                     ],
                     "description": "Avatar URL seeded from OAuth provider"
+                  },
+                  "position": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Position; null or empty clears it"
+                  },
+                  "affiliation": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Affiliation; null or empty clears it"
+                  },
+                  "country": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "AD",
+                          "AE",
+                          "AF",
+                          "AG",
+                          "AI",
+                          "AL",
+                          "AM",
+                          "AO",
+                          "AQ",
+                          "AR",
+                          "AS",
+                          "AT",
+                          "AU",
+                          "AW",
+                          "AX",
+                          "AZ",
+                          "BA",
+                          "BB",
+                          "BD",
+                          "BE",
+                          "BF",
+                          "BG",
+                          "BH",
+                          "BI",
+                          "BJ",
+                          "BL",
+                          "BM",
+                          "BN",
+                          "BO",
+                          "BQ",
+                          "BR",
+                          "BS",
+                          "BT",
+                          "BV",
+                          "BW",
+                          "BY",
+                          "BZ",
+                          "CA",
+                          "CC",
+                          "CD",
+                          "CF",
+                          "CG",
+                          "CH",
+                          "CI",
+                          "CK",
+                          "CL",
+                          "CM",
+                          "CN",
+                          "CO",
+                          "CR",
+                          "CU",
+                          "CV",
+                          "CW",
+                          "CX",
+                          "CY",
+                          "CZ",
+                          "DE",
+                          "DJ",
+                          "DK",
+                          "DM",
+                          "DO",
+                          "DZ",
+                          "EC",
+                          "EE",
+                          "EG",
+                          "EH",
+                          "ER",
+                          "ES",
+                          "ET",
+                          "FI",
+                          "FJ",
+                          "FK",
+                          "FM",
+                          "FO",
+                          "FR",
+                          "GA",
+                          "GB",
+                          "GD",
+                          "GE",
+                          "GF",
+                          "GG",
+                          "GH",
+                          "GI",
+                          "GL",
+                          "GM",
+                          "GN",
+                          "GP",
+                          "GQ",
+                          "GR",
+                          "GS",
+                          "GT",
+                          "GU",
+                          "GW",
+                          "GY",
+                          "HK",
+                          "HM",
+                          "HN",
+                          "HR",
+                          "HT",
+                          "HU",
+                          "ID",
+                          "IE",
+                          "IL",
+                          "IM",
+                          "IN",
+                          "IO",
+                          "IQ",
+                          "IR",
+                          "IS",
+                          "IT",
+                          "JE",
+                          "JM",
+                          "JO",
+                          "JP",
+                          "KE",
+                          "KG",
+                          "KH",
+                          "KI",
+                          "KM",
+                          "KN",
+                          "KP",
+                          "KR",
+                          "KW",
+                          "KY",
+                          "KZ",
+                          "LA",
+                          "LB",
+                          "LC",
+                          "LI",
+                          "LK",
+                          "LR",
+                          "LS",
+                          "LT",
+                          "LU",
+                          "LV",
+                          "LY",
+                          "MA",
+                          "MC",
+                          "MD",
+                          "ME",
+                          "MF",
+                          "MG",
+                          "MH",
+                          "MK",
+                          "ML",
+                          "MM",
+                          "MN",
+                          "MO",
+                          "MP",
+                          "MQ",
+                          "MR",
+                          "MS",
+                          "MT",
+                          "MU",
+                          "MV",
+                          "MW",
+                          "MX",
+                          "MY",
+                          "MZ",
+                          "NA",
+                          "NC",
+                          "NE",
+                          "NF",
+                          "NG",
+                          "NI",
+                          "NL",
+                          "NO",
+                          "NP",
+                          "NR",
+                          "NU",
+                          "NZ",
+                          "OM",
+                          "PA",
+                          "PE",
+                          "PF",
+                          "PG",
+                          "PH",
+                          "PK",
+                          "PL",
+                          "PM",
+                          "PN",
+                          "PR",
+                          "PS",
+                          "PT",
+                          "PW",
+                          "PY",
+                          "QA",
+                          "RE",
+                          "RO",
+                          "RS",
+                          "RU",
+                          "RW",
+                          "SA",
+                          "SB",
+                          "SC",
+                          "SD",
+                          "SE",
+                          "SG",
+                          "SH",
+                          "SI",
+                          "SJ",
+                          "SK",
+                          "SL",
+                          "SM",
+                          "SN",
+                          "SO",
+                          "SR",
+                          "SS",
+                          "ST",
+                          "SV",
+                          "SX",
+                          "SY",
+                          "SZ",
+                          "TC",
+                          "TD",
+                          "TF",
+                          "TG",
+                          "TH",
+                          "TJ",
+                          "TK",
+                          "TL",
+                          "TM",
+                          "TN",
+                          "TO",
+                          "TR",
+                          "TT",
+                          "TV",
+                          "TW",
+                          "TZ",
+                          "UA",
+                          "UG",
+                          "UM",
+                          "US",
+                          "UY",
+                          "UZ",
+                          "VA",
+                          "VC",
+                          "VE",
+                          "VG",
+                          "VI",
+                          "VN",
+                          "VU",
+                          "WF",
+                          "WS",
+                          "YE",
+                          "YT",
+                          "ZA",
+                          "ZM",
+                          "ZW"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "ISO 3166-1 alpha-2 country code; null clears it"
+                  },
+                  "links": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "url": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "format": "uri"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "url"
+                      ]
+                    },
+                    "description": "Labeled links; an empty list clears them"
+                  },
+                  "researchInterests": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "description": "Research interests; an empty list clears them"
+                  },
+                  "expectedResearchInterests": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 1000
+                    },
+                    "description": "The research interests this edit started from. Required with researchInterests when the profile exists; the save is refused with 409 when the stored list, order included, is different"
+                  },
+                  "expectedLinks": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "url": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "url"
+                      ]
+                    },
+                    "description": "The links this edit started from. Required with links when the profile exists; the save is refused with 409 when the stored list, order included, is different"
                   }
-                },
-                "required": [
-                  "firstName",
-                  "lastName"
-                ]
+                }
               }
             }
           }
@@ -39275,6 +39706,65 @@
                         }
                       ],
                       "description": "iD of the connected ORCID account; null when none is connected, when the profile is deactivated, or when it is not the caller's own"
+                    },
+                    "position": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "null when unset, when the profile is deactivated, or when it is not the caller's own"
+                    },
+                    "affiliation": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "null when unset, when the profile is deactivated, or when it is not the caller's own"
+                    },
+                    "country": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "ISO 3166-1 alpha-2 code; null when unset, when the profile is deactivated, or when it is not the caller's own"
+                    },
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "url"
+                        ]
+                      },
+                      "description": "Empty when the profile is deactivated or when it is not the caller's own"
+                    },
+                    "researchInterests": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Empty when the profile is deactivated or when it is not the caller's own"
                     }
                   },
                   "required": [
@@ -39282,7 +39772,12 @@
                     "lastName",
                     "bio",
                     "activated",
-                    "orcidId"
+                    "orcidId",
+                    "position",
+                    "affiliation",
+                    "country",
+                    "links",
+                    "researchInterests"
                   ]
                 }
               }

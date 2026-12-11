@@ -1,5 +1,6 @@
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { QueryProvider } from "~/providers/QueryProvider";
 
 import { authClient } from "@repo/auth/client";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -56,6 +57,34 @@ describe("PasskeyLoginButton", () => {
       }),
     );
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("still sends a dismissed passkey prompt to the app-wide error toast", async () => {
+    vi.mocked(authClient.signIn.passkey).mockResolvedValue({
+      data: null,
+      error: {
+        code: "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",
+        message: "Auth cancelled",
+        status: 400,
+        statusText: "BAD_REQUEST",
+      },
+    });
+    const user = userEvent.setup();
+    render(
+      <QueryProvider>
+        <PasskeyLoginButton callbackUrl="/cb" />
+      </QueryProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        description: "auth.passkeyError",
+        variant: "destructive",
+      }),
+    );
+    expect(toast).toHaveBeenCalledWith({ title: "Error", variant: "destructive" });
   });
 
   it("shows the last used badge when isLastUsed is set", () => {

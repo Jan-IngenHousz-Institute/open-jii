@@ -52,6 +52,8 @@ The platform UI is auth-gated, so a real check needs Postgres and the backend, n
   a shell. `tooling/devkit/README.md` has the one-time setup a person follows.
 - `pnpm posthog:auth` does the same for a PostHog key; `pnpm posthog:query` runs HogQL and
   `pnpm posthog:issues` lists, shows and triages error-tracking issues.
+- `pnpm cost:read` prints a month's bill: AWS per account, read from the management account, and
+  Databricks per workspace at list price. `tooling/devkit/README.md` says which logins it needs.
 - `docs/agents/environments.md` covers dev and prod: URLs, signing in without a browser, the
   production rule and the dev API key recipe.
 
