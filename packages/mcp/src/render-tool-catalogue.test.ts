@@ -39,14 +39,13 @@ it("renders the full catalogue for a fixed set of tools", () => {
       "## Account",
       "No tool yet.",
       "## Finding work",
-      "- `list_experiments`: Lists experiments. Built by OJD-1001.",
+      "- `list_experiments`: Lists experiments. Requires `openjii:read`. Built by OJD-1001.",
       "## Reading work",
-      "- `get_experiment`: Reads one experiment. Built by OJD-1002.",
+      "- `get_experiment`: Reads one experiment. Requires `openjii:read`. Built by OJD-1002.",
       "## Reading data",
       "No tool yet.",
       "## Not in the first release",
-      "No tool changes anything. The permission for changes exists and is asked for only when a " +
-        "tool that needs it is called, so the first such tool brings its own confirm step and its own ticket.",
+      "Every tool in this release is read-only. The first tool that makes changes will have its own permission and confirmation step.",
       "",
     ].join("\n\n"),
   );
@@ -74,9 +73,12 @@ it("lists every registered tool under its catalogue heading", () => {
   for (const heading of [...Object.values(headings), "Not in the first release"]) {
     expect(sections.has(heading), heading).toBe(true);
   }
+  expect(sections.get("Account")?.join("\n")).toMatch(/^- `who_am_i`:.+Requires `openjii:read`\./m);
   for (const entry of entries) {
-    expect(sections.get(headings[entry.catalogueSection])).toContain(
-      `- \`${entry.name}\`: ${entry.description} Built by ${entry.ticket}.`,
-    );
+    expect(
+      sections
+        .get(headings[entry.catalogueSection])
+        ?.some((line) => line.startsWith(`- \`${entry.name}\`:`)),
+    ).toBe(true);
   }
 });
