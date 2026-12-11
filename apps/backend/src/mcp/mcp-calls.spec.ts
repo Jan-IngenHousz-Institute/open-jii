@@ -646,13 +646,20 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
         }
       }
 
-      const ids = records().map(({ clientId }) => clientId);
+      const calls = mcpLines().filter(({ msg }) => msg === MCP_CALL_MESSAGE);
+      const ids = calls.map(({ clientId }) => clientId);
       expect(ids).toHaveLength(3);
       expect(ids[0]).toMatch(/^cimd-[0-9a-f]{64}$/);
       expect(ids[1]).toMatch(/^cimd-[0-9a-f]{64}$/);
       expect(ids[0]).not.toBe(ids[1]);
       expect(ids[2]).toBe(ids[0]);
-      expect((await exceptionProperties()).map(({ clientId }) => clientId)).toEqual(ids);
+      const reports = await exceptionProperties();
+      for (const { req, clientId } of calls) {
+        const { id } = z.object({ id: z.string() }).parse(req);
+        expect(reports).toContainEqual(
+          expect.objectContaining({ request_id: id, tool: "search", clientId }),
+        );
+      }
       const sent = [...written, ...postHog.sent, ...postHog.flagRequests].join("");
       expect(sent).not.toContain(first);
       expect(sent).not.toContain(second);
