@@ -4,7 +4,7 @@ Creates an AWS CloudTrail trail with a dedicated S3 bucket for audit logging.
 
 ## What it does
 
-- Multi-region CloudTrail trail capturing global service events, with log file validation
+- Multi-region CloudTrail trail recording management write events, global service events included, with log file validation. Reads are recorded by Control Tower's organization trail
 - Log files encrypted with a customer-managed KMS key (rotation enabled), also the bucket's default encryption
 - Dedicated S3 bucket with public access blocked, versioning on, and requests over plain HTTP denied
 - S3 Object Lock in GOVERNANCE mode: each log file is locked against deletion for `log_retention_days`
