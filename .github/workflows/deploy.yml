@@ -205,8 +205,8 @@ jobs:
   # CI's roles, the GitHub trust, the state backend and dev's Databricks workspace, applied before
   # the infrastructure that depends on them. It applies only when its plan changes something, after
   # the reviewers of foundation-<env> approve.
-  deploy-foundation:
-    name: Deploy Foundation
+  plan-foundation:
+    name: Plan Foundation
     needs: [detect, approval-gate]
     if: needs.detect.outputs.foundation_needed == 'true'
     permissions:
@@ -217,16 +217,33 @@ jobs:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
       allow_deletions: ${{ inputs.allow_deletions }}
+      stage: plan
     secrets: inherit
 
-  deploy-infrastructure:
-    name: Deploy Infrastructure
-    needs: [detect, approval-gate, deploy-foundation]
+  deploy-foundation:
+    name: Deploy Foundation
+    needs: [detect, plan-foundation]
+    if: needs.plan-foundation.outputs.has_changes == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/foundation.yml
+    with:
+      environment: ${{ inputs.environment }}
+      ref: ${{ needs.detect.outputs.deploy_sha }}
+      stage: apply
+    secrets: inherit
+
+  # The plan and its approval, then the apply of exactly that plan, as two calls of one run.
+  plan-infrastructure:
+    name: Plan Infrastructure
+    needs: [detect, approval-gate, plan-foundation, deploy-foundation]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
       needs.approval-gate.result == 'success' &&
-      (needs.deploy-foundation.result == 'success' || (needs.deploy-foundation.result == 'skipped' && needs.detect.outputs.foundation_needed == 'false')) &&
+      (needs.plan-foundation.result == 'success' || (needs.plan-foundation.result == 'skipped' && needs.detect.outputs.foundation_needed == 'false')) &&
+      (needs.deploy-foundation.result == 'success' || (needs.deploy-foundation.result == 'skipped' && needs.plan-foundation.outputs.has_changes != 'true')) &&
       needs.detect.outputs.infrastructure_needed == 'true'
     permissions:
       id-token: write
@@ -236,6 +253,20 @@ jobs:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
       allow_deletions: ${{ inputs.allow_deletions }}
+      stage: plan
+    secrets: inherit
+
+  deploy-infrastructure:
+    name: Deploy Infrastructure
+    needs: [detect, plan-infrastructure]
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/tofu.yml
+    with:
+      environment: ${{ inputs.environment }}
+      ref: ${{ needs.detect.outputs.deploy_sha }}
+      stage: apply
     secrets: inherit
 
   # Each job below runs only if every deploy job it needs either succeeded or

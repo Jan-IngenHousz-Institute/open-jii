@@ -31,4 +31,4 @@ Its KMS statement scopes `Resource` to `arn:aws:kms:*:*:*` on purpose. A bare `N
 
 ## 🚀 Image lifecycle
 
-`image_uri` is set to `:latest` at creation and then held in `ignore_changes`. Deployments go through `aws lambda update-function-code` in `.github/workflows/deploy-calibration-sandbox.yml`, so Terraform never fights CI over which image is current.
+The function is created from the image tagged `var.image_tag`, the commit of the release that creates it, and `image_uri` is then held in `ignore_changes`. Deployments go through `aws lambda update-function-code` in `.github/workflows/deploy-calibration-sandbox.yml`, so Terraform never fights CI over which image is current.

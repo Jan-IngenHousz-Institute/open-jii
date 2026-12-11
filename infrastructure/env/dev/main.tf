@@ -332,6 +332,8 @@ module "macro_sandbox" {
     r      = { memory = 1024, timeout = 65 }
   }
 
+  image_tag = var.release_sha
+
   # Dev overrides
   image_tag_mutability = "IMMUTABLE"
   force_delete         = true
@@ -360,6 +362,8 @@ module "calibration_sandbox" {
   # function needs headroom above that for the graceful failure to win.
   memory  = 1024
   timeout = 45
+
+  image_tag = var.release_sha
 
   # Dev overrides
   image_tag_mutability = "IMMUTABLE"
@@ -2646,7 +2650,6 @@ module "backend_ecr" {
   environment                   = var.environment
   repository_name               = "open-jii-backend"
   service_name                  = "backend"
-  max_image_count               = 5
   enable_vulnerability_scanning = true
   encryption_type               = "KMS"
   image_tag_mutability          = "IMMUTABLE"

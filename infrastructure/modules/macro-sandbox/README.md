@@ -89,6 +89,8 @@ module "macro_sandbox" {
     r      = { memory = 1024, timeout = 65 } # R + jsonlite needs decent memory
   }
 
+  image_tag = var.release_sha
+
   # Dev overrides
   image_tag_mutability = "MUTABLE"
   force_delete         = true
@@ -123,7 +125,7 @@ resource "aws_iam_role_policy_attachment" "backend_invoke" {
 2. Add a Dockerfile under `apps/macro-sandbox/<language>/Dockerfile`.
 3. Add the language to the `matrix.language` array in `.github/workflows/deploy-macro-sandbox.yml`.
 
-Step 1 creates the ECR repo, Lambda function, CloudWatch log group, and updates all IAM policies automatically. Steps 2–3 ensure CI/CD builds and deploys the image.
+A release's apply stops before it changes anything when a function it would create has no image in its repository, and a new language's repository and function come from the same plan. So apply the repository alone first, with `tofu apply -target='module.macro_sandbox.module.ecr["rust"]'`, push the image of the commit you will release with `deploy-macro-sandbox.yml`, and release that commit. Its apply creates the function from that image, the log group and the IAM policies.
 
 ## 🔑 Inputs
 
@@ -135,6 +137,7 @@ Step 1 creates the ECR repo, Lambda function, CloudWatch log group, and updates 
 | `isolated_subnet_ids`            | Isolated subnet IDs where Lambda functions run                      | `list(string)`                                     | —             |  ✅ Yes  |
 | `lambda_sg_id`                   | Security group ID for Lambda functions                              | `string`                                           | —             |  ✅ Yes  |
 | `languages`                      | Per-language Lambda config (memory in MB, timeout in seconds)       | `map(object({memory = number, timeout = number}))` | —             |  ✅ Yes  |
+| `image_tag`                      | Tag a new function starts from, the release's commit                | `string`                                           | —             |  ✅ Yes  |
 | `image_tag_mutability`           | ECR tag mutability (`MUTABLE` for dev, `IMMUTABLE` for prod)        | `string`                                           | `"IMMUTABLE"` |  ❌ No   |
 | `force_delete`                   | Allow ECR deletion with images (true for dev, false for prod)       | `bool`                                             | `false`       |  ❌ No   |
 | `log_retention_days`             | CloudWatch log retention for Lambda logs (days)                     | `number`                                           | `7`           |  ❌ No   |
