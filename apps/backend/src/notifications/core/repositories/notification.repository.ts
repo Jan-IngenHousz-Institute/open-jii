@@ -69,6 +69,8 @@ export interface RetentionPeriods {
   batchSize: number;
 }
 
+type RetentionBatch = { skipped: true } | { skipped: false; deleted: number };
+
 /** Postgres binds one parameter per column, so a single statement cannot take every row. */
 const INSERT_CHUNK_SIZE = 1000;
 
@@ -326,28 +328,6 @@ export class NotificationRepository {
   }
 
   /**
-   * Runs `work` while this task holds the retention lock, or answers `ran: false` without
-   * running it when another task holds it. The lock belongs to a transaction that does nothing
-   * else, so it ends with that transaction however the run ends. `work`'s batches go through
-   * the pool's other connections and commit one by one, so the pool needs at least two.
-   */
-  async withRetentionLock<T>(
-    work: () => Promise<T>,
-  ): Promise<Result<{ ran: false } | { ran: true; value: T }>> {
-    return tryCatch(() =>
-      this.database.transaction(async (tx) => {
-        const [row] = await tx.execute<{ locked: boolean }>(
-          sql`SELECT pg_try_advisory_xact_lock(${RETENTION_LOCK}) AS locked`,
-        );
-        if (!row.locked) {
-          return { ran: false as const };
-        }
-        return { ran: true as const, value: await work() };
-      }),
-    );
-  }
-
-  /**
    * Deletes up to `batchSize` notifications that arrived more than `readAfterDays` ago and
    * have been read, or more than `allAfterDays` ago whatever their state; their deliveries
    * go with them by cascade. Both cut-offs come from the database clock, the one
@@ -358,8 +338,8 @@ export class NotificationRepository {
     readAfterDays,
     allAfterDays,
     batchSize,
-  }: RetentionPeriods): Promise<Result<number>> {
-    return tryCatch(async () => {
+  }: RetentionPeriods): Promise<Result<RetentionBatch>> {
+    return tryCatch<RetentionBatch>(async () => {
       const readCutoff = sql`(now() AT TIME ZONE 'UTC') - make_interval(days => ${readAfterDays})`;
       const allCutoff = sql`(now() AT TIME ZONE 'UTC') - make_interval(days => ${allAfterDays})`;
 
@@ -368,18 +348,29 @@ export class NotificationRepository {
         .from(notifications)
         .where(
           and(
+            sql`(SELECT locked FROM retention_lock)`,
             lt(notifications.createdAt, readCutoff),
             or(isNotNull(notifications.readAt), lt(notifications.createdAt, allCutoff)),
           ),
         )
-        .limit(batchSize);
+        .limit(batchSize)
+        // A prior batch may have committed between this statement's snapshot and lock acquisition.
+        .for("update");
 
-      const rows = await this.database
-        .delete(notifications)
-        .where(inArray(notifications.id, expired))
-        .returning({ id: notifications.id });
+      // The lock and delete share one implicit transaction, so the driver has no COMMIT to send after a disconnect.
+      const [batch] = await this.database.execute<{ locked: boolean; deleted: number }>(sql`
+        WITH retention_lock AS MATERIALIZED (
+          SELECT pg_try_advisory_xact_lock(${RETENTION_LOCK}) AS locked
+        ), deleted AS (
+          DELETE FROM ${notifications}
+          WHERE ${inArray(notifications.id, expired)}
+          RETURNING 1
+        )
+        SELECT locked, (SELECT count(*)::int FROM deleted) AS deleted
+        FROM retention_lock
+      `);
 
-      return rows.length;
+      return batch.locked ? { skipped: false, deleted: batch.deleted } : { skipped: true };
     });
   }
 
