@@ -275,6 +275,91 @@ afterAll(async () => {
 });
 
 describe("OAuth authorization server", () => {
+  it.each([
+    ["claims", JSON.stringify({ userinfo: { name: null } })],
+    ["prompt", "create"],
+    ["prompt", "select_account"],
+  ])("rejects an unsupported %s request before sign-in", async (name, value) => {
+    const { clientId } = await seedClient();
+    const { query } = authorizationParameters(clientId);
+    query.set(name, value);
+
+    for (const method of ["GET", "POST"] as const) {
+      const response = await requestAuthorization(query, method, { origin: webOrigin });
+      expect(response.status).toBe(400);
+      expect(response.headers.has("location")).toBe(false);
+      expect(await response.json()).toMatchObject({ error: "invalid_request" });
+    }
+  });
+
+  it("lists an account's approvals beyond the first page and lets it disconnect an omitted app", async () => {
+    const alice = await signIn();
+    const bob = await signIn();
+    const clients = await Promise.all(Array.from({ length: 102 }, () => seedClient()));
+    const now = new Date();
+    const approvals = await db
+      .insert(oauthConsents)
+      .values(
+        clients.map(({ clientId }, index) => ({
+          clientId,
+          userId: index === 101 ? bob.userId : alice.userId,
+          scopes,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .returning();
+    const owned = approvals
+      .filter(({ userId }) => userId === alice.userId)
+      .map(({ id }) => id)
+      .sort();
+    const first = await listConsents(alice.cookie);
+    expect(first.map(({ id }) => id)).toEqual(owned.slice(0, 100));
+    const after = first.at(-1)?.id;
+    const rest = await request(`/oauth2/get-consents?after=${after}`, {
+      headers: { cookie: alice.cookie },
+    });
+    expect(rest.status).toBe(200);
+    const remaining = consentsResponse.parse(await rest.json());
+    expect(remaining.map(({ id }) => id)).toEqual(owned.slice(100));
+    expect(
+      (await post("/oauth2/delete-consent", { id: remaining[0].id }, alice.cookie)).status,
+    ).toBe(200);
+    expect(await listConsents(alice.cookie)).toEqual(first);
+    expect((await listConsents(bob.cookie)).map(({ id }) => id)).toEqual([approvals[101].id]);
+    expect(
+      (await request("/oauth2/get-consents?after=invalid", { headers: { cookie: alice.cookie } }))
+        .status,
+    ).toBe(400);
+    expect((await request(`/oauth2/get-consents?after=${after}`)).status).toBe(401);
+  });
+
+  it("only identifies the app when the consent query and client ID match a signed request", async () => {
+    const { cookie } = await signIn();
+    const { clientId } = await seedClient();
+    const { location } = await authorize(clientId, cookie);
+    const original = location.search.slice(1);
+    const lookup = (oauth_query: string, client_id = clientId) =>
+      post("/oauth2/public-client-prelogin", { oauth_query, client_id }, cookie);
+
+    const verified = await lookup(original);
+    expect(verified.status).toBe(200);
+    expect(await verified.json()).toMatchObject({
+      client_id: clientId,
+      client_name: "Research app",
+    });
+
+    const changed = new URLSearchParams(original);
+    changed.set("redirect_uri", "https://different.example/callback");
+    const invalid = await lookup(changed.toString());
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).not.toHaveProperty("client_name");
+
+    const wrongClient = await lookup(original, "different-client");
+    expect(wrongClient.status).toBe(401);
+    expect(await wrongClient.json()).not.toHaveProperty("client_name");
+  });
+
   it("revokes all stored tokens for only the researcher's app and requires consent again", async () => {
     const alice = await signIn();
     const bob = await signIn();
