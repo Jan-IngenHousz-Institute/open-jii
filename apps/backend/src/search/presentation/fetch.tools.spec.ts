@@ -15,7 +15,7 @@ import {
 import type { FetchItemType, FetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 import { workbookContract } from "@repo/api/domains/workbook/workbook.contract";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
-import { eq, protocols, sql } from "@repo/database";
+import { eq, protocols, sql, workbooks } from "@repo/database";
 import type * as AuthServer from "@repo/auth/server";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
@@ -318,6 +318,32 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
       const malformed = await restRefusal("protocol", "invalid", userId, 400);
       expect(await refusal(client, { id: "invalid", type: "protocol" })).toBe(malformed);
       expect(await refusal(client, { id: "invalid" })).toBe(malformed);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("asks for the type when more than one kind of item has the id", async () => {
+    const userId = await app.createTestUser();
+    const { protocol, workbook } = await createItems(userId);
+    await app.database
+      .update(workbooks)
+      .set({ id: protocol.id })
+      .where(eq(workbooks.id, workbook.id));
+    const client = await connect(userId);
+
+    try {
+      expect(await refusal(client, { id: protocol.id })).toBe(
+        `More than one item has ID ${protocol.id} (protocol, workbook); pass type to say which one to read`,
+      );
+      expect(await fetchItem(client, { id: protocol.id, type: "protocol" })).toMatchObject({
+        type: "protocol",
+        title: protocol.name,
+      });
+      expect(await fetchItem(client, { id: protocol.id, type: "workbook" })).toMatchObject({
+        type: "workbook",
+        title: workbook.name,
+      });
     } finally {
       await client.close();
     }

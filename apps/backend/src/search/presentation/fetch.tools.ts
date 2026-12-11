@@ -187,13 +187,18 @@ export class FetchTools {
     const owners = await Promise.all(
       types.map((type) => this.authz.getOwnership(type, parsed.data)),
     );
-    const index = owners.findIndex((found) => found !== null);
-    if (index < 0) {
+    const found = types.filter((_, index) => owners[index] !== null);
+    if (found.length === 0) {
       throw new NotFoundException(
         `No experiment, protocol, macro or workbook with ID ${parsed.data} was found`,
       );
     }
-    return types[index];
+    if (found.length > 1) {
+      throw new BadRequestException(
+        `More than one item has ID ${parsed.data} (${found.join(", ")}); pass type to say which one to read`,
+      );
+    }
+    return found[0];
   }
 
   private async load(type: FetchItemType, id: string, userId: string): Promise<Item> {
