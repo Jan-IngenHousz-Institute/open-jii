@@ -1,4 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { HttpException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { HttpAdapterHost } from "@nestjs/core";
 import { McpRegistry } from "@nestjs/mcp";
@@ -8,7 +9,7 @@ import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
-import { request } from "node:http";
+import { createServer, request } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { z } from "zod";
 
@@ -47,6 +48,7 @@ import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-availability.middlew
 import { ENROLLED_OPERATIONS, enrolledOperation } from "./operation-catalogue";
 
 const app = TestHarness.App;
+const NO_ANSWER = "The read did not return an answer this tool can pass on.";
 const resourceMetadataPath = `${MCP_RESOURCE_METADATA_PATH}${MCP_PATH}`;
 
 let auth: typeof AuthServer.auth;
@@ -1444,10 +1446,36 @@ describe("internal operation dispatch", () => {
     }
   });
 
-  it("passes on the web API's refusal for a path no route serves", async () => {
+  it("passes on a route's own refusal but no server error text or unmatched path", async () => {
     const user = await principal();
-    await expect(
-      app.module.get(InternalOperationDispatch).get("/api/v1/no-such-read", user),
-    ).rejects.toMatchObject({ status: 404 });
+    const served = app.module.get(InternalOperationDispatch);
+    const missing = crypto.randomUUID();
+    await expect(served.get(`/api/v1/workbooks/${missing}/versions`, user)).rejects.toMatchObject({
+      status: 404,
+      message: `workbook with ID ${missing} not found`,
+    });
+
+    const unmatched = "/api/v1/sentinel-unmatched-route";
+    const hidden = await served.get(unmatched, user).catch((error: unknown) => error);
+    expect(hidden).toBeInstanceOf(HttpException);
+    expect(hidden).toMatchObject({ status: 502, message: NO_ANSWER });
+    expect(JSON.stringify((hidden as HttpException).getResponse())).not.toContain("sentinel");
+
+    const diagnostic = "sentinel-diagnostic: relation users at db-host-7";
+    const failing = createServer((_request, response) => {
+      response
+        .writeHead(500, { "content-type": "application/json" })
+        .end(JSON.stringify({ statusCode: 500, message: diagnostic }));
+    });
+    const dispatch = new InternalOperationDispatch({
+      httpAdapter: { getHttpServer: () => failing },
+    } as unknown as HttpAdapterHost);
+    try {
+      const failed = await dispatch.get("/api/v1/workbooks", user).catch((error: unknown) => error);
+      expect(failed).toMatchObject({ status: 502, message: NO_ANSWER });
+      expect(JSON.stringify((failed as HttpException).getResponse())).not.toContain("sentinel");
+    } finally {
+      dispatch.onApplicationShutdown();
+    }
   });
 });

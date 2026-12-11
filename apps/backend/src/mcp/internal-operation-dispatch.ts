@@ -32,6 +32,7 @@ export const OPERATION_LIMITS = Symbol("operation-limits");
 const LOOPBACK_HOST = "127.0.0.1";
 const DISPATCH_HEADER = "x-openjii-operation-dispatch";
 const errorBody = z.object({ message: z.string().min(1) });
+const NO_ANSWER = "The read did not return an answer this tool can pass on.";
 
 /**
  * Runs an enrolled read through the backend's own HTTP pipeline as one researcher, so the global
@@ -193,8 +194,14 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
       : undefined;
     if (status >= 200 && status < 300 && body !== undefined) return body;
     const refusal = errorBody.safeParse(body);
-    if (status >= 400 && refusal.success) throw new HttpException(refusal.data.message, status);
-    throw new BadGatewayException("The read did not return an answer this tool can pass on.");
+    // Only a route's own refusal is passed on: a server error's text and Nest's answer for a path
+    // no route serves, which echoes the path, stay inside.
+    const unmatched =
+      status === 404 && refusal.success && refusal.data.message.startsWith("Cannot GET /");
+    if (status >= 400 && status < 500 && refusal.success && !unmatched) {
+      throw new HttpException(refusal.data.message, status);
+    }
+    throw new BadGatewayException(NO_ANSWER);
   }
 }
 
