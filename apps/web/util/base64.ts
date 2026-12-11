@@ -1,3 +1,5 @@
+import { decodeBase64Text } from "@repo/api/transforms/base64-text";
+
 /**
  * Safely decode base64 content
  * @param content - The base64 encoded string or null
@@ -6,14 +8,7 @@
 export const decodeBase64 = (content: string | null): string => {
   if (!content) return "";
   try {
-    const binary = atob(content);
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-    try {
-      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    } catch {
-      // Content saved by the old Latin1 `btoa` path (e.g. "25°C").
-      return binary;
-    }
+    return decodeBase64Text(content);
   } catch {
     return "Error decoding content";
   }

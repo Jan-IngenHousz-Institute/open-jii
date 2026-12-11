@@ -316,6 +316,25 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
     },
   );
 
+  it("reads a macro saved by the old Latin-1 web path, at the tool and at its address", async () => {
+    const userId = await app.createTestUser();
+    const macro = await app.createMacro({
+      name: "Legacy macro",
+      code: btoa("temp = 25°C\n"),
+      createdBy: userId,
+    });
+    const client = await connect(userId);
+
+    try {
+      const answer = await fetchItem(client, { id: macro.id, type: "macro" });
+      expect(JSON.parse(answer.content)).toMatchObject({ code: "temp = 25°C\n" });
+      const read = await client.readResource({ uri: answer.uri });
+      expect(read.contents[0]).toMatchObject({ text: JSON.stringify(answer) });
+    } finally {
+      await client.close();
+    }
+  });
+
   it("serves the same answer at each item's address, kept private to the caller", async () => {
     const userId = await app.createTestUser();
     const items = await createItems(userId);
