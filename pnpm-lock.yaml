@@ -1948,6 +1948,9 @@ importers:
       '@react-email/components':
         specifier: ^0.3.3
         version: 0.3.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      '@repo/api':
+        specifier: workspace:*
+        version: link:../api
       '@repo/cms':
         specifier: workspace:*
         version: link:../cms
