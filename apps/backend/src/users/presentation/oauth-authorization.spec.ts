@@ -251,6 +251,32 @@ afterAll(async () => {
 });
 
 describe("OAuth authorization server", () => {
+  it("only identifies the app when the consent query and client ID match a signed request", async () => {
+    const { cookie } = await signIn();
+    const { clientId } = await seedClient();
+    const { location } = await authorize(clientId, cookie);
+    const original = location.search.slice(1);
+    const lookup = (oauth_query: string, client_id = clientId) =>
+      post("/oauth2/public-client-prelogin", { oauth_query, client_id }, cookie);
+
+    const verified = await lookup(original);
+    expect(verified.status).toBe(200);
+    expect(await verified.json()).toMatchObject({
+      client_id: clientId,
+      client_name: "Research app",
+    });
+
+    const changed = new URLSearchParams(original);
+    changed.set("redirect_uri", "https://different.example/callback");
+    const invalid = await lookup(changed.toString());
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).not.toHaveProperty("client_name");
+
+    const wrongClient = await lookup(original, "different-client");
+    expect(wrongClient.status).toBe(401);
+    expect(await wrongClient.json()).not.toHaveProperty("client_name");
+  });
+
   it("revokes all stored tokens for only the researcher's app and requires consent again", async () => {
     const alice = await signIn();
     const bob = await signIn();

@@ -5,7 +5,7 @@ import { getOAuthCookieSession, submitOAuthConsent } from "~/app/actions/oauth-c
 import { AuthBackground } from "~/components/auth/auth-background";
 import { OAuthConsentForm } from "~/components/auth/oauth-consent-form";
 import { PublicNavbar } from "~/components/navigation/public-navbar";
-import { getOAuthAppName, getOAuthConsentRequest } from "~/lib/oauth-consent";
+import { getOAuthConsentRequest, getVerifiedOAuthApp } from "~/lib/oauth-consent";
 import type { SearchParamType, SearchParamsType } from "~/util/searchParams";
 
 async function consentContent({
@@ -26,8 +26,8 @@ async function consentContent({
   const session = await getOAuthCookieSession(cookie);
   if (!session?.user) redirect(`/${locale}/login?${request.query}`);
 
-  const name = await getOAuthAppName(request.clientId, cookie);
-  if (!name) return <OAuthConsentForm error="appUnavailable" />;
+  const app = await getVerifiedOAuthApp(request.clientId, request.query, cookie);
+  if ("error" in app) return <OAuthConsentForm error={app.error} />;
 
   if (!session.user.registered || !z.string().email().safeParse(session.user.email).success) {
     const destination = `/${locale}/oauth/consent?${request.query}`;
@@ -46,7 +46,7 @@ async function consentContent({
     <OAuthConsentForm
       key={request.query}
       app={{
-        name,
+        name: app.name,
         email: session.user.email,
         clientHost: request.clientHost,
         redirectHost: request.redirectHost,

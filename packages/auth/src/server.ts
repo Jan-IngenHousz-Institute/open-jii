@@ -215,6 +215,7 @@ export const auth = betterAuth({
       refreshTokenReuseInterval: 0,
       allowDynamicClientRegistration: false,
       allowUnauthenticatedClientRegistration: false,
+      allowPublicClientPrelogin: true,
       allowClientKeyRotation: false,
       clientPrivileges: () => false,
       resourcePrivileges: () => false,
