@@ -18,6 +18,7 @@ import json
 import os
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
+from functools import cache
 
 from openjii.centrum.constants import DEVICE_LAST_ACTIVITY_TABLE, INGEST_HEALTHCHECKS_TABLE
 from openjii.heartbeat import (
@@ -301,6 +302,8 @@ def sql_time(value: datetime) -> str:
     return f"timestamp'{value.astimezone(timezone.utc):%Y-%m-%d %H:%M:%S}+00:00'"
 
 
+# Several collectors read the same table's half hour.
+@cache
 def commit_versions(table: str, start: datetime, end: datetime) -> tuple[int, int] | None:
     """The streaming commits in [start, end) as a version range, or None when
     there were none. table_changes() refuses a time window with no commits, so

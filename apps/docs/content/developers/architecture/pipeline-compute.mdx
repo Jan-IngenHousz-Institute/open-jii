@@ -56,7 +56,7 @@ On dev, verify a completed batch and an interrupted batch resume without missing
 
 ## Reading a driver's memory
 
-Both classic pipelines deliver their driver and worker logs to the `pipeline-logs` volume in the `centrum` schema, in a folder per pipeline and then per cluster. Without delivery, a driver's logs are gone when its cluster ends.
+Both classic pipelines deliver their driver and worker logs to the `cluster-logs` volume in the `centrum` schema, in a folder per pipeline and then per cluster. Without delivery, a driver's logs are gone when its cluster ends. The volume sits in its own bucket, which removes a log file 14 days after it is written.
 
 The driver's `stdout` carries the JVM's GC log. Each full collection logs `Pause Full ... A->B`, where `B` is the heap still in use afterwards. If `B` climbs for hours, the driver is keeping memory. Once it reaches the old generation's size, the driver spends most of its time collecting, and the pipeline's event log reports `gc_pressure`. The heartbeat export reads the newest driver's log every half hour and publishes how full the old generation is after the latest full collection, per pipeline. The `driver-heap` alert fires above 80%, which in September came about eleven hours before Centrum's driver stalled. Setting `JAVA_TOOL_OPTIONS=-Xlog:gc+classhisto=trace` in the cluster's environment variables adds a class histogram at every full collection, which shows what that memory is. Each histogram lengthens its collection, so remove the setting once it has answered the question.
 

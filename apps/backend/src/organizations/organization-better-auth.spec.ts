@@ -1848,6 +1848,48 @@ describe("organization plugin configuration and protection hooks", () => {
       ).toEqual([]);
     });
   });
+  describe("the profile display flag on memberships Better Auth writes", () => {
+    const flagOf = async (organizationId: string, userId: string) => {
+      const [row] = await testApp.database
+        .select({ showOnProfile: organizationMembers.showOnProfile })
+        .from(organizationMembers)
+        .where(
+          and(
+            eq(organizationMembers.organizationId, organizationId),
+            eq(organizationMembers.userId, userId),
+          ),
+        );
+      return row.showOnProfile;
+    };
+
+    it("starts off for the creator, an added member and an accepted invitation", async () => {
+      const { owner, admin, org } = await orgWithAdmin();
+      const invitee = await signIn("invitee");
+      const invitation = await auth.api.createInvitation({
+        body: { email: invitee.email, role: "member", organizationId: org.id },
+        headers: owner.headers,
+      });
+      await auth.api.acceptInvitation({
+        body: { invitationId: invitation.id },
+        headers: invitee.headers,
+      });
+
+      expect(await flagOf(org.id, owner.userId)).toBe(false);
+      expect(await flagOf(org.id, admin.userId)).toBe(false);
+      expect(await flagOf(org.id, invitee.userId)).toBe(false);
+    });
+
+    it("starts off for a provisioned personal workspace", async () => {
+      const person = await signIn("person");
+
+      const organizationId = await ensurePersonalOrganization(testApp.database, {
+        id: person.userId,
+      });
+
+      expect(await flagOf(organizationId, person.userId)).toBe(false);
+    });
+  });
+
   describe("other people's addresses", () => {
     const leaks = (value: unknown, ...emails: string[]) =>
       emails.filter((email) => JSON.stringify(value).toLowerCase().includes(email.toLowerCase()));
