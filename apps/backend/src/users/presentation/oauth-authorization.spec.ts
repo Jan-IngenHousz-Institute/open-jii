@@ -728,7 +728,7 @@ describe("app connection notices", () => {
         { provide: "DATABASE", useValue: hookDatabase.database },
         {
           provide: NotificationDispatchService,
-          useValue: testApp.module.get(NotificationDispatchService),
+          useValue: testApp.module.get<NotificationDispatchService>(NotificationDispatchService),
         },
       ],
     }).compile();
