@@ -255,8 +255,8 @@ export class ServingStoreAdapter
     const escape = (value: string) => new StoreQueryBuilder().escapeValue(value);
     const sql: Record<ExperimentTableType, string> = {
       static: `SELECT maxOrNull(processed_timestamp) FROM experiment_measurements(${experiment})`,
-      macro: `SELECT maxOrNull(processed_timestamp) FROM experiment_macro_results(${experiment}) WHERE macro_id = ${escape(identifier)}`,
-      upload: `SELECT maxOrNull(uploaded_at) FROM experiment_uploads(${experiment}) WHERE upload_table_id = ${escape(identifier)}`,
+      macro: `SELECT maxOrNull(processed_timestamp) FROM experiment_macro_results(${experiment}) WHERE ifNull(macro_id, '') = ${escape(identifier)}`,
+      upload: `SELECT maxOrNull(uploaded_at) FROM experiment_uploads(${experiment}) WHERE ifNull(upload_table_id, '') = ${escape(identifier)}`,
     };
 
     const result = await this.boundQuery(sql[tableType]);
