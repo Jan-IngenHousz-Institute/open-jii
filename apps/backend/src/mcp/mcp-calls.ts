@@ -7,11 +7,11 @@ import type { McpToolEntry } from "@nestjs/mcp";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 
-export const MCP_TOOL_CALL_MESSAGE = "MCP tool call";
+export const MCP_CALL_MESSAGE = "MCP call";
 
-export type McpToolCallOutcome = "succeeded" | "refused" | "failed";
+export type McpCallOutcome = "succeeded" | "refused" | "failed";
 
-export type McpToolCallReason =
+export type McpCallReason =
   | "unauthorized"
   | "forbidden"
   | "not_found"
@@ -19,14 +19,18 @@ export type McpToolCallReason =
   | "rejected"
   | "error";
 
+/** What was called: a tool by name, or a resource template by name, never the address read. */
+export type McpCallTarget = { tool: string } | { resource: string };
+
 type Settled =
   | { outcome: "succeeded" }
-  | { outcome: Exclude<McpToolCallOutcome, "succeeded">; reason: McpToolCallReason };
+  | { outcome: Exclude<McpCallOutcome, "succeeded">; reason: McpCallReason };
 
+type McpHandler = McpToolEntry["handler"];
 type StandardSchema = NonNullable<McpToolEntry["inputSchema"]>["~standard"];
 type Validation = Awaited<ReturnType<StandardSchema["validate"]>>;
 
-const REFUSALS: Partial<Record<number, McpToolCallReason>> = {
+const REFUSALS: Partial<Record<number, McpCallReason>> = {
   400: "invalid_argument",
   401: "unauthorized",
   403: "forbidden",
@@ -34,27 +38,32 @@ const REFUSALS: Partial<Record<number, McpToolCallReason>> = {
   422: "invalid_argument",
 };
 
+function statusOf(error: unknown): number {
+  if (error instanceof HttpException) return error.getStatus();
+  if (!(error instanceof ProtocolError)) return 500;
+  const data: unknown = error.data;
+  if (typeof data === "object" && data !== null && "status" in data) {
+    if (typeof data.status === "number") return data.status;
+  }
+  return error.code === Number(ProtocolErrorCode.InvalidParams) ? 400 : 500;
+}
+
 /** A not-found answer also stands in for a forbidden one, so both are the caller's side. */
 export function settle(error: unknown): Settled {
-  const status =
-    error instanceof HttpException
-      ? error.getStatus()
-      : error instanceof ProtocolError && error.code === Number(ProtocolErrorCode.InvalidParams)
-        ? 400
-        : 500;
+  const status = statusOf(error);
   if (status >= 500) return { outcome: "failed", reason: "error" };
   return { outcome: "refused", reason: REFUSALS[status] ?? "rejected" };
 }
 
 /**
- * Writes one line per MCP tool call: the tool, the agent and researcher from the verified token,
- * the outcome and the time taken, and nothing the agent sent or the tool answered. Each tool's
- * handler already runs Nest's guards, pipes and filters, so wrapping it sees their refusals; the
- * SDK checks arguments before the handler, so the input schema is wrapped as well.
+ * Writes one line per MCP tool call or resource read: what was called, the agent and researcher
+ * from the verified token, the outcome and the time taken, and nothing the agent sent or was
+ * answered. Each handler already runs Nest's guards, pipes and filters, so wrapping it sees their
+ * refusals; the SDK checks tool arguments before the handler, so input schemas are wrapped too.
  */
 @Injectable()
-export class McpToolCalls implements OnApplicationBootstrap {
-  private readonly logger = new Logger(McpToolCalls.name);
+export class McpCalls implements OnApplicationBootstrap {
+  private readonly logger = new Logger(McpCalls.name);
   private readonly callers = new AsyncLocalStorage<AuthInfo>();
 
   constructor(private readonly registry: McpRegistry) {}
@@ -66,30 +75,35 @@ export class McpToolCalls implements OnApplicationBootstrap {
 
   onApplicationBootstrap(): void {
     for (const tool of this.registry.tools) {
-      this.record(tool);
+      tool.handler = this.recorded({ tool: tool.name }, tool.handler);
+      this.recordArguments(tool);
+    }
+    for (const template of this.registry.resourceTemplates) {
+      template.handler = this.recorded({ resource: template.name }, template.handler);
     }
   }
 
-  private record(tool: McpToolEntry): void {
-    const handler = tool.handler;
-    tool.handler = async (input, context) => {
+  private recorded(target: McpCallTarget, handler: McpHandler): McpHandler {
+    return async (input, context) => {
       const started = performance.now();
       try {
         const value = await handler(input, context);
-        this.write(tool.name, context.authInfo, started, { outcome: "succeeded" });
+        this.write(target, context.authInfo, started, { outcome: "succeeded" });
         return value;
       } catch (error) {
-        this.write(tool.name, context.authInfo, started, settle(error));
+        this.write(target, context.authInfo, started, settle(error));
         throw error;
       }
     };
+  }
 
+  private recordArguments(tool: McpToolEntry): void {
     const schema = tool.inputSchema;
     if (!schema) return;
     const standard = schema["~standard"];
     const refuse = (started: number) => (result: Validation) => {
       if (result.issues) {
-        this.write(tool.name, this.callers.getStore(), started, {
+        this.write({ tool: tool.name }, this.callers.getStore(), started, {
           outcome: "refused",
           reason: "invalid_argument",
         });
@@ -110,11 +124,16 @@ export class McpToolCalls implements OnApplicationBootstrap {
     });
   }
 
-  private write(tool: string, caller: AuthInfo | undefined, started: number, settled: Settled) {
+  private write(
+    target: McpCallTarget,
+    caller: AuthInfo | undefined,
+    started: number,
+    settled: Settled,
+  ) {
     const userId = caller?.extra?.userId;
     this.logger.log({
-      msg: MCP_TOOL_CALL_MESSAGE,
-      tool,
+      msg: MCP_CALL_MESSAGE,
+      ...target,
       clientId: caller?.clientId,
       userId: typeof userId === "string" ? userId : undefined,
       ...settled,
