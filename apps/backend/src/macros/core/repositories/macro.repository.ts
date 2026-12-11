@@ -183,6 +183,7 @@ export class MacroRepository {
       }
 
       const accessScope = accessibleResourceCondition({
+        forSearch: !!search,
         database: this.database,
         resourceType: "macro",
         resourceIdColumn: macros.id,
@@ -216,6 +217,7 @@ export class MacroRepository {
       }
 
       const tier = resourceTierExpression({
+        forSearch: !!search,
         database: this.database,
         resourceType: "macro",
         resourceIdColumn: macros.id,

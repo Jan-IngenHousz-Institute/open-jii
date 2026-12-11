@@ -5,6 +5,7 @@ import { readingResourceCondition } from "../../../common/utils/resource-access-
 
 export function searchableExperimentCondition(database: DatabaseInstance, userId: string): SQL {
   const related = readingResourceCondition({
+    forSearch: true,
     database,
     resourceType: "experiment",
     resourceIdColumn: experiments.id,
