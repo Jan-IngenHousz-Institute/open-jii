@@ -22,6 +22,7 @@ import type * as AuthServer from "@repo/auth/server";
 import {
   eq,
   experimentDashboards,
+  experiments,
   experimentVisualizations,
   jwks,
   protocolMacros,
@@ -38,6 +39,7 @@ import { GlobalSearchUseCase } from "../search/application/use-cases/global-sear
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { DeleteUserUseCase } from "../users/application/use-cases/delete-user/delete-user";
+import { PublishVersionUseCase } from "../workbooks/application/use-cases/publish-version/publish-version";
 import {
   InternalOperationDispatch,
   MAX_OPERATION_RESPONSE_BYTES,
@@ -1103,6 +1105,62 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
         expect.arrayContaining([f.protocol.id, f.publicProtocol.id]),
       );
       expect(listed.result.map(({ id }) => id)).not.toContain(f.otherProtocol.id);
+    });
+  });
+
+  it("answers a published version with private sources as the web API does for a workbook reader", async () => {
+    const f = await fixtures();
+    const protocol = await app.createProtocol({
+      name: "Publisher's private protocol",
+      code: [{ sentinel: "frozen protocol code" }],
+      createdBy: f.owner.id,
+      visibility: "private",
+    });
+    const macro = await app.createMacro({
+      name: "Publisher's private macro",
+      code: "print('frozen macro code')",
+      language: "python",
+      createdBy: f.owner.id,
+      visibility: "private",
+    });
+    const workbook = await app.createWorkbook({
+      name: "Shared workbook with private sources",
+      createdBy: f.owner.id,
+      visibility: "public",
+      cells: [
+        { id: "measure", type: "protocol", payload: { protocolId: protocol.id, version: 1 } },
+        { id: "analyse", type: "macro", payload: { macroId: macro.id, language: "python" } },
+      ],
+    });
+    const published = await app.module.get(PublishVersionUseCase).execute(workbook.id, f.owner.id);
+    assertSuccess(published);
+    const { experiment } = await app.createExperiment({
+      name: "Publisher's private experiment",
+      userId: f.owner.id,
+    });
+    await app.database
+      .update(experiments)
+      .set({ workbookId: workbook.id, workbookVersionId: published.value.id })
+      .where(eq(experiments.id, experiment.id));
+
+    // The second researcher can read the workbook but neither of its sources.
+    for (const name of ["protocols", "macros"] as const) {
+      const id = name === "protocols" ? protocol.id : macro.id;
+      const source = await app.get(`/api/v1/${name}/${id}`).set("Cookie", f.other.cookie);
+      expect(source.status, name).toBeGreaterThanOrEqual(400);
+    }
+    const listed = await rest("workbooks.listWorkbooks", {}, f.other.cookie);
+    expect(JSON.stringify(listed.body)).toContain(workbook.id);
+
+    await withClients([f.other.token], async (otherMcp) => {
+      for (const [name, input] of [
+        ["workbooks.listWorkbooks", {}],
+        ["workbooks.listWorkbooks", { search: "Shared workbook", page: 1 }],
+        ["workbooks.listWorkbookVersions", { id: workbook.id }],
+        ["workbooks.getWorkbookVersion", { id: workbook.id, versionId: published.value.id }],
+      ] as const) {
+        await expectSameAnswer(otherMcp, name, input, f.other.cookie);
+      }
     });
   });
 
