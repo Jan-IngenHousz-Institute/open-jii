@@ -1,7 +1,7 @@
 "use client";
 
 import "quill/dist/quill.snow.css";
-import React from "react";
+import React, { useMemo } from "react";
 
 import { sanitizeRichText } from "../lib/sanitize-rich-text";
 import { cn } from "../lib/utils";
@@ -39,6 +39,10 @@ export function RichTextRenderer({
     "<h2>",
   ];
   const isRichText = EDITOR_BLOCKS.test(content) || htmlTags.some((tag) => content.includes(tag));
+  const sanitized = useMemo(
+    () => (isRichText ? sanitizeRichText(content) : ""),
+    [content, isRichText],
+  );
 
   if (!content || content === "<p><br></p>") {
     return <p className="text-muted-foreground text-sm italic">No description provided</p>;
@@ -76,7 +80,7 @@ export function RichTextRenderer({
           className,
         )}
         style={lineClampStyle}
-        dangerouslySetInnerHTML={{ __html: sanitizeRichText(content) }}
+        dangerouslySetInnerHTML={{ __html: sanitized }}
       />
       <style
         dangerouslySetInnerHTML={{
