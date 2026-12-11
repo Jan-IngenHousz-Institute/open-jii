@@ -500,22 +500,24 @@ export class OrganizationRepository {
     search: string,
     limit: number,
   ): Promise<Result<OrganizationSearchRow[]>> {
-    return tryCatch(async () => {
-      const { match, score } = this.buildDirectorySearch(userId, search);
+    return tryCatch(() => this.searchDirectoryQuery(userId, search, limit));
+  }
 
-      return this.database
-        .select({
-          id: organizations.id,
-          name: organizations.name,
-          description: organizations.description,
-          type: organizations.type,
-          score,
-        })
-        .from(organizations)
-        .where(and(this.visibleOrganizationsCondition(userId), match))
-        .orderBy(desc(score), asc(organizations.id))
-        .limit(limit);
-    });
+  searchDirectoryQuery(userId: string, search: string, limit: number) {
+    const { match, score } = this.buildDirectorySearch(userId, search);
+
+    return this.database
+      .select({
+        id: organizations.id,
+        name: organizations.name,
+        description: organizations.description,
+        type: organizations.type,
+        score: score.as("score"),
+      })
+      .from(organizations)
+      .where(and(this.visibleOrganizationsCondition(userId), match))
+      .orderBy(desc(score), asc(organizations.id))
+      .limit(limit);
   }
 
   /** Whether the caller belongs to the `organizations` row the outer query is on. */

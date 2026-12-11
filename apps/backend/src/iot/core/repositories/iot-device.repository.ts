@@ -195,48 +195,47 @@ export class IotDeviceRepository {
       }[]
     >
   > {
-    return tryCatch(async () => {
-      const name = sql<string>`coalesce(${iotDevices.name}, ${iotDevices.serialNumber})`;
-      const rank = sql<number>`(ts_rank(${iotDevices.searchVector}, ${tsQuery(query)}) + 0.3 * GREATEST(similarity(${name}, ${query}), similarity(${iotDevices.serialNumber}, ${query})))`;
-      const score = searchScore(
-        rank,
-        resourceTierExpression({
-          database: this.database,
-          resourceType: "device",
-          resourceIdColumn: iotDevices.id,
-          organizationIdColumn: iotDevices.organizationId,
-          createdByColumn: iotDevices.createdBy,
-          userId,
-        }),
-      );
-      const rows = await this.database
-        .select({
-          id: iotDevices.id,
-          name: iotDevices.name,
-          serialNumber: iotDevices.serialNumber,
-          deviceType: iotDevices.deviceType,
-          score,
-        })
-        .from(iotDevices)
-        .where(
-          and(
-            this.visibleCondition(userId),
-            or(
-              ftsMatch(iotDevices.searchVector, name, query),
-              ilike(iotDevices.serialNumber, `%${escapeLike(query)}%`),
-            ),
-          ),
-        )
-        .orderBy(desc(score), iotDevices.id)
-        .limit(limit);
+    return tryCatch(() => this.searchQuery(query, userId, limit));
+  }
 
-      return rows.map(({ serialNumber, name, score, ...row }) => ({
-        ...row,
-        name: name ?? serialNumber,
-        description: name !== null ? serialNumber : null,
-        score: Number(score),
-      }));
-    });
+  searchQuery(query: string, userId: string, limit: number) {
+    const name = sql<string>`coalesce(${iotDevices.name}, ${iotDevices.serialNumber})`;
+    const rank = sql<number>`(ts_rank(${iotDevices.searchVector}, ${tsQuery(query)}) + 0.3 * GREATEST(similarity(${name}, ${query}), similarity(${iotDevices.serialNumber}, ${query})))`;
+    const score = searchScore(
+      rank,
+      resourceTierExpression({
+        database: this.database,
+        resourceType: "device",
+        resourceIdColumn: iotDevices.id,
+        organizationIdColumn: iotDevices.organizationId,
+        createdByColumn: iotDevices.createdBy,
+        userId,
+      }),
+    );
+    return this.database
+      .select({
+        id: iotDevices.id,
+        name: name.as("name"),
+        description: sql<
+          string | null
+        >`case when ${iotDevices.name} is not null then ${iotDevices.serialNumber} end`.as(
+          "description",
+        ),
+        deviceType: iotDevices.deviceType,
+        score: score.mapWith(Number).as("score"),
+      })
+      .from(iotDevices)
+      .where(
+        and(
+          this.visibleCondition(userId),
+          or(
+            ftsMatch(iotDevices.searchVector, name, query),
+            ilike(iotDevices.serialNumber, `%${escapeLike(query)}%`),
+          ),
+        ),
+      )
+      .orderBy(desc(score), iotDevices.id)
+      .limit(limit);
   }
 
   private visibleCondition(userId: string) {

@@ -272,7 +272,7 @@ export class MacroRepository {
   }
 
   private baseQuery<T extends Record<string, SQL> = Record<never, never>>(
-    score: SQL<number>,
+    score: SQL<number> | SQL.Aliased<number>,
     extra: T = {} as T,
   ) {
     return this.database
@@ -293,23 +293,27 @@ export class MacroRepository {
     limit?: number,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<MacroSearchRow[]>> {
-    return tryCatch(async () => {
-      const { where, orderBy, score, activitySource } = this.buildListing(filter, activityTotals);
+    return tryCatch(async () =>
+      (await this.findAllQuery(filter, limit, activityTotals)).map(toMacroRow),
+    );
+  }
 
-      let query = this.baseQuery(score);
-      if (activitySource) {
-        query = query.leftJoin(activitySource, sql`${macros.id} = activity_totals.id`);
-      }
-      if (where) {
-        query = query.where(where);
-      }
-      query = query.orderBy(...orderBy);
-      if (limit !== undefined) {
-        query = query.limit(limit);
-      }
+  findAllQuery(filter?: MacroFilter, limit?: number, activityTotals?: ReadonlyMap<string, number>) {
+    const { where, orderBy, score, activitySource } = this.buildListing(filter, activityTotals);
 
-      return (await query).map(toMacroRow);
-    });
+    let query = this.baseQuery(score.as("score"));
+    if (activitySource) {
+      query = query.leftJoin(activitySource, sql`${macros.id} = activity_totals.id`);
+    }
+    if (where) {
+      query = query.where(where);
+    }
+    query = query.orderBy(...orderBy);
+    if (limit !== undefined) {
+      query = query.limit(limit);
+    }
+
+    return query;
   }
 
   /**

@@ -34,6 +34,18 @@ import type {
 const { searchVector: _searchVector, ...definitionColumns } =
   getTableColumns(calibrationDefinitions);
 
+export function parseCalibrationDefinitionFields(row: {
+  family: unknown;
+  captureProcedure: unknown;
+  outputSchema: unknown;
+}) {
+  return {
+    family: zCalibrationFamily.parse(row.family),
+    captureProcedure: zCaptureProcedure.parse(row.captureProcedure),
+    outputSchema: zCalibrationOutputSchema.parse(row.outputSchema),
+  };
+}
+
 @Injectable()
 export class IotCalibrationDefinitionRepository {
   constructor(
@@ -112,39 +124,42 @@ export class IotCalibrationDefinitionRepository {
     limit: number,
   ): Promise<Result<(CalibrationDefinitionDto & { score: number })[]>> {
     return tryCatch(async () => {
-      const scope = accessibleResourceCondition({
-        database: this.database,
-        resourceType: "calibration_definition",
-        resourceIdColumn: calibrationDefinitions.id,
-        organizationIdColumn: calibrationDefinitions.organizationId,
-        visibilityColumn: calibrationDefinitions.visibility,
-        userId,
-      });
-      const visible = or(eq(calibrationDefinitions.createdBy, userId), scope);
-
-      // No related table to probe, so the tier term is zero and relevance alone orders these.
-      const score = searchScore(
-        ftsRank(calibrationDefinitions.searchVector, calibrationDefinitions.name, query),
-        sql<number>`0::numeric`,
-      );
-
-      const results = await this.database
-        .select({ ...definitionColumns, score })
-        .from(calibrationDefinitions)
-        .where(
-          and(
-            visible,
-            ftsMatch(calibrationDefinitions.searchVector, calibrationDefinitions.name, query),
-          ),
-        )
-        .orderBy(desc(score), calibrationDefinitions.id)
-        .limit(limit);
-
+      const results = await this.searchQuery(query, userId, limit);
       return results.map(({ score: rowScore, ...row }) => ({
         ...this.parseRows([row])[0],
         score: Number(rowScore),
       }));
     });
+  }
+
+  searchQuery(query: string, userId: string, limit: number) {
+    const scope = accessibleResourceCondition({
+      database: this.database,
+      resourceType: "calibration_definition",
+      resourceIdColumn: calibrationDefinitions.id,
+      organizationIdColumn: calibrationDefinitions.organizationId,
+      visibilityColumn: calibrationDefinitions.visibility,
+      userId,
+    });
+    const visible = or(eq(calibrationDefinitions.createdBy, userId), scope);
+
+    // No related table to probe, so the tier term is zero and relevance alone orders these.
+    const score = searchScore(
+      ftsRank(calibrationDefinitions.searchVector, calibrationDefinitions.name, query),
+      sql<number>`0::numeric`,
+    );
+
+    return this.database
+      .select({ ...definitionColumns, score: score.as("score") })
+      .from(calibrationDefinitions)
+      .where(
+        and(
+          visible,
+          ftsMatch(calibrationDefinitions.searchVector, calibrationDefinitions.name, query),
+        ),
+      )
+      .orderBy(desc(score), calibrationDefinitions.id)
+      .limit(limit);
   }
 
   // Authorization is enforced upstream by @CanAccess, not owner-scoped here.
@@ -228,9 +243,7 @@ export class IotCalibrationDefinitionRepository {
   private parseRows(rows: Omit<typeof calibrationDefinitions.$inferSelect, "searchVector">[]) {
     return rows.map((row) => ({
       ...row,
-      family: zCalibrationFamily.parse(row.family),
-      captureProcedure: zCaptureProcedure.parse(row.captureProcedure),
-      outputSchema: zCalibrationOutputSchema.parse(row.outputSchema),
+      ...parseCalibrationDefinitionFields(row),
     }));
   }
 }
