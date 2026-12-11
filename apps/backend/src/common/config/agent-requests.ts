@@ -17,14 +17,33 @@ export function agentCaller(): AuthInfo | undefined {
   return agents.getStore();
 }
 
-export function isCimdClientIdWithQuery(clientId: string): boolean {
-  return clientId.includes("?") && URL.parse(clientId)?.protocol === "https:";
+export function isUuid(value: unknown): boolean {
+  return typeof value === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 }
 
-/** The identifier for telemetry. A verified CIMD URL with a query only has an opaque ID here. */
+/** UUIDs, generated client IDs and plain HTTPS metadata URLs can appear verbatim in telemetry. */
+export function clientIdDigestPrefix(clientId: string): "cimd-" | "client-" | undefined {
+  if (isUuid(clientId) || /^[A-Za-z]{32}$/.test(clientId)) return undefined;
+  const url = URL.parse(clientId);
+  if (url?.protocol !== "https:") return "client-";
+  if (clientId.includes("?")) return "cimd-";
+  if (
+    !/^https:\/\/[^/]+\//i.test(clientId) ||
+    /[\s#\\]/.test(clientId) ||
+    url.username ||
+    url.password
+  ) {
+    return "client-";
+  }
+  return undefined;
+}
+
+/** Never fall back to a private client ID if the verifier's digest is missing or malformed. */
 export function agentLogClientId(caller: AuthInfo | undefined): string | undefined {
   if (!caller) return undefined;
-  if (!isCimdClientIdWithQuery(caller.clientId)) return caller.clientId;
+  const prefix = clientIdDigestPrefix(caller.clientId);
+  if (!prefix) return caller.clientId;
   const id = caller.extra?.logClientId;
-  return typeof id === "string" && /^cimd-[0-9a-f]{64}$/.test(id) ? id : undefined;
+  if (typeof id !== "string" || !id.startsWith(prefix)) return undefined;
+  return /^[0-9a-f]{64}$/.test(id.slice(prefix.length)) ? id : undefined;
 }
