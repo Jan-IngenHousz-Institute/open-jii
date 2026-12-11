@@ -1,3 +1,5 @@
+import { METHODS } from "node:http";
+
 import { zFetchItemType } from "@repo/api/domains/search/fetch.tools.schema";
 import { TOOL_NAMES } from "@repo/mcp/tool-registry";
 
@@ -36,6 +38,23 @@ const isTraceRoot = matches(/^1-[0-9a-f]{8}-[0-9a-f]{24}$/);
 
 export const isRequestId = (value: unknown) => isUuid(value) || isTraceRoot(value);
 
+const isHttpMethod = oneOf(METHODS);
+const isAgentRequestUrl = (value: unknown) => value === MCP_PATH;
+
+function isAgentRequestBinding(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Object.keys(value).length === 3 &&
+    "id" in value &&
+    isRequestId(value.id) &&
+    "method" in value &&
+    isHttpMethod(value.method) &&
+    "url" in value &&
+    isAgentRequestUrl(value.url)
+  );
+}
+
 function isClientId(value: unknown): boolean {
   if (typeof value !== "string" || value !== agentCaller()?.clientId) return false;
   if (isUuid(value) || isGeneratedClientId(value)) return true;
@@ -67,6 +86,7 @@ export const AGENT_LOG_FIELDS = new Map<string, (value: unknown) => boolean>([
   ["errorCode", isErrorCode],
   ["errorName", isClassName],
   ["databaseCode", matches(/^[0-9A-Z]{5}$/)],
+  ["req", isAgentRequestBinding],
 ]);
 
 export function agentLogFields(fields: Record<string, unknown>): Record<string, unknown> {

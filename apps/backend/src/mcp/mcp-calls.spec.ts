@@ -400,6 +400,26 @@ describe("a log line written during an agent's request", () => {
     ]);
   });
 
+  it("keeps a serialized MCP request on a child created during the request", () => {
+    const req = { id: "1-5759e988-bd862e3fe1be46a994272793", method: "POST", url: MCP_PATH };
+    const request = { ...req, url: `${req.url}?${sentinel}`, headers: { authorization: sentinel } };
+
+    expect(
+      asAgent(() => PinoLogger.root.child({ req: request }).info({ msg: MCP_CALL_MESSAGE })),
+    ).toEqual([expect.objectContaining({ msg: MCP_CALL_MESSAGE, req })]);
+  });
+
+  it.each([
+    sentinel,
+    { id: sentinel, method: "POST", url: MCP_PATH },
+    { id: "1-5759e988-bd862e3fe1be46a994272793", method: sentinel, url: MCP_PATH },
+    { id: "1-5759e988-bd862e3fe1be46a994272793", method: "POST", url: `/${sentinel}` },
+  ])("drops a request binding carrying input", (req) => {
+    const written = asAgent(() => PinoLogger.root.child({ req }).info({ msg: MCP_CALL_MESSAGE }));
+    expect(written).toEqual([expect.objectContaining({ msg: MCP_CALL_MESSAGE })]);
+    expect(written[0]).not.toHaveProperty("req");
+  });
+
   it("keeps a fixed message and leaves other requests' lines as they are", () => {
     probe.warn(`found ${sentinel}`);
     expect(
