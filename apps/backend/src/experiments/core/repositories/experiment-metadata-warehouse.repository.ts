@@ -6,11 +6,14 @@ import type { MetadataSheetRecord } from "../models/experiment-metadata.model";
 import { DATABRICKS_PORT } from "../ports/databricks.port";
 import type { DatabricksPort } from "../ports/databricks.port";
 
+/** The characters of bound parameters the warehouse takes in one statement. */
+const PARAMETER_LIMIT = 1024 * 1024;
+
 /**
- * The documents one MERGE carries, at least one sheet. The statement API takes 16 MiB of SQL text
- * and does not say whether bound values count, and a backlog can owe hundreds of 5 MB sheets.
+ * The documents one MERGE carries, at least one sheet. What it leaves of the limit is room for
+ * the ids and times of a claim's sheets.
  */
-const MERGE_BYTES = 4 * 1024 * 1024;
+const MERGE_BYTES = PARAMETER_LIMIT - 128 * 1024;
 
 interface SheetDocument {
   sheet: MetadataSheetRecord;

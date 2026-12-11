@@ -96,11 +96,11 @@ describe("ExperimentMetadataWarehouseRepository", () => {
       );
     });
 
-    it("splits large sheets over statements of at most 4 MiB of documents", async () => {
+    it("splits large sheets over statements the warehouse takes", async () => {
       const execute = vi
         .spyOn(databricksPort, "executeSqlQuery")
         .mockResolvedValue(success(emptySchemaData));
-      const large = () => sheet({ metadata: { note: "x".repeat(1_500_000) } });
+      const large = () => sheet({ metadata: { note: "x".repeat(400_000) } });
       const sheets = [large(), large(), large()];
 
       assertSuccess(await repository.merge(sheets, canContinue));
@@ -112,6 +112,23 @@ describe("ExperimentMetadataWarehouseRepository", () => {
           .map(({ value }) => value),
       );
       expect(written).toEqual([[sheets[0].id, sheets[1].id], [sheets[2].id]]);
+    });
+
+    it("keeps each statement's parameters under the warehouse's 1,048,576 characters", async () => {
+      const execute = vi
+        .spyOn(databricksPort, "executeSqlQuery")
+        .mockResolvedValue(success(emptySchemaData));
+      const sheets = Array.from({ length: 19 }, () =>
+        sheet({ metadata: { note: "x".repeat(176_000) } }),
+      );
+
+      assertSuccess(await repository.merge(sheets, canContinue));
+
+      const sizes = execute.mock.calls.map(([, , parameters]) =>
+        (parameters ?? []).reduce((total, { value }) => total + (value ?? "").length, 0),
+      );
+      expect(sizes.length).toBeGreaterThan(1);
+      expect(Math.max(...sizes)).toBeLessThan(1_048_576);
     });
 
     it("writes a sheet larger than the cap alone", async () => {
@@ -224,8 +241,8 @@ describe("ExperimentMetadataWarehouseRepository", () => {
   describe("statementGroups", () => {
     const sheet = (bytes: number) => ({ id: faker.string.uuid(), bytes });
 
-    it("puts sheets in groups of at most 4 MiB, in the order given", () => {
-      const sizes = [sheet(3_000_000), sheet(1_000_000), sheet(2_000_000), sheet(10)];
+    it("puts sheets in groups one statement can carry, in the order given", () => {
+      const sizes = [sheet(600_000), sheet(200_000), sheet(400_000), sheet(10)];
 
       expect(repository.statementGroups(sizes)).toEqual([
         [sizes[0].id, sizes[1].id],

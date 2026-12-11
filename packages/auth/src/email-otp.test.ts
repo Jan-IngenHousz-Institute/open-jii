@@ -716,10 +716,10 @@ describe("openJiiEmailOTP", () => {
         expect(auth.sendEmail).toHaveBeenCalledTimes(1);
       });
 
-      it("stores the stand-in code encrypted, under the pair, with nothing sent", async () => {
+      it("stores the stand-in code encrypted for the account and new address, with nothing sent", async () => {
         const auth = createAuth(unconfigured);
         await addressAccount(auth, "lukas@wur.nl");
-        const { cookie } = await addressAccount(auth, CURRENT_EMAIL);
+        const { cookie, user } = await addressAccount(auth, CURRENT_EMAIL);
         const codesBefore = auth.tables.verification.length;
 
         await auth.request("/email-otp/request-email-change", {
@@ -729,7 +729,7 @@ describe("openJiiEmailOTP", () => {
 
         const rows = auth.tables.verification.slice(codesBefore) as Record<string, unknown>[];
         expect(rows).toHaveLength(1);
-        expect(rows[0].identifier).toBe(`change-email-otp-${CURRENT_EMAIL}-lukas@wur.nl`);
+        expect(rows[0].identifier).toBe(`change-email-otp-${String(user.id)}:lukas@wur.nl`);
         expect(rows[0].value).toMatch(/^[0-9a-f]+:0$/);
         const lifetime = (rows[0].expiresAt as Date).getTime() - Date.now();
         expect(lifetime).toBeGreaterThan(290_000);
@@ -749,7 +749,7 @@ describe("openJiiEmailOTP", () => {
           }),
         ]);
         await addressAccount(auth, "lukas@wur.nl");
-        const { cookie } = await addressAccount(auth, CURRENT_EMAIL);
+        const { cookie, user } = await addressAccount(auth, CURRENT_EMAIL);
         const codesBefore = auth.tables.verification.length;
 
         const requested = await auth.request("/email-otp/request-email-change", {
@@ -761,26 +761,26 @@ describe("openJiiEmailOTP", () => {
         expect(seen).toEqual([CURRENT_EMAIL]);
         const rows = auth.tables.verification.slice(codesBefore) as Record<string, unknown>[];
         expect(rows.map((row) => row.identifier)).toEqual([
-          `change-email-otp-${CURRENT_EMAIL}-lukas@wur.nl`,
+          `change-email-otp-${String(user.id)}:lukas@wur.nl`,
         ]);
       });
 
-      it("refuses a code issued to another account whose address pair joins the same, as a wrong code", async () => {
+      it("keeps a code and its attempt count with the account it was issued to", async () => {
         const auth = createAuth(unconfigured);
-        const issuedTo = await addressAccount(auth, "a@evil.com");
-        const other = await addressAccount(auth, "a@evil.com-foo.org");
+        const issuedTo = await addressAccount(auth, CURRENT_EMAIL);
+        const other = await addressAccount(auth, "lukas@wur.nl");
         const bystander = await addressAccount(auth, "petra@uu.nl");
-        const sharedKey = "change-email-otp-a@evil.com-foo.org-b@outlook.com";
+        const issuedKey = `change-email-otp-${String(issuedTo.user.id)}:${NEW_EMAIL}`;
 
         await auth.request("/email-otp/request-email-change", {
           cookie: issuedTo.cookie,
-          body: { newEmail: "foo.org-b@outlook.com" },
+          body: { newEmail: NEW_EMAIL },
         });
         const { otp, email } = sentCode(auth.sendEmail);
-        expect(email).toBe("foo.org-b@outlook.com");
+        expect(email).toBe(NEW_EMAIL);
         expect(
           (auth.tables.verification as Record<string, unknown>[]).filter(
-            (row) => row.identifier === sharedKey,
+            (row) => row.identifier === issuedKey,
           ),
         ).toHaveLength(1);
 
@@ -795,23 +795,23 @@ describe("openJiiEmailOTP", () => {
 
         const borrowed = await auth.request("/email-otp/change-email", {
           cookie: other.cookie,
-          body: { newEmail: "b@outlook.com", otp },
+          body: { newEmail: NEW_EMAIL, otp },
         });
 
         expect(borrowed.status).toBe(wrong.status);
         expect(await borrowed.json()).toEqual(await wrong.json());
-        expect(other.user.email).toBe("a@evil.com-foo.org");
+        expect(other.user.email).toBe("lukas@wur.nl");
         const counted = (auth.tables.verification as Record<string, unknown>[]).find(
-          (row) => row.identifier === sharedKey,
+          (row) => row.identifier === issuedKey,
         );
-        expect(counted?.value).toMatch(/:1$/);
+        expect(counted?.value).toMatch(/:0$/);
 
         const changed = await auth.request("/email-otp/change-email", {
           cookie: issuedTo.cookie,
-          body: { newEmail: "foo.org-b@outlook.com", otp },
+          body: { newEmail: NEW_EMAIL, otp },
         });
         expect(changed.status).toBe(200);
-        expect(issuedTo.user.email).toBe("foo.org-b@outlook.com");
+        expect(issuedTo.user.email).toBe(NEW_EMAIL);
       });
 
       it("answers a code confirmed after its lifetime as expired, alike for a free and a taken address", async () => {

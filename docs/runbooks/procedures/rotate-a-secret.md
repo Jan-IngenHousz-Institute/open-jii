@@ -30,19 +30,24 @@ someone who could read it leaves, or when it may have leaked.
    webhook, which is a single value with no key. The command prints which keys of that secret still have
    no value. In the AWS console, edit the secret's JSON and change only that key.
 3. **Restart what reads it**, from the table: a service reads a secret when it starts, not after.
-   When the commit's backend image is already in ECR, the backend's deploy reuses it instead of
-   building, so a restart needs nothing new merged or released.
+   The backend's deploy redeploys the image a release built for the commit, so a restart needs
+   nothing new merged or released.
    - dev: dispatch the app's deploy workflow (`deploy-backend.yml`, `deploy-nextjs-opennext.yml`) on
      `main`. For the backend, pass the commit dev runs as `ref`, which its image's tag names.
-     Without it the deploy takes main's latest commit, and builds it when no backend change produced
-     an image for it:
+     Without it the deploy takes main's latest commit, and fails when no release built an image for
+     it:
      ```bash
      image=$(aws ecs describe-task-definition --profile <profile> --task-definition "$(aws ecs describe-services \
        --profile <profile> --cluster backend-cluster-dev --services backend-dev \
        --query 'services[0].taskDefinition' --output text)" \
        --query 'taskDefinition.containerDefinitions[0].image' --output text)
-     gh workflow run deploy-backend.yml --ref main -f environment=dev -f ref="${image##*:}"
+     if [[ ${image##*:} =~ ^[0-9a-f]{40}$ ]]; then
+       gh workflow run deploy-backend.yml --ref main -f environment=dev -f ref="${image##*:}"
+     else
+       echo "The backend runs no image tagged with a commit: '$image'"
+     fi
      ```
+     A failed read dispatches nothing.
    - prod: start the PROD Release Workflow from the current `release/*` branch with the app in
      `deploy_app` and `deploy_infrastructure` off. It passes the `prod-approval` gate like any release.
 4. **Check** the restarted app works with the new value: it now reads nothing else, so this is the

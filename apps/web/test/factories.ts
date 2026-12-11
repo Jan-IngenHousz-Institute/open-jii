@@ -620,7 +620,7 @@ export function createMyOrganization(overrides: Partial<MyOrganization> = {}): M
   };
 }
 
-/** A roster row. `role` is stored verbatim by Better Auth, hence the plain string. */
+/** A roster row that can carry a legacy role value. */
 export function createOrganizationMember(
   overrides: Partial<OrganizationMember> = {},
 ): OrganizationMember {
