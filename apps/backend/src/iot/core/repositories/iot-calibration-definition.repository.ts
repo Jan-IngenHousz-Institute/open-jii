@@ -170,7 +170,7 @@ export class IotCalibrationDefinitionRepository {
           ftsMatch(calibrationDefinitions.searchVector, calibrationDefinitions.name, query),
         ),
       )
-      .orderBy(desc(score), calibrationDefinitions.id)
+      .orderBy((fields) => [desc(fields.score), calibrationDefinitions.id])
       .limit(limit);
   }
 

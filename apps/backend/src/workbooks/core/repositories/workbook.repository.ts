@@ -10,7 +10,6 @@ import {
   desc,
   ensurePersonalOrganization,
   eq,
-  exists,
   experiments,
   getTableColumns,
   ilike,
@@ -27,7 +26,7 @@ import {
   workbookVersions,
   workbooks,
 } from "@repo/database";
-import type { DatabaseInstance, SQL } from "@repo/database";
+import type { DatabaseInstance, SQL, SQLWrapper } from "@repo/database";
 
 import {
   activityTotalsSource,
@@ -138,12 +137,22 @@ function cellTypeCountsSql() {
   )`;
 }
 
-// Set of protocol/macro ids referenced by the workbook's cells.
-function cellRefIds(cellType: "protocol" | "macro", idKey: "protocolId" | "macroId") {
-  return sql`(
-    SELECT (cell->'payload'->>${idKey})::uuid
-    FROM jsonb_array_elements(${workbooks.cells}) AS cell
-    WHERE cell->>'type' = ${cellType}
+// A cell can retain a stale name. Only a visible, live child can supply a match.
+function matchesCell(cellType: "protocol" | "macro", ids: SQLWrapper) {
+  const idKey = cellType === "protocol" ? "protocolId" : "macroId";
+  // This scan can reach legacy cells outside the visible page. An invalid reference
+  // must not prevent a search for a different workbook.
+  const uuid = "[0-9a-f]{4}(-?[0-9a-f]{4}){7}";
+  const validRef = `^(${uuid}|[{]${uuid}[}])$`;
+  const ref = sql`cell->'payload'->>${idKey}`;
+  return sql`${workbooks.id} in (
+    select w.id from ${workbooks} w
+    cross join lateral jsonb_array_elements(
+      case when jsonb_typeof(w.cells) = 'array' then w.cells end
+    ) as cell
+    where cell->>'type' = ${cellType}
+      and case when ${ref} ~* ${validRef}
+               then (${ref})::uuid end in ${ids}
   )`;
 }
 
@@ -212,32 +221,29 @@ export class WorkbookRepository {
       const creatorMatch = (term: string) =>
         sql`(${profiles.activated} = true AND ${isNull(profiles.deletedAt)} AND ${ilike(creatorName, `%${escapeLike(term)}%`)})`;
       const linkedExperimentMatch = (term: string) =>
-        exists(
+        inArray(
+          workbooks.id,
           this.database
-            .select()
+            .select({ id: experiments.workbookId })
             .from(experiments)
             .where(
               and(
-                eq(experiments.workbookId, workbooks.id),
+                isNotNull(experiments.workbookId),
                 visibleExperimentCondition(this.database, filter?.userId, true),
                 ftsMatch(experiments.searchVector, experiments.name, term),
               ),
             ),
         );
 
-      // Match a protocol/macro referenced by a cell, by the LIVE entity name (cells store the id;
-      // the payload name is optional and can go stale). Scope each linked child to the caller's
-      // access (undiscoverability): a private child the caller can't read must not make its
-      // parent workbook surface for a name probe. Without a caller, only public children match.
       const linkedProtocolMatch = (term: string) =>
-        exists(
+        matchesCell(
+          "protocol",
           this.database
-            .select()
+            .select({ id: protocols.id })
             .from(protocols)
             .where(
               and(
                 ftsMatch(protocols.searchVector, protocols.name, term),
-                sql`${protocols.id} IN ${cellRefIds("protocol", "protocolId")}`,
                 accessibleResourceCondition({
                   forSearch: true,
                   database: this.database,
@@ -251,14 +257,14 @@ export class WorkbookRepository {
             ),
         );
       const linkedMacroMatch = (term: string) =>
-        exists(
+        matchesCell(
+          "macro",
           this.database
-            .select()
+            .select({ id: macros.id })
             .from(macros)
             .where(
               and(
                 ftsMatch(macros.searchVector, macros.name, term),
-                sql`${macros.id} IN ${cellRefIds("macro", "macroId")}`,
                 accessibleResourceCondition({
                   forSearch: true,
                   database: this.database,
@@ -328,19 +334,20 @@ export class WorkbookRepository {
         createdByColumn: workbooks.createdBy,
         userId: filter?.userId,
       });
-      // Browsing has no term to rank against. Skipping the score here matters most for
-      // workbooks: its rank re-runs four correlated linked-entity probes per row.
-      const score = search
-        ? searchScore(
-            sql<number>`(${ftsRank(workbooks.searchVector, workbooks.name, search)} + ${crossTableBonus(
-              creatorMatch(search),
-              linkedExperimentMatch(search),
-              linkedProtocolMatch(search),
-              linkedMacroMatch(search),
-            )})`,
-            tier,
-          )
-        : sql<number>`0::int`;
+      // Browsing has no search term, so it can skip the linked matches entirely.
+      const score = (
+        search
+          ? searchScore(
+              sql<number>`(${ftsRank(workbooks.searchVector, workbooks.name, search)} + ${crossTableBonus(
+                creatorMatch(search),
+                linkedExperimentMatch(search),
+                linkedProtocolMatch(search),
+                linkedMacroMatch(search),
+              )})`,
+              tier,
+            )
+          : sql<number>`0::int`
+      ).as("score");
 
       // Both orderings end on `id` so paging never drops or repeats a row on ties.
       const authorName = sql<
@@ -380,7 +387,7 @@ export class WorkbookRepository {
     }
   }
 
-  private baseQuery(score: SQL<number> | SQL.Aliased<number>, userId?: string) {
+  private baseQuery(score: SQL.Aliased<number>, userId?: string) {
     return this.database
       .select({
         workbooks: workbookListColumns,
@@ -412,7 +419,7 @@ export class WorkbookRepository {
   ) {
     const { where, orderBy, score, activitySource } = this.buildListing(filter, activityTotals);
 
-    let query = this.baseQuery(score.as("score"), filter?.userId);
+    let query = this.baseQuery(score, filter?.userId);
     if (activitySource) {
       query = query.leftJoin(activitySource, sql`${workbooks.id} = activity_totals.id`);
     }

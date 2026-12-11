@@ -235,7 +235,7 @@ export class IotDeviceRepository {
           ),
         ),
       )
-      .orderBy(desc(score), iotDevices.id)
+      .orderBy((fields) => [desc(fields.score), iotDevices.id])
       .limit(limit);
   }
 

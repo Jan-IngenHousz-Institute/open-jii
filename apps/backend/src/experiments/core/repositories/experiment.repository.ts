@@ -424,24 +424,21 @@ export class ExperimentRepository {
         conditions.push(inArray(experiments.visibility, visibilities));
       }
 
-      // Cross-table fields matched at query time (can't live in the generated search_vector):
-      // creator via the `profiles` join, collaborators/locations via `exists` subqueries.
-      // `memberProfiles` is aliased to avoid colliding with the creator join.
-      // Deactivated/deleted accounts are excluded.
+      // The creator join already uses profiles. The alias keeps collaborator matches independent.
       const memberProfiles = alias(profiles, "member_profiles");
       const creatorName = sql<string>`(${profiles.firstName} || ' ' || ${profiles.lastName})`;
       const creatorMatch = (term: string) =>
         sql`(${profiles.activated} = true AND ${isNull(profiles.deletedAt)} AND ${ilike(creatorName, `%${escapeLike(term)}%`)})`;
       const memberMatch = (term: string) =>
-        exists(
+        inArray(
+          experiments.id,
           this.database
-            .select()
+            .select({ resourceId: resourceGrants.resourceId })
             .from(resourceGrants)
             .innerJoin(memberProfiles, eq(memberProfiles.userId, resourceGrants.granteeId))
             .where(
               and(
                 eq(resourceGrants.resourceType, "experiment"),
-                eq(resourceGrants.resourceId, experiments.id),
                 eq(resourceGrants.granteeType, "user"),
                 eq(memberProfiles.activated, true),
                 isNull(memberProfiles.deletedAt),
@@ -454,20 +451,18 @@ export class ExperimentRepository {
         );
       const locationMatch = (term: string) => {
         const like = `%${escapeLike(term)}%`;
-        return exists(
+        return inArray(
+          experiments.id,
           this.database
-            .select()
+            .select({ experimentId: experimentLocations.experimentId })
             .from(experimentLocations)
             .where(
-              and(
-                eq(experimentLocations.experimentId, experiments.id),
-                or(
-                  ilike(experimentLocations.name, like),
-                  ilike(experimentLocations.country, like),
-                  ilike(experimentLocations.region, like),
-                  ilike(experimentLocations.municipality, like),
-                  ilike(experimentLocations.addressLabel, like),
-                ),
+              or(
+                ilike(experimentLocations.name, like),
+                ilike(experimentLocations.country, like),
+                ilike(experimentLocations.region, like),
+                ilike(experimentLocations.municipality, like),
+                ilike(experimentLocations.addressLabel, like),
               ),
             ),
         );
@@ -493,15 +488,17 @@ export class ExperimentRepository {
       // Relevance: vector/name rank dominates; cross-table matches add a small capped bonus, so a
       // name match always outranks one matched only by a related field. Browsing has no term to
       // rank against, so it selects a constant rather than paying for empty-term probes per row.
-      const score = search
-        ? searchScore(
-            sql<number>`(${ftsRank(experiments.searchVector, experiments.name, search)} + ${crossTableBonus(
-              creatorMatch(search),
-              sql`(${memberMatch(search)} OR ${locationMatch(search)})`,
-            )})`,
-            tier,
-          )
-        : sql<number>`0::int`;
+      const score = (
+        search
+          ? searchScore(
+              sql<number>`(${ftsRank(experiments.searchVector, experiments.name, search)} + ${crossTableBonus(
+                creatorMatch(search),
+                sql`(${memberMatch(search)} OR ${locationMatch(search)})`,
+              )})`,
+              tier,
+            )
+          : sql<number>`0::int`
+      ).as("score");
 
       // Browse keeps tiers strict and recency within them; search folds tier into one
       // score so a strong public match can still beat a weak owned one. Both end on
@@ -536,7 +533,6 @@ export class ExperimentRepository {
       return {
         where,
         orderBy,
-        score,
         fields: { ...experimentFields, score },
         activitySource: sortsByActivity(sort)
           ? activityTotalsSource(activityTotals ?? new Map())
@@ -586,7 +582,7 @@ export class ExperimentRepository {
     sort?: ExperimentSort,
     activityTotals?: ReadonlyMap<string, number>,
   ) {
-    const { where, orderBy, fields, score, activitySource } = this.buildListing(
+    const { where, orderBy, fields, activitySource } = this.buildListing(
       userId,
       scope,
       statuses,
@@ -600,7 +596,6 @@ export class ExperimentRepository {
       .select({
         ...fields,
         organizationName: fields.organizationName.as("organization_name"),
-        score: score.as("score"),
       })
       .from(experiments)
       .leftJoin(profiles, eq(experiments.createdBy, profiles.userId))
