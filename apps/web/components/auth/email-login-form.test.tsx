@@ -1,7 +1,12 @@
+import { createSession } from "@/test/factories";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { QueryProvider } from "~/providers/QueryProvider";
 
 import { authClient, cancelPasskeyCeremony } from "@repo/auth/client";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { EmailLoginForm } from "./email-login-form";
 
@@ -70,6 +75,72 @@ async function submitOTP(value = "123456") {
   const input = screen.getByTestId("otp-input");
   await user.clear(input);
   await user.type(input, value);
+}
+
+// What the passkey client resolves once WebAuthnAbortService cancels its pending ceremony.
+const ceremonyAborted = {
+  data: null,
+  error: {
+    code: "ERROR_CEREMONY_ABORTED",
+    message: "Auth cancelled",
+    status: 400,
+    statusText: "BAD_REQUEST",
+  },
+};
+
+function holdPasskeyUntilCancelled() {
+  vi.mocked(authClient.signIn.passkey).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        vi.mocked(cancelPasskeyCeremony).mockImplementation(() => resolve(ceremonyAborted));
+      }),
+  );
+}
+
+type PasskeyResult = Awaited<ReturnType<typeof authClient.signIn.passkey>>;
+
+// What the passkey client resolves when its options arrive after the webauthn input has gone.
+const optionsAfterInputGone: PasskeyResult = {
+  data: null,
+  error: {
+    code: "AUTH_CANCELLED",
+    message: "Auth cancelled",
+    status: 400,
+    statusText: "BAD_REQUEST",
+  },
+};
+
+function holdPasskeyResult() {
+  let release: (result: PasskeyResult) => void = () => undefined;
+  vi.mocked(authClient.signIn.passkey).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  );
+  // Cancelling does nothing until the ceremony has its options and has started.
+  vi.mocked(cancelPasskeyCeremony).mockImplementation(() => undefined);
+  return (result: PasskeyResult) => release(result);
+}
+
+function renderInAppQueryClient(ui: React.ReactElement) {
+  let client: QueryClient | undefined;
+
+  function CaptureClient() {
+    client = useQueryClient();
+    return null;
+  }
+
+  const { router, unmount } = render(
+    <QueryProvider>
+      {ui}
+      <CaptureClient />
+    </QueryProvider>,
+  );
+  if (!client) {
+    throw new Error("no query client was provided");
+  }
+  return { client, router, unmount };
 }
 
 describe("EmailLoginForm", () => {
@@ -165,6 +236,135 @@ describe("EmailLoginForm", () => {
       await submitEmail();
 
       expect(cancelPasskeyCeremony).toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
+  it("shows no error toast when continuing with email cancels the passkey autofill attempt", async () => {
+    holdPasskeyUntilCancelled();
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
+      configurable: true,
+    });
+    try {
+      const { client } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
+      await waitFor(() =>
+        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
+      );
+
+      await submitEmail();
+
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expect(toast).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
+  it.each<[string, PasskeyResult]>([
+    ["passkey options that arrive", optionsAfterInputGone],
+    ["a passkey sign-in that completes", { data: createSession(), error: null }],
+  ])("ignores %s after the code step is shown", async (_, lateResult) => {
+    const release = holdPasskeyResult();
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
+      configurable: true,
+    });
+    try {
+      const { client, router } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
+      await waitFor(() =>
+        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
+      );
+      await submitEmail();
+
+      release(lateResult);
+
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expect(toast).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
+  it("does not start the passkey autofill attempt once the code step is shown", async () => {
+    let reportAvailability: (supported: boolean) => void = () => undefined;
+    const availability = new Promise<boolean>((resolve) => {
+      reportAvailability = resolve;
+    });
+    vi.mocked(authClient.signIn.passkey).mockResolvedValue(optionsAfterInputGone);
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => availability },
+      configurable: true,
+    });
+    try {
+      const { client } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
+      await submitEmail();
+
+      reportAvailability(true);
+      // The form's handler was registered on this promise first, so it has run by now.
+      await availability;
+
+      expect(client.isMutating()).toBe(0);
+      expect(authClient.signIn.passkey).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
+  it("ignores passkey options that arrive after the form unmounts", async () => {
+    const release = holdPasskeyResult();
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
+      configurable: true,
+    });
+    try {
+      const { client, unmount } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
+      await waitFor(() =>
+        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
+      );
+      unmount();
+
+      release(optionsAfterInputGone);
+
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expect(toast).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
+  it("shows the passkey error toast once when a picked autofill passkey fails verification", async () => {
+    vi.mocked(authClient.signIn.passkey).mockResolvedValue({
+      data: null,
+      error: {
+        code: "PASSKEY_NOT_FOUND",
+        message: "Passkey not found",
+        status: 401,
+        statusText: "Unauthorized",
+      },
+    });
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
+      configurable: true,
+    });
+    try {
+      const { router } = render(
+        <QueryProvider>
+          <EmailLoginForm {...defaultProps} />
+        </QueryProvider>,
+      );
+
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith({
+          description: "auth.passkeyError",
+          variant: "destructive",
+        }),
+      );
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(router.push).not.toHaveBeenCalled();
     } finally {
       Reflect.deleteProperty(window, "PublicKeyCredential");
     }
