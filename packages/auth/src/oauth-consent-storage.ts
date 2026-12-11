@@ -60,7 +60,13 @@ const writtenApproval = approvalInput.extend({ id: z.string() });
 type ApprovalGrant = z.infer<typeof approvalGrant>;
 type ApprovalUpdate = Parameters<DBAdapter["update"]>[0];
 
-const consentId = z.guid();
+const postgresUuid = /^[0-9a-f]{4}(?:-?[0-9a-f]{4}){7}$/i;
+
+// PostgreSQL accepts braces and optional separators between four-digit groups.
+export const oauthConsentId = z.string().refine((id) => {
+  const digits = id.startsWith("{") && id.endsWith("}") ? id.slice(1, -1) : id;
+  return postgresUuid.test(digits);
+});
 
 // The claims the provider matches userinfo requests against.
 function supportedClaims(options: BetterAuthOptions) {
@@ -230,7 +236,7 @@ export function withOAuthConsentStorage(
     ...adapter,
     async findOne<T>(input: Parameters<DBAdapter["findOne"]>[0]): Promise<T | null> {
       const id = approvalTargetId(input);
-      if (id !== undefined && !consentId.safeParse(id).success) return null;
+      if (id !== undefined && !oauthConsentId.safeParse(id).success) return null;
       return adapter.findOne<T>(input);
     },
     async create<T extends Record<string, unknown>, R = T>(input: CreateInput<T>): Promise<R> {
