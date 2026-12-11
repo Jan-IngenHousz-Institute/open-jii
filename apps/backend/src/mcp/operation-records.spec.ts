@@ -5,12 +5,16 @@ import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
+import { AGENT_LOG_FIELDS } from "../common/config/backend-logger";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { MCP_PATH } from "./mcp-availability.middleware";
 import { MCP_CALL_MESSAGE } from "./mcp-calls";
+import { ENROLLED_OPERATIONS } from "./operation-catalogue";
 
 const app = TestHarness.App;
+const DISPATCH_HEADER = "x-openjii-operation-dispatch";
+const BASE_KEYS = new Set(["level", "time", "pid", "hostname", "name", "req"]);
 const agent = "agent-running-catalogue-reads";
 const REVISIONS = { legacy: "legacy", modern: { pin: "2026-07-28" } } as const;
 type Revision = keyof typeof REVISIONS;
@@ -100,6 +104,8 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
         await client.close();
       }
 
+      expect(written.join("\n")).not.toContain("sentinel");
+
       const fields = ["tool", "operation", "outcome", "reason"] as const;
       expect(
         records().map((line) => Object.fromEntries(fields.map((key) => [key, line[key]]))),
@@ -118,6 +124,58 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
           reason,
         })),
       ]);
+    });
+
+    it("writes the read's lines under the agent policy, named by the read alone", async () => {
+      const searched = "sentinel-searched-6c1f";
+      const userId = await app.createTestUser();
+      const owner = await app.createTestUser();
+      const own = await app.createWorkbook({
+        name: "Own",
+        createdBy: userId,
+        visibility: "private",
+      });
+      const hidden = await app.createWorkbook({
+        name: "Hidden",
+        createdBy: owner,
+        visibility: "private",
+      });
+      const client = await connect(userId, revision);
+      try {
+        const run = (name: string, input: Record<string, unknown>) =>
+          client.callTool({ name: TOOL_REGISTRY.call_operation.name, arguments: { name, input } });
+        expect((await run("protocols.listProtocols", { search: searched })).isError).not.toBe(true);
+        expect((await run("workbooks.listWorkbookVersions", { id: own.id })).isError).not.toBe(
+          true,
+        );
+        expect((await run("workbooks.listWorkbookVersions", { id: hidden.id })).isError).toBe(true);
+        const broken = await run("protocols.listProtocols", { search: `${searched}\u0000` });
+        expect(broken.isError).toBe(true);
+      } finally {
+        await client.close();
+      }
+
+      const all = written.join("\n");
+      expect(
+        [searched, own.id, hidden.id, DISPATCH_HEADER].filter((secret) => all.includes(secret)),
+      ).toEqual([]);
+      // A dispatch value is 32 random bytes in base64url, 43 characters no line otherwise holds.
+      expect(all).not.toMatch(/(?<![\w-])[\w-]{43}(?![\w-])/);
+
+      const names = new Set(ENROLLED_OPERATIONS.map(({ name }) => name));
+      const inner = lines().filter((line) => {
+        const url = (line.req as { url?: string } | undefined)?.url;
+        return url !== undefined && url !== MCP_PATH;
+      });
+      expect(inner.length).toBeGreaterThan(0);
+      for (const line of inner) {
+        expect(names).toContain((line.req as { url: string }).url);
+        expect(Object.keys(line.req as object).sort()).toEqual(["id", "method", "url"]);
+        const extra = Object.keys(line).filter(
+          (key) => !AGENT_LOG_FIELDS.has(key) && !BASE_KEYS.has(key),
+        );
+        expect(extra).toEqual([]);
+      }
     });
   },
 );
