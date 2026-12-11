@@ -180,7 +180,19 @@ vi.mock("@repo/i18n", () => ({
                           ? `${key}:${String(options?.name)}`
                           : key === "errors.missingColumn"
                             ? `${key}:${String(options?.column)}`
-                            : key,
+                            : key.startsWith("settings.ProfileInformationCard.") && options
+                              ? [
+                                  key,
+                                  ...["interest", "label", "number", "max", "count"].flatMap(
+                                    (name) => {
+                                      const value = options[name];
+                                      return typeof value === "string" || typeof value === "number"
+                                        ? [String(value)]
+                                        : [];
+                                    },
+                                  ),
+                                ].join(":")
+                              : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",

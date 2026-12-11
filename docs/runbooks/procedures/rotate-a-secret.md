@@ -32,25 +32,50 @@ someone who could read it leaves, or when it may have leaked.
    webhook, which is a single value with no key. The command prints which keys of that secret still have
    no value. In the AWS console, edit the secret's JSON and change only that key.
 3. **Restart what reads it**, from the table: a service reads a secret when it starts, not after.
-   When the commit's backend image is already in ECR, the backend's deploy reuses it instead of
-   building, so a restart needs nothing new merged or released.
+   The backend's deploy redeploys the image a release built for the commit, so a restart needs
+   nothing new merged or released.
    - dev: dispatch the app's deploy workflow (`deploy-backend.yml`, `deploy-nextjs-opennext.yml`) on
      `main`. For the backend, pass the commit dev runs as `ref`, which its image's tag names.
-     Without it the deploy takes main's latest commit, and builds it when no backend change produced
-     an image for it:
+     Without it the deploy takes main's latest commit, and fails when no release built an image for
+     it:
      ```bash
      image=$(aws ecs describe-task-definition --profile <profile> --task-definition "$(aws ecs describe-services \
        --profile <profile> --cluster backend-cluster-dev --services backend-dev \
        --query 'services[0].taskDefinition' --output text)" \
        --query 'taskDefinition.containerDefinitions[0].image' --output text)
-     gh workflow run deploy-backend.yml --ref main -f environment=dev -f ref="${image##*:}"
+     if [[ ${image##*:} =~ ^[0-9a-f]{40}$ ]]; then
+       gh workflow run deploy-backend.yml --ref main -f environment=dev -f ref="${image##*:}"
+     else
+       echo "The backend runs no image tagged with a commit: '$image'"
+     fi
      ```
+     A failed read dispatches nothing.
    - prod: start the PROD Release Workflow from the current `release/*` branch with the app in
      `deploy_app` and `deploy_infrastructure` off. It passes the `prod-approval` gate like any release.
 4. **Check** the restarted app works with the new value: it now reads nothing else, so this is the
    proof that the new value is right. For Contentful, see below: a page that renders proves little,
    because cached content keeps it rendering after a bad token.
-5. **Revoke the old value** at its source.
+5. **Revoke the old value** at its source. DR reads the auth, Databricks, Contentful and Mailchimp
+   secrets through their replicas in eu-west-1, which take the new value by themselves. A running
+   DR stack reads it only when its apps restart. So while DR serves traffic, first check that the
+   replica is current, which prints `InSync`, then redeploy DR's backend and wait until it runs
+   only the new deployment. `<env>` and `<profile>` are those of the environment DR stands in for,
+   prod, or dev for a drill:
+   ```bash
+   aws secretsmanager describe-secret --secret-id openjii-<secret>-secrets-<env> --region eu-central-1 \
+     --profile <profile> --query 'ReplicationStatus[0].Status'
+   deployment=$(aws ecs update-service --cluster backend-cluster-dr --service backend-dr \
+     --force-new-deployment --region eu-west-1 --profile <profile> \
+     --query "service.deployments[?status=='PRIMARY'].id" --output text)
+   aws ecs wait services-stable --cluster backend-cluster-dr --services backend-dr \
+     --region eu-west-1 --profile <profile>
+   aws ecs describe-services --cluster backend-cluster-dr --services backend-dr --region eu-west-1 \
+     --profile <profile> --query "services[0].deployments[?id=='$deployment'].rolloutState" --output text
+   ```
+   The last command prints `COMPLETED` once the new deployment has replaced the old tasks. Anything
+   else means it rolled back and the old tasks still hold the old value, so keep that value. DR's
+   web reads the Contentful token once per instance and has no restart step yet, so it keeps
+   the old token until it is next deployed.
 
 ## Secrets and what reads them
 

@@ -396,6 +396,11 @@ export const sensorFamilyEnum = pgEnum("sensor_family", [
   "mobile",
 ]);
 
+export interface ProfileLink {
+  label: string;
+  url: string;
+}
+
 // Profiles Table
 export const profiles = pgTable("profiles", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -403,6 +408,18 @@ export const profiles = pgTable("profiles", {
   lastName: varchar("last_name", { length: 100 }).notNull(),
   bio: text("bio"),
   avatarUrl: varchar("avatar_url", { length: 500 }),
+  position: varchar("position", { length: 120 }),
+  affiliation: varchar("affiliation", { length: 200 }),
+  // ISO 3166-1 alpha-2 code.
+  country: varchar("country", { length: 2 }),
+  links: postgresJsJsonb("links")
+    .$type<ProfileLink[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  researchInterests: text("research_interests")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   activated: boolean("activated").default(true).notNull(),
   deletedAt: timestamp("deleted_at"),
   whatsNewLastSeenAt: timestamp("whats_new_last_seen_at"),
@@ -466,6 +483,8 @@ export const organizationMembers = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: text("role").default("member").notNull(),
+    // The member's choice to list this organization on their profile. Not declared to Better Auth.
+    showOnProfile: boolean("show_on_profile").default(false).notNull(),
     ...timestamps,
   },
   (t) => [
