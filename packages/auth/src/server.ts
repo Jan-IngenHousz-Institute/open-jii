@@ -15,6 +15,7 @@ import { AUTH_CLIENT_NETWORK_KEY_HEADER, authSchema, sharedAuthOptions } from ".
 import { openJiiOrganization } from "./organization/plugin.ts";
 import { legacyOAuth2SignIn } from "./providers/legacy-oauth2-sign-in.ts";
 import { orcidProvider } from "./providers/orcid.ts";
+import { signInEmailRateLimit } from "./sign-in-email-rate-limit.ts";
 
 const environmentPrefix = process.env.ENVIRONMENT_PREFIX ?? "dev";
 const clientUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
@@ -119,6 +120,7 @@ export const auth = betterAuth({
     database: sharedAuthOptions.advanced.database,
   },
   plugins: [
+    signInEmailRateLimit(db),
     {
       id: "client-network-rate-limit",
       onRequest(request) {

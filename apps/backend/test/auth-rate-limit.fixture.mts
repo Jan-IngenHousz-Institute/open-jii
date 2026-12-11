@@ -186,11 +186,58 @@ async function exerciseBudgets(
   strictEqual(apiKeySession.text.includes(viewerANetworkKey), false);
 }
 
+async function exerciseEmailBudgets(http: ReturnType<typeof request>) {
+  const inbox = "sign-in-budget@example.com";
+  const other = "separate-inbox@example.com";
+  const postFrom = (address: number, path: string, body: object) =>
+    http
+      .post(`${sharedAuthOptions.basePath}${path}`)
+      .set("X-Forwarded-For", `192.0.2.${address}, ${edge}`)
+      .send(body);
+  const send = (address: number, email: string) =>
+    postFrom(address, sendCodePath, { email, type: "sign-in" });
+  const verify = (address: number, email: string, otp: string) =>
+    postFrom(address, signInPath, { email, otp });
+
+  for (const address of [10, 11, 12, 13, 14]) await send(address, inbox).expect(StatusCodes.OK);
+  await send(15, inbox.toUpperCase())
+    .expect(StatusCodes.TOO_MANY_REQUESTS)
+    .expect("Retry-After", /^\d+$/);
+  await send(15, other).expect(StatusCodes.OK);
+
+  await db.insert(users).values({ name: "Rate limit fixture", email: inbox, emailVerified: true });
+  const { auth } = await import("@repo/auth/server");
+  const { otp } = await auth.api.getVerificationOTP({ query: { email: inbox, type: "sign-in" } });
+  ok(otp);
+  await verify(16, inbox, otp).expect(StatusCodes.OK);
+
+  for (const address of [20, 21, 22, 23]) {
+    await verify(address, inbox, "000000").expect(StatusCodes.BAD_REQUEST);
+  }
+  await verify(24, inbox.toUpperCase(), "000000")
+    .expect(StatusCodes.TOO_MANY_REQUESTS)
+    .expect("Retry-After", /^\d+$/);
+  const { otp: otherOtp } = await auth.api.getVerificationOTP({
+    query: { email: other, type: "sign-in" },
+  });
+  ok(otherOtp);
+  await db.insert(users).values({ name: "Other fixture", email: other, emailVerified: true });
+  await verify(24, other, otherOtp).expect(StatusCodes.OK);
+
+  const rows = await db.select({ key: rateLimits.key }).from(rateLimits);
+  const emailKeys = rows.map(({ key }) => key).filter((key) => key.startsWith("sign-in-email:"));
+  strictEqual(emailKeys.length, 4);
+  ok(emailKeys.every((key) => /^sign-in-email:[0-9a-f]{64}$/.test(key)));
+}
+
 try {
   await app.listen(0, "127.0.0.1");
   const http = request(await app.getUrl());
+  const emailBudgets = process.argv[2] === "email-budgets";
   const restart = process.argv[2] === "reuse-budgets";
-  if (restart) {
+  if (emailBudgets) {
+    await exerciseEmailBudgets(http);
+  } else if (restart) {
     await http
       .post(`${sharedAuthOptions.basePath}${sendCodePath}`)
       .set("X-Forwarded-For", viewerAChain)
@@ -214,24 +261,29 @@ try {
     await exerciseBudgets(http, request(`http://[::1]:${address.port}`));
   }
 
-  assertForwardedWarning(restart ? 1 : 0);
+  if (!emailBudgets) {
+    assertForwardedWarning(restart ? 1 : 0);
 
-  deepStrictEqual(await db.select({ ipAddress: sessions.ipAddress }).from(sessions), [
-    { ipAddress: "" },
-  ]);
+    deepStrictEqual(await db.select({ ipAddress: sessions.ipAddress }).from(sessions), [
+      { ipAddress: "" },
+    ]);
 
-  const rows = await db
-    .select({ key: rateLimits.key, count: rateLimits.count })
-    .from(rateLimits)
-    .orderBy(rateLimits.key);
-  deepStrictEqual(rows, [
-    { key: `fd6b:fea8:203a:609b:ca78:7e60:a7ee:16f7|${sendCodePath}`, count: 3 },
-    { key: `fdcd:c9b6:c82f:18f4:e5d6:eaee:2848:386a|${sendCodePath}`, count: 3 },
-    { key: `fdd2:85fd:3c34:22b0:628b:515a:50cb:5cce|${sendCodePath}`, count: 3 },
-    { key: `fdf6:3b58:6ddf:942e:ebbc:eb70:1b2a:9223|${sendCodePath}`, count: 3 },
-    { key: `${viewerANetworkKey}|${sendCodePath}`, count: 3 },
-    { key: `${viewerANetworkKey}|${signInPath}`, count: 1 },
-  ]);
+    const rows = await db
+      .select({ key: rateLimits.key, count: rateLimits.count })
+      .from(rateLimits)
+      .orderBy(rateLimits.key);
+    deepStrictEqual(
+      rows.filter(({ key }) => !key.startsWith("sign-in-email:")),
+      [
+        { key: `fd6b:fea8:203a:609b:ca78:7e60:a7ee:16f7|${sendCodePath}`, count: 3 },
+        { key: `fdcd:c9b6:c82f:18f4:e5d6:eaee:2848:386a|${sendCodePath}`, count: 3 },
+        { key: `fdd2:85fd:3c34:22b0:628b:515a:50cb:5cce|${sendCodePath}`, count: 3 },
+        { key: `fdf6:3b58:6ddf:942e:ebbc:eb70:1b2a:9223|${sendCodePath}`, count: 3 },
+        { key: `${viewerANetworkKey}|${sendCodePath}`, count: 3 },
+        { key: `${viewerANetworkKey}|${signInPath}`, count: 1 },
+      ],
+    );
+  }
 } finally {
   await app.close();
   logStream.end();
