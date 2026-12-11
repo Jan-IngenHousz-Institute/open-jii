@@ -131,11 +131,7 @@ jobs:
           ignore-unfixed: true
           trivyignores: apps/calibration-sandbox/functions/python/.trivyignore.yaml
 
-      # OpenTofu creates the function pointing at `:latest`, which nothing else pushes.
-      # The first deploy into a repository therefore publishes it once; the tag is
-      # immutable after that and every later deploy is a `:<sha>` the function is
-      # updated to.
-      - name: Push image, and the bootstrap tag if the repository has none
+      - name: Push image
         id: build-image
         if: steps.existing.outputs.exists != 'true'
         run: |
@@ -144,15 +140,6 @@ jobs:
           FULL_IMAGE="${ECR_REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
           echo "Pushing ${FULL_IMAGE}..."
           docker push "${FULL_IMAGE}"
-
-          if ! aws ecr describe-images \
-            --repository-name "${ECR_REPO}" \
-            --image-ids "imageTag=latest" \
-            --output json > /dev/null 2>&1; then
-            echo "No :latest in ${ECR_REPO} yet; publishing this image as the bootstrap tag"
-            docker tag "${FULL_IMAGE}" "${ECR_REGISTRY}/${ECR_REPO}:latest"
-            docker push "${ECR_REGISTRY}/${ECR_REPO}:latest"
-          fi
 
           echo "image=${FULL_IMAGE}" >> $GITHUB_OUTPUT
           echo "Image pushed: ${FULL_IMAGE}"
@@ -164,11 +151,10 @@ jobs:
 
           IMAGE_URI="${ECR_REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
 
-          # On the first deploy into an environment the repository exists and the function
-          # does not: the infrastructure apply that creates it needs the bootstrap tag this
-          # run just pushed, so it comes after. The next run updates the function.
+          # The function may not exist yet: an infrastructure apply of this commit creates it from
+          # the image this run pushed.
           if ! aws lambda get-function --function-name "${FUNCTION_NAME}" --output json > /dev/null 2>&1; then
-            echo "Function ${FUNCTION_NAME} does not exist yet; it is created by the next infrastructure apply from the :latest tag"
+            echo "Function ${FUNCTION_NAME} does not exist yet; an infrastructure apply of this commit creates it from ${IMAGE_URI}"
             echo "updated=false" >> $GITHUB_OUTPUT
             exit 0
           fi
