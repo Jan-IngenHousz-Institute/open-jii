@@ -10,9 +10,15 @@ variable "description" {
 }
 
 variable "schedule" {
-  description = "Cron schedule expression (UTC timezone). Set to null for manual triggering only."
+  description = "Cron schedule expression, on the clock of schedule_timezone. Set to null for manual triggering only."
   type        = string
   default     = null
+}
+
+variable "schedule_timezone" {
+  description = "Time zone the schedule's hours are read in, as a Java time zone ID"
+  type        = string
+  default     = "UTC"
 }
 
 variable "continuous" {

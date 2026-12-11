@@ -2585,6 +2585,28 @@ module "migration_runner_ecr" {
   }
 }
 
+# The web app's OpenNext build, packed as an image so it stays private. Only CI reads and writes it.
+module "web_ecr" {
+  source = "../../modules/ecr"
+
+  aws_region  = var.aws_region
+  environment = var.environment
+
+  repository_name               = "open-jii-web"
+  service_name                  = "web"
+  enable_vulnerability_scanning = true
+  encryption_type               = "KMS"
+  image_tag_mutability          = "IMMUTABLE"
+  create_repository_policy      = false
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "terraform"
+    Component   = "web"
+  }
+}
+
 module "ecr_replication" {
   source = "../../modules/ecr-replication"
 
@@ -3539,6 +3561,7 @@ module "grafana_dashboard" {
   slack_webhook_url              = local.slack_webhooks.grafana
   posthog_project_id             = "80726"
   kinesis_shard_count            = module.kinesis.shard_count
+  kinesis_retention_hours        = module.kinesis.retention_period_hours
   payload_samples_log_group_name = module.iot_core.payload_samples_log_group_name
   storage_buckets = {
     "Raw payload archive"  = module.iot_raw_archive_s3.bucket_id

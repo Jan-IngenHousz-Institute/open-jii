@@ -142,7 +142,7 @@ resource "databricks_job" "this" {
     content {
       pause_status           = "UNPAUSED"
       quartz_cron_expression = var.schedule
-      timezone_id            = "UTC"
+      timezone_id            = var.schedule_timezone
     }
   }
 
