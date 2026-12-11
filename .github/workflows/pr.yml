@@ -121,6 +121,8 @@ jobs:
               infrastructure/ \
               .opentofu-version \
               .github/workflows/tofu.yml \
+              .github/workflows/tofu-plan.yml \
+              .github/workflows/tofu-apply.yml \
               .github/workflows/pr.yml \
               .github/actions/tofu/ | grep -q .; then
             echo "has_infrastructure_changes=true" >> $GITHUB_OUTPUT
@@ -139,7 +141,8 @@ jobs:
               infrastructure/modules/databricks/account-workspace/ \
               infrastructure/modules/databricks/service_principal/ \
               .opentofu-version \
-              .github/workflows/foundation.yml \
+              .github/workflows/foundation-plan.yml \
+              .github/workflows/foundation-apply.yml \
               .github/workflows/pr.yml \
               .github/actions/tofu/ | grep -q .; then
             echo "has_foundation_changes=true" >> $GITHUB_OUTPUT

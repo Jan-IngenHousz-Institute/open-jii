@@ -232,12 +232,11 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    uses: ./.github/workflows/foundation.yml
+    uses: ./.github/workflows/foundation-plan.yml
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
       allow_deletions: ${{ inputs.allow_deletions }}
-      stage: plan
     secrets: inherit
 
   deploy-foundation:
@@ -247,14 +246,13 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    uses: ./.github/workflows/foundation.yml
+    uses: ./.github/workflows/foundation-apply.yml
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
-      stage: apply
     secrets: inherit
 
-  # The plan and its approval, then the apply of exactly that plan, as two calls of one run. The
+  # The plan and its approval, then the apply of exactly that plan, as two jobs of one run. The
   # plan runs beside the builds, after the foundation's plan but before its apply, so an
   # infrastructure change that needs a foundation change of the same release goes out in the next.
   plan-infrastructure:
@@ -269,12 +267,11 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    uses: ./.github/workflows/tofu.yml
+    uses: ./.github/workflows/tofu-plan.yml
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
       allow_deletions: ${{ inputs.allow_deletions }}
-      stage: plan
     secrets: inherit
 
   deploy-infrastructure:
@@ -288,11 +285,9 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    uses: ./.github/workflows/tofu.yml
+    uses: ./.github/workflows/tofu-apply.yml
     with:
       environment: ${{ inputs.environment }}
-      ref: ${{ needs.detect.outputs.deploy_sha }}
-      stage: apply
     secrets: inherit
 
   # Each job below runs only if every deploy job it needs either succeeded or
