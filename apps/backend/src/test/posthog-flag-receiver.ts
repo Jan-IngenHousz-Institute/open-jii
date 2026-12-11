@@ -16,6 +16,8 @@ export async function startPostHogFlagReceiver(
   const evaluations: z.infer<typeof zEvaluation>[] = [];
   /** Every other payload PostHog was sent, such as event batches, decompressed as it would be. */
   const sent: string[] = [];
+  /** The flag requests' bodies as sent, before they are read as evaluations. */
+  const flagRequests: string[] = [];
   async function receive(request: IncomingMessage, response: ServerResponse) {
     const chunks: Buffer[] = [];
     for await (const chunk of request) {
@@ -32,6 +34,7 @@ export async function startPostHogFlagReceiver(
       return;
     }
 
+    flagRequests.push(body);
     const evaluation = zEvaluation.parse(JSON.parse(body));
     evaluations.push(evaluation);
     const flags = Object.fromEntries(
@@ -56,6 +59,7 @@ export async function startPostHogFlagReceiver(
     origin: `http://127.0.0.1:${address.port}`,
     evaluations,
     sent,
+    flagRequests,
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));

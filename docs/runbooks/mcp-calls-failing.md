@@ -20,22 +20,22 @@ MCP SDK's dispatch (`apps/backend/src/mcp/mcp-calls.ts`). Outside that boundary 
 
 Each line carries:
 
-| Field                | What it holds                                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tool` or `resource` | The tool, or the kind of address such as `experiment`, never the address. `unknown` when the agent named a tool or address openJII does not have. |
-| `clientId`, `userId` | The agent's OAuth client and the researcher's account, from the verified token.                                                                   |
-| `outcome`, `reason`  | `succeeded`; `refused` with a reason; or `failed` with `invalid_result` or `error`.                                                               |
-| `durationMs`         | From the moment the call was dispatched to its outcome.                                                                                           |
-| `req.id`             | The request id. The ALB trace root when the agent sent a well-formed one, otherwise generated.                                                    |
+| Field                | What it holds                                                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tool` or `resource` | The tool, or the kind of address such as `experiment`, never the address. `unknown` when the agent named a tool or address openJII does not have.                                          |
+| `clientId`, `userId` | The agent's OAuth client and the researcher's account, from the verified token.                                                                                                            |
+| `outcome`, `reason`  | `succeeded`; `refused` with a reason; or `failed` with `invalid_result` or `error`.                                                                                                        |
+| `durationMs`         | From the moment the call was dispatched to its outcome.                                                                                                                                    |
+| `req.id`             | The request id: the ALB trace root when the agent sent a well-formed one, otherwise generated. A line written outside the request's context, such as from work that outlives it, has none. |
 
 A **failed** call is one the server could not answer: an error inside the tool, or an answer that
 does not match the tool's own output schema (`invalid_result`). A **refused** one is the agent's
 side and is not counted here. Its reasons are `unauthorized`, `forbidden`, `insufficient_scope`,
 `not_found` (also for an unknown tool or address), `invalid_argument` (also for arguments past the
 size limit), `conflict` (a later part of an item that changed since its first part), `rejected`
-(any other 4xx) and `cancelled`. On the 2026-07-28 protocol revision an agent that cancels or hangs
-up ends the call as `cancelled`. On the older stateless revision a cancel cannot reach the running
-call, so the line shows how the tool finished.
+(any other 4xx) and `cancelled`. A dropped connection ends the call as `cancelled` on either
+protocol revision, and so does a cancel on the 2026-07-28 revision. On the older stateless revision
+a cancel notification cannot reach the running call, so the line shows how the tool finished.
 
 A rise in refusals from one agent shows a misconfigured agent. It is on the Platform dashboard's
 External agents row, not on this alert.
@@ -66,9 +66,11 @@ aws logs tail /aws/ecs/backend-service-<env> --since 1h \
 ```
 
 No line written during an agent's request holds what the agent asked for or what it was answered,
-and no error message. PostHog error tracking is the second place to look: the same failure is there
-under the tool's or address kind's name, with its class name, stack frames, `errorCode` and
-`request_id`, but no message.
+and no error message. PostHog error tracking is the second place to look: a failure the error filter
+saw is there under the tool's or address kind's name, with its class name, stack frames,
+`errorCode` and `request_id`, but no message. Not every failed line has an issue: an answer outside
+the tool's schema (`invalid_result`) never reaches the filter, and only deployed environments
+report.
 
 The Platform dashboard's **External agents** row starts collapsed. Open it for calls and reads by
 agent, tool or address, and outcome. Its table lists the 200 largest groups only.
