@@ -331,8 +331,8 @@ export class NotificationRepository {
    * Deletes up to `batchSize` notifications that arrived more than `readAfterDays` ago and
    * have been read, or more than `allAfterDays` ago whatever their state; their deliveries
    * go with them by cascade. Both cut-offs come from the database clock, the one
-   * `created_at` and `read_at` are stamped by. The uncorrelated subquery runs once, so its
-   * `LIMIT` caps the batch.
+   * `created_at` and `read_at` are stamped by. Materializing the candidates applies the
+   * batch limit once even if the DELETE plan scans them more than once.
    */
   async deleteExpiredBatch({
     readAfterDays,
@@ -343,27 +343,25 @@ export class NotificationRepository {
       const readCutoff = sql`(now() AT TIME ZONE 'UTC') - make_interval(days => ${readAfterDays})`;
       const allCutoff = sql`(now() AT TIME ZONE 'UTC') - make_interval(days => ${allAfterDays})`;
 
-      const expired = this.database
-        .select({ id: notifications.id })
-        .from(notifications)
-        .where(
-          and(
-            sql`(SELECT locked FROM retention_lock)`,
-            lt(notifications.createdAt, readCutoff),
-            or(isNotNull(notifications.readAt), lt(notifications.createdAt, allCutoff)),
-          ),
-        )
-        .limit(batchSize)
-        // A prior batch may have committed between this statement's snapshot and lock acquisition.
-        .for("update");
+      const expired = and(
+        lt(notifications.createdAt, readCutoff),
+        or(isNotNull(notifications.readAt), lt(notifications.createdAt, allCutoff)),
+      );
 
-      // The lock and delete share one implicit transaction, so the driver has no COMMIT to send after a disconnect.
+      // One implicit transaction needs no driver COMMIT. FOR UPDATE skips rows a prior batch
+      // deleted between this statement's snapshot and acquisition of the advisory lock.
       const [batch] = await this.database.execute<{ locked: boolean; deleted: number }>(sql`
         WITH retention_lock AS MATERIALIZED (
           SELECT pg_try_advisory_xact_lock(${RETENTION_LOCK}) AS locked
+        ), candidates AS MATERIALIZED (
+          SELECT ${notifications.id}
+          FROM ${notifications}
+          WHERE (SELECT locked FROM retention_lock) AND ${expired}
+          LIMIT ${batchSize}
+          FOR UPDATE
         ), deleted AS (
           DELETE FROM ${notifications}
-          WHERE ${inArray(notifications.id, expired)}
+          WHERE ${notifications.id} IN (SELECT id FROM candidates)
           RETURNING 1
         )
         SELECT locked, (SELECT count(*)::int FROM deleted) AS deleted
