@@ -24,6 +24,12 @@ on:
         type: string
         default: ""
 
+# The release's lock, held from plan to apply, so a manual run and a release never plan from the
+# same state. Each stage releases its own opentofu-* lock when it ends.
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
 jobs:
   plan-infrastructure:
     name: Plan Infrastructure

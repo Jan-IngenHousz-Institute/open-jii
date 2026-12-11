@@ -422,6 +422,50 @@ jobs:
             exit 1
           fi
 
+  # The docs build runs this guard too, but only when the docs package is affected, which a change
+  # to the workflows alone does not make it.
+  deploy_workflow_guard:
+    name: Deploy Workflow Guard
+    runs-on: ubuntu-latest
+    env:
+      DO_NOT_TRACK: 1
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect workflow changes
+        id: changed
+        shell: bash
+        run: |
+          BASE_SHA=${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+          # Fail closed: an unresolvable base would otherwise skip the guard.
+          if ! CHANGES=$(git diff --name-only "$BASE_SHA" HEAD -- .github/workflows/ .github/actions/); then
+            echo "::error::Could not diff against base $BASE_SHA; refusing to skip the deploy workflow guard."
+            exit 1
+          fi
+          if [ -n "$CHANGES" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "✅ Workflow changes detected"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No workflow changes detected"
+          fi
+
+      - name: Setup Node.js and pnpm
+        if: steps.changed.outputs.changed == 'true'
+        uses: ./.github/actions/setup-nodejs-pnpm
+        with:
+          node-version: "26"
+
+      - name: Check the deploy workflows
+        if: steps.changed.outputs.changed == 'true'
+        shell: bash
+        run: pnpm --filter docs check-deploy-workflow
+
   checks:
     name: ${{ matrix.label }}
     needs: detect
@@ -547,9 +591,10 @@ jobs:
           retention-days: 1
 
   build_lint_test:
-    # The main ruleset requires this check by name, so it stands for every job in `checks`.
+    # The main ruleset requires this check by name, so it stands for every job in `checks`, the
+    # Lambda bundles and the deploy workflow guard.
     name: Build, Lint, & Test
-    needs: [detect, checks, lambda_bundle_check]
+    needs: [detect, checks, lambda_bundle_check, deploy_workflow_guard]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -559,11 +604,16 @@ jobs:
           DETECT: ${{ needs.detect.result }}
           CHECKS: ${{ needs.checks.result }}
           LAMBDA_BUNDLES: ${{ needs.lambda_bundle_check.result }}
+          DEPLOY_WORKFLOW_GUARD: ${{ needs.deploy_workflow_guard.result }}
         run: |
-          echo "Detect: $DETECT. Checks: $CHECKS. Lambda bundles: $LAMBDA_BUNDLES."
+          echo "Detect: $DETECT. Checks: $CHECKS. Lambda bundles: $LAMBDA_BUNDLES. Deploy workflow guard: $DEPLOY_WORKFLOW_GUARD."
           # The committed zips share the catalog and lockfile, so a dependency bump must rebuild them.
           if [ "$LAMBDA_BUNDLES" != "success" ]; then
             echo "::error::The committed Lambda bundles do not match a fresh build."
+            exit 1
+          fi
+          if [ "$DEPLOY_WORKFLOW_GUARD" != "success" ]; then
+            echo "::error::The deploy workflows break a rule the deploy workflow guard checks."
             exit 1
           fi
           if [ "$DETECT" != "success" ]; then
