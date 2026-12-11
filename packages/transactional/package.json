@@ -144,6 +144,7 @@
     "@contentful/rich-text-types": "17.0.1",
     "@react-email/components": "^0.3.3",
     "@repo/cms": "workspace:*",
+    "@repo/i18n": "workspace:*",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

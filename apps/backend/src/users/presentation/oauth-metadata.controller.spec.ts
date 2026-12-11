@@ -14,12 +14,6 @@ const { auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server");
 const discoveryDocument = z.record(z.string(), z.unknown());
 const keyBoundTokenField = "dpop_signing_alg_values_supported";
 
-function withoutKeyBoundTokens(document: Record<string, unknown>) {
-  return Object.fromEntries(
-    Object.entries(document).filter(([field]) => field !== keyBoundTokenField),
-  );
-}
-
 beforeAll(async () => {
   await testApp.setup();
 });
@@ -102,7 +96,13 @@ describe("OAuth discovery documents", () => {
 
     for (const [path, document, providerDocument] of served) {
       expect(document, path).not.toHaveProperty(keyBoundTokenField);
-      expect(document, path).toEqual(withoutKeyBoundTokens(providerDocument));
+      const expected = { ...providerDocument };
+      delete expected[keyBoundTokenField];
+      if ("prompt_values_supported" in expected) {
+        expected.claims_parameter_supported = false;
+        expected.prompt_values_supported = ["login", "consent", "none"];
+      }
+      expect(document, path).toEqual(expected);
       expect(document.issuer, path).toBe(mcpIssuer);
       expect(document.id_token_signing_alg_values_supported, path).toEqual(["RS256"]);
       expect(document.grant_types_supported, path).toEqual(

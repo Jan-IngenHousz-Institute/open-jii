@@ -1,7 +1,7 @@
 import type { BetterAuthPlugin } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 
-import { defaultOAuthScopes } from "./mcp.ts";
+import { defaultOAuthScopes, oauthSupportedPrompts } from "./mcp.ts";
 
 const defaultScope = defaultOAuthScopes.join(" ");
 
@@ -11,16 +11,31 @@ interface AuthorizationRequest {
   body?: unknown;
 }
 
-export function defaultScopeContext({ method, query, body }: AuthorizationRequest) {
-  const isForm = method === "POST";
-  const source = isForm ? body : query;
-  const parameters = source && typeof source === "object" ? source : {};
+function authorizationParameters({ method, query, body }: AuthorizationRequest) {
+  const source = method === "POST" ? body : query;
+  return source && typeof source === "object" ? source : {};
+}
+
+export function defaultScopeContext(request: AuthorizationRequest) {
+  const parameters = authorizationParameters(request);
   const needsDefaults =
     !("scope" in parameters) ||
     (typeof parameters.scope === "string" && parameters.scope.trim() === "");
   if (!needsDefaults) return undefined;
   const withDefaults = { ...parameters, scope: defaultScope };
-  return isForm ? { body: withDefaults } : { query: withDefaults };
+  return request.method === "POST" ? { body: withDefaults } : { query: withDefaults };
+}
+
+function unsupportedParameter(request: AuthorizationRequest) {
+  const parameters = authorizationParameters(request);
+  if ("claims" in parameters) return "Explicit claims are not supported. Request scopes instead.";
+  if (
+    "prompt" in parameters &&
+    typeof parameters.prompt === "string" &&
+    parameters.prompt.split(/\s+/).some((prompt) => !oauthSupportedPrompts.includes(prompt))
+  ) {
+    return "The requested prompt is not supported.";
+  }
 }
 
 export function oauthAuthorizationScopes() {
@@ -31,6 +46,13 @@ export function oauthAuthorizationScopes() {
         {
           matcher: (ctx) => ctx.path === "/oauth2/authorize",
           handler: createAuthMiddleware((ctx) => {
+            const error = unsupportedParameter(ctx);
+            if (error) {
+              throw new APIError("BAD_REQUEST", {
+                error: "invalid_request",
+                error_description: error,
+              });
+            }
             const context = defaultScopeContext(ctx);
             return Promise.resolve(context ? { context } : undefined);
           }),

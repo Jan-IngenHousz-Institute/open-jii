@@ -146,6 +146,8 @@ keys, register passkeys, or change organization settings through auth routes.
 
 ### Apps connected with OAuth
 
+openJII grants access through scopes and does not accept the `claims` request parameter.
+
 An app the researcher approves on the consent page gets its tokens from
 `POST /api/v1/auth/oauth2/token`. An authorization request that names the app's key is handled as a
 plain one, and a token request that carries a proof of the app's key is answered with a plain bearer

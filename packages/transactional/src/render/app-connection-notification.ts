@@ -1,5 +1,9 @@
 import { render } from "@react-email/components";
 
+import common from "@repo/i18n/locales/en-US/common.json" with { type: "json" };
+import notifications from "@repo/i18n/locales/en-US/notifications.json" with { type: "json" };
+import { oauthPermissions } from "@repo/i18n/oauth-permissions";
+
 import { AppConnectionNotification } from "../emails/fallbacks/app-connection-notification.tsx";
 
 export type AppConnectionNotificationDetails =
@@ -9,6 +13,8 @@ export type AppConnectionNotificationDetails =
       connectedAt: string;
       readAccess?: "true";
       writeAccess?: "true";
+      grantedScopes?: string;
+      addedScopes?: string;
     }
   | { type: "app_disconnected"; appName?: string };
 
@@ -34,10 +40,18 @@ export async function renderAppConnectionNotification(
   const connection = connected
     ? {
         time: `${dateFormat.format(new Date(params.connectedAt))} UTC`,
-        permissions: [
-          ...(params.readAccess === "true" ? ["Can read what you can open in openJII"] : []),
-          ...(params.writeAccess === "true" ? ["Can make changes you approve"] : []),
-        ],
+        permissions:
+          params.grantedScopes !== undefined
+            ? oauthPermissions(params.grantedScopes, params.addedScopes).map(({ key, added }) => {
+                const permission = common.auth.consent[key];
+                return added
+                  ? common.auth.consent.newPermission.replace("{{permission}}", permission)
+                  : permission;
+              })
+            : [
+                ...(params.readAccess === "true" ? [notifications.appPermissions.read] : []),
+                ...(params.writeAccess === "true" ? [notifications.appPermissions.write] : []),
+              ],
       }
     : undefined;
   const email = AppConnectionNotification({ ...params, subject, connection });

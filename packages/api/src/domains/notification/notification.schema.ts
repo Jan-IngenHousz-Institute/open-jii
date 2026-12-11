@@ -274,6 +274,8 @@ export const NOTIFICATION_TYPES = {
       appName: z.string().optional(),
       readAccess: z.literal("true").optional(),
       writeAccess: z.literal("true").optional(),
+      grantedScopes: z.string().optional(),
+      addedScopes: z.string().optional(),
       connectedAt: z.string().datetime(),
     }),
   },

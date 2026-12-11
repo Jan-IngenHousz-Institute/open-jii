@@ -36,6 +36,7 @@ import type {
   NotificationType,
 } from "@repo/api/domains/notification/notification.schema";
 import { useTranslation } from "@repo/i18n";
+import { oauthPermissions } from "@repo/i18n/oauth-permissions";
 import { cn } from "@repo/ui/lib/utils";
 
 type NotificationResource = Notification["resource"];
@@ -166,6 +167,7 @@ interface NotificationRowProps {
 
 export function NotificationRow({ notification, onOpen, layout = "feed" }: NotificationRowProps) {
   const { t } = useTranslation("notifications");
+  const { t: translateCommon } = useTranslation("common");
   const locale = useLocale();
 
   const type = Object.hasOwn(TYPE_ICON, notification.type) ? notification.type : null;
@@ -194,8 +196,20 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
     type === "app_connected"
       ? [
           summary,
-          ...(notification.params.readAccess === "true" ? [t("appPermissions.read")] : []),
-          ...(notification.params.writeAccess === "true" ? [t("appPermissions.write")] : []),
+          ...(notification.params.grantedScopes !== undefined
+            ? oauthPermissions(
+                notification.params.grantedScopes,
+                notification.params.addedScopes,
+              ).map(({ key, added }) => {
+                const permission = translateCommon(`auth.consent.${key}`);
+                return added
+                  ? translateCommon("auth.consent.newPermission", { permission })
+                  : permission;
+              })
+            : [
+                ...(notification.params.readAccess === "true" ? [t("appPermissions.read")] : []),
+                ...(notification.params.writeAccess === "true" ? [t("appPermissions.write")] : []),
+              ]),
         ].join(". ")
       : summary;
 
