@@ -173,7 +173,6 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   private orderIds?: string[][];
   private limitValue?: number;
   private offsetValue?: number;
-  private rowCountValue?: number;
   private plotsValues = false;
   private rowNames = new Set<string>();
   private rowTypes = new Map<string, string>();
@@ -473,12 +472,6 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   offset(value: number): this {
     this.offsetValue = value;
-    return this;
-  }
-
-  /** How many rows the read keeps, which lets a sorted page past their middle be found from the end. */
-  rowCount(count: number): this {
-    this.rowCountValue = count;
     return this;
   }
 
@@ -1424,7 +1417,9 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
         `SELECT ${key}`,
         `FROM ${this.rowsFrom(isMetadataFilteredOrSorted)}`,
         where,
-        ...(this.pageFromEnd() ?? [pageOrder, limitClause, offsetClause]),
+        pageOrder,
+        limitClause,
+        offsetClause,
       ]);
       const isOnPage = `(${key}) IN (${page})`;
       return this.joinClauses(
@@ -1455,31 +1450,6 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       limitClause,
       offsetClause,
     ]);
-  }
-
-  /**
-   * A sorted page past the middle of the rows the read keeps, found from their end: the page as
-   * far from the end of the reversed order holds the same rows, and the sort holds fewer rows to
-   * reach it. The statement that reads the page's rows sorts them back.
-   */
-  private pageFromEnd(): string[] | undefined {
-    const { ordering, limitValue, offsetValue = 0, rowCountValue } = this;
-    if (ordering === undefined || limitValue === undefined || rowCountValue === undefined) {
-      return undefined;
-    }
-    const rowsAfter = rowCountValue - offsetValue - limitValue;
-    const isPastMiddle = offsetValue > Math.max(rowsAfter, 0) && offsetValue < rowCountValue;
-    const isReversible = ordering.mode?.kind !== "numericString";
-    if (!isPastMiddle || !isReversible) {
-      return undefined;
-    }
-
-    const key = this.key.map((part) => `${part} DESC`).join(", ");
-    return [
-      `ORDER BY ${this.sortClause(ordering, true)}, ${key}`,
-      `LIMIT ${limitValue + Math.min(rowsAfter, 0)}`,
-      `OFFSET ${Math.max(rowsAfter, 0)}`,
-    ];
   }
 
   /** Whether the statement reads the chart's table by itself, where the store takes a PREWHERE. */
@@ -1730,20 +1700,13 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     );
   }
 
-  /**
-   * Spark sorts nulls first going up and last going down; the store puts them last both ways.
-   * Reversed, each term runs the other way with its nulls on the other side, which reverses the
-   * whole order, but for text holding numbers, whose groups keep their order both ways.
-   */
-  private sortClause(ordering: QueryOrdering, isReversed = false): string {
-    const { column, mode } = ordering;
-    const asked = ordering.direction ?? "ASC";
-    const reversed = asked === "ASC" ? "DESC" : "ASC";
-    const direction = isReversed ? reversed : asked;
+  /** Spark sorts nulls first going up and last going down; the store puts them last both ways. */
+  private sortClause(ordering: QueryOrdering): string {
+    const { column, direction = "ASC", mode } = ordering;
     const idOrder = this.orderIds;
     const nulls = direction === "ASC" ? "NULLS FIRST" : "NULLS LAST";
     const rowIdSql = this.rowIdFor(ordering);
-    const tieBreak = rowIdSql ? `, ${rowIdSql} ${isReversed ? "DESC" : "ASC"}` : "";
+    const tieBreak = rowIdSql ? `, ${rowIdSql} ASC` : "";
     if (idOrder !== undefined) {
       const [name] = this.structPath(column);
       const base = this.baseColumn(name);
@@ -1765,7 +1728,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       const sorted = this.nanApart(
         target,
         this.outputColumn(column).type,
-        `${direction} ${isReversed ? "NULLS FIRST" : "NULLS LAST"}`,
+        `${direction} NULLS LAST`,
       );
       return `${sorted}${tieBreak}`;
     }

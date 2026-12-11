@@ -222,7 +222,6 @@ describe("ExperimentDataRepository", () => {
         ordering: undefined,
         limit: 5,
         offset: 0,
-        rowCount: 100,
       });
     });
 
@@ -1542,7 +1541,6 @@ describe("ExperimentDataRepository", () => {
         ordering: undefined,
         limit: 5,
         offset: 0,
-        rowCount: 50,
       });
     });
 
@@ -1722,7 +1720,6 @@ describe("ExperimentDataRepository", () => {
         ordering: undefined,
         limit: 5,
         offset: 0,
-        rowCount: 50,
       });
     });
 
@@ -1769,7 +1766,6 @@ describe("ExperimentDataRepository", () => {
         ordering: undefined,
         limit: 5,
         offset: 0,
-        rowCount: 100,
       });
     });
 
@@ -1819,7 +1815,6 @@ describe("ExperimentDataRepository", () => {
         ordering: undefined,
         limit: 5,
         offset: 0,
-        rowCount: 10,
       });
     });
 

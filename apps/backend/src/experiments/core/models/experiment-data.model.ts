@@ -173,8 +173,6 @@ export interface ExperimentQueryParams {
   ordering?: QueryOrdering;
   limit?: number;
   offset?: number;
-  /** How many rows the read keeps, where they are known without a count, as a plain page's are. */
-  rowCount?: number;
   /** Only the store reads by flags; a flagged read is refused before it could reach the warehouse. */
   flagged?: FlaggedRows;
   /**
