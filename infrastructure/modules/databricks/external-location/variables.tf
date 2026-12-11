@@ -36,6 +36,12 @@ variable "isolation_mode" {
   default     = "ISOLATION_MODE_ISOLATED"
 }
 
+variable "enable_file_events" {
+  description = "When true, Databricks creates an SNS topic and an SQS queue in this account and tells readers of new files through them, so Auto Loader stops listing the folder. The storage credential needs the file events permissions on the bucket."
+  type        = bool
+  default     = false
+}
+
 variable "read_only" {
   description = "When true, Databricks validates the credential with a read-only probe (GetObject/ListBucket) instead of write+delete. Use for external locations that are never written to by Databricks."
   type        = bool

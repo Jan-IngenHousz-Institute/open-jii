@@ -638,6 +638,7 @@ module "storage_credential" {
     module.iot_core.databricks_device_lifecycle_read_policy_arn,
     module.metrics_forwarder.databricks_write_policy_arn,
     module.data_exports.databricks_write_policy_arn,
+    aws_iam_policy.databricks_file_events.arn,
   ]
   additional_bucket_access = {
     lakehouse-backups = { bucket_name = module.lakehouse_backup_s3.bucket_id }
@@ -649,6 +650,68 @@ module "storage_credential" {
   }
 
   depends_on = [module.databricks_workspace]
+}
+
+# What Databricks needs to run file events for the large payload and device lifecycle locations: it
+# creates an SNS topic and an SQS queue named csms-* for each, and points the bucket's notifications
+# at the topic. The statements are Databricks' own, narrowed to this account, region and two buckets.
+resource "aws_iam_policy" "databricks_file_events" {
+  name = "open-jii-${var.environment}-databricks-file-events"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "ManagedFileEventsSetupStatement"
+        Effect = "Allow"
+        Action = [
+          "s3:GetBucketNotification",
+          "s3:PutBucketNotification",
+          "sns:ListSubscriptionsByTopic",
+          "sns:GetTopicAttributes",
+          "sns:SetTopicAttributes",
+          "sns:CreateTopic",
+          "sns:TagResource",
+          "sns:Publish",
+          "sns:Subscribe",
+          "sqs:CreateQueue",
+          "sqs:DeleteMessage",
+          "sqs:ReceiveMessage",
+          "sqs:SendMessage",
+          "sqs:GetQueueUrl",
+          "sqs:GetQueueAttributes",
+          "sqs:SetQueueAttributes",
+          "sqs:TagQueue",
+          "sqs:ChangeMessageVisibility",
+          "sqs:PurgeQueue",
+        ]
+        Resource = [
+          module.large_iot_s3.bucket_arn,
+          module.iot_raw_archive_s3.bucket_arn,
+          "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+          "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+        ]
+      },
+      {
+        Sid    = "ManagedFileEventsListStatement"
+        Effect = "Allow"
+        Action = ["sqs:ListQueues", "sqs:ListQueueTags", "sns:ListTopics"]
+        Resource = [
+          "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+          "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+        ]
+      },
+      {
+        Sid    = "ManagedFileEventsTeardownStatement"
+        Effect = "Allow"
+        Action = ["sns:Unsubscribe", "sns:DeleteTopic", "sqs:DeleteQueue"]
+        Resource = [
+          "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+          "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+        ]
+      },
+    ]
+  })
 }
 
 # Create external location for this environment
@@ -691,6 +754,7 @@ module "large_iot_external_location" {
   comment                 = "External location for large IoT payloads (>128 KB) uploaded via pre-signed URL"
   isolation_mode          = "ISOLATION_MODE_ISOLATED"
   read_only               = true
+  enable_file_events      = true
 
   grants = {
     node_service_principal = {
@@ -717,6 +781,7 @@ module "device_lifecycle_external_location" {
   comment                 = "External location for AWS IoT lifecycle (presence) events archived by the lifecycle topic rule"
   isolation_mode          = "ISOLATION_MODE_ISOLATED"
   read_only               = true
+  enable_file_events      = true
 
   grants = {
     node_service_principal = {
@@ -892,6 +957,7 @@ module "centrum_pipeline" {
     "MONITORING_SLACK_CHANNEL"        = var.slack_channel
     "LARGE_IOT_S3_PATH"               = "s3://${module.large_iot_s3.bucket_id}/"
     "DEVICE_LIFECYCLE_EVENTS_S3_PATH" = "s3://${module.iot_raw_archive_s3.bucket_id}/device-lifecycle-events/"
+    "AUTO_LOADER_FILE_EVENTS"         = "true"
     # One shared Python REPL for all 17 notebooks; per-notebook REPLs exhaust a 16 GB driver
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
   }, local.serving_store_feed_settings)

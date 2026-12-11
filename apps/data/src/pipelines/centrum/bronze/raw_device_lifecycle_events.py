@@ -1,13 +1,13 @@
 # Databricks notebook source
 # DBTITLE 1,Raw Lifecycle Events - Streaming Table
 # Bronze: AWS IoT presence lifecycle events (connect/disconnect) archived to S3
-# by the lifecycle topic rule, ingested with Auto Loader directory listing.
+# by the lifecycle topic rule, ingested with Auto Loader.
 # Peer of raw_large_data; deliberately outside the Kinesis measurement stream.
 
 # COMMAND ----------
 import dlt
 from openjii.centrum import RAW_DEVICE_LIFECYCLE_EVENTS_TABLE, device_lifecycle_event_schema
-from openjii.centrum.runtime import DEVICE_LIFECYCLE_EVENTS_S3_PATH
+from openjii.centrum.runtime import AUTO_LOADER_FILE_EVENTS, DEVICE_LIFECYCLE_EVENTS_S3_PATH
 from pyspark.sql import functions as F
 
 # COMMAND ----------
@@ -32,6 +32,7 @@ def raw_device_lifecycle_events():
         .option("cloudFiles.format", "json")
         .option("recursiveFileLookup", "true")
         .option("ignoreMissingFiles", "true")
+        .option("cloudFiles.useManagedFileEvents", AUTO_LOADER_FILE_EVENTS)
         .schema(device_lifecycle_event_schema)
         .load(DEVICE_LIFECYCLE_EVENTS_S3_PATH)
         .withColumn("ingestion_timestamp", F.current_timestamp())

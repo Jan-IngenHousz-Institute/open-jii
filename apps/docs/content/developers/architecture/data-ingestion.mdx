@@ -146,8 +146,10 @@ Not all data starts in MQTT:
 
 - external project-transfer Parquet files enter `raw_imported_data` with Auto Loader;
 - web uploads enter `raw_uploaded_data`;
-- payloads too large for MQTT (over 128 KB) are uploaded straight to S3 through a backend-issued pre-signed URL (`/api/v1/iot/upload-url`, keyed `large-iot/{experimentId}/{uuid}.json`) and enter `raw_large_data` with Auto Loader directory listing;
+- payloads too large for MQTT (over 128 KB) are uploaded straight to S3 through a backend-issued pre-signed URL (`/api/v1/iot/upload-url`, keyed `large-iot/{experimentId}/{uuid}.json`) and enter `raw_large_data` with Auto Loader;
 - all are normalized into the same central model downstream.
+
+Auto Loader finds new files by listing their folder on every trigger. On dev, the large payload and device lifecycle locations have file events instead: Databricks keeps an SNS topic and an SQS queue for each, named `csms-*`, and tells Auto Loader of new files through them, so a growing folder costs no more list requests. Production still lists. Uploads and imported projects stay on listing everywhere, because they read a managed volume.
 
 Because pre-signed uploads never touch the broker, there is no authenticated MQTT client identity: `client_id` stays null and the payload's self-reported `device_id` is not promoted to a trusted identity.
 
