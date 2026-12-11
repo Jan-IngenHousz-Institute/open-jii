@@ -10,6 +10,7 @@ import {
   experimentVisualizations,
   experiments,
   desc,
+  sql,
   profiles,
   getTableColumns,
 } from "@repo/database";
@@ -51,38 +52,47 @@ export class ExperimentVisualizationRepository {
 
   async search(query: string, userId: string, limit: number) {
     return tryCatch(async () => {
-      const scope = searchableExperimentCondition(this.database, userId);
-      const tier = resourceTierExpression({
-        database: this.database,
-        resourceType: "experiment",
-        resourceIdColumn: experiments.id,
-        organizationIdColumn: experiments.organizationId,
-        createdByColumn: experiments.createdBy,
-        userId,
-      });
-      const score = searchScore(
-        ftsRank(experimentVisualizations.searchVector, experimentVisualizations.name, query),
-        tier,
-      );
-      return this.database
-        .select({
-          id: experimentVisualizations.id,
-          name: experimentVisualizations.name,
-          description: experimentVisualizations.description,
-          score,
-          parent: { id: experiments.id, title: experiments.name },
-        })
-        .from(experimentVisualizations)
-        .innerJoin(experiments, eq(experiments.id, experimentVisualizations.experimentId))
-        .where(
-          and(
-            ftsMatch(experimentVisualizations.searchVector, experimentVisualizations.name, query),
-            scope,
-          ),
-        )
-        .orderBy(desc(score), experimentVisualizations.id)
-        .limit(limit);
+      const rows = await this.searchQuery(query, userId, limit);
+      return rows.map(({ parentId, parentTitle, ...row }) => ({
+        ...row,
+        parent: { id: parentId, title: parentTitle },
+      }));
     });
+  }
+
+  searchQuery(query: string, userId: string, limit: number) {
+    const scope = searchableExperimentCondition(this.database, userId);
+    const tier = resourceTierExpression({
+      database: this.database,
+      resourceType: "experiment",
+      resourceIdColumn: experiments.id,
+      organizationIdColumn: experiments.organizationId,
+      createdByColumn: experiments.createdBy,
+      userId,
+    });
+    const score = searchScore(
+      ftsRank(experimentVisualizations.searchVector, experimentVisualizations.name, query),
+      tier,
+    );
+    return this.database
+      .select({
+        id: experimentVisualizations.id,
+        name: experimentVisualizations.name,
+        description: experimentVisualizations.description,
+        score: score.as("score"),
+        parentId: sql<string>`${experiments.id}`.as("parent_id"),
+        parentTitle: sql<string>`${experiments.name}`.as("parent_title"),
+      })
+      .from(experimentVisualizations)
+      .innerJoin(experiments, eq(experiments.id, experimentVisualizations.experimentId))
+      .where(
+        and(
+          ftsMatch(experimentVisualizations.searchVector, experimentVisualizations.name, query),
+          scope,
+        ),
+      )
+      .orderBy(desc(score), experimentVisualizations.id)
+      .limit(limit);
   }
 
   async listVisualizations(experimentId: string): Promise<Result<ExperimentVisualizationDto[]>> {

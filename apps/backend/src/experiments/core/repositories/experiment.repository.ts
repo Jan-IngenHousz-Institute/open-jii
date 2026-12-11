@@ -565,38 +565,59 @@ export class ExperimentRepository {
     sort?: ExperimentSort,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<ExperimentSearchRow[]>> {
-    return tryCatch(async () => {
-      const { where, orderBy, fields, activitySource } = this.buildListing(
-        userId,
-        scope,
-        statuses,
-        search,
-        options,
-        sort,
-        activityTotals,
-      );
+    return tryCatch(() =>
+      this.findAllQuery(userId, scope, statuses, search, limit, options, sort, activityTotals),
+    );
+  }
 
-      let query = this.database
-        .select(fields)
-        .from(experiments)
-        .leftJoin(profiles, eq(experiments.createdBy, profiles.userId))
-        .$dynamic();
+  findAllQuery(
+    userId: string,
+    scope?: ResourceScope,
+    statuses?: ExperimentStatus[],
+    search?: string,
+    limit?: number,
+    options?: {
+      organizationId?: string;
+      includeArchived?: boolean;
+      visibilities?: ExperimentVisibility[];
+    },
+    sort?: ExperimentSort,
+    activityTotals?: ReadonlyMap<string, number>,
+  ) {
+    const { where, orderBy, fields, score, activitySource } = this.buildListing(
+      userId,
+      scope,
+      statuses,
+      search,
+      options,
+      sort,
+      activityTotals,
+    );
 
-      if (activitySource) {
-        query = query.leftJoin(activitySource, sql`${experiments.id} = activity_totals.id`);
-      }
+    let query = this.database
+      .select({
+        ...fields,
+        organizationName: fields.organizationName.as("organization_name"),
+        score: score.as("score"),
+      })
+      .from(experiments)
+      .leftJoin(profiles, eq(experiments.createdBy, profiles.userId))
+      .$dynamic();
 
-      if (where) {
-        query = query.where(where);
-      }
-      query = query.orderBy(...orderBy);
+    if (activitySource) {
+      query = query.leftJoin(activitySource, sql`${experiments.id} = activity_totals.id`);
+    }
 
-      if (limit !== undefined) {
-        query = query.limit(limit);
-      }
+    if (where) {
+      query = query.where(where);
+    }
+    query = query.orderBy(...orderBy);
 
-      return query;
-    });
+    if (limit !== undefined) {
+      query = query.limit(limit);
+    }
+
+    return query;
   }
 
   /**

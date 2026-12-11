@@ -374,7 +374,7 @@ export class WorkbookRepository {
     }
   }
 
-  private baseQuery(score: SQL<number>) {
+  private baseQuery(score: SQL<number> | SQL.Aliased<number>) {
     return this.database
       .select({
         workbooks: workbookListColumns,
@@ -394,23 +394,31 @@ export class WorkbookRepository {
     limit?: number,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<WorkbookSearchRow[]>> {
-    return tryCatch(async () => {
-      const { where, orderBy, score, activitySource } = this.buildListing(filter, activityTotals);
+    return tryCatch(async () =>
+      (await this.findAllQuery(filter, limit, activityTotals)).map(toWorkbookRow),
+    );
+  }
 
-      let query = this.baseQuery(score);
-      if (activitySource) {
-        query = query.leftJoin(activitySource, sql`${workbooks.id} = activity_totals.id`);
-      }
-      if (where) {
-        query = query.where(where);
-      }
-      query = query.orderBy(...orderBy);
-      if (limit !== undefined) {
-        query = query.limit(limit);
-      }
+  findAllQuery(
+    filter?: WorkbookFilter,
+    limit?: number,
+    activityTotals?: ReadonlyMap<string, number>,
+  ) {
+    const { where, orderBy, score, activitySource } = this.buildListing(filter, activityTotals);
 
-      return (await query).map(toWorkbookRow);
-    });
+    let query = this.baseQuery(score.as("score"));
+    if (activitySource) {
+      query = query.leftJoin(activitySource, sql`${workbooks.id} = activity_totals.id`);
+    }
+    if (where) {
+      query = query.where(where);
+    }
+    query = query.orderBy(...orderBy);
+    if (limit !== undefined) {
+      query = query.limit(limit);
+    }
+
+    return query;
   }
 
   /**

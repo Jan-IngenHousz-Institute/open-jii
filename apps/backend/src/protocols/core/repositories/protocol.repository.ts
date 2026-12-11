@@ -267,7 +267,7 @@ export class ProtocolRepository {
   }
 
   private baseQuery<T extends Record<string, SQL> = Record<never, never>>(
-    score: SQL<number>,
+    score: SQL<number> | SQL.Aliased<number>,
     extra: T = {} as T,
   ) {
     return this.database
@@ -293,31 +293,55 @@ export class ProtocolRepository {
     filter?: ProtocolListFilter,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<ProtocolSearchRow[]>> {
-    return tryCatch(async () => {
-      const { where, orderBy, score, activitySource } = this.buildListing(
-        search,
-        scope,
-        userId,
-        organizationId,
-        sort,
-        filter,
-        activityTotals,
-      );
+    return tryCatch(async () =>
+      (
+        await this.findAllQuery(
+          search,
+          scope,
+          userId,
+          limit,
+          organizationId,
+          sort,
+          filter,
+          activityTotals,
+        )
+      ).map(toProtocolRow),
+    );
+  }
 
-      let query = this.baseQuery(score);
-      if (activitySource) {
-        query = query.leftJoin(activitySource, sql`${protocols.id} = activity_totals.id`);
-      }
-      if (where) {
-        query = query.where(where);
-      }
-      query = query.orderBy(...orderBy);
-      if (limit !== undefined) {
-        query = query.limit(limit);
-      }
+  findAllQuery(
+    search?: ProtocolFilter,
+    scope?: ResourceScope,
+    userId?: string,
+    limit?: number,
+    organizationId?: string,
+    sort?: ProtocolSort,
+    filter?: ProtocolListFilter,
+    activityTotals?: ReadonlyMap<string, number>,
+  ) {
+    const { where, orderBy, score, activitySource } = this.buildListing(
+      search,
+      scope,
+      userId,
+      organizationId,
+      sort,
+      filter,
+      activityTotals,
+    );
 
-      return (await query).map(toProtocolRow);
-    });
+    let query = this.baseQuery(score.as("score"));
+    if (activitySource) {
+      query = query.leftJoin(activitySource, sql`${protocols.id} = activity_totals.id`);
+    }
+    if (where) {
+      query = query.where(where);
+    }
+    query = query.orderBy(...orderBy);
+    if (limit !== undefined) {
+      query = query.limit(limit);
+    }
+
+    return query;
   }
 
   /**
