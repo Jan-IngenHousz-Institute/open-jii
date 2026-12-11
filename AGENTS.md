@@ -22,6 +22,7 @@ verify them against the code.
 | `packages/auth`                                                   | Sessions, email OTP, OAuth, passkeys, API keys.                     |
 | `packages/database`                                               | Postgres and ClickHouse schemas and migrations, Postgres seeding.   |
 | `packages/iot`                                                    | Device connectivity and payload handling.                           |
+| `packages/mcp`                                                    | Tool metadata for openJII assistants.                               |
 | `packages/ui`                                                     | Shared components, consumed from source.                            |
 | `packages/cms`                                                    | Contentful client and generated types.                              |
 | `packages/i18n` · `packages/analytics` · `packages/transactional` | Translations · logging and product analytics · transactional email. |
@@ -156,7 +157,7 @@ decision actually needs recording. See `docs/agents/domain.md`.
 ## Conventions
 
 - Define API changes contracts-first in `packages/api`, then implement both sides against them.
-- `@repo/api` and `@repo/analytics` are consumed from build output, so rebuild workspace packages
+- `@repo/api`, `@repo/analytics`, and `@repo/mcp` are consumed from build output, so rebuild workspace packages
   after changing them. Analytics types point at `src/` while runtime code points at `dist/`, so the
   IDE can look current while the running code is stale. `@repo/ui` is consumed from source and needs
   no rebuild.
