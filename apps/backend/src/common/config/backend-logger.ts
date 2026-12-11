@@ -5,6 +5,7 @@ import type { Options } from "pino-http";
 import { pinoConfig, redactRequestUrl, setLogPolicy } from "@repo/analytics";
 
 import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
+import { MCP_CALL_MESSAGE } from "../../mcp/mcp-calls";
 import { classNameOf, errorCodeOf, isClassName } from "../utils/error-names";
 import { agentCaller } from "./agent-requests";
 
@@ -34,6 +35,19 @@ export const AGENT_LOG_FIELDS = new Set([
 /** Stands in for a message written during an agent's request that was not a fixed one. */
 export const WITHHELD_MESSAGE = "Message withheld during an external agent's request";
 
+const AGENT_LOG_MESSAGES = new Set([
+  MCP_CALL_MESSAGE,
+  WITHHELD_MESSAGE,
+  "MCP request failed",
+  "Repository operation failed",
+  "Global search",
+  "Access denied",
+  "Failed to parse protocol code",
+]);
+
+const isAgentLogMessage = (value: unknown) =>
+  typeof value === "string" && AGENT_LOG_MESSAGES.has(value);
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" &&
   value !== null &&
@@ -50,7 +64,8 @@ setLogPolicy((fields) =>
           ([key, value]) =>
             AGENT_LOG_FIELDS.has(key) &&
             ["string", "number", "boolean"].includes(typeof value) &&
-            (key !== "context" || isClassName(value)),
+            (key !== "context" || isClassName(value)) &&
+            (key !== "msg" || isAgentLogMessage(value)),
         ),
       )
     : fields,
@@ -65,7 +80,7 @@ setLogPolicy((fields) =>
 function agentLogArguments(args: unknown[]): [Record<string, unknown>] {
   const [first] = args;
   const fields = isPlainObject(first) ? first : {};
-  if (typeof fields.msg === "string") return [fields];
+  if (isAgentLogMessage(fields.msg)) return [fields];
   const error = [first, fields.err, ...args.slice(1)].find((arg) => arg instanceof Error);
   const { err: _err, ...rest } = fields;
   return [

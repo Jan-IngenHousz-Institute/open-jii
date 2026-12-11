@@ -314,6 +314,7 @@ describe("a log line written during an agent's request", () => {
     ["an error", () => probe.error(new Error(sentinel))],
     ["an error under err", () => probe.error({ err: new Error(sentinel) })],
     ["an interpolated message", () => probe.warn(`found ${sentinel}`)],
+    ["an interpolated object message", () => probe.warn({ msg: `found ${sentinel}` })],
     ["printf-style arguments", () => probe.log("found %s", sentinel)],
     ["printf-style arguments to pino", () => PinoLogger.root.info("found %s", sentinel)],
     ["a static Nest logger's last argument", () => Logger.log("found", sentinel)],
@@ -321,6 +322,14 @@ describe("a log line written during an agent's request", () => {
     const written = asAgent(log);
     expect(written).toEqual([expect.objectContaining({ msg: WITHHELD_MESSAGE })]);
     expect(JSON.stringify(written)).not.toContain(sentinel);
+  });
+
+  it("withholds the message that throwOrpcError logs and keeps its failure code", () => {
+    const error = new Error(sentinel);
+    expect(
+      asAgent(() => probe.error({ msg: error.message, errorCode: "REPOSITORY_ERROR" })),
+    ).toEqual([expect.objectContaining({ msg: WITHHELD_MESSAGE, errorCode: "REPOSITORY_ERROR" })]);
+    expect(written.join("")).not.toContain(sentinel);
   });
 
   it("keeps the level, context, class and failure code of an error", () => {
