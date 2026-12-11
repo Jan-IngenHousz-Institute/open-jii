@@ -500,7 +500,7 @@ it("drops the old account's pending disconnect and its late failure when the acc
 it("refetches after a route 404 and keeps showing the app if it still exists", async () => {
   const approval = createOAuthApproval();
   mountApps([approval, notebook]);
-  const list = vi.fn(() => HttpResponse.json([approval]));
+  const list = vi.fn(() => HttpResponse.json([{ ...approval, appName: notebook }]));
   server.use(
     http.get(approvalsUrl, list),
     http.post(disconnectUrl, () =>
