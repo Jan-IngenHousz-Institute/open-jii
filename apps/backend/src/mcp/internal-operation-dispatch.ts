@@ -44,7 +44,7 @@ const errorBody = z.object({ message: z.string().min(1) });
  */
 @Injectable()
 export class InternalOperationDispatch implements OnApplicationShutdown {
-  private readonly pending = new Map<
+  protected readonly pending = new Map<
     string,
     { path: string; principal: OperationPrincipal; requestId?: string }
   >();
@@ -63,16 +63,25 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     };
   }
 
-  /** `requestId` is the MCP request's log id, which the read's own log lines then carry. */
-  async get(path: string, principal: OperationPrincipal, requestId?: string): Promise<unknown> {
+  /**
+   * `requestId` is the MCP request's log id, which the read's own log lines then carry. `signal`
+   * is the MCP call's: when the caller leaves, the read is abandoned as a browser's would be.
+   */
+  async get(
+    path: string,
+    principal: OperationPrincipal,
+    caller: { requestId?: string; signal?: AbortSignal } = {},
+  ): Promise<unknown> {
     const port = await (this.listener ??= this.listen());
     const nonce = randomBytes(32).toString("base64url");
-    const signal = AbortSignal.timeout(this.limits.timeoutMs);
-    this.pending.set(nonce, { path, principal, requestId });
+    const deadline = AbortSignal.timeout(this.limits.timeoutMs);
+    const signal = caller.signal ? AbortSignal.any([deadline, caller.signal]) : deadline;
+    this.pending.set(nonce, { path, principal, requestId: caller.requestId });
     try {
+      signal.throwIfAborted();
       return await this.readResponse(await this.send({ port, path, nonce, signal }));
     } catch (error) {
-      if (signal.aborted) {
+      if (deadline.aborted) {
         throw new GatewayTimeoutException(
           `The read took longer than ${this.limits.timeoutMs / 1000} seconds. Narrow the request, ` +
             "for example with a search term or a page, and try again.",

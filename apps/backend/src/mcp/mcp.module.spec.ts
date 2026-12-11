@@ -6,9 +6,10 @@ import { connectMcpClient } from "@nestjs/mcp/testing";
 import { createORPCClient } from "@orpc/client";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
-import type { IncomingMessage, Server } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -23,6 +24,8 @@ import {
   experimentVisualizations,
   jwks,
   protocolMacros,
+  sql,
+  workbooks,
   workbookVersions,
 } from "@repo/database";
 import { checkToolRegistry } from "@repo/mcp/check-tool-registry";
@@ -1347,6 +1350,50 @@ describe("internal operation dispatch", () => {
         app.module.get(InternalOperationDispatch).get("/api/v1/workbooks", user),
       ).resolves.toHaveLength(1);
     } finally {
+      dispatch.onApplicationShutdown();
+    }
+  });
+
+  it("abandons the read and its dispatch value when the caller leaves mid-read", async () => {
+    const user = await principal();
+    class Watched extends InternalOperationDispatch {
+      get waiting() {
+        return this.pending.size;
+      }
+    }
+    const dispatch = new Watched(app.module.get(HttpAdapterHost));
+    const server = app.module.get(HttpAdapterHost).httpAdapter.getHttpServer() as Server;
+    const caller = new AbortController();
+    let inner: ServerResponse | undefined;
+    const arrived = (request: IncomingMessage, response: ServerResponse) => {
+      if (request.url !== "/api/v1/workbooks") return;
+      inner = response;
+      caller.abort();
+    };
+    let release = () => undefined as void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => undefined as void;
+    const lockTaken = new Promise<void>((resolve) => (locked = resolve));
+    // Holding the table keeps the inner handler waiting on its query when the caller leaves.
+    const lock = app.database.transaction(async (tx) => {
+      await tx.execute(sql`lock table ${workbooks} in access exclusive mode`);
+      locked();
+      await held;
+    });
+    await lockTaken;
+    server.on("request", arrived);
+    try {
+      await expect(
+        dispatch.get("/api/v1/workbooks", user, { signal: caller.signal }),
+      ).rejects.toThrow();
+      expect(dispatch.waiting).toBe(0);
+      if (!inner) throw new Error("The read never reached the API");
+      if (!inner.closed) await once(inner, "close");
+      expect(inner.writableFinished).toBe(false);
+    } finally {
+      server.off("request", arrived);
+      release();
+      await lock;
       dispatch.onApplicationShutdown();
     }
   });
