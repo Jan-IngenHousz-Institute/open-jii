@@ -210,6 +210,16 @@ variable "pipeline_quiet_hours" {
   default = null
 }
 
+variable "heartbeat_quiet_hours" {
+  description = "Where the heartbeat export and the metrics refresh stop for the night: the hour they have stopped by, and the hour of the next morning by which they have run again. Between the two, every day, the alerts on their silence and on the metrics tables' age stay quiet."
+  type = object({
+    from_hour  = number
+    until_hour = number
+    timezone   = string
+  })
+  default = null
+}
+
 variable "runbook_base_url" {
   description = "Where the repository's runbooks are read, so an alert's runbook_url opens the file"
   type        = string

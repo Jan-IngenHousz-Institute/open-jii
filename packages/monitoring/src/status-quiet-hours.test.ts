@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { isQuiet, pipelineQuietHoursSchema } from "./status-quiet-hours.ts";
-import type { PipelineQuietHours } from "./status-quiet-hours.ts";
+import { isNight, isQuiet, quietHoursSchema } from "./status-quiet-hours.ts";
+import type { QuietHours } from "./status-quiet-hours.ts";
 
-const HOURS: PipelineQuietHours = { fromHour: 19, untilHour: 9, timezone: "Europe/Amsterdam" };
+const HOURS: QuietHours = { fromHour: 19, untilHour: 9, timezone: "Europe/Amsterdam" };
 
 describe("isQuiet", () => {
   it.each([
@@ -29,14 +29,29 @@ describe("isQuiet", () => {
   });
 });
 
-describe("pipelineQuietHoursSchema", () => {
+describe("isNight", () => {
+  const NIGHT: QuietHours = { fromHour: 21, untilHour: 8, timezone: "Europe/Amsterdam" };
+
+  it.each([
+    // Saturday 12 December 2026: weekends are days like any other.
+    { at: "2026-12-12T06:59:00Z", night: true },
+    { at: "2026-12-12T07:00:00Z", night: false },
+    { at: "2026-12-12T11:00:00Z", night: false },
+    { at: "2026-12-12T19:59:00Z", night: false },
+    { at: "2026-12-12T20:00:00Z", night: true },
+  ])("should say $night at $at", ({ at, night }) => {
+    expect(isNight(NIGHT, new Date(at))).toBe(night);
+  });
+});
+
+describe("quietHoursSchema", () => {
   it("should read the hours the publisher is configured with", () => {
     const configured = JSON.stringify({ fromHour: 19, untilHour: 9, timezone: "Europe/Amsterdam" });
 
-    expect(pipelineQuietHoursSchema.parse(JSON.parse(configured))).toEqual(HOURS);
+    expect(quietHoursSchema.parse(JSON.parse(configured))).toEqual(HOURS);
   });
 
   it("should refuse hours without a time zone", () => {
-    expect(() => pipelineQuietHoursSchema.parse({ fromHour: 19, untilHour: 9 })).toThrow();
+    expect(() => quietHoursSchema.parse({ fromHour: 19, untilHour: 9 })).toThrow();
   });
 });
