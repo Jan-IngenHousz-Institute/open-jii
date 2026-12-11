@@ -12,7 +12,6 @@ const readPermission =
   "Can read what you can open in openJII, including your name and email address";
 const permissions = [
   readPermission,
-  "Can make changes you approve",
   "Can see your name and, if you have one, your profile picture",
   "Stays connected after you sign out",
 ];
