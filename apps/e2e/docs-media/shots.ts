@@ -472,7 +472,7 @@ export const SHOTS: readonly Shot[] = [
         const request = authorization(
           clientId,
           callback,
-          "openid profile offline_access openjii:read openjii:write",
+          "openid profile offline_access openjii:read",
         );
         await page.goto(request.url, { waitUntil: "networkidle" });
         await page.getByRole("heading", { name: `Connect ${appName}` }).waitFor();

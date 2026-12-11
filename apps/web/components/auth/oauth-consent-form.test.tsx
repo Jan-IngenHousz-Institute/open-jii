@@ -185,10 +185,9 @@ describe("App consent", () => {
     ["openid profile", ["Can see your name and, if you have one, your profile picture"]],
     ["openid offline_access", ["Stays connected after you sign out"]],
     [
-      "offline_access openjii:write profile openid openjii:read",
+      "offline_access profile openid openjii:read",
       [
         "Can read what you can open in openJII, including your name and email address",
-        "Can make changes you approve",
         "Can see your name and, if you have one, your profile picture",
         "Stays connected after you sign out",
       ],
@@ -197,6 +196,30 @@ describe("App consent", () => {
     mountApp();
     await showConsent(request({ scope }));
     expect(screen.queryAllByRole("listitem").map((item) => item.textContent)).toEqual(permissions);
+  });
+
+  it("shows a metadata client's host, a different redirect host and its unverified status", async () => {
+    server.use(
+      http.get(`${provider}/public-client`, () =>
+        HttpResponse.json({ client_name: "Research\u202e Notebook" }),
+      ),
+    );
+    await showConsent(request({ client_id: "https://app.example/client.json" }));
+
+    expect(screen.getByRole("heading", { name: "Connect Research Notebook" })).toBeVisible();
+    expect(screen.getByText("Unverified app")).toBeVisible();
+    expect(screen.getByText("App from app.example")).toBeVisible();
+    expect(screen.getByText("Returns to research-app.example")).toBeVisible();
+  });
+
+  it("warns when the redirect returns to a local service", async () => {
+    mountApp();
+    await showConsent(request({ redirect_uri: "http://127.0.0.1:3080/callback" }));
+
+    expect(screen.getByText("Returns to 127.0.0.1:3080")).toBeVisible();
+    expect(
+      screen.getByText("This request returns to a service running on your device."),
+    ).toBeVisible();
   });
 
   it.each([404, 500])("shows a readable error when the app lookup returns %s", async (status) => {
@@ -226,6 +249,7 @@ describe("App consent", () => {
     ["repeated app", () => request({ client_id: ["other-app", "research-app"] })],
     ["repeated permissions", () => request({ scope: ["openjii:read", "openjii:write"] })],
     ["unlabeled permission", () => request({ scope: "openjii:read openjii:future" })],
+    ["write permission", () => request({ scope: "openjii:write" })],
     ["unsupported email permission", () => request({ scope: "openid email" })],
     ["invalid expiration", () => request({ exp: "tomorrow" })],
     ["unsupported response type", () => request({ response_type: "token" })],
@@ -379,7 +403,13 @@ describe("App consent", () => {
     render(
       <I18nextProvider i18n={i18n}>
         <OAuthConsentForm
-          app={{ name: appName, email, permissionKeys: ["auth.consent.read"] }}
+          app={{
+            name: appName,
+            email,
+            redirectHost: "research-app.example",
+            localRedirect: false,
+            permissionKeys: ["auth.consent.read"],
+          }}
           submitAction={() => Promise.reject(new TypeError("Failed to fetch"))}
         />
       </I18nextProvider>,

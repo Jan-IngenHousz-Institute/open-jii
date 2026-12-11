@@ -48,6 +48,9 @@ async function consentContent({
       app={{
         name,
         email: session.user.email,
+        clientHost: request.clientHost,
+        redirectHost: request.redirectHost,
+        localRedirect: request.localRedirect,
         permissionKeys: request.permissionKeys,
       }}
       submitAction={submitAction}

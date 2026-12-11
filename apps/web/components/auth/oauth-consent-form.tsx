@@ -17,6 +17,9 @@ type ConsentError =
 interface ConsentDetails {
   name: string;
   email: string;
+  clientHost?: string;
+  redirectHost: string;
+  localRedirect: boolean;
   permissionKeys: string[];
 }
 
@@ -80,6 +83,14 @@ export function OAuthConsentForm(props: OAuthConsentFormProps) {
       )}
       {app && (
         <>
+          <div className="text-muted-foreground space-y-1 text-sm [overflow-wrap:anywhere]">
+            <p>{t("auth.consent.unverified")}</p>
+            {app.clientHost && <p>{t("auth.consent.appHost", { host: app.clientHost })}</p>}
+            {app.redirectHost !== app.clientHost && (
+              <p>{t("auth.consent.redirectHost", { host: app.redirectHost })}</p>
+            )}
+            {app.localRedirect && <p>{t("auth.consent.localRedirect")}</p>}
+          </div>
           <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">
             {t("auth.consent.account", { email: app.email })}
           </p>

@@ -32,7 +32,7 @@ export const oauthLoginPage = addresses.loginPage;
 
 export const oauthConsentPage = addresses.consentPage;
 
-export const mcpScopesSupported = [MCP_SCOPES.read, MCP_SCOPES.write];
+export const mcpScopesSupported = [MCP_SCOPES.read];
 
 export const oauthScopes = ["openid", "profile", "offline_access", ...mcpScopesSupported];
 
