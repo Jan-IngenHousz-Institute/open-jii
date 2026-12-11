@@ -12,6 +12,8 @@ import { contract } from "@repo/api/contract";
 
 /** The most reads one find_operation call returns, so a broad search cannot pull in every schema. */
 export const MAX_OPERATION_MATCHES = 10;
+/** The longest request path, query included, a read may send. */
+export const MAX_OPERATION_REQUEST_BYTES = 8192;
 
 export interface Operation {
   name: string;
@@ -52,30 +54,48 @@ export function enrol<D extends Domain>(
       .join("[^/.][^/]*")}$`,
   );
 
+  const published = z.toJSONSchema(inputSchema, { io: "input" });
+  // The input arrives as JSON, so it is held to the published types before the contract, whose
+  // query coercion would otherwise turn a boolean page into 1.
+  const asPublished = z.fromJSONSchema(published);
+  const invalid = (error: z.ZodError) =>
+    new BadRequestException(`Invalid input for ${name}.\n${z.prettifyError(error)}`);
+
   return {
     name,
     description,
-    inputSchema: z.toJSONSchema(inputSchema, { io: "input" }),
+    inputSchema: published,
     async requestPath(input) {
+      const typed = asPublished.safeParse(input);
+      if (!typed.success) throw invalid(typed.error);
       const parsed = inputSchema.safeParse(input);
-      if (!parsed.success) {
-        throw new BadRequestException(
-          `Invalid input for ${name}.\n${z.prettifyError(parsed.error)}`,
-        );
-      }
-      // Fields the schema does not name are dropped, as the route itself would drop them.
-      const known = Object.fromEntries(
-        Object.entries(input as Record<string, unknown>).filter(([key]) =>
-          Object.hasOwn(inputSchema.shape, key),
-        ),
-      );
-      const { url } = await codec.encode([domain, procedureName], known, { context: {} });
+      if (!parsed.success) throw invalid(parsed.error);
+      // Only the parsed value is sent, so a field the contract does not name never reaches the route.
+      const { url } = await codec.encode([domain, procedureName], parsed.data, { context: {} });
       if (!pathPattern.test(url.pathname)) {
         throw new BadRequestException(`Invalid input for ${name}.`);
       }
-      return `${url.pathname}${url.search}`;
+      const target = `${url.pathname}${url.search}`;
+      if (Buffer.byteLength(target) > MAX_OPERATION_REQUEST_BYTES) {
+        const field = longestField(url.search);
+        throw new BadRequestException(
+          `Invalid input for ${name}: the request would be longer than ` +
+            `${MAX_OPERATION_REQUEST_BYTES} bytes, most of it \`${field}\`. Shorten \`${field}\`.`,
+        );
+      }
+      return target;
     },
   };
+}
+
+/** The top-level field that takes the most of an encoded query string. */
+function longestField(search: string): string {
+  const sizes = new Map<string, number>();
+  for (const pair of search.slice(1).split("&")) {
+    const field = decodeURIComponent(pair.split("=", 1)[0]).split("[", 1)[0];
+    sizes.set(field, (sizes.get(field) ?? 0) + pair.length);
+  }
+  return [...sizes].sort(([, a], [, b]) => b - a)[0]?.[0] ?? "the path";
 }
 
 /**
