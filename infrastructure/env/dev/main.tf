@@ -2645,6 +2645,28 @@ module "migration_runner_ecr" {
   }
 }
 
+# The web app's OpenNext build, packed as an image so it stays private. Only CI reads and writes it.
+module "web_ecr" {
+  source = "../../modules/ecr"
+
+  aws_region  = var.aws_region
+  environment = var.environment
+
+  repository_name               = "open-jii-web"
+  service_name                  = "web"
+  enable_vulnerability_scanning = true
+  encryption_type               = "KMS"
+  image_tag_mutability          = "IMMUTABLE"
+  create_repository_policy      = false
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "terraform"
+    Component   = "web"
+  }
+}
+
 module "ecr_replication" {
   source = "../../modules/ecr-replication"
 

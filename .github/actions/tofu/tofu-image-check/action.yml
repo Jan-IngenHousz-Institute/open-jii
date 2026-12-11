@@ -67,7 +67,7 @@ runs:
           if [[ "$(jq '.found' <<<"$RESULT")" != 0 ]]; then
             echo "$address will be created from $image."
           elif [[ "$(jq -r '.failure' <<<"$RESULT")" == ImageNotFound ]]; then
-            echo "::error title=Image missing::$address would be created from $image, which its repository does not hold. Push that image with the app's deploy workflow, then run the release again."
+            echo "::error title=Image missing::$address would be created from $image, which its repository does not hold. A release builds the images of the apps it deploys, so start it again with this function's app in deploy_app."
             FAILED=1
           else
             echo "::error title=Image lookup failed::Looking up $image for $address failed with $(jq -r '.failure' <<<"$RESULT")."
