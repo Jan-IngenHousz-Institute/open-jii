@@ -72,7 +72,7 @@ describe("PasskeyLoginButton", () => {
     const user = userEvent.setup();
     render(
       <QueryProvider>
-        <PasskeyLoginButton callbackUrl="/cb" />
+        <PasskeyLoginButton callbackUrl="/cb" locale="en-US" />
       </QueryProvider>,
     );
 
