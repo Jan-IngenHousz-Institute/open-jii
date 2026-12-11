@@ -26,8 +26,23 @@ run "mcp_ip_rule_blocks_with_general_count" {
       for rule in aws_wafv2_web_acl.main.rule : rule
       if rule.name == "McpIpRateLimitRule" &&
       length(rule.action[0].block) == 1 &&
-      one(rule.statement[0].rate_based_statement).aggregate_key_type == "IP"
+      one(rule.statement[0].rate_based_statement).aggregate_key_type == "IP" &&
+      one(rule.statement[0].rate_based_statement).limit == 600 &&
+      one(rule.statement[0].rate_based_statement).evaluation_window_sec == 60
     ]) == 1
     error_message = "The MCP source IP limit must block when the general limit counts."
+  }
+
+  assert {
+    condition = length([
+      for rule in aws_wafv2_web_acl.main.rule : rule
+      if rule.name == "McpRateLimitRule" &&
+      length(rule.action[0].block) == 1 &&
+      one(rule.statement[0].rate_based_statement).aggregate_key_type == "CUSTOM_KEYS" &&
+      one(rule.statement[0].rate_based_statement).limit == 60 &&
+      one(rule.statement[0].rate_based_statement).evaluation_window_sec == 60 &&
+      try(one(one(rule.statement[0].rate_based_statement).custom_key).header[0].name, "") == "authorization"
+    ]) == 1
+    error_message = "The MCP caller rule must block at 60 requests per minute by Authorization header."
   }
 }
