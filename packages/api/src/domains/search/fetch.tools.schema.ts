@@ -29,7 +29,7 @@ export const zFetchToolOutput = z.object({
   id: z.guid(),
   title: z.string(),
   url: z.url(),
-  uri: z.string().startsWith("openjii://"),
+  uri: z.string().regex(/^openjii:\/\//),
   content: z.string().describe("The item as JSON, or this part of it"),
   offset: z.number().int().min(0),
   length: z.number().int().min(0).describe("Characters in the whole content"),
