@@ -18,8 +18,8 @@ import { eq, workbooks } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
+import { AGENT_LOG_FIELDS, WITHHELD_MESSAGE } from "../common/config/agent-log-fields";
 import { runAsAgent } from "../common/config/agent-requests";
-import { AGENT_LOG_FIELDS, WITHHELD_MESSAGE } from "../common/config/backend-logger";
 import { ExperimentRepository } from "../experiments/core/repositories/experiment.repository";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
@@ -27,7 +27,7 @@ import { MCP_PATH } from "./mcp-availability.middleware";
 import { MCP_CALL_MESSAGE, McpCalls, UNKNOWN_TARGET, settle } from "./mcp-calls";
 
 const app = TestHarness.App;
-const agent = "agent-registered-for-the-token";
+const agent = "https://agent.example.org/oauth-client.json";
 const REVISIONS = { legacy: "legacy", modern: { pin: "2026-07-28" } } as const;
 type Revision = keyof typeof REVISIONS;
 
@@ -358,6 +358,30 @@ describe("a log line written during an agent's request", () => {
     expect(written[0]).not.toHaveProperty("status");
     expect(written[0]).not.toHaveProperty("tool");
     expect(JSON.stringify(written)).not.toContain(sentinel);
+  });
+
+  it.each([
+    ["context", sentinel],
+    ["tool", sentinel],
+    ["resource", `openjii://experiment/${sentinel}`],
+    ["operation", sentinel],
+    ["clientId", "https://other.example.org/oauth-client.json"],
+    ["userId", "34a948d7-69ee-435e-81e1-12d13ec72bc5"],
+    ["outcome", sentinel],
+    ["reason", true],
+    ["reason", sentinel],
+    ["durationMs", -1],
+    ["durationMs", 2.5],
+    ["route", `/mcp?${sentinel}`],
+    ["status", false],
+    ["status", 600],
+    ["errorCode", sentinel],
+    ["errorName", sentinel],
+    ["databaseCode", "LONGER"],
+  ])("drops an invalid value under %s", (key, value) => {
+    const written = asAgent(() => PinoLogger.root.info({ msg: MCP_CALL_MESSAGE, [key]: value }));
+    expect(written).toEqual([expect.objectContaining({ msg: MCP_CALL_MESSAGE })]);
+    expect(written[0]).not.toHaveProperty(key);
   });
 
   it("drops what a child logger created during the request binds outside the allowed fields", () => {
