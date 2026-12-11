@@ -4565,11 +4565,11 @@ resource "grafana_rule_group" "external_agents" {
   folder_uid       = grafana_folder.folder.uid
   interval_seconds = 300
 
-  # Catalog entry 153. Metric filters count the backend's "MCP tool call" lines, all of them and the
+  # Catalog entry 153. Metric filters count the backend's "MCP call" lines, all of them and the
   # failed ones. A refusal is the agent's side and is left out. Below ten calls an hour, two failures
   # would be a fifth and page someone over what two researchers saw.
   rule {
-    name      = "External Agent Tool Calls Failing"
+    name      = "External Agent Calls Failing"
     condition = "E"
 
     data {
@@ -4581,7 +4581,7 @@ resource "grafana_rule_group" "external_agents" {
         refId      = "A"
         region     = var.aws_region
         namespace  = "OpenJII/Backend"
-        metricName = "McpToolCallsFailed"
+        metricName = "McpCallsFailed"
         statistic  = "Sum"
         period     = "300"
         dimensions = {}
@@ -4602,7 +4602,7 @@ resource "grafana_rule_group" "external_agents" {
         refId      = "C"
         region     = var.aws_region
         namespace  = "OpenJII/Backend"
-        metricName = "McpToolCalls"
+        metricName = "McpCalls"
         statistic  = "Sum"
         period     = "300"
         dimensions = {}
@@ -4697,16 +4697,16 @@ resource "grafana_rule_group" "external_agents" {
     for            = "5m"
 
     annotations = {
-      description      = "More than a tenth of the tool calls external agents made in the last hour failed on our side, out of at least ten."
-      summary          = "External agents' tool calls are failing"
-      runbook_url      = "${var.runbook_base_url}/docs/runbooks/mcp-tool-calls-failing.md"
+      description      = "More than a tenth of the tool calls and address reads external agents made in the last hour failed on our side, out of at least ten."
+      summary          = "External agents' calls are failing"
+      runbook_url      = "${var.runbook_base_url}/docs/runbooks/mcp-calls-failing.md"
       __dashboardUid__ = local.heartbeat_daily_uid
-      __panelId__      = local.heartbeat_panel_ids["mcp-tool-calls-failing"]
+      __panelId__      = local.heartbeat_panel_ids["mcp-calls-failing"]
     }
     labels = {
       severity  = "warning"
       service   = "backend"
-      metric_id = "mcp-tool-calls-failing"
+      metric_id = "mcp-calls-failing"
     }
   }
 }
