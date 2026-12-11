@@ -8,6 +8,7 @@ import {
   inArray,
   notificationDeliveries,
   notifications,
+  SHARED_POOL_SIZE,
   sql,
 } from "@repo/database";
 
@@ -225,18 +226,18 @@ describe("NotificationRetentionService", () => {
   });
 
   it("survives losing a batch connection and keeps competing deletes serialized", async () => {
-    await Promise.all(
-      Array.from({ length: 10 }, () => testApp.database.execute(sql`SELECT pg_sleep(0.05)`)),
-    );
     await seed(recipientId, 91, true);
     await seed(recipientId, 91, true);
 
     const analytics = testApp.module.get<AnalyticsPort>(ANALYTICS_PORT);
     const reportError = vi.spyOn(analytics, "reportError").mockImplementation(() => undefined);
+    const primary = createSecondaryDatabase(SHARED_POOL_SIZE);
+    const primaryRepository = new NotificationRepository(primary.database);
+    const primaryService = new NotificationRetentionService(primaryRepository, analytics);
     const firstBatch = deferred();
     const nextBatch = deferred();
-    const batchRepository = new NotificationRepository(testApp.database);
-    vi.spyOn(repository, "deleteExpiredBatch").mockImplementationOnce(async (input) => {
+    const batchRepository = new NotificationRepository(primary.database);
+    vi.spyOn(primaryRepository, "deleteExpiredBatch").mockImplementationOnce(async (input) => {
       const batch = await batchRepository.deleteExpiredBatch(input);
       firstBatch.resolve();
       await nextBatch.promise;
@@ -249,13 +250,22 @@ describe("NotificationRetentionService", () => {
       new NotificationRepository(other.database),
       analytics,
     );
-    const initialRun = service.run(periods(1));
     const releaseRow = deferred();
     const rowLocked = deferred<number>();
     let blockingTransaction: Promise<void> | undefined;
+    let initialRun: Promise<void> | undefined;
     let rivalRun: Promise<void> | undefined;
 
     try {
+      const sessions = await Promise.all(
+        Array.from({ length: SHARED_POOL_SIZE }, () =>
+          primary.database.execute<{ pid: number }>(
+            sql`SELECT pg_backend_pid() AS pid, pg_sleep(0.05)`,
+          ),
+        ),
+      );
+      expect(new Set(sessions.map(([row]) => row.pid)).size).toBe(SHARED_POOL_SIZE);
+      initialRun = primaryService.run(periods(1));
       await firstBatch.promise;
       expect(await remainingNotifications()).toHaveLength(1);
       expect(await lockIsFree()).toBe(true);
@@ -321,7 +331,12 @@ describe("NotificationRetentionService", () => {
       nextBatch.resolve();
       releaseRow.resolve();
       await Promise.allSettled([initialRun, blockingTransaction, rivalRun]);
-      await Promise.all([blocker.close(), other.close()]);
+      // The driver can still be waiting for the terminated connection's final ReadyForQuery.
+      await Promise.all([
+        primary.database.$client.end({ timeout: 1 }),
+        blocker.close(),
+        other.close(),
+      ]);
     }
   });
 

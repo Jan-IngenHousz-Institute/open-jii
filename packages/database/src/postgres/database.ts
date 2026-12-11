@@ -67,17 +67,18 @@ export const db = drizzle({ client: getClient(undefined, SHARED_POOL_SIZE), sche
 export type DatabaseInstance = typeof db;
 
 /**
- * A second, independent database handle on its own connection, plus its closer.
+ * A second, independent database handle and its closer.
  *
- * It holds one connection, so everything sent through it runs on one Postgres session,
- * in order. Specs that need to prove a lock drive each side of the race through one of
- * these, so they control which session runs which statement. Always `close()` it.
+ * The default is one connection, so lock specs control which session runs their statements.
+ * Pass a pool size to isolate a spec that needs several connections. Always close the handle.
  */
-export const createSecondaryDatabase = (): {
+export const createSecondaryDatabase = (
+  max = 1,
+): {
   database: DatabaseInstance;
   close: () => Promise<void>;
 } => {
-  const client = getClient();
+  const client = getClient(undefined, max);
   return {
     database: drizzle({ client, schema }),
     close: async () => {
