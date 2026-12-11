@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   MATCHABLE_MEASUREMENT_COLUMNS,
+  MAX_METADATA_BYTES,
   makeCustomMetadataFormSchema,
   zExperimentCustomMetadataPayload,
   zExperimentMetadataExperimentPathParam,
@@ -185,18 +186,18 @@ describe("zExperimentCustomMetadataPayload", () => {
     expect(zExperimentMetadataExperimentPathParam.parse({ id: upper })).toEqual({ id: lower });
   });
 
-  it("rejects a sheet larger than 5 MB", () => {
-    const blob = { ...validBlob, rows: [{ _id: "row_1", plot: "x".repeat(5_000_000) }] };
+  it("rejects a sheet larger than 1 MB", () => {
+    const blob = { ...validBlob, rows: [{ _id: "row_1", plot: "x".repeat(1_000_000) }] };
 
     const result = zExperimentCustomMetadataPayload.safeParse(blob);
 
     expect(result.success).toBe(false);
     expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({ path: ["rows"], message: "Metadata cannot be larger than 5 MB" }),
+      expect.objectContaining({ path: ["rows"], message: "Metadata cannot be larger than 1 MB" }),
     );
   });
 
-  it("measures the 5 MB in UTF-8 bytes, so three-byte characters reach it at a third the length", () => {
+  it("measures the 1 MB in UTF-8 bytes, so three-byte characters reach it at a third the length", () => {
     const encoder = new TextEncoder();
     const withPlot = (plot: string) => ({
       ...validBlob,
@@ -205,7 +206,7 @@ describe("zExperimentCustomMetadataPayload", () => {
     const overhead = encoder.encode(
       JSON.stringify(zExperimentCustomMetadataPayload.parse(withPlot(""))),
     ).length;
-    const fill = 5_000_000 - overhead;
+    const fill = MAX_METADATA_BYTES - overhead;
     const atLimit = withPlot("界".repeat(Math.floor(fill / 3)) + "x".repeat(fill % 3));
     const overLimit = withPlot(`${atLimit.rows[0].plot}x`);
 
@@ -213,7 +214,7 @@ describe("zExperimentCustomMetadataPayload", () => {
     const result = zExperimentCustomMetadataPayload.safeParse(overLimit);
     expect(result.success).toBe(false);
     expect(result.error?.issues).toEqual([
-      expect.objectContaining({ path: ["rows"], message: "Metadata cannot be larger than 5 MB" }),
+      expect.objectContaining({ path: ["rows"], message: "Metadata cannot be larger than 1 MB" }),
     ]);
   });
 
