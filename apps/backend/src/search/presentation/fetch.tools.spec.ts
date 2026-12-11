@@ -229,6 +229,7 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
             nextOffset: null,
           });
           expect(JSON.parse(answer.content), type).toMatchObject(fields);
+          expect(JSON.parse(answer.content), type).not.toHaveProperty("embargoUntil");
         }
       }
     } finally {

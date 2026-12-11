@@ -210,7 +210,6 @@ export class FetchTools {
             description: experiment.description,
             status: experiment.status,
             visibility: experiment.visibility,
-            embargoUntil: experiment.embargoUntil,
             owner: owner(experiment),
             workbookId: experiment.workbookId,
             workbookVersionId: experiment.workbookVersionId,
