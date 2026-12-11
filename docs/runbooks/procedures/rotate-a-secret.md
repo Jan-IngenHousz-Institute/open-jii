@@ -41,8 +41,13 @@ someone who could read it leaves, or when it may have leaked.
        --profile <profile> --cluster backend-cluster-dev --services backend-dev \
        --query 'services[0].taskDefinition' --output text)" \
        --query 'taskDefinition.containerDefinitions[0].image' --output text)
-     gh workflow run deploy-backend.yml --ref main -f environment=dev -f ref="${image##*:}"
+     if [[ ${image##*:} =~ ^[0-9a-f]{40}$ ]]; then
+       gh workflow run deploy-backend.yml --ref main -f environment=dev -f ref="${image##*:}"
+     else
+       echo "The backend runs no image tagged with a commit: '$image'"
+     fi
      ```
+     A failed read dispatches nothing.
      For web, pass the commit its server function's `live` alias names:
      ```bash
      sha=$(aws lambda get-alias --profile <profile> --function-name open-jii-dev-opennext-server \
