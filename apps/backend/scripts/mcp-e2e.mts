@@ -16,10 +16,8 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { z } from "zod";
 
-import {
-  zGetExperimentToolOutput,
-  zListExperimentsToolOutput,
-} from "@repo/api/domains/experiment/experiment.tools.schema";
+import { zListExperimentsToolOutput } from "@repo/api/domains/experiment/experiment.tools.schema";
+import { zFetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 import { zSearchToolOutput } from "@repo/api/domains/search/search.tools.schema";
 import { zWhoAmIOutput } from "@repo/api/domains/user/user.tools.schema";
 import { MCP_SCOPES, defaultOAuthScopes } from "@repo/auth/mcp";
@@ -411,20 +409,34 @@ async function checkExperimentTools(
     `${first.totalCount} experiments across ${first.totalPages} pages`,
   );
 
-  begin(`Read the public experiment for ${email}`);
+  begin(`Fetch the public experiment for ${email}`);
   const read = await client.callTool({
-    name: TOOL_REGISTRY.get_experiment.name,
-    arguments: { id: match.id },
+    name: TOOL_REGISTRY.fetch.name,
+    arguments: { id: match.id, type: match.type },
   });
   if (read.isError) throw new CheckFailure();
-  const experiment = zGetExperimentToolOutput.parse(read.structuredContent);
+  const fetched = zFetchToolOutput.parse(read.structuredContent);
+  const experiment = z
+    .object({ name: z.string(), visibility: z.string(), description: z.string().nullable() })
+    .parse(JSON.parse(fetched.content));
   check(
-    `Read returns the public experiment for ${email}`,
-    experiment.id === match.id &&
+    `Fetch returns the public experiment for ${email}`,
+    fetched.id === match.id &&
+      fetched.url === match.url &&
+      fetched.uri === `openjii://experiment/${match.id}` &&
+      fetched.nextOffset === null &&
       experiment.name === publicTrial &&
       experiment.visibility === "public" &&
-      experiment.description !== null &&
-      experiment.url === match.url,
+      experiment.description !== null,
+  );
+
+  begin(`Read the public experiment's address for ${email}`);
+  const address = await client.readResource({ uri: fetched.uri });
+  check(
+    `The address returns the fetch answer for ${email}`,
+    address.contents.length === 1 &&
+      "text" in address.contents[0] &&
+      address.contents[0].text === JSON.stringify(fetched),
   );
 }
 
