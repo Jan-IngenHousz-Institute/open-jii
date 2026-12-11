@@ -10,7 +10,7 @@ import {
   continuationRequiresBoundTokens,
   requiresBoundTokens,
   verifiedClientId,
-  withoutKeyBoundTokens,
+  openJiiOAuthDiscovery,
 } from "./oauth-bearer-tokens.ts";
 
 const headers = { "content-type": "application/json", "cache-control": "public, max-age=15" };
@@ -139,13 +139,13 @@ describe("bearerTokensOnly", () => {
   });
 });
 
-describe("withoutKeyBoundTokens", () => {
+describe("openJiiOAuthDiscovery", () => {
   it("removes the key-bound token algorithms and keeps the rest of the document", async () => {
     const document = {
       issuer: "https://api.openjii.org/api/v1/auth",
       code_challenge_methods_supported: ["S256"],
     };
-    const response = await withoutKeyBoundTokens(
+    const response = await openJiiOAuthDiscovery(
       Response.json(
         { ...document, dpop_signing_alg_values_supported: ["ES256"] },
         { status: 200, headers },
@@ -164,7 +164,7 @@ describe("withoutKeyBoundTokens", () => {
     ["an empty answer to a HEAD request", new Response(null, { headers })],
     ["a JSON list", Response.json(["dpop_signing_alg_values_supported"], { headers })],
   ])("passes %s through untouched", async (_, original) => {
-    expect(await withoutKeyBoundTokens(original)).toBe(original);
+    expect(await openJiiOAuthDiscovery(original)).toBe(original);
   });
 });
 
