@@ -11,11 +11,15 @@ import type {
   OAuthDiscoveryState,
   StoredOAuthTokens,
 } from "@modelcontextprotocol/client";
+import { createORPCClient } from "@orpc/client";
+import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import { randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
+import { contract } from "@repo/api/contract";
 import { zListExperimentsToolOutput } from "@repo/api/domains/experiment/experiment.tools.schema";
 import { zFetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 import { zSearchToolOutput } from "@repo/api/domains/search/search.tools.schema";
@@ -440,6 +444,217 @@ async function checkExperimentTools(
   );
 }
 
+type Researcher = { cookie: string; token: string };
+type CatalogueCase = { name: string; input: Record<string, unknown>; refusesOther?: true };
+
+/** The path the web client's own oRPC link requests for a read. */
+async function webPath(name: string, input: Record<string, unknown>) {
+  let requested: URL | undefined;
+  const web = createORPCClient<
+    Record<string, Record<string, (input: unknown) => Promise<unknown>>>
+  >(
+    new OpenAPILink(contract, {
+      url: "http://web.invalid",
+      fetch: (request) => {
+        requested = new URL(request.url);
+        return Promise.resolve(Response.json(null));
+      },
+    }),
+  );
+  const [domain, procedure] = name.split(".");
+  await web[domain][procedure](input);
+  if (!requested) throw new CheckFailure(`Encode ${name}`);
+  return `${requested.pathname}${requested.search}`;
+}
+
+async function checkOperationCatalogue(
+  resource: URL,
+  second: URL,
+  owner: Researcher,
+  other: Researcher,
+) {
+  const api = new URL("/", resource);
+  const rest = async (path: string, cookie: string, init: RequestInit = {}) => {
+    const response = await send(new URL(path, api), {
+      ...init,
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
+    });
+    return { status: response.status, body: (await response.json()) as unknown };
+  };
+  const ids = z.array(z.object({ id: z.string() }));
+  const found = z.object({ operations: z.array(z.object({ name: z.string() })) });
+
+  begin("Create a private workbook with a published version");
+  const created = await rest("/api/v1/workbooks", owner.cookie, {
+    method: "POST",
+    body: JSON.stringify({
+      name: `[MCP check] Private workbook ${randomUUID()}`,
+      visibility: "private",
+    }),
+  });
+  const workbook = z.object({ id: z.string() }).parse(created.body);
+  try {
+    const published = await rest(`/api/v1/workbooks/${workbook.id}/versions`, owner.cookie, {
+      method: "POST",
+    });
+    const version = z.object({ id: z.string() }).parse(published.body);
+
+    begin("Read the seed protocol and macro ids");
+    const protocols = ids.parse(
+      (
+        await rest(
+          await webPath("protocols.listProtocols", { search: "Chlorophyll Fluorescence" }),
+          owner.cookie,
+        )
+      ).body,
+    );
+    const macros = ids.parse(
+      (await rest(await webPath("macros.listMacros", { search: "Phi2" }), owner.cookie)).body,
+    );
+    if (!protocols[0] || !macros[0]) throw new CheckFailure("Find the seed protocol and macro");
+
+    const cases: CatalogueCase[] = [
+      { name: "protocols.listProtocols", input: {} },
+      {
+        name: "protocols.listProtocols",
+        input: {
+          search: "Seed",
+          page: 1,
+          pageSize: 3,
+          visibility: ["public"],
+          sort: [{ field: "name", direction: "asc" }],
+        },
+      },
+      { name: "protocols.listCompatibleMacros", input: { id: protocols[0].id } },
+      { name: "macros.listMacros", input: {} },
+      {
+        name: "macros.listMacros",
+        input: { search: "Seed", page: 2, pageSize: 3, fields: "summary" },
+      },
+      { name: "macros.listCompatibleProtocols", input: { id: macros[0].id } },
+      { name: "workbooks.listWorkbooks", input: {} },
+      { name: "workbooks.listWorkbooks", input: { search: "[MCP check] & ü", page: 1 } },
+      { name: "workbooks.listWorkbookVersions", input: { id: workbook.id }, refusesOther: true },
+      {
+        name: "workbooks.getWorkbookVersion",
+        input: { id: workbook.id, versionId: version.id },
+        refusesOther: true,
+      },
+    ];
+
+    for (const revision of [legacy, modern] as const) {
+      await withMcpClient(resource, owner.token, revision, async (ownerMcp) => {
+        await withMcpClient(resource, other.token, revision, async (otherMcp) => {
+          begin(`Find reads over ${revision}`);
+          const search = await ownerMcp.callTool({
+            name: TOOL_REGISTRY.find_operation.name,
+            arguments: { query: "macros compatible with a protocol" },
+          });
+          const exact = await ownerMcp.callTool({
+            name: TOOL_REGISTRY.find_operation.name,
+            arguments: { query: "workbooks.getWorkbookVersion" },
+          });
+          const writes = await ownerMcp.callTool({
+            name: TOOL_REGISTRY.find_operation.name,
+            arguments: { query: "delete" },
+          });
+          check(
+            `find_operation ranks, looks up and leaves out writes over ${revision}`,
+            found.parse(search.structuredContent).operations[0]?.name ===
+              "protocols.listCompatibleMacros" &&
+              isDeepStrictEqual(
+                found.parse(exact.structuredContent).operations.map(({ name }) => name),
+                ["workbooks.getWorkbookVersion"],
+              ) &&
+              found.parse(writes.structuredContent).operations.length === 0,
+            `${JSON.stringify(search.structuredContent).length} chars for the ranked search`,
+          );
+
+          for (const { name, input, refusesOther } of cases) {
+            begin(`Run ${name} ${JSON.stringify(input)} over ${revision}`);
+            const path = await webPath(name, input);
+            const call = { name: TOOL_REGISTRY.call_operation.name, arguments: { name, input } };
+            for (const [who, client, researcher] of [
+              ["owner", ownerMcp, owner],
+              ["other", otherMcp, other],
+            ] as const) {
+              const [tool, web] = await Promise.all([
+                client.callTool(call),
+                rest(path, researcher.cookie),
+              ]);
+              const same =
+                web.status === 200
+                  ? tool.isError !== true &&
+                    isDeepStrictEqual(tool.structuredContent, { result: web.body })
+                  : tool.isError === true &&
+                    isDeepStrictEqual(tool.content, [
+                      {
+                        type: "text",
+                        text: z.object({ message: z.string() }).parse(web.body).message,
+                      },
+                    ]);
+              const expected = who === "other" && refusesOther ? 403 : 200;
+              check(
+                `${name} answers the ${who} as REST does over ${revision}`,
+                same && web.status === expected,
+                `REST ${web.status}, ${JSON.stringify(web.body).length} bytes`,
+              );
+            }
+            await expectStatus(
+              `REST refuses the MCP token at ${path}`,
+              () =>
+                send(new URL(path, api), {
+                  headers: { Authorization: authorization(owner.token) },
+                }),
+              401,
+            );
+          }
+        });
+      });
+
+      begin(`Run reads across both backends over ${revision}`);
+      const wire: ToolRequest[] = [];
+      const answers = await withMcpClient(
+        resource,
+        owner.token,
+        revision,
+        async (client) => {
+          const results: Awaited<ReturnType<Client["callTool"]>>[] = [];
+          for (let index = 0; index < 4; index++) {
+            results.push(
+              await client.callTool({
+                name: TOOL_REGISTRY.call_operation.name,
+                arguments: { name: "workbooks.listWorkbookVersions", input: { id: workbook.id } },
+              }),
+            );
+          }
+          return results;
+        },
+        wire,
+        second,
+      );
+      check(
+        `call_operation works across alternating backend processes over ${revision}`,
+        answers.every(
+          (answer) =>
+            answer.isError !== true &&
+            isDeepStrictEqual(answer.structuredContent, answers[0].structuredContent),
+        ) &&
+          wire.some(({ origin }) => origin === api.origin) &&
+          wire.some(({ origin }) => origin === second.origin),
+        `${wire.length} POSTs`,
+      );
+    }
+  } finally {
+    begin("Delete the private workbook");
+    const deleted = await send(new URL(`/api/v1/workbooks/${workbook.id}`, api), {
+      method: "DELETE",
+      headers: { Cookie: owner.cookie },
+    });
+    check("Delete the private workbook", deleted.ok, String(deleted.status));
+  }
+}
+
 function post(url: URL, headers: HeadersInit = {}) {
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Content-Type", "application/json");
@@ -716,6 +931,15 @@ async function main() {
     const owner = await connect(ownerEmail, { proof });
     const other = await connect(otherEmail, { omitScope: true });
     const token = owner.tokens.access_token;
+    if (process.argv.includes("--operation-catalogue")) {
+      await checkOperationCatalogue(
+        resource,
+        second,
+        { cookie: owner.cookie, token },
+        { cookie: other.cookie, token: other.tokens.access_token },
+      );
+      return;
+    }
     begin("Refuse the DPoP authorization scheme at MCP");
     const refusedProof = await post(resource, {
       Authorization: `DPoP ${token}`,
