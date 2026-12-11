@@ -1584,29 +1584,6 @@ module "data_legacy_volume" {
   depends_on = [databricks_grants.centrum_schema]
 }
 
-# Holds the logs written before they moved to cluster-logs. Removing it deletes them.
-module "pipeline_logs_volume" {
-  source = "../../modules/databricks/volume"
-
-  catalog_name = module.databricks_catalog.catalog_name
-  schema_name  = "centrum"
-  volume_name  = "pipeline-logs"
-  comment      = "Logs the pipeline clusters wrote before cluster-logs"
-
-  grants = {
-    node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
-      privileges = ["READ_VOLUME", "WRITE_VOLUME"]
-    }
-  }
-
-  providers = {
-    databricks.workspace = databricks.workspace
-  }
-
-  depends_on = [databricks_grants.centrum_schema]
-}
-
 # The heartbeat reads only the latest hours of these logs, and two weeks covers looking back at an
 # incident.
 module "pipeline_logs_s3" {
@@ -3270,7 +3247,11 @@ module "backend_waf" {
     limit      = 2500
     path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
-  enable_bot_control = true
+  enable_mcp_rate_limit     = true
+  mcp_rate_limit            = 60
+  mcp_ip_rate_limit         = 600
+  protected_request_headers = ["authorization"]
+  enable_bot_control        = true
 
   large_body_bypass_routes = [
     {
@@ -3308,6 +3289,7 @@ module "backend_cloudfront" {
   price_class = "PriceClass_200" # Adds edges in Africa, the Middle East and Asia, where many of our users are
   default_ttl = 0                # API shouldn't cache by default
   max_ttl     = 0                # API shouldn't cache by default
+  enable_mcp  = true
 
   # Security settings
   certificate_arn = module.route53.cloudfront_certificate_arns["api"] # Use the us-east-1 certificate for 'api'

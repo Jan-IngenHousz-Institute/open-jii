@@ -1,9 +1,11 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { env } from "~/env";
-import { getAuthCallback } from "~/lib/auth-callback";
+import { getAuthCallback, getExpiredOAuthReturn, navigateFromAuth } from "~/lib/auth-callback";
+import { getOAuthErrorReturn } from "~/lib/oauth-redirect";
 
 import { authClient } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
@@ -28,12 +30,13 @@ export function OAuthLoginForm({
   isLastUsed,
 }: OAuthLoginFormProps) {
   const { t } = useTranslation();
+  const router = useRouter();
   const [isPending, setIsPending] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setIsPending(true);
-    const destination = getAuthCallback(callbackUrl);
+    const destination = getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl);
     const callback = new URL(destination, env.NEXT_PUBLIC_BASE_URL);
     const redirectUrl =
       callback.origin === new URL(env.NEXT_PUBLIC_BASE_URL).origin
@@ -45,11 +48,20 @@ export function OAuthLoginForm({
 
     const errorURL = `${env.NEXT_PUBLIC_BASE_URL}/login-error`;
 
-    await authClient.signIn.social({
-      provider: provider.id,
-      callbackURL: redirectUrl,
-      errorCallbackURL: errorURL,
-    });
+    try {
+      const result = await authClient.signIn.social({
+        provider: provider.id,
+        callbackURL: redirectUrl,
+        errorCallbackURL: errorURL,
+      });
+      const next = getOAuthErrorReturn(locale, result.error);
+      if (next) navigateFromAuth(next, router);
+    } catch (error) {
+      const next = getOAuthErrorReturn(locale, error);
+      if (next) navigateFromAuth(next, router);
+    } finally {
+      setIsPending(false);
+    }
   }
 
   const providerName = provider.id.charAt(0).toUpperCase() + provider.id.slice(1);

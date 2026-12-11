@@ -638,6 +638,7 @@ module "storage_credential" {
     module.iot_core.databricks_device_lifecycle_read_policy_arn,
     module.metrics_forwarder.databricks_write_policy_arn,
     module.data_exports.databricks_write_policy_arn,
+    aws_iam_policy.databricks_file_events.arn,
   ]
   additional_bucket_access = {
     lakehouse-backups = { bucket_name = module.lakehouse_backup_s3.bucket_id }
@@ -649,6 +650,75 @@ module "storage_credential" {
   }
 
   depends_on = [module.databricks_workspace]
+}
+
+# What Databricks needs to run file events for the large payload and device lifecycle locations: it
+# creates an SNS topic and an SQS queue named csms-* for each, and points the bucket's notifications
+# at the topic. The statements are Databricks' own, narrowed to this account, region and two buckets.
+resource "aws_iam_policy" "databricks_file_events" {
+  name = "open-jii-${var.environment}-databricks-file-events"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "ManagedFileEventsSetupStatement"
+        Effect = "Allow"
+        Action = [
+          "s3:GetBucketNotification",
+          "s3:PutBucketNotification",
+          "sns:ListSubscriptionsByTopic",
+          "sns:GetTopicAttributes",
+          "sns:SetTopicAttributes",
+          "sns:CreateTopic",
+          "sns:TagResource",
+          "sns:Publish",
+          "sns:Subscribe",
+          "sqs:CreateQueue",
+          "sqs:DeleteMessage",
+          "sqs:ReceiveMessage",
+          "sqs:SendMessage",
+          "sqs:GetQueueUrl",
+          "sqs:GetQueueAttributes",
+          "sqs:SetQueueAttributes",
+          "sqs:TagQueue",
+          "sqs:ChangeMessageVisibility",
+          "sqs:PurgeQueue",
+        ]
+        Resource = [
+          module.large_iot_s3.bucket_arn,
+          module.iot_raw_archive_s3.bucket_arn,
+          "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+          "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+        ]
+      },
+      {
+        Sid      = "ManagedFileEventsListStatement"
+        Effect   = "Allow"
+        Action   = ["sqs:ListQueueTags"]
+        Resource = "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*"
+      },
+      # AWS has no resource type for listing queues or topics, so these take "*" and the region instead.
+      {
+        Sid      = "ManagedFileEventsListAllStatement"
+        Effect   = "Allow"
+        Action   = ["sqs:ListQueues", "sns:ListTopics"]
+        Resource = "*"
+        Condition = {
+          StringEquals = { "aws:RequestedRegion" = var.aws_region }
+        }
+      },
+      {
+        Sid    = "ManagedFileEventsTeardownStatement"
+        Effect = "Allow"
+        Action = ["sns:Unsubscribe", "sns:DeleteTopic", "sqs:DeleteQueue"]
+        Resource = [
+          "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+          "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+        ]
+      },
+    ]
+  })
 }
 
 # Create external location for this environment
@@ -691,6 +761,7 @@ module "large_iot_external_location" {
   comment                 = "External location for large IoT payloads (>128 KB) uploaded via pre-signed URL"
   isolation_mode          = "ISOLATION_MODE_ISOLATED"
   read_only               = true
+  enable_file_events      = true
 
   grants = {
     node_service_principal = {
@@ -717,6 +788,7 @@ module "device_lifecycle_external_location" {
   comment                 = "External location for AWS IoT lifecycle (presence) events archived by the lifecycle topic rule"
   isolation_mode          = "ISOLATION_MODE_ISOLATED"
   read_only               = true
+  enable_file_events      = true
 
   grants = {
     node_service_principal = {
@@ -892,6 +964,7 @@ module "centrum_pipeline" {
     "MONITORING_SLACK_CHANNEL"        = var.slack_channel
     "LARGE_IOT_S3_PATH"               = "s3://${module.large_iot_s3.bucket_id}/"
     "DEVICE_LIFECYCLE_EVENTS_S3_PATH" = "s3://${module.iot_raw_archive_s3.bucket_id}/device-lifecycle-events/"
+    "AUTO_LOADER_FILE_EVENTS"         = "true"
     # One shared Python REPL for all 17 notebooks; per-notebook REPLs exhaust a 16 GB driver
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
   }, local.serving_store_feed_settings)
@@ -1173,9 +1246,13 @@ module "metrics_pipeline_scheduler" {
   name        = "Metrics-Pipeline-Scheduler-DEV"
   description = "Triggers the public metrics pipeline refresh"
 
-  # Schedule: hourly, which is how often the backend reads the figures
+  # Hourly, which is how often the backend reads the figures, at half past while the pipelines run.
+  # The heartbeat export reads the tables' age at about five and 35 past, so a healthy refresh is
+  # read at about 30 or 60 minutes and a missed last one passes 90 before the night. Nobody reads
+  # dev's public metrics overnight.
   # Format: "seconds minutes hours day-of-month month day-of-week"
-  schedule = "0 0 * * * ?"
+  schedule          = "0 30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour} * * ?"
+  schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1
   use_serverless                = true
@@ -1239,9 +1316,12 @@ module "metrics_heartbeat_export" {
   name        = "Metrics-Heartbeat-Export-DEV"
   description = "Exports lakehouse observability and usage signals for the platform heartbeat"
 
-  # Every 30 minutes. These are slow-moving counts and one cycle sits well inside the
-  # dead-man window.
-  schedule = "0 0/30 * * * ?"
+  # Every half hour from the pipelines' start until an hour after their stop, so the last runs
+  # count the half hour the macro pipeline stops in. Weekends too, because each run reports the
+  # previous day's Databricks spend. Overnight there is nothing to count, and the alerts and the
+  # status page expect the silence.
+  schedule          = "0 0/30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour + 1} * * ?"
+  schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1
   use_serverless                = true
@@ -1666,29 +1746,6 @@ module "data_legacy_volume" {
   schema_name  = "centrum"
   volume_name  = "data-legacy"
   comment      = "Managed volume for experiment legacy data"
-
-  grants = {
-    node_service_principal = {
-      principal  = module.node_service_principal.service_principal_application_id
-      privileges = ["READ_VOLUME", "WRITE_VOLUME"]
-    }
-  }
-
-  providers = {
-    databricks.workspace = databricks.workspace
-  }
-
-  depends_on = [databricks_grants.centrum_schema]
-}
-
-# Holds the logs written before they moved to cluster-logs. Removing it deletes them.
-module "pipeline_logs_volume" {
-  source = "../../modules/databricks/volume"
-
-  catalog_name = module.databricks_catalog.catalog_name
-  schema_name  = "centrum"
-  volume_name  = "pipeline-logs"
-  comment      = "Logs the pipeline clusters wrote before cluster-logs"
 
   grants = {
     node_service_principal = {
@@ -3326,7 +3383,11 @@ module "backend_waf" {
     limit      = 2500
     path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
-  enable_bot_control = true
+  enable_mcp_rate_limit     = true
+  mcp_rate_limit            = 60
+  mcp_ip_rate_limit         = 600
+  protected_request_headers = ["authorization"]
+  enable_bot_control        = true
 
   large_body_bypass_routes = [
     {
@@ -3363,6 +3424,7 @@ module "backend_cloudfront" {
   price_class = "PriceClass_200" # Adds edges in Africa, the Middle East and Asia, where many of our users are
   default_ttl = 0                # API shouldn't cache by default
   max_ttl     = 0                # API shouldn't cache by default
+  enable_mcp  = true
 
   # Security settings
   certificate_arn = module.route53.cloudfront_certificate_arns["api"] # Use the us-east-1 certificate for 'api'
@@ -3697,6 +3759,7 @@ module "grafana_dashboard" {
   posthog_grafana_api_key    = var.posthog_grafana_api_key
   serving_store_feed_enabled = local.serving_store_feed
   pipeline_quiet_hours       = local.pipeline_quiet_hours
+  heartbeat_quiet_hours      = local.heartbeat_quiet_hours
 
   # Passed in rather than interpolated: a rule watching a misspelled function is NoData
   # forever, which is either permanently firing or permanently silent.
@@ -3802,7 +3865,8 @@ module "status_publisher" {
   contentful_secret_arn = nonsensitive(module.status_contentful_secrets.secret_arn)
   page_url              = "https://${module.route53.status_domain}"
 
-  pipeline_quiet_hours = local.pipeline_quiet_hours
+  pipeline_quiet_hours  = local.pipeline_quiet_hours
+  heartbeat_quiet_hours = local.heartbeat_quiet_hours
 }
 
 # The webhook is the whole secret value, a plain address and not JSON.

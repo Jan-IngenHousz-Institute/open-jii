@@ -26,6 +26,18 @@
       "types": "./src/sign-in-methods.ts",
       "default": "./dist/sign-in-methods.js"
     },
+    "./mcp": {
+      "types": "./src/mcp.ts",
+      "default": "./dist/mcp.js"
+    },
+    "./oauth-approval-write": {
+      "types": "./src/oauth-approval-write.ts",
+      "default": "./dist/oauth-approval-write.js"
+    },
+    "./oauth-consent-storage": {
+      "types": "./src/oauth-consent-storage.ts",
+      "default": "./dist/oauth-consent-storage.js"
+    },
     "./options": {
       "types": "./src/options.ts",
       "default": "./dist/options.js"
@@ -65,9 +77,14 @@
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.30",
+    "@better-auth/cimd": "1.7.30",
+    "@better-auth/core": "1.7.30",
     "@better-auth/expo": "1.7.30",
+    "@better-auth/mcp": "1.7.30",
+    "@better-auth/oauth-provider": "1.7.30",
     "@better-auth/passkey": "1.7.30",
     "@repo/database": "workspace:*",
+    "@repo/mcp": "workspace:*",
     "@repo/transactional": "workspace:*",
     "@simplewebauthn/browser": "13.3.0",
     "better-auth": "1.7.30",

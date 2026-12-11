@@ -92,6 +92,10 @@
       "types": "./dist/render/passkey-added-notification.d.ts",
       "default": "./dist/render/passkey-added-notification.js"
     },
+    "./render/app-connection-notification": {
+      "types": "./dist/render/app-connection-notification.d.ts",
+      "default": "./dist/render/app-connection-notification.js"
+    },
     "./render/calibration-run-awaiting-approval-notification": {
       "types": "./dist/render/calibration-run-awaiting-approval-notification.d.ts",
       "default": "./dist/render/calibration-run-awaiting-approval-notification.js"
@@ -140,6 +144,7 @@
     "@contentful/rich-text-types": "17.0.1",
     "@react-email/components": "^0.3.3",
     "@repo/cms": "workspace:*",
+    "@repo/i18n": "workspace:*",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

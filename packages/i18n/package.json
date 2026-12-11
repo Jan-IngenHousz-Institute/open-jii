@@ -20,7 +20,8 @@
       "import": "./src/client.ts",
       "types": "./src/client.ts"
     },
-    "./locales/*": "./locales/*"
+    "./locales/*": "./locales/*",
+    "./oauth-permissions": "./src/oauth-permissions.ts"
   },
   "scripts": {
     "clean": "rm -rf dist",

@@ -18,6 +18,7 @@ import { GetUserProfileUseCase } from "./application/use-cases/get-user-profile/
 import { GetUserUseCase } from "./application/use-cases/get-user/get-user";
 import { GetWhatsNewSeenUseCase } from "./application/use-cases/get-whats-new-seen/get-whats-new-seen";
 import { MarkWhatsNewSeenUseCase } from "./application/use-cases/mark-whats-new-seen/mark-whats-new-seen";
+import { NotifyAppConnectionUseCase } from "./application/use-cases/notify-app-connection/notify-app-connection";
 import { NotifyCredentialAddedUseCase } from "./application/use-cases/notify-credential-added/notify-credential-added";
 import { NotifyPendingOrganizationInvitationsUseCase } from "./application/use-cases/notify-pending-organization-invitations/notify-pending-organization-invitations";
 import { ReactivateProfileUseCase } from "./application/use-cases/reactivate-profile/reactivate-profile";
@@ -25,11 +26,14 @@ import { RevokeInvitationUseCase } from "./application/use-cases/revoke-invitati
 import { SearchUsersUseCase } from "./application/use-cases/search-users/search-users";
 import { DATABRICKS_PORT } from "./core/ports/databricks.port";
 import { EMAIL_PORT } from "./core/ports/email.port";
+import { AppConnectionRepository } from "./core/repositories/app-connection.repository";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
-import { UserRepository } from "./core/repositories/user.repository";
+import { UserRepositoryModule } from "./core/repositories/user-repository.module";
 import { AccountSecurityAuthHook } from "./presentation/hooks/account-security-auth.hook";
+import { AppConnectionAuthHook } from "./presentation/hooks/app-connection-auth.hook";
 import { SignInMethodsAuthHook } from "./presentation/hooks/sign-in-methods-auth.hook";
 import { UserAuthHook } from "./presentation/hooks/user-auth.hook";
+import { OAuthMetadataController } from "./presentation/oauth-metadata.controller";
 import { InvitationController } from "./presentation/user-invitation.controller";
 // Controllers
 import { UserController } from "./presentation/user.controller";
@@ -41,12 +45,13 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     EmailModule,
     NewsletterQueueModule,
     NotificationModule,
+    UserRepositoryModule,
     forwardRef(() => ExperimentModule),
   ],
-  controllers: [UserController, InvitationController, WhatsNewController],
+  controllers: [UserController, InvitationController, WhatsNewController, OAuthMetadataController],
   providers: [
     // Repositories
-    UserRepository,
+    AppConnectionRepository,
     InvitationRepository,
 
     // Ports
@@ -73,6 +78,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     NotifyPendingOrganizationInvitationsUseCase,
     NotifyCredentialAddedUseCase,
     CarryEmailChangeUseCase,
+    NotifyAppConnectionUseCase,
     CreateInvitationUseCase,
     GetInvitationsUseCase,
     RevokeInvitationUseCase,
@@ -80,10 +86,11 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     // Auth hooks
     UserAuthHook,
     AccountSecurityAuthHook,
+    AppConnectionAuthHook,
     SignInMethodsAuthHook,
   ],
   exports: [
-    UserRepository,
+    UserRepositoryModule,
     InvitationRepository,
     CreateInvitationUseCase,
     GetInvitationsUseCase,
