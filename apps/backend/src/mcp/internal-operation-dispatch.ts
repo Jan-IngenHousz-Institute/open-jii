@@ -15,6 +15,7 @@ import { randomBytes } from "node:crypto";
 import { Agent, createServer, request, Server } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { addAbortSignal } from "node:stream";
 import { z } from "zod";
 
 import { runAsAgent } from "../common/config/agent-requests";
@@ -31,6 +32,7 @@ export interface OperationLimits {
   maxResponseBytes: number;
 }
 export const OPERATION_LIMITS = Symbol("operation-limits");
+export const OPERATION_CANCELLED_STATUS = 499;
 
 /** What a read carries from the MCP call that runs it. */
 export interface OperationCall {
@@ -94,13 +96,17 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     this.pending.set(nonce, { ...caller, path, principal });
     try {
       signal.throwIfAborted();
-      return await this.readResponse(await this.send({ port, path, nonce, signal }));
+      const response = await this.send({ port, path, nonce, signal });
+      return await this.readResponse(addAbortSignal(signal, response));
     } catch (error) {
-      if (deadline.aborted) {
-        throw new GatewayTimeoutException(
-          `The read took longer than ${this.limits.timeoutMs / 1000} seconds. Narrow the request, ` +
-            "for example with a search term or a page, and try again.",
-        );
+      if (signal.aborted && (error === signal.reason || abortCauseIs(error, signal.reason))) {
+        if (deadline.aborted && signal.reason === deadline.reason) {
+          throw new GatewayTimeoutException(
+            `The read took longer than ${this.limits.timeoutMs / 1000} seconds. Narrow the request, ` +
+              "for example with a search term or a page, and try again.",
+          );
+        }
+        throw new HttpException("The read was cancelled.", OPERATION_CANCELLED_STATUS);
       }
       throw error;
     } finally {
@@ -185,7 +191,9 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     // The receiver runs in the loopback connection's context, not the MCP request's, so the agent's
     // logging policy is set again for every line the read writes.
     const emit = () => api.emit("request", req, res);
-    if (!(dispatch.agent ? runAsAgent(dispatch.agent, emit) : emit())) res.writeHead(500).end();
+    if (!(dispatch.agent ? runAsAgent(dispatch.agent, emit, req) : emit())) {
+      res.writeHead(500).end();
+    }
   }
 
   private async readResponse(response: IncomingMessage): Promise<unknown> {
@@ -224,6 +232,10 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     }
     throw new BadGatewayException(NO_ANSWER);
   }
+}
+
+function abortCauseIs(error: unknown, reason: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError" && error.cause === reason;
 }
 
 function parseJson(text: string): unknown {

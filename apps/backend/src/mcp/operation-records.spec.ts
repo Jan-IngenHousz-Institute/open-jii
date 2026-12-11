@@ -1,10 +1,14 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
+import { getPostHogServerClient } from "@repo/analytics/server";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
+import { workbookVersions } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
+import { CanAccessGuard } from "../authorization/can-access.guard";
 import {
   AGENT_LOG_FIELDS,
   agentLogFields,
@@ -13,8 +17,8 @@ import {
 import { ProtocolRepository } from "../protocols/core/repositories/protocol.repository";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
-import { MCP_PATH } from "./mcp-availability.middleware";
 import { MCP_CALL_MESSAGE } from "./mcp-calls";
+import { MCP_PATH } from "./mcp-routes";
 
 const app = TestHarness.App;
 const DISPATCH_HEADER = "x-openjii-operation-dispatch";
@@ -27,6 +31,23 @@ type Revision = keyof typeof REVISIONS;
 const written: string[] = [];
 const lines = () => written.map((line) => JSON.parse(line) as Record<string, unknown>);
 const records = () => lines().filter((line) => line.msg === MCP_CALL_MESSAGE);
+const postHogBatch = z.object({
+  batch: z.array(z.object({ event: z.string(), properties: z.record(z.string(), z.unknown()) })),
+});
+
+async function exceptionProperties(id: string) {
+  const client = getPostHogServerClient() as unknown as { flush(): Promise<void> };
+  await client.flush();
+  return postHog.sent
+    .flatMap((body) => postHogBatch.safeParse(JSON.parse(body)).data?.batch ?? [])
+    .filter(({ event, properties }) => event === "$exception" && properties.request_id === id)
+    .map(({ properties }) => properties);
+}
+
+function reportsForCall() {
+  const { id } = z.object({ id: z.string() }).parse(records()[0]?.req);
+  return exceptionProperties(id);
+}
 
 it("keeps an enrolled name in records and GET bindings only", () => {
   const operation = "workbooks.listWorkbooks";
@@ -49,6 +70,7 @@ beforeAll(async () => {
   }));
   vi.stubEnv("POSTHOG_KEY", "phc_test");
   vi.stubEnv("POSTHOG_HOST", postHog.origin);
+  vi.stubEnv("NODE_ENV", "production");
   await app.setup({
     useProductionBodyParser: true,
     logTo: { write: (line: string) => void written.push(line) },
@@ -58,15 +80,19 @@ beforeAll(async () => {
 beforeEach(async () => {
   await app.beforeEach();
   written.length = 0;
+  postHog.sent.length = 0;
 });
 
 afterAll(async () => {
-  await app.teardown();
-  vi.unstubAllEnvs();
-  await postHog.close();
+  try {
+    await app.teardown();
+  } finally {
+    vi.unstubAllEnvs();
+    await postHog.close();
+  }
 });
 
-async function connect(userId: string, revision: Revision) {
+async function connect(userId: string, revision: Revision, fetch?: typeof globalThis.fetch) {
   const { token } = await auth.api.signJWT({
     body: {
       payload: {
@@ -85,6 +111,7 @@ async function connect(userId: string, revision: Revision) {
   );
   await client.connect(
     new StreamableHTTPClientTransport(new URL(MCP_PATH, await app.application.getUrl()), {
+      fetch,
       requestInit: { headers: { Authorization: `Bearer ${token}` } },
     }),
   );
@@ -94,6 +121,83 @@ async function connect(userId: string, revision: Revision) {
 describe.each(Object.keys(REVISIONS) as Revision[])(
   "call_operation records over %s",
   (revision) => {
+    it("reports invalid stored workbook output without its validation details", async () => {
+      const field = "sentinel-private-workbook-field-4cfd";
+      const userId = await app.createTestUser();
+      const workbook = await app.createWorkbook({ name: "Workbook", createdBy: userId });
+      const versionId = crypto.randomUUID();
+      await app.database.insert(workbookVersions).values({
+        id: versionId,
+        workbookId: workbook.id,
+        createdBy: userId,
+        version: 1,
+        cells: [],
+        entitySnapshots: { protocols: {}, macros: { [field]: { code: 123 } } },
+      });
+
+      const name = "workbooks.getWorkbookVersion";
+      const client = await connect(userId, revision);
+      try {
+        const answer = await client.callTool({
+          name: TOOL_REGISTRY.call_operation.name,
+          arguments: { name, input: { id: workbook.id, versionId } },
+        });
+        expect(answer.isError).toBe(true);
+        const reports = await reportsForCall();
+        expect(JSON.stringify(reports)).not.toContain(field);
+        expect(reports).toContainEqual(
+          expect.objectContaining({
+            operation: name,
+            status: 500,
+            errorName: "ORPCError",
+            errorCode: "INTERNAL_SERVER_ERROR",
+          }),
+        );
+        expect(JSON.stringify(reports)).not.toMatch(/"(issues|cause|error_data)"/);
+
+        const restRequestId = crypto.randomUUID();
+        await app
+          .get(`/api/v1/workbooks/${workbook.id}/versions/${versionId}`)
+          .withAuth(userId)
+          .set("x-amzn-trace-id", restRequestId)
+          .expect(500);
+        const restReports = await exceptionProperties(restRequestId);
+        expect(
+          restReports.some(({ issues }) => typeof issues === "string" && issues.includes(field)),
+        ).toBe(true);
+      } finally {
+        await client.close();
+      }
+    });
+
+    it("sanitizes an exception thrown before the bridged HTTP handler", async () => {
+      const field = "sentinel-private-guard-error-ef24";
+      const userId = await app.createTestUser();
+      const workbook = await app.createWorkbook({ name: "Workbook", createdBy: userId });
+      vi.spyOn(CanAccessGuard.prototype, "decide").mockRejectedValueOnce(
+        new TypeError(field, { cause: new Error("sentinel-private-cause") }),
+      );
+      const name = "workbooks.listWorkbookVersions";
+      const client = await connect(userId, revision);
+      try {
+        expect(
+          (
+            await client.callTool({
+              name: TOOL_REGISTRY.call_operation.name,
+              arguments: { name, input: { id: workbook.id } },
+            })
+          ).isError,
+        ).toBe(true);
+        const reports = await reportsForCall();
+        expect(reports).toContainEqual(
+          expect.objectContaining({ operation: name, status: 500, errorName: "TypeError" }),
+        );
+        expect(JSON.stringify(reports)).not.toContain("sentinel-private-");
+      } finally {
+        await client.close();
+      }
+    });
+
     it("names the enrolled read and settles its answer, its refusals and its failure", async () => {
       const userId = await app.createTestUser();
       const owner = await app.createTestUser();
@@ -143,51 +247,73 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
 
     // A 2025 client cancels with a notification that a stateless server serves apart from the call,
     // so that call ends as its read does. A 2026 request is aborted.
-    it("names the enrolled read of a call the agent cancels", async () => {
-      const userId = await app.createTestUser();
-      const protocols = app.module.get(ProtocolRepository);
-      const findAll = protocols.findAll.bind(protocols) as ProtocolRepository["findAll"];
-      let release = () => undefined as void;
-      const held = new Promise<void>((resolve) => (release = resolve));
-      const reached = vi.spyOn(protocols, "findAll").mockImplementationOnce(async (...args) => {
-        await held;
-        return findAll(...args);
-      });
-      const client = await connect(userId, revision);
-      const cancel = new AbortController();
-      try {
-        const call = client.callTool(
-          {
-            name: TOOL_REGISTRY.call_operation.name,
-            arguments: { name: "protocols.listProtocols", input: {} },
-          },
-          { signal: cancel.signal },
-        );
-        await vi.waitFor(() => expect(reached).toHaveBeenCalled());
-        cancel.abort();
-        await expect(call).rejects.toThrow();
-        if (revision === "modern") {
-          await vi.waitFor(() => expect(records()).toHaveLength(1));
-        }
-        release();
-        await vi.waitFor(() => expect(records()).toHaveLength(1));
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      } finally {
-        release();
-        await client.close();
-      }
-
-      expect(records()).toEqual([
-        expect.objectContaining({
-          tool: TOOL_REGISTRY.call_operation.name,
-          operation: "protocols.listProtocols",
+    it.each(["client cancellation", "connection drop"] as const)(
+      "records a %s without reporting a server failure",
+      async (kind) => {
+        const userId = await app.createTestUser();
+        const protocols = app.module.get(ProtocolRepository);
+        const findAll = protocols.findAll.bind(protocols) as ProtocolRepository["findAll"];
+        let release = () => undefined as void;
+        const held = new Promise<void>((resolve) => (release = resolve));
+        const reached = vi.spyOn(protocols, "findAll").mockImplementationOnce(async (...args) => {
+          await held;
+          return findAll(...args);
+        });
+        const connection = new AbortController();
+        const client = await connect(
           userId,
-          ...(revision === "modern"
-            ? { outcome: "refused", reason: "cancelled" }
-            : { outcome: "succeeded" }),
-        }),
-      ]);
-    });
+          revision,
+          (input: string | URL | Request, init?: RequestInit) =>
+            fetch(input, {
+              ...init,
+              signal: init?.signal
+                ? AbortSignal.any([init.signal, connection.signal])
+                : connection.signal,
+            }),
+        );
+        const cancel = new AbortController();
+        const serverCancelled = revision === "modern" || kind === "connection drop";
+        try {
+          const call = client.callTool(
+            {
+              name: TOOL_REGISTRY.call_operation.name,
+              arguments: { name: "protocols.listProtocols", input: {} },
+            },
+            { signal: cancel.signal },
+          );
+          await vi.waitFor(() => expect(reached).toHaveBeenCalled());
+          if (kind === "connection drop") {
+            void call.catch(() => undefined);
+            connection.abort();
+          } else {
+            cancel.abort();
+            await expect(call).rejects.toThrow();
+          }
+          if (serverCancelled) {
+            await vi.waitFor(() => expect(records()).toHaveLength(1));
+          }
+          release();
+          await vi.waitFor(() => expect(records()).toHaveLength(1));
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        } finally {
+          release();
+          await client.close().catch(() => undefined);
+        }
+
+        expect(records()).toEqual([
+          expect.objectContaining({
+            tool: TOOL_REGISTRY.call_operation.name,
+            operation: "protocols.listProtocols",
+            userId,
+            ...(serverCancelled
+              ? { outcome: "refused", reason: "cancelled" }
+              : { outcome: "succeeded" }),
+          }),
+        ]);
+        expect(lines().filter(({ msg }) => msg === "MCP request failed")).toEqual([]);
+        expect(await reportsForCall()).toEqual([]);
+      },
+    );
 
     it("links each read's safe lines to its call record", async () => {
       const searched = "sentinel-searched-6c1f";

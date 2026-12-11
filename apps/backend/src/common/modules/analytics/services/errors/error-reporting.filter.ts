@@ -5,7 +5,7 @@ import { McpExecutionContext } from "@nestjs/mcp";
 import { APIError } from "better-auth/api";
 import type { Request } from "express";
 
-import { MCP_PATH } from "../../../../../mcp/mcp-availability.middleware";
+import { MCP_PATH } from "../../../../../mcp/mcp-routes";
 import { agentLogFields, isRequestId } from "../../../../config/agent-log-fields";
 import { agentCaller, agentLogClientId } from "../../../../config/agent-requests";
 import { classNameOf, errorCodeOf } from "../../../../utils/error-names";

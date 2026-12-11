@@ -14,6 +14,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 
 import { agentCaller, agentLogClientId } from "../common/config/agent-requests";
+import { OPERATION_CANCELLED_STATUS } from "./internal-operation-dispatch";
 
 export const MCP_CALL_MESSAGE = "MCP call";
 
@@ -51,6 +52,7 @@ const REFUSALS: Partial<Record<number, McpCallReason>> = {
   404: "not_found",
   409: "conflict",
   422: "invalid_argument",
+  [OPERATION_CANCELLED_STATUS]: "cancelled",
 };
 
 function statusOf(error: unknown): number {
