@@ -15,8 +15,9 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   [Object.prototype, null].includes(Object.getPrototypeOf(value) as object | null);
 
 setLogPolicy({
-  fields: (fields) => (agentCaller() ? agentLogFields(fields) : fields),
-  arguments: (args) => (agentCaller() ? agentLogArguments(args) : args),
+  active: () => agentCaller() !== undefined,
+  fields: agentLogFields,
+  arguments: agentLogArguments,
 });
 
 /**

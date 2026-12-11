@@ -6,6 +6,7 @@ import { redactRequestUrl } from "./redact-url.ts";
 const isProduction = process.env.NODE_ENV === "production";
 
 export interface LogPolicy {
+  active?(): boolean;
   fields(fields: Record<string, unknown>): Record<string, unknown>;
   arguments?(args: Parameters<pino.LogFn>): Parameters<pino.LogFn>;
 }
@@ -21,12 +22,18 @@ export function setLogPolicy(next: LogPolicy | undefined): void {
   policy = next;
 }
 
+function activePolicy(): LogPolicy | undefined {
+  return policy?.active?.() === false ? undefined : policy;
+}
+
 /**
  * pino resets the bindings formatter for children and keeps their bindings as a JSON fragment, so
  * the bindings this child added on top of its parent's are read back, and rewritten only when the
- * policy changes them.
+ * policy changes them. This hook cannot see `setBindings` on an existing child, which these paths
+ * never call.
  */
 function applyPolicyToBindings(child: pino.Logger): void {
+  const policy = activePolicy();
   if (!policy) return;
   const { chindingsSym } = pino.symbols;
   const self = child as unknown as Record<symbol, string>;
@@ -57,11 +64,11 @@ export const pinoConfig: LoggerOptions = {
       }
     : undefined,
   formatters: {
-    log: (fields) => policy?.fields(fields) ?? fields,
+    log: (fields) => activePolicy()?.fields(fields) ?? fields,
   },
   hooks: {
     logMethod(args, method) {
-      method.apply(this, policy?.arguments?.(args) ?? args);
+      method.apply(this, activePolicy()?.arguments?.(args) ?? args);
     },
   },
   onChild: applyPolicyToBindings,
