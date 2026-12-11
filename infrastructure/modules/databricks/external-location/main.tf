@@ -19,11 +19,10 @@ resource "databricks_external_location" "this" {
   read_only       = var.read_only
   comment         = var.comment != "" ? var.comment : "Managed by Terraform - ${var.environment} external location"
 
-  # Left unset when off, so locations created before file events existed keep their settings.
-  enable_file_events = var.enable_file_events ? true : null
+  enable_file_events = var.enable_file_events
 
   dynamic "file_event_queue" {
-    for_each = var.enable_file_events ? [1] : []
+    for_each = var.enable_file_events == true ? [1] : []
 
     content {
       managed_sqs {}

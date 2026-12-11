@@ -37,9 +37,9 @@ variable "isolation_mode" {
 }
 
 variable "enable_file_events" {
-  description = "When true, Databricks creates an SNS topic and an SQS queue in this account and tells readers of new files through them, so Auto Loader stops listing the folder. The storage credential needs the file events permissions on the bucket."
+  description = "True has Databricks create an SNS topic and an SQS queue in this account and tell readers of new files through them, so Auto Loader stops listing the folder; the storage credential needs the file events permissions on the bucket. False turns them off and removes those resources. Unset leaves the location's setting as it is."
   type        = bool
-  default     = false
+  default     = null
 }
 
 variable "read_only" {

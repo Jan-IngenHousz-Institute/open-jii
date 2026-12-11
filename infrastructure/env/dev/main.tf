@@ -693,13 +693,20 @@ resource "aws_iam_policy" "databricks_file_events" {
         ]
       },
       {
-        Sid    = "ManagedFileEventsListStatement"
-        Effect = "Allow"
-        Action = ["sqs:ListQueues", "sqs:ListQueueTags", "sns:ListTopics"]
-        Resource = [
-          "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
-          "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
-        ]
+        Sid      = "ManagedFileEventsListStatement"
+        Effect   = "Allow"
+        Action   = ["sqs:ListQueueTags"]
+        Resource = "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*"
+      },
+      # AWS has no resource type for listing queues or topics, so these take "*" and the region instead.
+      {
+        Sid      = "ManagedFileEventsListAllStatement"
+        Effect   = "Allow"
+        Action   = ["sqs:ListQueues", "sns:ListTopics"]
+        Resource = "*"
+        Condition = {
+          StringEquals = { "aws:RequestedRegion" = var.aws_region }
+        }
       },
       {
         Sid    = "ManagedFileEventsTeardownStatement"
