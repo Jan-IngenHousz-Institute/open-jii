@@ -100,9 +100,11 @@ function longestField(search: string): string {
 
 /**
  * The reads agents may run, by name. Enrol one only with a test that compares its answers and
- * refusals with the web API's, and only if the route reads nothing from the request but the
- * researcher: no web session, active organization or role crosses to it. A bridged read arrives
- * from 127.0.0.1, so a route that limits by address must not be enrolled without its own handling.
+ * refusals with the web API's, and only once a reviewer has checked that the route writes nothing
+ * (no visit, last-opened or analytics write) and reads nothing from the request but the researcher:
+ * no session id, active organization, session role or request IP crosses to it. A bridged read
+ * arrives from 127.0.0.1, so a route that limits by address must not be enrolled without its own
+ * handling.
  */
 export const ENROLLED_OPERATIONS: readonly Operation[] = [
   enrol(
