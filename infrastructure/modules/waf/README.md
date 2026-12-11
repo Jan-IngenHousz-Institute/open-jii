@@ -46,7 +46,7 @@ module "backend_waf" {
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | -------- |
 | `service_name`                 | Base name for the service                                                                                                  | `string`       | none     | yes      |
 | `environment`                  | Environment name                                                                                                           | `string`       | none     | yes      |
-| `rate_limit_action`            | Action for requests over the general or read limit. Options are `block` and `count`.                                        | `string`       | `block`  | no       |
+| `rate_limit_action`            | Action for requests over the general or read limit. Options are `block` and `count`.                                       | `string`       | `block`  | no       |
 | `rate_limit`                   | Requests per 5-min window per IP                                                                                           | `number`       | `500`    | no       |
 | `read_rate_limit`              | A higher `limit` for GET and POST requests on `path_regex`, which must match no write route; `rate_limit` leaves them out  | `object`       | `null`   | no       |
 | `enable_mcp_rate_limit`        | Enable the Authorization and source IP rate rules for `POST /mcp`                                                          | `bool`         | `false`  | no       |
