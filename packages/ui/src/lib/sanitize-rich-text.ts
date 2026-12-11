@@ -1,11 +1,16 @@
 import type { Nodes } from "hast";
-import { fromHtml } from "hast-util-from-html";
+import { fromParse5 } from "hast-util-from-parse5";
 import { sanitize } from "hast-util-sanitize";
 import type { Schema } from "hast-util-sanitize";
 import { toHtml } from "hast-util-to-html";
-import { toJsxRuntime } from "hast-util-to-jsx-runtime";
-import type { ReactElement } from "react";
-import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import { html, parseFragment } from "parse5";
+import type { DefaultTreeAdapterMap } from "parse5";
+
+type ParsedParent = DefaultTreeAdapterMap["parentNode"];
+type ParsedChild = DefaultTreeAdapterMap["childNode"];
+
+// Quill nests a few levels. The passes after parsing recurse, so far deeper markup overflows the stack.
+const MAX_DEPTH = 100;
 
 // DOMPurify's default URL rule: a known scheme or none, looking past the whitespace it strips first.
 const SAFE_URL =
@@ -80,6 +85,27 @@ const RICH_TEXT_SCHEMA: Schema = {
   ],
 };
 
+function isKept(child: ParsedChild, depth: number) {
+  if (!("namespaceURI" in child)) return true;
+
+  // SVG and MathML are removed anyway, and a template inside them breaks the conversion.
+  return child.namespaceURI === html.NS.HTML && child.nodeName !== "template" && depth < MAX_DEPTH;
+}
+
+// Drops foreign markup and anything nested past MAX_DEPTH, without recursing.
+function pruneParsed(root: ParsedParent) {
+  const pending: [ParsedParent, number][] = [[root, 0]];
+
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const [parent, depth] = next;
+    parent.childNodes = parent.childNodes.filter((child) => isKept(child, depth));
+
+    for (const child of parent.childNodes) {
+      if ("childNodes" in child) pending.push([child, depth + 1]);
+    }
+  }
+}
+
 // The class rule can leave an element with no classes, which would still render as class="".
 function dropEmptyClassNames(node: Nodes) {
   if (node.type === "element") {
@@ -94,20 +120,17 @@ function dropEmptyClassNames(node: Nodes) {
   }
 }
 
-function sanitizeRichTextTree(html: string) {
-  const tree = sanitize(fromHtml(html, { fragment: true }), RICH_TEXT_SCHEMA);
-  dropEmptyClassNames(tree);
-  return tree;
-}
-
 /**
  * Reduces stored rich text to the markup the editor writes. The API accepts any string, so stored
  * HTML is not limited to the editor's output.
  */
-export function sanitizeRichText(html: string) {
-  return toHtml(sanitizeRichTextTree(html));
-}
+export function sanitizeRichText(source: string) {
+  // Scripting off, as DOMPurify's DOMParser parses, so a noscript's content goes with it.
+  const parsed = parseFragment(source, { scriptingEnabled: false });
+  pruneParsed(parsed);
 
-export function sanitizeRichTextToReact(html: string): ReactElement {
-  return toJsxRuntime(sanitizeRichTextTree(html), { Fragment, jsx, jsxs });
+  const tree = sanitize(fromParse5(parsed), RICH_TEXT_SCHEMA);
+  dropEmptyClassNames(tree);
+
+  return toHtml(tree);
 }

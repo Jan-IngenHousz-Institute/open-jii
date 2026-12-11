@@ -89,7 +89,29 @@ describe("sanitizeRichText", () => {
       "<p>unclosed <strong>bold",
       "<p>unclosed <strong>bold</strong></p>",
     ],
+    ["drops a template inside SVG", "<svg><template>text</template></svg>", ""],
+    ["drops a template inside MathML", "<math><template>text</template></math>", ""],
   ])("%s", (_name, html, expected) => {
     expect(sanitizeRichText(html)).toBe(expected);
+  });
+
+  it("keeps markup nested a hundred levels deep", () => {
+    const html = `${"<span>".repeat(100)}text${"</span>".repeat(100)}`;
+
+    expect(sanitizeRichText(html)).toBe(html);
+  });
+
+  it("drops what is nested deeper than a hundred levels", () => {
+    const html = `${"<span>".repeat(101)}text${"</span>".repeat(101)}`;
+
+    expect(sanitizeRichText(html)).toBe(`${"<span>".repeat(100)}${"</span>".repeat(100)}`);
+  });
+
+  it("handles markup nested ten thousand levels deep", () => {
+    const html = `<p>kept</p>${"<span>".repeat(10_000)}text${"</span>".repeat(10_000)}`;
+
+    expect(sanitizeRichText(html)).toBe(
+      `<p>kept</p>${"<span>".repeat(100)}${"</span>".repeat(100)}`,
+    );
   });
 });

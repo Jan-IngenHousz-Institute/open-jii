@@ -1,9 +1,9 @@
 "use client";
 
 import "quill/dist/quill.snow.css";
-import React from "react";
+import React, { useMemo } from "react";
 
-import { sanitizeRichTextToReact } from "../lib/sanitize-rich-text";
+import { sanitizeRichText } from "../lib/sanitize-rich-text";
 import { cn } from "../lib/utils";
 
 // Editor output is a run of its blocks, whose opening tags may carry attributes. Quill's code blocks are divs.
@@ -39,6 +39,10 @@ export function RichTextRenderer({
     "<h2>",
   ];
   const isRichText = EDITOR_BLOCKS.test(content) || htmlTags.some((tag) => content.includes(tag));
+  const sanitized = useMemo(
+    () => (isRichText ? sanitizeRichText(content) : ""),
+    [content, isRichText],
+  );
 
   if (!content || content === "<p><br></p>") {
     return <p className="text-muted-foreground text-sm italic">No description provided</p>;
@@ -76,9 +80,8 @@ export function RichTextRenderer({
           className,
         )}
         style={lineClampStyle}
-      >
-        {sanitizeRichTextToReact(content)}
-      </div>
+        dangerouslySetInnerHTML={{ __html: sanitized }}
+      />
       <style
         dangerouslySetInnerHTML={{
           __html: `
