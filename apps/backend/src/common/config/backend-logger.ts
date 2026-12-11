@@ -5,6 +5,7 @@ import type { Options } from "pino-http";
 import { pinoConfig, redactRequestUrl, setLogPolicy } from "@repo/analytics";
 
 import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
+import { bridgedOperation } from "../../mcp/operation-principal";
 import { classNameOf, errorCodeOf } from "../utils/error-names";
 import { agentLogFields, isAgentLogMessage, WITHHELD_MESSAGE } from "./agent-log-fields";
 import { agentCaller } from "./agent-requests";
@@ -62,14 +63,16 @@ export const backendPinoHttpOptions: Options = {
   },
   serializers: {
     ...pinoConfig.serializers,
-    // Pino serializes the request before the child-binding policy checks its id, method and path.
-    req: (req: { id: string; method: string; url?: string }) =>
-      typeof req.url === "string"
-        ? {
-            id: req.id,
-            method: req.method,
-            url: isMcpRequest(req.url) ? MCP_PATH : redactRequestUrl(req.url),
-          }
-        : undefined,
+    // Pino serializes the request before the child-binding policy checks it.
+    req: (req?: { id: string; method: string; url?: string; raw?: IncomingMessage } | null) => {
+      if (typeof req?.url !== "string") return undefined;
+      const { id, method, raw, url } = req;
+      const operation = raw && bridgedOperation(raw);
+      return {
+        id,
+        method,
+        url: isMcpRequest(url) ? MCP_PATH : (operation ?? redactRequestUrl(url)),
+      };
+    },
   },
 };

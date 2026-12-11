@@ -1,3 +1,4 @@
+import type { AuthInfo } from "@modelcontextprotocol/server";
 import {
   BadGatewayException,
   GatewayTimeoutException,
@@ -9,12 +10,14 @@ import {
 } from "@nestjs/common";
 import type { OnApplicationShutdown } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 import { Agent, createServer, request, Server } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { z } from "zod";
 
+import { runAsAgent } from "../common/config/agent-requests";
 import { bindOperationPrincipal } from "./operation-principal";
 import type { OperationPrincipal } from "./operation-principal";
 
@@ -28,6 +31,18 @@ export interface OperationLimits {
   maxResponseBytes: number;
 }
 export const OPERATION_LIMITS = Symbol("operation-limits");
+
+/** What a read carries from the MCP call that runs it. */
+export interface OperationCall {
+  /** The MCP request's log id, which the read's own log lines then carry. */
+  requestId?: string;
+  /** The MCP call's: when the caller leaves, the read is abandoned as a browser's would be. */
+  signal?: AbortSignal;
+  /** The enrolled read's name, which its log lines show instead of its path and query. */
+  operation?: string;
+  /** The agent's verified token, which puts the read's log lines under the agent logging policy. */
+  agent?: AuthInfo;
+}
 
 const LOOPBACK_HOST = "127.0.0.1";
 const DISPATCH_HEADER = "x-openjii-operation-dispatch";
@@ -47,12 +62,15 @@ const NO_ANSWER = "The read did not return an answer this tool can pass on.";
 export class InternalOperationDispatch implements OnApplicationShutdown {
   protected readonly pending = new Map<
     string,
-    { path: string; principal: OperationPrincipal; requestId?: string }
+    { path: string; principal: OperationPrincipal } & OperationCall
   >();
   private readonly agent = new Agent({ keepAlive: true });
   private readonly server = createServer((req, res) => this.receive(req, res));
   private readonly limits: OperationLimits;
   private listener?: Promise<number>;
+  // The listener opens during the first read, and its connections would inherit that call's
+  // context, the agent included. It opens in the context the dispatch was built in instead.
+  private readonly outsideAnyCall = AsyncLocalStorage.snapshot();
 
   constructor(
     private readonly adapter: HttpAdapterHost,
@@ -64,20 +82,16 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     };
   }
 
-  /**
-   * `requestId` is the MCP request's log id, which the read's own log lines then carry. `signal`
-   * is the MCP call's: when the caller leaves, the read is abandoned as a browser's would be.
-   */
   async get(
     path: string,
     principal: OperationPrincipal,
-    caller: { requestId?: string; signal?: AbortSignal } = {},
+    caller: OperationCall = {},
   ): Promise<unknown> {
     const port = await (this.listener ??= this.listen());
     const nonce = randomBytes(32).toString("base64url");
     const deadline = AbortSignal.timeout(this.limits.timeoutMs);
     const signal = caller.signal ? AbortSignal.any([deadline, caller.signal]) : deadline;
-    this.pending.set(nonce, { path, principal, requestId: caller.requestId });
+    this.pending.set(nonce, { ...caller, path, principal });
     try {
       signal.throwIfAborted();
       return await this.readResponse(await this.send({ port, path, nonce, signal }));
@@ -135,13 +149,15 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
 
   private listen(): Promise<number> {
     return new Promise<number>((resolve, reject) => {
-      this.server.once("error", reject).listen(0, LOOPBACK_HOST, () => {
-        this.server.off("error", reject);
-        this.server.unref();
-        const address = this.address();
-        if (address) resolve(address.port);
-        else reject(new Error("The operation listener did not bind."));
-      });
+      this.outsideAnyCall(() =>
+        this.server.once("error", reject).listen(0, LOOPBACK_HOST, () => {
+          this.server.off("error", reject);
+          this.server.unref();
+          const address = this.address();
+          if (address) resolve(address.port);
+          else reject(new Error("The operation listener did not bind."));
+        }),
+      );
     }).catch((error: unknown) => {
       this.listener = undefined;
       throw error;
@@ -158,13 +174,18 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     }
 
     delete req.headers[DISPATCH_HEADER];
-    bindOperationPrincipal(req, dispatch.principal);
+    bindOperationPrincipal(req, dispatch.principal, dispatch.operation);
     // pino-http keeps an id already on the request instead of generating one.
     if (dispatch.requestId !== undefined) Object.assign(req, { id: dispatch.requestId });
     const api: unknown = this.adapter.httpAdapter.getHttpServer();
-    if (!(api instanceof Server) || !api.emit("request", req, res)) {
+    if (!(api instanceof Server)) {
       res.writeHead(500).end();
+      return;
     }
+    // The receiver runs in the loopback connection's context, not the MCP request's, so the agent's
+    // logging policy is set again for every line the read writes.
+    const emit = () => api.emit("request", req, res);
+    if (!(dispatch.agent ? runAsAgent(dispatch.agent, emit) : emit())) res.writeHead(500).end();
   }
 
   private async readResponse(response: IncomingMessage): Promise<unknown> {

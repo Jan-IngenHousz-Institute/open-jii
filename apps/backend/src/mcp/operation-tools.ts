@@ -53,6 +53,8 @@ export class OperationTools {
     const result = await this.dispatch.get(await operation.requestPath(input), principal, {
       requestId: requestIdOf(context.request),
       signal: context.signal,
+      operation: operation.name,
+      agent: context.authInfo,
     });
     return { result };
   }
