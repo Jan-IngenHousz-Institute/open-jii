@@ -124,9 +124,9 @@ describe("MCP tool call records", () => {
       const calls: [ToolName, Record<string, unknown>][] = [
         [TOOL_REGISTRY.who_am_i.name, {}],
         [TOOL_REGISTRY.list_experiments.name, {}],
-        [TOOL_REGISTRY.get_experiment.name, { id: experiment.id }],
-        [TOOL_REGISTRY.get_experiment.name, { id: missingId }],
-        [TOOL_REGISTRY.get_experiment.name, { id: "not-an-id" }],
+        [TOOL_REGISTRY.fetch.name, { id: experiment.id }],
+        [TOOL_REGISTRY.fetch.name, { id: missingId }],
+        [TOOL_REGISTRY.fetch.name, { id: "not-an-id" }],
         [TOOL_REGISTRY.search.name, { query: "trial", userId: owner }],
         [TOOL_REGISTRY.search.name, { query: "trial" }],
       ];
@@ -140,9 +140,9 @@ describe("MCP tool call records", () => {
     expect(records()).toEqual([
       record("who_am_i", userId, "succeeded"),
       record("list_experiments", userId, "succeeded"),
-      record("get_experiment", userId, "refused", "forbidden"),
-      record("get_experiment", userId, "refused", "not_found"),
-      record("get_experiment", userId, "refused", "invalid_argument"),
+      record("fetch", userId, "refused", "forbidden"),
+      record("fetch", userId, "refused", "not_found"),
+      record("fetch", userId, "refused", "invalid_argument"),
       record("search", userId, "refused", "invalid_argument"),
       record("search", userId, "failed", "error"),
     ]);
@@ -194,9 +194,11 @@ describe("MCP tool call records", () => {
         [TOOL_REGISTRY.who_am_i.name, {}],
         [TOOL_REGISTRY.search.name, { query: asked }],
         [TOOL_REGISTRY.list_experiments.name, { search: asked }],
-        [TOOL_REGISTRY.get_experiment.name, { id: experiment.id }],
-        [TOOL_REGISTRY.get_experiment.name, { id: hidden.id }],
-        [TOOL_REGISTRY.get_experiment.name, { id: missingId }],
+        [TOOL_REGISTRY.fetch.name, { id: experiment.id }],
+        [TOOL_REGISTRY.fetch.name, { id: hidden.id }],
+        [TOOL_REGISTRY.fetch.name, { id: missingId }],
+        [TOOL_REGISTRY.fetch.name, { id: hidden.id, type: "experiment" }],
+        [TOOL_REGISTRY.fetch.name, { id: missingId, type: "experiment" }],
         [TOOL_REGISTRY.search.name, { query: asked, limit: asked }],
       ] as const) {
         answers.push(await client.callTool({ name, arguments: args }));
@@ -207,7 +209,7 @@ describe("MCP tool call records", () => {
 
     // The tools did answer with the sentinels, so their absence below means something.
     expect(JSON.stringify(answers)).toContain(answered);
-    expect(records()).toHaveLength(8);
+    expect(records()).toHaveLength(10);
     expect(reports).toHaveLength(1);
 
     const secrets = [asked, answered, experiment.id, hidden.id, missingId];
