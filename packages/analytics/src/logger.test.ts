@@ -77,4 +77,28 @@ describe("the log policy", () => {
     ]);
     expect(written.join("")).not.toContain("private");
   });
+
+  it("only calls the policy inside its active scope", () => {
+    const written: string[] = [];
+    const logger = pino(
+      { ...pinoConfig, transport: undefined },
+      { write: (line: string) => written.push(line) },
+    );
+    let active = false;
+    setLogPolicy({
+      active: () => active,
+      fields: ({ input: _input, ...rest }) => rest,
+      arguments: () => ["withheld"],
+    });
+
+    logger.child({ input: "outside" }).info("as written");
+    active = true;
+    logger.child({ input: "inside" }).info("replace me");
+
+    expect(written.map((line) => JSON.parse(line) as unknown)).toEqual([
+      expect.objectContaining({ input: "outside", msg: "as written" }),
+      expect.objectContaining({ msg: "withheld" }),
+    ]);
+    expect(written[1]).not.toContain("inside");
+  });
 });
