@@ -120,25 +120,26 @@ describe("join code concurrency", () => {
   }
 
   /**
-   * Block until `pid` is actually waiting on a lock, rather than sleeping and hoping.
+   * Block until some backend is waiting on a lock `holderPid` holds, rather than
+   * sleeping and hoping.
    *
-   * Watched through a third connection: the redemption is holding the harness's only
-   * connection while it waits, and the blocker is holding the secondary's, so neither
-   * can answer a question about itself. Keyed on the one backend rather than "any
-   * waiter", so a spec file running alongside cannot satisfy the poll.
+   * Watched through a third connection, because the blocker is holding the
+   * secondary's. Keyed on what the waiter waits on rather than on the waiter: the
+   * redemption runs on whichever pooled connection is free, and only the blocker's
+   * session holds a lock the redemption can wait on.
    */
-  async function waitUntilBlocked(observer: DatabaseInstance, pid: number) {
+  async function waitUntilBlockedBehind(observer: DatabaseInstance, holderPid: number) {
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
-      const rows = await observer.execute<{ waitEventType: string | null }>(
-        sql`SELECT wait_event_type AS "waitEventType" FROM pg_stat_activity WHERE pid = ${pid}`,
+      const rows = await observer.execute(
+        sql`SELECT 1 FROM pg_stat_activity WHERE ${holderPid} = ANY(pg_blocking_pids(pid))`,
       );
-      if (rows.length > 0 && rows[0].waitEventType === "Lock") {
+      if (rows.length > 0) {
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
-    throw new Error(`Backend ${pid} never blocked on a lock`);
+    throw new Error(`Nothing ever waited on backend ${holderPid}'s locks`);
   }
 
   /**
@@ -158,9 +159,9 @@ describe("join code concurrency", () => {
   ) {
     const observer = createSecondaryDatabase();
     try {
-      // The connection the redemption will run on. Read before it starts, because
-      // afterwards this connection is occupied by the blocked redemption itself.
-      const [{ pid }] = await testApp.database.execute<{ pid: number }>(
+      // The blocker's session. Read before it starts, because afterwards its one
+      // connection is held by the blocker's transaction.
+      const [{ pid: blockerPid }] = await secondary.database.execute<{ pid: number }>(
         sql`SELECT pg_backend_pid() AS pid`,
       );
 
@@ -194,7 +195,7 @@ describe("join code concurrency", () => {
 
       let waitError: Error | undefined;
       try {
-        await waitUntilBlocked(observer.database, pid);
+        await waitUntilBlockedBehind(observer.database, Number(blockerPid));
         await whileQueued?.(observer.database);
       } catch (error) {
         waitError = error instanceof Error ? error : new Error(String(error));
