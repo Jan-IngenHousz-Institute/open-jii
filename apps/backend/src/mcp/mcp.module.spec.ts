@@ -8,7 +8,7 @@ import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, Server } from "node:http";
 import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -1157,6 +1157,39 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
     } finally {
       await client.close();
       app.afterEach();
+    }
+  });
+
+  it("gives the read the MCP request's log id", async () => {
+    const userId = await app.createTestUser();
+    const traceId = `Root=1-${crypto.randomUUID()}`;
+    const server = app.module.get(HttpAdapterHost).httpAdapter.getHttpServer() as Server;
+    const seen: unknown[] = [];
+    const record = (request: IncomingMessage) => {
+      if (request.url?.startsWith("/api/v1/")) seen.push((request as { id?: unknown }).id);
+    };
+    server.on("request", record);
+    const client = new Client(
+      { name: "operation-catalogue-spec", version: "1.0" },
+      { versionNegotiation: { mode: era === "modern" ? { pin: "2026-07-28" } : "legacy" } },
+    );
+    try {
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(MCP_PATH, await app.application.getUrl()), {
+          requestInit: {
+            headers: {
+              Authorization: `Bearer ${await tokenFor(userId)}`,
+              "x-amzn-trace-id": traceId,
+            },
+          },
+        }),
+      );
+      const listed = await call(client, "workbooks.listWorkbooks", {});
+      expect(listed.isError).not.toBe(true);
+      expect(seen).toEqual([traceId]);
+    } finally {
+      server.off("request", record);
+      await client.close();
     }
   });
 
