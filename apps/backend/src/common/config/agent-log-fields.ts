@@ -11,7 +11,7 @@ import {
   UNKNOWN_TARGET,
 } from "../../mcp/mcp-calls";
 import { isClassName, isErrorCode } from "../utils/error-names";
-import { agentCaller, agentLogClientId } from "./agent-requests";
+import { agentCaller, agentLogClientId, isUuid } from "./agent-requests";
 
 export const WITHHELD_MESSAGE = "Message withheld during an external agent's request";
 
@@ -32,8 +32,6 @@ export const isAgentLogMessage = oneOf([
 
 const matches = (pattern: RegExp) => (value: unknown) =>
   typeof value === "string" && pattern.test(value);
-const isUuid = matches(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
-const isGeneratedClientId = matches(/^[A-Za-z]{32}$/);
 const isTraceRoot = matches(/^1-[0-9a-f]{8}-[0-9a-f]{24}$/);
 
 export const isRequestId = (value: unknown) => isUuid(value) || isTraceRoot(value);
@@ -55,17 +53,6 @@ function isAgentRequestBinding(value: unknown): boolean {
   );
 }
 
-function isClientId(value: unknown): boolean {
-  const caller = agentCaller();
-  if (typeof value !== "string" || value !== agentLogClientId(caller)) return false;
-  if (value !== caller?.clientId) return true;
-  if (isUuid(value) || isGeneratedClientId(value)) return true;
-  // CIMD clients use an HTTPS metadata document URL as their verified identity.
-  if (!/^https:\/\/[^/]+\//i.test(value) || /[\s#\\]/.test(value)) return false;
-  const url = URL.parse(value);
-  return !!url && !url.username && !url.password;
-}
-
 /**
  * Fields used by the call record and by failure diagnostics. Each key has its own value rule.
  * The "not-found" reason comes from CanAccessGuard.
@@ -75,7 +62,7 @@ export const AGENT_LOG_FIELDS = new Map<string, (value: unknown) => boolean>([
   ["context", isClassName],
   ["tool", oneOf([...TOOL_NAMES, UNKNOWN_TARGET])],
   ["resource", oneOf([...zFetchItemType.options, UNKNOWN_TARGET])],
-  ["clientId", isClientId],
+  ["clientId", (value) => typeof value === "string" && value === agentLogClientId(agentCaller())],
   ["userId", (value) => isUuid(value) && value === agentCaller()?.extra?.userId],
   ["outcome", oneOf(MCP_CALL_OUTCOMES)],
   ["reason", oneOf([...MCP_CALL_REASONS, "not-found"])],
