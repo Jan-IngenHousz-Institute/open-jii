@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { IncomingMessage } from "node:http";
 
-import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
+import { MCP_PATH } from "../../mcp/mcp-routes";
 
 type ParsedRequest = IncomingMessage & {
   originalUrl: string;

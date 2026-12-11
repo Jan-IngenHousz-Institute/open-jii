@@ -119,6 +119,12 @@ organization's ID and name and your role.
   revision of the content. A later part is read with that revision, and it is
   refused if the item changed after the first part, so parts from two versions
   never join.
+- `find_operation` searches the available API reads by name or description.
+  It returns up to ten matches with their names, descriptions and input
+  schemas. An exact name returns just that read.
+- `call_operation` runs one of those reads with its exact name and an input
+  object that fits its schema. The web API checks your access and the tool
+  returns the response in `result`.
 
 An app can also read an item at its address. It gets the same answer as
 `fetch` without an offset. Addresses are not listed as resources.
@@ -138,6 +144,27 @@ metadata. It starts disabled, with its first rollout condition set to the dev
 environment. With the flag off, the route returns 403 and resource discovery returns 404.
 Each running backend can keep a flag answer for up to 60 seconds. If a flag check
 fails, the backend uses the default and waits up to 10 seconds before trying again.
+
+#### Which API reads can a connected app run?
+
+The app can use `call_operation` for seven read-only operations.
+
+- `protocols.listProtocols`, `macros.listMacros` and `workbooks.listWorkbooks`
+  list items you can open. They include the creator's display name when the
+  web API shows it to you.
+- `protocols.listCompatibleMacros` finds macros for a protocol.
+  `macros.listCompatibleProtocols` finds protocols for a macro.
+- `workbooks.listWorkbookVersions` lists the published versions of a workbook.
+  `workbooks.getWorkbookVersion` opens one version by workbook ID and version ID.
+
+A published workbook version includes the protocol and macro code saved when
+it was published. Anyone who can read that version can read the saved code,
+even if they cannot open the original protocol or macro.
+
+The encoded request path, including the query string, can be at most 8,192
+bytes. The tool waits up to ten seconds for the API and accepts responses up
+to 1 MiB. If a list is too large, narrow the search or request a smaller page
+with `page` and `pageSize`.
 
 ### Personal API keys
 
