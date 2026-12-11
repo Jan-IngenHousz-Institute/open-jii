@@ -4618,30 +4618,14 @@ resource "grafana_rule_group" "external_agents" {
       }
     }
 
-    data {
-      ref_id         = "B"
-      query_type     = ""
-      datasource_uid = "__expr__"
-
-      model = jsonencode({
-        expression = "$F / $D"
-        type       = "math"
-        refId      = "B"
-      })
-
-      relative_time_range {
-        from = 0
-        to   = 0
-      }
-    }
-
+    # More than a tenth failed, compared without dividing so an empty hour cannot divide by zero.
     data {
       ref_id         = "E"
       query_type     = ""
       datasource_uid = "__expr__"
 
       model = jsonencode({
-        expression = "$B > 0.1 && $D >= 10"
+        expression = "10 * $F > $D && $D >= 10"
         type       = "math"
         refId      = "E"
       })
@@ -4652,9 +4636,11 @@ resource "grafana_rule_group" "external_agents" {
       }
     }
 
+    # No pending period: the hour's sums are the smoothing, and a breach can age out of the hour
+    # before a pending period ends. No calls is no data, which is OK.
     no_data_state  = "OK"
     exec_err_state = "OK"
-    for            = "5m"
+    for            = "0m"
 
     annotations = {
       description      = "More than a tenth of the tool calls and address reads external agents made in the last hour failed on our side, out of at least ten."

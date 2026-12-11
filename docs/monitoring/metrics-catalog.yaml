@@ -2949,4 +2949,4 @@ metrics:
       arguments the tool or address does not take, is the agent's side and is not a failure. The
       rule adds up an hour and needs ten calls and reads, so the board's five-minute share can turn
       red on one failure out of a few while the rule stays quiet. Calls and reads by agent, tool or
-      address and outcome are on the Platform dashboard's External agents section.
+      address and outcome are in the Platform dashboard's collapsed External agents row.
