@@ -25,16 +25,3 @@ export const zExperimentToolSummary = z.object({
 });
 
 export const zListExperimentsToolOutput = zPaginated(zExperimentToolSummary);
-
-// The shared access guard validates the ID and returns the same refusal as REST.
-export const zGetExperimentToolInput = z.strictObject({
-  id: z.string().describe("ID of the experiment").meta({ format: "uuid" }),
-});
-
-export const zGetExperimentToolOutput = zExperimentToolSummary.extend({
-  description: z.string().nullable(),
-  owner: z.object({
-    id: z.guid().nullable(),
-    name: z.string().nullable(),
-  }),
-});
