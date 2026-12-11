@@ -27,7 +27,7 @@ export class DatabricksSqlService {
    * ALB drop the client at 60 s, so an answer later than this reaches nobody, and a statement
    * left running only queues ahead of the reads that follow.
    */
-  private static readonly WAIT_TIMEOUT = "50s";
+  private static readonly MAX_WAIT_SECONDS = 50;
 
   /**
    * Without a byte limit a result past the inline limit fails the statement as a BAD_REQUEST;
@@ -90,6 +90,7 @@ export class DatabricksSqlService {
     schemaName: string,
     sqlStatement: string,
     parameters?: StatementParameter[],
+    deadlineAt?: number,
   ): Promise<Result<SchemaData>> {
     return await tryCatch(
       async () => {
@@ -103,20 +104,32 @@ export class DatabricksSqlService {
 
         const host = this.configService.getHost();
         const statementUrl = `${host}${DatabricksSqlService.SQL_STATEMENTS_ENDPOINT}/`;
+        const startedAt = performance.now();
+        const remainingMs = (deadlineAt ?? Infinity) - startedAt;
+        const waitSeconds = Math.min(
+          DatabricksSqlService.MAX_WAIT_SECONDS,
+          Math.floor(remainingMs / 1000),
+        );
+        // Databricks requires at least 5 seconds for a synchronous statement.
+        if (waitSeconds < 5) {
+          throw AppError.timeout(
+            "The warehouse statement could not start before the response deadline",
+            "WAREHOUSE_TIMEOUT",
+          );
+        }
+        const waitTimeout = `${waitSeconds}s`;
         const requestBody: ExecuteStatementRequest = {
           statement: sqlStatement,
           warehouse_id: this.configService.getWarehouseId(),
           schema: schemaName,
           catalog: this.configService.getCatalogName(),
-          wait_timeout: DatabricksSqlService.WAIT_TIMEOUT,
+          wait_timeout: waitTimeout,
           on_wait_timeout: "CANCEL",
           disposition: "INLINE",
           format: "JSON_ARRAY",
           byte_limit: DatabricksSqlService.INLINE_BYTE_LIMIT,
           parameters,
         };
-        const startedAt = performance.now();
-
         try {
           const response: AxiosResponse<StatementResponse> = await this.httpService.axiosRef.post(
             statementUrl,
@@ -126,7 +139,7 @@ export class DatabricksSqlService {
                 Authorization: `Bearer ${token}`,
                 "Content-Type": "application/json",
               },
-              timeout: 60000, // Longer timeout for SQL queries
+              timeout: Math.min(60_000, remainingMs),
             },
           );
 
@@ -138,7 +151,7 @@ export class DatabricksSqlService {
               host,
               token,
               statementResponse.result?.next_chunk_internal_link,
-              startedAt,
+              Math.min(startedAt + DatabricksSqlService.READ_DEADLINE_MS, deadlineAt ?? Infinity),
             );
             return this.completeStatement(statementResponse, remainingRows, startedAt);
           }
@@ -146,7 +159,7 @@ export class DatabricksSqlService {
           const isDeadlineCancel = state === "CANCELED" && error === undefined;
           if (isDeadlineCancel) {
             throw AppError.timeout(
-              `The warehouse did not finish within ${DatabricksSqlService.WAIT_TIMEOUT}`,
+              `The warehouse did not finish within ${waitTimeout}`,
               "WAREHOUSE_TIMEOUT",
             );
           }
@@ -184,13 +197,13 @@ export class DatabricksSqlService {
     host: string,
     token: string,
     firstLink: string | undefined,
-    startedAt: number,
+    deadlineAt: number,
   ): Promise<(string | null)[][]> {
     const chunks: (string | null)[][][] = [];
     let link = firstLink;
 
     while (link !== undefined) {
-      const remainingMs = DatabricksSqlService.READ_DEADLINE_MS - (performance.now() - startedAt);
+      const remainingMs = deadlineAt - performance.now();
       const chunk = await this.fetchChunk(`${host}${link}`, token, remainingMs);
       chunks.push(chunk.data_array ?? []);
       link = chunk.next_chunk_internal_link;

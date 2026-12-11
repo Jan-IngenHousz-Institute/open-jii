@@ -983,3 +983,80 @@ def test_a_measurement_keeps_its_payloads_size_out_of_its_columns(
     )
     assert row["data_bytes"] == row["length"] > 0
     assert "data_bytes" not in stored
+
+
+@pytest.mark.clickhouse
+def test_warehouse_battery_chooses_the_same_capture_copies_as_the_writer(
+    spark: SparkSession, store: _Store, writer: StoreWriter
+) -> None:
+    assert spark.conf.get("spark.sql.ansi.enabled") == "true"
+    silver_and_gold = (
+        spark.sql(_RAW_DATA_CHANGES)
+        .filter("id = 1")
+        .crossJoin(
+            spark.sql("""
+            SELECT * FROM VALUES
+              (INTERVAL 0 HOUR, 'c1', 82D, TIMESTAMP'2026-10-19 10:05:00', 12L, 3L),
+              (INTERVAL 0 HOUR, 'c1', 43D, TIMESTAMP'2026-10-19 10:05:00', 12L, 3L),
+              (INTERVAL 1 HOUR, 'c1', 90D, TIMESTAMP'2026-10-19 10:01:00', 11L, 1L),
+              (INTERVAL 1 HOUR, 'c2', 15D, TIMESTAMP'2026-10-19 10:05:00', 12L, 2L),
+              (INTERVAL 2 HOUR, 'c1', 90D, TIMESTAMP'2026-10-19 10:05:00', 11L, 2L),
+              (INTERVAL 2 HOUR, 'c1', 15D, TIMESTAMP'2026-10-19 10:01:00', 12L, 1L)
+            AS copies(offset, publisher, battery, processed, gold_version, silver_version)
+        """)
+        )
+        .withColumns(
+            {
+                "timestamp": F.expr("timestamp + offset"),
+                "client_id": F.col("publisher"),
+                "device_battery": F.col("battery"),
+                "processed_timestamp": F.col("processed"),
+                "_commit_version": F.col("gold_version"),
+            }
+        )
+        .drop("offset", "publisher", "battery", "processed", "gold_version")
+    )
+    gold = silver_and_gold.drop("silver_version")
+    for version, count in [(11, 2), (12, 3)]:
+        batch = MEASUREMENTS.lines(gold.filter(F.col("_commit_version") == version))
+        assert writer.write(batch, MEASUREMENTS.name) == Written(inserted=count)
+
+    silver_and_gold.select(
+        "experiment_id",
+        "device_id",
+        "client_id",
+        "id",
+        "timestamp",
+        "device_version",
+        "device_battery",
+        "processed_timestamp",
+        F.struct(F.col("silver_version").alias("row_commit_version")).alias("_metadata"),
+    ).createOrReplaceTempView("battery_measurements")
+    # A Spark temp view can model the commit version as a column. Exclude it from the
+    # fields hashed by SQL, as Databricks does with its hidden row tracking metadata.
+    gold.withColumn("_metadata", F.struct(F.col("_commit_version").alias("row_commit_version"))).drop(
+        "_commit_version", "_commit_timestamp", "_change_type"
+    ).createOrReplaceTempView("gold_measurements")
+    sql = (Path(__file__).parents[1] / "fixtures" / "device-battery-hour.sql").read_text()
+    sql = sql.replace("struct(gold.*)", "struct(gold.* EXCEPT (_metadata))")
+    try:
+        for client, expected in [("c1", [43, 15]), ("c2", [15])]:
+            start, end = "2026-10-19 10:00:00", "2026-10-19 12:59:59"
+            warehouse = spark.sql(sql, args={"thingName": client, "from": start, "to": end}).collect()
+            stored = store.rows(
+                f"SELECT avg(device_battery) AS average_battery, count() AS sample_count, "
+                "count(device_battery) AS reported_count "
+                f"FROM {_DATABASE}.device_measurements(devices = ['{client}'], from = '{start}', to = '{end}') "
+                "WHERE experiment_id = 'e1' "
+                "GROUP BY toStartOfHour(timestamp) ORDER BY toStartOfHour(timestamp)"
+            )
+            # The selected hours contain one capture each, so their mean and latest agree.
+            assert [row["average_battery"] for row in stored] == expected
+            assert [row.latest_battery for row in warehouse] == expected
+            assert [(row.average_battery, row.sample_count, row.reported_count) for row in warehouse] == [
+                (row["average_battery"], int(row["sample_count"]), int(row["reported_count"]))
+                for row in stored
+            ]
+    finally:
+        spark.catalog.dropTempView("battery_measurements")
+        spark.catalog.dropTempView("gold_measurements")

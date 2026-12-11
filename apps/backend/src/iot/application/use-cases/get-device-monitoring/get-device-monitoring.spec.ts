@@ -46,6 +46,9 @@ describe("GetDeviceMonitoringUseCase", () => {
     vi.spyOn(databricksAdapter, "getDeviceLifecycleEvents").mockResolvedValue(success([]));
     vi.spyOn(databricksAdapter, "getDeviceThroughput").mockResolvedValue(success([]));
     vi.spyOn(databricksAdapter, "getDeviceBatterySeries").mockResolvedValue(success([]));
+    vi.spyOn(databricksAdapter, "getDevicePower").mockResolvedValue(
+      success({ latest: null, lastValidBattery: null }),
+    );
     vi.spyOn(databricksAdapter, "getDevicePayloadBreakdown").mockResolvedValue(success([]));
     vi.spyOn(databricksAdapter, "getDeviceMacroBreakdown").mockResolvedValue(success([]));
     vi.spyOn(databricksAdapter, "getDeviceFirmwareHistory").mockResolvedValue(success([]));
@@ -114,7 +117,7 @@ describe("GetDeviceMonitoringUseCase", () => {
   });
 
   it("reads every section but the session log from the experiments the caller can read", async () => {
-    const device = await testApp.createIotDevice({ createdBy: userId });
+    const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
     const { experiment: readable } = await testApp.createExperiment({ name: "Readable", userId });
     const otherOwner = await testApp.createTestUser({ name: "Other owner" });
     const { experiment: hidden } = await testApp.createExperiment({
@@ -128,6 +131,7 @@ describe("GetDeviceMonitoringUseCase", () => {
     const scopedReads = [
       vi.spyOn(databricksAdapter, "getDeviceThroughput"),
       vi.spyOn(databricksAdapter, "getDeviceBatterySeries"),
+      vi.spyOn(databricksAdapter, "getDevicePower"),
       vi.spyOn(databricksAdapter, "getDevicePayloadBreakdown"),
       vi.spyOn(databricksAdapter, "getDeviceMacroBreakdown"),
       vi.spyOn(databricksAdapter, "getDeviceFirmwareHistory"),
@@ -143,8 +147,72 @@ describe("GetDeviceMonitoringUseCase", () => {
     expect(events).toHaveBeenCalledWith(device.thingName, FROM, TO, 1001);
   });
 
+  it("authorizes power using warehouse claims when the store is behind", async () => {
+    const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
+    const { experiment: stored } = await testApp.createExperiment({ name: "Stored", userId });
+    const { experiment: newer } = await testApp.createExperiment({ name: "Newer", userId });
+    const otherOwner = await testApp.createTestUser({ name: "Other owner" });
+    const { experiment: hidden } = await testApp.createExperiment({
+      name: "Hidden",
+      userId: otherOwner,
+    });
+    const warehouseClaims = vi
+      .spyOn(databricksAdapter, "getDeviceExperimentIds")
+      .mockResolvedValue(success([stored.id, newer.id, hidden.id]));
+    const power = {
+      latest: null,
+      lastValidBattery: { capturedAt: "2026-08-13T02:00:00.000Z", batteryV: 3.8 },
+    };
+    const powerRead = vi
+      .spyOn(databricksAdapter, "getDevicePower")
+      .mockResolvedValue(success(power));
+
+    const admin = testStoreAdmin();
+    try {
+      await admin.insert({
+        table: "measurements",
+        values: [
+          {
+            id: 1,
+            client_id: device.thingName,
+            experiment_id: stored.id,
+            timestamp: "2026-08-13 01:00:00",
+            _commit_version: 1,
+            _commit_timestamp: "2026-08-13 01:01:00",
+          },
+        ],
+        format: "JSONEachRow",
+      });
+
+      const result = await useCase.execute(device.id, FROM, TO, "hour", userId, "store");
+
+      assertSuccess(result);
+      expect(result.value.throughput).toEqual([
+        { bucketStart: "2026-08-13T01:00:00.000Z", experimentId: stored.id, count: 1 },
+      ]);
+      expect(result.value.power).toEqual(power);
+      expect(powerRead).toHaveBeenCalledExactlyOnceWith(
+        device.thingName,
+        [stored.id, newer.id],
+        FROM,
+        TO,
+        expect.any(Number),
+      );
+
+      warehouseClaims.mockResolvedValue(failure(AppError.internal("warehouse unavailable")));
+      const withoutPower = await useCase.execute(device.id, FROM, TO, "hour", userId, "store");
+
+      assertSuccess(withoutPower);
+      expect(withoutPower.value.throughput).toEqual(result.value.throughput);
+      expect(withoutPower.value.power).toBeUndefined();
+      expect(powerRead).toHaveBeenCalledOnce();
+    } finally {
+      await admin.close();
+    }
+  });
+
   it("fails loudly when the session log fails", async () => {
-    const device = await testApp.createIotDevice({ createdBy: userId });
+    const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
     vi.spyOn(databricksAdapter, "getDeviceLifecycleEvents").mockResolvedValue(
       failure(AppError.internal("warehouse down")),
     );
@@ -202,7 +270,7 @@ describe("GetDeviceMonitoringUseCase", () => {
   });
 
   it("reads every section again from the warehouse when the store fails one", async () => {
-    const device = await testApp.createIotDevice({ createdBy: userId });
+    const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
     const experimentId = faker.string.uuid();
     const storeThroughput = [{ bucketStart: "2026-08-13T01:00:00.000Z", experimentId, count: 11 }];
     const warehouseThroughput = [{ ...storeThroughput[0], count: 12 }];
@@ -216,6 +284,7 @@ describe("GetDeviceMonitoringUseCase", () => {
     vi.spyOn(servingStore, "getDeviceMacroBreakdown").mockResolvedValue(success([]));
     vi.spyOn(servingStore, "getDeviceFirmwareHistory").mockResolvedValue(success([]));
     vi.spyOn(servingStore, "getDeviceRecentMeasurements").mockResolvedValue(success([]));
+    const powerRead = vi.spyOn(databricksAdapter, "getDevicePower");
     const warehouseReads = [
       vi.spyOn(databricksAdapter, "getDeviceExperimentIds"),
       vi.spyOn(databricksAdapter, "getDeviceLifecycleEvents"),
@@ -233,6 +302,8 @@ describe("GetDeviceMonitoringUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.throughput).toEqual(warehouseThroughput);
+    expect(result.value.power).toEqual({ latest: null, lastValidBattery: null });
+    expect(powerRead).toHaveBeenCalledOnce();
     for (const read of warehouseReads) {
       expect(read).toHaveBeenCalledOnce();
     }
@@ -510,7 +581,7 @@ describe("GetDeviceMonitoringUseCase", () => {
     });
 
     it("returns a Postgres failure as soon as it lands, stopping a store read still running beside it", async () => {
-      storeAnswersAfter((sql) => (sql.includes("avg(device_battery)") ? Infinity : 20));
+      storeAnswersAfter((sql) => (sql.includes("avgOrNull(battery)") ? Infinity : 20));
       vi.spyOn(
         testApp.module.get(WorkbookVersionRepository),
         "findWorkbookRefsByIds",
@@ -525,7 +596,7 @@ describe("GetDeviceMonitoringUseCase", () => {
       expect(result.error.code).toBe("REPOSITORY_ERROR");
       expect(answeredAt).toBe(40);
       expect(warehouse).not.toHaveBeenCalled();
-      const battery = cancelled.find(({ sql }) => sql.includes("avg(device_battery)"));
+      const battery = cancelled.find(({ sql }) => sql.includes("avgOrNull(battery)"));
       expect(battery?.at).toBe(40);
     });
   });
