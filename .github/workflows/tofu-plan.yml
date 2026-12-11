@@ -1,0 +1,150 @@
+# OpenTofu Plan
+# Plans the environment's infrastructure and waits for its approval. tofu-apply.yml applies the
+# saved plan later in the same run.
+
+name: OpenTofu Plan
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Target environment (dev, prod)"
+        required: true
+        type: string
+      ref:
+        description: "Git ref (commit SHA, branch, or tag) to deploy"
+        required: false
+        type: string
+        default: ""
+      allow_deletions:
+        description: "Resource addresses this run may delete or replace although they hold data, comma-separated"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: opentofu-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: OpenTofu Plan
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      environment: ${{ inputs.environment }}
+      TF_VAR_databricks_account_id: ${{ secrets.DATABRICKS_ACCOUNT_ID }}
+      TF_VAR_databricks_client_id: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      TF_VAR_databricks_auth_type: github-oidc
+      TF_VAR_databricks_host: ${{ secrets.DATABRICKS_HOST }}
+      TF_VAR_backend_databricks_warehouse_id: ${{ secrets.BACKEND_DATABRICKS_WAREHOUSE_ID }}
+      TF_VAR_slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
+      TF_VAR_slack_webhook_url_databricks: ${{ secrets.SLACK_WEBHOOK_URL_DATABRICKS }}
+      TF_VAR_slack_webhook_url_grafana: ${{ secrets.SLACK_WEBHOOK_URL_GRAFANA }}
+      TF_VAR_slack_webhook_url_posthog: ${{ secrets.SLACK_WEBHOOK_URL_POSTHOG }}
+      TF_VAR_kinesis_credential_id: ${{ secrets.KINESIS_CREDENTIAL_ID }}
+      TF_VAR_posthog_tofu_api_key: ${{ secrets.POSTHOG_TOFU_API_KEY }}
+      TF_VAR_posthog_grafana_api_key: ${{ secrets.POSTHOG_GRAFANA_API_KEY }}
+    steps:
+      - name: Validate environment
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          case "$TARGET_ENV" in
+            dev | prod) ;;
+            *) echo "::error::Unknown environment '$TARGET_ENV'"; exit 1 ;;
+          esac
+
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      # The apply checks out this commit, so a branch that moves between the jobs cannot hand it
+      # a lock file the saved plan was not made with. It goes as an artifact rather than a job
+      # output for the reason given at the plan's upload below. A function the plan creates from
+      # an image starts from this commit's.
+      - name: Record the planned commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/planned-commit"
+          git rev-parse HEAD > "$RUNNER_TEMP/planned-commit/sha"
+          echo "TF_VAR_release_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Upload the planned commit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tofu-planned-commit-${{ inputs.environment }}
+          path: ${{ runner.temp }}/planned-commit/sha
+          retention-days: 7
+          overwrite: true
+
+      - name: Setup OpenTofu and AWS Credentials
+        uses: ./.github/actions/tofu/tofu-setup
+        with:
+          aws_role_arn: ${{ secrets.AWS_ROLE_ARN }}
+          aws_region: ${{ secrets.AWS_REGION }}
+
+      - name: OpenTofu Format Check
+        uses: ./.github/actions/tofu/tofu-fmt-check
+
+      - name: Trivy IaC Misconfiguration Scan
+        uses: ./.github/actions/tofu/tofu-scan
+
+      - name: OpenTofu Init and Validate
+        uses: ./.github/actions/tofu/tofu-init-validate
+
+      - name: Create a Grafana token for this run
+        id: grafana
+        uses: ./.github/actions/tofu/grafana-token
+        with:
+          workspace_id: ${{ inputs.environment == 'prod' && secrets.GRAFANA_WORKSPACE_ID_PROD || secrets.GRAFANA_WORKSPACE_ID_DEV }}
+          service_account_id: ${{ inputs.environment == 'prod' && vars.GRAFANA_SERVICE_ACCOUNT_ID_PROD || vars.GRAFANA_SERVICE_ACCOUNT_ID_DEV }}
+
+      - name: OpenTofu Plan
+        uses: ./.github/actions/tofu/tofu-plan
+        env:
+          TF_VAR_grafana_auth_service_token: ${{ steps.grafana.outputs.token }}
+        with:
+          out: ${{ runner.temp }}/tfplan
+
+      - name: Check for deleted stored data
+        uses: ./.github/actions/tofu/tofu-deletion-check
+        with:
+          plan_file: ${{ runner.temp }}/tfplan
+          allowed: ${{ inputs.allow_deletions }}
+
+      # The saved plan holds the configuration's secret values, as the state does, so it is kept
+      # beside the state and never as a workflow artifact. Both jobs derive the key from the run
+      # ID: GitHub drops a job output that contains any secret's value, and a one-character secret
+      # matches most run IDs.
+      - name: Save the plan for the apply
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          KEY="plans/${GITHUB_RUN_ID}"
+          BUCKET="s3://open-jii-terraform-state-${TARGET_ENV}"
+          aws s3 cp "$RUNNER_TEMP/tfplan" "${BUCKET}/${KEY}.tfplan" --only-show-errors
+
+      - name: Delete the Grafana token
+        if: always() && steps.grafana.outputs.token_id != ''
+        uses: ./.github/actions/tofu/grafana-token-delete
+        with:
+          workspace_id: ${{ inputs.environment == 'prod' && secrets.GRAFANA_WORKSPACE_ID_PROD || secrets.GRAFANA_WORKSPACE_ID_DEV }}
+          service_account_id: ${{ inputs.environment == 'prod' && vars.GRAFANA_SERVICE_ACCOUNT_ID_PROD || vars.GRAFANA_SERVICE_ACCOUNT_ID_DEV }}
+          token_id: ${{ steps.grafana.outputs.token_id }}
+
+  approval_gate:
+    name: Approval Gate
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment == 'prod' && 'prod-approval' || 'approval-gate' }}
+    permissions:
+      contents: read
+    steps:
+      - name: Await Approval for Apply
+        run: |
+          echo "Approved deployment for ${{ inputs.environment }} environment."
