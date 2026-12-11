@@ -7,6 +7,7 @@ import type { Request } from "express";
 
 import { MCP_PATH } from "../../../../../mcp/mcp-availability.middleware";
 import { agentLogFields, isRequestId } from "../../../../config/agent-log-fields";
+import { agentCaller, agentLogClientId } from "../../../../config/agent-requests";
 import { classNameOf, errorCodeOf } from "../../../../utils/error-names";
 import { ErrorReporterService } from "./error-reporter.service";
 
@@ -41,6 +42,7 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
           route: MCP_PATH,
           status: exception instanceof HttpException ? exception.getStatus() : 500,
           [kind]: name,
+          clientId: agentLogClientId(agentCaller()),
           errorCode,
         });
         this.mcpLogger.error({ msg: "MCP request failed", ...details });

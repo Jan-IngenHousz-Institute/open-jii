@@ -16,3 +16,15 @@ export function runAsAgent<T>(caller: AuthInfo, fn: () => T): T {
 export function agentCaller(): AuthInfo | undefined {
   return agents.getStore();
 }
+
+export function isCimdClientIdWithQuery(clientId: string): boolean {
+  return clientId.includes("?") && URL.parse(clientId)?.protocol === "https:";
+}
+
+/** The identifier for telemetry. A verified CIMD URL with a query only has an opaque ID here. */
+export function agentLogClientId(caller: AuthInfo | undefined): string | undefined {
+  if (!caller) return undefined;
+  if (!isCimdClientIdWithQuery(caller.clientId)) return caller.clientId;
+  const id = caller.extra?.logClientId;
+  return typeof id === "string" && /^cimd-[0-9a-f]{64}$/.test(id) ? id : undefined;
+}
