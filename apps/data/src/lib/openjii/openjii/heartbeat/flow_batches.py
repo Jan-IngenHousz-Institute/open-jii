@@ -1,7 +1,7 @@
 """How close a pipeline's flows run to falling behind and how often they restart, read from its drivers' logs.
 
 A driver logs a progress record for each micro-batch that carried rows, and a line each time a flow's
-streaming query starts, to log4j files the pipeline-logs volume holds as
+streaming query starts, to log4j files the cluster-logs volume holds as
 `<pipeline>/<cluster id>/driver/log4j-<YYYY-MM-DD-HH>.log.gz`, one per hour, each arriving about an hour
 after its hour closes. A flow whose batches fill the hour runs them back to back, its batches having caught
 up with its trigger interval, so from there more load means longer waits. A cluster that stops within an
