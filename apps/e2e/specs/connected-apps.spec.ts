@@ -7,7 +7,7 @@ import { appName, authorization, issuer, resource, withOAuthApp } from "../oauth
 const fieldApp = "Field Data Collector";
 const fieldResource = new URL("/brapi/v2", issuer).href;
 const readScope = "openid openjii:read";
-const fullScope = `${readScope} profile offline_access openjii:write`;
+const fullScope = `${readScope} profile offline_access`;
 const readPermission =
   "Can read what you can open in openJII, including your name and email address";
 const permissions = [
