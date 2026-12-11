@@ -58,21 +58,30 @@ function reportsForCall() {
   return exceptionProperties(id);
 }
 
-function reportsForFailure(operation: string, status = 502) {
+async function reportForFailure(operation: string, status = 502) {
   const tool = TOOL_REGISTRY.call_operation.name;
-  expect(records()).toEqual([
+  const calls = records();
+  expect(calls).toEqual([
     expect.objectContaining({ tool, operation, outcome: "failed", reason: "error" }),
   ]);
-  const { id } = z.object({ id: z.string() }).parse(records()[0].req);
+  const { clientId, req } = calls[0];
+  // The token names a custom client. Only the verifier's digest may leave the request.
+  expect(clientId).toMatch(/^client-[0-9a-f]{64}$/);
+  const { id } = z.object({ id: z.string() }).parse(req);
   expect(lines().filter(({ msg }) => msg === "MCP request failed")).toEqual([
     expect.objectContaining({
       tool,
+      clientId,
       status,
       route: MCP_PATH,
       req: { id, method: "POST", url: MCP_PATH },
     }),
   ]);
-  return exceptionProperties(id);
+  const reports = await exceptionProperties(id);
+  expect(reports).toHaveLength(1);
+  expect(reports[0]).toMatchObject({ tool, clientId });
+  expect(JSON.stringify(reports[0])).not.toContain(agent);
+  return reports[0];
 }
 
 it("keeps an enrolled name in records and GET bindings only", () => {
@@ -175,17 +184,15 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
           arguments: { name, input: { id: workbook.id, versionId } },
         });
         expect(answer.isError).toBe(true);
-        const reports = await reportsForFailure(name);
-        expect(JSON.stringify(reports)).not.toContain(field);
-        expect(reports).toEqual([
-          expect.objectContaining({
-            operation: name,
-            status: 500,
-            errorName: "ORPCError",
-            errorCode: "INTERNAL_SERVER_ERROR",
-          }),
-        ]);
-        expect(JSON.stringify(reports)).not.toMatch(/"(issues|cause|error_data)"/);
+        const report = await reportForFailure(name);
+        expect(JSON.stringify(report)).not.toContain(field);
+        expect(report).toMatchObject({
+          operation: name,
+          status: 500,
+          errorName: "ORPCError",
+          errorCode: "INTERNAL_SERVER_ERROR",
+        });
+        expect(JSON.stringify(report)).not.toMatch(/"(issues|cause|error_data)"/);
 
         const restRequestId = crypto.randomUUID();
         await app
@@ -220,11 +227,9 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
             })
           ).isError,
         ).toBe(true);
-        const reports = await reportsForFailure(name);
-        expect(reports).toEqual([
-          expect.objectContaining({ operation: name, status: 500, errorName: "TypeError" }),
-        ]);
-        expect(JSON.stringify(reports)).not.toContain("sentinel-private-");
+        const report = await reportForFailure(name);
+        expect(report).toMatchObject({ operation: name, status: 500, errorName: "TypeError" });
+        expect(JSON.stringify(report)).not.toContain("sentinel-private-");
       } finally {
         await client.close();
       }
@@ -246,9 +251,7 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
           arguments: { name, input: { id: crypto.randomUUID() } },
         });
         expect(answer.isError).toBe(true);
-        expect(await reportsForFailure(name)).toEqual([
-          expect.objectContaining({ tool: "call_operation", status: 502 }),
-        ]);
+        expect(await reportForFailure(name)).toMatchObject({ status: 502 });
       } finally {
         await client.close();
       }
@@ -270,9 +273,9 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
           arguments: { name, input: {} },
         });
         expect(answer.isError).toBe(true);
-        const reports = await reportsForFailure(name, status);
-        expect(reports).toEqual([expect.objectContaining({ tool: "call_operation", status })]);
-        expect(JSON.stringify(reports)).not.toContain(diagnostic);
+        const report = await reportForFailure(name, status);
+        expect(report.status).toBe(status);
+        expect(JSON.stringify(report)).not.toContain(diagnostic);
       } finally {
         await client.close();
       }

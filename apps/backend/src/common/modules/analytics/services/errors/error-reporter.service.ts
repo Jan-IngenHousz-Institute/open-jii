@@ -5,9 +5,15 @@ import { ORPCError } from "@orpc/nest";
 import { APIError } from "better-auth/api";
 
 import { getPostHogServerClient, reportException } from "@repo/analytics/server";
+import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { agentLogFields, isRequestId } from "../../../../config/agent-log-fields";
-import { agentBridgedRequest, bridgedOperation } from "../../../../config/agent-requests";
+import {
+  agentBridgedRequest,
+  agentCaller,
+  agentLogClientId,
+  bridgedOperation,
+} from "../../../../config/agent-requests";
 import { classNameOf } from "../../../../utils/error-names";
 import { AnalyticsConfigService } from "../config/config.service";
 
@@ -45,6 +51,8 @@ export class ErrorReporterService {
       const errorCode =
         typeof code === "string" && Object.hasOwn(COMMON_ORPC_ERROR_DEFS, code) ? code : undefined;
       const details = agentLogFields({
+        tool: TOOL_REGISTRY.call_operation.name,
+        clientId: agentLogClientId(agentCaller()),
         operation: bridgedOperation(request),
         status: httpStatusOf(error),
         errorName: error instanceof Error ? classNameOf(error) : undefined,
