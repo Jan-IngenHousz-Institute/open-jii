@@ -52,7 +52,7 @@ import type {
   StatusProbeResult,
   StatusProbes,
 } from "./status-judge.ts";
-import type { PipelineQuietHours } from "./status-quiet-hours.ts";
+import type { QuietHours } from "./status-quiet-hours.ts";
 import { collapseReadings } from "./status-readings.ts";
 
 const LIVE_IDS: StatusComponentId[] = [
@@ -97,6 +97,7 @@ interface Change {
   readings?: StatusReadings;
   probes?: Partial<StatusProbes>;
   arePipelinesQuiet?: boolean;
+  isCollectorQuiet?: boolean;
 }
 
 function evidence(change: Change = {}): ComponentEvidence {
@@ -104,6 +105,7 @@ function evidence(change: Change = {}): ComponentEvidence {
     probes: { ...HEALTHY_PROBES, ...change.probes },
     readings: { ...HEALTHY_READINGS, ...change.readings },
     arePipelinesQuiet: change.arePipelinesQuiet ?? false,
+    isCollectorQuiet: change.isCollectorQuiet ?? false,
   };
 }
 
@@ -757,7 +759,8 @@ function at(iso: string): Date {
 interface RunChange extends Change {
   incidents?: Incident[];
   notices?: Notice[];
-  quietHours?: PipelineQuietHours;
+  quietHours?: QuietHours;
+  collectorQuietHours?: QuietHours;
 }
 
 function run(
@@ -773,6 +776,7 @@ function run(
     incidents: change.incidents ?? [],
     notices: change.notices ?? [],
     quietHours: change.quietHours,
+    collectorQuietHours: change.collectorQuietHours,
   });
 }
 
@@ -992,7 +996,7 @@ describe("a measured state", () => {
 });
 
 describe("pipelines stopped on schedule", () => {
-  const QUIET_HOURS: PipelineQuietHours = {
+  const QUIET_HOURS: QuietHours = {
     fromHour: 19,
     untilHour: 9,
     timezone: "Europe/Amsterdam",
@@ -1042,6 +1046,36 @@ describe("pipelines stopped on schedule", () => {
 
     expect(componentOf(result, "data-delivery").state).toBe("outage");
     expect(componentOf(result, "macro-processing").state).toBe("outage");
+  });
+
+  describe("with the heartbeat export stopped for the night", () => {
+    const COLLECTOR_QUIET_HOURS: QuietHours = {
+      fromHour: 21,
+      untilHour: 8,
+      timezone: "Europe/Amsterdam",
+    };
+
+    it("should not count a silent collector against data delivery at night", () => {
+      // Saturday 12 December 2026 at 23:00 in Amsterdam.
+      const result = runHeld("2026-12-12T22:00:00.000Z", {
+        readings: { collectorHeartbeat: undefined },
+        quietHours: QUIET_HOURS,
+        collectorQuietHours: COLLECTOR_QUIET_HOURS,
+      });
+
+      expect(componentOf(result, "data-delivery").state).toBe("operational");
+    });
+
+    it("should count a silent collector at midday on a weekend, with the pipelines stopped", () => {
+      // Saturday 12 December 2026 at 12:00 in Amsterdam.
+      const result = runHeld("2026-12-12T11:00:00.000Z", {
+        readings: { collectorHeartbeat: undefined },
+        quietHours: QUIET_HOURS,
+        collectorQuietHours: COLLECTOR_QUIET_HOURS,
+      });
+
+      expect(componentOf(result, "data-delivery").state).toBe("outage");
+    });
   });
 });
 

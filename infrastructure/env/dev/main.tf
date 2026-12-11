@@ -1173,9 +1173,13 @@ module "metrics_pipeline_scheduler" {
   name        = "Metrics-Pipeline-Scheduler-DEV"
   description = "Triggers the public metrics pipeline refresh"
 
-  # Schedule: hourly, which is how often the backend reads the figures
+  # Hourly, which is how often the backend reads the figures, at half past while the pipelines run.
+  # The heartbeat export reads the tables' age at about five and 35 past, so a healthy refresh is
+  # read at about 30 or 60 minutes and a missed last one passes 90 before the night. Nobody reads
+  # dev's public metrics overnight.
   # Format: "seconds minutes hours day-of-month month day-of-week"
-  schedule = "0 0 * * * ?"
+  schedule          = "0 30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour} * * ?"
+  schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1
   use_serverless                = true
@@ -1239,9 +1243,12 @@ module "metrics_heartbeat_export" {
   name        = "Metrics-Heartbeat-Export-DEV"
   description = "Exports lakehouse observability and usage signals for the platform heartbeat"
 
-  # Every 30 minutes. These are slow-moving counts and one cycle sits well inside the
-  # dead-man window.
-  schedule = "0 0/30 * * * ?"
+  # Every half hour from the pipelines' start until an hour after their stop, so the last runs
+  # count the half hour the macro pipeline stops in. Weekends too, because each run reports the
+  # previous day's Databricks spend. Overnight there is nothing to count, and the alerts and the
+  # status page expect the silence.
+  schedule          = "0 0/30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour + 1} * * ?"
+  schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1
   use_serverless                = true
@@ -3326,7 +3333,11 @@ module "backend_waf" {
     limit      = 2500
     path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
-  enable_bot_control = true
+  enable_mcp_rate_limit     = true
+  mcp_rate_limit            = 60
+  mcp_ip_rate_limit         = 600
+  protected_request_headers = ["authorization"]
+  enable_bot_control        = true
 
   large_body_bypass_routes = [
     {
@@ -3363,6 +3374,7 @@ module "backend_cloudfront" {
   price_class = "PriceClass_200" # Adds edges in Africa, the Middle East and Asia, where many of our users are
   default_ttl = 0                # API shouldn't cache by default
   max_ttl     = 0                # API shouldn't cache by default
+  enable_mcp  = true
 
   # Security settings
   certificate_arn = module.route53.cloudfront_certificate_arns["api"] # Use the us-east-1 certificate for 'api'
@@ -3697,6 +3709,7 @@ module "grafana_dashboard" {
   posthog_grafana_api_key    = var.posthog_grafana_api_key
   serving_store_feed_enabled = local.serving_store_feed
   pipeline_quiet_hours       = local.pipeline_quiet_hours
+  heartbeat_quiet_hours      = local.heartbeat_quiet_hours
 
   # Passed in rather than interpolated: a rule watching a misspelled function is NoData
   # forever, which is either permanently firing or permanently silent.
@@ -3802,7 +3815,8 @@ module "status_publisher" {
   contentful_secret_arn = nonsensitive(module.status_contentful_secrets.secret_arn)
   page_url              = "https://${module.route53.status_domain}"
 
-  pipeline_quiet_hours = local.pipeline_quiet_hours
+  pipeline_quiet_hours  = local.pipeline_quiet_hours
+  heartbeat_quiet_hours = local.heartbeat_quiet_hours
 }
 
 # The webhook is the whole secret value, a plain address and not JSON.
