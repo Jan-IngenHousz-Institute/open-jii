@@ -756,6 +756,8 @@ module "opennext" {
   log_bucket     = module.logs_bucket.bucket_id
 
   contentful_secret_arn = data.aws_secretsmanager_secret.contentful.arn
+  # The module's default is eu-central-1's, and a function can only use a layer from its own region.
+  secrets_extension_layer_arn = "arn:aws:lambda:eu-west-1:015030872274:layer:AWS-Parameters-and-Secrets-Lambda-Extension-Arm64:176"
 
   server_environment_variables = {
     COOKIE_DOMAIN = ".${var.domain_name}"
