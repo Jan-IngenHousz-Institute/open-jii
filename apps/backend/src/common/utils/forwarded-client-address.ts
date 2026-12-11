@@ -32,3 +32,15 @@ export function resolveForwardedClientAddress(
   if (viewer === undefined) return allowSingleHop ? edge : undefined;
   return normalizeClientAddress(viewer);
 }
+
+export function clientNetwork(address: string): string {
+  if (!address.includes(":")) return address;
+
+  const [left, right] = address.split("::");
+  const leading = left ? left.split(":") : [];
+  if (leading.length >= 4) return leading.slice(0, 4).join(":");
+
+  const trailing = right ? right.split(":") : [];
+  const zeros = Array<string>(8 - leading.length - trailing.length).fill("0");
+  return [...leading, ...zeros, ...trailing].slice(0, 4).join(":");
+}

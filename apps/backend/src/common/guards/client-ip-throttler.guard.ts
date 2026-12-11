@@ -1,7 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { ThrottlerGuard } from "@nestjs/throttler";
 
-import { resolveForwardedClientAddress } from "../utils/forwarded-client-address";
+import {
+  clientNetwork,
+  normalizeClientAddress,
+  resolveForwardedClientAddress,
+} from "../utils/forwarded-client-address";
 
 interface ThrottledRequest {
   headers?: Record<string, string | string[] | undefined>;
@@ -11,10 +15,9 @@ interface ThrottledRequest {
 @Injectable()
 export class ClientIpThrottlerGuard extends ThrottlerGuard {
   protected getTracker(req: ThrottledRequest): Promise<string> {
-    return Promise.resolve(
+    const address =
       resolveForwardedClientAddress(req.headers?.["x-forwarded-for"], { allowSingleHop: true }) ??
-        req.ip ??
-        "",
-    );
+      normalizeClientAddress(req.ip);
+    return Promise.resolve(address ? clientNetwork(address) : "");
   }
 }

@@ -4,15 +4,21 @@ import { createHmac } from "node:crypto";
 import { z } from "zod";
 
 import type { DatabaseInstance } from "@repo/database";
-import { rateLimits, sql } from "@repo/database";
+import { lte, signInEmailRateLimits, sql } from "@repo/database";
 
-const sendPath = "/email-otp/send-verification-otp";
 const verifyPath = "/sign-in/email-otp";
 const attemptsPerWindow = 5;
 const windowMs = 15 * 60 * 1000;
 const emailInput = z.object({ email: z.email() });
-const sendInput = emailInput.extend({ type: z.literal("sign-in") });
-const verifyInput = emailInput.extend({ otp: z.string() });
+const sendInput = emailInput.extend({
+  type: z.enum(["sign-in", "email-verification", "forget-password"]),
+});
+const inputByPath = new Map([
+  ["/email-otp/send-verification-otp", sendInput],
+  ["/email-otp/request-password-reset", emailInput],
+  ["/forget-password/email-otp", emailInput],
+  [verifyPath, emailInput.extend({ otp: z.string() })],
+] satisfies [string, typeof emailInput][]);
 
 export function signInEmailRateLimit(database: DatabaseInstance) {
   return {
@@ -20,10 +26,10 @@ export function signInEmailRateLimit(database: DatabaseInstance) {
     hooks: {
       before: [
         {
-          matcher: ({ path }) => path === sendPath || path === verifyPath,
+          matcher: ({ path }) => inputByPath.has(path ?? ""),
           handler: createAuthMiddleware(async (ctx) => {
-            const sending = ctx.path === sendPath;
-            const input = (sending ? sendInput : verifyInput).safeParse(ctx.body).data;
+            const sending = ctx.path !== verifyPath;
+            const input = inputByPath.get(ctx.path)?.safeParse(ctx.body).data;
             if (!input) return;
 
             const action = sending ? "send" : "verify";
@@ -31,18 +37,25 @@ export function signInEmailRateLimit(database: DatabaseInstance) {
               .update(`openjii/auth/sign-in-email/v1:${action}:${input.email.toLowerCase()}`)
               .digest("hex");
             const now = Date.now();
-            const expired = sql`${rateLimits.lastRequest} <= ${now - windowMs}`;
+            const cutoff = now - windowMs;
+            const expired = lte(signInEmailRateLimits.startedAt, cutoff);
             const [bucket] = await database
-              .insert(rateLimits)
-              .values({ key: `sign-in-email:${digest}`, count: 1, lastRequest: now })
+              .insert(signInEmailRateLimits)
+              .values({ key: digest, count: 1, startedAt: now })
               .onConflictDoUpdate({
-                target: rateLimits.key,
+                target: signInEmailRateLimits.key,
                 set: {
-                  count: sql`case when ${expired} then 1 else least(${rateLimits.count} + 1, ${attemptsPerWindow + 1}) end`,
-                  lastRequest: sql`case when ${expired} then ${now} else ${rateLimits.lastRequest} end`,
+                  count: sql`case when ${expired} then 1 else least(${signInEmailRateLimits.count} + 1, ${attemptsPerWindow + 1}) end`,
+                  startedAt: sql`case when ${expired} then ${now} else ${signInEmailRateLimits.startedAt} end`,
                 },
               })
-              .returning({ count: rateLimits.count, startedAt: rateLimits.lastRequest });
+              .returning({
+                count: signInEmailRateLimits.count,
+                startedAt: signInEmailRateLimits.startedAt,
+              });
+            if (bucket.count === 1) {
+              await database.delete(signInEmailRateLimits).where(expired);
+            }
             if (bucket.count <= attemptsPerWindow) return;
 
             const retryAfter = String(Math.ceil((bucket.startedAt + windowMs - now) / 1000));

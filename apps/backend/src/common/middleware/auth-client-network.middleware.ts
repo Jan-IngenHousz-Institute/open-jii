@@ -7,6 +7,7 @@ import { AUTH_CLIENT_NETWORK_KEY_HEADER } from "@repo/auth/options";
 import { auth } from "@repo/auth/server";
 
 import {
+  clientNetwork,
   normalizeClientAddress,
   resolveForwardedClientAddress,
   splitForwardedChain,
@@ -33,18 +34,6 @@ function connectionPeer(request: IncomingMessage): string | undefined {
     });
   }
   return peer;
-}
-
-function clientNetwork(address: string): string {
-  if (!address.includes(":")) return address;
-
-  const [left, right] = address.split("::");
-  const leading = left ? left.split(":") : [];
-  if (leading.length >= 4) return leading.slice(0, 4).join(":");
-
-  const trailing = right ? right.split(":") : [];
-  const zeros = Array<string>(8 - leading.length - trailing.length).fill("0");
-  return [...leading, ...zeros, ...trailing].slice(0, 4).join(":");
 }
 
 function makeClientNetworkKey(address: string, secret: string): string {

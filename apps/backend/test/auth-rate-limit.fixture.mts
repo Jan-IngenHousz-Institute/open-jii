@@ -9,14 +9,16 @@ import { createServer } from "node:http";
 import { hostname } from "node:os";
 import { resolve } from "node:path";
 import { PassThrough } from "node:stream";
+import { mock } from "node:test";
 import request from "supertest";
 import { runnerImport } from "vite";
 import { z } from "zod";
 
 import { AUTH_CLIENT_NETWORK_KEY_HEADER, sharedAuthOptions } from "@repo/auth/options";
-import { db, rateLimits, sessions, users } from "@repo/database";
+import { db, eq, rateLimits, sessions, signInEmailRateLimits, users } from "@repo/database";
 
 import type * as BackendLogger from "../src/common/config/backend-logger";
+import type * as CorsConfig from "../src/common/config/cors.config";
 import type * as AuthRegistration from "../src/common/modules/auth/auth.module";
 
 strictEqual(process.env.NODE_ENV, "production");
@@ -47,6 +49,13 @@ const app = await NestFactory.create<INestApplication<Server>>(
   { bufferLogs: true, abortOnError: false },
 );
 app.useLogger(app.get(Logger));
+const {
+  module: { default: corsConfig },
+} = await runnerImport<typeof CorsConfig>(
+  resolve(import.meta.dirname, "../src/common/config/cors.config.ts"),
+);
+const origin = "http://localhost:3000";
+app.enableCors({ ...corsConfig().options, origin: [origin] });
 
 const forwardedWarning = "Auth request has no resolvable forwarded viewer";
 const warningLine = z.strictObject({
@@ -99,6 +108,7 @@ async function exerciseBudgets(
       email = `auth-rate-limit-spec-${++sequence}@example.com`,
     ) => {
       const req = client.post(`${sharedAuthOptions.basePath}${sendCodePath}`);
+      req.set("Origin", origin);
       if (forwardedFor) req.set("X-Forwarded-For", forwardedFor);
       if (internalAddress) req.set(AUTH_CLIENT_NETWORK_KEY_HEADER, internalAddress);
       return req.send({ email, type: "sign-in" });
@@ -115,7 +125,10 @@ async function exerciseBudgets(
   await sendCode(viewerAChain, undefined, viewerAEmail).expect(StatusCodes.OK);
   await sendCode(viewerAChain).expect(StatusCodes.OK);
   await sendCode(sameNetworkChain).expect(StatusCodes.OK);
-  await sendCode(sameNetworkChain).expect(StatusCodes.TOO_MANY_REQUESTS);
+  const limited = await sendCode(sameNetworkChain).expect(StatusCodes.TOO_MANY_REQUESTS);
+  strictEqual(limited.headers["access-control-allow-origin"], origin);
+  ok(limited.headers["access-control-expose-headers"].split(",").includes("Retry-After"));
+  ok(/^\d+$/.test(limited.headers["retry-after"]));
   await sendCode(`${otherAddress}, ${viewerAChain}`).expect(StatusCodes.TOO_MANY_REQUESTS);
   await sendCode(viewerAChain, otherAddress).expect(StatusCodes.TOO_MANY_REQUESTS);
 
@@ -192,6 +205,7 @@ async function exerciseEmailBudgets(http: ReturnType<typeof request>) {
   const postFrom = (address: number, path: string, body: object) =>
     http
       .post(`${sharedAuthOptions.basePath}${path}`)
+      .set("Origin", origin)
       .set("X-Forwarded-For", `192.0.2.${address}, ${edge}`)
       .send(body);
   const send = (address: number, email: string) =>
@@ -206,6 +220,16 @@ async function exerciseEmailBudgets(http: ReturnType<typeof request>) {
   await send(15, other).expect(StatusCodes.OK);
 
   await db.insert(users).values({ name: "Rate limit fixture", email: inbox, emailVerified: true });
+  for (const [index, type] of ["email-verification", "forget-password"].entries()) {
+    await postFrom(30 + index, sendCodePath, { email: inbox, type })
+      .expect(StatusCodes.TOO_MANY_REQUESTS)
+      .expect("Retry-After", /^\d+$/);
+  }
+  for (const path of ["/email-otp/request-password-reset", "/forget-password/email-otp"]) {
+    await postFrom(33, path, { email: inbox })
+      .expect(StatusCodes.TOO_MANY_REQUESTS)
+      .expect("Retry-After", /^\d+$/);
+  }
   const { auth } = await import("@repo/auth/server");
   const { otp } = await auth.api.getVerificationOTP({ query: { email: inbox, type: "sign-in" } });
   ok(otp);
@@ -224,10 +248,39 @@ async function exerciseEmailBudgets(http: ReturnType<typeof request>) {
   await db.insert(users).values({ name: "Other fixture", email: other, emailVerified: true });
   await verify(24, other, otherOtp).expect(StatusCodes.OK);
 
-  const rows = await db.select({ key: rateLimits.key }).from(rateLimits);
-  const emailKeys = rows.map(({ key }) => key).filter((key) => key.startsWith("sign-in-email:"));
-  strictEqual(emailKeys.length, 4);
-  ok(emailKeys.every((key) => /^sign-in-email:[0-9a-f]{64}$/.test(key)));
+  const rows = await db.select({ key: signInEmailRateLimits.key }).from(signInEmailRateLimits);
+  strictEqual(rows.length, 4);
+  ok(rows.every(({ key }) => /^[0-9a-f]{64}$/.test(key)));
+
+  const staleNetworkKey = `fd00::feed|${sendCodePath}`;
+  const startedAt = Date.now();
+  await db.insert(rateLimits).values({ key: staleNetworkKey, count: 1, lastRequest: startedAt });
+  let now = startedAt + 61_000;
+  const clock = mock.method(Date, "now", () => now);
+  try {
+    // Reusing an expired network bucket makes Better Auth prune old network rows.
+    const limited = await send(10, inbox)
+      .expect(StatusCodes.TOO_MANY_REQUESTS)
+      .expect("Retry-After", /^8\d{2}$/);
+    strictEqual(limited.headers["access-control-allow-origin"], origin);
+    ok(limited.headers["access-control-expose-headers"].split(",").includes("Retry-After"));
+    deepStrictEqual(
+      await db.select().from(rateLimits).where(eq(rateLimits.key, staleNetworkKey)),
+      [],
+    );
+    await verify(25, inbox, "000000")
+      .expect(StatusCodes.TOO_MANY_REQUESTS)
+      .expect("Retry-After", /^8\d{2}$/);
+
+    now = startedAt + 15 * 60_000;
+    await send(10, inbox).expect(StatusCodes.OK);
+    await verify(25, inbox, "000000").expect(StatusCodes.BAD_REQUEST);
+    const newRows = await db.select().from(signInEmailRateLimits);
+    strictEqual(newRows.length, 2);
+    ok(newRows.every((row) => row.startedAt === now && row.count === 1));
+  } finally {
+    clock.mock.restore();
+  }
 }
 
 try {
@@ -272,17 +325,14 @@ try {
       .select({ key: rateLimits.key, count: rateLimits.count })
       .from(rateLimits)
       .orderBy(rateLimits.key);
-    deepStrictEqual(
-      rows.filter(({ key }) => !key.startsWith("sign-in-email:")),
-      [
-        { key: `fd6b:fea8:203a:609b:ca78:7e60:a7ee:16f7|${sendCodePath}`, count: 3 },
-        { key: `fdcd:c9b6:c82f:18f4:e5d6:eaee:2848:386a|${sendCodePath}`, count: 3 },
-        { key: `fdd2:85fd:3c34:22b0:628b:515a:50cb:5cce|${sendCodePath}`, count: 3 },
-        { key: `fdf6:3b58:6ddf:942e:ebbc:eb70:1b2a:9223|${sendCodePath}`, count: 3 },
-        { key: `${viewerANetworkKey}|${sendCodePath}`, count: 3 },
-        { key: `${viewerANetworkKey}|${signInPath}`, count: 1 },
-      ],
-    );
+    deepStrictEqual(rows, [
+      { key: `fd6b:fea8:203a:609b:ca78:7e60:a7ee:16f7|${sendCodePath}`, count: 3 },
+      { key: `fdcd:c9b6:c82f:18f4:e5d6:eaee:2848:386a|${sendCodePath}`, count: 3 },
+      { key: `fdd2:85fd:3c34:22b0:628b:515a:50cb:5cce|${sendCodePath}`, count: 3 },
+      { key: `fdf6:3b58:6ddf:942e:ebbc:eb70:1b2a:9223|${sendCodePath}`, count: 3 },
+      { key: `${viewerANetworkKey}|${sendCodePath}`, count: 3 },
+      { key: `${viewerANetworkKey}|${signInPath}`, count: 1 },
+    ]);
   }
 } finally {
   await app.close();

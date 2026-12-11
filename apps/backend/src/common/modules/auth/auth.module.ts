@@ -5,7 +5,23 @@ import { auth } from "@repo/auth/server";
 import { setAuthClientNetworkKey } from "../../middleware/auth-client-network.middleware";
 
 export const backendAuthModule = AuthModule.forRoot({
-  auth,
+  auth: {
+    ...auth,
+    async handler(request: Request) {
+      const response = await auth.handler(request);
+      const retryAfter = response.headers.get("X-Retry-After");
+      if (response.status !== 429 || !retryAfter || response.headers.has("Retry-After")) {
+        return response;
+      }
+      const headers = new Headers(response.headers);
+      headers.set("Retry-After", retryAfter);
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    },
+  },
   // AppModule registers the global guard and its session check.
   disableGlobalAuthGuard: true,
   middleware: setAuthClientNetworkKey,
