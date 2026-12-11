@@ -30,7 +30,6 @@ export class GetExperimentAccessUseCase {
     this.logger.log({
       msg: "Getting experiment access",
       operation: "get_access",
-      experimentId: id,
       userId,
     });
 
@@ -53,7 +52,6 @@ export class GetExperimentAccessUseCase {
           this.logger.warn({
             msg: "Experiment not found",
             operation: "get_access",
-            experimentId: id,
           });
           return failure(AppError.notFound(`Experiment with ID ${id} not found`));
         }
@@ -73,7 +71,6 @@ export class GetExperimentAccessUseCase {
         this.logger.debug({
           msg: "Retrieved experiment access",
           operation: "get_access",
-          experimentId: id,
           isAdmin,
         });
 

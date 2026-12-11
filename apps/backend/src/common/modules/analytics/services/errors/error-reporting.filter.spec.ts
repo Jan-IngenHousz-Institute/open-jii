@@ -133,9 +133,9 @@ describe("ErrorReportingFilter", () => {
     }
   });
 
-  it("logs and reports an unexpected MCP tool failure before rethrowing it", () => {
-    const error = new Error("Tool failed");
-    const host = new ExecutionContextHost([{}, {}]);
+  it("logs and reports an unexpected MCP tool failure by its tool before rethrowing it", () => {
+    const error = new TypeError("Tool failed");
+    const host = new ExecutionContextHost([{}, { kind: "tool", name: "search" }]);
     host.setType("mcp");
     const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
     try {
@@ -144,9 +144,41 @@ describe("ErrorReportingFilter", () => {
         msg: "MCP tool request failed",
         route: "/mcp",
         status: 500,
+        tool: "search",
       });
-      expect(reporter.reports).toEqual([{ error, properties: { route: "/mcp", status: 500 } }]);
+      expect(reporter.reports).toEqual([
+        {
+          error: expect.any(Error) as unknown,
+          properties: { route: "/mcp", status: 500, tool: "search" },
+        },
+      ]);
+      const reported = reporter.reports[0]?.error as Error;
+      expect(reported.name).toBe("TypeError");
+      expect(reported.stack?.split("\n").slice(1)).toEqual(
+        error.stack?.split("\n").filter((line) => line.startsWith("    at ")),
+      );
       expect(respond).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("reports an MCP tool failure without the message or cause that quote the agent", () => {
+    const sentinel = "agent-argument-7f3c";
+    const error = new Error(`Failed query: select 1\nparams: ${sentinel}`, {
+      cause: new Error(`invalid input "${sentinel}"`),
+    });
+    const host = new ExecutionContextHost([{}, { kind: "tool", name: "search" }]);
+    host.setType("mcp");
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      expect(() => filter.catch(error, host)).toThrow(error);
+      const reported = reporter.reports[0]?.error as Error;
+      expect(reported.message).toBe("MCP call failed");
+      expect(reported.cause).toBeUndefined();
+      expect(JSON.stringify([reported.stack, reported.message, log.mock.calls])).not.toContain(
+        sentinel,
+      );
     } finally {
       log.mockRestore();
     }

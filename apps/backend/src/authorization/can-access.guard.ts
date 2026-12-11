@@ -79,7 +79,7 @@ export class CanAccessGuard implements CanActivate {
       const mcp = McpExecutionContext.create(context);
       const { id: userId } = await this.caller.resolve(mcp.getContext());
       const input = asRecord(mcp.getInput<unknown>());
-      await this.decide(userId, meta, input?.[meta.param ?? "id"]);
+      await this.decide(userId, meta, input?.[meta.param ?? "id"], { fromAgent: true });
       return true;
     }
 
@@ -117,7 +117,12 @@ export class CanAccessGuard implements CanActivate {
   }
 
   /** The access decision `canActivate` enforces, for callers that learn the resource at run time. */
-  async decide(userId: string, meta: CanAccessMetadata, candidateId: unknown): Promise<void> {
+  async decide(
+    userId: string,
+    meta: CanAccessMetadata,
+    candidateId: unknown,
+    { fromAgent = false } = {},
+  ): Promise<void> {
     const param = meta.param ?? "id";
     const parsed = z.string().guid().safeParse(candidateId);
     if (!parsed.success) {
@@ -136,7 +141,8 @@ export class CanAccessGuard implements CanActivate {
         msg: "Access denied",
         operation: "canAccess",
         resourceType: meta.resource,
-        resourceId,
+        // What an external agent asked for stays out of the logs.
+        ...(!fromAgent && { resourceId }),
         action: meta.action,
         userId,
         reason: decision.reason,

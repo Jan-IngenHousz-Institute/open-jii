@@ -1,6 +1,7 @@
 import { Catch, HttpException, Logger } from "@nestjs/common";
 import type { ArgumentsHost } from "@nestjs/common";
 import { BaseExceptionFilter, HttpAdapterHost } from "@nestjs/core";
+import { McpExecutionContext } from "@nestjs/mcp";
 import { APIError } from "better-auth/api";
 import type { Request } from "express";
 
@@ -24,12 +25,14 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
   override catch(exception: unknown, host: ArgumentsHost): void {
     if (host.getType<string>() === "mcp") {
       if (this.reporter.isServerError(exception)) {
+        const tool = McpExecutionContext.create(host).getName();
         const details = {
           route: "/mcp",
           status: exception instanceof HttpException ? exception.getStatus() : 500,
+          ...(typeof tool === "string" && { tool }),
         };
         this.mcpLogger.error({ msg: "MCP tool request failed", ...details });
-        this.reporter.report(exception, details);
+        this.reporter.report(withoutMessage(exception), details);
       }
       throw exception;
     }
@@ -67,4 +70,20 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
       ? route.path
       : request.path;
   }
+}
+
+/**
+ * The error's type and stack frames without its message or cause, which can quote what an
+ * external agent sent: a driver error repeats the query it ran.
+ */
+function withoutMessage(exception: unknown): Error {
+  const name = exception instanceof Error ? exception.name : "Error";
+  const reported = new Error("MCP call failed");
+  reported.name = name;
+  const frames = exception instanceof Error ? (exception.stack ?? "").split("\n") : [];
+  reported.stack = [
+    `${name}: ${reported.message}`,
+    ...frames.filter((line) => /^\s+at /.test(line)),
+  ].join("\n");
+  return reported;
 }
