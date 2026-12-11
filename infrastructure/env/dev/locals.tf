@@ -69,10 +69,10 @@ locals {
   }
 
   # The heartbeat export runs every day until half past the hour after the stop, so it has written
-  # its last file by this evening hour and its first again by this morning one.
+  # its last file by this evening hour, and by this morning one the first refresh has been read.
   heartbeat_quiet_hours = {
     from_hour  = local.pipeline_hours.stop_hour + 2
-    until_hour = local.pipeline_hours.start_hour + 1
+    until_hour = local.pipeline_hours.start_hour + 2
     timezone   = local.pipeline_hours.timezone
   }
 

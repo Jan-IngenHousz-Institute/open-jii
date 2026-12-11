@@ -1173,11 +1173,12 @@ module "metrics_pipeline_scheduler" {
   name        = "Metrics-Pipeline-Scheduler-DEV"
   description = "Triggers the public metrics pipeline refresh"
 
-  # Hourly, which is how often the backend reads the figures, from the pipelines' start until their
-  # stop. The heartbeat export reads the tables' age for an hour and a half after the last refresh,
-  # long enough to see a missed one. Nobody reads dev's public metrics overnight.
+  # Hourly, which is how often the backend reads the figures, at half past while the pipelines run.
+  # The heartbeat export reads the tables' age at about five and 35 past, so a healthy refresh is
+  # read at about 30 or 60 minutes and a missed last one passes 90 before the night. Nobody reads
+  # dev's public metrics overnight.
   # Format: "seconds minutes hours day-of-month month day-of-week"
-  schedule          = "0 0 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour} * * ?"
+  schedule          = "0 30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour} * * ?"
   schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1
