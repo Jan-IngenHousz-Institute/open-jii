@@ -2179,46 +2179,63 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       ]);
     });
 
-    it("records the outcome of a pending claim before Nest finishes shutting down", async () => {
-      stub.members.set(hash(A), "subscribed");
-      await change(B);
-      const stoppingWorker = new NewsletterQueueWorker(
-        operations,
-        testApp.module.get(MailchimpAdapter),
-      );
-      stoppingWorker.timings = worker.timings;
-      const claim = await operations.claimDue(stoppingWorker.timings.leaseMs);
-      let releaseClaim!: () => void;
-      const held = new Promise<void>((resolve) => {
-        releaseClaim = resolve;
-      });
-      const claimDue = vi.spyOn(operations, "claimDue").mockImplementationOnce(async () => {
-        await held;
-        return claim;
-      });
-      const context = await Test.createTestingModule({
-        providers: [{ provide: NewsletterQueueWorker, useValue: stoppingWorker }],
-      }).compile();
-      await context.init();
+    it.each(["scheduled drain", "disconnected request"])(
+      "records a claim pending in a %s before Nest finishes shutting down",
+      async (owner) => {
+        stub.members.set(hash(A), "subscribed");
+        await change(B);
+        const stoppingWorker = new NewsletterQueueWorker(
+          operations,
+          testApp.module.get(MailchimpAdapter),
+        );
+        stoppingWorker.timings = worker.timings;
+        const [{ id }] = await rows();
+        const lease = stoppingWorker.timings.leaseMs;
+        const claim =
+          owner === "scheduled drain"
+            ? await operations.claimDue(lease)
+            : await operations.claimAmong([id], [], lease);
+        let releaseClaim!: () => void;
+        const held = new Promise<void>((resolve) => {
+          releaseClaim = resolve;
+        });
+        const waitForClaim = async () => {
+          await held;
+          return claim;
+        };
+        const claimOperation =
+          owner === "scheduled drain"
+            ? vi.spyOn(operations, "claimDue").mockImplementationOnce(waitForClaim)
+            : vi.spyOn(operations, "claimAmong").mockImplementationOnce(waitForClaim);
+        const context = await Test.createTestingModule({
+          providers: [{ provide: NewsletterQueueWorker, useValue: stoppingWorker }],
+        }).compile();
+        await context.init();
 
-      const draining = stoppingWorker.drainOnSchedule();
-      await vi.waitFor(() => expect(claimDue).toHaveBeenCalledTimes(1));
-      let stopped = false;
-      const shutdown = context.close("SIGTERM").then(() => {
-        stopped = true;
-      });
-      try {
-        await vi.waitFor(() => expect(stoppingWorker.isStopping).toBe(true));
-        expect(stopped).toBe(false);
-        releaseClaim();
-        await shutdown;
+        const request = new NewsletterRequestService(operations, stoppingWorker);
+        const handling =
+          owner === "scheduled drain"
+            ? stoppingWorker.drainOnSchedule()
+            : request.runUntilSettled([id], [id]);
+        await vi.waitFor(() => expect(claimOperation).toHaveBeenCalledTimes(1));
+        let stopped = false;
+        const shutdown = context.close("SIGTERM").then(() => {
+          stopped = true;
+        });
+        try {
+          await vi.waitFor(() => expect(stoppingWorker.isStopping).toBe(true));
+          expect(stopped).toBe(false);
+          releaseClaim();
+          await shutdown;
 
-        expect(await rows()).toEqual([]);
-        expect(claimDue).toHaveBeenCalledTimes(1);
-      } finally {
-        releaseClaim();
-        await Promise.allSettled([shutdown, draining]);
-      }
-    });
+          expect(await rows()).toEqual([]);
+          expect(stub.members.get(hash(B))).toBe("subscribed");
+          expect(claimOperation).toHaveBeenCalledTimes(1);
+        } finally {
+          releaseClaim();
+          await Promise.allSettled([shutdown, handling]);
+        }
+      },
+    );
   });
 });

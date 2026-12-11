@@ -77,12 +77,13 @@ export class NewsletterRequestService {
         return { settled: false, error };
       }
 
-      const claim = await this.operations.claimAmong(ids, attempted, this.worker.timings.leaseMs);
+      const attempt = this.worker.startRequestAttempt(ids, attempted);
+      const claim = await attempt.claim;
       if (claim.isFailure()) return { settled: false, error };
       if (claim.value !== null) {
         attempted.push(claim.value.id);
         // A call still under way when the wait is over finishes on its own.
-        const handled = await within(this.worker.handle(claim.value), deadline - Date.now());
+        const handled = await within(attempt.handled, deadline - Date.now());
         if (handled?.error && waitFor.includes(claim.value.id)) error = handled.error;
         if (handled?.outage) return { settled: false, error };
         continue;
