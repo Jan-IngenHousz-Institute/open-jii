@@ -36,6 +36,8 @@ describe("operation catalogue", () => {
   it("refuses to enrol a route that changes data", () => {
     expect(() => enrol("protocols", "deleteProtocol", "Delete a protocol.")).toThrow(/GET/);
     expect(() => enrol("macros", "createMacro", "Create a macro.")).toThrow(/GET/);
+    expect(() => enrol("experiments", "updateFlow", "Replace a flow.")).toThrow(/GET/);
+    expect(() => enrol("workbooks", "updateWorkbook", "Change a workbook.")).toThrow(/GET/);
   });
 
   it("neither finds nor runs a read that is not enrolled", async () => {
