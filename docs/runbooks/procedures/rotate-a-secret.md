@@ -50,10 +50,19 @@ someone who could read it leaves, or when it may have leaked.
    because cached content keeps it rendering after a bad token.
 5. **Revoke the old value** at its source. DR reads the auth, Databricks, Contentful and Mailchimp
    secrets through their replicas in eu-west-1, which take the new value by themselves. A running
-   DR stack reads it only when its apps restart, so while DR serves traffic, redeploy DR's backend
-   first, as [dr-failover-email](dr-failover-email.md) shows. DR's web reads the Contentful token
-   once per instance and has no restart step yet, so it keeps the old token until it is next
-   deployed.
+   DR stack reads it only when its apps restart. So while DR serves traffic, first check that the
+   replica is current, which prints `InSync`, then redeploy DR's backend and wait until it runs
+   only the new deployment:
+   ```bash
+   aws secretsmanager describe-secret --secret-id openjii-<secret>-secrets-prod --region eu-central-1 \
+     --profile openjii-prod --query 'ReplicationStatus[0].Status'
+   aws ecs update-service --cluster backend-cluster-dr --service backend-dr --force-new-deployment \
+     --region eu-west-1 --profile openjii-prod
+   aws ecs wait services-stable --cluster backend-cluster-dr --services backend-dr \
+     --region eu-west-1 --profile openjii-prod
+   ```
+   DR's web reads the Contentful token once per instance and has no restart step yet, so it keeps
+   the old token until it is next deployed.
 
 ## Secrets and what reads them
 
