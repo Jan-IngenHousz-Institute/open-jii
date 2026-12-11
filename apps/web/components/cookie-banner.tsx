@@ -3,6 +3,7 @@
 import { DepartureLink } from "@/components/navigation/list-departure/departure-link";
 import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { useMemo, useState } from "react";
+import { isOAuthRequestDocument } from "~/lib/oauth-request-url";
 import { usePostHog } from "~/providers/posthog-context";
 
 import { useTranslation } from "@repo/i18n";
@@ -48,7 +49,7 @@ export function CookieBanner() {
     setShowManage(false);
   };
 
-  if (consentGiven === null || consentGiven !== "pending") {
+  if (consentGiven !== "pending" || isOAuthRequestDocument()) {
     return null;
   }
 

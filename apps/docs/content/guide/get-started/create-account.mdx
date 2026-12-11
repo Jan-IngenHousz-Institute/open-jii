@@ -11,9 +11,11 @@ You need one openJII account to use the web platform and the mobile app. There i
 no separate sign-up: the same screen handles logging in and creating a new account.
 
 Some JII apps use your openJII account to sign in, such as [openJII Lab](https://lab.openjii.org), JII's register
-for borrowing instruments. If one of them sends you here, openJII takes you back to
-it once you have signed in, and new users finish their profile first. A sign-in link
-from a site openJII does not recognize takes you to Home instead.
+for borrowing instruments. If one of them sends you here to sign in, openJII
+takes you back after you sign in and complete your profile if needed. If an app
+asks to connect to openJII, [review what it is asking to do](#approve-an-app-connection)
+before you return to it. A sign-in link from a site openJII does not recognize
+takes you to Home instead.
 
 ## Ways to sign in
 
@@ -72,8 +74,9 @@ account:
 - **Last Name**
 - Accept the **terms and conditions**
 
-Select **Register** to finish. You then continue to the page or JII app that sent
-you here, or to Home if you opened the sign-in page directly.
+Select **Register** to finish. If an app asked to connect to openJII, you can now
+review its request. For other sign-ins, you continue to the page or JII app that
+sent you here, or to Home if you opened the sign-in page directly.
 
 </Step>
 </Steps>
@@ -92,6 +95,28 @@ you.
 
 You can connect the other provider later from **Account → Security**, and then
 sign in with either one.
+
+## Approve an app connection
+
+When an app asks to connect to openJII, sign in and complete your profile if
+needed. openJII shows which account is signed in, names the app, and lists what
+it may do.
+
+Check the app's hostname and where the browser will return before you approve.
+openJII marks the app as **Unverified app**. If the callback is local, the page
+shows that it returns to a service on your device.
+
+Read the list before you decide. With read access, the app can read what you can
+open in openJII, including your name and email address. The app can also ask to
+see your name and, if you have one, your profile picture. If it says the app stays connected after you sign out,
+the app keeps access when you sign out of openJII. If the app goes 30 days
+without using the connection, it loses access and needs to ask to connect again.
+
+- Select **Approve** to return to the app with the connection in place.
+- Select **Decline** to return to the app without making a connection.
+
+If openJII cannot read the request, you'll see **Could not connect the app**.
+No connection is made. Start a new connection from the app.
 
 ## One account, web and mobile
 

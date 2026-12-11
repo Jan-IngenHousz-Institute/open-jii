@@ -25,8 +25,8 @@ import {
   totalDegradedMinutes,
   uptimePercent,
 } from "./status-history.ts";
-import { isQuiet } from "./status-quiet-hours.ts";
-import type { PipelineQuietHours } from "./status-quiet-hours.ts";
+import { isNight, isQuiet } from "./status-quiet-hours.ts";
+import type { QuietHours } from "./status-quiet-hours.ts";
 
 /** A page that takes longer than this to answer feels broken to a visitor, even though it loads. */
 export const WEBSITE_SLOW_PROBE_MS = 3000;
@@ -126,6 +126,8 @@ export interface ComponentEvidence {
   readings: StatusReadings;
   /** The pipelines are stopped on schedule or catching up, so lateness, a stall and a backlog say only that. */
   arePipelinesQuiet: boolean;
+  /** The heartbeat export is stopped for the night, so its silence says only that. */
+  isCollectorQuiet: boolean;
 }
 
 /** What the checks can say; maintenance comes only from a planned window. */
@@ -224,8 +226,12 @@ function judgePlatform(evidence: ComponentEvidence): ComponentVerdict {
   return { state: worstState(verdicts.map((verdict) => verdict.state)) };
 }
 
-function judgeDataDelivery({ readings, arePipelinesQuiet }: ComponentEvidence): ComponentVerdict {
-  const isSilent = readings.collectorHeartbeat === undefined;
+function judgeDataDelivery({
+  readings,
+  arePipelinesQuiet,
+  isCollectorQuiet,
+}: ComponentEvidence): ComponentVerdict {
+  const isSilent = readings.collectorHeartbeat === undefined && !isCollectorQuiet;
   const isDatabricksDown = isDependencyDown(readings.databricksUp);
 
   if (arePipelinesQuiet) {
@@ -313,7 +319,9 @@ interface JudgeInput {
   incidents: Incident[];
   notices: Notice[];
   /** Undefined where the pipelines run around the clock. */
-  quietHours: PipelineQuietHours | undefined;
+  quietHours: QuietHours | undefined;
+  /** Undefined where the heartbeat export runs around the clock. */
+  collectorQuietHours: QuietHours | undefined;
 }
 
 export interface JudgeResult {
@@ -376,10 +384,13 @@ function judgeLiveComponent(id: StatusComponentId, run: Run) {
     : { degradedStreak: history?.degradedStreak ?? 0, outageStreak: history?.outageStreak ?? 0 };
 
   const arePipelinesQuiet = run.quietHours !== undefined && isQuiet(run.quietHours, run.now);
+  const isCollectorQuiet =
+    run.collectorQuietHours !== undefined && isNight(run.collectorQuietHours, run.now);
   const verdict = judgeComponent(id, {
     probes: run.probes,
     readings: run.readings,
     arePipelinesQuiet,
+    isCollectorQuiet,
   });
   const streaks = nextStreaks(carried, verdict.state, run.isRepeat);
   const confirmed = confirmedState(streaks);

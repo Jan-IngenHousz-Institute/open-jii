@@ -2,6 +2,7 @@ import { AuthModule } from "@thallesp/nestjs-better-auth";
 
 import { auth } from "@repo/auth/server";
 
+import { jsonOutsideMcp, urlencodedOutsideMcp } from "../../config/body-parser";
 import { setAuthClientNetworkKey } from "../../middleware/auth-client-network.middleware";
 
 export function withStandardRetryAfter(response: Response): Response {
@@ -29,4 +30,8 @@ export const backendAuthModule = AuthModule.forRoot({
   // AppModule registers the global guard and its session check.
   disableGlobalAuthGuard: true,
   middleware: setAuthClientNetworkKey,
+  bodyParser: {
+    json: { type: jsonOutsideMcp },
+    urlencoded: { type: urlencodedOutsideMcp },
+  },
 });

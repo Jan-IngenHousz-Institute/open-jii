@@ -1,0 +1,35 @@
+{
+  "name": "@repo/mcp",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tool-registry": {
+      "types": "./dist/tool-registry.d.ts",
+      "default": "./dist/tool-registry.js"
+    },
+    "./check-tool-registry": {
+      "types": "./dist/check-tool-registry.d.ts",
+      "default": "./dist/check-tool-registry.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc --build --verbose",
+    "check-types": "tsc --noEmit",
+    "format": "prettier --check . --ignore-path ../../.gitignore",
+    "lint": "eslint",
+    "render:catalogue": "node src/print-tool-catalogue.ts",
+    "test": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:testing",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:testing"
+  }
+}

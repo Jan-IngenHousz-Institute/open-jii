@@ -23,6 +23,14 @@ export const authSchema = {
   teamMember: schema.teamMembers,
   apikey: schema.apiKeys,
   passkey: schema.passkeys,
+  jwks: schema.jwks,
+  oauthClient: schema.oauthClients,
+  oauthResource: schema.oauthResources,
+  oauthClientResource: schema.oauthClientResources,
+  oauthRefreshToken: schema.oauthRefreshTokens,
+  oauthAccessToken: schema.oauthAccessTokens,
+  oauthConsent: schema.oauthConsents,
+  oauthClientAssertion: schema.oauthClientAssertions,
 };
 
 export const sharedAuthOptions = {

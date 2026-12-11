@@ -5736,7 +5736,7 @@ resource "grafana_rule_group" "lakehouse_freshness" {
 # With the pipelines stopped, what devices send waits in the stream and nothing reaches the tables,
 # and a start works through what waited. These rules fire on exactly that.
 locals {
-  pipeline_fed_metric_ids = [
+  pipelines_off_metric_ids = [
     "ingest-lag",
     "ingest-idle",
     "ingest-healthcheck-age",
@@ -5744,6 +5744,13 @@ locals {
     "experiment-latency",
     "macro-latency",
     "macro-backlog",
+  ]
+
+  # The heartbeat export and the metrics refresh run every day but only by day, so at night these
+  # read their silence.
+  heartbeat_off_metric_ids = [
+    "dlt-heartbeat",
+    "metrics-mv-freshness",
   ]
 }
 
@@ -5774,6 +5781,27 @@ resource "grafana_mute_timing" "pipelines_off" {
   }
 }
 
+resource "grafana_mute_timing" "heartbeat_off" {
+  count    = var.heartbeat_quiet_hours != null ? 1 : 0
+  provider = grafana.amg
+
+  name = "Heartbeat off"
+
+  intervals {
+    location = var.heartbeat_quiet_hours.timezone
+
+    times {
+      start = "00:00"
+      end   = format("%02d:00", var.heartbeat_quiet_hours.until_hour)
+    }
+
+    times {
+      start = format("%02d:00", var.heartbeat_quiet_hours.from_hour)
+      end   = "24:00"
+    }
+  }
+}
+
 resource "grafana_notification_policy" "policy" {
   provider = grafana.amg
 
@@ -5784,6 +5812,21 @@ resource "grafana_notification_policy" "policy" {
   repeat_interval = "12h"
 
   dynamic "policy" {
+    for_each = grafana_mute_timing.heartbeat_off
+    iterator = night
+
+    content {
+      matcher {
+        label = "metric_id"
+        match = "=~"
+        value = join("|", local.heartbeat_off_metric_ids)
+      }
+      contact_point = grafana_contact_point.slack.name
+      mute_timings  = [night.value.name]
+    }
+  }
+
+  dynamic "policy" {
     for_each = grafana_mute_timing.pipelines_off
     iterator = quiet
 
@@ -5791,7 +5834,7 @@ resource "grafana_notification_policy" "policy" {
       matcher {
         label = "metric_id"
         match = "=~"
-        value = join("|", local.pipeline_fed_metric_ids)
+        value = join("|", local.pipelines_off_metric_ids)
       }
       contact_point = grafana_contact_point.slack.name
       mute_timings  = [quiet.value.name]

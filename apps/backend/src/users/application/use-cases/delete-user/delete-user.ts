@@ -1,12 +1,13 @@
 import { Injectable, Logger, Inject } from "@nestjs/common";
 
+import { lockUserAccount } from "@repo/database";
+
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { success, Result, failure, AppError } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
 import { NewsletterQueueWorker } from "../../../../newsletter/application/services/newsletter-queue.worker";
 import { NewsletterOperationRepository } from "../../../../newsletter/core/repositories/newsletter-operation.repository";
-import { lockUserAccount } from "../../../../sharing/core/resource-staffing";
 import { UserDto } from "../../../core/models/user.model";
 import type { DatabricksPort } from "../../../core/ports/databricks.port";
 import { DATABRICKS_PORT } from "../../../core/ports/databricks.port";
