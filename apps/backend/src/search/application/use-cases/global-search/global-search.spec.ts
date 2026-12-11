@@ -1,3 +1,4 @@
+import type { SearchResult, SearchResultType } from "@repo/api/domains/search/search.schema";
 import {
   eq,
   experiments,
@@ -6,12 +7,19 @@ import {
   organizationMembers,
 } from "@repo/database";
 
-import { AppError, assertSuccess, failure, success } from "../../../../common/utils/fp-utils";
+import type { Result } from "../../../../common/utils/fp-utils";
+import { AppError, assertSuccess } from "../../../../common/utils/fp-utils";
 import { ExperimentDashboardRepository } from "../../../../experiments/core/repositories/experiment-dashboard.repository";
 import { ExperimentVisualizationRepository } from "../../../../experiments/core/repositories/experiment-visualization.repository";
+import { ExperimentRepository } from "../../../../experiments/core/repositories/experiment.repository";
+import { IotCalibrationDefinitionRepository } from "../../../../iot/core/repositories/iot-calibration-definition.repository";
 import { IotDeviceRepository } from "../../../../iot/core/repositories/iot-device.repository";
+import { MacroRepository } from "../../../../macros/core/repositories/macro.repository";
 import { OrganizationRepository } from "../../../../organizations/core/repositories/organization.repository";
+import { ProtocolRepository } from "../../../../protocols/core/repositories/protocol.repository";
 import { TestHarness } from "../../../../test/test-harness";
+import { WorkbookRepository } from "../../../../workbooks/core/repositories/workbook.repository";
+import { GlobalSearchRepository } from "../../../core/repositories/global-search.repository";
 import { GlobalSearchUseCase } from "./global-search";
 
 describe("GlobalSearchUseCase", () => {
@@ -39,7 +47,7 @@ describe("GlobalSearchUseCase", () => {
     await testApp.teardown();
   });
 
-  it("returns ranked matches across every searchable resource", async () => {
+  async function seedSearchableResources() {
     const { experiment } = await testApp.createExperiment({
       name: "Photosynthesis trial",
       userId,
@@ -74,6 +82,11 @@ describe("GlobalSearchUseCase", () => {
       dataConfig: {},
     });
 
+    return experiment;
+  }
+
+  it("returns ranked matches across every searchable resource", async () => {
+    const experiment = await seedSearchableResources();
     const result = await useCase.execute(userId, "photosynthesis", 20, true);
 
     assertSuccess(result);
@@ -114,67 +127,118 @@ describe("GlobalSearchUseCase", () => {
     expect(organization?.meta).toBeNull();
   });
 
-  it("merges device candidates with their family and no parent or score in the response", async () => {
-    const deviceRepository = testApp.module.get(IotDeviceRepository);
-    const deviceId = crypto.randomUUID();
-    const search = vi.spyOn(deviceRepository, "search").mockResolvedValue(
-      success([
-        {
-          id: deviceId,
-          name: "Field sensor",
-          description: "MSQ-20431",
-          deviceType: "multispeq",
-          score: 1,
-        },
-      ]),
-    );
-
-    const result = await useCase.execute(userId, "MSQ-20431", 8, false);
-
-    assertSuccess(result);
-    expect(search).toHaveBeenCalledWith("MSQ-20431", userId, 8);
-    expect(result.value.results).toEqual([
-      {
-        type: "device",
-        id: deviceId,
-        title: "Field sensor",
-        subtitle: "MSQ-20431",
-        meta: "multispeq",
-        parent: null,
-      },
-    ]);
-  });
-
   it.each([
-    ["dashboard", ExperimentDashboardRepository],
-    ["visualization", ExperimentVisualizationRepository],
-  ] as const)("propagates a %s repository failure", async (_type, Repository) => {
-    const error = failure(AppError.repositoryError("Child search failed"));
-    vi.spyOn(testApp.module.get(Repository), "search").mockResolvedValue(error);
-    expect(await useCase.execute(userId, "canopy", 20, true)).toBe(error);
-  });
+    { name: "Field sensor", title: "Field sensor", subtitle: "MSQ-20431" },
+    { name: null, title: "MSQ-20431", subtitle: null },
+  ])(
+    "returns the device's family and serial fallback for name $name",
+    async ({ name, title, subtitle }) => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        serialNumber: "MSQ-20431",
+        name,
+        deviceType: "multispeq",
+      });
 
-  it("propagates a device repository failure", async () => {
-    const error = failure(AppError.repositoryError("Device search failed"));
-    vi.spyOn(testApp.module.get(IotDeviceRepository), "search").mockResolvedValue(error);
+      const result = await useCase.execute(userId, "MSQ-20431", 8, false);
 
-    expect(await useCase.execute(userId, "canopy", 20, true)).toBe(error);
-  });
+      assertSuccess(result);
+      expect(result.value.results).toEqual([
+        { type: "device", id: device.id, title, subtitle, meta: "multispeq", parent: null },
+      ]);
+    },
+  );
 
-  // A result would open a page the caller cannot reach while calibration is flagged off.
-  it("leaves calibration definitions out when calibration is not included", async () => {
-    await testApp.createProtocol({ name: "Photosynthesis protocol", createdBy: userId });
-    await testApp.createCalibrationDefinition({
-      name: "Photosynthesis bench calibration",
-      createdBy: userId,
+  it("propagates a database failure", async () => {
+    const error = AppError.repositoryError("Search failed");
+    vi.spyOn(testApp.database.$client, "unsafe").mockImplementationOnce(() => {
+      throw error;
     });
 
-    const result = await useCase.execute(userId, "photosynthesis", 20, false);
+    const result = await useCase.execute(userId, "canopy", 20, true);
 
-    assertSuccess(result);
-    const types = result.value.results.map((r) => r.type);
-    expect(types).toContain("protocol");
-    expect(types).not.toContain("calibration_definition");
+    expect(result.isFailure()).toBe(true);
+    if (result.isFailure()) {
+      expect(result.error).toMatchObject({ code: error.code, statusCode: error.statusCode });
+    }
+  });
+
+  it.each([true, false])(
+    "sends one Postgres statement with calibration included = %s",
+    async (includeCalibrations) => {
+      await testApp.createProtocol({ name: "Photosynthesis protocol", createdBy: userId });
+      await testApp.createCalibrationDefinition({
+        name: "Photosynthesis bench calibration",
+        createdBy: userId,
+      });
+      const driver = vi.spyOn(testApp.database.$client, "unsafe");
+
+      const result = await useCase.execute(userId, "photosynthesis", 20, includeCalibrations);
+
+      assertSuccess(result);
+      expect(driver).toHaveBeenCalledTimes(1);
+      const [statement, parameters] = driver.mock.calls[0];
+      const branches = statement.split("union all");
+      expect(branches).toHaveLength(includeCalibrations ? 9 : 8);
+      for (const branch of branches) {
+        const limitParameter = [...branch.matchAll(/\blimit \$(\d+)/g)].at(-1)?.[1];
+        expect(parameters?.[Number(limitParameter) - 1]).toBe(20);
+      }
+      expect(statement.includes('"calibration_definitions"')).toBe(includeCalibrations);
+      const types = result.value.results.map((r) => r.type);
+      expect(types).toContain("protocol");
+      expect(types.includes("calibration_definition")).toBe(includeCalibrations);
+    },
+  );
+
+  it("matches the ranked standalone searches for owners, experiment members and strangers", async () => {
+    const publicExperiment = await seedSearchableResources();
+    const stranger = await testApp.createTestUser({});
+    const { experiment: sharedExperiment } = await testApp.createExperiment({
+      name: "Photosynthesis shared trial",
+      userId,
+    });
+    const { experiment: privateExperiment } = await testApp.createExperiment({
+      name: "Photosynthesis private trial",
+      userId,
+    });
+    await testApp.addExperimentCollaborator(sharedExperiment.id, otherUserId);
+    await testApp.database.insert(experimentDashboards).values({
+      experimentId: sharedExperiment.id,
+      name: "Photosynthesis shared dashboard",
+      createdBy: userId,
+    });
+    const privateOrg = await testApp.createOrganization("Photosynthesis Private Lab", {
+      visibility: "private",
+    });
+    await testApp.addOrganizationMember(privateOrg, userId, "owner");
+
+    const repository = testApp.module.get(GlobalSearchRepository);
+    for (const [reader, visibleExperiments] of [
+      [userId, [publicExperiment.id, sharedExperiment.id, privateExperiment.id]],
+      [otherUserId, [publicExperiment.id, sharedExperiment.id]],
+      [stranger, [publicExperiment.id]],
+    ] as const) {
+      for (const [query, limit, includeCalibrations] of [
+        ["photosynthesis", 20, true],
+        ["photosynthsis", 2, false],
+        ["multispeq", 8, true],
+        ["unmatched phrase", 20, true],
+      ] as const) {
+        const expected = await standaloneSearch(testApp, reader, query, limit, includeCalibrations);
+        const actual = await repository.search(reader, query, limit, includeCalibrations);
+
+        assertSuccess(actual);
+        expect(actual.value, `${reader} / ${query}`).toEqual(expected);
+        if (query === "photosynthesis") {
+          const experimentIds = actual.value
+            .filter((row) => row.type === "experiment")
+            .map((row) => row.id);
+          expect(experimentIds.toSorted()).toEqual([...visibleExperiments].sort());
+          expect(actual.value.some((row) => row.id === privateOrg)).toBe(reader === userId);
+        }
+      }
+    }
   });
 
   it("matches description text (FTS) and tolerates typos in the name (trigram)", async () => {
@@ -697,3 +761,81 @@ describe("GlobalSearchUseCase", () => {
     });
   });
 });
+
+interface SearchRow {
+  id: string;
+  name: string;
+  description: string | null;
+  score: number;
+}
+
+function rankedRows<T extends SearchRow>(
+  result: Result<T[]>,
+  type: SearchResultType,
+  meta: (row: T) => string | null = () => null,
+  parent: (row: T) => SearchResult["parent"] = () => null,
+) {
+  assertSuccess(result);
+  return result.value.map((row) => ({
+    type,
+    id: row.id,
+    title: row.name,
+    subtitle: row.description,
+    score: row.score,
+    meta: meta(row),
+    parent: parent(row),
+  }));
+}
+
+async function standaloneSearch(
+  { module }: TestHarness,
+  userId: string,
+  query: string,
+  limit: number,
+  includeCalibrations: boolean,
+) {
+  const [
+    experiments,
+    protocols,
+    macros,
+    workbooks,
+    calibrations,
+    organizations,
+    dashboards,
+    visualizations,
+    devices,
+  ] = await Promise.all([
+    module.get(ExperimentRepository).findAll(userId, undefined, undefined, query, limit),
+    module.get(ProtocolRepository).findAll(query, undefined, userId, limit),
+    module.get(MacroRepository).findAll({ search: query, userId }, limit),
+    module.get(WorkbookRepository).findAll({ search: query, userId }, limit),
+    includeCalibrations
+      ? module.get(IotCalibrationDefinitionRepository).search(query, userId, limit)
+      : undefined,
+    module.get(OrganizationRepository).searchDirectory(userId, query, limit),
+    module.get(ExperimentDashboardRepository).search(query, userId, limit),
+    module.get(ExperimentVisualizationRepository).search(query, userId, limit),
+    module.get(IotDeviceRepository).search(query, userId, limit),
+  ]);
+  const experimentParent = (row: {
+    parent: { id: string; title: string };
+  }): SearchResult["parent"] => ({
+    type: "experiment",
+    ...row.parent,
+  });
+  return [
+    ...rankedRows(experiments, "experiment"),
+    ...rankedRows(protocols, "protocol", (row) => row.family),
+    ...rankedRows(macros, "macro", (row) => row.language),
+    ...rankedRows(workbooks, "workbook"),
+    ...(calibrations
+      ? rankedRows(calibrations, "calibration_definition", (row) => row.family)
+      : []),
+    ...rankedRows(organizations, "organization", (row) => row.type),
+    ...rankedRows(dashboards, "dashboard", undefined, experimentParent),
+    ...rankedRows(visualizations, "visualization", undefined, experimentParent),
+    ...rankedRows(devices, "device", (row) => row.deviceType),
+  ]
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+    .slice(0, limit);
+}
