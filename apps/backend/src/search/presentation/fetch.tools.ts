@@ -1,6 +1,7 @@
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   Injectable,
   Logger,
@@ -9,6 +10,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { ResourceTemplate, Tool } from "@nestjs/mcp";
 import type { McpContext } from "@nestjs/mcp";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { experimentPath } from "@repo/api/domains/experiment/experiment-path";
@@ -47,6 +49,11 @@ const addressOptions = (type: FetchItemType) => ({
 });
 
 type AddressVariables = Record<string, string | string[]>;
+
+interface Part {
+  offset: number;
+  revision?: string;
+}
 
 interface Item {
   title: string;
@@ -97,7 +104,7 @@ export class FetchTools {
     outputSchema: zFetchToolOutput,
   })
   async fetch(input: z.infer<typeof zFetchToolInput>, context: McpContext) {
-    const answer = await this.read(context, input.id, input.type, input.offset);
+    const answer = await this.read(context, input.id, input.type, input);
     return {
       content: [{ type: "text" as const, text: JSON.stringify(answer) }, resourceLink(answer)],
       structuredContent: answer,
@@ -128,10 +135,10 @@ export class FetchTools {
     context: McpContext,
     id: unknown,
     type: FetchItemType | undefined,
-    offset = 0,
+    part: Part = { offset: 0 },
   ): Promise<FetchToolOutput> {
     try {
-      return await this.answer(context, id, type, offset);
+      return await this.answer(context, id, type, part);
     } catch (error) {
       const status = error instanceof HttpException ? error.getStatus() : undefined;
       if (context.kind === "resource" && context.uri && (status === 401 || status === 403)) {
@@ -149,7 +156,7 @@ export class FetchTools {
     context: McpContext,
     id: unknown,
     type: FetchItemType | undefined,
-    offset: number,
+    { offset, revision: expected }: Part,
   ): Promise<FetchToolOutput> {
     const user = await this.caller.resolve(context);
     const kind = type ?? (await this.findType(id));
@@ -157,11 +164,24 @@ export class FetchTools {
     const itemId = z.guid().parse(id);
     const item = await this.load(kind, itemId, user.id);
     const document = JSON.stringify(item.content);
+    const revision = createHash("sha256").update(document).digest("hex").slice(0, 16);
 
-    if (offset > 0 && offset >= document.length) {
-      throw new BadRequestException(
-        `offset must be below ${document.length}, the length of this item's content`,
-      );
+    if (offset > 0) {
+      if (!expected) {
+        throw new BadRequestException(
+          "revision is required when offset is above 0: pass the revision the earlier parts returned",
+        );
+      }
+      if (expected !== revision) {
+        throw new ConflictException(
+          "This item changed after the earlier parts were read: read it again from offset 0",
+        );
+      }
+      if (offset >= document.length) {
+        throw new BadRequestException(
+          `offset must be below ${document.length}, the length of this item's content`,
+        );
+      }
     }
     let end = Math.min(offset + FETCH_MAX_CHARACTERS, document.length);
     // Keep a surrogate pair in one part, so each part is valid text on its own.
@@ -177,6 +197,7 @@ export class FetchTools {
       offset,
       length: document.length,
       nextOffset: end < document.length ? end : null,
+      revision,
     });
   }
 

@@ -115,7 +115,10 @@ organization's ID and name and your role.
   a protocol's code, a macro's source or a workbook's cells. Personal workspace
   names are left out, as on the item's page. An item you cannot open is refused
   with the same reason the web app gives. Content longer than 50,000 characters
-  arrives in parts, and each part gives the offset where the next one starts.
+  arrives in parts. Each part gives the offset where the next one starts and a
+  revision of the content. A later part is read with that revision, and it is
+  refused if the item changed after the first part, so parts from two versions
+  never join.
 
 An app can also read an item at its address. The answer is the same as `fetch`
 returns without an offset, and it is marked private to your account so a client

@@ -15,8 +15,8 @@ import {
 import type { FetchItemType, FetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 import { workbookContract } from "@repo/api/domains/workbook/workbook.contract";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
-import { eq, protocols, sql, workbooks } from "@repo/database";
 import type * as AuthServer from "@repo/auth/server";
+import { eq, macros, protocols, sql, workbooks } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { ErrorReporterService } from "../../common/modules/analytics/services/errors/error-reporter.service";
@@ -162,10 +162,12 @@ async function readError(client: Client, uri: string) {
   throw new Error(`Reading ${uri} succeeded`);
 }
 
-it("states the part size the tool uses in the description a model reads", () => {
-  expect(TOOL_REGISTRY.fetch.description).toContain(
-    `${FETCH_MAX_CHARACTERS.toLocaleString("en-US")} characters`,
-  );
+it("states the part size and how to continue in the description a model reads", () => {
+  const { description } = TOOL_REGISTRY.fetch;
+  expect(description).toContain(`${FETCH_MAX_CHARACTERS.toLocaleString("en-US")} characters`);
+  for (const field of ["offset", "nextOffset", "revision"]) {
+    expect(description).toContain(field);
+  }
 });
 
 describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
@@ -366,8 +368,14 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
         const parts: FetchToolOutput[] = [];
         let offset: number | null = 0;
         while (offset !== null) {
-          const part = await fetchItem(client, { id: macro.id, type: "macro", offset });
+          const part = await fetchItem(client, {
+            id: macro.id,
+            type: "macro",
+            offset,
+            revision: parts[0]?.revision,
+          });
           expect(part.offset).toBe(offset);
+          expect(part.revision).toBe(parts[0]?.revision ?? part.revision);
           expect(part.content.length).toBeLessThanOrEqual(FETCH_MAX_CHARACTERS);
           expect(part.content).not.toMatch(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/);
           parts.push(part);
@@ -379,7 +387,11 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
         expect(whole.length).toBe(parts[0].length);
         expect(JSON.parse(whole)).toMatchObject({ name: macro.name, code: source });
 
-        const pastEnd = await refusal(client, { id: macro.id, offset: parts[0].length });
+        const pastEnd = await refusal(client, {
+          id: macro.id,
+          offset: parts[0].length,
+          revision: parts[0].revision,
+        });
         expect(pastEnd).toBe(
           `offset must be below ${parts[0].length}, the length of this item's content`,
         );
@@ -388,6 +400,50 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
       }
     },
   );
+
+  it("refuses a later part without the revision, or after the item changed", async () => {
+    const userId = await app.createTestUser();
+    const source = "a".repeat(FETCH_MAX_CHARACTERS * 1.2);
+    const macro = await app.createMacro({
+      name: "Edited macro",
+      code: Buffer.from(source, "utf8").toString("base64"),
+      createdBy: userId,
+    });
+    const client = await connect(userId);
+
+    try {
+      const first = await fetchItem(client, { id: macro.id, type: "macro" });
+      expect(first.nextOffset).not.toBeNull();
+      expect(await refusal(client, { id: macro.id, offset: first.nextOffset })).toBe(
+        "revision is required when offset is above 0: pass the revision the earlier parts returned",
+      );
+
+      await app.database
+        .update(macros)
+        .set({ code: Buffer.from(`b${source.slice(1)}`, "utf8").toString("base64") })
+        .where(eq(macros.id, macro.id));
+      expect(
+        await refusal(client, {
+          id: macro.id,
+          offset: first.nextOffset,
+          revision: first.revision,
+        }),
+      ).toBe("This item changed after the earlier parts were read: read it again from offset 0");
+
+      const again = await fetchItem(client, { id: macro.id, type: "macro" });
+      expect(again.length).toBe(first.length);
+      expect(again.revision).not.toBe(first.revision);
+      expect(
+        await fetchItem(client, {
+          id: macro.id,
+          offset: again.nextOffset,
+          revision: again.revision,
+        }),
+      ).toMatchObject({ offset: again.nextOffset, revision: again.revision });
+    } finally {
+      await client.close();
+    }
+  });
 
   it("reads a macro saved by the old Latin-1 web path, at the tool and at its address", async () => {
     const userId = await app.createTestUser();

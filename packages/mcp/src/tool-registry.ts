@@ -102,7 +102,9 @@ export const TOOL_REGISTRY = {
       "JSON: the fields shown on its page, a protocol's code, a macro's source or a workbook's " +
       "cells. Pass the type search returned with the id when you have it. Content longer than " +
       "50,000 characters comes in parts: while nextOffset is not null, call fetch again with the " +
-      "same id and offset set to nextOffset to read the next part.",
+      "same id, offset set to nextOffset and revision set to the revision the first part " +
+      "returned. If the item changes between parts, fetch refuses, and you read it again from " +
+      "offset 0.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,

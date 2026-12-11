@@ -538,6 +538,7 @@ describe("openJII tools", () => {
             id: { type: "string", format: "uuid" },
             type: { enum: ["experiment", "protocol", "macro", "workbook"] },
             offset: { type: "integer", minimum: 0 },
+            revision: { type: "string" },
           },
           required: ["id"],
         });
