@@ -230,7 +230,7 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
           break;
         }
 
-        const { outcome, outage } = await this.handle(claim.value);
+        const { outcome, outage } = await this.attemptUnderDeadline(claim.value);
         counts[outcome] += 1;
 
         outageStreak = outage ? outageStreak + 1 : 0;
@@ -263,19 +263,21 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
     return counts;
   }
 
-  /**
-   * One row, start to finish, under a deadline. A request runs the rows it claims through here
-   * too, so running a row and recording what came of it have one owner. Anything thrown is that
-   * attempt failing, never the drain; an attempt that outlasts the deadline is abandoned and
-   * counted as a failure, so no row is still in flight when the lease hands it on.
-   */
-  handle(row: ClaimedOperation): Promise<HandledRow> {
-    const handled = this.attemptUnderDeadline(row);
+  /** Track the claim and outcome together even if the request has stopped waiting. */
+  startRequestAttempt(ids: readonly string[], attempted: readonly string[]) {
+    const claim = this.operations.claimAmong(ids, attempted, this.timings.leaseMs);
+    const handled = claim.then((result) =>
+      result.isSuccess() && result.value !== null
+        ? this.attemptUnderDeadline(result.value)
+        : undefined,
+    );
     this.inFlight.add(handled);
-    void handled.finally(() => this.inFlight.delete(handled));
-    return handled;
+    const forget = () => this.inFlight.delete(handled);
+    void handled.then(forget, forget);
+    return { claim, handled };
   }
 
+  /** Run and record one row under a deadline shorter than its lease. */
   private async attemptUnderDeadline(row: ClaimedOperation): Promise<HandledRow> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<"deadline">((resolve) => {
