@@ -1172,9 +1172,11 @@ module "metrics_pipeline_scheduler" {
   name        = "Metrics-Pipeline-Scheduler-DEV"
   description = "Triggers the public metrics pipeline refresh"
 
-  # Schedule: hourly, which is how often the backend reads the figures
+  # Hourly, which is how often the backend reads the figures, in the hours dev's heartbeat export
+  # watches their age. Nobody reads dev's public metrics overnight.
   # Format: "seconds minutes hours day-of-month month day-of-week"
-  schedule = "0 0 * * * ?"
+  schedule          = "0 0 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour + 1} * * ?"
+  schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1
   use_serverless                = true
@@ -1238,10 +1240,11 @@ module "metrics_heartbeat_export" {
   name        = "Metrics-Heartbeat-Export-DEV"
   description = "Exports lakehouse observability and usage signals for the platform heartbeat"
 
-  # Every half hour while the pipelines run, the last run counting the half hour the macro
-  # pipeline stops in. With them stopped there is nothing to count, and the alerts and the status
-  # page expect the silence.
-  schedule          = "0 0/30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour} ? * MON-FRI"
+  # Every half hour from the pipelines' start until an hour after their stop, so the last runs
+  # count the half hour the macro pipeline stops in. Weekends too, because each run reports the
+  # previous day's Databricks spend. Overnight there is nothing to count, and the alerts and the
+  # status page expect the silence.
+  schedule          = "0 0/30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour + 1} * * ?"
   schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1

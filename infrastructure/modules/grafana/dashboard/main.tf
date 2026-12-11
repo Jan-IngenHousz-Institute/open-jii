@@ -5734,8 +5734,8 @@ resource "grafana_rule_group" "lakehouse_freshness" {
 }
 
 # With the pipelines stopped, what devices send waits in the stream and nothing reaches the tables,
-# and a start works through what waited. These rules fire on exactly that, and the dead-man on the
-# heartbeat export, which runs only in the same hours.
+# and a start works through what waited. These rules fire on exactly that, and so do the heartbeat
+# export's dead-man and the metrics tables' age, whose jobs run only in the same hours.
 locals {
   pipelines_off_metric_ids = [
     "ingest-lag",
@@ -5746,6 +5746,7 @@ locals {
     "macro-latency",
     "macro-backlog",
     "dlt-heartbeat",
+    "metrics-mv-freshness",
   ]
 }
 

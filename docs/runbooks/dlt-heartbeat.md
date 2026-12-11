@@ -13,8 +13,8 @@ reporting, the platform is fine and only the reporting is broken.
 
 The collector is the `export_platform_heartbeat` task on its own job,
 `Metrics-Heartbeat-Export-<ENV>`, scheduled every 30 minutes and independent of the metrics
-pipeline scheduler. On dev it runs only on weekdays from 07:00 to 19:30, Amsterdam time, with the
-pipelines, and the alert is muted from 19:00 until 10:00 the next working day. Each link fails differently, so check them in the order the data flows.
+pipeline scheduler. On dev it runs only from 07:00 to 20:30, Amsterdam time, and the alert is muted
+from 19:00 until 10:00 the next working day. Each link fails differently, so check them in the order the data flows.
 
 **1. Did the job run at all?** Open the export job's run history. A paused schedule or a deleted
 job is the most common cause and the least interesting: resume it. `max_concurrent_runs = 1` means
