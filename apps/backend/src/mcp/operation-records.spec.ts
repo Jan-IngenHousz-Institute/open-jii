@@ -1,4 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { MCP_MODULE_OPTIONS, McpRegistry } from "@nestjs/mcp";
+import type { McpModuleOptions } from "@nestjs/mcp";
+import { once } from "node:events";
 import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -17,6 +20,11 @@ import {
 import { ProtocolRepository } from "../protocols/core/repositories/protocol.repository";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
+import {
+  InternalOperationDispatch,
+  OPERATION_CANCELLED_STATUS,
+} from "./internal-operation-dispatch";
+import { McpCaller } from "./mcp-caller";
 import { MCP_CALL_MESSAGE } from "./mcp-calls";
 import { MCP_PATH } from "./mcp-routes";
 
@@ -92,7 +100,7 @@ afterAll(async () => {
   }
 });
 
-async function connect(userId: string, revision: Revision, fetch?: typeof globalThis.fetch) {
+async function connect(userId: string, revision: Revision, connection?: AbortSignal) {
   const { token } = await auth.api.signJWT({
     body: {
       payload: {
@@ -111,7 +119,13 @@ async function connect(userId: string, revision: Revision, fetch?: typeof global
   );
   await client.connect(
     new StreamableHTTPClientTransport(new URL(MCP_PATH, await app.application.getUrl()), {
-      fetch,
+      fetch: connection
+        ? (input, init) =>
+            fetch(input, {
+              ...init,
+              signal: init?.signal ? AbortSignal.any([init.signal, connection]) : connection,
+            })
+        : undefined,
       requestInit: { headers: { Authorization: `Bearer ${token}` } },
     }),
   );
@@ -245,6 +259,82 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
       ]);
     });
 
+    it.each(["before the handler", "during caller lookup"] as const)(
+      "starts no GET when the HTTP connection closes %s",
+      async (when) => {
+        const userId = await app.createTestUser();
+        const connection = new AbortController();
+        const client = await connect(userId, revision, connection.signal);
+        const options = app.module.get<McpModuleOptions>(MCP_MODULE_OPTIONS);
+        const previous = options.filter;
+        const entry = app.module
+          .get(McpRegistry)
+          .tools.find((tool) => tool.name === "call_operation");
+        if (!entry) throw new Error("Missing call_operation");
+        const handle = entry.handler;
+        const caller = app.module.get(McpCaller);
+        const resolve = caller.resolve.bind(caller) as McpCaller["resolve"];
+        const lookup = vi.spyOn(caller, "resolve");
+        const get = vi.spyOn(app.module.get(InternalOperationDispatch), "get");
+        const disconnect = async (request?: Request) => {
+          if (!request) throw new Error("Missing HTTP request");
+          const closed = once(request.signal, "abort");
+          connection.abort();
+          await closed;
+        };
+        // A 2025 server still dispatches after a disconnect during setup. A 2026 server
+        // stops before dispatch in that case, so close just as the SDK hands the call to Nest.
+        if (when === "before the handler" && revision === "legacy") {
+          options.filter = async (primitives, serving) => {
+            await disconnect(serving.requestInfo);
+            return previous?.(primitives, serving) ?? {};
+          };
+        }
+        const handler = vi
+          .spyOn(entry, "handler")
+          .mockImplementationOnce(async (input, context) => {
+            if (when === "during caller lookup") {
+              lookup.mockImplementationOnce(async (ctx) => {
+                const principal = await resolve(ctx);
+                await disconnect(context.requestInfo);
+                return principal;
+              });
+            } else if (revision === "modern") {
+              await disconnect(context.requestInfo);
+            }
+            return handle(input, context);
+          });
+        try {
+          void client
+            .callTool({
+              name: entry.name,
+              arguments: { name: "protocols.listProtocols", input: {} },
+            })
+            .catch(() => undefined);
+          await vi.waitFor(() => expect(handler.mock.settledResults[0]?.type).toBe("rejected"));
+          expect(get.mock.calls.length).toBe(0);
+          expect(lookup.mock.calls.length).toBe(when === "before the handler" ? 0 : 1);
+          expect(handler.mock.settledResults[0].value).toMatchObject({
+            status: OPERATION_CANCELLED_STATUS,
+          });
+          expect(records()).toEqual([
+            expect.objectContaining({
+              tool: entry.name,
+              userId,
+              operation: "protocols.listProtocols",
+              outcome: "refused",
+              reason: "cancelled",
+            }),
+          ]);
+          expect(lines().filter(({ msg }) => msg === "MCP request failed")).toEqual([]);
+          expect(await reportsForCall()).toEqual([]);
+        } finally {
+          options.filter = previous;
+          await client.close().catch(() => undefined);
+        }
+      },
+    );
+
     // A 2025 client cancels with a notification that a stateless server serves apart from the call,
     // so that call ends as its read does. A 2026 request is aborted.
     it.each(["client cancellation", "connection drop"] as const)(
@@ -260,17 +350,7 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
           return findAll(...args);
         });
         const connection = new AbortController();
-        const client = await connect(
-          userId,
-          revision,
-          (input: string | URL | Request, init?: RequestInit) =>
-            fetch(input, {
-              ...init,
-              signal: init?.signal
-                ? AbortSignal.any([init.signal, connection.signal])
-                : connection.signal,
-            }),
-        );
+        const client = await connect(userId, revision, connection.signal);
         const cancel = new AbortController();
         const serverCancelled = revision === "modern" || kind === "connection drop";
         try {
