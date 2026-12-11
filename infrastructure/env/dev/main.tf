@@ -1173,10 +1173,11 @@ module "metrics_pipeline_scheduler" {
   name        = "Metrics-Pipeline-Scheduler-DEV"
   description = "Triggers the public metrics pipeline refresh"
 
-  # Hourly, which is how often the backend reads the figures, in the hours dev's heartbeat export
-  # watches their age. Nobody reads dev's public metrics overnight.
+  # Hourly, which is how often the backend reads the figures, from the pipelines' start until their
+  # stop. The heartbeat export reads the tables' age for an hour and a half after the last refresh,
+  # long enough to see a missed one. Nobody reads dev's public metrics overnight.
   # Format: "seconds minutes hours day-of-month month day-of-week"
-  schedule          = "0 0 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour + 1} * * ?"
+  schedule          = "0 0 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour} * * ?"
   schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1
@@ -3702,6 +3703,7 @@ module "grafana_dashboard" {
   posthog_grafana_api_key    = var.posthog_grafana_api_key
   serving_store_feed_enabled = local.serving_store_feed
   pipeline_quiet_hours       = local.pipeline_quiet_hours
+  heartbeat_quiet_hours      = local.heartbeat_quiet_hours
 
   # Passed in rather than interpolated: a rule watching a misspelled function is NoData
   # forever, which is either permanently firing or permanently silent.
@@ -3807,7 +3809,8 @@ module "status_publisher" {
   contentful_secret_arn = nonsensitive(module.status_contentful_secrets.secret_arn)
   page_url              = "https://${module.route53.status_domain}"
 
-  pipeline_quiet_hours = local.pipeline_quiet_hours
+  pipeline_quiet_hours  = local.pipeline_quiet_hours
+  heartbeat_quiet_hours = local.heartbeat_quiet_hours
 }
 
 # The webhook is the whole secret value, a plain address and not JSON.

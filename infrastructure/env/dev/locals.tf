@@ -68,6 +68,14 @@ locals {
     timezone   = local.pipeline_hours.timezone
   }
 
+  # The heartbeat export runs every day until half past the hour after the stop, so it has written
+  # its last file by this evening hour and its first again by this morning one.
+  heartbeat_quiet_hours = {
+    from_hour  = local.pipeline_hours.stop_hour + 2
+    until_hour = local.pipeline_hours.start_hour + 1
+    timezone   = local.pipeline_hours.timezone
+  }
+
   # Only while the feed is on do the pipelines carry it: a settings change starts a pipeline
   # before a release has deployed the notebook.
   centrum_feed_notebooks = local.serving_store_feed ? ["/Workspace/Shared/.bundle/open-jii/dev/notebooks/src/pipelines/centrum/serving_store_feed"] : []
