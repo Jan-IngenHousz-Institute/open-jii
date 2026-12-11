@@ -160,7 +160,9 @@ describe("ErrorReportingFilter", () => {
         const reported = reporter.reports[0]?.error as Error;
         expect(reported.name).toBe("TypeError");
         expect(reported.stack?.split("\n").slice(1)).toEqual(
-          error.stack?.split("\n").filter((line) => line.startsWith("    at ")),
+          error.stack
+            ?.split("\n")
+            .filter((line) => line.startsWith("    at ") && /:\d+:\d+\)?$/.test(line)),
         );
         expect(respond).not.toHaveBeenCalled();
       } finally {
@@ -185,6 +187,51 @@ describe("ErrorReportingFilter", () => {
       expect(JSON.stringify([reported.stack, reported.message, log.mock.calls])).not.toContain(
         sentinel,
       );
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("reports only a class-like name and real frames of an error shaped by the agent", () => {
+    const sentinel = "agent-argument-7f3c";
+    const error = new TypeError(
+      `bad input\n    at ${sentinel} (/app/${sentinel}.js:1:1)\n    at /app/${sentinel}:2:3`,
+    );
+    error.name = `${sentinel}: forged`;
+    const host = new ExecutionContextHost([{}, { kind: "tool", name: "search" }]);
+    host.setType("mcp");
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      expect(() => filter.catch(error, host)).toThrow(error);
+      const reported = reporter.reports[0]?.error as Error;
+      expect(reported.name).toBe("TypeError");
+      expect(JSON.stringify([reported.stack, reporter.reports, log.mock.calls])).not.toContain(
+        sentinel,
+      );
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("reports the failure code and request of an MCP failure, for an operator to look up", () => {
+    const error = Object.assign(new HttpException("The database could not complete it", 500), {
+      code: "REPOSITORY_ERROR",
+    });
+    const host = new ExecutionContextHost([
+      {},
+      { kind: "tool", name: "search", request: { id: "1-5759e988-bd862e3fe1be46a994272793" } },
+    ]);
+    host.setType("mcp");
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      expect(() => filter.catch(error, host)).toThrow(error);
+      expect(reporter.reports[0]?.properties).toEqual({
+        route: "/mcp",
+        status: 500,
+        tool: "search",
+        errorCode: "REPOSITORY_ERROR",
+        request_id: "1-5759e988-bd862e3fe1be46a994272793",
+      });
     } finally {
       log.mockRestore();
     }

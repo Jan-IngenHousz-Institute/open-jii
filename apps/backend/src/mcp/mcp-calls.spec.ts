@@ -1,47 +1,61 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
-import { ForbiddenException, Logger } from "@nestjs/common";
-import type { LoggerService } from "@nestjs/common";
+import { ForbiddenException } from "@nestjs/common";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
+import { getPostHogServerClient } from "@repo/analytics/server";
+import { zWhoAmIOutput } from "@repo/api/domains/user/user.tools.schema";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
-import { ErrorReporterService } from "../common/modules/analytics/services/errors/error-reporter.service";
-import { GlobalSearchUseCase } from "../search/application/use-cases/global-search/global-search";
+import { AGENT_LOG_FIELDS } from "../common/config/backend-logger";
+import { ExperimentRepository } from "../experiments/core/repositories/experiment.repository";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { MCP_PATH } from "./mcp-availability.middleware";
-import { MCP_CALL_MESSAGE, settle } from "./mcp-calls";
+import { MCP_CALL_MESSAGE, UNKNOWN_TARGET, settle } from "./mcp-calls";
 
 const app = TestHarness.App;
 const agent = "agent-registered-for-the-token";
+const REVISIONS = { legacy: "legacy", modern: { pin: "2026-07-28" } } as const;
+type Revision = keyof typeof REVISIONS;
+
+/** Every line the backend's pino wrote, as the deployed service writes it to CloudWatch. */
+const written: string[] = [];
+let recordsFail = false;
+const sink = {
+  write(line: string) {
+    if (recordsFail && line.includes(`"msg":"${MCP_CALL_MESSAGE}"`)) {
+      throw new Error("The log sink is down");
+    }
+    written.push(line);
+  },
+};
+const lines = () => written.map((line) => JSON.parse(line) as Record<string, unknown>);
+const mcpLines = () =>
+  lines().filter((line) => (line.req as { url?: string } | undefined)?.url === MCP_PATH);
+
+const RECORD_KEYS = new Set([
+  "msg",
+  "tool",
+  "resource",
+  "clientId",
+  "userId",
+  "outcome",
+  "reason",
+  "durationMs",
+]);
+const records = () =>
+  lines()
+    .filter((line) => line.msg === MCP_CALL_MESSAGE)
+    .map((line) =>
+      Object.fromEntries(Object.entries(line).filter(([key]) => RECORD_KEYS.has(key))),
+    );
 
 let auth: typeof AuthServer.auth;
 let postHog: Awaited<ReturnType<typeof startPostHogFlagReceiver>>;
-
-/** Every argument Nest's loggers were handed while a test ran, as they were handed. */
-const logged: unknown[][] = [];
-const capture: LoggerService = Object.fromEntries(
-  ["log", "error", "warn", "debug", "verbose", "fatal"].map((level) => [
-    level,
-    (...args: unknown[]) => void logged.push([level, ...args]),
-  ]),
-) as unknown as LoggerService;
-
-function records() {
-  return logged
-    .map(([, message]) => message)
-    .filter(
-      (message): message is Record<string, unknown> =>
-        typeof message === "object" &&
-        message !== null &&
-        "msg" in message &&
-        message.msg === MCP_CALL_MESSAGE,
-    );
-}
 
 beforeAll(async () => {
   ({ auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server"));
@@ -50,17 +64,19 @@ beforeAll(async () => {
   }));
   vi.stubEnv("POSTHOG_KEY", "phc_test");
   vi.stubEnv("POSTHOG_HOST", postHog.origin);
-  await app.setup({ useProductionBodyParser: true });
-  Logger.overrideLogger(capture);
+  // Only the deployed service sends PostHog anything, and these specs read what it would send.
+  vi.stubEnv("NODE_ENV", "production");
+  await app.setup({ useProductionBodyParser: true, logTo: sink });
 });
 
 beforeEach(async () => {
   await app.beforeEach();
-  logged.length = 0;
+  written.length = 0;
+  postHog.sent.length = 0;
+  recordsFail = false;
 });
 
 afterAll(async () => {
-  Logger.overrideLogger(false);
   await app.teardown();
   vi.unstubAllEnvs();
   await postHog.close();
@@ -83,18 +99,31 @@ async function tokenFor(sub: string) {
 }
 
 /** A client over HTTP, so calls pass the endpoint's middleware as an agent's do. */
-async function connect(userId: string) {
+async function connect(
+  userId: string,
+  revision: Revision,
+  { query = "", headers = {} }: { query?: string; headers?: Record<string, string> } = {},
+) {
   const transport = new StreamableHTTPClientTransport(
-    new URL(MCP_PATH, await app.application.getUrl()),
-    { requestInit: { headers: { Authorization: `Bearer ${await tokenFor(userId)}` } } },
+    new URL(`${MCP_PATH}${query}`, await app.application.getUrl()),
+    {
+      requestInit: {
+        headers: { Authorization: `Bearer ${await tokenFor(userId)}`, ...headers },
+      },
+    },
   );
-  const client = new Client({ name: "an-agent-naming-itself", version: "1.0" });
+  const client = new Client(
+    { name: "an-agent-naming-itself", version: "1.0" },
+    { versionNegotiation: { mode: REVISIONS[revision] } },
+  );
   await client.connect(transport);
   return client;
 }
 
+type Target = ToolName | typeof UNKNOWN_TARGET | { resource: string };
+
 function record(
-  target: ToolName | { resource: string },
+  target: Target,
   userId: string,
   outcome: "succeeded" | "refused" | "failed",
   reason?: string,
@@ -110,13 +139,35 @@ function record(
   };
 }
 
-/** Reads an address and keeps the answer, or the refusal an agent would see. */
-async function read(client: Client, uri: string) {
+/** What the agent would get, a refusal included. */
+async function answer<T>(call: Promise<T>): Promise<unknown> {
   try {
-    return await client.readResource({ uri });
+    return await call;
   } catch (error) {
-    return error;
+    return error instanceof Error ? { error: error.message } : error;
   }
+}
+
+type Unsafe = (
+  query: string,
+  params?: unknown[],
+) => { values: () => Promise<unknown> } & PromiseLike<unknown>;
+
+/** Makes every query whose bound parameters carry `term` fail in the driver, as a bad query does. */
+function failQueriesBinding(term: string) {
+  const client = (app.database as unknown as { $client: { unsafe: Unsafe } }).$client;
+  const unsafe = client.unsafe.bind(client) as Unsafe;
+  return vi.spyOn(client, "unsafe").mockImplementation((query, params) => {
+    if (!JSON.stringify(params ?? []).includes(term)) return unsafe(query, params);
+    const failure = Object.assign(new Error(`invalid input value for "${term}"`), {
+      code: "XX000",
+    });
+    const rejected = () => Promise.reject(failure);
+    return {
+      values: rejected,
+      then: (onFulfilled, onRejected) => rejected().then(onFulfilled, onRejected),
+    };
+  });
 }
 
 describe("settle", () => {
@@ -130,9 +181,9 @@ describe("settle", () => {
     ],
     [
       "an internal error carrying a refusal's status",
-      new ProtocolError(ProtocolErrorCode.InternalError, "No access", { status: 403 }),
+      new ProtocolError(ProtocolErrorCode.InternalError, "No access", { status: 401 }),
       "refused",
-      "forbidden",
+      "unauthorized",
     ],
     [
       "invalid params without a status",
@@ -152,121 +203,244 @@ describe("settle", () => {
   });
 });
 
-describe("MCP call records", () => {
-  it("writes one line per call with the outcome and only the allowed fields", async () => {
-    const userId = await app.createTestUser();
-    const owner = await app.createTestUser();
-    const { experiment } = await app.createExperiment({ name: "Private trial", userId: owner });
-    const { experiment: own } = await app.createExperiment({ name: "Own trial", userId });
-    const missingId = crypto.randomUUID();
-    const client = await connect(userId);
-    vi.spyOn(app.module.get(GlobalSearchUseCase), "execute").mockRejectedValueOnce(
-      new Error("connection reset"),
-    );
+describe.each(Object.keys(REVISIONS) as Revision[])(
+  "MCP call records over the %s revision",
+  (revision) => {
+    it("writes one line per call or address read, with its outcome", async () => {
+      const userId = await app.createTestUser();
+      const owner = await app.createTestUser();
+      const { experiment: hidden } = await app.createExperiment({ name: "Private", userId: owner });
+      const { experiment: own } = await app.createExperiment({ name: "Own trial", userId });
+      const missingId = crypto.randomUUID();
+      const failing = "term-the-database-fails-on";
+      failQueriesBinding(failing);
+      vi.spyOn(zWhoAmIOutput, "parse").mockReturnValueOnce({ user: "not a user" } as never);
+      const client = await connect(userId, revision);
 
-    try {
-      const calls: [ToolName, Record<string, unknown>][] = [
-        [TOOL_REGISTRY.who_am_i.name, {}],
-        [TOOL_REGISTRY.list_experiments.name, {}],
-        [TOOL_REGISTRY.fetch.name, { id: experiment.id }],
-        [TOOL_REGISTRY.fetch.name, { id: missingId }],
-        [TOOL_REGISTRY.fetch.name, { id: "not-an-id" }],
-        [TOOL_REGISTRY.search.name, { query: "trial", userId: owner }],
-        [TOOL_REGISTRY.search.name, { query: "trial" }],
-      ];
-      for (const [name, args] of calls) {
-        await client.callTool({ name, arguments: args });
+      try {
+        for (const [name, args] of [
+          [TOOL_REGISTRY.who_am_i.name, {}],
+          [TOOL_REGISTRY.who_am_i.name, {}],
+          [TOOL_REGISTRY.list_experiments.name, {}],
+          [TOOL_REGISTRY.fetch.name, { id: hidden.id }],
+          [TOOL_REGISTRY.fetch.name, { id: missingId }],
+          [TOOL_REGISTRY.fetch.name, { id: "not-an-id" }],
+          [TOOL_REGISTRY.search.name, { query: "trial", userId: owner }],
+          [TOOL_REGISTRY.search.name, { query: failing }],
+          ["a_tool_that_does_not_exist", {}],
+        ] as const) {
+          await answer(client.callTool({ name, arguments: args }));
+        }
+        for (const uri of [
+          `openjii://experiment/${own.id}`,
+          `openjii://experiment/${hidden.id}`,
+          `openjii://experiment/${missingId}`,
+          "openjii://experiment/not-an-id",
+          `openjii://something-else/${own.id}`,
+        ]) {
+          await answer(client.readResource({ uri }));
+        }
+      } finally {
+        await client.close();
       }
-      await read(client, `openjii://experiment/${own.id}`);
-      await read(client, `openjii://experiment/${experiment.id}`);
-      await read(client, `openjii://experiment/${missingId}`);
-    } finally {
-      await client.close();
-    }
 
-    expect(records()).toEqual([
-      record("who_am_i", userId, "succeeded"),
-      record("list_experiments", userId, "succeeded"),
-      record("fetch", userId, "refused", "forbidden"),
-      record("fetch", userId, "refused", "not_found"),
-      record("fetch", userId, "refused", "invalid_argument"),
-      record("search", userId, "refused", "invalid_argument"),
-      record("search", userId, "failed", "error"),
-      record({ resource: "experiment" }, userId, "succeeded"),
-      record({ resource: "experiment" }, userId, "refused", "forbidden"),
-      record({ resource: "experiment" }, userId, "refused", "not_found"),
-    ]);
-  });
-
-  it("names the researcher and agent of the verified token, whatever the agent says it is", async () => {
-    const never = crypto.randomUUID();
-    const client = await connect(never);
-    try {
-      const result = await client.callTool({ name: TOOL_REGISTRY.who_am_i.name, arguments: {} });
-      expect(result.isError).toBe(true);
-    } finally {
-      await client.close();
-    }
-
-    expect(records()).toEqual([record("who_am_i", never, "refused", "unauthorized")]);
-    expect(JSON.stringify(records())).not.toContain("an-agent-naming-itself");
-  });
-
-  it("keeps what the agent sent and what it was answered out of the logs and error reports", async () => {
-    const asked = "sentinel-asked-5d1e";
-    const answered = "sentinel-answered-93ab";
-    const userId = await app.createTestUser({ name: `Researcher ${answered}` });
-    const owner = await app.createTestUser();
-    const { experiment } = await app.createExperiment({
-      name: `Leaf trial ${asked} ${answered}`,
-      description: `Notes ${answered}`,
-      userId,
+      expect(records()).toEqual([
+        record("who_am_i", userId, "failed", "invalid_result"),
+        record("who_am_i", userId, "succeeded"),
+        record("list_experiments", userId, "succeeded"),
+        record("fetch", userId, "refused", "forbidden"),
+        record("fetch", userId, "refused", "not_found"),
+        record("fetch", userId, "refused", "invalid_argument"),
+        record("search", userId, "refused", "invalid_argument"),
+        record("search", userId, "failed", "error"),
+        record(UNKNOWN_TARGET, userId, "refused", "not_found"),
+        record({ resource: "experiment" }, userId, "succeeded"),
+        record({ resource: "experiment" }, userId, "refused", "forbidden"),
+        record({ resource: "experiment" }, userId, "refused", "not_found"),
+        record({ resource: "experiment" }, userId, "refused", "invalid_argument"),
+        record({ resource: UNKNOWN_TARGET }, userId, "refused", "not_found"),
+      ]);
+      expect(JSON.stringify(records())).not.toContain("a_tool_that_does_not_exist");
     });
-    const { experiment: hidden } = await app.createExperiment({ name: "Hidden", userId: owner });
-    const missingId = crypto.randomUUID();
-    const client = await connect(userId);
-    vi.spyOn(app.module.get(GlobalSearchUseCase), "execute").mockRejectedValueOnce(
-      new Error(`Failed query: select 1\nparams: ${asked}`, { cause: new Error(asked) }),
-    );
-    // PostHog drops every event outside a deployed environment, so the reports are read here.
-    const reports: unknown[] = [];
-    vi.spyOn(app.module.get(ErrorReporterService), "report").mockImplementation(
-      (error, properties) => {
-        const { name, message, stack, cause } = error as Error;
-        reports.push({ name, message, stack, cause: String(cause), properties });
-      },
-    );
 
-    const answers: unknown[] = [];
-    try {
-      for (const [name, args] of [
-        [TOOL_REGISTRY.search.name, { query: asked }],
-        [TOOL_REGISTRY.who_am_i.name, {}],
-        [TOOL_REGISTRY.search.name, { query: asked }],
-        [TOOL_REGISTRY.list_experiments.name, { search: asked }],
-        [TOOL_REGISTRY.fetch.name, { id: experiment.id }],
-        [TOOL_REGISTRY.fetch.name, { id: hidden.id }],
-        [TOOL_REGISTRY.fetch.name, { id: missingId }],
-        [TOOL_REGISTRY.fetch.name, { id: hidden.id, type: "experiment" }],
-        [TOOL_REGISTRY.fetch.name, { id: missingId, type: "experiment" }],
-        [TOOL_REGISTRY.search.name, { query: asked, limit: asked }],
-      ] as const) {
-        answers.push(await client.callTool({ name, arguments: args }));
+    it("names the researcher and agent of the verified token, whatever the agent says it is", async () => {
+      const never = crypto.randomUUID();
+      const client = await connect(never, revision);
+      try {
+        const result = await client.callTool({ name: TOOL_REGISTRY.who_am_i.name, arguments: {} });
+        expect(result.isError).toBe(true);
+      } finally {
+        await client.close();
       }
-      for (const id of [experiment.id, hidden.id, missingId]) {
-        answers.push(await read(client, `openjii://experiment/${id}`));
+
+      expect(records()).toEqual([record("who_am_i", never, "refused", "unauthorized")]);
+      expect(JSON.stringify(lines())).not.toContain("an-agent-naming-itself");
+    });
+
+    // A 2025 client cancels with a notification on its own request, which a stateless server serves
+    // apart from the call, so that call ends as its handler does. A 2026 request is aborted.
+    it("writes one line for a call the agent cancels, however its handler ends", async () => {
+      const userId = await app.createTestUser();
+      const experiments = app.module.get(ExperimentRepository);
+      const findPage = experiments.findPage.bind(experiments) as ExperimentRepository["findPage"];
+      let release = () => undefined as void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const reached = vi.spyOn(experiments, "findPage").mockImplementationOnce(async (...args) => {
+        await held;
+        return findPage(...args);
+      });
+      const client = await connect(userId, revision);
+      const cancel = new AbortController();
+
+      try {
+        const call = client.callTool(
+          { name: TOOL_REGISTRY.list_experiments.name, arguments: {} },
+          { signal: cancel.signal },
+        );
+        await vi.waitFor(() => expect(reached).toHaveBeenCalled());
+        cancel.abort();
+        await expect(call).rejects.toThrow();
+        release();
+        await vi.waitFor(() => expect(records()).toHaveLength(1));
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      } finally {
+        release();
+        await client.close();
       }
-    } finally {
-      await client.close();
-    }
 
-    // The tools did answer with the sentinels, so their absence below means something.
-    expect(JSON.stringify(answers)).toContain(answered);
-    expect(records()).toHaveLength(13);
-    expect(reports).toHaveLength(1);
+      expect(records()).toEqual([
+        revision === "modern"
+          ? record("list_experiments", userId, "refused", "cancelled")
+          : record("list_experiments", userId, "succeeded"),
+      ]);
+    });
 
-    const secrets = [asked, answered, experiment.id, hidden.id, missingId];
-    const written = JSON.stringify([logged, reports]);
-    expect(secrets.filter((secret) => written.includes(secret))).toEqual([]);
-  });
-});
+    it("answers as it would when the record cannot be written", async () => {
+      const userId = await app.createTestUser();
+      const owner = await app.createTestUser();
+      const { experiment: hidden } = await app.createExperiment({ name: "Private", userId: owner });
+      const failing = "term-the-database-fails-on";
+      failQueriesBinding(failing);
+      const client = await connect(userId, revision);
+      const calls = [
+        { name: TOOL_REGISTRY.who_am_i.name, arguments: {} },
+        { name: TOOL_REGISTRY.fetch.name, arguments: { id: hidden.id } },
+        { name: TOOL_REGISTRY.search.name, arguments: { query: failing } },
+      ];
+
+      try {
+        const answered: unknown[] = [];
+        for (const call of calls) answered.push(await answer(client.callTool(call)));
+        expect(records().map(({ outcome }) => outcome)).toEqual(["succeeded", "refused", "failed"]);
+
+        recordsFail = true;
+        const answeredWithoutRecords: unknown[] = [];
+        for (const call of calls) answeredWithoutRecords.push(await answer(client.callTool(call)));
+        expect(answeredWithoutRecords).toEqual(answered);
+        expect(records()).toHaveLength(3);
+      } finally {
+        await client.close();
+      }
+    });
+
+    it("logs the request under the endpoint's path and an id it can trust", async () => {
+      const userId = await app.createTestUser();
+      const urlSentinel = "sentinel-in-the-url-4c1a";
+      const traceSentinel = "sentinel-in-the-trace-header-77e0";
+      const traceRoot = "1-5759e988-bd862e3fe1be46a994272793";
+      const token = await tokenFor(userId);
+
+      for (const trace of [traceSentinel, `Root=${traceRoot};Parent=53995c3f42cd8ad8;Sampled=1`]) {
+        const client = await connect(userId, revision, {
+          query: `?query=${urlSentinel}`,
+          headers: { "X-Amzn-Trace-Id": trace },
+        });
+        try {
+          await client.callTool({ name: TOOL_REGISTRY.who_am_i.name, arguments: {} });
+        } finally {
+          await client.close();
+        }
+      }
+
+      const requests = mcpLines().map(({ req }) => req as Record<string, unknown>);
+      expect(requests.length).toBeGreaterThan(0);
+      expect(new Set(requests.map(({ url }) => url))).toEqual(new Set([MCP_PATH]));
+      expect(requests.map(({ id }) => id)).toContain(traceRoot);
+      expect(Object.keys(requests[0] ?? {}).sort()).toEqual(["id", "method", "url"]);
+      const all = written.join("");
+      expect([urlSentinel, traceSentinel, token].filter((secret) => all.includes(secret))).toEqual(
+        [],
+      );
+    });
+
+    it("keeps what the agent sent and what it was answered out of the logs and error reports", async () => {
+      const asked = "sentinel-asked-5d1e";
+      const answered = "sentinel-answered-93ab";
+      const userId = await app.createTestUser({ name: `Researcher ${answered}` });
+      const owner = await app.createTestUser();
+      const named = { name: `Item ${asked} ${answered}`, description: `Notes ${answered}` };
+      const { experiment } = await app.createExperiment({ ...named, userId });
+      const protocol = await app.createProtocol({ ...named, createdBy: userId });
+      const macro = await app.createMacro({ ...named, createdBy: userId });
+      const workbook = await app.createWorkbook({ ...named, createdBy: userId });
+      const { experiment: hidden } = await app.createExperiment({ name: "Hidden", userId: owner });
+      const missingId = crypto.randomUUID();
+      const items = [
+        ["experiment", experiment.id],
+        ["protocol", protocol.id],
+        ["macro", macro.id],
+        ["workbook", workbook.id],
+      ] as const;
+      failQueriesBinding(asked);
+      const client = await connect(userId, revision);
+
+      const answers: unknown[] = [];
+      try {
+        type ToolCall = [string, Record<string, unknown>];
+        const calls: ToolCall[] = [
+          [TOOL_REGISTRY.search.name, { query: asked }],
+          [TOOL_REGISTRY.who_am_i.name, {}],
+          [TOOL_REGISTRY.list_experiments.name, { search: answered }],
+          ...items.flatMap(([type, id]): ToolCall[] => [
+            [TOOL_REGISTRY.fetch.name, { id }],
+            [TOOL_REGISTRY.fetch.name, { id, type }],
+          ]),
+          [TOOL_REGISTRY.fetch.name, { id: hidden.id }],
+          [TOOL_REGISTRY.fetch.name, { id: missingId }],
+          [TOOL_REGISTRY.fetch.name, { id: hidden.id, type: "experiment" }],
+          [TOOL_REGISTRY.fetch.name, { id: missingId, type: "experiment" }],
+          [TOOL_REGISTRY.search.name, { query: asked, limit: asked }],
+          [asked, { query: asked }],
+        ];
+        for (const [name, args] of calls) {
+          answers.push(await answer(client.callTool({ name, arguments: args })));
+        }
+        for (const [type, id] of [...items, ["experiment", hidden.id], ["macro", missingId]]) {
+          answers.push(await answer(client.readResource({ uri: `openjii://${type}/${id}` })));
+        }
+        answers.push(await answer(client.readResource({ uri: `openjii://${asked}/${asked}` })));
+      } finally {
+        await client.close();
+      }
+      // The deployed client is posthog-node's, which batches captures until a flush.
+      await (getPostHogServerClient() as unknown as { flush(): Promise<void> } | null)?.flush();
+
+      // The tools did answer with the sentinels, so their absence below means something.
+      expect(JSON.stringify(answers)).toContain(answered);
+      expect(records()).toHaveLength(24);
+      expect(postHog.sent.join("")).toContain("$exception");
+      for (const line of mcpLines()) {
+        const extra = Object.keys(line).filter(
+          (key) =>
+            !AGENT_LOG_FIELDS.has(key) &&
+            !["level", "time", "pid", "hostname", "name", "req"].includes(key),
+        );
+        expect(extra).toEqual([]);
+      }
+
+      const secrets = [asked, answered, hidden.id, missingId, ...items.map(([, id]) => id)];
+      const sent = [...written, ...postHog.sent].join("\n");
+      expect(secrets.filter((secret) => sent.includes(secret))).toEqual([]);
+    });
+  },
+);

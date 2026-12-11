@@ -1,34 +1,39 @@
-import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
-import type { AuthInfo } from "@modelcontextprotocol/server";
+import { ProtocolError, ProtocolErrorCode, UriTemplate } from "@modelcontextprotocol/server";
+import type { AuthInfo, McpServer } from "@modelcontextprotocol/server";
 import { HttpException, Injectable, Logger } from "@nestjs/common";
 import type { OnApplicationBootstrap } from "@nestjs/common";
+import { ModulesContainer } from "@nestjs/core";
 import { McpRegistry } from "@nestjs/mcp";
-import type { McpToolEntry } from "@nestjs/mcp";
+import type { McpServing, McpToolEntry } from "@nestjs/mcp";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 
+import { agentCaller } from "../common/config/agent-requests";
+
 export const MCP_CALL_MESSAGE = "MCP call";
+
+/** Stands for a tool or address the server does not serve, instead of the name the agent sent. */
+export const UNKNOWN_TARGET = "unknown";
 
 export type McpCallOutcome = "succeeded" | "refused" | "failed";
 
 export type McpCallReason =
   | "unauthorized"
   | "forbidden"
+  | "insufficient_scope"
   | "not_found"
   | "invalid_argument"
+  | "cancelled"
   | "rejected"
+  | "invalid_result"
   | "error";
 
 /** What was called: a tool by name, or a resource template by name, never the address read. */
 export type McpCallTarget = { tool: string } | { resource: string };
 
-type Settled =
+export type Settled =
   | { outcome: "succeeded" }
   | { outcome: Exclude<McpCallOutcome, "succeeded">; reason: McpCallReason };
-
-type McpHandler = McpToolEntry["handler"];
-type StandardSchema = NonNullable<McpToolEntry["inputSchema"]>["~standard"];
-type Validation = Awaited<ReturnType<StandardSchema["validate"]>>;
 
 const REFUSALS: Partial<Record<number, McpCallReason>> = {
   400: "invalid_argument",
@@ -55,73 +60,230 @@ export function settle(error: unknown): Settled {
   return { outcome: "refused", reason: REFUSALS[status] ?? "rejected" };
 }
 
+type Method = "tools/call" | "resources/read";
+const METHODS: readonly Method[] = ["tools/call", "resources/read"];
+
+interface DispatchRequest {
+  method: string;
+  params?: Record<string, unknown>;
+}
+interface DispatchContext {
+  mcpReq?: { signal?: AbortSignal };
+  http?: { authInfo?: AuthInfo; req?: { signal?: AbortSignal } };
+}
+type Dispatch = (request: DispatchRequest, ctx: DispatchContext) => Promise<unknown>;
+
+/** The SDK's dispatch table; `_getRequestHandler` is its documented accessor for wrapping. */
+interface Dispatcher {
+  _getRequestHandler(method: string): Dispatch | undefined;
+  _requestHandlers: Map<string, Dispatch>;
+}
+
+/** The checks `McpServer` runs around a tool's handler inside its `tools/call` handler. */
+interface ToolChecks {
+  validateToolInput(...args: unknown[]): Promise<unknown>;
+  validateToolOutput(...args: unknown[]): Promise<unknown>;
+}
+
+interface ServerFactory {
+  create(serving: McpServing): Promise<McpServer>;
+}
+
+/** One call from dispatch to its first terminal event. */
+interface Call {
+  /** What the server learned about the call before its answer, which settles it ahead of the answer. */
+  settled?: Settled;
+}
+
 /**
- * Writes one line per MCP tool call or resource read: what was called, the agent and researcher
- * from the verified token, the outcome and the time taken, and nothing the agent sent or was
- * answered. Each handler already runs Nest's guards, pipes and filters, so wrapping it sees their
- * refusals; the SDK checks tool arguments before the handler, so input schemas are wrapped too.
+ * Writes one line per MCP tool call or resource read that passed the token check and was parsed:
+ * what was called, the agent and researcher from the verified token, the outcome, and the time from
+ * dispatch to the first terminal event. It never writes what the agent sent or was answered. A
+ * request refused before that, such as one with no valid token, has no verified caller or tool and
+ * is in the request log only.
+ *
+ * `@nestjs/mcp` 0.0.5 builds an SDK server per request and offers no hook on it, so its factory's
+ * `create` is wrapped to wrap each server's `tools/call` and `resources/read` dispatch, which sees
+ * unknown tools, argument and result checks, scope refusals and cancellation. Each registry handler
+ * is wrapped too, only to note the status of a Nest exception the SDK's answer no longer carries.
  */
 @Injectable()
 export class McpCalls implements OnApplicationBootstrap {
   private readonly logger = new Logger(McpCalls.name);
-  private readonly callers = new AsyncLocalStorage<AuthInfo>();
+  private readonly calls = new AsyncLocalStorage<Call>();
+  private readonly tools = new Set<string>();
+  private readonly addresses: { name: string; matches: (uri: string) => boolean }[] = [];
 
-  constructor(private readonly registry: McpRegistry) {}
-
-  /** Runs one HTTP request as the caller its bearer token was verified for. */
-  runAs<T>(caller: AuthInfo, fn: () => T): T {
-    return this.callers.run(caller, fn);
-  }
+  constructor(
+    private readonly registry: McpRegistry,
+    private readonly modules: ModulesContainer,
+  ) {}
 
   onApplicationBootstrap(): void {
     for (const tool of this.registry.tools) {
-      tool.handler = this.recorded({ tool: tool.name }, tool.handler);
-      this.recordArguments(tool);
+      this.tools.add(tool.name);
+      tool.handler = this.noting(tool.handler);
+    }
+    for (const resource of this.registry.resources) {
+      this.addresses.push({ name: resource.name, matches: (uri) => uri === resource.uri });
+      resource.handler = this.noting(resource.handler);
     }
     for (const template of this.registry.resourceTemplates) {
-      template.handler = this.recorded({ resource: template.name }, template.handler);
+      const uriTemplate = new UriTemplate(template.uriTemplate);
+      this.addresses.push({
+        name: template.name,
+        matches: (uri) => uriTemplate.match(uri) !== null,
+      });
+      template.handler = this.noting(template.handler);
     }
+
+    const factory = this.factory();
+    const create = factory.create.bind(factory) as ServerFactory["create"];
+    factory.create = async (serving) => this.watch(await create(serving));
   }
 
-  private recorded(target: McpCallTarget, handler: McpHandler): McpHandler {
+  private factory(): ServerFactory {
+    const factories = new Set<unknown>();
+    for (const module of this.modules.values()) {
+      for (const provider of module.providers.values()) {
+        if (provider.metatype?.name === "McpServerFactory" && provider.instance) {
+          factories.add(provider.instance);
+        }
+      }
+    }
+    if (factories.size !== 1) {
+      throw new Error(`McpCalls: found ${factories.size} @nestjs/mcp server factories, not one`);
+    }
+    return [...factories][0] as ServerFactory;
+  }
+
+  private noting(handler: McpToolEntry["handler"]): McpToolEntry["handler"] {
     return async (input, context) => {
-      const started = performance.now();
       try {
-        const value = await handler(input, context);
-        this.write(target, context.authInfo, started, { outcome: "succeeded" });
-        return value;
+        return await handler(input, context);
       } catch (error) {
-        this.write(target, context.authInfo, started, settle(error));
+        this.note(settle(error));
         throw error;
       }
     };
   }
 
-  private recordArguments(tool: McpToolEntry): void {
-    const schema = tool.inputSchema;
-    if (!schema) return;
-    const standard = schema["~standard"];
-    const refuse = (started: number) => (result: Validation) => {
-      if (result.issues) {
-        this.write({ tool: tool.name }, this.callers.getStore(), started, {
-          outcome: "refused",
-          reason: "invalid_argument",
-        });
+  private note(settled: Settled): void {
+    const call = this.calls.getStore();
+    if (call) call.settled ??= settled;
+  }
+
+  private watch(server: McpServer): McpServer {
+    const dispatcher = server.server as unknown as Dispatcher;
+    for (const method of METHODS) {
+      const dispatch = dispatcher._getRequestHandler(method);
+      if (!dispatch) continue;
+      dispatcher._requestHandlers.set(method, (request, ctx) =>
+        this.dispatch(method, dispatch, request, ctx),
+      );
+    }
+
+    const checks = server as unknown as ToolChecks;
+    const validateInput = checks.validateToolInput.bind(server) as ToolChecks["validateToolInput"];
+    checks.validateToolInput = async (...args) => {
+      try {
+        return await validateInput(...args);
+      } catch (error) {
+        this.note({ outcome: "refused", reason: "invalid_argument" });
+        throw error;
       }
-      return result;
     };
-    const recorded: StandardSchema = {
-      ...standard,
-      validate: (value, options) => {
-        const check = refuse(performance.now());
-        const result = standard.validate(value, options);
-        return result instanceof Promise ? result.then(check) : check(result);
-      },
+    const validateOutput = checks.validateToolOutput.bind(
+      server,
+    ) as ToolChecks["validateToolOutput"];
+    checks.validateToolOutput = async (...args) => {
+      try {
+        return await validateOutput(...args);
+      } catch (error) {
+        this.note({ outcome: "failed", reason: "invalid_result" });
+        throw error;
+      }
     };
-    tool.inputSchema = new Proxy(schema, {
-      get: (target, property) =>
-        property === "~standard" ? recorded : (Reflect.get(target, property, target) as unknown),
+
+    const resolve = server.resolveScopeChallenge;
+    server.resolveScopeChallenge = async (context) => {
+      const started = performance.now();
+      const challenge = await resolve(context);
+      const method = context.request.method;
+      if (challenge && (METHODS as readonly string[]).includes(method)) {
+        this.write(
+          this.targetOf(method as Method, context.request.params),
+          this.callerOf(context.authInfo),
+          started,
+          {
+            outcome: "refused",
+            reason: "insufficient_scope",
+          },
+        );
+      }
+      return challenge;
+    };
+    return server;
+  }
+
+  private dispatch(
+    method: Method,
+    dispatch: Dispatch,
+    request: DispatchRequest,
+    ctx: DispatchContext,
+  ): Promise<unknown> {
+    const started = performance.now();
+    const target = this.targetOf(method, request.params);
+    const caller = this.callerOf(ctx.http?.authInfo);
+    const call: Call = {};
+    if (Object.values(target).includes(UNKNOWN_TARGET)) {
+      const uri = request.params?.uri;
+      const malformed =
+        method === "resources/read" && !(typeof uri === "string" && URL.canParse(uri));
+      call.settled = { outcome: "refused", reason: malformed ? "invalid_argument" : "not_found" };
+    }
+
+    // The SDK aborts the first on a cancel notification, and the second aborts when the HTTP
+    // request's connection closes, which is how a stateless 2025 client's cancel arrives.
+    const signals = [ctx.mcpReq?.signal, ctx.http?.req?.signal].filter((signal) => !!signal);
+    let done = false;
+    const finish = (settled: Settled) => {
+      if (done) return;
+      done = true;
+      for (const signal of signals) signal.removeEventListener("abort", cancel);
+      this.write(target, caller, started, settled);
+    };
+    const cancel = () => finish({ outcome: "refused", reason: "cancelled" });
+    for (const signal of signals) {
+      if (signal.aborted) cancel();
+      else signal.addEventListener("abort", cancel, { once: true });
+    }
+
+    return this.calls.run(call, async () => {
+      try {
+        const answer = await dispatch(request, ctx);
+        finish(call.settled ?? (isErrorResult(answer) ? FAILED : SUCCEEDED));
+        return answer;
+      } catch (error) {
+        finish(call.settled ?? settle(error));
+        throw error;
+      }
     });
+  }
+
+  private targetOf(method: Method, params: Record<string, unknown> | undefined): McpCallTarget {
+    if (method === "tools/call") {
+      const name = params?.name;
+      return { tool: typeof name === "string" && this.tools.has(name) ? name : UNKNOWN_TARGET };
+    }
+    const uri = params?.uri;
+    const address =
+      typeof uri === "string" ? this.addresses.find(({ matches }) => matches(uri)) : undefined;
+    return { resource: address?.name ?? UNKNOWN_TARGET };
+  }
+
+  private callerOf(authInfo: AuthInfo | undefined): AuthInfo | undefined {
+    return authInfo ?? agentCaller();
   }
 
   private write(
@@ -129,15 +291,29 @@ export class McpCalls implements OnApplicationBootstrap {
     caller: AuthInfo | undefined,
     started: number,
     settled: Settled,
-  ) {
-    const userId = caller?.extra?.userId;
-    this.logger.log({
-      msg: MCP_CALL_MESSAGE,
-      ...target,
-      clientId: caller?.clientId,
-      userId: typeof userId === "string" ? userId : undefined,
-      ...settled,
-      durationMs: Math.round(performance.now() - started),
-    });
+  ): void {
+    // The record must never change the answer, so a failing log sink loses the line, not the call.
+    try {
+      const userId = caller?.extra?.userId;
+      this.logger.log({
+        msg: MCP_CALL_MESSAGE,
+        ...target,
+        clientId: caller?.clientId,
+        userId: typeof userId === "string" ? userId : undefined,
+        ...settled,
+        durationMs: Math.round(performance.now() - started),
+      });
+    } catch {
+      // Nothing else can be told.
+    }
   }
+}
+
+const SUCCEEDED: Settled = { outcome: "succeeded" };
+const FAILED: Settled = { outcome: "failed", reason: "error" };
+
+function isErrorResult(answer: unknown): boolean {
+  return (
+    typeof answer === "object" && answer !== null && "isError" in answer && answer.isError === true
+  );
 }
