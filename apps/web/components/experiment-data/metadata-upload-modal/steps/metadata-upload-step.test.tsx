@@ -681,8 +681,8 @@ describe("MetadataUploadStep", () => {
       await loadDataAndSave({
         data: {
           columns: [
-            { id: "col_0", name: "plot", type: "number" as const },
-            { id: "col_1", name: "_id", type: "string" as const },
+            { id: "col_0", name: "_id", type: "number" as const },
+            { id: "col_1", name: "plot", type: "string" as const },
           ],
           rows: [{ _id: "row_0", col_0: 1, col_1: "P1" }],
         },
