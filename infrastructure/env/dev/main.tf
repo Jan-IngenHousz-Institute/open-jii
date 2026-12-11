@@ -3335,6 +3335,36 @@ resource "aws_cloudwatch_log_metric_filter" "sign_in_emails_failed" {
   }
 }
 
+# The backend writes one "MCP call" line for every tool call or address read an external agent
+# makes. Catalog entry 153's rule divides the failed ones by all of them over an hour.
+resource "aws_cloudwatch_log_metric_filter" "mcp_calls" {
+  name           = "mcp-calls-${var.environment}"
+  log_group_name = module.backend_ecs.cloudwatch_log_group_name
+  pattern        = "{ $.msg = \"MCP call\" }"
+
+  metric_transformation {
+    name          = "McpCalls"
+    namespace     = "OpenJII/Backend"
+    value         = "1"
+    default_value = "0"
+    unit          = "Count"
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "mcp_calls_failed" {
+  name           = "mcp-calls-failed-${var.environment}"
+  log_group_name = module.backend_ecs.cloudwatch_log_group_name
+  pattern        = "{ ($.msg = \"MCP call\") && ($.outcome = \"failed\") }"
+
+  metric_transformation {
+    name          = "McpCallsFailed"
+    namespace     = "OpenJII/Backend"
+    value         = "1"
+    default_value = "0"
+    unit          = "Count"
+  }
+}
+
 # The backend's HMAC guard logs each rejected pipeline call once, with its reason. The alert counts
 # the calls that carried a key id, since anyone can send one without, and reads 0 between
 # rejections while the backend logs anything else. A count with a dimension cannot default to 0,
@@ -3383,10 +3413,11 @@ module "backend_waf" {
     limit      = 2500
     path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
-  enable_mcp_rate_limit     = true
-  mcp_rate_limit            = 60
-  mcp_ip_rate_limit         = 600
-  protected_request_headers = ["authorization"]
+  enable_mcp_rate_limit = true
+  mcp_rate_limit        = 60
+  mcp_ip_rate_limit     = 600
+  # Mcp-Name carries the address a resource read asks for, which WAF would otherwise log and sample.
+  protected_request_headers = ["authorization", "mcp-name"]
   enable_bot_control        = true
 
   large_body_bypass_routes = [

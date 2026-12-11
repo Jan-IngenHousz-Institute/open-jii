@@ -133,20 +133,123 @@ describe("ErrorReportingFilter", () => {
     }
   });
 
-  it("logs and reports an unexpected MCP tool failure before rethrowing it", () => {
-    const error = new Error("Tool failed");
-    const host = new ExecutionContextHost([{}, {}]);
+  it.each([
+    ["tool", "search"],
+    ["resource", "experiment"],
+  ] as const)(
+    "logs and reports an unexpected MCP %s failure by its name before rethrowing it",
+    (kind, name) => {
+      const error = new TypeError("Tool failed");
+      const host = new ExecutionContextHost([{}, { kind, name }]);
+      host.setType("mcp");
+      const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+      try {
+        expect(() => filter.catch(error, host)).toThrow(error);
+        expect(log).toHaveBeenCalledWith({
+          msg: "MCP request failed",
+          route: "/mcp",
+          status: 500,
+          [kind]: name,
+        });
+        expect(reporter.reports).toEqual([
+          {
+            error: expect.any(Error) as unknown,
+            properties: { route: "/mcp", status: 500, [kind]: name },
+          },
+        ]);
+        const reported = reporter.reports[0]?.error as Error;
+        expect(reported.name).toBe("TypeError");
+        expect(reported.stack?.split("\n").slice(1)).toEqual(
+          error.stack
+            ?.split("\n")
+            .filter((line) => line.startsWith("    at ") && /:\d+:\d+\)?$/.test(line)),
+        );
+        expect(respond).not.toHaveBeenCalled();
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+
+  it("reports an MCP tool failure without the message or cause that quote the agent", () => {
+    const sentinel = "agent-argument-7f3c";
+    const error = new Error(`Failed query: select 1\nparams: ${sentinel}`, {
+      cause: new Error(`invalid input "${sentinel}"`),
+    });
+    const host = new ExecutionContextHost([{}, { kind: "tool", name: "search" }]);
     host.setType("mcp");
     const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
     try {
       expect(() => filter.catch(error, host)).toThrow(error);
-      expect(log).toHaveBeenCalledWith({
-        msg: "MCP tool request failed",
+      const reported = reporter.reports[0]?.error as Error;
+      expect(reported.message).toBe("MCP call failed");
+      expect(reported.cause).toBeUndefined();
+      expect(JSON.stringify([reported.stack, reported.message, log.mock.calls])).not.toContain(
+        sentinel,
+      );
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it.each(["tool", "resource"])("drops unapproved MCP %s failure properties", (kind) => {
+    const sentinel = "agent-argument-7f3c";
+    const error = Object.assign(new HttpException(sentinel, 999), { code: sentinel });
+    const host = new ExecutionContextHost([
+      {},
+      { kind, name: sentinel, request: { id: sentinel } },
+    ]);
+    host.setType("mcp");
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      expect(() => filter.catch(error, host)).toThrow(error);
+      expect(reporter.reports[0]?.properties).toEqual({ route: "/mcp" });
+      expect(log).toHaveBeenCalledWith({ msg: "MCP request failed", route: "/mcp" });
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("reports only a class-like name and real frames of an error shaped by the agent", () => {
+    const sentinel = "agent-argument-7f3c";
+    const error = new TypeError(
+      `bad input\n    at ${sentinel} (/app/${sentinel}.js:1:1)\n    at /app/${sentinel}:2:3`,
+    );
+    error.name = `${sentinel}: forged`;
+    const host = new ExecutionContextHost([{}, { kind: "tool", name: "search" }]);
+    host.setType("mcp");
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      expect(() => filter.catch(error, host)).toThrow(error);
+      const reported = reporter.reports[0]?.error as Error;
+      expect(reported.name).toBe("TypeError");
+      expect(JSON.stringify([reported.stack, reporter.reports, log.mock.calls])).not.toContain(
+        sentinel,
+      );
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("reports the failure code and request of an MCP failure, for an operator to look up", () => {
+    const error = Object.assign(new HttpException("The database could not complete it", 500), {
+      code: "REPOSITORY_ERROR",
+    });
+    const host = new ExecutionContextHost([
+      {},
+      { kind: "tool", name: "search", request: { id: "1-5759e988-bd862e3fe1be46a994272793" } },
+    ]);
+    host.setType("mcp");
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      expect(() => filter.catch(error, host)).toThrow(error);
+      expect(reporter.reports[0]?.properties).toEqual({
         route: "/mcp",
         status: 500,
+        tool: "search",
+        errorCode: "REPOSITORY_ERROR",
+        request_id: "1-5759e988-bd862e3fe1be46a994272793",
       });
-      expect(reporter.reports).toEqual([{ error, properties: { route: "/mcp", status: 500 } }]);
-      expect(respond).not.toHaveBeenCalled();
     } finally {
       log.mockRestore();
     }

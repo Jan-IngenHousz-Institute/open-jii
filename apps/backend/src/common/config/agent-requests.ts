@@ -1,0 +1,49 @@
+import type { AuthInfo } from "@modelcontextprotocol/server";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const agents = new AsyncLocalStorage<AuthInfo>();
+
+/**
+ * Runs `fn` as a request an external agent made with this verified token. Every log line written
+ * meanwhile keeps only the fields `backend-logger.ts` allows, so what the agent asked for stays out.
+ * A request made on an agent's behalf, such as an inner loopback call, must run under this too.
+ */
+export function runAsAgent<T>(caller: AuthInfo, fn: () => T): T {
+  return agents.run(caller, fn);
+}
+
+/** The verified token of the agent whose request is running, if one is. */
+export function agentCaller(): AuthInfo | undefined {
+  return agents.getStore();
+}
+
+export function isUuid(value: unknown): boolean {
+  return typeof value === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+}
+
+/** UUIDs, generated client IDs and plain HTTPS metadata URLs can appear verbatim in telemetry. */
+export function clientIdDigestPrefix(clientId: string): "cimd-" | "client-" | undefined {
+  if (isUuid(clientId) || /^[A-Za-z]{32}$/.test(clientId)) return undefined;
+  const url = URL.parse(clientId);
+  if (url?.protocol !== "https:") return "client-";
+  if (clientId.includes("?")) return "cimd-";
+  if (
+    !/^https:\/\/[^/]+\//i.test(clientId) ||
+    /[\s#\\]/.test(clientId) ||
+    url.username ||
+    url.password
+  ) {
+    return "client-";
+  }
+  return undefined;
+}
+
+/** Never fall back to a private client ID if the verifier's digest is missing or malformed. */
+export function agentLogClientId(caller: AuthInfo | undefined): string | undefined {
+  if (!caller) return undefined;
+  const prefix = clientIdDigestPrefix(caller.clientId);
+  if (!prefix) return caller.clientId;
+  const id = caller.extra?.logClientId;
+  if (typeof id !== "string" || !id.startsWith(prefix)) return undefined;
+  return /^[0-9a-f]{64}$/.test(id.slice(prefix.length)) ? id : undefined;
+}
