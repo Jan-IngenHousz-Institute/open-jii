@@ -1,8 +1,8 @@
 import { render } from "@react-email/components";
 
+import { oauthPermissions } from "@repo/api/domains/notification/app-connection-permissions";
 import common from "@repo/i18n/locales/en-US/common.json" with { type: "json" };
 import notifications from "@repo/i18n/locales/en-US/notifications.json" with { type: "json" };
-import { oauthPermissions } from "@repo/i18n/oauth-permissions";
 
 import { AppConnectionNotification } from "../emails/fallbacks/app-connection-notification.tsx";
 

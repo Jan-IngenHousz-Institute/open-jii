@@ -30,13 +30,13 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { oauthPermissions } from "@repo/api/domains/notification/app-connection-permissions";
 import type {
   Notification,
   NotificationResourceType,
   NotificationType,
 } from "@repo/api/domains/notification/notification.schema";
 import { useTranslation } from "@repo/i18n";
-import { oauthPermissions } from "@repo/i18n/oauth-permissions";
 import { cn } from "@repo/ui/lib/utils";
 
 type NotificationResource = Notification["resource"];
