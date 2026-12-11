@@ -159,6 +159,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   private keyFiltered: string[] = [];
   /** The key column the scope holds to one macro or upload table. */
   private heldKey?: string;
+  /** That table as a filter on its column matches it, which drops none of the scope's rows. */
+  private heldMatch?: string;
   private deviceSerials: [string, string | null][] = [];
   private flaggedRowIds?: string[];
   private sheets: (StoreMetadataSheet & {
@@ -218,8 +220,11 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     this.reservedColumns.push(...StoreQueryBuilder.reservedNames);
     this.forgetFields();
     if (table.identifierColumn !== undefined && identifier !== undefined) {
-      this.scopeTo(`${table.identifierColumn} = ${this.escapeValue(identifier)}`);
+      const value = this.escapeValue(identifier);
+      // The store narrows by its key only where a condition names the key's own expression.
       this.heldKey = `ifNull(${table.identifierColumn}, '')`;
+      this.scopeTo(`${this.heldKey} = ${value}`);
+      this.heldMatch = `${table.identifierColumn} = ${value}`;
     }
   }
 
@@ -357,7 +362,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     if (this.isAnsweredByKey(condition)) {
       const keyCondition = this.buildFilterCondition(condition);
       this.keyConditions.push(keyCondition);
-      const isScoped = this.scope.includes(keyCondition);
+      const isScoped = keyCondition === this.heldMatch;
       if (!isScoped) {
         this.keyFiltered.push(this.columnExpression(condition.column));
       }

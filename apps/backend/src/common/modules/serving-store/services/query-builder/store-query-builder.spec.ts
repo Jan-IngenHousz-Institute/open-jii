@@ -7,14 +7,14 @@ import { MACRO_RESULTS_TABLE, MEASUREMENTS_TABLE, UPLOADS_TABLE } from "./store-
 describe("StoreQueryBuilder", () => {
   const measurements = () => new StoreQueryBuilder().read(MEASUREMENTS_TABLE, "e1");
 
-  it("reads one experiment through its view, and one macro table among its rows", () => {
+  it("reads one experiment through its view, and one macro table among its rows by its key", () => {
     const sql = new StoreQueryBuilder()
       .read(MACRO_RESULTS_TABLE, "e'1", "m1")
       .select(["id"])
       .build();
 
     expect(sql).toBe(
-      "SELECT toString(id) AS `id`\nFROM experiment_macro_results(experiment = 'e\\'1')\nWHERE macro_id = 'm1'",
+      "SELECT toString(id) AS `id`\nFROM experiment_macro_results(experiment = 'e\\'1')\nWHERE ifNull(macro_id, '') = 'm1'",
     );
   });
 
@@ -593,7 +593,7 @@ describe("StoreQueryBuilder", () => {
       [
         "SELECT DISTINCT accurateCastOrNull(uploaded_data.`user_id`, 'String') AS `user_id`",
         "FROM experiment_uploads(experiment = 'e1')",
-        "WHERE upload_table_id = 't1'",
+        "WHERE ifNull(upload_table_id, '') = 't1'",
         "ORDER BY accurateCastOrNull(uploaded_data.`user_id`, 'String') ASC NULLS FIRST",
         "LIMIT 11",
         "OFFSET 10",
@@ -617,9 +617,9 @@ describe("StoreQueryBuilder", () => {
       [
         "SELECT toString(id) AS `id`",
         "FROM experiment_macro_results(experiment = 'e1')",
-        `WHERE macro_id = 'm1' AND (${key}) IN (SELECT ${key}`,
+        `WHERE ifNull(macro_id, '') = 'm1' AND (${key}) IN (SELECT ${key}`,
         "FROM experiment_macro_results(experiment = 'e1')",
-        "WHERE macro_id = 'm1' AND device_id = 'd1'",
+        "WHERE ifNull(macro_id, '') = 'm1' AND device_id = 'd1'",
         `ORDER BY timestamp DESC NULLS LAST, ${key}`,
         "LIMIT 10",
         "OFFSET 20)",
@@ -880,7 +880,7 @@ describe("StoreQueryBuilder", () => {
 
       expect(plain).not.toContain("experiment_metadata_rows");
       expect(upload).toBe(
-        "SELECT CAST(NULL AS Nullable(String)) AS `custom_metadata`\nFROM experiment_uploads(experiment = 'e1')\nWHERE upload_table_id = 't1'",
+        "SELECT CAST(NULL AS Nullable(String)) AS `custom_metadata`\nFROM experiment_uploads(experiment = 'e1')\nWHERE ifNull(upload_table_id, '') = 't1'",
       );
     });
   });
@@ -1147,12 +1147,12 @@ describe("StoreQueryBuilder", () => {
       [
         "itself and a device",
         [{ column: "macro_id", operator: "equals", value: "m1" }, byDevice],
-        "PREWHERE macro_id = 'm1' AND device_id = 'd1'\nWHERE experiment_id = 'e1'\n",
+        "PREWHERE macro_id = 'm1' AND device_id = 'd1'\nWHERE ifNull(macro_id, '') = 'm1' AND experiment_id = 'e1'\n",
       ],
       [
         "another macro",
         [{ column: "macro_id", operator: "equals", value: "m2" }],
-        "PREWHERE macro_id = 'm2'\nWHERE macro_id = 'm1' AND experiment_id = 'e1'\n",
+        "PREWHERE macro_id = 'm2'\nWHERE ifNull(macro_id, '') = 'm1' AND experiment_id = 'e1'\n",
       ],
     ])("reads a macro filtered by %s as one statement", (_, filters, clauses) => {
       const builder = new StoreQueryBuilder()
@@ -1264,7 +1264,7 @@ describe("StoreQueryBuilder", () => {
         .build();
 
       expect(sql).toContain(
-        "FROM macro_results FINAL\nPREWHERE macro_filename = 'phi2.js' AND raw_id = 7\nWHERE macro_id = 'm1' AND experiment_id = 'e1' AND id = 8",
+        "FROM macro_results FINAL\nPREWHERE macro_filename = 'phi2.js' AND raw_id = 7\nWHERE ifNull(macro_id, '') = 'm1' AND experiment_id = 'e1' AND id = 8",
       );
     });
 
@@ -1332,7 +1332,7 @@ describe("StoreQueryBuilder", () => {
 
       expect(sql).toContain(sheetJoin);
       expect(sql).toContain(
-        "FROM (SELECT * FROM macro_results FINAL\nWHERE macro_id = 'm1' AND experiment_id = 'e1') AS base",
+        "FROM (SELECT * FROM macro_results FINAL\nWHERE ifNull(macro_id, '') = 'm1' AND experiment_id = 'e1') AS base",
       );
     });
 

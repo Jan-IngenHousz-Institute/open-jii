@@ -5066,6 +5066,27 @@ describe("ServingStoreAdapter against a store", () => {
         expect(idsOf((await rowsOf(chart)).rows)).toEqual(["4@"]);
         expect(idsOf((await rowsOf(params)).rows)).toEqual(["4@"]);
       });
+
+      it.each<[string, StoreQueryParams, string]>([
+        ["a macro's page", ofMacro({}), "ifNull(macro_id, '')"],
+        ["a macro's chart", ofMacro({ isChartRead: true }), "ifNull(macro_id, '')"],
+        ["an upload table's page", ofUpload({}), "ifNull(upload_table_id, '')"],
+        ["an upload table's chart", ofUpload({ isChartRead: true }), "ifNull(upload_table_id, '')"],
+      ])("narrows %s to its own rows by the sorting key", async (_, params, heldKey) => {
+        const plan = await admin.query({
+          query: `EXPLAIN indexes = 1 ${sqlOf(params)}`,
+          format: "JSONEachRow",
+        });
+        const steps = (await plan.json<{ explain: string }>()).map(({ explain }) => explain.trim());
+        const primaryKey = steps.slice(steps.indexOf("PrimaryKey"));
+
+        expect(primaryKey.slice(0, primaryKey.indexOf("Keys:") + 3)).toEqual([
+          "PrimaryKey",
+          "Keys:",
+          "experiment_id",
+          heldKey,
+        ]);
+      });
     });
 
     describe("of a window of processed times", () => {
