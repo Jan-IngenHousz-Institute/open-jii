@@ -556,7 +556,7 @@ describe("OAuth authorization server over HTTP", () => {
     const clientId = await seedClient();
     await approveFor(clientId, cookie, scopes);
     const [{ id }] = await approvals(userId);
-    const compact = id.replaceAll("-", "");
+    const compact = id.split("-").join("");
     const inBraces = `{${compact.replace(/(.{4})(?!$)/g, "$1-").toUpperCase()}}`;
 
     for (const spelling of [id.toUpperCase(), compact, inBraces]) {
