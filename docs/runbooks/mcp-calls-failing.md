@@ -40,6 +40,10 @@ a cancel notification cannot reach the running call, so the line shows how the t
 A rise in refusals from one agent shows a misconfigured agent. It is on the Platform dashboard's
 External agents row, not on this alert.
 
+For an OAuth client whose metadata document URL has a query string, the backend and PostHog use a
+keyed digest of the full client ID. Grafana groups by that same value. Rotating the backend auth
+secret changes the digest.
+
 ## See what happened
 
 The backend's log group is the source of truth. Start there:

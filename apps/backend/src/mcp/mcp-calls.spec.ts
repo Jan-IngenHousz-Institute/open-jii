@@ -8,6 +8,7 @@ import { request as httpRequest } from "node:http";
 import type { Socket } from "node:net";
 import { Readable } from "node:stream";
 import { format } from "node:util";
+import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { getPostHogServerClient } from "@repo/analytics/server";
@@ -92,7 +93,7 @@ afterAll(async () => {
   await postHog.close();
 });
 
-async function tokenFor(sub: string) {
+async function tokenFor(sub: string, clientId = agent) {
   const { token } = await auth.api.signJWT({
     body: {
       payload: {
@@ -100,7 +101,7 @@ async function tokenFor(sub: string) {
         iss: mcpIssuer,
         aud: mcpResource,
         exp: Math.floor(Date.now() / 1000) + 60,
-        azp: agent,
+        azp: clientId,
         scope: MCP_SCOPES.read,
       },
     },
@@ -113,17 +114,23 @@ async function connect(
   userId: string,
   revision: Revision,
   {
+    clientId = agent,
     query = "",
     headers = {},
     fetch,
-  }: { query?: string; headers?: Record<string, string>; fetch?: typeof globalThis.fetch } = {},
+  }: {
+    clientId?: string;
+    query?: string;
+    headers?: Record<string, string>;
+    fetch?: typeof globalThis.fetch;
+  } = {},
 ) {
   const transport = new StreamableHTTPClientTransport(
     new URL(`${MCP_PATH}${query}`, await app.application.getUrl()),
     {
       fetch,
       requestInit: {
-        headers: { Authorization: `Bearer ${await tokenFor(userId)}`, ...headers },
+        headers: { Authorization: `Bearer ${await tokenFor(userId, clientId)}`, ...headers },
       },
     },
   );
@@ -133,6 +140,19 @@ async function connect(
   );
   await client.connect(transport);
   return client;
+}
+
+const postHogBatch = z.object({
+  batch: z.array(z.object({ event: z.string(), properties: z.record(z.string(), z.unknown()) })),
+});
+
+async function exceptionProperties() {
+  // The deployed client batches captures until a flush.
+  await (getPostHogServerClient() as unknown as { flush(): Promise<void> } | null)?.flush();
+  return postHog.sent
+    .flatMap((body) => postHogBatch.safeParse(JSON.parse(body)).data?.batch ?? [])
+    .filter(({ event }) => event === "$exception")
+    .map(({ properties }) => properties);
 }
 
 /** A fetch over node:http whose sockets the test can cut, as a dropped connection does. */
@@ -588,6 +608,35 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
 
       expect(records()).toEqual([record("who_am_i", never, "refused", "unauthorized")]);
       expect(JSON.stringify(lines())).not.toContain("an-agent-naming-itself");
+    });
+
+    it("groups CIMD IDs with queries by opaque client ID in logs and PostHog", async () => {
+      const userId = await app.createTestUser();
+      const first = "client-query-first-d40c";
+      const second = "client-query-second-110a";
+      const failing = "term-the-database-fails-on";
+      failQueriesBinding(failing);
+
+      for (const value of [first, second, first]) {
+        const client = await connect(userId, revision, { clientId: `${agent}?tenant=${value}` });
+        try {
+          const result = await client.callTool({ name: "search", arguments: { query: failing } });
+          expect(result.isError).toBe(true);
+        } finally {
+          await client.close();
+        }
+      }
+
+      const ids = records().map(({ clientId }) => clientId);
+      expect(ids).toHaveLength(3);
+      expect(ids[0]).toMatch(/^cimd-[0-9a-f]{64}$/);
+      expect(ids[1]).toMatch(/^cimd-[0-9a-f]{64}$/);
+      expect(ids[0]).not.toBe(ids[1]);
+      expect(ids[2]).toBe(ids[0]);
+      expect((await exceptionProperties()).map(({ clientId }) => clientId)).toEqual(ids);
+      const sent = [...written, ...postHog.sent, ...postHog.flagRequests].join("");
+      expect(sent).not.toContain(first);
+      expect(sent).not.toContain(second);
     });
 
     // A 2025 client cancels with a notification on its own request, which a stateless server serves

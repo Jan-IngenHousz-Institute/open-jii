@@ -13,7 +13,7 @@ import type { McpServing, McpToolEntry } from "@nestjs/mcp";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 
-import { agentCaller } from "../common/config/agent-requests";
+import { agentCaller, agentLogClientId } from "../common/config/agent-requests";
 
 export const MCP_CALL_MESSAGE = "MCP call";
 
@@ -349,7 +349,7 @@ export class McpCalls implements OnApplicationBootstrap {
       this.logger.log({
         msg: MCP_CALL_MESSAGE,
         ...target,
-        clientId: caller?.clientId,
+        clientId: agentLogClientId(caller),
         userId: typeof userId === "string" ? userId : undefined,
         ...settled,
         durationMs: Math.round(performance.now() - started),
