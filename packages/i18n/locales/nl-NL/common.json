@@ -1032,7 +1032,30 @@
     "checkEmail": null,
     "loginWith-passkey": null,
     "lastUsed": null,
-    "passkeyError": null
+    "passkeyError": null,
+    "consent": {
+      "title": "{{app}} verbinden",
+      "account": "openJII-account: {{email}}",
+      "read": "Kan lezen wat je in openJII kunt openen, inclusief je naam en e-mailadres",
+      "unverified": "Niet-geverifieerde app",
+      "appHost": "App van {{host}}",
+      "redirectHost": "Keert terug naar {{host}}",
+      "localRedirect": "Dit verzoek keert terug naar een dienst op je apparaat.",
+      "profile": "Kan je naam en, als je er een hebt, je profielfoto zien",
+      "offlineAccess": "Blijft verbonden nadat je uitlogt",
+      "approve": "Goedkeuren",
+      "decline": "Weigeren",
+      "pending": "Het verzoek wordt beantwoord …",
+      "errorTitle": "De app kon niet worden verbonden",
+      "invalidRequest": "Dit verzoek ontbreekt, is ongeldig of is verlopen. Start een nieuwe verbinding vanuit de app.",
+      "expiredRequest": "Dit verzoek is verlopen. Start een nieuwe verbinding vanuit de app.",
+      "appUnavailable": "openJII kon de gegevens van deze app niet laden. Start een nieuwe verbinding vanuit de app.",
+      "accountChanged": "Je bent nu met een ander account ingelogd of je bent uitgelogd. Start een nieuwe verbinding vanuit de app.",
+      "submitFailed": "openJII kon je antwoord niet bevestigen. Ga terug naar de app om de verbinding te controleren.",
+      "approved": "App goedgekeurd",
+      "declined": "App geweigerd",
+      "returnToApp": "Je kunt terug naar de app."
+    }
   },
   "registration": {
     "title": null,

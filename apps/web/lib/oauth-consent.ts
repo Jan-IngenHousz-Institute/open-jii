@@ -1,0 +1,135 @@
+import { env } from "~/env";
+import type { SearchParamType } from "~/util/searchParams";
+
+import { MCP_SCOPES, mcpIssuer } from "@repo/auth/mcp";
+
+export const providerUrl = `${mcpIssuer}/oauth2`;
+
+const permissions = new Map([
+  [MCP_SCOPES.read, "auth.consent.read"],
+  ["profile", "auth.consent.profile"],
+  ["offline_access", "auth.consent.offlineAccess"],
+  ["openid", null],
+]);
+
+const approvalParameters = ["code", "state", "iss"];
+const declineParameters = ["error", "error_description", "error_uri", "state", "iss"];
+const responseParameters = new Set([...approvalParameters, ...declineParameters]);
+
+export function getOAuthAppRedirectUri(value: string | null) {
+  if (!value || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return [...url.searchParams.keys()].some((key) => responseParameters.has(key)) ? null : url;
+}
+
+export function matchesOAuthAppRedirect(
+  destination: URL,
+  expected: URL,
+  state: string | null,
+  accept: boolean,
+) {
+  const returned = destination.searchParams;
+  if (returned.get("state") !== (state === "" ? null : state)) return false;
+
+  const fixed = new URLSearchParams(returned);
+  for (const name of accept ? approvalParameters : declineParameters) {
+    if (fixed.getAll(name).length > 1) return false;
+    fixed.delete(name);
+  }
+
+  const original = expected.searchParams;
+  if (fixed.size !== original.size) return false;
+  for (const name of new Set(original.keys())) {
+    const wanted = original.getAll(name).sort();
+    const actual = fixed.getAll(name).sort();
+    if (wanted.length !== actual.length || wanted.some((value, i) => value !== actual[i])) {
+      return false;
+    }
+  }
+
+  const address = new URL(destination);
+  address.search = expected.search;
+  return address.href === expected.href;
+}
+
+export function getOAuthConsentRequest(searchParams: Record<string, SearchParamType>) {
+  const signedNames = new Set([searchParams.ba_param].flat());
+  if (!signedNames.has("ba_param")) return null;
+
+  const query = new URLSearchParams();
+  for (const [name, values] of Object.entries(searchParams)) {
+    if (name !== "sig" && !signedNames.has(name)) continue;
+    for (const value of [values].flat()) {
+      if (value !== undefined) query.append(name, value);
+    }
+  }
+
+  const required = ["client_id", "scope", "redirect_uri", "response_type", "exp", "sig"];
+  if (required.some((name) => query.getAll(name).length !== 1)) return null;
+  if (query.has("claims")) return null;
+
+  const clientId = query.get("client_id");
+  const redirect = getOAuthAppRedirectUri(query.get("redirect_uri"));
+  const expiry = Number(query.get("exp"));
+  if (!clientId || !query.get("sig") || !redirect) {
+    return null;
+  }
+  if (query.get("response_type") !== "code" || !Number.isSafeInteger(expiry) || expiry <= 0) {
+    return null;
+  }
+
+  const scopes = new Set(query.get("scope")?.split(" ").filter(Boolean));
+  if ([...scopes].some((scope) => !permissions.has(scope))) return null;
+
+  const clientUrl = URL.canParse(clientId) ? new URL(clientId) : null;
+  return {
+    clientId,
+    clientHost: clientUrl?.host,
+    redirectHost: redirect.host || redirect.protocol,
+    localRedirect:
+      redirect.hostname === "localhost" ||
+      redirect.hostname === "[::1]" ||
+      /^127(?:\.\d{1,3}){3}$/.test(redirect.hostname),
+    expiresAt: expiry * 1_000,
+    query: query.toString(),
+    permissionKeys: [...permissions].flatMap(([scope, key]) =>
+      key !== null && scopes.has(scope) ? [key] : [],
+    ),
+  };
+}
+
+export async function getVerifiedOAuthApp(
+  clientId: string,
+  query: string,
+  cookie: string,
+): Promise<{ name: string } | { error: "invalidRequest" | "appUnavailable" }> {
+  try {
+    const response = await fetch(`${providerUrl}/public-client-prelogin`, {
+      method: "POST",
+      headers: {
+        cookie,
+        origin: new URL(env.NEXT_PUBLIC_BASE_URL).origin,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ client_id: clientId, oauth_query: query }),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (response.status === 400 || response.status === 401) return { error: "invalidRequest" };
+    if (!response.ok) return { error: "appUnavailable" };
+    const data: unknown = await response.json();
+    if (
+      !data ||
+      typeof data !== "object" ||
+      !("client_name" in data) ||
+      typeof data.client_name !== "string"
+    ) {
+      return { error: "appUnavailable" };
+    }
+    const name = data.client_name.replace(/\p{Bidi_Control}/gu, "").trim();
+    return name ? { name } : { error: "appUnavailable" };
+  } catch {
+    return { error: "appUnavailable" };
+  }
+}

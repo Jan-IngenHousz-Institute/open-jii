@@ -1032,7 +1032,30 @@
     "checkEmail": null,
     "loginWith-passkey": "Mit Passkey anmelden",
     "lastUsed": "Zuletzt verwendet",
-    "passkeyError": "Passkey-Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut."
+    "passkeyError": "Passkey-Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "consent": {
+      "title": "{{app}} verbinden",
+      "account": "openJII-Konto: {{email}}",
+      "read": "Darf lesen, was Sie in openJII öffnen können, einschließlich Ihres Namens und Ihrer E-Mail-Adresse",
+      "unverified": "Nicht verifizierte App",
+      "appHost": "App von {{host}}",
+      "redirectHost": "Weiterleitung zu {{host}}",
+      "localRedirect": "Diese Anfrage führt zu einem Dienst auf Ihrem Gerät.",
+      "profile": "Darf Ihren Namen und, falls vorhanden, Ihr Profilbild sehen",
+      "offlineAccess": "Bleibt auch nach Ihrer Abmeldung verbunden",
+      "approve": "Genehmigen",
+      "decline": "Ablehnen",
+      "pending": "Die Anfrage wird beantwortet …",
+      "errorTitle": "Die App konnte nicht verbunden werden",
+      "invalidRequest": "Diese Anfrage fehlt, ist ungültig oder ist abgelaufen. Starten Sie die Verbindung erneut in der App.",
+      "expiredRequest": "Diese Anfrage ist abgelaufen. Starten Sie die Verbindung erneut in der App.",
+      "appUnavailable": "openJII konnte die Informationen zu dieser App nicht laden. Starten Sie die Verbindung erneut in der App.",
+      "accountChanged": "Sie sind jetzt mit einem anderen Konto angemeldet oder abgemeldet. Starten Sie die Verbindung erneut in der App.",
+      "submitFailed": "openJII konnte Ihre Antwort nicht bestätigen. Kehren Sie zur App zurück, um die Verbindung zu prüfen.",
+      "approved": "App genehmigt",
+      "declined": "App abgelehnt",
+      "returnToApp": "Sie können zur App zurückkehren."
+    }
   },
   "registration": {
     "title": "Registrierung",
