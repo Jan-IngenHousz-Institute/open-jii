@@ -50,7 +50,7 @@
     "@aws-sdk/client-secrets-manager": "catalog:aws-sdk",
     "@aws-sdk/client-ssm": "catalog:aws-sdk",
     "@repo/monitoring": "workspace:*",
-    "better-auth": "1.7.14",
+    "better-auth": "1.7.30",
     "dotenv": "^16.6.1",
     "jsdom": "catalog:testing",
     "mermaid": "^12.2.0",

@@ -52,6 +52,7 @@ import type {
   StatusProbeResult,
   StatusProbes,
 } from "./status-judge.ts";
+import type { PipelineQuietHours } from "./status-quiet-hours.ts";
 import { collapseReadings } from "./status-readings.ts";
 
 const LIVE_IDS: StatusComponentId[] = [
@@ -95,12 +96,14 @@ const HEALTHY_READINGS: StatusReadings = {
 interface Change {
   readings?: StatusReadings;
   probes?: Partial<StatusProbes>;
+  arePipelinesQuiet?: boolean;
 }
 
 function evidence(change: Change = {}): ComponentEvidence {
   return {
     probes: { ...HEALTHY_PROBES, ...change.probes },
     readings: { ...HEALTHY_READINGS, ...change.readings },
+    arePipelinesQuiet: change.arePipelinesQuiet ?? false,
   };
 }
 
@@ -754,6 +757,7 @@ function at(iso: string): Date {
 interface RunChange extends Change {
   incidents?: Incident[];
   notices?: Notice[];
+  quietHours?: PipelineQuietHours;
 }
 
 function run(
@@ -768,6 +772,7 @@ function run(
     previous,
     incidents: change.incidents ?? [],
     notices: change.notices ?? [],
+    quietHours: change.quietHours,
   });
 }
 
@@ -984,6 +989,60 @@ describe("a measured state", () => {
       expect(results.map((result) => componentOf(result, "data-delivery").state)).toEqual(states);
     },
   );
+});
+
+describe("pipelines stopped on schedule", () => {
+  const QUIET_HOURS: PipelineQuietHours = {
+    fromHour: 19,
+    untilHour: 9,
+    timezone: "Europe/Amsterdam",
+  };
+  const LATE_AND_STALLED: StatusReadings = {
+    ingestIdle: 600,
+    deliveryLatencyP95: DELIVERY_OUTAGE_LATENCY_MINUTES * 60 + 1,
+    ingestIteratorAge: ITERATOR_AGE_DEGRADED_MINUTES * 60_000 + 1,
+  };
+  const LATE_AND_BACKLOGGED: StatusReadings = {
+    macroBacklog: 12,
+    macroLatencyP95: MACRO_OUTAGE_LATENCY_MINUTES * 60 + 1,
+  };
+
+  it.each([
+    ["data-delivery", "a stall, lateness and a lag", LATE_AND_STALLED, "operational"],
+    ["data-delivery", "a silent collector", { collectorHeartbeat: undefined }, "outage"],
+    ["data-delivery", "Databricks not answering", { databricksUp: 0 }, "degraded"],
+    ["macro-processing", "a backlog and lateness", LATE_AND_BACKLOGGED, "operational"],
+    ["macro-processing", "a macro platform failure", { macroPlatformFailures: 1 }, "degraded"],
+  ] satisfies [StatusComponentId, string, StatusReadings, ComponentState][])(
+    "judges %s with %s as %s while they are quiet",
+    (id, _name, readings, state) => {
+      const verdict = judgeComponent(id, evidence({ readings, arePipelinesQuiet: true }));
+
+      expect(verdict.state).toBe(state);
+    },
+  );
+
+  it("should keep data delivery and macro processing up through a night's stop", () => {
+    // Tuesday 3 November 2026 at 23:00 in Amsterdam.
+    const result = runHeld("2026-11-03T22:00:00.000Z", {
+      readings: { ...LATE_AND_STALLED, ...LATE_AND_BACKLOGGED },
+      quietHours: QUIET_HOURS,
+    });
+
+    expect(componentOf(result, "data-delivery").state).toBe("operational");
+    expect(componentOf(result, "macro-processing").state).toBe("operational");
+  });
+
+  it("should show the same readings as an outage inside the working hours", () => {
+    // Tuesday 3 November 2026 at 13:00 in Amsterdam.
+    const result = runHeld("2026-11-03T12:00:00.000Z", {
+      readings: { ...LATE_AND_STALLED, ...LATE_AND_BACKLOGGED },
+      quietHours: QUIET_HOURS,
+    });
+
+    expect(componentOf(result, "data-delivery").state).toBe("outage");
+    expect(componentOf(result, "macro-processing").state).toBe("outage");
+  });
 });
 
 describe("a stream reader that resumes after a pause", () => {

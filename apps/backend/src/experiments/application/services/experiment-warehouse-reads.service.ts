@@ -1,5 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 
+import { ExperimentTableName } from "@repo/api/domains/experiment/data/experiment-data.schema";
+
 import { SqlQueryBuilder } from "../../../common/modules/databricks/services/query-builder/query-builder.base";
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import { success } from "../../../common/utils/fp-utils";
@@ -41,6 +43,18 @@ export class ExperimentWarehouseReadsService implements ExperimentTableReads {
       return metadata;
     }
     return this.numberAnswers.typed(experimentId, metadata.value);
+  }
+
+  latestRowAt(
+    experimentId: string,
+    tableType: ExperimentTableType,
+    identifier: string,
+  ): Promise<Result<string | null>> {
+    // The device table's rows carry no processing time.
+    if (identifier === ExperimentTableName.DEVICE) {
+      return Promise.resolve(success(null));
+    }
+    return this.databricksPort.getExperimentTableLatestRowAt(experimentId, tableType, identifier);
   }
 
   viewColumns(

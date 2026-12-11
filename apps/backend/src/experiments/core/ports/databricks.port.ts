@@ -14,6 +14,7 @@ import type { ExportFormat } from "../models/experiment-data-exports.model";
 import type {
   ExperimentQueryParams,
   ExperimentTableMetadata,
+  ExperimentTableType,
   ExperimentViewColumn,
 } from "../models/experiment-data.model";
 
@@ -68,6 +69,13 @@ export interface DatabricksPort {
       includeSchemas?: boolean;
     },
   ): Promise<Result<ExperimentTableMetadata[]>>;
+
+  /** One table's newest row time from the same view, without its count or schemas. */
+  getExperimentTableLatestRowAt(
+    experimentId: string,
+    tableType: ExperimentTableType,
+    identifier: string,
+  ): Promise<Result<string | null>>;
 
   /** Build a SQL query for experiment data, dispatching by table type. */
   buildExperimentQuery(params: ExperimentQueryParams): Result<string>;

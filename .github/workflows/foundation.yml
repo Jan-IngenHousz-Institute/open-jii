@@ -3,7 +3,7 @@
 # in dev, the Databricks workspace and its service principals. The plan runs with the environment's
 # deploy identities, which can read all of it. The apply runs with the foundation's, which only the
 # foundation-<env> environment can use, so it waits for that environment's reviewers. It runs
-# only when the plan changes something.
+# only when the plan changes something. A caller can run the two as separate stages of one run.
 
 name: Foundation Workflow
 
@@ -24,6 +24,15 @@ on:
         required: false
         type: string
         default: ""
+      stage:
+        description: "plan: the plan alone. apply: the apply of the plan an earlier call in this run saved. Empty: both."
+        required: false
+        type: string
+        default: ""
+    outputs:
+      has_changes:
+        description: "Whether the plan changes something, so that an apply stage has a plan to apply"
+        value: ${{ jobs.plan.outputs.has_changes }}
 
 concurrency:
   group: opentofu-foundation-${{ inputs.environment }}
@@ -32,6 +41,7 @@ concurrency:
 jobs:
   plan:
     name: Foundation Plan
+    if: inputs.stage != 'apply'
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     outputs:
@@ -175,7 +185,10 @@ jobs:
   apply:
     name: Foundation Apply
     needs: plan
-    if: needs.plan.outputs.has_changes == 'true'
+    if: >-
+      always() &&
+      inputs.stage != 'plan' &&
+      (inputs.stage == 'apply' || (needs.plan.result == 'success' && needs.plan.outputs.has_changes == 'true'))
     runs-on: ubuntu-latest
     environment: foundation-${{ inputs.environment }}
     permissions:

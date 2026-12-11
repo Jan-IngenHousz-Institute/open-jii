@@ -116,7 +116,8 @@ databricks jobs run-now --no-wait --json '{"job_id": <job id>,
 A reload removes at most 1,000 rows gold no longer holds unless `ALLOW_REMOVAL` is `true`. Set it
 only when those rows should go, as for an experiment gold has dropped, and only for that run.
 
-The cluster takes a few minutes to start. Each table's result is one line of the task's output:
+The cluster takes a few minutes to start. Prod's first load, 104M rows into an empty store, took
+8 h 40 min, 6 h 25 min of it macro results. Each table's result is one line of the task's output:
 
 `[serving store] Reloaded <table> at <source table> version <V>: <n> rows sent, <n> refused (in feed_rejects); <n> rows in <source table> and <n> in the store over <n> <experiments or devices>, <n> of them written by the feed since`
 
@@ -282,12 +283,32 @@ rollout. Every read through the views then merges those parts as it reads, and C
 background merges can leave them that way for a day or more. On dev, a 37M-row experiment's count
 took 1.5 to 2.9 s in that state and 0.4 s once merged; its pages took up to twice as long.
 
-When the run has finished, merge the tables it wrote once, as the admin, starting
-`clickhouse-client` with `--receive_timeout=3600`. A merge writes each month's new part beside the
-old ones before it drops them, so first check the store's disk has about the table's size free
-(`store-disk`, or
-`SELECT formatReadableSize(sum(bytes_on_disk)) FROM system.parts WHERE database = 'store' AND table = 'measurements' AND active`
-against `SELECT formatReadableSize(free_space) FROM system.disks`):
+When the run has finished, merge the tables it wrote once, as the admin. Start the client with a
+longer timeout and two settings, and start it the same way after every reconnect, since they hold
+for one session only:
+
+```bash
+clickhouse-client --user openjii_admin --password --receive_timeout=3600 \
+  --optimize_throw_if_noop=1 --optimize_skip_merged_partitions=1
+```
+
+The first setting makes a month the store has no room for an error: without it the statement stops
+at that month, leaves the months it had not reached unmerged and still answers `Ok.`. The second
+leaves a month that is already one part alone.
+
+A merge writes each month's new part beside the old ones, which leave the disk about eight minutes
+after it ends, and ClickHouse starts a month's merge only while more than twice that month's size
+is free. So first compare the largest months with the free space:
+
+```sql
+SELECT table, partition, formatReadableSize(sum(bytes_on_disk)) AS size FROM system.parts
+WHERE database = 'store' AND active
+  AND table IN ('measurements', 'measurements_by_device', 'macro_results', 'uploads', 'device_events')
+GROUP BY table, partition ORDER BY sum(bytes_on_disk) DESC LIMIT 5;
+SELECT formatReadableSize(free_space) FROM system.disks;
+```
+
+Then merge:
 
 ```sql
 OPTIMIZE TABLE store.measurements FINAL;
@@ -297,11 +318,26 @@ OPTIMIZE TABLE store.uploads FINAL;
 OPTIMIZE TABLE store.device_events FINAL;
 ```
 
-Dev's measurements took about five minutes. Without the longer timeout the client gives up after
-300 s while the merge carries on, so check `SELECT table, progress FROM system.merges` before
-running it again. Afterwards no month before the current one holds more than one part, except
-where the feed has written since; the current month keeps gaining parts from the feed, which its
-own merges handle. This lists what is left:
+Dev's measurements took about five minutes. On prod's first load, measurements (23 GiB) took 17
+minutes and each 35 GiB month of macro results about 40. A client that gives up, after 300 s
+without the longer timeout, or a session that closes, does not stop the merge, so check
+`SELECT table, partition_id, progress FROM system.merges` before running a statement again.
+
+A statement that fails with `Not enough free space to merge parts` stopped at a month with less
+than twice its size free. Wait until the parts the earlier merges replaced have left the disk,
+then merge that month alone, and each other month of its size one at a time, with the same wait
+between them:
+
+```sql
+OPTIMIZE TABLE store.macro_results PARTITION ID '<yyyymm>' FINAL;
+```
+
+Then run the table's statement again for the months left. A month the volume never has twice its
+size free for needs a larger volume first (`store-disk`).
+
+Afterwards no month before the current one holds more than one part, except where the feed has
+written since; the current month keeps gaining parts from the feed, which its own merges handle.
+This lists what is left:
 
 ```sql
 SELECT table, partition, count() AS parts FROM system.parts
@@ -395,8 +431,12 @@ ON CONFLICT (record_type, record_id, destination) WHERE claimed_at IS NULL DO NO
 ```
 
 Wait until `SELECT count(*) FROM experiment_data_outbox WHERE record_type = 'metadata_sheet'` reads
-0, then until the feed has sent the last batch, and compare the sheets the store holds with the
-sheets Postgres holds. The two counts match unless a batch went without its schemas, which
+0, which takes seconds (`experiment-data-outbox-waiting` covers a count that stays). Then wait until
+the feed has sent the copies' last commit: `SELECT max(_commit_version) FROM store.metadata_sheets`
+is at least the newest `MERGE` or `DELETE` version that
+`DESCRIBE HISTORY <catalog>.centrum.experiment_custom_metadata` lists. A batch sends its sheets after
+its rows, so a commit's sheets in the store mean its rows went first. Then compare the sheets the
+store holds with the sheets Postgres holds. The two counts match unless a batch went without its schemas, which
 `store-feed-rejects` reports for `metadata_rows`:
 
 ```sql
@@ -438,6 +478,11 @@ no copy of annotations: a read filtered by flags takes the flagged rows from Pos
   and stay there until the new reload passes.
 - **Neither gold nor the store holds the experiment.** The run succeeds and says so. Unless the
   experiment was deleted, check its id.
+- **The run fails with `EXECUTOR_DISK_OUT_OF_SPACE`.** The worker's local disk could not hold the
+  load's shuffle, which for a reload of `all` is every row of a gold table: prod's macro results,
+  41 GB in gold, wrote 172 GB of shuffle and spilled 158 GB more. Nothing is deleted before a
+  table's load has passed. Give the job's worker a node type with more local disk, in the cluster
+  policy and the job (`infrastructure/env/<env>/main.tf`), and run it again.
 - **Rows not sent after six attempts.** The store could not take the load; `store-answers` and
   `store-memory` cover why. Run it again once the store answers: the dedup tokens drop what already
   landed.
