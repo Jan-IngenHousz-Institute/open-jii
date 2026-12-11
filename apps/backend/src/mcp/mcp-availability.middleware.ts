@@ -8,6 +8,7 @@ import {
 import { Injectable, Logger } from "@nestjs/common";
 import type { NestMiddleware } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
+import { ServerResponse } from "node:http";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
@@ -63,9 +64,12 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
 
     if (path !== MCP_PATH) {
       // Keep resource metadata uncached when the adapter sets its response headers.
-      const setHeader = response.setHeader;
       response.setHeader = (name, value) => {
-        setHeader.call(response, name, name.toLowerCase() === "cache-control" ? "no-store" : value);
+        ServerResponse.prototype.setHeader.call(
+          response,
+          name,
+          name.toLowerCase() === "cache-control" ? "no-store" : value,
+        );
         return response;
       };
       response.setHeader("Cache-Control", "no-store");
