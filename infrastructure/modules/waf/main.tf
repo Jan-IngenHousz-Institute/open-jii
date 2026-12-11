@@ -54,6 +54,11 @@ resource "aws_wafv2_web_acl" "main" {
       condition     = !var.enable_mcp_rate_limit || contains(var.protected_request_headers, local.mcp_rate_header)
       error_message = "The MCP rate limit requires data protection for the authorization header."
     }
+    # On the 2026-07-28 MCP revision this header repeats the address a resource read asks for.
+    precondition {
+      condition     = !var.enable_mcp_rate_limit || contains(var.protected_request_headers, "mcp-name")
+      error_message = "An ACL in front of the MCP endpoint requires data protection for the mcp-name header."
+    }
   }
 
   # Rule to block requests for sensitive paths like .git
