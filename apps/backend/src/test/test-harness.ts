@@ -229,22 +229,22 @@ export class TestHarness {
     try {
       await this.clearDatabase();
       await this.clearStore();
-
-      if (this.app) {
-        await this.app.close();
-        this.app = null;
-      }
     } finally {
-      if (this.loggedToSink) {
-        // Nest's global logger still points at the pino root reset below; the other apps run silent.
-        Logger.overrideLogger(false);
-        await resetPinoRoot();
-        this.loggedToSink = false;
-      }
+      const app = this.app;
+      this.app = null;
+      try {
+        await app?.close();
+      } finally {
+        if (this.loggedToSink) {
+          // Nest's global logger still points at the pino root reset below; the other apps run silent.
+          Logger.overrideLogger(false);
+          await resetPinoRoot();
+          this.loggedToSink = false;
+        }
 
-      // Clean up nock
-      nock.cleanAll();
-      nock.enableNetConnect();
+        nock.cleanAll();
+        nock.enableNetConnect();
+      }
     }
   }
 
