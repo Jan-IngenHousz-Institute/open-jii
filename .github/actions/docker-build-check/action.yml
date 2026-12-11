@@ -40,6 +40,14 @@ inputs:
     description: "Whether to scan the built image with Trivy"
     required: false
     default: "true"
+  provenance:
+    description: "Provenance attestation, as build-push-action takes it; empty keeps its default"
+    required: false
+    default: ""
+  sbom:
+    description: "SBOM attestation, as build-push-action takes it; empty keeps its default"
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -63,6 +71,8 @@ runs:
         # Only the scan reads the built image.
         load: ${{ inputs.scan == 'true' }}
         tags: ${{ inputs.image-name }}
+        provenance: ${{ inputs.provenance }}
+        sbom: ${{ inputs.sbom }}
         build-args: |
           ${{ inputs.build-args }}
           APK_REFRESH=${{ steps.day.outputs.day }}

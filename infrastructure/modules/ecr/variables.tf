@@ -16,9 +16,9 @@ variable "environment" {
 }
 
 variable "max_image_count" {
-  description = "Maximum number of images to keep in the repository"
+  description = "Number of images the repository keeps; older ones expire"
   type        = number
-  default     = 5
+  default     = 30
 }
 
 variable "tags" {
