@@ -45,4 +45,16 @@ run "mcp_ip_rule_blocks_with_general_count" {
     ]) == 1
     error_message = "The MCP caller rule must block at 60 requests per minute by Authorization header."
   }
+
+  assert {
+    condition = anytrue([
+      for protection in try(one(aws_wafv2_web_acl.main.data_protection_config).data_protection, []) :
+      protection.action == "SUBSTITUTION" &&
+      !protection.exclude_rate_based_details &&
+      !protection.exclude_rule_match_details &&
+      one(protection.field).field_type == "SINGLE_HEADER" &&
+      contains(one(protection.field).field_keys, "authorization")
+    ])
+    error_message = "WAF must substitute Authorization in rate-based and rule-match details."
+  }
 }
