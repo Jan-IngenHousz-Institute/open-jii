@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Notification } from "@repo/api/domains/notification/notification.schema";
 import * as translations from "@repo/i18n";
+import common from "@repo/i18n/locales/en-US/common.json";
 
 import english from "../../../../packages/i18n/locales/en-US/notifications.json";
 import { NotificationRow } from "./notification-row";
@@ -58,7 +59,7 @@ async function renderRow(notification: Notification, layout: "feed" | "rail" = "
   await i18n.init({
     lng: "en-US",
     defaultNS: "notifications",
-    resources: { "en-US": { notifications: english } },
+    resources: { "en-US": { common, notifications: english } },
     interpolation: { escapeValue: false },
   });
   vi.spyOn(translations, "useTranslation").mockImplementation(
@@ -253,6 +254,28 @@ describe("NotificationRow", () => {
     });
     expect(link).toHaveAttribute("href", "/en-US/platform/account/security");
   });
+
+  it.each([undefined, "offline_access"])(
+    "uses the consent copy for current permissions, with additions %s",
+    async (addedScopes) => {
+      await renderRow({
+        ...passkeyAdded({
+          appName: "Research Notebook",
+          grantedScopes: "openid openjii:read offline_access",
+          ...(addedScopes ? { addedScopes } : {}),
+        }),
+        type: "app_connected",
+      });
+
+      const link = screen.getByRole("link");
+      expect(link).toHaveTextContent(common.auth.consent.read);
+      expect(link).toHaveTextContent(common.auth.consent.signIn);
+      const offline = common.auth.consent.offlineAccess;
+      const newOffline = common.auth.consent.newPermission.replace("{{permission}}", offline);
+      expect(link).toHaveTextContent(addedScopes ? newOffline : offline);
+      if (!addedScopes) expect(link).not.toHaveTextContent(newOffline);
+    },
+  );
 
   it.each([
     ["feed", "W".repeat(160)],

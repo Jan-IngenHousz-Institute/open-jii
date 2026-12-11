@@ -1043,6 +1043,8 @@
       "localRedirect": "This request returns to a service running on your device.",
       "profile": "Can see your name and, if you have one, your profile picture",
       "offlineAccess": "Stays connected after you sign out",
+      "signIn": "Can sign you in with your openJII account",
+      "newPermission": "New permission: {{permission}}",
       "approve": "Approve",
       "decline": "Decline",
       "pending": "Responding to the request…",

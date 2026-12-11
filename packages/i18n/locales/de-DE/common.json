@@ -1043,6 +1043,8 @@
       "localRedirect": "Diese Anfrage führt zu einem Dienst auf Ihrem Gerät.",
       "profile": "Darf Ihren Namen und, falls vorhanden, Ihr Profilbild sehen",
       "offlineAccess": "Bleibt auch nach Ihrer Abmeldung verbunden",
+      "signIn": "Kann Sie mit Ihrem openJII-Konto anmelden",
+      "newPermission": "Neue Berechtigung: {{permission}}",
       "approve": "Genehmigen",
       "decline": "Ablehnen",
       "pending": "Die Anfrage wird beantwortet …",

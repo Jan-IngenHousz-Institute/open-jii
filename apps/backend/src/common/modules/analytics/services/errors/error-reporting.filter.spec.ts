@@ -122,7 +122,11 @@ describe("ErrorReportingFilter", () => {
     const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
     try {
       expect(() => filter.catch(error, host)).toThrow(error);
-      expect(log).toHaveBeenCalledWith(error);
+      expect(log).toHaveBeenCalledWith({
+        msg: "MCP tool request failed",
+        route: "/mcp",
+        status: 500,
+      });
       expect(reporter.reports).toEqual([{ error, properties: { route: "/mcp", status: 500 } }]);
       expect(respond).not.toHaveBeenCalled();
     } finally {

@@ -28,7 +28,7 @@ const appNameSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme"
 const maxAppNameGraphemes = 200;
 
 function displayAppName(name: string | null | undefined): string | undefined {
-  const trimmed = name?.trim();
+  const trimmed = name?.replace(/\p{Bidi_Control}/gu, "").trim();
   if (!trimmed) return;
 
   let graphemes = 0;
@@ -58,19 +58,30 @@ export class NotifyAppConnectionUseCase {
       const { write, sessionUserId } = event;
       if (sessionUserId !== write.userId) return success(undefined);
 
-      const canRead = write.scopesAfter.includes(MCP_SCOPES.read);
-      if (!write.created && (!canRead || write.scopesBefore.includes(MCP_SCOPES.read))) {
+      const { scopesAfter, scopesBefore } = write;
+      const addedScopes = scopesAfter.filter((scope) => !scopesBefore.includes(scope));
+      if (!write.created && addedScopes.length === 0) {
         return success(undefined);
       }
 
-      const appName = await this.approvals.findAppName(write.clientId);
+      const appName = await this.approvals.findAppName(write.clientId).catch(() => {
+        this.logger.warn({
+          msg: "Could not read the app name for an app connection notice",
+          consentId: write.approvalId,
+          userId: write.userId,
+        });
+        return undefined;
+      });
       return this.send(
         write.userId,
+        write.approvalId,
         {
           type: "app_connected",
           params: {
             appName: displayAppName(appName),
-            readAccess: canRead ? "true" : undefined,
+            readAccess: scopesAfter.includes(MCP_SCOPES.read) ? "true" : undefined,
+            grantedScopes: scopesAfter.join(" "),
+            addedScopes: write.created ? undefined : addedScopes.join(" "),
             connectedAt: write.savedAt.toISOString(),
           },
         },
@@ -88,6 +99,7 @@ export class NotifyAppConnectionUseCase {
 
     return this.send(
       userId,
+      consentId,
       { type: "app_disconnected", params: { appName: displayAppName(appName) } },
       `app-disconnected:${consentId}`,
     );
@@ -95,6 +107,7 @@ export class NotifyAppConnectionUseCase {
 
   private async send(
     userId: string,
+    consentId: string,
     notice: AppConnectionNotice,
     dedupeKey: string,
   ): Promise<Result<void>> {
@@ -110,8 +123,8 @@ export class NotifyAppConnectionUseCase {
         msg: "Failed to notify the owner about an app connection change",
         operation: "notify-app-connection",
         type: notice.type,
+        consentId,
         userId,
-        error: dispatched.error,
       });
       return failure(dispatched.error);
     }

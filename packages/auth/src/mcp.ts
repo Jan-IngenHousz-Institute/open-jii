@@ -37,3 +37,7 @@ export const mcpScopesSupported = [MCP_SCOPES.read];
 export const oauthScopes = ["openid", "profile", "offline_access", ...mcpScopesSupported];
 
 export const defaultOAuthScopes = ["openid", "offline_access", MCP_SCOPES.read];
+
+export const oauthConsentPageSize = 100;
+
+export const oauthSupportedPrompts = ["login", "consent", "none"];

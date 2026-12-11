@@ -8,6 +8,7 @@ import { Children, isValidElement } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import type ConsentPage from "~/app/[locale]/(auth)/oauth/consent/page";
 import type { PublicNavbar as PublicNavbarComponent } from "~/components/navigation/public-navbar";
 import { env } from "~/env";
@@ -87,8 +88,11 @@ function request(overrides: Record<string, SearchParamType> = {}) {
 function mountApp(status = 200) {
   const lookup = vi.fn();
   server.use(
-    http.get(`${provider}/public-client`, ({ request }) => {
-      lookup(new URL(request.url).searchParams.get("client_id"));
+    http.post(`${provider}/public-client-prelogin`, async ({ request }) => {
+      const body = z
+        .object({ client_id: z.string(), oauth_query: z.string() })
+        .parse(await request.json());
+      lookup(body.client_id, new URLSearchParams(body.oauth_query).get("sig"));
       return HttpResponse.json({ client_name: appName }, { status });
     }),
   );
@@ -116,7 +120,7 @@ describe("App consent", () => {
     const lookup = mountApp();
     await showConsent();
 
-    expect(lookup).toHaveBeenCalledWith("research-app");
+    expect(lookup).toHaveBeenCalledWith("research-app", "signed");
     expect(screen.getByRole("heading", { name: `Connect ${appName}` })).toBeVisible();
     expect(screen.getByText(`openJII account: ${email}`)).toBeVisible();
     const items = within(screen.getByRole("main")).getAllByRole("listitem");
@@ -200,7 +204,7 @@ describe("App consent", () => {
 
   it("shows a metadata client's host, a different redirect host and its unverified status", async () => {
     server.use(
-      http.get(`${provider}/public-client`, () =>
+      http.post(`${provider}/public-client-prelogin`, () =>
         HttpResponse.json({ client_name: "Research\u202e Notebook" }),
       ),
     );
@@ -235,12 +239,22 @@ describe("App consent", () => {
     ["loses its connection", () => HttpResponse.error()],
     ["returns a blank name", () => HttpResponse.json({ client_name: " " })],
   ])("shows a readable error when the app lookup %s", async (_reason, response) => {
-    server.use(http.get(`${provider}/public-client`, response));
+    server.use(http.post(`${provider}/public-client-prelogin`, response));
     await showConsent();
 
     expect(screen.getByRole("alert")).toHaveTextContent(
       "could not load information about this app",
     );
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("shows no app or approval controls when the server refuses the signature", async () => {
+    const lookup = mountApp(401);
+    await showConsent(request({ sig: "invalid" }));
+
+    expect(lookup).toHaveBeenCalledWith("research-app", "invalid");
+    expect(screen.getByRole("alert")).toHaveTextContent("missing, invalid, or expired");
+    expect(screen.queryByText(appName)).toBeNull();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
