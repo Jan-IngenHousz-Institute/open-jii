@@ -33,9 +33,9 @@ export interface ToolEntry<Name extends string = string> {
 const WHO_AM_I = "who_am_i";
 const SEARCH = "search";
 const LIST_EXPERIMENTS = "list_experiments";
-const GET_EXPERIMENT = "get_experiment";
+const FETCH = "fetch";
 
-export const TOOL_NAMES = [WHO_AM_I, SEARCH, LIST_EXPERIMENTS, GET_EXPERIMENT] as const;
+export const TOOL_NAMES = [WHO_AM_I, SEARCH, LIST_EXPERIMENTS, FETCH] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 export const TOOL_REGISTRY = {
@@ -81,7 +81,7 @@ export const TOOL_REGISTRY = {
     description:
       "Lists experiments you can open, one page at a time, with their ids, names, status, " +
       "visibility and links. Archived experiments are excluded. Use it to browse experiments " +
-      "or find an id for get_experiment.",
+      "or find an id for fetch.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,
@@ -93,13 +93,16 @@ export const TOOL_REGISTRY = {
     catalogueSection: "finding-work",
     ticket: "OJD-2815",
   },
-  [GET_EXPERIMENT]: {
-    name: GET_EXPERIMENT,
-    title: "Read an experiment",
+  [FETCH]: {
+    name: FETCH,
+    title: "Read an experiment, protocol, macro or workbook",
     description:
-      "Reads an experiment by id, including an archived one you can open, and returns its name, " +
-      "description, status, visibility, owning organization and link. Use it when you already " +
-      "know the experiment id.",
+      "Reads one experiment, protocol, macro or workbook you can open, by the id that search or " +
+      "list_experiments returned, and returns its link, its openjii:// address and its content as " +
+      "JSON: the fields shown on its page, a protocol's code, a macro's source or a workbook's " +
+      "cells. Pass the type search returned with the id when you have it. Content longer than " +
+      "50,000 characters comes in parts: while nextOffset is not null, call fetch again with the " +
+      "same id and offset set to nextOffset to read the next part.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,
@@ -107,8 +110,8 @@ export const TOOL_REGISTRY = {
       idempotentHint: true,
       openWorldHint: false,
     },
-    area: "experiments",
+    area: "search",
     catalogueSection: "reading-work",
-    ticket: "OJD-2815",
+    ticket: "OJD-2818",
   },
 } satisfies { [Name in ToolName]: ToolEntry<Name> };

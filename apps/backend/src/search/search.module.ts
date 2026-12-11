@@ -13,11 +13,12 @@ import { ANALYTICS_PORT } from "./core/ports/analytics.port";
 import { GlobalSearchRepository } from "./core/repositories/global-search.repository";
 import { LegacyListController } from "./presentation/legacy-list.controller";
 import { ResourceListService } from "./presentation/resource-list.service";
+import { FetchTools } from "./presentation/fetch.tools";
 import { SearchController } from "./presentation/search.controller";
 import { SearchTools } from "./presentation/search.tools";
 
 @Module({
-  // Imported modules export the repositories the global-search use case composes.
+  // Imported modules export the repositories search composes and the use cases fetch reads through.
   imports: [
     AnalyticsModule,
     ExperimentModule,
@@ -33,6 +34,7 @@ import { SearchTools } from "./presentation/search.tools";
     ResourceListService,
     GlobalSearchUseCase,
     SearchTools,
+    FetchTools,
     {
       provide: ANALYTICS_PORT,
       useExisting: AnalyticsAdapter,
