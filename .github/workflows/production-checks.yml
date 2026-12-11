@@ -40,7 +40,7 @@ jobs:
       - name: Load Backend App Module in the image
         shell: bash
         run: >-
-          docker run --rm -e BETTER_AUTH_SECRET=image-smoke-test-placeholder-secret --entrypoint node
+          docker run --rm --network none -e AUTH_SECRET="$(openssl rand -hex 32)" --entrypoint node
           open-jii-backend:pr-check --input-type=module -e "await import('./dist/app.module.js')"
 
   database:
