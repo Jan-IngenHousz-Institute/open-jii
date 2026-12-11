@@ -4,10 +4,9 @@ import type { Options } from "pino-http";
 import { pinoConfig, redactRequestUrl, setLogPolicy } from "@repo/analytics";
 
 import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
-import { bridgedOperation } from "../../mcp/operation-principal";
 import { classNameOf, errorCodeOf } from "../utils/error-names";
 import { agentLogFields, isAgentLogMessage, WITHHELD_MESSAGE } from "./agent-log-fields";
-import { agentCaller } from "./agent-requests";
+import { agentCaller, bridgedOperation } from "./agent-requests";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null) return false;
