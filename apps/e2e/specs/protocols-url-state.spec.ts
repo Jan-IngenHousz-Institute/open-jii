@@ -42,11 +42,15 @@ async function withFixtureDb<T>(run: (sql: postgres.Sql) => Promise<T>): Promise
   }
 }
 
-/** 25 extra multispeq protocols so `family=multispeq` has 31 rows: a genuine, unclamped page 2. */
-async function ensureOverflowProtocols(): Promise<void> {
-  await withFixtureDb(async (sql) => {
-    const rows = await sql<{ id: string; organizationId: string | null; createdBy: string }[]>`
-      select p.id, p.organization_id as "organizationId", p.created_by as "createdBy"
+/**
+ * 25 extra multispeq protocols so `family=multispeq` has 31 rows: a genuine, unclamped page 2.
+ * Inserted in one transaction and removed by id, so a failed setup leaves nothing behind and the
+ * teardown never touches rows another user or run created under the same name.
+ */
+async function insertOverflowProtocols(): Promise<string[]> {
+  return withFixtureDb(async (sql) => {
+    const rows = await sql<{ organizationId: string | null; createdBy: string }[]>`
+      select p.organization_id as "organizationId", p.created_by as "createdBy"
       from protocols p
       join users u on u.id = p.created_by
       where u.email = ${seedEmail} and p.name = '[Seed] Chlorophyll Fluorescence v1'
@@ -54,26 +58,32 @@ async function ensureOverflowProtocols(): Promise<void> {
     `;
     const source = rows.at(0);
     if (!source) throw new Error("Seed protocol fixture not found; cannot anchor overflow rows");
-    await sql`delete from protocols where name like ${OVERFLOW_PREFIX + "%"}`;
-    for (let index = 1; index <= OVERFLOW_COUNT; index += 1) {
-      const name = `${OVERFLOW_PREFIX} ${String(index).padStart(2, "0")}`;
-      await sql`
-        insert into protocols (name, family, code, created_by, organization_id)
-        values (
-          ${name},
-          'multispeq',
-          ${sql.json([{ _protocol_set: [{ label: "Overflow" }] }])},
-          ${source.createdBy},
-          ${source.organizationId}
-        )
-      `;
-    }
+    return sql.begin(async (tx) => {
+      const ids: string[] = [];
+      for (let index = 1; index <= OVERFLOW_COUNT; index += 1) {
+        const name = `${OVERFLOW_PREFIX} ${String(index).padStart(2, "0")}`;
+        const [row] = await tx<[{ id: string }]>`
+          insert into protocols (name, family, code, created_by, organization_id)
+          values (
+            ${name},
+            'multispeq',
+            ${tx.json([{ _protocol_set: [{ label: "Overflow" }] }])},
+            ${source.createdBy},
+            ${source.organizationId}
+          )
+          returning id
+        `;
+        ids.push(row.id);
+      }
+      return ids;
+    });
   });
 }
 
-async function removeOverflowProtocols(): Promise<void> {
+async function removeOverflowProtocols(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
   await withFixtureDb(async (sql) => {
-    await sql`delete from protocols where name like ${OVERFLOW_PREFIX + "%"}`;
+    await sql`delete from protocols where id in ${sql(ids)}`;
   });
 }
 
@@ -210,8 +220,9 @@ test("an old link with spaces, punctuation, ampersand and Unicode in the search 
 });
 
 test("a valid non-default page reaches the API and renders its own rows", async ({ page }) => {
-  await ensureOverflowProtocols();
+  let overflowIds: string[] = [];
   try {
+    overflowIds = await insertOverflowProtocols();
     const sort = JSON.stringify([{ field: "name", direction: "asc" }]);
     const response = page.waitForResponse(
       (candidate) =>
@@ -234,7 +245,7 @@ test("a valid non-default page reaches the API and renders its own rows", async 
     await expect(page.getByRole("link", { name: /^\[Seed\]/ })).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get("page")).toBe("2");
   } finally {
-    await removeOverflowProtocols();
+    await removeOverflowProtocols(overflowIds);
   }
 });
 
@@ -245,6 +256,7 @@ test("rapid tick, tick, untick leaves only the first option in the picker, URL a
   await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByRole("option", { name: "Family" }).click();
   const values = page.getByRole("listbox", { name: "Family" });
+  const traceStart = traces.get(page)?.length ?? 0;
   // Armed before the first tick, so it captures the actual request that one query produces.
   const firstTick = page.waitForResponse(
     (candidate) =>
@@ -272,6 +284,11 @@ test("rapid tick, tick, untick leaves only the first option in the picker, URL a
   await expect(page.getByRole("group", { name: "Family is Ambyte" })).toHaveCount(0);
   await expect(page).toHaveURL((url) => url.searchParams.get("family") === "multispeq");
   expect(arrayParam(firstRequest.url(), "family")).toEqual(["multispeq"]);
+  // Filter edits write the URL in the browser only, so the list route is never re-rendered.
+  const listRscRequests = (traces.get(page) ?? [])
+    .slice(traceStart)
+    .filter((entry) => entry.event === "rsc-request" && new URL(entry.url).pathname === listPath);
+  expect(listRscRequests).toEqual([]);
 });
 
 test("ticking a filter flushes a pending search term", async ({ page }) => {
