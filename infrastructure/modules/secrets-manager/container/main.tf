@@ -7,5 +7,14 @@ resource "aws_secretsmanager_secret" "secret" {
   recovery_window_in_days = var.recovery_window_in_days
   kms_key_id              = var.kms_key_id
 
+  # Secrets Manager keeps each replica in step with every new value, and a replica stays readable
+  # while the primary's region is down.
+  dynamic "replica" {
+    for_each = toset(var.replica_regions)
+    content {
+      region = replica.value
+    }
+  }
+
   tags = var.tags
 }

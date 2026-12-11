@@ -13,6 +13,7 @@
     "build": "tsc --build tsconfig.build.json",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "cms:models": "tsx src/commands/cms-models.ts",
+    "cost:read": "tsx src/commands/cost-read.ts",
     "env:generate": "tsx src/generate-env.ts",
     "grafana:auth": "tsx src/commands/grafana-auth.ts",
     "grafana:get": "tsx src/commands/grafana-get.ts",
@@ -43,6 +44,7 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-cost-explorer": "catalog:aws-sdk",
     "@aws-sdk/client-kinesis": "catalog:aws-sdk",
     "@aws-sdk/client-s3": "catalog:aws-sdk",
     "@aws-sdk/client-secrets-manager": "catalog:aws-sdk",
