@@ -43,10 +43,11 @@ import { PublishVersionUseCase } from "../workbooks/application/use-cases/publis
 import {
   InternalOperationDispatch,
   MAX_OPERATION_RESPONSE_BYTES,
+  OPERATION_CANCELLED_STATUS,
   OPERATION_TIMEOUT_MS,
 } from "./internal-operation-dispatch";
 import type { OperationLimits } from "./internal-operation-dispatch";
-import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-availability.middleware";
+import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-routes";
 import { ENROLLED_OPERATIONS, enrolledOperation } from "./operation-catalogue";
 
 const app = TestHarness.App;
@@ -1110,15 +1111,17 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
 
   it("answers a published version with private sources as the web API does for a workbook reader", async () => {
     const f = await fixtures();
+    const protocolCode = [{ sentinel: "frozen protocol code" }];
+    const macroCode = "print('frozen macro code')";
     const protocol = await app.createProtocol({
       name: "Publisher's private protocol",
-      code: [{ sentinel: "frozen protocol code" }],
+      code: protocolCode,
       createdBy: f.owner.id,
       visibility: "private",
     });
     const macro = await app.createMacro({
       name: "Publisher's private macro",
-      code: "print('frozen macro code')",
+      code: macroCode,
       language: "python",
       createdBy: f.owner.id,
       visibility: "private",
@@ -1137,30 +1140,65 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
     const { experiment } = await app.createExperiment({
       name: "Publisher's private experiment",
       userId: f.owner.id,
+      visibility: "private",
     });
     await app.database
       .update(experiments)
       .set({ workbookId: workbook.id, workbookVersionId: published.value.id })
       .where(eq(experiments.id, experiment.id));
 
-    // The second researcher can read the workbook but neither of its sources.
-    for (const name of ["protocols", "macros"] as const) {
-      const id = name === "protocols" ? protocol.id : macro.id;
-      const source = await app.get(`/api/v1/${name}/${id}`).set("Cookie", f.other.cookie);
-      expect(source.status, name).toBeGreaterThanOrEqual(400);
+    for (const [operation, id] of [
+      ["protocols.getProtocol", protocol.id],
+      ["macros.getMacro", macro.id],
+      ["experiments.getExperiment", experiment.id],
+    ] as const) {
+      expect((await rest(operation, { id }, f.owner.cookie)).status, operation).toBe(200);
+      expect((await rest(operation, { id }, f.other.cookie)).status, operation).toBe(403);
     }
-    const listed = await rest("workbooks.listWorkbooks", {}, f.other.cookie);
-    expect(JSON.stringify(listed.body)).toContain(workbook.id);
 
     await withClients([f.other.token], async (otherMcp) => {
-      for (const [name, input] of [
-        ["workbooks.listWorkbooks", {}],
-        ["workbooks.listWorkbooks", { search: "Shared workbook", page: 1 }],
-        ["workbooks.listWorkbookVersions", { id: workbook.id }],
-        ["workbooks.getWorkbookVersion", { id: workbook.id, versionId: published.value.id }],
-      ] as const) {
-        await expectSameAnswer(otherMcp, name, input, f.other.cookie);
-      }
+      const listed = await expectSameAnswer(
+        otherMcp,
+        "workbooks.listWorkbooks",
+        {},
+        f.other.cookie,
+      );
+      expect(listed.status).toBe(200);
+      // OJD-2884: the web API can count an experiment the reader cannot open. Assert parity
+      // above and the field's presence here so the eventual count correction can pass.
+      const rows = z.array(z.object({ id: z.string(), experimentCount: z.number().optional() }));
+      const row = rows.parse(listed.body).find(({ id }) => id === workbook.id);
+      expect(row?.experimentCount).toEqual(expect.any(Number));
+      const page = await expectSameAnswer(
+        otherMcp,
+        "workbooks.listWorkbooks",
+        { search: "Shared workbook", page: 1 },
+        f.other.cookie,
+      );
+      expect(page.status).toBe(200);
+      expect(z.object({ items: rows }).parse(page.body).items).toContainEqual(row);
+      const versions = await expectSameAnswer(
+        otherMcp,
+        "workbooks.listWorkbookVersions",
+        { id: workbook.id },
+        f.other.cookie,
+      );
+      expect(versions.status).toBe(200);
+      expect(versions.body).toContainEqual(expect.objectContaining({ id: published.value.id }));
+      const version = await expectSameAnswer(
+        otherMcp,
+        "workbooks.getWorkbookVersion",
+        { id: workbook.id, versionId: published.value.id },
+        f.other.cookie,
+      );
+      expect(version.status).toBe(200);
+      expect(version.body).toMatchObject({
+        id: published.value.id,
+        entitySnapshots: {
+          protocols: { [protocol.id]: { code: protocolCode } },
+          macros: { [macro.id]: { code: macroCode } },
+        },
+      });
     });
   });
 
@@ -1437,13 +1475,60 @@ describe("internal operation dispatch", () => {
     const user = await principal();
     const dispatch = dispatchWith({ timeoutMs: 1 });
     try {
-      await expect(dispatch.get("/api/v1/workbooks", user)).rejects.toThrow(
-        "The read took longer than 0.001 seconds. Narrow the request, for example with a search " +
+      await expect(dispatch.get("/api/v1/workbooks", user)).rejects.toMatchObject({
+        status: 504,
+        message:
+          "The read took longer than 0.001 seconds. Narrow the request, for example with a search " +
           "term or a page, and try again.",
-      );
+      });
       await expect(
         app.module.get(InternalOperationDispatch).get("/api/v1/workbooks", user),
       ).resolves.toHaveLength(1);
+    } finally {
+      dispatch.onApplicationShutdown();
+    }
+  });
+
+  it("preserves a failure unrelated to the caller's abort", async () => {
+    const user = await principal();
+    const caller = new AbortController();
+    const failure = new Error("Unrelated connection failure");
+    class BrokenDispatch extends InternalOperationDispatch {
+      protected override send(): Promise<IncomingMessage> {
+        caller.abort();
+        return Promise.reject(failure);
+      }
+    }
+    const dispatch = new BrokenDispatch(app.module.get(HttpAdapterHost));
+    try {
+      await expect(dispatch.get("/api/v1/workbooks", user, { signal: caller.signal })).rejects.toBe(
+        failure,
+      );
+    } finally {
+      dispatch.onApplicationShutdown();
+    }
+  });
+
+  it("cancels the read after the response headers have arrived", async () => {
+    const user = await principal();
+    const caller = new AbortController();
+    const upstream = createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "application/json" }).flushHeaders();
+    });
+    class StreamedDispatch extends InternalOperationDispatch {
+      protected override async send(sent: Parameters<InternalOperationDispatch["send"]>[0]) {
+        const response = await super.send(sent);
+        setImmediate(() => caller.abort());
+        return response;
+      }
+    }
+    const dispatch = new StreamedDispatch({
+      httpAdapter: { getHttpServer: () => upstream },
+    } as unknown as HttpAdapterHost);
+    try {
+      await expect(
+        dispatch.get("/api/v1/workbooks", user, { signal: caller.signal }),
+      ).rejects.toMatchObject({ status: OPERATION_CANCELLED_STATUS });
     } finally {
       dispatch.onApplicationShutdown();
     }
@@ -1480,7 +1565,10 @@ describe("internal operation dispatch", () => {
     try {
       await expect(
         dispatch.get("/api/v1/workbooks", user, { signal: caller.signal }),
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({
+        message: "The read was cancelled.",
+        status: OPERATION_CANCELLED_STATUS,
+      });
       expect(dispatch.waiting).toBe(0);
       if (!inner) throw new Error("The read never reached the API");
       if (!inner.closed) await once(inner, "close");

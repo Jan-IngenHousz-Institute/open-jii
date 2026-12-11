@@ -2,20 +2,24 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { IncomingMessage } from "node:http";
 
-const agents = new AsyncLocalStorage<AuthInfo>();
+const agents = new AsyncLocalStorage<{ caller: AuthInfo; bridgedRequest?: IncomingMessage }>();
 
 /**
  * Runs `fn` as a request an external agent made with this verified token. Every log line written
  * meanwhile keeps only the fields `backend-logger.ts` allows, so what the agent asked for stays out.
  * A request made on an agent's behalf, such as an inner loopback call, must run under this too.
  */
-export function runAsAgent<T>(caller: AuthInfo, fn: () => T): T {
-  return agents.run(caller, fn);
+export function runAsAgent<T>(caller: AuthInfo, fn: () => T, bridgedRequest?: IncomingMessage): T {
+  return agents.run({ caller, bridgedRequest }, fn);
 }
 
 /** The verified token of the agent whose request is running, if one is. */
 export function agentCaller(): AuthInfo | undefined {
-  return agents.getStore();
+  return agents.getStore()?.caller;
+}
+
+export function agentBridgedRequest(): IncomingMessage | undefined {
+  return agents.getStore()?.bridgedRequest;
 }
 
 export function isCimdClientIdWithQuery(clientId: string): boolean {

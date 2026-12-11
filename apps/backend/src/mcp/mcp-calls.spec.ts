@@ -24,8 +24,8 @@ import { runAsAgent } from "../common/config/agent-requests";
 import { ExperimentRepository } from "../experiments/core/repositories/experiment.repository";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
-import { MCP_PATH } from "./mcp-availability.middleware";
 import { MCP_CALL_MESSAGE, McpCalls, UNKNOWN_TARGET, settle } from "./mcp-calls";
+import { MCP_PATH } from "./mcp-routes";
 
 const app = TestHarness.App;
 const agent = "https://agent.example.org/oauth-client.json";

@@ -3,13 +3,13 @@ import { METHODS } from "node:http";
 import { zFetchItemType } from "@repo/api/domains/search/fetch.tools.schema";
 import { TOOL_NAMES } from "@repo/mcp/tool-registry";
 
-import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
 import {
   MCP_CALL_MESSAGE,
   MCP_CALL_OUTCOMES,
   MCP_CALL_REASONS,
   UNKNOWN_TARGET,
 } from "../../mcp/mcp-calls";
+import { MCP_PATH } from "../../mcp/mcp-routes";
 import { ENROLLED_OPERATIONS } from "../../mcp/operation-catalogue";
 import { isClassName, isErrorCode } from "../utils/error-names";
 import { agentCaller, agentLogClientId } from "./agent-requests";

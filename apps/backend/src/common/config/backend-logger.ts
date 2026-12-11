@@ -4,7 +4,7 @@ import type { Options } from "pino-http";
 
 import { pinoConfig, redactRequestUrl, setLogPolicy } from "@repo/analytics";
 
-import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
+import { MCP_PATH } from "../../mcp/mcp-routes";
 import { classNameOf, errorCodeOf } from "../utils/error-names";
 import { agentLogFields, isAgentLogMessage, WITHHELD_MESSAGE } from "./agent-log-fields";
 import { agentCaller, bridgedOperation } from "./agent-requests";
