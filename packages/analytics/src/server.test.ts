@@ -86,6 +86,24 @@ describe("reportException", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("acknowledges a capture only when the client accepts it", async () => {
+    const onCaptured = vi.fn();
+    const report = { service: "backend", environment: "dev", onCaptured } as const;
+    const error = new Error("boom");
+    await reportException(null, error, report);
+    expect(onCaptured).not.toHaveBeenCalled();
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    client.captureException.mockImplementationOnce(() => {
+      throw new Error("offline");
+    });
+    await reportException(client, error, report);
+    expect(onCaptured).not.toHaveBeenCalled();
+
+    await reportException(client, error, report);
+    expect(onCaptured).toHaveBeenCalledOnce();
+  });
+
   it("never throws, so a PostHog outage cannot change a response", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     client.captureExceptionImmediate.mockRejectedValueOnce(new Error("offline"));

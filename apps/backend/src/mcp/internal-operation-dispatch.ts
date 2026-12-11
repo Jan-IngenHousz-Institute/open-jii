@@ -19,6 +19,7 @@ import { addAbortSignal } from "node:stream";
 import { z } from "zod";
 
 import { runAsAgent } from "../common/config/agent-requests";
+import type { BridgedRequest } from "../common/config/agent-requests";
 import { bindOperationPrincipal } from "./operation-principal";
 import type { OperationPrincipal } from "./operation-principal";
 
@@ -40,6 +41,9 @@ export class OperationCancelledException extends HttpException {
   }
 }
 
+/** Only the gateway wrapper for a failure the inner HTTP pipeline already reported. */
+export class ReportedOperationFailure extends BadGatewayException {}
+
 /** What a read carries from the MCP call that runs it. */
 export interface OperationCall {
   /** The MCP request's log id, which the read's own log lines then carry. */
@@ -50,6 +54,12 @@ export interface OperationCall {
   operation?: string;
   /** The agent's verified token, which puts the read's log lines under the agent logging policy. */
   agent?: AuthInfo;
+}
+
+interface PendingOperation extends OperationCall {
+  path: string;
+  principal: OperationPrincipal;
+  bridge?: BridgedRequest;
 }
 
 const LOOPBACK_HOST = "127.0.0.1";
@@ -68,10 +78,7 @@ const NO_ANSWER = "The read did not return an answer this tool can pass on.";
  */
 @Injectable()
 export class InternalOperationDispatch implements OnApplicationShutdown {
-  protected readonly pending = new Map<
-    string,
-    { path: string; principal: OperationPrincipal } & OperationCall
-  >();
+  protected readonly pending = new Map<string, PendingOperation>();
   private readonly agent = new Agent({ keepAlive: true });
   private readonly server = createServer((req, res) => this.receive(req, res));
   private readonly limits: OperationLimits;
@@ -99,11 +106,12 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     const nonce = randomBytes(32).toString("base64url");
     const deadline = AbortSignal.timeout(this.limits.timeoutMs);
     const signal = caller.signal ? AbortSignal.any([deadline, caller.signal]) : deadline;
-    this.pending.set(nonce, { ...caller, path, principal });
+    const dispatch: PendingOperation = { ...caller, path, principal };
+    this.pending.set(nonce, dispatch);
     try {
       signal.throwIfAborted();
       const response = await this.send({ port, path, nonce, signal });
-      return await this.readResponse(addAbortSignal(signal, response));
+      return await this.readResponse(addAbortSignal(signal, response), dispatch.bridge);
     } catch (error) {
       if (signal.aborted && (error === signal.reason || abortCauseIs(error, signal.reason))) {
         if (deadline.aborted && signal.reason === deadline.reason) {
@@ -197,12 +205,13 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     // The receiver runs in the loopback connection's context, not the MCP request's, so the agent's
     // logging policy is set again for every line the read writes.
     const emit = () => api.emit("request", req, res);
-    if (!(dispatch.agent ? runAsAgent(dispatch.agent, emit, req) : emit())) {
+    dispatch.bridge = { request: req };
+    if (!(dispatch.agent ? runAsAgent(dispatch.agent, emit, dispatch.bridge) : emit())) {
       res.writeHead(500).end();
     }
   }
 
-  private async readResponse(response: IncomingMessage): Promise<unknown> {
+  private async readResponse(response: IncomingMessage, bridge?: BridgedRequest): Promise<unknown> {
     const tooLarge = () => {
       response.destroy();
       return new PayloadTooLargeException(
@@ -235,6 +244,9 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
       status === 404 && refusal.success && refusal.data.message.startsWith("Cannot GET /");
     if (status >= 400 && status < 500 && refusal.success && !unmatched) {
       throw new HttpException(refusal.data.message, status);
+    }
+    if (status >= 500 && bridge?.reportedStatus === status) {
+      throw new ReportedOperationFailure(NO_ANSWER);
     }
     throw new BadGatewayException(NO_ANSWER);
   }

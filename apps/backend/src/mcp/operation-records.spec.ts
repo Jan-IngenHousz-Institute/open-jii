@@ -1,4 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { BadGatewayException, GatewayTimeoutException } from "@nestjs/common";
 import { MCP_MODULE_OPTIONS, McpRegistry } from "@nestjs/mcp";
 import type { McpModuleOptions } from "@nestjs/mcp";
 import { once } from "node:events";
@@ -54,6 +55,23 @@ async function exceptionProperties(id: string) {
 
 function reportsForCall() {
   const { id } = z.object({ id: z.string() }).parse(records()[0]?.req);
+  return exceptionProperties(id);
+}
+
+function reportsForFailure(operation: string, status = 502) {
+  const tool = TOOL_REGISTRY.call_operation.name;
+  expect(records()).toEqual([
+    expect.objectContaining({ tool, operation, outcome: "failed", reason: "error" }),
+  ]);
+  const { id } = z.object({ id: z.string() }).parse(records()[0].req);
+  expect(lines().filter(({ msg }) => msg === "MCP request failed")).toEqual([
+    expect.objectContaining({
+      tool,
+      status,
+      route: MCP_PATH,
+      req: { id, method: "POST", url: MCP_PATH },
+    }),
+  ]);
   return exceptionProperties(id);
 }
 
@@ -157,16 +175,16 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
           arguments: { name, input: { id: workbook.id, versionId } },
         });
         expect(answer.isError).toBe(true);
-        const reports = await reportsForCall();
+        const reports = await reportsForFailure(name);
         expect(JSON.stringify(reports)).not.toContain(field);
-        expect(reports).toContainEqual(
+        expect(reports).toEqual([
           expect.objectContaining({
             operation: name,
             status: 500,
             errorName: "ORPCError",
             errorCode: "INTERNAL_SERVER_ERROR",
           }),
-        );
+        ]);
         expect(JSON.stringify(reports)).not.toMatch(/"(issues|cause|error_data)"/);
 
         const restRequestId = crypto.randomUUID();
@@ -202,11 +220,59 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
             })
           ).isError,
         ).toBe(true);
-        const reports = await reportsForCall();
-        expect(reports).toContainEqual(
+        const reports = await reportsForFailure(name);
+        expect(reports).toEqual([
           expect.objectContaining({ operation: name, status: 500, errorName: "TypeError" }),
-        );
+        ]);
         expect(JSON.stringify(reports)).not.toContain("sentinel-private-");
+      } finally {
+        await client.close();
+      }
+    });
+
+    it("reports the wrapper if capturing the inner failure threw", async () => {
+      const userId = await app.createTestUser();
+      const name = "workbooks.listWorkbookVersions";
+      const postHogClient = getPostHogServerClient();
+      if (!postHogClient) throw new Error("Missing PostHog test client");
+      vi.spyOn(CanAccessGuard.prototype, "decide").mockRejectedValueOnce(new Error("guard failed"));
+      vi.spyOn(postHogClient, "captureException").mockImplementationOnce(() => {
+        throw new Error("capture failed");
+      });
+      const client = await connect(userId, revision);
+      try {
+        const answer = await client.callTool({
+          name: TOOL_REGISTRY.call_operation.name,
+          arguments: { name, input: { id: crypto.randomUUID() } },
+        });
+        expect(answer.isError).toBe(true);
+        expect(await reportsForFailure(name)).toEqual([
+          expect.objectContaining({ tool: "call_operation", status: 502 }),
+        ]);
+      } finally {
+        await client.close();
+      }
+    });
+
+    const diagnostic = crypto.randomUUID();
+    it.each([
+      ["a timeout", new GatewayTimeoutException(diagnostic), 504],
+      ["an unrelated gateway error", new BadGatewayException(diagnostic), 502],
+      ["an unexpected dispatch error", new Error(diagnostic), 500],
+    ] as const)("still reports %s once", async (_label, error, status) => {
+      const userId = await app.createTestUser();
+      const name = "protocols.listProtocols";
+      vi.spyOn(app.module.get(InternalOperationDispatch), "get").mockRejectedValueOnce(error);
+      const client = await connect(userId, revision);
+      try {
+        const answer = await client.callTool({
+          name: TOOL_REGISTRY.call_operation.name,
+          arguments: { name, input: {} },
+        });
+        expect(answer.isError).toBe(true);
+        const reports = await reportsForFailure(name, status);
+        expect(reports).toEqual([expect.objectContaining({ tool: "call_operation", status })]);
+        expect(JSON.stringify(reports)).not.toContain(diagnostic);
       } finally {
         await client.close();
       }
