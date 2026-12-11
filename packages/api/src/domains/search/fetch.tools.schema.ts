@@ -22,6 +22,10 @@ export const zFetchToolInput = z.strictObject({
     .min(0)
     .default(0)
     .describe("Where to start reading the content; pass the previous part's nextOffset"),
+  revision: z
+    .string()
+    .optional()
+    .describe("The revision the earlier parts returned; required when offset is above 0"),
 });
 
 export const zFetchToolOutput = z.object({
@@ -39,6 +43,10 @@ export const zFetchToolOutput = z.object({
     .min(1)
     .nullable()
     .describe("Where the next part starts, or null when this part ends the content"),
+  revision: z
+    .string()
+    .min(1)
+    .describe("Identifies this version of the content; pass it back to read the next part"),
 });
 
 export type FetchToolOutput = z.infer<typeof zFetchToolOutput>;
