@@ -68,6 +68,16 @@ variable "pipeline_quiet_hours" {
   default = null
 }
 
+variable "heartbeat_quiet_hours" {
+  description = "Where the heartbeat export stops for the night: the hour it has stopped by, and the hour of the next morning by which it has run again. Between the two, every day, a silent collector is not judged against data delivery."
+  type = object({
+    from_hour  = number
+    until_hour = number
+    timezone   = string
+  })
+  default = null
+}
+
 variable "log_retention_days" {
   description = "CloudWatch log retention for the status publisher's log group"
   type        = number
