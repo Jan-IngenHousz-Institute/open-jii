@@ -5,15 +5,17 @@ import { redactRequestUrl } from "./redact-url.ts";
 
 const isProduction = process.env.NODE_ENV === "production";
 
-/** Rewrites the fields of one log line before it is written. */
-export type LogPolicy = (fields: Record<string, unknown>) => Record<string, unknown>;
+export interface LogPolicy {
+  fields(fields: Record<string, unknown>): Record<string, unknown>;
+  arguments?(args: Parameters<pino.LogFn>): Parameters<pino.LogFn>;
+}
 
 let policy: LogPolicy | undefined;
 
 /**
- * Sets the policy every logger built from `pinoConfig` applies to each line's fields, the request
- * line excepted, and to the bindings a child logger adds when it is created, so it also reaches a
- * logger created after it is set. The message stays as written.
+ * Sets the policy for every logger built from `pinoConfig`, including existing loggers.
+ * The argument hook runs before pino builds the message. The field policy runs on log
+ * fields and the bindings added when creating a child.
  */
 export function setLogPolicy(next: LogPolicy | undefined): void {
   policy = next;
@@ -32,7 +34,7 @@ function applyPolicyToBindings(child: pino.Logger): void {
   const added = self[chindingsSym].slice(inherited.length);
   if (!added) return;
   const bindings = JSON.parse(`{${added.slice(1)}}`) as Record<string, unknown>;
-  const kept = policy(bindings);
+  const kept = policy.fields(bindings);
   if (JSON.stringify(kept) === JSON.stringify(bindings)) return;
   self[chindingsSym] =
     inherited +
@@ -55,7 +57,12 @@ export const pinoConfig: LoggerOptions = {
       }
     : undefined,
   formatters: {
-    log: (fields) => (policy ? policy(fields) : fields),
+    log: (fields) => policy?.fields(fields) ?? fields,
+  },
+  hooks: {
+    logMethod(args, method) {
+      method.apply(this, policy?.arguments?.(args) ?? args);
+    },
   },
   onChild: applyPolicyToBindings,
   serializers: {
