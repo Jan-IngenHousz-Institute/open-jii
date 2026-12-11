@@ -8,7 +8,7 @@ import type { OrganizationAccessRow } from "./models/organization.model";
  */
 const MEMBERSHIP_MANAGER_ROLES = ["owner", "admin"];
 
-/** Better Auth stores the role verbatim and may hold a comma-joined multi-role string. */
+/** Reads canonical roles and comma-separated roles in legacy rows. */
 function roleTokens(role: string | null): string[] {
   return (role ?? "").split(",").map((token) => token.trim());
 }

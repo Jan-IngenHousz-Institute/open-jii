@@ -181,17 +181,12 @@ stay separate rather than collapsing into one. A public experiment's
 passer-by still gets read alone; that comes from the visibility branch in
 `can()`, not from either matrix.
 
-`grantRoleCan()` resolves a role by exact match and refuses anything it does not
-recognise. `resource_grants.role` is a plain `text` column, so what holds it to
-that set is `GRANT_ROLES` in `@repo/database`, which types every grant write
-path and is cross-checked against the matrix in
-`packages/auth/src/access.spec.ts`. One spelling per tier is what makes both the
-matrix and a `WHERE role = 'viewer'` trustworthy.
-
-**Both matrices read a possibly multi-valued column.** `organization_members.role`
-holds Better Auth's role string, which can be comma-joined (`"member,admin"`),
-and both helpers split, trim and accept the row if _any_ token grants. Unknown
-tokens are ignored, so a stale or renamed role confers nothing.
+`orgRoleCan()` reads `organization_members.role`, and `grantRoleCan()` reads
+`resource_grants.role`. Each helper splits and trims the role text from its own column.
+A recognized token grants the actions defined for that role. New resource grants use a
+single role, and legacy membership rows can contain several. Unknown tokens grant no access.
+`GRANT_ROLES` in `@repo/database` defines the grant role names, and
+`packages/auth/src/access.spec.ts` checks that they agree with the grant matrix.
 
 `organizations.base_permission` remains in the schema with a `read` default and
 is read nowhere in the access path. The member role's baseline is folded into
@@ -238,12 +233,9 @@ which is what the plugin's hooks exist to correct:
   width, and reserves the `personal-` prefix. Without that guard,
   `create({ slug: "personal-lab" })` mints an organization the whole personal-workspace
   treatment misclassifies — undeletable, memberless, permanently unmanageable.
-- **Role spelling.** Better Auth validates a role _after_ trimming but gates who
-  may hand out the creator role on the _untrimmed_ string, then stores it
-  verbatim. So `" owner"` or `"member, owner"` passes its check and lands in the
-  column; every reader trims, so such a row reads as a full owner that Better
-  Auth's own permission check and last-owner counters do not recognise. All three
-  membership writes now refuse anything but one exact spelling.
+- **Role spelling.** Better Auth normalizes role names before the organization hooks run.
+  openJII accepts exactly one of `owner`, `admin`, or `member` when inviting, adding, or
+  changing a member's role.
 - **Admin scope.** Better Auth's default `adminAc` carries
   `organization: ["update"]`, so an admin could rename the organization and
   change its slug. That statement is emptied in our admin role, so settings are
@@ -270,13 +262,15 @@ Better Auth actually fires — not by preference.
 
 Three details make this concrete:
 
-**`organizationHooks` cover writes only.** There is no read hook among them, so
-the two reads that needed narrowing are handled by `hooks.before` and
-`hooks.after` on the plugin's own request pipeline —
-`before` to refuse ahead of Better Auth's endpoint, `after` to withhold part of
-what it answered. `get-full-organization` returned every invitation row to any
-plain member and answered a missing organization differently from a non-member,
-so any signed-in caller could enumerate which ids and slugs exist.
+**`organizationHooks` cover writes only.** The plugin's read hooks require owner or admin
+membership for `list-invitations`. For `get-full-organization`, the before hook checks who
+may read the organization. Before the endpoint looks up the organization, openJII returns
+the same refusal for an absent organization and one outside the caller's membership. After
+the lookup, openJII controls which fields are returned. The after hook omits the invitations
+field for ordinary members. On the **Invited** tab, owners can see and withdraw live
+invitations for all three roles. Admins can do so for Member and Admin invitations.
+The cancellation endpoint checks ownership in the invitation's organization when
+withdrawing an Owner invitation.
 
 **Those read gates are attached to the plugin, not to the auth instance or to a
 Nest hook.** Anything mounting `openJiiOrganization()` — the server config and
