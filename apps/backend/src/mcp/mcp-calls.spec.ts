@@ -1,12 +1,13 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
-import { ForbiddenException } from "@nestjs/common";
+import { ConflictException, ForbiddenException } from "@nestjs/common";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { getPostHogServerClient } from "@repo/analytics/server";
 import { zWhoAmIOutput } from "@repo/api/domains/user/user.tools.schema";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
+import { eq, workbooks } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
@@ -173,6 +174,16 @@ function failQueriesBinding(term: string) {
 describe("settle", () => {
   it.each([
     ["an HTTP refusal", new ForbiddenException("No access"), "refused", "forbidden"],
+    ["a stale revision", new ConflictException("Changed"), "refused", "conflict"],
+    [
+      "a refused address read",
+      new ProtocolError(ProtocolErrorCode.InvalidParams, "You cannot read this macro", {
+        uri: "openjii://macro/42",
+        status: 403,
+      }),
+      "refused",
+      "forbidden",
+    ],
     [
       "invalid params carrying the refusal's status",
       new ProtocolError(ProtocolErrorCode.InvalidParams, "No access", { status: 403 }),
@@ -211,6 +222,20 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
       const owner = await app.createTestUser();
       const { experiment: hidden } = await app.createExperiment({ name: "Private", userId: owner });
       const { experiment: own } = await app.createExperiment({ name: "Own trial", userId });
+      const protocol = await app.createProtocol({
+        name: "Shared id",
+        createdBy: owner,
+        visibility: "private",
+      });
+      const workbook = await app.createWorkbook({
+        name: "Shared id",
+        createdBy: owner,
+        visibility: "private",
+      });
+      await app.database
+        .update(workbooks)
+        .set({ id: protocol.id })
+        .where(eq(workbooks.id, workbook.id));
       const missingId = crypto.randomUUID();
       const failing = "term-the-database-fails-on";
       failQueriesBinding(failing);
@@ -225,6 +250,9 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
           [TOOL_REGISTRY.fetch.name, { id: hidden.id }],
           [TOOL_REGISTRY.fetch.name, { id: missingId }],
           [TOOL_REGISTRY.fetch.name, { id: "not-an-id" }],
+          [TOOL_REGISTRY.fetch.name, { id: protocol.id }],
+          [TOOL_REGISTRY.fetch.name, { id: own.id, offset: 1 }],
+          [TOOL_REGISTRY.fetch.name, { id: own.id, offset: 1, revision: "0000000000000000" }],
           [TOOL_REGISTRY.search.name, { query: "trial", userId: owner }],
           [TOOL_REGISTRY.search.name, { query: failing }],
           ["a_tool_that_does_not_exist", {}],
@@ -251,6 +279,9 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
         record("fetch", userId, "refused", "forbidden"),
         record("fetch", userId, "refused", "not_found"),
         record("fetch", userId, "refused", "invalid_argument"),
+        record("fetch", userId, "refused", "forbidden"),
+        record("fetch", userId, "refused", "invalid_argument"),
+        record("fetch", userId, "refused", "conflict"),
         record("search", userId, "refused", "invalid_argument"),
         record("search", userId, "failed", "error"),
         record(UNKNOWN_TARGET, userId, "refused", "not_found"),

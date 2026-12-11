@@ -24,6 +24,7 @@ export type McpCallReason =
   | "not_found"
   | "invalid_argument"
   | "cancelled"
+  | "conflict"
   | "rejected"
   | "invalid_result"
   | "error";
@@ -40,6 +41,7 @@ const REFUSALS: Partial<Record<number, McpCallReason>> = {
   401: "unauthorized",
   403: "forbidden",
   404: "not_found",
+  409: "conflict",
   422: "invalid_argument",
 };
 
