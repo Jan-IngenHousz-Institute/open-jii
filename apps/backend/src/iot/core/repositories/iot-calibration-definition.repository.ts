@@ -145,6 +145,7 @@ export class IotCalibrationDefinitionRepository {
 
   searchQuery(query: string, userId: string, limit: number) {
     const scope = accessibleResourceCondition({
+      forSearch: true,
       database: this.database,
       resourceType: "calibration_definition",
       resourceIdColumn: calibrationDefinitions.id,

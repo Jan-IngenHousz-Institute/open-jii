@@ -384,6 +384,7 @@ export class ExperimentRepository {
       // never widen it. Authorship is not an access path, so a creator since removed
       // from the owning org must not get the body back through a listing.
       const accessScope = accessibleResourceCondition({
+        forSearch: !!search,
         database: this.database,
         resourceType: "experiment",
         resourceIdColumn: experiments.id,
@@ -480,6 +481,7 @@ export class ExperimentRepository {
       }
 
       const tier = resourceTierExpression({
+        forSearch: !!search,
         database: this.database,
         resourceType: "experiment",
         resourceIdColumn: experiments.id,

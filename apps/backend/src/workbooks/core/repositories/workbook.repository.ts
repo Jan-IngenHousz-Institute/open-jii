@@ -96,10 +96,11 @@ function latestVersionSql() {
   >`(select max(${workbookVersions.version}) from ${workbookVersions} where ${workbookVersions.workbookId} = ${workbooks.id})`;
 }
 
-function visibleExperimentCondition(database: DatabaseInstance, userId?: string) {
+function visibleExperimentCondition(database: DatabaseInstance, userId?: string, forSearch = false) {
   return and(
     ne(experiments.status, "archived"),
     accessibleResourceCondition({
+      forSearch,
       database,
       resourceType: "experiment",
       resourceIdColumn: experiments.id,
@@ -218,7 +219,7 @@ export class WorkbookRepository {
             .where(
               and(
                 eq(experiments.workbookId, workbooks.id),
-                visibleExperimentCondition(this.database, filter?.userId),
+                visibleExperimentCondition(this.database, filter?.userId, true),
                 ftsMatch(experiments.searchVector, experiments.name, term),
               ),
             ),
@@ -238,6 +239,7 @@ export class WorkbookRepository {
                 ftsMatch(protocols.searchVector, protocols.name, term),
                 sql`${protocols.id} IN ${cellRefIds("protocol", "protocolId")}`,
                 accessibleResourceCondition({
+                  forSearch: true,
                   database: this.database,
                   resourceType: "protocol",
                   resourceIdColumn: protocols.id,
@@ -258,6 +260,7 @@ export class WorkbookRepository {
                 ftsMatch(macros.searchVector, macros.name, term),
                 sql`${macros.id} IN ${cellRefIds("macro", "macroId")}`,
                 accessibleResourceCondition({
+                  forSearch: true,
                   database: this.database,
                   resourceType: "macro",
                   resourceIdColumn: macros.id,
@@ -279,6 +282,7 @@ export class WorkbookRepository {
       // sees but must never widen it. Authorship is not an access path, so a creator
       // since removed from the owning org must not get the body back through a listing.
       const accessScope = accessibleResourceCondition({
+        forSearch: !!search,
         database: this.database,
         resourceType: "workbook",
         resourceIdColumn: workbooks.id,
@@ -316,6 +320,7 @@ export class WorkbookRepository {
       }
 
       const tier = resourceTierExpression({
+        forSearch: !!search,
         database: this.database,
         resourceType: "workbook",
         resourceIdColumn: workbooks.id,

@@ -63,6 +63,7 @@ export class ExperimentVisualizationRepository {
   searchQuery(query: string, userId: string, limit: number) {
     const scope = searchableExperimentCondition(this.database, userId);
     const tier = resourceTierExpression({
+      forSearch: true,
       database: this.database,
       resourceType: "experiment",
       resourceIdColumn: experiments.id,

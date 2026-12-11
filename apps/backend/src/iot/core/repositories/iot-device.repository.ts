@@ -204,6 +204,7 @@ export class IotDeviceRepository {
     const score = searchScore(
       rank,
       resourceTierExpression({
+        forSearch: true,
         database: this.database,
         resourceType: "device",
         resourceIdColumn: iotDevices.id,
@@ -227,7 +228,7 @@ export class IotDeviceRepository {
       .from(iotDevices)
       .where(
         and(
-          this.visibleCondition(userId),
+          this.visibleCondition(userId, true),
           or(
             ftsMatch(iotDevices.searchVector, name, query),
             ilike(iotDevices.serialNumber, `%${escapeLike(query)}%`),
@@ -238,8 +239,9 @@ export class IotDeviceRepository {
       .limit(limit);
   }
 
-  private visibleCondition(userId: string) {
+  private visibleCondition(userId: string, forSearch = false) {
     const scope = accessibleResourceCondition({
+      forSearch,
       database: this.database,
       resourceType: "device",
       resourceIdColumn: iotDevices.id,

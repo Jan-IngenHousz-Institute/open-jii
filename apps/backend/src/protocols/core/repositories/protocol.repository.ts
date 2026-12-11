@@ -168,6 +168,7 @@ export class ProtocolRepository {
       }
 
       const accessScope = accessibleResourceCondition({
+        forSearch: !!search,
         database: this.database,
         resourceType: "protocol",
         resourceIdColumn: protocols.id,
@@ -206,6 +207,7 @@ export class ProtocolRepository {
       }
 
       const tier = resourceTierExpression({
+        forSearch: !!search,
         database: this.database,
         resourceType: "protocol",
         resourceIdColumn: protocols.id,
