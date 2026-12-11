@@ -79,7 +79,7 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
     }
 
     // Checked before the body is read. A request refused here names no verified caller or tool, so
-    // it is in the request log and not in the MCP call record.
+    // it is not in the MCP call record, and with request logging off the backend writes no line.
     let caller: Awaited<ReturnType<typeof verifyBearerToken>>;
     try {
       if (!isSingleBearerAuthorization(request.headersDistinct.authorization)) {
