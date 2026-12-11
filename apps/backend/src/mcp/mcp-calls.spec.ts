@@ -7,6 +7,7 @@ import { PinoLogger } from "nestjs-pino";
 import { request as httpRequest } from "node:http";
 import type { Socket } from "node:net";
 import { Readable } from "node:stream";
+import { format } from "node:util";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { getPostHogServerClient } from "@repo/analytics/server";
@@ -81,6 +82,7 @@ beforeEach(async () => {
   await app.beforeEach();
   written.length = 0;
   postHog.sent.length = 0;
+  postHog.flagRequests.length = 0;
   recordsFail = false;
 });
 
@@ -655,6 +657,14 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
         ["workbook", workbook.id],
       ] as const;
       failQueriesBinding(asked);
+      // What bypasses pino: the postgres driver's notices, the PostHog SDK, Better Auth's logger.
+      const outside = [
+        vi.spyOn(process.stdout, "write"),
+        vi.spyOn(process.stderr, "write"),
+        ...(["log", "info", "warn", "error", "debug"] as const).map((level) =>
+          vi.spyOn(console, level),
+        ),
+      ];
       const client = await connect(userId, revision);
 
       const answers: unknown[] = [];
@@ -702,7 +712,11 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
       }
 
       const secrets = [asked, answered, hidden.id, missingId, ...items.map(([, id]) => id)];
-      const sent = [...written, ...postHog.sent].join("\n");
+      const printed = outside.flatMap((spy) =>
+        spy.mock.calls.map((args) => format(...(args as unknown[]))),
+      );
+      const sent = [...written, ...postHog.sent, ...postHog.flagRequests, ...printed].join("\n");
+      expect(postHog.flagRequests.length).toBeGreaterThan(0);
       expect(secrets.filter((secret) => sent.includes(secret))).toEqual([]);
     });
   },
