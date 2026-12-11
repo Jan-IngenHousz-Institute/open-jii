@@ -44,7 +44,10 @@ const errorBody = z.object({ message: z.string().min(1) });
  */
 @Injectable()
 export class InternalOperationDispatch implements OnApplicationShutdown {
-  private readonly pending = new Map<string, { path: string; principal: OperationPrincipal }>();
+  private readonly pending = new Map<
+    string,
+    { path: string; principal: OperationPrincipal; requestId?: string }
+  >();
   private readonly agent = new Agent({ keepAlive: true });
   private readonly server = createServer((req, res) => this.receive(req, res));
   private readonly limits: OperationLimits;
@@ -60,11 +63,12 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     };
   }
 
-  async get(path: string, principal: OperationPrincipal): Promise<unknown> {
+  /** `requestId` is the MCP request's log id, which the read's own log lines then carry. */
+  async get(path: string, principal: OperationPrincipal, requestId?: string): Promise<unknown> {
     const port = await (this.listener ??= this.listen());
     const nonce = randomBytes(32).toString("base64url");
     const signal = AbortSignal.timeout(this.limits.timeoutMs);
-    this.pending.set(nonce, { path, principal });
+    this.pending.set(nonce, { path, principal, requestId });
     try {
       return await this.readResponse(await this.send({ port, path, nonce, signal }));
     } catch (error) {
@@ -145,6 +149,8 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
 
     delete req.headers[DISPATCH_HEADER];
     bindOperationPrincipal(req, dispatch.principal);
+    // pino-http keeps an id already on the request instead of generating one.
+    if (dispatch.requestId !== undefined) Object.assign(req, { id: dispatch.requestId });
     const api: unknown = this.adapter.httpAdapter.getHttpServer();
     if (!(api instanceof Server) || !api.emit("request", req, res)) {
       res.writeHead(500).end();

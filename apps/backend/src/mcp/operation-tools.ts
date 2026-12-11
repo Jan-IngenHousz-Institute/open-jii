@@ -49,7 +49,17 @@ export class OperationTools {
     const operation = enrolledOperation(name);
     // OJD-2820 seam: once the tool-call record exists, add `operation: operation.name` to this
     // call's record. Never its input or its answer.
-    const result = await this.dispatch.get(await operation.requestPath(input), principal);
+    const result = await this.dispatch.get(
+      await operation.requestPath(input),
+      principal,
+      requestIdOf(context.request),
+    );
     return { result };
   }
+}
+
+function requestIdOf(request: unknown): string | undefined {
+  const id: unknown =
+    typeof request === "object" && request !== null && "id" in request ? request.id : undefined;
+  return typeof id === "string" || typeof id === "number" ? String(id) : undefined;
 }
