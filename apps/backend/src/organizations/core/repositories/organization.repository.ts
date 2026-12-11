@@ -516,7 +516,7 @@ export class OrganizationRepository {
       })
       .from(organizations)
       .where(and(this.visibleOrganizationsCondition(userId), match))
-      .orderBy(desc(score), asc(organizations.id))
+      .orderBy((fields) => [desc(fields.score), asc(organizations.id)])
       .limit(limit);
   }
 

@@ -74,7 +74,7 @@ export class ExperimentDashboardRepository {
       .where(
         and(ftsMatch(experimentDashboards.searchVector, experimentDashboards.name, query), scope),
       )
-      .orderBy(desc(score), experimentDashboards.id)
+      .orderBy((fields) => [desc(fields.score), experimentDashboards.id])
       .limit(limit);
   }
 

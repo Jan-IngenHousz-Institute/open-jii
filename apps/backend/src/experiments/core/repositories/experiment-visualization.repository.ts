@@ -92,7 +92,7 @@ export class ExperimentVisualizationRepository {
           scope,
         ),
       )
-      .orderBy(desc(score), experimentVisualizations.id)
+      .orderBy((fields) => [desc(fields.score), experimentVisualizations.id])
       .limit(limit);
   }
 

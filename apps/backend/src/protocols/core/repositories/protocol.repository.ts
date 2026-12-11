@@ -216,14 +216,16 @@ export class ProtocolRepository {
         userId,
       });
       // Browsing has no term to rank against, so it skips the scoring probes entirely.
-      const score = search
-        ? searchScore(
-            sql<number>`(${ftsRank(protocols.searchVector, protocols.name, search)} + ${crossTableBonus(
-              sql`(${creatorMatch(search)} OR ${ilike(familyText, `%${escapeLike(search)}%`)})`,
-            )})`,
-            tier,
-          )
-        : sql<number>`0::int`;
+      const score = (
+        search
+          ? searchScore(
+              sql<number>`(${ftsRank(protocols.searchVector, protocols.name, search)} + ${crossTableBonus(
+                sql`(${creatorMatch(search)} OR ${ilike(familyText, `%${escapeLike(search)}%`)})`,
+              )})`,
+              tier,
+            )
+          : sql<number>`0::int`
+      ).as("score");
 
       const compatibleMacroCount = this.macroCountSql(userId);
       const sortFields = {
@@ -269,7 +271,7 @@ export class ProtocolRepository {
   }
 
   private baseQuery<T extends Record<string, SQL> = Record<never, never>>(
-    score: SQL<number> | SQL.Aliased<number>,
+    score: SQL.Aliased<number>,
     extra: T = {} as T,
   ) {
     return this.database
@@ -331,7 +333,7 @@ export class ProtocolRepository {
       activityTotals,
     );
 
-    let query = this.baseQuery(score.as("score"));
+    let query = this.baseQuery(score);
     if (activitySource) {
       query = query.leftJoin(activitySource, sql`${protocols.id} = activity_totals.id`);
     }

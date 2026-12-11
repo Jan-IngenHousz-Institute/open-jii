@@ -226,14 +226,16 @@ export class MacroRepository {
         userId: filter?.userId,
       });
       // Browsing has no term to rank against, so it skips the scoring probes entirely.
-      const score = search
-        ? searchScore(
-            sql<number>`(${ftsRank(macros.searchVector, macros.name, search)} + ${crossTableBonus(
-              sql`(${creatorMatch(search)} OR ${ilike(languageText, `%${escapeLike(search)}%`)})`,
-            )})`,
-            tier,
-          )
-        : sql<number>`0::int`;
+      const score = (
+        search
+          ? searchScore(
+              sql<number>`(${ftsRank(macros.searchVector, macros.name, search)} + ${crossTableBonus(
+                sql`(${creatorMatch(search)} OR ${ilike(languageText, `%${escapeLike(search)}%`)})`,
+              )})`,
+              tier,
+            )
+          : sql<number>`0::int`
+      ).as("score");
 
       const compatibleProtocolCount = this.protocolCountSql(filter?.userId);
       const sortFields = {
@@ -274,7 +276,7 @@ export class MacroRepository {
   }
 
   private baseQuery<T extends Record<string, SQL> = Record<never, never>>(
-    score: SQL<number> | SQL.Aliased<number>,
+    score: SQL.Aliased<number>,
     extra: T = {} as T,
   ) {
     return this.database
@@ -303,7 +305,7 @@ export class MacroRepository {
   findAllQuery(filter?: MacroFilter, limit?: number, activityTotals?: ReadonlyMap<string, number>) {
     const { where, orderBy, score, activitySource } = this.buildListing(filter, activityTotals);
 
-    let query = this.baseQuery(score.as("score"));
+    let query = this.baseQuery(score);
     if (activitySource) {
       query = query.leftJoin(activitySource, sql`${macros.id} = activity_totals.id`);
     }

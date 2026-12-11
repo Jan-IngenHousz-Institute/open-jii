@@ -245,6 +245,79 @@ describe("GlobalSearchUseCase", () => {
     }
   });
 
+  it("matches a public workbook only through children the reader can find", async () => {
+    const org = await testApp.createOrganization();
+    await testApp.addOrganizationMember(org, otherUserId);
+    const team = await testApp.createTeam(org);
+    await testApp.addTeamMember(team, otherUserId);
+    const stranger = await testApp.createTestUser({});
+    const privateChild = { createdBy: userId, visibility: "private" as const };
+    const protocol = await testApp.createProtocol({ ...privateChild, name: "Heliolens" });
+    const macro = await testApp.createMacro({ ...privateChild, name: "Pyroflux" });
+    await testApp.addResourceGrant({
+      resourceType: "protocol",
+      resourceId: protocol.id,
+      granteeType: "team",
+      granteeId: team,
+      role: "viewer",
+    });
+    await testApp.addResourceGrant({
+      resourceType: "macro",
+      resourceId: macro.id,
+      granteeType: "organization",
+      granteeId: org,
+      role: "viewer",
+    });
+    const workbook = await testApp.createWorkbook({
+      name: "Field notebook",
+      visibility: "public",
+      createdBy: userId,
+      cells: [
+        { type: "protocol", payload: { protocolId: protocol.id } },
+        { type: "protocol", payload: { protocolId: protocol.id.toUpperCase() } },
+        { type: "macro", payload: { macroId: macro.id.replaceAll("-", "") } },
+      ],
+    });
+    const { experiment } = await testApp.createExperiment({ name: "Cyanolattice", userId });
+    await testApp.addExperimentCollaborator(experiment.id, otherUserId);
+    await testApp.database
+      .update(experiments)
+      .set({ workbookId: workbook.id })
+      .where(eq(experiments.id, experiment.id));
+    const collaborator = await testApp.createTestUser({ name: "Luminaria Rowan" });
+    await testApp.addExperimentCollaborator(experiment.id, collaborator);
+
+    const repository = testApp.module.get(GlobalSearchRepository);
+    for (const [query, ids] of [
+      [protocol.name, [protocol.id, workbook.id]],
+      [macro.name, [macro.id, workbook.id]],
+      [experiment.name, [experiment.id, workbook.id]],
+      ["Luminaria", [experiment.id]],
+    ] as const) {
+      const expected = await standaloneSearch(testApp, otherUserId, query, 20, false);
+      const matches = await repository.search(otherUserId, query, 20, false);
+      const hidden = await repository.search(stranger, query, 20, false);
+      assertSuccess(matches);
+      assertSuccess(hidden);
+      expect(matches.value).toEqual(expected);
+      expect(matches.value.map((row) => row.id).sort()).toEqual([...ids].sort());
+      expect(hidden.value).toEqual([]);
+    }
+  });
+
+  it("ignores an invalid cell reference outside the reader's workbooks", async () => {
+    await testApp.createWorkbook({
+      name: "Private notebook",
+      visibility: "private",
+      createdBy: otherUserId,
+      cells: [{ type: "protocol", payload: { protocolId: "invalid" } }],
+    });
+    const protocol = await testApp.createProtocol({ name: "Heliolens", createdBy: userId });
+    const result = await useCase.execute(userId, protocol.name, 20, false);
+    assertSuccess(result);
+    expect(result.value.results.map((row) => row.id)).toEqual([protocol.id]);
+  });
+
   it("finds a legacy calibration definition whose JSONB columns contain serialized objects", async () => {
     const definition = await testApp.createCalibrationDefinition({
       name: "Photosynthesis bench calibration",
