@@ -40,7 +40,9 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   [Object.prototype, null].includes(Object.getPrototypeOf(value) as object | null);
 
 // Only scalar values: an object or array under an allowed key could carry anything. A static Nest
-// logger's last argument becomes the context, so it must read as a class name.
+// logger's last argument becomes the context, so it must read as a class name. The policy also
+// rewrites the bindings of a child logger created during an agent's request; a child bound before
+// the request, such as the request's own logger, holds nothing the agent sent and keeps its bindings.
 setLogPolicy((fields) =>
   agentCaller()
     ? Object.fromEntries(
