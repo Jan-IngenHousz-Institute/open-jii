@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
 import type { BetterAuthOptions } from "better-auth";
@@ -802,7 +803,7 @@ describe("app connection notices", () => {
     expect(notice).toEqual({
       recipientId: owner.userId,
       type: "app_connected",
-      params: { appName, readAccess: "true", connectedAt },
+      params: { appName, readAccess: "true", connectedAt, grantedScopes: scopes.join(" ") },
     });
     const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
     await expectQueuedEmails(other.userId);
@@ -839,7 +840,7 @@ describe("app connection notices", () => {
     expect(notice).toEqual({
       recipientId: owner.userId,
       type: "app_connected",
-      params: { appName, connectedAt },
+      params: { appName, connectedAt, grantedScopes: "openid" },
     });
     const deliveries = await expectQueuedEmails(owner.userId, "app_connected");
 
@@ -869,6 +870,35 @@ describe("app connection notices", () => {
     ]);
     await expectQueuedEmails(owner.userId, "app_connected");
   });
+
+  it.each(["profile", "offline_access"])(
+    "notifies when the researcher later grants %s",
+    async (addedScope) => {
+      const owner = await signInResearcher();
+      const grantedScopes = `openid ${addedScope}`;
+      const app = await seedClient({ name: appName, scopes: grantedScopes.split(" ") });
+      const approveWith = async (scope: string) => {
+        const { location } = await authorize(app.clientId, owner.cookie, {
+          scope,
+          prompt: "consent",
+        });
+        await approve(location, owner.cookie);
+      };
+
+      await approveWith("openid");
+      const worker = testApp.module.get(NotificationOutboxWorker);
+      expect(await worker.drain()).toMatchObject({ sent: 1 });
+      await approveWith(grantedScopes);
+
+      expect(await appNotices()).toMatchObject([
+        { type: "app_connected", params: { grantedScopes: "openid" } },
+        { type: "app_connected", params: { grantedScopes, addedScopes: addedScope } },
+      ]);
+      expect(await worker.drain()).toMatchObject({ sent: 1 });
+      expect(received).toHaveLength(2);
+      expect(received[1].to).toBe(owner.email);
+    },
+  );
 
   it("notifies once when overlapping approvals save the same permission upgrade", async () => {
     const owner = await signInResearcher();
@@ -930,6 +960,8 @@ describe("app connection notices", () => {
         appName,
         readAccess: "true",
         connectedAt: firstSavedAt.toISOString(),
+        grantedScopes: approvedScopes.join(" "),
+        addedScopes: MCP_SCOPES.read,
       },
     });
     await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
@@ -1061,7 +1093,13 @@ describe("app connection notices", () => {
     expect(notices).toContainEqual({
       recipientId: owner.userId,
       type: "app_connected",
-      params: { appName, readAccess: "true", connectedAt },
+      params: {
+        appName,
+        readAccess: "true",
+        connectedAt,
+        grantedScopes: scopes.join(" "),
+        addedScopes: MCP_SCOPES.read,
+      },
     });
     await expectQueuedEmails(owner.userId, "app_connected", "app_connected");
   });
@@ -1249,7 +1287,7 @@ describe("app connection notices", () => {
     await expectQueuedEmails(owner.userId, "app_connected");
   });
 
-  it("keeps the approval when the notification hook cannot read the app name", async () => {
+  it("sends an unnamed app notice when the name lookup fails", async () => {
     const owner = await signInResearcher();
     const app = await seedClient();
     const { location } = await authorize(app.clientId, owner.cookie);
@@ -1263,7 +1301,10 @@ describe("app connection notices", () => {
     expect((await listConsents(owner.cookie)).map(({ clientId }) => clientId)).toEqual([
       app.clientId,
     ]);
-    expect(await appNotices()).toEqual([]);
+    const [notice] = await appNotices();
+    expect(notice).toMatchObject({ type: "app_connected", recipientId: owner.userId });
+    expect(notice.params).not.toHaveProperty("appName");
+    await expectQueuedEmails(owner.userId, "app_connected");
   });
 
   it("keeps the approval and removal when dispatch throws", async () => {
@@ -1292,6 +1333,7 @@ describe("app connection notices", () => {
       check (type not in ('app_connected', 'app_disconnected'))
     `);
 
+    const errors = vi.spyOn(Logger.prototype, "error");
     try {
       await approve((await authorize(app.clientId, owner.cookie)).location, owner.cookie);
       const [{ id }] = await listConsents(owner.cookie);
@@ -1301,7 +1343,17 @@ describe("app connection notices", () => {
       expect(await listConsents(owner.cookie)).toEqual([]);
       expect(await appNotices()).toEqual([]);
       await expectQueuedEmails(owner.userId);
+      for (const type of ["app_connected", "app_disconnected"]) {
+        expect(errors).toHaveBeenCalledWith({
+          msg: "Failed to notify the owner about an app connection change",
+          operation: "notify-app-connection",
+          type,
+          consentId: id,
+          userId: owner.userId,
+        });
+      }
     } finally {
+      errors.mockRestore();
       await db.execute(sql`alter table notifications drop constraint test_app_notice_failure`);
     }
   });
