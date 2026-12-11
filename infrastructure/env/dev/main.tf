@@ -3413,10 +3413,11 @@ module "backend_waf" {
     limit      = 2500
     path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
-  enable_mcp_rate_limit     = true
-  mcp_rate_limit            = 60
-  mcp_ip_rate_limit         = 600
-  protected_request_headers = ["authorization"]
+  enable_mcp_rate_limit = true
+  mcp_rate_limit        = 60
+  mcp_ip_rate_limit     = 600
+  # Mcp-Name carries the address a resource read asks for, which WAF would otherwise log and sample.
+  protected_request_headers = ["authorization", "mcp-name"]
   enable_bot_control        = true
 
   large_body_bypass_routes = [

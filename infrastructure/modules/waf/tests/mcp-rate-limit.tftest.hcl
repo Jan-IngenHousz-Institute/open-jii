@@ -18,7 +18,7 @@ run "mcp_ip_rule_blocks_with_general_count" {
     environment               = "test"
     rate_limit_action         = "count"
     enable_mcp_rate_limit     = true
-    protected_request_headers = ["authorization"]
+    protected_request_headers = ["authorization", "mcp-name"]
   }
 
   assert {
@@ -53,8 +53,22 @@ run "mcp_ip_rule_blocks_with_general_count" {
       !protection.exclude_rate_based_details &&
       !protection.exclude_rule_match_details &&
       one(protection.field).field_type == "SINGLE_HEADER" &&
-      contains(one(protection.field).field_keys, "authorization")
+      contains(one(protection.field).field_keys, "authorization") &&
+      contains(one(protection.field).field_keys, "mcp-name")
     ])
-    error_message = "WAF must substitute Authorization in rate-based and rule-match details."
+    error_message = "WAF must substitute Authorization and Mcp-Name in its logs, samples, rate-based and rule-match details."
   }
+}
+
+run "mcp_endpoint_requires_mcp_name_protection" {
+  command = plan
+
+  variables {
+    service_name              = "mcp-rate-test"
+    environment               = "test"
+    enable_mcp_rate_limit     = true
+    protected_request_headers = ["authorization"]
+  }
+
+  expect_failures = [aws_wafv2_web_acl.main]
 }
