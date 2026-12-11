@@ -14,7 +14,10 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null &&
   [Object.prototype, null].includes(Object.getPrototypeOf(value) as object | null);
 
-setLogPolicy((fields) => (agentCaller() ? agentLogFields(fields) : fields));
+setLogPolicy({
+  fields: (fields) => (agentCaller() ? agentLogFields(fields) : fields),
+  arguments: (args) => (agentCaller() ? agentLogArguments(args) : args),
+});
 
 /**
  * The arguments of a log call made during an agent's request, as pino should see them. pino builds
@@ -47,11 +50,6 @@ export const backendPinoHttpOptions: Options = {
   ...pinoConfig,
   name: "backend",
   autoLogging: false,
-  hooks: {
-    logMethod(args, method) {
-      method.apply(this, agentCaller() ? agentLogArguments(args) : args);
-    },
-  },
   // Keep the load balancer's trace ID across tasks, log lines and error reports. An agent can send
   // its own header, so an MCP request keeps only a well-formed trace root.
   genReqId: (request) => {

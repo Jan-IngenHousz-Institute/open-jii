@@ -44,7 +44,7 @@ describe("the log policy", () => {
       { write: (line: string) => written.push(JSON.parse(line) as Record<string, unknown>) },
     );
     const parent = root.child({ kept: "parent", dropped: "parent" });
-    setLogPolicy(({ dropped: _dropped, ...rest }) => rest);
+    setLogPolicy({ fields: ({ dropped: _dropped, ...rest }) => rest });
     parent.child({ dropped: "child", own: 1 }).info("hello");
 
     expect(written).toEqual([
@@ -54,8 +54,27 @@ describe("the log policy", () => {
   });
 
   it("applies the policy set after the config was read", () => {
-    setLogPolicy(({ msg }) => ({ msg }));
+    setLogPolicy({ fields: ({ msg }) => ({ msg }) });
 
     expect(format({ msg: "hello", id: 1 })).toEqual({ msg: "hello" });
+  });
+
+  it("applies both policies to a logger already built from pinoConfig", () => {
+    const written: string[] = [];
+    const logger = pino(
+      { ...pinoConfig, transport: undefined },
+      { write: (line: string) => written.push(line) },
+    );
+    setLogPolicy({
+      arguments: () => [{ msg: "withheld", kept: true, dropped: "private" }],
+      fields: ({ dropped: _dropped, ...rest }) => rest,
+    });
+
+    logger.info("Input: %s", "private");
+
+    expect(written.map((line) => JSON.parse(line) as unknown)).toEqual([
+      expect.objectContaining({ msg: "withheld", kept: true }),
+    ]);
+    expect(written.join("")).not.toContain("private");
   });
 });
