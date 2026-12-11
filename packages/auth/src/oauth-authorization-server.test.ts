@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer, request as httpRequest } from "node:http";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import type { Transaction } from "@repo/database";
 import {
@@ -139,7 +140,7 @@ function authorize(
   clientId: string,
   cookie: string,
   scope: string | null = scopes.join(" "),
-  extra: Record<string, string> = {},
+  extra: Record<string, string | null | undefined> = {},
 ) {
   const query = new URLSearchParams({
     client_id: clientId,
@@ -150,8 +151,11 @@ function authorize(
     code_challenge_method: "S256",
     state: randomUUID(),
     resource: mcpResource,
-    ...extra,
   });
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === null) query.delete(key);
+    else if (value !== undefined) query.set(key, value);
+  }
   return overHttp("GET", `/oauth2/authorize?${query}`, { cookie, ...navigation });
 }
 
@@ -159,7 +163,7 @@ async function consentPage(
   clientId: string,
   cookie: string,
   scope?: string | null,
-  extra?: Record<string, string>,
+  extra?: Record<string, string | null | undefined>,
 ) {
   const answer = await authorize(clientId, cookie, scope, extra);
   expect(answer.status, answer.text).toBe(302);
@@ -172,6 +176,41 @@ function choose(endpoint: "consent" | "continue", location: URL, cookie: string,
   const body = { accept: true, selected: true, oauth_query: location.search.slice(1) };
   const headers = { cookie, ...answers, ...(request ? { "x-test-request": request } : {}) };
   return overHttp("POST", `/oauth2/${endpoint}`, headers, JSON.stringify(body));
+}
+
+function postToken(params: Record<string, string>) {
+  return overHttp(
+    "POST",
+    "/oauth2/token",
+    { "content-type": "application/x-www-form-urlencoded" },
+    new URLSearchParams(params).toString(),
+  );
+}
+
+async function exchangeParams(
+  clientId: string,
+  cookie: string,
+  scopes: string[],
+  extra: Record<string, string | null | undefined> = {},
+) {
+  const verifier = randomBytes(32).toString("base64url");
+  const location = await consentPage(clientId, cookie, scopes.join(" "), {
+    ...extra,
+    prompt: "consent",
+    code_challenge: hash(verifier),
+  });
+  const approved = await choose("consent", location, cookie);
+  expect(approved.status, approved.text).toBe(200);
+  const { url } = z.object({ url: z.string() }).parse(JSON.parse(approved.text));
+  const code = new URL(url).searchParams.get("code");
+  if (!code) throw new Error("The approval did not issue a code");
+  return {
+    client_id: clientId,
+    grant_type: "authorization_code",
+    redirect_uri: redirectUri,
+    code,
+    code_verifier: verifier,
+  };
 }
 
 async function approvalWriteOf(request: string) {
@@ -403,6 +442,114 @@ describe("OAuth authorization server over HTTP", () => {
     expect(`${location.origin}${location.pathname}`).toBe(redirectUri);
     expect(location.searchParams.get("code")).toBeTruthy();
   });
+
+  it("withdraws the previous refresh token and unspent code when an approval narrows", async () => {
+    const { cookie } = await signIn();
+    const clientId = await seedClient({ scopes: readAndWrite });
+    const issued = await postToken(await exchangeParams(clientId, cookie, readAndWrite));
+    expect(issued.status, issued.text).toBe(200);
+    const tokens = z.object({ refresh_token: z.string() }).parse(JSON.parse(issued.text));
+    const previousCode = await exchangeParams(clientId, cookie, readAndWrite);
+
+    const newCode = await exchangeParams(clientId, cookie, scopes);
+
+    const refreshed = await postToken({
+      client_id: clientId,
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+    });
+    const exchanged = await postToken(previousCode);
+    for (const refused of [refreshed, exchanged]) {
+      expect(refused.status).toBe(400);
+      expect(JSON.parse(refused.text)).toMatchObject({ error: "invalid_grant" });
+    }
+
+    const current = await postToken(newCode);
+    expect(current.status, current.text).toBe(200);
+    expect(JSON.parse(current.text)).toMatchObject({ scope: scopes.join(" ") });
+  });
+
+  it.each([
+    {
+      permission: "the resource",
+      before: { resource: mcpResource },
+      after: { resource: null },
+    },
+    {
+      permission: "a userinfo claim",
+      before: { claims: JSON.stringify({ userinfo: { name: null } }) },
+      after: { claims: null },
+    },
+  ])("withdraws earlier codes when an approval drops $permission", async ({ before, after }) => {
+    const { cookie } = await signIn();
+    const clientId = await seedClient();
+    const previousCode = await exchangeParams(clientId, cookie, scopes, before);
+    const newCode = await exchangeParams(clientId, cookie, scopes, after);
+
+    const refused = await postToken(previousCode);
+    expect(refused.status).toBe(400);
+    expect(JSON.parse(refused.text)).toMatchObject({ error: "invalid_grant" });
+    const current = await postToken(newCode);
+    expect(current.status, current.text).toBe(200);
+  });
+
+  it("withdraws an opaque access token without a refresh token when an approval narrows", async () => {
+    const { cookie } = await signIn();
+    const clientId = await seedClient({ scopes: readAndWrite });
+    const code = await exchangeParams(
+      clientId,
+      cookie,
+      ["openid", MCP_SCOPES.read, MCP_SCOPES.write],
+      { resource: null },
+    );
+    const issued = await postToken(code);
+    expect(issued.status, issued.text).toBe(200);
+    const tokens = z.object({ access_token: z.string() }).parse(JSON.parse(issued.text));
+    expect(tokens.access_token).not.toContain(".");
+    const userInfo = () =>
+      overHttp("GET", "/oauth2/userinfo", { authorization: `Bearer ${tokens.access_token}` });
+    expect((await userInfo()).status).toBe(200);
+
+    await exchangeParams(clientId, cookie, ["openid", MCP_SCOPES.read], { resource: null });
+
+    expect((await userInfo()).status).toBe(401);
+  });
+
+  it("refuses to store a refresh of a grant that narrows while the refresh is in flight", async () => {
+    const { cookie, userId } = await signIn();
+    const clientId = await seedClient({ scopes: readAndWrite });
+    const issued = await postToken(await exchangeParams(clientId, cookie, readAndWrite));
+    expect(issued.status, issued.text).toBe(200);
+    const { refresh_token } = z
+      .object({ refresh_token: z.string() })
+      .parse(JSON.parse(issued.text));
+    const [approval] = await approvals(userId);
+
+    const refused = await whileHeld(
+      (tx) =>
+        tx.select().from(oauthConsents).where(eq(oauthConsents.id, approval.id)).for("update"),
+      () => postToken({ client_id: clientId, grant_type: "refresh_token", refresh_token }),
+      (tx) => tx.update(oauthConsents).set({ scopes }).where(eq(oauthConsents.id, approval.id)),
+    );
+
+    expect(refused.status).toBe(400);
+    expect(JSON.parse(refused.text)).toMatchObject({ error: "invalid_grant" });
+  });
+
+  it("returns not found for a malformed consent ID", async () => {
+    const { cookie } = await signIn();
+    const id = "not-a-uuid";
+    const found = await overHttp("GET", `/oauth2/get-consent?id=${id}`, { cookie, ...answers });
+    const removed = await overHttp(
+      "POST",
+      "/oauth2/delete-consent",
+      { cookie, ...answers },
+      JSON.stringify({ id }),
+    );
+
+    expect(found.status).toBe(404);
+    expect(removed.status).toBe(404);
+  });
 });
 
 describe("the approval write reports what it changed to the request that made it", () => {
@@ -437,6 +584,22 @@ describe("the approval write reports what it changed to the request that made it
       scopesAfter: scopes,
       savedAt: approval.updatedAt,
     });
+  });
+
+  it("accepts overlapping first approvals and reports only one creation", async () => {
+    const { cookie } = await signIn();
+    const clientId = await seedClient();
+    const page = await consentPage(clientId, cookie);
+    const requests = [randomUUID(), randomUUID()];
+
+    const answers = await Promise.all(
+      requests.map((request) => choose("consent", page, cookie, request)),
+    );
+
+    for (const answer of answers) expect(answer.status, answer.text).toBe(200);
+    const writes = await Promise.all(requests.map(approvalWriteOf));
+    expect(writes[0]?.approvalId).toBe(writes[1]?.approvalId);
+    expect(writes.map((write) => write?.scopesBefore.length).sort()).toEqual([0, scopes.length]);
   });
 
   it("reports an upgrade with the narrower scopes before it", async () => {
