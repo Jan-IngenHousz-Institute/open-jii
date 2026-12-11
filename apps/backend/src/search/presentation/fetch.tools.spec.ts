@@ -454,18 +454,17 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
     }
   });
 
-  it("reads a macro saved by the old Latin-1 web path, at the tool and at its address", async () => {
+  it.each([
+    ["Latin-1, as the old web path saved it", btoa("temp = 25°C\n"), "temp = 25°C\n"],
+    ["URL-safe base64", Buffer.from("#  😀", "utf8").toString("base64url"), "#  😀"],
+  ])("reads macro source stored as %s, at the tool and at its address", async (_, code, source) => {
     const userId = await app.createTestUser();
-    const macro = await app.createMacro({
-      name: "Legacy macro",
-      code: btoa("temp = 25°C\n"),
-      createdBy: userId,
-    });
+    const macro = await app.createMacro({ name: "Stored macro", code, createdBy: userId });
     const client = await connect(userId);
 
     try {
       const answer = await fetchItem(client, { id: macro.id, type: "macro" });
-      expect(JSON.parse(answer.content)).toMatchObject({ code: "temp = 25°C\n" });
+      expect(JSON.parse(answer.content)).toMatchObject({ code: source });
       const read = await client.readResource({ uri: answer.uri });
       expect(read.contents[0]).toMatchObject({ text: JSON.stringify(answer) });
     } finally {

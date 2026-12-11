@@ -24,7 +24,7 @@ import {
 import type { FetchItemType, FetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 import { searchResultPath } from "@repo/api/domains/search/search-result-path";
 import { zWorkbookCellArray } from "@repo/api/domains/workbook/workbook-cells.schema";
-import { decodeBase64Text } from "@repo/api/transforms/base64-text";
+import { bytesToText } from "@repo/api/transforms/base64-text";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
@@ -285,7 +285,7 @@ export class FetchTools {
             forkedFrom: macro.forkedFrom,
             createdAt: macro.createdAt,
             updatedAt: macro.updatedAt,
-            code: decodeBase64Text(macro.code),
+            code: bytesToText(Buffer.from(macro.code, "base64")),
           },
         };
       }
