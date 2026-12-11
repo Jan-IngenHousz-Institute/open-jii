@@ -196,7 +196,7 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
     type === "app_connected"
       ? [
           summary,
-          ...(notification.params.grantedScopes !== undefined
+          ...("grantedScopes" in notification.params
             ? oauthPermissions(
                 notification.params.grantedScopes,
                 notification.params.addedScopes,
