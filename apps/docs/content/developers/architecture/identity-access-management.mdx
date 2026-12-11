@@ -120,9 +120,13 @@ organization's ID and name and your role.
   refused if the item changed after the first part, so parts from two versions
   never join.
 
-An app can also read an item at its address. The answer is the same as `fetch`
-returns without an offset, and it is marked private to your account so a client
-does not share it with another one. Addresses are not listed as resources.
+An app can also read an item at its address. It gets the same answer as
+`fetch` without an offset. Addresses are not listed as resources.
+
+Clients must keep cached results separate for each account. On MCP revision
+`2026-07-28`, an address read includes a private cache hint with a lifetime of
+60 seconds. Revision `2025-11-25` sends no cache hint. Both revisions check
+your access on every read.
 
 After you disconnect an app, it cannot refresh its access token. A token the
 app already holds can still call the tools for up to fifteen minutes after
