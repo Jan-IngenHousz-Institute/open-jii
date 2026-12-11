@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
 import { createHash } from "crypto";
 import { createServer } from "http";
 import type { IncomingMessage, Server, ServerResponse } from "http";
@@ -2176,6 +2177,48 @@ describe("the newsletter queue, against Mailchimp's rules", () => {
       expect((await rows()).map(({ kind, status }) => [kind, status])).toEqual([
         ["move", "pending"],
       ]);
+    });
+
+    it("records the outcome of a pending claim before Nest finishes shutting down", async () => {
+      stub.members.set(hash(A), "subscribed");
+      await change(B);
+      const stoppingWorker = new NewsletterQueueWorker(
+        operations,
+        testApp.module.get(MailchimpAdapter),
+      );
+      stoppingWorker.timings = worker.timings;
+      const claim = await operations.claimDue(stoppingWorker.timings.leaseMs);
+      let releaseClaim!: () => void;
+      const held = new Promise<void>((resolve) => {
+        releaseClaim = resolve;
+      });
+      const claimDue = vi.spyOn(operations, "claimDue").mockImplementationOnce(async () => {
+        await held;
+        return claim;
+      });
+      const context = await Test.createTestingModule({
+        providers: [{ provide: NewsletterQueueWorker, useValue: stoppingWorker }],
+      }).compile();
+      await context.init();
+
+      const draining = stoppingWorker.drainOnSchedule();
+      await vi.waitFor(() => expect(claimDue).toHaveBeenCalledTimes(1));
+      let stopped = false;
+      const shutdown = context.close("SIGTERM").then(() => {
+        stopped = true;
+      });
+      try {
+        await vi.waitFor(() => expect(stoppingWorker.isStopping).toBe(true));
+        expect(stopped).toBe(false);
+        releaseClaim();
+        await shutdown;
+
+        expect(await rows()).toEqual([]);
+        expect(claimDue).toHaveBeenCalledTimes(1);
+      } finally {
+        releaseClaim();
+        await Promise.allSettled([shutdown, draining]);
+      }
     });
   });
 });
