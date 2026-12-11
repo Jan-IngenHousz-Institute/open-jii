@@ -182,6 +182,11 @@ export class FetchTools {
           `offset must be below ${document.length}, the length of this item's content`,
         );
       }
+      if (/[\uDC00-\uDFFF]/.test(document[offset])) {
+        throw new BadRequestException(
+          `offset ${offset} falls inside a character: offsets count UTF-16 code units, so pass the nextOffset the previous part returned`,
+        );
+      }
     }
     let end = Math.min(offset + FETCH_MAX_CHARACTERS, document.length);
     // Keep a surrogate pair in one part, so each part is valid text on its own.

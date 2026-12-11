@@ -21,7 +21,9 @@ export const zFetchToolInput = z.strictObject({
     .int()
     .min(0)
     .default(0)
-    .describe("Where to start reading the content; pass the previous part's nextOffset"),
+    .describe(
+      "Where to start reading the content, in UTF-16 code units; pass the previous part's nextOffset",
+    ),
   revision: z
     .string()
     .optional()

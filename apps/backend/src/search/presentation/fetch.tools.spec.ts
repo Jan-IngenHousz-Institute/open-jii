@@ -395,6 +395,13 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
         expect(pastEnd).toBe(
           `offset must be below ${parts[0].length}, the length of this item's content`,
         );
+
+        const inside = whole.search(/[\uDC00-\uDFFF]/);
+        expect(
+          await refusal(client, { id: macro.id, offset: inside, revision: parts[0].revision }),
+        ).toBe(
+          `offset ${inside} falls inside a character: offsets count UTF-16 code units, so pass the nextOffset the previous part returned`,
+        );
       } finally {
         await client.close();
       }
