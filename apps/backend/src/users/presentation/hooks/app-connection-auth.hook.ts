@@ -6,12 +6,13 @@ import { z } from "zod";
 
 import { MCP_SCOPES } from "@repo/auth/mcp";
 import { readOAuthApprovalWrite } from "@repo/auth/oauth-approval-write";
+import { oauthConsentId } from "@repo/auth/oauth-consent-storage";
 import type { DatabaseInstance } from "@repo/database";
 import { and, eq, oauthClients, oauthConsents } from "@repo/database";
 
 import { NotifyAppConnectionUseCase } from "../../application/use-cases/notify-app-connection/notify-app-connection";
 
-const removal = z.object({ id: z.string() });
+const removal = z.object({ id: oauthConsentId });
 const appPermissions = [MCP_SCOPES.read, MCP_SCOPES.write];
 const appNameSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const maxAppNameGraphemes = 200;
