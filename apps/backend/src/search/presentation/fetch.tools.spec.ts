@@ -15,6 +15,7 @@ import {
 import type { FetchItemType, FetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 import { workbookContract } from "@repo/api/domains/workbook/workbook.contract";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
+import { eq, protocols, sql } from "@repo/database";
 import type * as AuthServer from "@repo/auth/server";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
@@ -84,6 +85,16 @@ async function restRefusal(type: FetchItemType, id: string, userId: string, stat
   return z.object({ message: z.string().min(1) }).parse(response.body).message;
 }
 
+// The first cell has a property the contract does not know and lacks the isCollapsed default.
+const storedCells = [
+  { id: "intro", type: "markdown", content: "# Stomata", legacyColour: "green" },
+  { id: "notes", type: "markdown", content: "Leaf notes", isCollapsed: true },
+];
+const servedCells = [
+  { id: "intro", type: "markdown", content: "# Stomata", isCollapsed: false },
+  { id: "notes", type: "markdown", content: "Leaf notes", isCollapsed: true },
+];
+
 async function createItems(userId: string, visibility: "private" | "public" = "private") {
   const tag = crypto.randomUUID().slice(0, 8);
   const { experiment } = await app.createExperiment({
@@ -109,6 +120,7 @@ async function createItems(userId: string, visibility: "private" | "public" = "p
     name: `Stomata workbook ${tag}`,
     createdBy: userId,
     visibility,
+    cells: storedCells,
   });
   return { experiment, protocol, macro, workbook };
 }
@@ -198,7 +210,7 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
         workbook: {
           id: workbook.id,
           title: workbook.name,
-          fields: { name: workbook.name, visibility: "private", cells: workbook.cells },
+          fields: { name: workbook.name, visibility: "private", cells: servedCells },
         },
       } satisfies Record<FetchItemType, { id: string; title: string; fields: object }>;
 
@@ -219,6 +231,40 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
           expect(JSON.parse(answer.content), type).toMatchObject(fields);
         }
       }
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("serves protocol code and workbook cells as the web API does", async () => {
+    const userId = await app.createTestUser();
+    const { protocol, workbook } = await createItems(userId);
+    await app.database
+      .update(protocols)
+      .set({ code: sql`'null'::jsonb` })
+      .where(eq(protocols.id, protocol.id));
+    const client = await connect(userId);
+
+    try {
+      for (const [type, id, field] of [
+        ["protocol", protocol.id, "code"],
+        ["workbook", workbook.id, "cells"],
+      ] as const) {
+        const path = app.resolveOrpcPath(restRoutes[type], { id });
+        const rest = z
+          .record(z.string(), z.unknown())
+          .parse((await app.get(path).withAuth(userId).expect(200)).body);
+        const content = z
+          .record(z.string(), z.unknown())
+          .parse(JSON.parse((await fetchItem(client, { id, type })).content));
+        expect(content[field], type).toEqual(rest[field]);
+      }
+      expect(
+        JSON.parse((await fetchItem(client, { id: protocol.id, type: "protocol" })).content),
+      ).toMatchObject({ code: [{}] });
+      expect(
+        JSON.parse((await fetchItem(client, { id: workbook.id, type: "workbook" })).content),
+      ).toMatchObject({ cells: servedCells });
     } finally {
       await client.close();
     }
