@@ -8,10 +8,11 @@ import {
   inArray,
   notificationDeliveries,
   notifications,
+  SHARED_POOL_SIZE,
   sql,
 } from "@repo/database";
 
-import { AppError, assertSuccess, failure } from "../../../common/utils/fp-utils";
+import { AppError, failure } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
 import { ANALYTICS_PORT } from "../../core/ports/analytics.port";
 import type { AnalyticsPort } from "../../core/ports/analytics.port";
@@ -28,6 +29,14 @@ import {
 
 const DAY = 24 * 60 * 60_000;
 const RETENTION_LOCK = sql`hashtext(${NOTIFICATION_RETENTION_LOCK_KEY})`;
+
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 describe("NotificationRetentionService", () => {
   const testApp = TestHarness.App;
@@ -164,7 +173,7 @@ describe("NotificationRetentionService", () => {
     expect(await remainingNotifications()).toEqual([notificationId]);
   });
 
-  it("skips the run while another session holds the lock, which holds only while the task's client is max: 1", async () => {
+  it("skips the run while another session holds the lock", async () => {
     const { notificationId } = await seed(recipientId, 91, true);
     const holder = createSecondaryDatabase();
 
@@ -174,11 +183,8 @@ describe("NotificationRetentionService", () => {
       );
       expect(held.locked).toBe(true);
 
-      const attempt = await repository.tryRetentionLock();
       await service.run();
 
-      assertSuccess(attempt);
-      expect(attempt.value).toBe(false);
       expect(logSpy).toHaveBeenCalledWith(
         expect.objectContaining({ msg: expect.stringContaining("another task") as unknown }),
       );
@@ -192,6 +198,146 @@ describe("NotificationRetentionService", () => {
     await service.run();
 
     expect(await remainingNotifications()).toEqual([]);
+  });
+
+  it("releases the lock when the pool has several connections open", async () => {
+    // The driver hands statements to its idle connections in turn, so once several are open
+    // a run's statements land on different sessions.
+    await Promise.all(
+      Array.from({ length: 10 }, () => testApp.database.execute(sql`SELECT pg_sleep(0.05)`)),
+    );
+    await seed(recipientId, 91, true);
+    const { notificationId } = await seed(recipientId, 10, true);
+
+    await service.run();
+
+    expect(await remainingNotifications()).toEqual([notificationId]);
+    expect(await lockIsFree()).toBe(true);
+
+    await testApp.database
+      .update(notifications)
+      .set({ createdAt: daysAgo(91) })
+      .where(eq(notifications.id, notificationId));
+
+    await service.run();
+
+    expect(await remainingNotifications()).toEqual([]);
+    expect(await lockIsFree()).toBe(true);
+  });
+
+  it("survives losing a batch connection and keeps competing deletes serialized", async () => {
+    await seed(recipientId, 91, true);
+    await seed(recipientId, 91, true);
+
+    const analytics = testApp.module.get<AnalyticsPort>(ANALYTICS_PORT);
+    const reportError = vi.spyOn(analytics, "reportError").mockImplementation(() => undefined);
+    const primary = createSecondaryDatabase(SHARED_POOL_SIZE);
+    const primaryRepository = new NotificationRepository(primary.database);
+    const primaryService = new NotificationRetentionService(primaryRepository, analytics);
+    const firstBatch = deferred();
+    const nextBatch = deferred();
+    const batchRepository = new NotificationRepository(primary.database);
+    vi.spyOn(primaryRepository, "deleteExpiredBatch").mockImplementationOnce(async (input) => {
+      const batch = await batchRepository.deleteExpiredBatch(input);
+      firstBatch.resolve();
+      await nextBatch.promise;
+      return batch;
+    });
+
+    const blocker = createSecondaryDatabase();
+    const other = createSecondaryDatabase();
+    const rival = new NotificationRetentionService(
+      new NotificationRepository(other.database),
+      analytics,
+    );
+    const releaseRow = deferred();
+    const rowLocked = deferred<number>();
+    let blockingTransaction: Promise<void> | undefined;
+    let initialRun: Promise<void> | undefined;
+    let rivalRun: Promise<void> | undefined;
+
+    try {
+      const sessions = await Promise.all(
+        Array.from({ length: SHARED_POOL_SIZE }, () =>
+          primary.database.execute<{ pid: number }>(
+            sql`SELECT pg_backend_pid() AS pid, pg_sleep(0.05)`,
+          ),
+        ),
+      );
+      expect(new Set(sessions.map(([row]) => row.pid)).size).toBe(SHARED_POOL_SIZE);
+      initialRun = primaryService.run(periods(1));
+      await firstBatch.promise;
+      expect(await remainingNotifications()).toHaveLength(1);
+      expect(await lockIsFree()).toBe(true);
+      blockingTransaction = blocker.database.transaction(async (tx) => {
+        await tx.select({ id: notifications.id }).from(notifications).for("update");
+        const [row] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+        rowLocked.resolve(row.pid);
+        await releaseRow.promise;
+      });
+      const blockerPid = await Promise.race([
+        rowLocked.promise,
+        blockingTransaction.then(() => {
+          throw new Error("Row-lock transaction ended before the batch started");
+        }),
+      ]);
+      const waitForDelete = () =>
+        vi.waitFor(async () => {
+          const [row] = await testApp.database.execute<{ pid: number }>(
+            sql`SELECT pid FROM pg_stat_activity WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))`,
+          );
+          expect(row).toBeDefined();
+          return row.pid;
+        });
+
+      nextBatch.resolve();
+      const deletingPid = await waitForDelete();
+      rivalRun = rival.run(periods(1));
+      await vi.waitFor(() =>
+        expect(logSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            msg: "Notification retention skipped: another task is running it",
+          }),
+        ),
+      );
+      await rivalRun;
+
+      const locks = await testApp.database.execute(
+        sql`SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted AND pid = ${deletingPid}`,
+      );
+      expect(locks).toHaveLength(1);
+
+      const [row] = await testApp.database.execute<{ terminated: boolean }>(
+        sql`SELECT pg_terminate_backend(${deletingPid}, 5000) AS terminated`,
+      );
+      expect(row.terminated).toBe(true);
+      await expect(initialRun).resolves.toBeUndefined();
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(AppError),
+        expect.objectContaining({ stage: "delete" }),
+      );
+      expect(await remainingNotifications()).toHaveLength(1);
+      expect(await lockIsFree()).toBe(true);
+
+      rivalRun = rival.run(periods(1));
+      await waitForDelete();
+      expect(await lockIsFree()).toBe(false);
+      releaseRow.resolve();
+      await rivalRun;
+
+      expect(await remainingNotifications()).toEqual([]);
+      expect(await lockIsFree()).toBe(true);
+    } finally {
+      nextBatch.resolve();
+      releaseRow.resolve();
+      await Promise.allSettled([initialRun, blockingTransaction, rivalRun]);
+      // The driver can still be waiting for the terminated connection's final ReadyForQuery.
+      await Promise.all([
+        primary.database.$client.end({ timeout: 1 }),
+        blocker.close(),
+        other.close(),
+      ]);
+    }
   });
 
   it("releases the lock after a run, so another task can take it and the next run deletes", async () => {

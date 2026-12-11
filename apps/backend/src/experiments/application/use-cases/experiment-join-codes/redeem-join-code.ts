@@ -32,9 +32,9 @@ export class RedeemJoinCodeUseCase {
   ) {}
 
   /**
-   * Everything runs on one transaction handle. The backend pool holds a single
-   * connection, so any query awaited against the root handle from inside the
-   * transaction would wait on the connection the transaction itself is holding.
+   * Everything runs on one transaction handle. A query sent through the root handle
+   * from inside the transaction would run on another pooled connection, outside it,
+   * without its locks and without seeing its writes.
    *
    * Lock order is the redeemer's user row, experiment row, code row, join request,
    * grant. The user row comes first, as every grant write takes it: account deletion
@@ -68,8 +68,8 @@ export class RedeemJoinCodeUseCase {
     }
 
     const { experimentId, outcome, granted, experimentName } = redemption;
-    // After the commit: dispatch writes on the root handle, which the open
-    // transaction would be holding.
+    // After the commit: dispatch writes on the root handle, outside the transaction,
+    // so it must not announce a grant that could still roll back.
     if (granted) {
       await this.notify(experimentId, experimentName, userId);
     }
