@@ -122,10 +122,17 @@ resource "aws_iam_role_policy_attachment" "backend_invoke" {
    }
    ```
 
-2. Add a Dockerfile under `apps/macro-sandbox/<language>/Dockerfile`.
-3. Add the language to the `matrix.language` array in `.github/workflows/deploy-macro-sandbox.yml`.
+2. Add a `Dockerfile` and a `.trivyignore.yaml` under `apps/macro-sandbox/functions/<language>/`.
+3. Add the language wherever CI lists the languages: the release's full list in
+   `.github/workflows/deploy.yml`, the image selector in `.github/workflows/build-artifacts.yml`,
+   the change detection in `.github/actions/detect-affected-packages/action.yml`, the default list and
+   repository suffix in `.github/workflows/deploy-macro-sandbox.yml`, and the pull request scan in
+   `.github/workflows/production-checks.yml`.
+4. Add `macro-sandbox-<language>` to `flow_dora_services` in
+   `infrastructure/modules/grafana/dashboard/flows.tf`, so its deploys count in the delivery
+   dashboard.
 
-A release's apply stops before it changes anything when a function it would create has no image in its repository, and a new language's repository and function come from the same plan. So apply the repository alone first, with `tofu apply -target='module.macro_sandbox.module.ecr["rust"]'`, push the image of the commit you will release with `deploy-macro-sandbox.yml`, and release that commit. Its apply creates the function from that image, the log group and the IAM policies.
+A release's apply stops before it changes anything when a function it would create has no image in its repository, and a new language's repository and function come from the same plan. So apply the repository alone first, with `tofu apply -target='module.macro_sandbox.module.ecr["rust"]'`, then release with `macro-sandbox` in `deploy_app`. The release builds the image before its apply, which creates the function from it, the log group and the IAM policies.
 
 ## 🔑 Inputs
 
