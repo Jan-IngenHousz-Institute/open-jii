@@ -52,11 +52,9 @@ interface Answer {
 
 let server: Server;
 let port: number;
-let serverPid: number;
 const approvalWrites = new Map<string, OAuthApprovalWrite | undefined>();
 
 beforeAll(async () => {
-  serverPid = await backendPid(db);
   const handle = toNodeHandler(auth);
   // Each request gets its own request state, which Better Auth's endpoints then share.
   server = createServer((incoming, outgoing) => {
@@ -248,14 +246,14 @@ async function backendPid(database: Pick<Transaction, "execute">) {
   return pid;
 }
 
-// Resolves once the auth server's connection waits on the holder's locks, or the request answers
-// without waiting.
+// Resolves once one of the auth server's pooled connections waits on the holder's locks, or the
+// request answers without waiting.
 async function waitForLockWaiter(holder: number, answered: () => boolean) {
   const watcher = createSecondaryDatabase();
   try {
     while (!answered()) {
       const waiting = await watcher.database.execute(
-        sql`select 1 from pg_stat_activity where pid = ${serverPid} and ${holder} = any(pg_blocking_pids(pid))`,
+        sql`select 1 from pg_stat_activity where ${holder} = any(pg_blocking_pids(pid))`,
       );
       if (waiting.length) return;
       await new Promise((resolve) => setTimeout(resolve, 25));
