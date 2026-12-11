@@ -21,6 +21,12 @@ variable "kms_key_id" {
   default     = null
 }
 
+variable "replica_regions" {
+  description = "Regions that hold a read-only replica of the secret, under the same name"
+  type        = list(string)
+  default     = []
+}
+
 variable "tags" {
   description = "A map of tags to assign to the resource"
   type        = map(string)

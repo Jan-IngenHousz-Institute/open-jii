@@ -53,7 +53,27 @@ someone who could read it leaves, or when it may have leaked.
 4. **Check** the restarted app works with the new value: it now reads nothing else, so this is the
    proof that the new value is right. For Contentful, see below: a page that renders proves little,
    because cached content keeps it rendering after a bad token.
-5. **Revoke the old value** at its source.
+5. **Revoke the old value** at its source. DR reads the auth, Databricks, Contentful and Mailchimp
+   secrets through their replicas in eu-west-1, which take the new value by themselves. A running
+   DR stack reads it only when its apps restart. So while DR serves traffic, first check that the
+   replica is current, which prints `InSync`, then redeploy DR's backend and wait until it runs
+   only the new deployment. `<env>` and `<profile>` are those of the environment DR stands in for,
+   prod, or dev for a drill:
+   ```bash
+   aws secretsmanager describe-secret --secret-id openjii-<secret>-secrets-<env> --region eu-central-1 \
+     --profile <profile> --query 'ReplicationStatus[0].Status'
+   deployment=$(aws ecs update-service --cluster backend-cluster-dr --service backend-dr \
+     --force-new-deployment --region eu-west-1 --profile <profile> \
+     --query "service.deployments[?status=='PRIMARY'].id" --output text)
+   aws ecs wait services-stable --cluster backend-cluster-dr --services backend-dr \
+     --region eu-west-1 --profile <profile>
+   aws ecs describe-services --cluster backend-cluster-dr --services backend-dr --region eu-west-1 \
+     --profile <profile> --query "services[0].deployments[?id=='$deployment'].rolloutState" --output text
+   ```
+   The last command prints `COMPLETED` once the new deployment has replaced the old tasks. Anything
+   else means it rolled back and the old tasks still hold the old value, so keep that value. DR's
+   web reads the Contentful token once per instance and has no restart step yet, so it keeps
+   the old token until it is next deployed.
 
 ## Secrets and what reads them
 

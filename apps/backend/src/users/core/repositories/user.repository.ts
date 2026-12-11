@@ -55,6 +55,11 @@ import {
   getAnonymizedBio,
   getAnonymizedAvatarUrl,
   getAnonymizedEmail,
+  getAnonymizedPosition,
+  getAnonymizedAffiliation,
+  getAnonymizedCountry,
+  getAnonymizedLinks,
+  getAnonymizedResearchInterests,
 } from "../../../common/utils/profile-anonymization";
 import {
   findBlockingOrganizations,
@@ -68,10 +73,11 @@ import type { BlockingResourceKey } from "../../../sharing/core/resource-staffin
 import {
   ApiKeyState,
   CreateUserDto,
+  EMPTY_PROFILE_FIELDS,
   UpdateUserDto,
   UserDto,
   SearchUsersParams,
-  UserProfileDto,
+  UserProfileWithFieldsDto,
   UserSearchResultDto,
   CreateUserProfileDto,
   UserProfileMetadata,
@@ -659,26 +665,18 @@ export class UserRepository {
     // 3. Scrub PII and mark deleted. An upsert, not an update: `deleted_at` is
     //    the only closed-account marker, and an UPDATE does nothing for someone
     //    who never onboarded, leaving them a living owner forever.
+    const scrubbed = {
+      firstName: "Deleted",
+      lastName: "User",
+      bio: null,
+      avatarUrl: null,
+      ...EMPTY_PROFILE_FIELDS,
+      deletedAt: sql`now() AT TIME ZONE 'UTC'`,
+    };
     await tx
       .insert(profiles)
-      .values({
-        userId: id,
-        firstName: "Deleted",
-        lastName: "User",
-        bio: null,
-        avatarUrl: null,
-        deletedAt: sql`now() AT TIME ZONE 'UTC'`,
-      })
-      .onConflictDoUpdate({
-        target: profiles.userId,
-        set: {
-          firstName: "Deleted",
-          lastName: "User",
-          bio: null,
-          avatarUrl: null,
-          deletedAt: sql`now() AT TIME ZONE 'UTC'`,
-        },
-      });
+      .values({ userId: id, ...scrubbed })
+      .onConflictDoUpdate({ target: profiles.userId, set: scrubbed });
 
     // 4. Soft-delete user: scrub PII
     await tx
@@ -765,37 +763,80 @@ export class UserRepository {
     userId: string,
     createUserProfileDto: CreateUserProfileDto,
   ): Promise<Pick<CreateUserProfileDto, "firstName" | "lastName" | "bio" | "activated">> {
+    const { expectedResearchInterests, expectedLinks, ...fields } = createUserProfileDto;
     const result = await tx.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
 
     if (result.length > 0) {
-      // The org name is set once at registration, not synced here.
-      await tx
+      // A list replaces the stored one whole, so it is checked against the list it started from.
+      if (
+        (fields.researchInterests !== undefined && expectedResearchInterests === undefined) ||
+        (fields.links !== undefined && expectedLinks === undefined)
+      ) {
+        throw AppError.badRequest(
+          "A list saved to an existing profile needs the list its edit started from",
+        );
+      }
+      // The org name is set once at registration, not synced here. A deleted profile is not
+      // matched, so a save that waited on the deletion's row lock cannot write over the scrub.
+      // A list sent with the list its edit started from is written only while that is still
+      // the stored one, order included.
+      const updated = await tx
         .update(profiles)
-        .set({
-          ...createUserProfileDto,
-        })
-        .where(eq(profiles.userId, userId));
+        .set(fields)
+        .where(
+          and(
+            eq(profiles.userId, userId),
+            isNull(profiles.deletedAt),
+            fields.researchInterests !== undefined && expectedResearchInterests !== undefined
+              ? eq(profiles.researchInterests, expectedResearchInterests)
+              : undefined,
+            fields.links !== undefined && expectedLinks !== undefined
+              ? eq(profiles.links, expectedLinks)
+              : undefined,
+          ),
+        )
+        .returning({ userId: profiles.userId });
+      if (updated.length === 0) {
+        // Read again here, after the update waited on any lock, to say which of the two it was.
+        const current = await tx
+          .select({ deletedAt: profiles.deletedAt })
+          .from(profiles)
+          .where(eq(profiles.userId, userId));
+        if (current.length === 0 || current[0].deletedAt !== null) {
+          throw AppError.notFound("This account has been deleted");
+        }
+        throw AppError.conflict(
+          "The list was changed since this edit started, so the change was not saved",
+        );
+      }
     } else {
+      const { firstName, lastName } = fields;
+      if (!firstName || !lastName) {
+        throw AppError.badRequest("A first and last name are needed to create a profile");
+      }
+
       await tx.insert(profiles).values({
-        ...createUserProfileDto,
+        ...fields,
+        firstName,
+        lastName,
         userId,
       });
 
       await syncPersonalOrganizationName(tx, {
         id: userId,
-        name: `${createUserProfileDto.firstName} ${createUserProfileDto.lastName}`,
+        name: `${firstName} ${lastName}`,
       });
     }
 
     return {
-      firstName: createUserProfileDto.firstName,
-      lastName: createUserProfileDto.lastName,
-      bio: createUserProfileDto.bio,
-      activated: createUserProfileDto.activated,
+      firstName: fields.firstName,
+      lastName: fields.lastName,
+      bio: fields.bio,
+      activated: fields.activated,
     };
   }
 
-  async findUserProfile(userId: string): Promise<Result<UserProfileDto | null>> {
+  async findUserProfile(userId: string): Promise<Result<UserProfileWithFieldsDto | null>> {
     return tryCatch(async () => {
       const result = await this.database
         .select({
@@ -804,6 +845,11 @@ export class UserRepository {
           bio: getAnonymizedBio(),
           activated: profiles.activated,
           avatarUrl: getAnonymizedAvatarUrl(),
+          position: getAnonymizedPosition(),
+          affiliation: getAnonymizedAffiliation(),
+          country: getAnonymizedCountry(),
+          links: getAnonymizedLinks(),
+          researchInterests: getAnonymizedResearchInterests(),
         })
         .from(profiles)
         .where(eq(profiles.userId, userId))
@@ -819,7 +865,12 @@ export class UserRepository {
         bio: result[0].bio,
         activated: result[0].activated,
         avatarUrl: result[0].avatarUrl,
-      } as UserProfileDto;
+        position: result[0].position,
+        affiliation: result[0].affiliation,
+        country: result[0].country,
+        links: result[0].links,
+        researchInterests: result[0].researchInterests,
+      } as UserProfileWithFieldsDto;
     });
   }
 
