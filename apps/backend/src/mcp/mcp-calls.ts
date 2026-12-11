@@ -134,6 +134,8 @@ function assertSdkHooks(server: unknown): asserts server is ToolChecks & { serve
 interface Call {
   /** What the server learned about the call before its answer, which settles it ahead of the answer. */
   settled?: Settled;
+  /** The enrolled read a call_operation call ran, the one part of an input the line keeps. */
+  operation?: string;
 }
 
 /**
@@ -229,6 +231,12 @@ export class McpCalls implements OnApplicationBootstrap {
     };
   }
 
+  /** Names the enrolled read the running call_operation call runs, for its line. */
+  nameOperation(operation: string): void {
+    const call = this.calls.getStore();
+    if (call) call.operation ??= operation;
+  }
+
   private note(settled: Settled): void {
     const call = this.calls.getStore();
     if (call) call.settled ??= settled;
@@ -315,7 +323,7 @@ export class McpCalls implements OnApplicationBootstrap {
       if (done) return;
       done = true;
       for (const signal of signals) signal.removeEventListener("abort", cancel);
-      this.write(target, caller, started, settled);
+      this.write(target, caller, started, settled, call.operation);
     };
     const cancel = () => inRequest(() => finish({ outcome: "refused", reason: "cancelled" }));
     for (const signal of signals) {
@@ -360,6 +368,7 @@ export class McpCalls implements OnApplicationBootstrap {
     caller: AuthInfo | undefined,
     started: number,
     settled: Settled,
+    operation?: string,
   ): void {
     // The record must never change the answer, so a failing log sink loses the line, not the call.
     try {
@@ -367,6 +376,7 @@ export class McpCalls implements OnApplicationBootstrap {
       this.logger.log({
         msg: MCP_CALL_MESSAGE,
         ...target,
+        operation,
         clientId: agentLogClientId(caller),
         userId: typeof userId === "string" ? userId : undefined,
         ...settled,
