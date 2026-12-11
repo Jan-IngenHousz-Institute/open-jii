@@ -71,12 +71,6 @@ jobs:
       - name: Capture Deployment Start Time
         uses: ./.github/actions/capture-dora-start
 
-      # The server function's smoke test loads its packages on the Node the build and Lambda run.
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26"
-
       - name: Configure AWS Credentials via OIDC
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
@@ -128,7 +122,7 @@ jobs:
             echo "No server function found or SERVER_FUNCTION not set"
           fi
 
-      # Before anything is uploaded: a failed pack or test leaves the buckets and the function as they were.
+      # Before anything is uploaded: a failed pack leaves the buckets and the function as they were.
       - name: Deploy Server Function
         id: deploy-server
         if: steps.check-server.outputs.exists == 'true'
@@ -139,17 +133,6 @@ jobs:
           zip-name: server-function.zip
           assets-bucket: ${{ env.ASSETS_BUCKET }}
           sha: ${{ steps.get-sha.outputs.sha }}
-          # Next loads the packages it leaves out of its chunks through these links, on first use.
-          smoke-test: |
-            cd apps/web/.next
-            shopt -s nullglob
-            for external in node_modules/[!@]* node_modules/@*/*; do
-              name="${external#node_modules/}"
-              node --input-type=module -e 'await import(process.argv[1])' "$name" || {
-                echo "::error::The packed server function cannot load ${name}"
-                exit 1
-              }
-            done
 
       # Read before the syncs, so a failed sync also removes the version this run published.
       - name: Get Previous Server Alias Version

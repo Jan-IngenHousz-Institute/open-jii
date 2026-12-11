@@ -47,15 +47,21 @@ someone who could read it leaves, or when it may have leaked.
        echo "The backend runs no image tagged with a commit: '$image'"
      fi
      ```
-     A failed read dispatches nothing.
-     For web, pass the commit its server function's `live` alias names:
+     A failed read dispatches nothing. For web, pass the commit its server function's `live` alias
+     names:
      ```bash
      sha=$(aws lambda get-alias --profile <profile> --function-name open-jii-dev-opennext-server \
        --name live --query Description --output text)
-     gh workflow run deploy-nextjs-opennext.yml --ref main -f environment=dev -f ref="${sha#sha=}"
+     if [[ $sha =~ ^sha=[0-9a-f]{40}$ ]]; then
+       gh workflow run deploy-nextjs-opennext.yml --ref main -f environment=dev -f ref="${sha#sha=}"
+     else
+       echo "The live alias names no commit: '$sha'"
+     fi
      ```
-     An alias deployed before releases kept web's build names no commit, and the command prints
-     `None`. Then release web instead, as for prod.
+     An alias deployed before releases kept web's build names no commit: its description reads
+     `None`, and nothing is dispatched. Then release web instead, as for prod. Each registry keeps
+     its newest 30 builds, and every release that builds one counts, so the build of the commit dev
+     runs can be gone. Its dispatch then fails before it deploys anything; release the app instead.
    - prod: start the PROD Release Workflow from the current `release/*` branch with the app in
      `deploy_app` and `deploy_infrastructure` off. It passes the `prod-approval` gate like any release.
 4. **Check** the restarted app works with the new value: it now reads nothing else, so this is the

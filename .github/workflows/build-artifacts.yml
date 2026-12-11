@@ -216,6 +216,24 @@ jobs:
           ignore-unfixed: true
           trivyignores: .trivyignore
 
+      # Next loads the packages it leaves out of its chunks through these links, on first use. The
+      # test unpacks the same zip the rollout uploads, so a build that cannot load one is never tagged.
+      - name: Check the server function loads its packages
+        if: steps.lookup.outputs.exists != 'true'
+        run: |
+          UNPACKED="$RUNNER_TEMP/server-function"
+          (cd apps/web/.open-next/server-functions/default && zip -rqy "$RUNNER_TEMP/server-function.zip" .)
+          unzip -q "$RUNNER_TEMP/server-function.zip" -d "$UNPACKED"
+          cd "$UNPACKED/apps/web/.next"
+          shopt -s nullglob
+          for external in node_modules/[!@]* node_modules/@*/*; do
+            name="${external#node_modules/}"
+            node --input-type=module -e 'await import(process.argv[1])' "$name" || {
+              echo "::error::The packed server function cannot load ${name}"
+              exit 1
+            }
+          done
+
       # An image holding only the files, which keeps the symlinks the server bundle's node_modules has.
       - name: Pack and push the build
         if: steps.lookup.outputs.exists != 'true'
