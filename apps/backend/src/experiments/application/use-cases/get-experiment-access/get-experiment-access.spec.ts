@@ -321,13 +321,10 @@ describe("GetExperimentAccessUseCase", () => {
         userId: testUserId,
       });
 
-      // The route guard owns the read decision; the use case reports the state
-      // after that guard has allowed the request.
       const privateResult = await useCase.execute(privateExp.id, anotherUserId);
-      expect(privateResult.isSuccess()).toBe(true);
-      assertSuccess(privateResult);
-      expect(privateResult.value.hasAccess).toBe(true);
-      expect(privateResult.value.isAdmin).toBe(false);
+      assertFailure(privateResult);
+      expect(privateResult.error.statusCode).toBe(403);
+      expect(privateResult.error.message).toBe("You cannot read this experiment");
 
       // Act & Assert - Public experiment with non-member should succeed
       const publicResult = await useCase.execute(publicExp.id, anotherUserId);

@@ -17,13 +17,13 @@ import { CanAccess } from "../../authorization/can-access.decorator";
 import { toPage } from "../../common/utils/pagination";
 import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
 import { GetExperimentAccessUseCase } from "../application/use-cases/get-experiment-access/get-experiment-access";
-import { ListExperimentsUseCase } from "../application/use-cases/list-experiments/list-experiments";
+import { ExperimentRepository } from "../core/repositories/experiment.repository";
 
 @Injectable()
 export class ExperimentTools {
   constructor(
     private readonly caller: McpCaller,
-    private readonly list: ListExperimentsUseCase,
+    private readonly experiments: ExperimentRepository,
     private readonly getAccess: GetExperimentAccessUseCase,
     private readonly config: ConfigService,
   ) {}
@@ -36,7 +36,7 @@ export class ExperimentTools {
   async listExperiments(input: z.infer<typeof zListExperimentsToolInput>, context: McpContext) {
     const user = await this.caller.resolve(context);
     const { page, pageSize, scope, search } = input;
-    const result = await this.list.executePaginated(
+    const result = await this.experiments.findPage(
       user.id,
       page,
       pageSize,
