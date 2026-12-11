@@ -101,11 +101,16 @@ interface Call {
 }
 
 /**
- * Writes one line per MCP tool call or resource read that passed the token check and was parsed:
- * what was called, the agent and researcher from the verified token, the outcome, and the time from
- * dispatch to the first terminal event. It never writes what the agent sent or was answered. A
- * request refused before that, such as one with no valid token, has no verified caller or tool and
- * is in the request log only.
+ * Writes one line per MCP tool call or resource read that reached the SDK's dispatch: what was
+ * called, the agent and researcher from the verified token, the outcome, and the time from dispatch
+ * to the first terminal event. It never writes what the agent sent or was answered.
+ *
+ * Outside that boundary, with no line: a request the token check refuses; a body that does not parse
+ * as MCP; a 2026-07-28 request the SDK rejects before building a server, such as one whose Mcp-Name
+ * header does not match its body (HTTP 400). A call whose dispatch completed is written as it ended
+ * even if the transport then fails to deliver the answer. A 2025 batch stops at its first scope
+ * challenge, so only that entry would be written; every tool needs only the read scope the token
+ * check already demands, so no challenge happens today.
  *
  * `@nestjs/mcp` 0.0.5 builds an SDK server per request and offers no hook on it, so its factory's
  * `create` is wrapped to wrap each server's `tools/call` and `resources/read` dispatch, which sees

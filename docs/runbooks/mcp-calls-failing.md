@@ -8,10 +8,15 @@ does not page.
 
 ## What is recorded
 
-The backend writes exactly one `MCP call` line for each tool call or address read that got past the
-token check and arrived as a well-formed MCP request (`apps/backend/src/mcp/mcp-calls.ts`). A request
-turned away before that, with no token, a bad token or a body that is not MCP, names no verified
-agent and no tool. It is only in the request log, as a 401 or 400 on `/mcp`.
+The backend writes exactly one `MCP call` line for each tool call or address read that reached the
+MCP SDK's dispatch (`apps/backend/src/mcp/mcp-calls.ts`). Outside that boundary there is no line:
+
+- A request turned away before dispatch: no token or a bad one (401), a body that is not MCP, or a
+  2026-07-28 request whose `Mcp-Name` header does not match its body (400). The backend logs no
+  request line for these, since request logging is off; the WAF log has the request, with
+  `Authorization` and `Mcp-Name` substituted.
+- A call whose dispatch completed but whose answer the connection failed to deliver. It is written
+  as it ended, usually `succeeded`.
 
 Each line carries:
 

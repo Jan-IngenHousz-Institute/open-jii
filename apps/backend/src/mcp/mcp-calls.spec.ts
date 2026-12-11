@@ -380,6 +380,37 @@ describe("a log line written during an agent's request", () => {
   });
 });
 
+describe("the record's boundary", () => {
+  it("writes no record, and no diagnostic naming either tool, for a 2026 call whose Mcp-Name does not match its body", async () => {
+    const named = "header-named-tool-5c1a";
+    const called = "body-named-tool-9e7d";
+    const statuses: number[] = [];
+    const client = await connect(await app.createTestUser(), "modern", {
+      fetch: async (url: string | URL | Request, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        if (headers.get("mcp-method") === "tools/call") headers.set("mcp-name", named);
+        const response = await globalThis.fetch(url, { ...init, headers });
+        statuses.push(response.status);
+        return response;
+      },
+    });
+    try {
+      await expect(client.callTool({ name: called, arguments: {} })).rejects.toThrow();
+    } finally {
+      await client.close();
+    }
+
+    expect(statuses.at(-1)).toBe(400);
+    expect(records()).toEqual([]);
+    expect(written.join("")).not.toContain(named);
+    expect(written.join("")).not.toContain(called);
+    // The SDK's rejection reaches @nestjs/mcp's debug line quoting both names; it stays, withheld.
+    expect(lines()).toContainEqual(
+      expect.objectContaining({ level: 20, context: "McpModule", msg: WITHHELD_MESSAGE }),
+    );
+  });
+});
+
 describe.each(Object.keys(REVISIONS) as Revision[])(
   "MCP call records over the %s revision",
   (revision) => {
