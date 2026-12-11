@@ -53,21 +53,25 @@ const getCredentials = (
   }
 };
 
-export const getClient = (secrets?: Record<string, unknown>) =>
-  postgres(getDatabaseUrl(secrets), { max: 1 });
+/**
+ * Connections the shared handle may hold. With one, every query in a process waits behind
+ * every other, so requests that arrive together are answered one after another.
+ */
+export const SHARED_POOL_SIZE = 10;
 
-export const db = drizzle({ client: getClient(), schema });
+export const getClient = (secrets?: Record<string, unknown>, max = 1) =>
+  postgres(getDatabaseUrl(secrets), { max });
+
+export const db = drizzle({ client: getClient(undefined, SHARED_POOL_SIZE), schema });
 
 export type DatabaseInstance = typeof db;
 
 /**
  * A second, independent database handle on its own connection, plus its closer.
  *
- * The shared {@link db} pools a single connection (`max: 1`), so two "concurrent"
- * operations through it are serialized by the driver and never contend in Postgres
- * — which makes row locking untestable: `SELECT … FOR UPDATE` can never block, so a
- * race spec would pass even with the lock absent. Specs that need to prove a lock
- * drive one side of the race through one of these. Always `close()` it.
+ * It holds one connection, so everything sent through it runs on one Postgres session,
+ * in order. Specs that need to prove a lock drive each side of the race through one of
+ * these, so they control which session runs which statement. Always `close()` it.
  */
 export const createSecondaryDatabase = (): {
   database: DatabaseInstance;
