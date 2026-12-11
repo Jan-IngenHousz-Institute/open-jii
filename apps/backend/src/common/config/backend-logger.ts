@@ -5,6 +5,7 @@ import type { Options } from "pino-http";
 import { pinoConfig, redactRequestUrl, setLogPolicy } from "@repo/analytics";
 
 import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
+import { classNameOf, errorCodeOf, isClassName } from "../utils/error-names";
 import { agentCaller } from "./agent-requests";
 
 /**
@@ -26,14 +27,49 @@ export const AGENT_LOG_FIELDS = new Set([
   "route",
   "status",
   "errorCode",
+  "errorName",
   "databaseCode",
 ]);
 
+/** Stands in for a message written during an agent's request that was not a fixed one. */
+export const WITHHELD_MESSAGE = "Message withheld during an external agent's request";
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" &&
+  value !== null &&
+  [Object.prototype, null].includes(Object.getPrototypeOf(value) as object | null);
+
+// A static Nest logger's last argument becomes the context, so it must read as a class name.
 setLogPolicy((fields) =>
   agentCaller()
-    ? Object.fromEntries(Object.entries(fields).filter(([key]) => AGENT_LOG_FIELDS.has(key)))
+    ? Object.fromEntries(
+        Object.entries(fields).filter(
+          ([key, value]) => AGENT_LOG_FIELDS.has(key) && (key !== "context" || isClassName(value)),
+        ),
+      )
     : fields,
 );
+
+/**
+ * The arguments of a log call made during an agent's request, as pino should see them. pino builds
+ * the message from a string argument, or from an error's message, before the policy sees the fields,
+ * so only a fixed `msg` in an object survives; anything else becomes `WITHHELD_MESSAGE`, keeping the
+ * error's class and failure code.
+ */
+function agentLogArguments(args: unknown[]): [Record<string, unknown>] {
+  const [first] = args;
+  const fields = isPlainObject(first) ? first : {};
+  if (typeof fields.msg === "string") return [fields];
+  const error = [first, fields.err, ...args.slice(1)].find((arg) => arg instanceof Error);
+  const { err: _err, ...rest } = fields;
+  return [
+    {
+      ...rest,
+      msg: WITHHELD_MESSAGE,
+      ...(error && { errorName: classNameOf(error), errorCode: errorCodeOf(error) }),
+    },
+  ];
+}
 
 const AWS_TRACE_ROOT = /(?:^|;)Root=(1-[0-9a-f]{8}-[0-9a-f]{24})(?:;|$)/;
 
@@ -45,6 +81,11 @@ export const backendPinoHttpOptions: Options = {
   ...pinoConfig,
   name: "backend",
   autoLogging: false,
+  hooks: {
+    logMethod(args, method) {
+      method.apply(this, agentCaller() ? agentLogArguments(args) : args);
+    },
+  },
   // Keep the load balancer's trace ID across tasks, log lines and error reports. An agent can send
   // its own header, so an MCP request keeps only a well-formed trace root.
   genReqId: (request) => {
