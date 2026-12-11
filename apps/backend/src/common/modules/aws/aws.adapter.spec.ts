@@ -422,7 +422,7 @@ describe("AwsAdapter", () => {
       assertSuccess(result);
       expect(result.value).toEqual(created);
       // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(awsIotService.createThing).toHaveBeenCalledWith(input);
+      expect(awsIotService.createThing).toHaveBeenCalledWith(input, undefined);
     });
 
     it("propagates failure from AwsIotService", async () => {
@@ -444,7 +444,7 @@ describe("AwsAdapter", () => {
 
       assertSuccess(result);
       // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(awsIotService.deleteThing).toHaveBeenCalledWith("AMBYTE_E8:F6:0A:B1:1D:D4");
+      expect(awsIotService.deleteThing).toHaveBeenCalledWith("AMBYTE_E8:F6:0A:B1:1D:D4", undefined);
     });
 
     it("propagates failure from AwsIotService", async () => {

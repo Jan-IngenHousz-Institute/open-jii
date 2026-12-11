@@ -4,14 +4,14 @@ import type { BulkRegisterIotDevicesBody } from "@repo/api/domains/iot/iot.schem
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
-import { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { AddIotDeviceGroupMembersUseCase } from "../add-iot-device-group-members/add-iot-device-group-members";
 import { CreateIotDeviceGroupUseCase } from "../create-iot-device-group/create-iot-device-group";
-import { RegisterIotDeviceUseCase } from "../register-iot-device/register-iot-device";
+import { RegisterIotDeviceUseCase } from "../register-iot-device/register-iot-device.ts";
+import type { RegisteredIotDeviceDto } from "../register-iot-device/register-iot-device.ts";
 
 export interface BulkRegisteredIotDeviceDto {
   serialNumber: string;
-  device: IotDeviceDto | null;
+  device: RegisteredIotDeviceDto | null;
   error: string | null;
 }
 

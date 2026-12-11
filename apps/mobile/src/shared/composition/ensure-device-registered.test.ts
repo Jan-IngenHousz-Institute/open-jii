@@ -50,13 +50,68 @@ describe("ensureDeviceRegistered", () => {
   });
 
   it("treats an ownership conflict as registered and keeps the local identity", async () => {
-    mockEnsureMobileDevice.mockRejectedValue(new ORPCError("CONFLICT", { status: 409 }));
+    mockEnsureMobileDevice.mockRejectedValue(
+      new ORPCError("CONFLICT", {
+        status: 409,
+        data: { code: "IOT_DEVICE_OWNED_BY_ANOTHER_USER" },
+      }),
+    );
 
     await ensureDeviceRegistered();
 
     // The shared phone keeps its stable, locally derived thing name.
     expect(identity().thingName).toBeUndefined();
     expect(identity().installId).toBeDefined();
+  });
+
+  it("retries an in-progress conflict after one second and saves the real device", async () => {
+    vi.useFakeTimers();
+    try {
+      mockEnsureMobileDevice
+        .mockRejectedValueOnce(
+          new ORPCError("CONFLICT", {
+            status: 409,
+            data: { code: "IOT_DEVICE_OPERATION_IN_PROGRESS" },
+          }),
+        )
+        .mockResolvedValueOnce({ id: "row-2", thingName: "mobile_abc" });
+
+      const run = ensureDeviceRegistered();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(mockEnsureMobileDevice).toHaveBeenCalledTimes(1);
+      expect(identity().deviceId).toBeUndefined();
+
+      await vi.advanceTimersByTimeAsync(1);
+      await run;
+      expect(mockEnsureMobileDevice).toHaveBeenCalledTimes(2);
+      expect(identity().deviceId).toBe("row-2");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("can retry on the next trigger after the in-progress retry schedule runs out", async () => {
+    vi.useFakeTimers();
+    try {
+      mockEnsureMobileDevice.mockRejectedValue(
+        new ORPCError("CONFLICT", {
+          status: 409,
+          data: { code: "IOT_DEVICE_OPERATION_IN_PROGRESS" },
+        }),
+      );
+
+      const run = ensureDeviceRegistered();
+      await vi.runAllTimersAsync();
+      await run;
+      expect(mockEnsureMobileDevice).toHaveBeenCalledTimes(9);
+      expect(identity().deviceId).toBeUndefined();
+
+      mockEnsureMobileDevice.mockResolvedValue({ id: "row-2", thingName: "mobile_abc" });
+      await ensureDeviceRegistered({ throttle: true });
+      expect(identity().deviceId).toBe("row-2");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("skips silently while the device registry flag is off, and backs off", async () => {

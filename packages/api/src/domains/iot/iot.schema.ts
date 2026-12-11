@@ -4,6 +4,12 @@ import { zListFilter, zListSort, zPaginated, zPaginationQuery } from "../../shar
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zCommandFormat, zExperiment } from "../experiment/experiment.schema.ts";
 import { zProtocolFamily, zSensorFamily } from "../protocol/protocol.schema.ts";
+import {
+  CONNECTED_FAMILIES,
+  multispeqAddressMatches,
+  normalizeMacSerial,
+  canonicalDeviceSerial,
+} from "./device-identity.ts";
 
 // --- Iot Credentials ---
 export const zIotCredentials = z.object({
@@ -50,7 +56,8 @@ export const zRegisterableDeviceType = zDeviceType.exclude(["mobile"]);
 export const zIotDevice = z.object({
   id: z.string().guid(),
   thingName: z.string(),
-  thingArn: z.string(),
+  // Null until credentials are issued: registering creates no AWS thing (decision 2).
+  thingArn: z.string().nullable(),
   serialNumber: z.string(),
   name: z.string().nullable(),
   deviceType: zDeviceType,
@@ -149,7 +156,15 @@ export const zRegisterIotDeviceBody = z.object({
   organizationId: z.string().guid().optional(),
 });
 
-export const zRegisterIotDeviceResponse = zIotDevice;
+export const zRegisterIotDeviceResponse = zIotDevice.extend({
+  provisioningStatus: z
+    .enum(["provisioned", "pending"])
+    .describe(
+      "Whether the registered device has an AWS Thing. Pending devices can issue credentials to retry provisioning.",
+    ),
+});
+
+export type RegisterIotDeviceResponse = z.infer<typeof zRegisterIotDeviceResponse>;
 
 // Bulk registration: one hardware batch (single family), many serials. Grouping
 // is optional and either joins an existing group or creates one around the batch.
@@ -159,7 +174,9 @@ export const zBulkRegisterIotDevicesBody = z.object({
     .min(1)
     .max(100)
     .refine(
-      (devices) => new Set(devices.map((device) => device.serialNumber)).size === devices.length,
+      (devices) =>
+        new Set(devices.map((device) => canonicalDeviceSerial(device.serialNumber))).size ===
+        devices.length,
       { message: "Serial numbers must be unique within the batch" },
     ),
   deviceType: zRegisterableDeviceType,
@@ -175,7 +192,7 @@ export const zBulkRegisterIotDevicesBody = z.object({
 /** Per-serial outcome; the batch itself succeeds even when single rows fail. */
 export const zBulkRegisteredIotDevice = z.object({
   serialNumber: z.string(),
-  device: zIotDevice.nullable(),
+  device: zRegisterIotDeviceResponse.nullable(),
   error: z.string().nullable(),
 });
 
@@ -195,6 +212,67 @@ export const zEnsureMobileDeviceBody = z.object({
     "Stable per-device identifier reported by the phone; doubles as the serial",
   ),
   name: z.string().min(1).max(255).optional().describe("Device model, e.g. iPhone 15"),
+});
+
+const zProvenanceAttribute = z
+  .string()
+  .max(64)
+  .regex(/^[a-zA-Z0-9_.,@/:#=[\]-]+$/);
+
+/**
+ * Automatic registration when the mobile app connects a unit: an idempotent ensure keyed on
+ * the family plus the unit's own serial (decision 8), never on the phone or the transport.
+ * The serial is the eFuse MAC an Ambit, MiniPAR or CO2Dot reports, or for a MultispeQ the
+ * full Bluetooth address the phone holds, confirmed by the four bytes it reports (decision 13).
+ */
+export const zEnsureConnectedDeviceBody = z
+  .object({
+    family: z.enum(CONNECTED_FAMILIES),
+    serialNumber: z
+      .string()
+      .describe("The unit's eFuse MAC, or a MultispeQ's full Bluetooth address")
+      .transform((raw, ctx) => {
+        const serial = normalizeMacSerial(raw);
+        if (serial === null) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "A serial is a six-byte MAC or Bluetooth address, e.g. 58:CF:79:12:34:56",
+          });
+          return z.NEVER;
+        }
+        return serial;
+      }),
+    reportedId: z
+      .string()
+      .optional()
+      .describe("The four bytes a MultispeQ reports as device_info.device_id"),
+    firmwareVersion: zProvenanceAttribute
+      .optional()
+      .describe("Firmware that reported the identity, kept as registration provenance"),
+    name: z.string().min(1).max(255).optional().describe("The name the unit reports"),
+  })
+  .superRefine((body, ctx) => {
+    if (body.family !== "multispeq") return;
+    if (
+      body.reportedId === undefined ||
+      !multispeqAddressMatches(body.reportedId, body.serialNumber)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["reportedId"],
+        message:
+          "A MultispeQ registers by its full Bluetooth address, which must contain the four bytes it reports at one of its ends",
+      });
+    }
+  });
+
+/**
+ * `created` registered the unit now; `existing` reused the unit already on record. The row is
+ * returned only to the person who registered it, so a shared instrument never reveals its owner.
+ */
+export const zEnsureConnectedDeviceResult = z.object({
+  outcome: z.enum(["created", "existing"]),
+  device: zIotDevice.nullable(),
 });
 
 export const zIotDevicePathParam = z.object({
@@ -550,5 +628,7 @@ export type BulkRegisterIotDevicesBody = z.infer<typeof zBulkRegisterIotDevicesB
 export type BulkRegisteredIotDevice = z.infer<typeof zBulkRegisteredIotDevice>;
 export type BulkRegisterIotDevicesResult = z.infer<typeof zBulkRegisterIotDevicesResult>;
 export type EnsureMobileDeviceBody = z.infer<typeof zEnsureMobileDeviceBody>;
+export type EnsureConnectedDeviceBody = z.infer<typeof zEnsureConnectedDeviceBody>;
+export type EnsureConnectedDeviceResult = z.infer<typeof zEnsureConnectedDeviceResult>;
 export type IotDevicePathParam = z.infer<typeof zIotDevicePathParam>;
 export type IssueIotCredentialsResponse = z.infer<typeof zIssueIotCredentialsResponse>;

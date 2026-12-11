@@ -1,4 +1,4 @@
-import { experimentDataOutbox } from "@repo/database";
+import { eq, experimentDataOutbox, iotDevices } from "@repo/database";
 
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
 import {
@@ -31,6 +31,15 @@ describe("RetireIotDeviceUseCase", () => {
     useCase = testApp.module.get(RetireIotDeviceUseCase);
     repo = testApp.module.get(IotDeviceRepository);
     awsAdapter = testApp.module.get(AwsAdapter);
+    vi.spyOn(awsAdapter, "describeThing").mockImplementation((name) =>
+      Promise.resolve(
+        success({
+          thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${name}`,
+          attributes: {},
+          version: 1,
+        }),
+      ),
+    );
   });
 
   afterEach(() => {
@@ -157,9 +166,11 @@ describe("RetireIotDeviceUseCase", () => {
   });
 
   it("reports a row that vanished between the read and the write", async () => {
-    vi.spyOn(awsAdapter, "listThingPrincipals").mockResolvedValue(success([]));
-    vi.spyOn(repo, "update").mockResolvedValue(null);
     const device = await testApp.createIotDevice({ createdBy: userId, status: "registered" });
+    vi.spyOn(awsAdapter, "listThingPrincipals").mockImplementationOnce(async () => {
+      await testApp.database.delete(iotDevices).where(eq(iotDevices.id, device.id));
+      return success([]);
+    });
 
     assertFailure(await useCase.execute(device.id, userId));
   });

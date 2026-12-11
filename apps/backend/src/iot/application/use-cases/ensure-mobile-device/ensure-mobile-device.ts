@@ -1,5 +1,6 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 
+import { canonicalDeviceSerial } from "@repo/api/domains/iot/device-identity";
 import type { EnsureMobileDeviceBody } from "@repo/api/domains/iot/iot.schema";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
@@ -7,9 +8,9 @@ import { AppError, Result, failure, success } from "../../../../common/utils/fp-
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
 import { IotDeviceDto } from "../../../core/models/iot-device.model";
-import { AWS_PORT } from "../../../core/ports/aws.port";
-import type { AwsPort } from "../../../core/ports/aws.port";
+import { buildThingName, MAX_THING_NAME_LENGTH } from "../../../core/models/thing-name.ts";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+import { DeviceThingService } from "../../services/device-thing.ts";
 
 const MOBILE_DEVICE_TYPE = "mobile";
 
@@ -25,11 +26,10 @@ export class EnsureMobileDeviceUseCase {
   private readonly logger = new Logger(EnsureMobileDeviceUseCase.name);
 
   constructor(
-    @Inject(AWS_PORT)
-    private readonly awsPort: AwsPort,
     private readonly deviceRepository: IotDeviceRepository,
     private readonly outboxRepository: ExperimentDataOutboxRepository,
     private readonly outboxWorker: ExperimentDataOutboxWorker,
+    private readonly deviceThingService: DeviceThingService,
   ) {}
 
   async execute(body: EnsureMobileDeviceBody, userId: string): Promise<Result<IotDeviceDto>> {
@@ -40,7 +40,8 @@ export class EnsureMobileDeviceUseCase {
       installId: body.installId,
     });
 
-    const existing = await this.deviceRepository.findBySerialNumber(body.installId);
+    const serialNumber = canonicalDeviceSerial(body.installId);
+    const existing = await this.deviceRepository.findBySerialNumber(serialNumber);
     if (existing.isFailure()) {
       return failure(existing.error);
     }
@@ -48,29 +49,20 @@ export class EnsureMobileDeviceUseCase {
       return this.resolveExisting(existing.value, userId, body.name);
     }
 
-    const thingName = this.buildThingName(body.installId);
-    const thingResult = await this.awsPort.createThing({
-      thingName,
-      attributes: {
-        deviceType: MOBILE_DEVICE_TYPE,
-        serialNumber: body.installId,
-      },
-    });
-    if (thingResult.isFailure()) {
-      return failure(thingResult.error);
+    const thingName = buildThingName(MOBILE_DEVICE_TYPE, serialNumber);
+    if (thingName.length > MAX_THING_NAME_LENGTH) {
+      return failure(AppError.badRequest("The derived AWS Thing name exceeds 128 characters"));
     }
 
-    const thing = thingResult.value;
     const createResult = await this.deviceRepository.transaction(async (tx) => {
       const device = await this.deviceRepository.create(
         tx,
         {
-          thingName: thing.thingName,
-          thingArn: thing.thingArn,
-          serialNumber: body.installId,
+          thingName,
+          thingArn: null,
+          serialNumber,
           name: body.name ?? null,
           deviceType: MOBILE_DEVICE_TYPE,
-          status: "active",
         },
         userId,
         null,
@@ -82,22 +74,17 @@ export class EnsureMobileDeviceUseCase {
     });
 
     if (createResult.isFailure()) {
-      // A concurrent ensure may have won the serial's unique constraint. Only
-      // roll the Thing back when there is genuinely no row, otherwise the
-      // rollback would delete the winner's Thing.
-      const raced = await this.deviceRepository.findBySerialNumber(body.installId);
+      // A concurrent ensure may have won the serial's unique constraint.
+      const raced = await this.deviceRepository.findBySerialNumber(serialNumber);
       if (raced.isSuccess() && raced.value) {
         return this.resolveExisting(raced.value, userId, body.name);
       }
 
-      await this.awsPort.deleteThing(thing.thingName);
       return failure(createResult.error);
     }
 
     this.outboxWorker.nudge();
-    await this.attachIdentity(thing.thingName, userId);
-
-    return success(createResult.value);
+    return this.resolveExisting(createResult.value, userId, body.name);
   }
 
   // A row owned by the caller is simply returned (with a healing re-attach); a
@@ -120,7 +107,11 @@ export class EnsureMobileDeviceUseCase {
     // Retiring detached the phone's identity on purpose; healing it back on
     // the next app open would undo the operator's decision.
     if (device.status !== "retired") {
-      await this.attachIdentity(device.thingName, userId);
+      const provisioned = await this.deviceThingService.ensureThing(device, userId);
+      if (provisioned.isFailure()) {
+        return failure(provisioned.error);
+      }
+      device = provisioned.value;
     }
 
     // Fill a missing name only, atomically: the conditional update loses to a
@@ -145,38 +136,5 @@ export class EnsureMobileDeviceUseCase {
     }
 
     return success(device);
-  }
-
-  // Best-effort: the binding only matters for future broker-policy tightening,
-  // so a failure here never fails the ensure. AttachThingPrincipal is
-  // idempotent on AWS's side.
-  private async attachIdentity(thingName: string, userId: string): Promise<void> {
-    const identityResult = await this.awsPort.getCognitoIdentityId(userId);
-    if (identityResult.isFailure()) {
-      this.logger.warn({
-        msg: "Could not resolve Cognito identity; Thing left unbound",
-        operation: "ensureMobileDevice",
-        thingName,
-        errorCode: identityResult.error.code,
-      });
-      return;
-    }
-
-    const attachResult = await this.awsPort.attachThingPrincipal(thingName, identityResult.value);
-    if (attachResult.isFailure()) {
-      this.logger.warn({
-        msg: "Could not attach Cognito identity to the Thing",
-        operation: "ensureMobileDevice",
-        thingName,
-        errorCode: attachResult.error.code,
-      });
-    }
-  }
-
-  // Mirrors the register use case's thing naming; the install UUID is already
-  // charset-safe, the sanitize keeps the invariant explicit.
-  private buildThingName(installId: string): string {
-    const safeSerial = installId.replace(/[^a-zA-Z0-9:_-]/g, "-");
-    return `${MOBILE_DEVICE_TYPE}_${safeSerial}`;
   }
 }

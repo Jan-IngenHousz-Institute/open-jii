@@ -197,6 +197,7 @@ export const sensorFamilyEnum = pgEnum("sensor_family", [
   "minipar",
   "generic",
   "ambit",
+  "co2dot",
   "mobile",
 ]);
 
@@ -1266,7 +1267,13 @@ export const iotDevices = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     thingName: text("thing_name").notNull().unique(),
-    thingArn: text("thing_arn").notNull(),
+    // Null until AWS provisioning succeeds.
+    thingArn: text("thing_arn"),
+    thingLifecycle: text("thing_lifecycle", {
+      enum: ["provisioning", "attempted", "deleting", "delete_pending"],
+    }),
+    thingClaimToken: uuid("thing_claim_token"),
+    thingClaimExpiresAt: timestamp("thing_claim_expires_at", { withTimezone: true }),
     serialNumber: text("serial_number").notNull().unique(),
     name: varchar("name", { length: 255 }),
     deviceType: sensorFamilyEnum("device_type").notNull(),
@@ -1292,10 +1299,30 @@ export const iotDevices = pgTable(
     ),
   },
   (t) => [
+    check(
+      "iot_devices_canonical_serial",
+      sql`btrim(${t.serialNumber}) !~* '^(?:[0-9a-f]{12}|[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5})$'
+        or ${t.serialNumber} = lower(translate(btrim(${t.serialNumber}), ':-', ''))`,
+    ),
     index("iot_devices_created_by_idx").on(t.createdBy),
     index("iot_devices_organization_id_idx").on(t.organizationId),
   ],
 );
+
+export const iotThingCleanupClaims = pgTable("iot_thing_cleanup_claims", {
+  thingName: text("thing_name").primaryKey(),
+  token: uuid("token").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const iotCertificateRevocations = pgTable("iot_certificate_revocations", {
+  certificateId: text("certificate_id").primaryKey(),
+  certificateArn: text("certificate_arn").notNull(),
+  deviceId: uuid("device_id").notNull(),
+  thingName: text("thing_name").notNull(),
+  thingArn: text("thing_arn"),
+  retryAt: timestamp("retry_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 // Experiment <-> Device binding (Associative Table). A device serves several
 // experiments; what it runs is each experiment's pinned workbook version, so

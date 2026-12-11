@@ -505,6 +505,13 @@
       "when": 1796646323916,
       "tag": "0071_invited_email_and_newsletter_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796657398241,
+      "tag": "0072_connected_device_registration",
+      "breakpoints": true
     }
   ]
 }

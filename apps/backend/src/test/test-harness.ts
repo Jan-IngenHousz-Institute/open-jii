@@ -11,6 +11,7 @@ import type request from "supertest";
 import type { Response } from "supertest";
 import type { App } from "supertest/types";
 
+import { canonicalDeviceSerial } from "@repo/api/domains/iot/device-identity";
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import { auth } from "@repo/auth/server";
 import type { DatabaseInstance } from "@repo/database";
@@ -23,6 +24,8 @@ import {
   invitations,
   deviceGroups,
   iotDevices,
+  iotCertificateRevocations,
+  iotThingCleanupClaims,
   users,
   sessions,
   auditLogs,
@@ -292,6 +295,8 @@ export class TestHarness {
     // definitions are not. Runs RESTRICT on definitions, applied rows cascade off runs.
     await this.database.delete(calibrationRuns).execute();
     await this.database.delete(calibrationDefinitions).execute();
+    await this.database.delete(iotCertificateRevocations).execute();
+    await this.database.delete(iotThingCleanupClaims).execute();
     await this.database.delete(iotDevices).execute();
     await this.database.delete(deviceGroups).execute();
     await this.database.delete(organizations).execute();
@@ -764,14 +769,16 @@ export class TestHarness {
     thingName?: string;
     /** Explicit `null` seeds a nameless device — the column is nullable in reality. */
     name?: string | null;
-    deviceType?: "multispeq" | "ambyte" | "minipar" | "generic" | "ambit" | "mobile";
+    deviceType?: "multispeq" | "ambyte" | "minipar" | "generic" | "ambit" | "co2dot" | "mobile";
     status?: "registered" | "active" | "revoked" | "retired";
+    /** Explicit `null` seeds a device registered by connection, which has no thing yet. */
+    thingArn?: string | null;
     certificateId?: string;
     certificateArn?: string;
     visibility?: "private" | "public";
     organizationId?: string;
   }) {
-    const serialNumber = data.serialNumber ?? faker.string.alphanumeric(12);
+    const serialNumber = canonicalDeviceSerial(data.serialNumber ?? faker.string.alphanumeric(12));
     const thingName = data.thingName ?? `test-device_${faker.string.uuid()}`;
     // Own the device with the creator's personal org (creator = owner member) so
     // the @CanAccess guard authorizes the creator, mirroring register-on-create.
@@ -782,7 +789,10 @@ export class TestHarness {
       .insert(iotDevices)
       .values({
         thingName,
-        thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${thingName}`,
+        thingArn:
+          data.thingArn === undefined
+            ? `arn:aws:iot:eu-central-1:000000000000:thing/${thingName}`
+            : data.thingArn,
         serialNumber,
         name: data.name === undefined ? "Test device" : data.name,
         deviceType: data.deviceType ?? "generic",
