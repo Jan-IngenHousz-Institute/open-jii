@@ -164,6 +164,9 @@ passes:
   - date: 2026-11-17
     range: [152, 152]
     note: how long since the serving store's platform metrics views last refreshed, since a failed refresh keeps the old figures without an error
+  - date: 2026-12-11
+    range: [153, 153]
+    note: the share of external agents' tool calls that fail on our side, since a researcher whose agent gets an error may never tell us
 
 metrics:
   # Ingest path
@@ -2917,3 +2920,33 @@ metrics:
       rule fires when it stays above 0, since a failed refresh at start leaves the age low while the
       figures are older. Nothing is sent before the migration ledger holds 0010, which makes the
       views.
+
+  - num: 153
+    id: mcp-tool-calls-failing
+    name: External agent tool calls that failed
+    family: observability
+    area: api
+    source: aws
+    phase: P3
+    active: true
+    slots: [alert]
+    severity: warning
+    signal:
+      search: SEARCH('{OpenJII/Backend} MetricName="McpToolCallsFailed"', 'Sum') / SUM(SEARCH('{OpenJII/Backend} MetricName="McpToolCalls"', 'Sum'))
+      stat: Average
+      unit: ratio
+    baseline:
+      method: threshold
+      max: 0.1
+      min_calls: 10
+      window_seconds: 3600
+    runbook: docs/runbooks/mcp-tool-calls-failing.md
+    notes: >-
+      The share of tool calls from external agents, such as Claude or VS Code connected to a
+      researcher's account, that failed on our side. The backend writes one "MCP tool call" line per
+      call with its outcome, and two metric filters on its log group count all of them and the
+      failed ones. A refused call, with no access, nothing by that ID or arguments the tool does not
+      take, is the agent's side and is not a failure. The rule adds up an hour and needs ten calls,
+      so the board's five-minute share can turn red on one failed call out of a few while the rule
+      stays quiet. Calls by agent, tool and outcome are on the Platform dashboard's External agents
+      section.

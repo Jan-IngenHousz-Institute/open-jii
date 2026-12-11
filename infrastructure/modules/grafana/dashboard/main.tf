@@ -4519,6 +4519,158 @@ resource "grafana_rule_group" "sign_in_and_exports" {
   }
 }
 
+resource "grafana_rule_group" "external_agents" {
+  provider         = grafana.amg
+  name             = "External Agents"
+  folder_uid       = grafana_folder.folder.uid
+  interval_seconds = 300
+
+  # Catalog entry 153. Metric filters count the backend's "MCP tool call" lines, all of them and the
+  # failed ones. A refusal is the agent's side and is left out. Below ten calls an hour, two failures
+  # would be a fifth and page someone over what two researchers saw.
+  rule {
+    name      = "External Agent Tool Calls Failing"
+    condition = "E"
+
+    data {
+      ref_id         = "A"
+      query_type     = ""
+      datasource_uid = grafana_data_source.cloudwatch_source.uid
+
+      model = jsonencode({
+        refId      = "A"
+        region     = var.aws_region
+        namespace  = "OpenJII/Backend"
+        metricName = "McpToolCallsFailed"
+        statistic  = "Sum"
+        period     = "300"
+        dimensions = {}
+      })
+
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "C"
+      query_type     = ""
+      datasource_uid = grafana_data_source.cloudwatch_source.uid
+
+      model = jsonencode({
+        refId      = "C"
+        region     = var.aws_region
+        namespace  = "OpenJII/Backend"
+        metricName = "McpToolCalls"
+        statistic  = "Sum"
+        period     = "300"
+        dimensions = {}
+      })
+
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "F"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "A"
+        type       = "reduce"
+        reducer    = "sum"
+        refId      = "F"
+        settings = {
+          mode             = "replaceNN"
+          replaceWithValue = 0
+        }
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "D"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "C"
+        type       = "reduce"
+        reducer    = "sum"
+        refId      = "D"
+        settings = {
+          mode             = "replaceNN"
+          replaceWithValue = 0
+        }
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "B"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "$F / $D"
+        type       = "math"
+        refId      = "B"
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "E"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "$B > 0.1 && $D >= 10"
+        type       = "math"
+        refId      = "E"
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "OK"
+    for            = "5m"
+
+    annotations = {
+      description      = "More than a tenth of the tool calls external agents made in the last hour failed on our side, out of at least ten."
+      summary          = "External agents' tool calls are failing"
+      runbook_url      = "${var.runbook_base_url}/docs/runbooks/mcp-tool-calls-failing.md"
+      __dashboardUid__ = local.heartbeat_daily_uid
+      __panelId__      = local.heartbeat_panel_ids["mcp-tool-calls-failing"]
+    }
+    labels = {
+      severity  = "warning"
+      service   = "backend"
+      metric_id = "mcp-tool-calls-failing"
+    }
+  }
+}
+
 resource "grafana_rule_group" "status_slack_health" {
   count = var.status_slack_function_name != "" ? 1 : 0
 

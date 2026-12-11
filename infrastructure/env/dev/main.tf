@@ -3335,6 +3335,36 @@ resource "aws_cloudwatch_log_metric_filter" "sign_in_emails_failed" {
   }
 }
 
+# The backend writes one "MCP tool call" line for every call an external agent makes. Catalog entry
+# 153's rule divides the failed calls by all of them over an hour.
+resource "aws_cloudwatch_log_metric_filter" "mcp_tool_calls" {
+  name           = "mcp-tool-calls-${var.environment}"
+  log_group_name = module.backend_ecs.cloudwatch_log_group_name
+  pattern        = "{ $.msg = \"MCP tool call\" }"
+
+  metric_transformation {
+    name          = "McpToolCalls"
+    namespace     = "OpenJII/Backend"
+    value         = "1"
+    default_value = "0"
+    unit          = "Count"
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "mcp_tool_calls_failed" {
+  name           = "mcp-tool-calls-failed-${var.environment}"
+  log_group_name = module.backend_ecs.cloudwatch_log_group_name
+  pattern        = "{ ($.msg = \"MCP tool call\") && ($.outcome = \"failed\") }"
+
+  metric_transformation {
+    name          = "McpToolCallsFailed"
+    namespace     = "OpenJII/Backend"
+    value         = "1"
+    default_value = "0"
+    unit          = "Count"
+  }
+}
+
 # The backend's HMAC guard logs each rejected pipeline call once, with its reason. The alert counts
 # the calls that carried a key id, since anyone can send one without, and reads 0 between
 # rejections while the backend logs anything else. A count with a dimension cannot default to 0,
