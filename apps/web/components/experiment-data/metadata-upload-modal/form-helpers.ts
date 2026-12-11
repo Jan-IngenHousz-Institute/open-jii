@@ -1,11 +1,8 @@
 import type { MetadataRow } from "@/components/metadata-table/types";
-import { zodResolver } from "@hookform/resolvers/zod";
-import type { Resolver } from "react-hook-form";
 
 import type {
   ExperimentCustomMetadataPayload,
   ExperimentMetadata,
-  makeCustomMetadataFormSchema,
 } from "@repo/api/domains/experiment/metadata/experiment-metadata.schema";
 
 // Form values mirror the contract's `metadata` payload, with col_X column ids
@@ -56,23 +53,6 @@ export function toWirePayload(values: MetadataFormValues, existing: ExperimentMe
       identifierColumnId: savedIdentifierColumnId,
       experimentQuestionId: values.experimentQuestionId,
     },
-  };
-}
-
-// Validates the payload the form sends, not the rows as they are edited: the column names that
-// replace the col_X keys change a sheet's size, which the API measures as it arrives.
-export function sentPayloadResolver(
-  schema: ReturnType<typeof makeCustomMetadataFormSchema>,
-  existing: ExperimentMetadata[],
-): Resolver<MetadataFormValues> {
-  const validate = zodResolver(schema);
-
-  return async (values, context, options) => {
-    const sent = toWirePayload(values, existing).metadata;
-    const { errors } = await validate(sent, context, options);
-    const isValid = Object.keys(errors).length === 0;
-
-    return isValid ? { values, errors: {} } : { values: {}, errors };
   };
 }
 

@@ -677,6 +677,23 @@ describe("MetadataUploadStep", () => {
       expect(screen.queryByText("Metadata cannot be larger than 1 MB")).not.toBeInTheDocument();
     });
 
+    it("names a pasted column called _id as reserved, whatever its cells hold", async () => {
+      await loadDataAndSave({
+        data: {
+          columns: [
+            { id: "col_0", name: "plot", type: "number" as const },
+            { id: "col_1", name: "_id", type: "string" as const },
+          ],
+          rows: [{ _id: "row_0", col_0: 1, col_1: "P1" }],
+        },
+      });
+
+      fireEvent.click(getSaveButton());
+
+      expect(await screen.findByText(/"_id" is a reserved column name/)).toBeInTheDocument();
+      expect(mockMutateAsync).not.toHaveBeenCalled();
+    });
+
     it("shows error when save fails with Error", async () => {
       await loadDataAndSave({ mutateError: new Error("Server error") });
 

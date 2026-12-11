@@ -2,13 +2,14 @@
 
 import { useExperimentFlow } from "@/hooks/experiment/useExperimentFlow/useExperimentFlow";
 import { useExperimentMetadata } from "@/hooks/experiment/useExperimentMetadata/useExperimentMetadata";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 
 import { makeCustomMetadataFormSchema } from "@repo/api/domains/experiment/metadata/experiment-metadata.schema";
 import { sanitizeQuestionLabel } from "@repo/api/transforms/label-sanitization";
 
-import { asStoredMetadata, EMPTY_FORM_VALUES, sentPayloadResolver } from "../form-helpers";
+import { asStoredMetadata, EMPTY_FORM_VALUES } from "../form-helpers";
 import type { MetadataFormValues } from "../form-helpers";
 import { MetadataEditView } from "../metadata-edit-view";
 import type { QuestionOption } from "../metadata-edit-view";
@@ -47,16 +48,11 @@ export function MetadataUploadStep({ experimentId, onClose }: MetadataUploadStep
     [reservedQuestionLabels],
   );
 
-  const resolver = useMemo(
-    () => sentPayloadResolver(formSchema, existingRecords),
-    [formSchema, existingRecords],
-  );
-
   const [mode, setMode] = useState<"list" | "edit">("list");
   const [editingMetadataId, setEditingMetadataId] = useState<string | null>(null);
 
   const form = useForm<MetadataFormValues>({
-    resolver,
+    resolver: zodResolver(formSchema),
     defaultValues: EMPTY_FORM_VALUES,
     mode: "onSubmit",
     reValidateMode: "onChange",
