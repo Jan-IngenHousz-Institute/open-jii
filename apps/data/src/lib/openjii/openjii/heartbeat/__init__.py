@@ -53,6 +53,7 @@ from .constants import (
     RESEARCHERS_STARTED_7D_METRIC,
     SILENT_DEVICES_DETAIL,
     SILENT_DEVICES_METRIC,
+    SLOW_FIGURES_EVERY_HOURS,
     STALE_EXPERIMENTS_DETAIL,
     STALE_EXPERIMENTS_METRIC,
     USAGE_NAMESPACE,
@@ -90,6 +91,7 @@ from .observations import (
     observation,
     previous_bucket,
     run_collectors,
+    slow_figures_due,
     to_ndjson,
 )
 
@@ -147,6 +149,7 @@ __all__ = [
     "RESEARCHERS_STARTED_7D_METRIC",
     "SILENT_DEVICES_DETAIL",
     "SILENT_DEVICES_METRIC",
+    "SLOW_FIGURES_EVERY_HOURS",
     "STALE_EXPERIMENTS_DETAIL",
     "STALE_EXPERIMENTS_METRIC",
     "USAGE_NAMESPACE",
@@ -181,6 +184,7 @@ __all__ = [
     "run_collectors",
     "silent_devices_sql",
     "silent_roster_sql",
+    "slow_figures_due",
     "spend_limit_due",
     "spend_limits",
     "to_ndjson",

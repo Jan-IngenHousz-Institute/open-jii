@@ -1049,6 +1049,7 @@ metrics:
       metric: Measurements7d
       stat: Maximum
       dimensions: { Environment: "${ENVIRONMENT}" }
+      cadence: 10800
     baseline: { method: wow }
 
   - num: 68
@@ -1065,6 +1066,7 @@ metrics:
       metric: ActiveDevices7d
       stat: Maximum
       dimensions: { Environment: "${ENVIRONMENT}" }
+      cadence: 10800
     baseline: { method: wow }
 
   - num: 69
@@ -1081,6 +1083,7 @@ metrics:
       metric: ActiveExperiments7d
       stat: Maximum
       dimensions: { Environment: "${ENVIRONMENT}" }
+      cadence: 10800
     baseline: { method: wow }
     notes: Experiments that received at least one measurement in the last seven days.
 
@@ -1098,6 +1101,7 @@ metrics:
       metric: ActiveContributors7d
       stat: Maximum
       dimensions: { Environment: "${ENVIRONMENT}" }
+      cadence: 10800
     baseline: { method: wow }
     notes: Distinct people who uploaded at least one measurement in the last seven days.
 
@@ -1157,6 +1161,7 @@ metrics:
       metric: ResearchersStarted7d
       stat: Maximum
       dimensions: { Environment: "${ENVIRONMENT}" }
+      cadence: 10800
     baseline: { method: wow }
     notes: >-
       People whose first measurement fell in the last seven days, counted like Active researchers:
@@ -1178,6 +1183,7 @@ metrics:
       metric: LoggersStarted7d
       stat: Maximum
       dimensions: { Environment: "${ENVIRONMENT}" }
+      cadence: 10800
     baseline: { method: wow }
     notes: >-
       Devices publishing on their own, with no person behind their rows, whose first measurement fell
@@ -1232,6 +1238,7 @@ metrics:
       metric: Measurements24h
       stat: Maximum
       dimensions: { Environment: "${ENVIRONMENT}" }
+      cadence: 10800
     baseline: { method: same-weekday-4w }
     notes: >
       A gauge the export counts on silver over the last 24 hours on every run, so
@@ -1251,6 +1258,7 @@ metrics:
       metric: ActiveDevices30d
       stat: Maximum
       dimensions: { Environment: "${ENVIRONMENT}" }
+      cadence: 10800
     baseline: { method: same-weekday-4w }
     notes: >
       A gauge the export counts on silver over thirty days on every run. The window is
@@ -2070,7 +2078,7 @@ metrics:
       unit: usd
     notes: >-
       Yesterday's spend at list price per Component, stamped at the midnight that closed it and
-      republished every half hour until the next one, so the billing tables' late rows land.
+      republished every three hours until the next one, so the billing tables' late rows land.
 
   - num: 106
     id: weekly-measurements

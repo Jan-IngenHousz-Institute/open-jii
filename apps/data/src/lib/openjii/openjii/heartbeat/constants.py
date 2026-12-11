@@ -83,6 +83,9 @@ HEALTHCHECK_LATENCY_METRIC = "HealthcheckLatencyP95Seconds"
 
 PATH_BUCKET_MINUTES = 30
 
+# Figures over whole days and weeks barely move within a day, so one run in six recomputes them.
+SLOW_FIGURES_EVERY_HOURS = 3
+
 # How full a classic pipeline driver's old generation is right after a full collection, per
 # pipeline. What a full collection cannot free is memory the driver still holds.
 DRIVER_OLD_GEN_METRIC = "DriverOldGenAfterFullGcPercent"

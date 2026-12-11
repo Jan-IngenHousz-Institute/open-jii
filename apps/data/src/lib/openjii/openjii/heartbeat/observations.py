@@ -19,6 +19,7 @@ from .constants import (
     HEARTBEAT_KEY_PREFIX,
     MAX_DETAIL_ROWS,
     MAX_ERROR_CHARS,
+    SLOW_FIGURES_EVERY_HOURS,
 )
 
 
@@ -66,6 +67,12 @@ def heartbeat_key(observed_at: datetime) -> str:
     """Date-partitioned object key; one object per run."""
     stamp = observed_at.astimezone(timezone.utc)
     return f"{HEARTBEAT_KEY_PREFIX}/{stamp:%Y/%m/%d}/{stamp:%H%M%S}.json"
+
+
+def slow_figures_due(now: datetime) -> bool:
+    """Whether this run is the first of its three hours, which recomputes the day and week figures."""
+    stamp = _as_utc(now)
+    return stamp.hour % SLOW_FIGURES_EVERY_HOURS == 0 and stamp.minute < 30
 
 
 def previous_bucket(now: datetime, minutes: int) -> tuple[datetime, datetime]:

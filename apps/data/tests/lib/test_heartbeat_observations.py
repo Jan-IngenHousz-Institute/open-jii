@@ -18,6 +18,7 @@ from openjii.heartbeat import (
     observation,
     previous_bucket,
     run_collectors,
+    slow_figures_due,
     to_ndjson,
 )
 from openjii.heartbeat.constants import MAX_ERROR_CHARS
@@ -209,6 +210,23 @@ def test_minutes_since_rounds_and_passes_through_missing_source():
     assert minutes_since(NOW - timedelta(seconds=90), NOW) == 1.5
     assert minutes_since(NOW - timedelta(seconds=30), NOW) == 0.5
     assert minutes_since(None, NOW) is None
+
+
+def test_slow_figures_are_due_on_the_first_run_of_every_three_hours():
+    # Runs start on the hour and the half hour and reach their code a few minutes later.
+    runs = [datetime(2026, 12, 11, 0, 5, tzinfo=timezone.utc) + timedelta(minutes=30 * i) for i in range(48)]
+
+    due = [run for run in runs if slow_figures_due(run)]
+
+    assert [run.hour for run in due] == [0, 3, 6, 9, 12, 15, 18, 21]
+    assert all(run.minute == 5 for run in due)
+
+
+def test_slow_figures_are_due_by_the_utc_clock_whatever_the_run_reports():
+    amsterdam = timezone(timedelta(hours=1))
+
+    assert slow_figures_due(datetime(2026, 12, 11, 10, 5, tzinfo=amsterdam))
+    assert not slow_figures_due(datetime(2026, 12, 11, 9, 5, tzinfo=amsterdam))
 
 
 def test_previous_bucket_is_the_last_closed_half_hour():
