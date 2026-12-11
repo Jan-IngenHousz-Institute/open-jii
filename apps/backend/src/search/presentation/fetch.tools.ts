@@ -2,6 +2,7 @@ import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   Injectable,
   Logger,
@@ -159,7 +160,7 @@ export class FetchTools {
     { offset, revision: expected }: Part,
   ): Promise<FetchToolOutput> {
     const user = await this.caller.resolve(context);
-    const kind = type ?? (await this.findType(id));
+    const kind = type ?? (await this.findType(id, user.id));
     await this.access.decide(user.id, { resource: kind, action: "read" }, id);
     const itemId = z.guid().parse(id);
     const item = await this.load(kind, itemId, user.id);
@@ -206,7 +207,7 @@ export class FetchTools {
     });
   }
 
-  private async findType(id: unknown): Promise<FetchItemType> {
+  private async findType(id: unknown, userId: string): Promise<FetchItemType> {
     const parsed = z.guid().safeParse(id);
     if (!parsed.success) throw new BadRequestException("Invalid id");
     const types = zFetchItemType.options;
@@ -219,12 +220,24 @@ export class FetchTools {
         `No experiment, protocol, macro or workbook with ID ${parsed.data} was found`,
       );
     }
-    if (found.length > 1) {
+    if (found.length === 1) return found[0];
+
+    // Name only the kinds the caller may read, so a refusal does not reveal the others.
+    const decisions = await Promise.all(
+      found.map((type) =>
+        this.authz.can(userId, { resourceType: type, resourceId: parsed.data, action: "read" }),
+      ),
+    );
+    const readable = found.filter((_, index) => decisions[index].allow);
+    if (readable.length === 0) {
+      throw new ForbiddenException(`You cannot read the item with ID ${parsed.data}`);
+    }
+    if (readable.length > 1) {
       throw new BadRequestException(
-        `More than one item has ID ${parsed.data} (${found.join(", ")}); pass type to say which one to read`,
+        `More than one item has ID ${parsed.data} (${readable.join(", ")}); pass type to say which one to read`,
       );
     }
-    return found[0];
+    return readable[0];
   }
 
   private async load(type: FetchItemType, id: string, userId: string): Promise<Item> {
