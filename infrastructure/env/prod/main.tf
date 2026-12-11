@@ -870,9 +870,8 @@ module "centrum_pipeline" {
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
   }, local.serving_store_feed_settings)
 
-  # Centrum uses neither AUTO CDC nor expectations. Production follows dev to CORE once dev has
-  # run on it.
-  edition = "ADVANCED"
+  # Neither AUTO CDC nor expectations, so CORE is enough.
+  edition = "CORE"
 
   continuous_mode = true
   # Production mode restarts the cluster and retries after a recoverable failure.
@@ -2378,6 +2377,8 @@ module "auth_secrets" {
   name        = "openjii-auth-secrets-${var.environment}"
   description = "Authentication and OAuth secrets for the openJII services"
 
+  replica_regions = [var.dr_region]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2395,6 +2396,8 @@ module "databricks_secrets" {
   name        = "openjii-databricks-secrets-${var.environment}"
   description = "Databricks connection secrets for the openJII services"
 
+  replica_regions = [var.dr_region]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2411,6 +2414,8 @@ module "contentful_secrets" {
   name        = "openjii-contentful-secrets-${var.environment}"
   description = "Contentful API secrets for the openJII services"
 
+  replica_regions = [var.dr_region]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2426,6 +2431,8 @@ module "mailchimp_secrets" {
 
   name        = "openjii-mailchimp-secrets-${var.environment}"
   description = "Mailchimp API secrets for the openJII backend service"
+
+  replica_regions = [var.dr_region]
 
   tags = {
     Environment = var.environment
