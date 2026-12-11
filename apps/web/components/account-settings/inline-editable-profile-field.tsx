@@ -117,9 +117,9 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     await save(editedValue);
   };
 
+  // Only focus leaving the editor closes it; moving between the text and its buttons does not.
   const handleBlur = (event: FocusEvent) => {
-    const next = event.relatedTarget as HTMLElement | null;
-    if (next?.dataset.role === "edit-action") return;
+    if (event.currentTarget.contains(event.relatedTarget)) return;
     closeEditor(false);
   };
 
@@ -149,7 +149,6 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
         size="icon"
         onClick={() => closeEditor(true)}
         disabled={isPending}
-        data-role="edit-action"
         aria-label={t("settings.cancel")}
       >
         <X className="h-4 w-4" />
@@ -159,7 +158,6 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
         size="icon"
         onClick={() => void saveValue()}
         disabled={isPending}
-        data-role="edit-action"
         aria-label={t("settings.save")}
       >
         <Check className="h-4 w-4" />

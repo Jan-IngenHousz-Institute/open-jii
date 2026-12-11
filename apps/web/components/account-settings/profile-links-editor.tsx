@@ -148,6 +148,8 @@ export function ProfileLinksEditor({ links, onSave, onClose, isPending }: Profil
   };
 
   const handleEditorKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    // Escape while an input method is composing belongs to it, not to the editor.
+    if (event.nativeEvent.isComposing) return;
     // Escape during a drag belongs to dnd-kit, which cancels the drag and keeps the editor open.
     if (event.key === "Escape" && !isDragging.current) {
       event.preventDefault();

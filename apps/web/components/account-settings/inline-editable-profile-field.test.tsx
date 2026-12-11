@@ -147,14 +147,14 @@ describe("InlineEditableProfileField", () => {
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     });
 
-    it("stays open when focus moves to an edit-action button", async () => {
+    it("stays open when focus moves to its own save button", async () => {
       const user = userEvent.setup();
       renderField({ value: "keep" });
 
       await user.click(screen.getByRole("button"));
       const saveButton = screen.getByRole("button", { name: "settings.save" });
 
-      // Focus moving to an edit-action button must not collapse the field.
+      // Focus moving to the editor's own save button must not collapse the field.
       fireEvent.blur(screen.getByRole("textbox"), { relatedTarget: saveButton });
 
       // Still editing — the textbox remains.
@@ -352,5 +352,72 @@ describe("InlineEditableProfileField with an icon and a schema", () => {
     ).toBeInTheDocument();
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  describe("moving focus inside the editor", () => {
+    const tick = () => screen.getByRole("button", { name: "settings.save" });
+
+    it("stays open with the text when it is clicked into after a too-long value and the tick", async () => {
+      const { user, onSave } = setup(null);
+      await openEditor(user, /Add your position/);
+      await user.paste("a".repeat(121));
+
+      await user.click(tick());
+      await screen.findByText("settings.ProfileInformationCard.tooLong:120:121");
+      await user.click(screen.getByLabelText("Position"));
+
+      expect(screen.getByLabelText("Position")).toHaveValue("a".repeat(121));
+      expect(screen.getByLabelText("Position")).toHaveFocus();
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it("stays open with the text when it is clicked into after a save made with the tick fails", async () => {
+      const onSave = vi.fn().mockRejectedValue(new Error("offline"));
+      const user = userEvent.setup();
+      render(
+        <InlineEditableProfileField
+          icon={BriefcaseBusiness}
+          label="Position"
+          value={null}
+          emptyValue="Add your position"
+          schema={zProfilePosition}
+          maxLength={120}
+          onSave={onSave}
+        />,
+      );
+      await openEditor(user, /Add your position/);
+      await user.paste("Lab manager");
+
+      await user.click(tick());
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      await user.click(screen.getByLabelText("Position"));
+
+      expect(screen.getByLabelText("Position")).toHaveValue("Lab manager");
+    });
+
+    it("stays open when Shift+Tab takes focus from the tick back to the text", async () => {
+      const { user } = setup(null);
+      await openEditor(user, /Add your position/);
+      await user.paste("Lab manager");
+      await user.tab();
+      await user.tab();
+      expect(tick()).toHaveFocus();
+
+      await user.tab({ shift: true });
+      await user.tab({ shift: true });
+
+      expect(screen.getByLabelText("Position")).toHaveFocus();
+      expect(screen.getByLabelText("Position")).toHaveValue("Lab manager");
+    });
+
+    it("closes when focus leaves the editor", async () => {
+      const { user, onSave } = setup();
+      await openEditor(user, /Lab manager/);
+
+      await user.click(document.body);
+
+      expect(screen.queryByLabelText("Position")).not.toBeInTheDocument();
+      expect(onSave).not.toHaveBeenCalled();
+    });
   });
 });

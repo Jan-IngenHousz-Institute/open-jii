@@ -1,4 +1,4 @@
-import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { act, fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { ORPCError } from "@orpc/client";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
@@ -248,6 +248,22 @@ describe("ProfileLinksField", () => {
     expect(screen.getByRole("group")).toBeInTheDocument();
     expect(screen.getByLabelText(`${P}.linkLabel 2`)).toHaveValue("Group page");
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("stays open with its rows on an Escape that belongs to an input method", async () => {
+    const { user } = setup();
+    await openEditor(user);
+    await user.clear(screen.getByLabelText(`${P}.linkLabel 1`));
+    await user.type(screen.getByLabelText(`${P}.linkLabel 1`), "ラボ");
+
+    fireEvent.keyDown(screen.getByLabelText(`${P}.linkLabel 1`), {
+      key: "Escape",
+      isComposing: true,
+    });
+
+    expect(screen.getByRole("button", { name: "settings.save" })).toBeInTheDocument();
+    expect(screen.getByLabelText(`${P}.linkLabel 1`)).toHaveValue("ラボ");
+    expect(screen.getByLabelText(`${P}.linkLabel 2`)).toHaveValue(scholar.label);
   });
 
   it("closes on Escape and returns focus to the heading", async () => {
