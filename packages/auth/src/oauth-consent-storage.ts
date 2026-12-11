@@ -134,8 +134,14 @@ function firstRow<Row>(rows: Row[]): Row | undefined {
 }
 
 function textField(data: object, field: string) {
-  const value: unknown = (data as Record<string, unknown>)[field];
+  const fields: Record<string, unknown> = { ...data };
+  const value = fields[field];
   return typeof value === "string" ? value : undefined;
+}
+
+function unwrittenAdapterRow<Row>(): Row {
+  // Better Auth accepts null when a write is refused, but DBAdapter.create types only a row.
+  return null as Row;
 }
 
 function approvalUserId({ model, data }: CreateInput<unknown>) {
@@ -273,7 +279,7 @@ export function withOAuthConsentStorage(
           };
         });
         if (write) await recordOAuthApprovalWrite(write);
-        return row as R;
+        return row ?? unwrittenAdapterRow<R>();
       }
 
       const token = userToken(input);
@@ -294,7 +300,7 @@ export function withOAuthConsentStorage(
 
       const code = storedCode(input);
       if (code === undefined) return adapter.create<T, R>(input);
-      if (code === null) return null as R;
+      if (code === null) return unwrittenAdapterRow<R>();
       // Removal deletes an approval before sweeping its codes, and re-approval updates it, so
       // a code stored while the row is held here is swept or predates the change, and one that
       // waits reads the approval as it now stands.
@@ -308,7 +314,7 @@ export function withOAuthConsentStorage(
             resources: code.resource,
           })
         )
-          return null as R;
+          return unwrittenAdapterRow<R>();
         return adapterOver(tx).create<T, R>(input);
       });
     },
