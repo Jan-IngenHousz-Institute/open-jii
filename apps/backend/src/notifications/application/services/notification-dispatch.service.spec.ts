@@ -689,8 +689,8 @@ describe("NotificationDispatchService", () => {
     });
 
     /**
-     * Racing two dispatches directly proves nothing: the harness pools one connection, so
-     * they would run one after the other. Each runs on its own connection instead, the
+     * Racing two dispatches directly proves nothing: the harness pool can run them on one
+     * connection, one after the other. Each runs on its own connection instead, the
      * first held just before its insert, and the second must either wait on the first or
      * finish before the first is let go.
      */

@@ -333,8 +333,8 @@ describe("NotificationDeliveryRepository", () => {
   it("steps over a row another task is already holding", async () => {
     const held = await seedDelivery();
     const free = await seedDelivery();
-    // The shared handle pools one connection, so a second one is what makes this a
-    // race in Postgres rather than two calls the driver ran one after the other.
+    // The shared pool can run two calls on one connection, one after the other, so a
+    // handle of its own is what makes this a race in Postgres.
     const blocker = createSecondaryDatabase();
 
     try {
