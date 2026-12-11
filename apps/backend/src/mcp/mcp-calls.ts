@@ -274,7 +274,10 @@ export class McpCalls implements OnApplicationBootstrap {
     }
 
     // The SDK aborts the first on a cancel notification, and the second aborts when the HTTP
-    // request's connection closes, which is how a stateless 2025 client's cancel arrives.
+    // request's connection closes, which is how a stateless 2025 client's cancel arrives. Both fire
+    // outside the request's context, so the line is written back inside it, with its request id and
+    // as an agent's line.
+    const inRequest = AsyncLocalStorage.snapshot();
     const signals = [ctx.mcpReq?.signal, ctx.http?.req?.signal].filter((signal) => !!signal);
     let done = false;
     const finish = (settled: Settled) => {
@@ -283,7 +286,7 @@ export class McpCalls implements OnApplicationBootstrap {
       for (const signal of signals) signal.removeEventListener("abort", cancel);
       this.write(target, caller, started, settled);
     };
-    const cancel = () => finish({ outcome: "refused", reason: "cancelled" });
+    const cancel = () => inRequest(() => finish({ outcome: "refused", reason: "cancelled" }));
     for (const signal of signals) {
       if (signal.aborted) cancel();
       else signal.addEventListener("abort", cancel, { once: true });

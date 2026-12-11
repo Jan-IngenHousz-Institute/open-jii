@@ -4,6 +4,9 @@ import { ConflictException, ForbiddenException, Logger } from "@nestjs/common";
 import type { ModulesContainer } from "@nestjs/core";
 import type { McpRegistry } from "@nestjs/mcp";
 import { PinoLogger } from "nestjs-pino";
+import { request as httpRequest } from "node:http";
+import type { Socket } from "node:net";
+import { Readable } from "node:stream";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { getPostHogServerClient } from "@repo/analytics/server";
@@ -107,11 +110,16 @@ async function tokenFor(sub: string) {
 async function connect(
   userId: string,
   revision: Revision,
-  { query = "", headers = {} }: { query?: string; headers?: Record<string, string> } = {},
+  {
+    query = "",
+    headers = {},
+    fetch,
+  }: { query?: string; headers?: Record<string, string>; fetch?: typeof globalThis.fetch } = {},
 ) {
   const transport = new StreamableHTTPClientTransport(
     new URL(`${MCP_PATH}${query}`, await app.application.getUrl()),
     {
+      fetch,
       requestInit: {
         headers: { Authorization: `Bearer ${await tokenFor(userId)}`, ...headers },
       },
@@ -123,6 +131,44 @@ async function connect(
   );
   await client.connect(transport);
   return client;
+}
+
+/** A fetch over node:http whose sockets the test can cut, as a dropped connection does. */
+function cuttableFetch() {
+  const sockets = new Set<Socket>();
+  const fetch = (url: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((resolve, reject) => {
+      const outgoing = httpRequest(
+        url instanceof Request ? url.url : url,
+        {
+          method: init?.method ?? "GET",
+          headers: Object.fromEntries(new Headers(init?.headers)),
+        },
+        (incoming) => {
+          const status = incoming.statusCode ?? 500;
+          const headers = new Headers();
+          for (const [name, value] of Object.entries(incoming.headers)) {
+            for (const item of [value ?? []].flat()) headers.append(name, item);
+          }
+          const empty = [101, 204, 205, 304].includes(status);
+          resolve(
+            new Response(empty ? null : (Readable.toWeb(incoming) as ReadableStream), {
+              status,
+              headers,
+            }),
+          );
+        },
+      );
+      outgoing.on("socket", (socket) => sockets.add(socket));
+      outgoing.on("error", reject);
+      init?.signal?.addEventListener("abort", () => outgoing.destroy());
+      if (typeof init?.body === "string") outgoing.write(init.body);
+      outgoing.end();
+    });
+  return {
+    fetch,
+    cut: () => sockets.forEach((s) => s.destroy()),
+  };
 }
 
 type Target = ToolName | typeof UNKNOWN_TARGET | { resource: string };
@@ -464,6 +510,41 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
           ? record("list_experiments", userId, "refused", "cancelled")
           : record("list_experiments", userId, "succeeded"),
       ]);
+    });
+
+    it("writes a call cut off by a dropped connection as cancelled, with its request id", async () => {
+      const userId = await app.createTestUser();
+      const experiments = app.module.get(ExperimentRepository);
+      const findPage = experiments.findPage.bind(experiments) as ExperimentRepository["findPage"];
+      let release = () => undefined as void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const reached = vi.spyOn(experiments, "findPage").mockImplementationOnce(async (...args) => {
+        await held;
+        return findPage(...args);
+      });
+      const connection = cuttableFetch();
+      const client = await connect(userId, revision, { fetch: connection.fetch });
+
+      try {
+        const call = client.callTool({ name: TOOL_REGISTRY.list_experiments.name, arguments: {} });
+        await vi.waitFor(() => expect(reached).toHaveBeenCalled());
+        // A 2025 client may reconnect and keep waiting, so the record is what is awaited.
+        call.catch(() => undefined);
+        connection.cut();
+        await vi.waitFor(() => expect(records()).toHaveLength(1));
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      } finally {
+        release();
+        await client.close().catch(() => undefined);
+      }
+
+      expect(records()).toEqual([record("list_experiments", userId, "refused", "cancelled")]);
+      expect(lines().find(({ msg }) => msg === MCP_CALL_MESSAGE)?.req).toEqual({
+        id: expect.any(String) as string,
+        method: "POST",
+        url: MCP_PATH,
+      });
     });
 
     it("answers as it would when the record cannot be written", async () => {
