@@ -371,6 +371,7 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
   exports: [
     ListExperimentsUseCase,
     ExperimentRepository,
+    GetExperimentAccessUseCase,
     ExperimentDashboardRepository,
     ExperimentVisualizationRepository,
     ExperimentAnnotationsRepository,
