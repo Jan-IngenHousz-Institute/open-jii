@@ -179,4 +179,70 @@ describe("GetUserProfileUseCase", () => {
       expect(result.error.code).toBe("INTERNAL_ERROR");
     });
   });
+
+  describe("the profile fields", () => {
+    const fields = {
+      position: "Lab manager",
+      affiliation: "Kwame Nkrumah University of Science and Technology",
+      country: "GH",
+      links: [{ label: "Lab", url: "https://knust.edu.gh/x" }],
+      researchInterests: ["cowpea", "drought"],
+    };
+    const empty = {
+      position: null,
+      affiliation: null,
+      country: null,
+      links: [],
+      researchInterests: [],
+    };
+
+    beforeEach(async () => {
+      const created = await createProfileUseCase.execute(
+        {
+          firstName: "Amara",
+          lastName: "Okafor",
+          bio: "Plant physiologist",
+          ...fields,
+          // The harness's profile starts with empty lists.
+          expectedResearchInterests: [],
+          expectedLinks: [],
+        },
+        testUserId,
+      );
+      assertSuccess(created);
+    });
+
+    it("are returned to the owner", async () => {
+      const result = await getProfileUseCase.execute(testUserId, testUserId);
+
+      assertSuccess(result);
+      expect(result.value).toMatchObject({ firstName: "Amara", ...fields });
+    });
+
+    it("are empty for another viewer, who still gets the name and bio", async () => {
+      const viewerId = await testApp.createTestUser({});
+
+      const result = await getProfileUseCase.execute(testUserId, viewerId);
+
+      assertSuccess(result);
+      expect(result.value).toMatchObject({
+        firstName: "Amara",
+        lastName: "Okafor",
+        bio: "Plant physiologist",
+        ...empty,
+      });
+    });
+
+    it("are empty for the owner of a deactivated profile", async () => {
+      await createProfileUseCase.execute(
+        { firstName: "Amara", lastName: "Okafor", activated: false },
+        testUserId,
+      );
+
+      const result = await getProfileUseCase.execute(testUserId, testUserId);
+
+      assertSuccess(result);
+      expect(result.value).toMatchObject({ firstName: "Unknown", ...empty });
+    });
+  });
 });

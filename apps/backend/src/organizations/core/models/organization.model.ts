@@ -6,6 +6,7 @@ import type {
   OrganizationMember,
   OrganizationMembershipStatus,
   OrganizationProfile,
+  OrganizationProfileDisplay,
   OrganizationResource,
   OrganizationResourceTotals,
   OrganizationTeam,
@@ -21,6 +22,7 @@ import type {
 export type OrganizationDirectoryEntryDto = OrganizationDirectoryEntry;
 export type OrganizationProfileDto = Omit<OrganizationProfile, "createdAt"> & { createdAt: Date };
 export type MyOrganizationDto = MyOrganization;
+export type OrganizationProfileDisplayDto = OrganizationProfileDisplay;
 /**
  * Distributed over the union rather than mapped across it: `Omit` on a discriminated
  * union collapses it into one object with every type's meta optional, which would let
