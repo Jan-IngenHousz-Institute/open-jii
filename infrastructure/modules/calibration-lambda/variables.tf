@@ -23,6 +23,11 @@ variable "ecr_repository_arn" {
   type        = string
 }
 
+variable "image_tag" {
+  description = "Tag of the image the function starts from; later images are deployed outside OpenTofu"
+  type        = string
+}
+
 variable "memory" {
   description = "Function memory in MB. The image carries numpy, pandas and scipy."
   type        = number

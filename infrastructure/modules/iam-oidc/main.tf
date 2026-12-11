@@ -1264,9 +1264,13 @@ resource "aws_iam_role_policy" "plan_role_reads" {
         ]
         NotResource = ["arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/terraform-state-lock"]
       },
+      # An image's layers are data too, such as the web build's generated keys. The Lambda code that
+      # GetFunction links to stays readable, because OpenTofu reads every function through it.
       {
         Effect = "Deny"
         Action = [
+          "ecr:BatchGetImage",
+          "ecr:GetDownloadUrlForLayer",
           "kinesis:GetRecords",
           "kinesis:GetShardIterator",
           "kinesis:SubscribeToShard",

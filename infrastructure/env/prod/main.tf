@@ -300,6 +300,8 @@ module "macro_sandbox" {
     r      = { memory = 1024, timeout = 65 }
   }
 
+  image_tag = var.release_sha
+
   log_retention_days      = 30
   flow_log_retention_days = 30
 
@@ -326,6 +328,8 @@ module "calibration_sandbox" {
   # function needs headroom above that for the graceful failure to win.
   memory  = 1024
   timeout = 45
+
+  image_tag = var.release_sha
 
   log_retention_days = 30
 
@@ -2590,6 +2594,28 @@ module "migration_runner_ecr" {
   }
 }
 
+# The web app's OpenNext build, packed as an image so it stays private. Only CI reads and writes it.
+module "web_ecr" {
+  source = "../../modules/ecr"
+
+  aws_region  = var.aws_region
+  environment = var.environment
+
+  repository_name               = "open-jii-web"
+  service_name                  = "web"
+  enable_vulnerability_scanning = true
+  encryption_type               = "KMS"
+  image_tag_mutability          = "IMMUTABLE"
+  create_repository_policy      = false
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "terraform"
+    Component   = "web"
+  }
+}
+
 module "ecr_replication" {
   source = "../../modules/ecr-replication"
 
@@ -2679,7 +2705,6 @@ module "backend_ecr" {
   environment                   = var.environment
   repository_name               = "open-jii-backend"
   service_name                  = "backend"
-  max_image_count               = 5
   enable_vulnerability_scanning = true
   encryption_type               = "KMS"
   image_tag_mutability          = "IMMUTABLE"
@@ -3545,6 +3570,7 @@ module "grafana_dashboard" {
   slack_webhook_url              = local.slack_webhooks.grafana
   posthog_project_id             = "80726"
   kinesis_shard_count            = module.kinesis.shard_count
+  kinesis_retention_hours        = module.kinesis.retention_period_hours
   payload_samples_log_group_name = module.iot_core.payload_samples_log_group_name
   storage_buckets = {
     "Raw payload archive"  = module.iot_raw_archive_s3.bucket_id

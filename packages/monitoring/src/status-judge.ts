@@ -25,6 +25,8 @@ import {
   totalDegradedMinutes,
   uptimePercent,
 } from "./status-history.ts";
+import { isQuiet } from "./status-quiet-hours.ts";
+import type { PipelineQuietHours } from "./status-quiet-hours.ts";
 
 /** A page that takes longer than this to answer feels broken to a visitor, even though it loads. */
 export const WEBSITE_SLOW_PROBE_MS = 3000;
@@ -73,9 +75,9 @@ export const DELIVERY_OUTAGE_LATENCY_MINUTES = 60;
 export const ITERATOR_AGE_DEGRADED_MINUTES = 10;
 
 /**
- * A reader resuming after a pause can report the whole retention, a day on dev and three on prod,
- * for the minute it resumes in. An age that high counts only when it climbed there: when the age
- * stayed over ten minutes for the 20 minutes before, as a backlog does.
+ * A reader resuming after a pause can report the whole retention, a week on dev and three days on
+ * prod, for the minute it resumes in. An age that high counts only when it climbed there: when the
+ * age stayed over ten minutes for the 20 minutes before, as a backlog does.
  */
 export const ITERATOR_AGE_RESTART_MINUTES = 24 * 60;
 
@@ -122,6 +124,8 @@ export interface ComponentEvidence {
   /** This minute's probes; a component without its own ignores them. */
   probes: StatusProbes;
   readings: StatusReadings;
+  /** The pipelines are stopped on schedule or catching up, so lateness, a stall and a backlog say only that. */
+  arePipelinesQuiet: boolean;
 }
 
 /** What the checks can say; maintenance comes only from a planned window. */
@@ -220,13 +224,19 @@ function judgePlatform(evidence: ComponentEvidence): ComponentVerdict {
   return { state: worstState(verdicts.map((verdict) => verdict.state)) };
 }
 
-function judgeDataDelivery({ readings }: ComponentEvidence): ComponentVerdict {
+function judgeDataDelivery({ readings, arePipelinesQuiet }: ComponentEvidence): ComponentVerdict {
+  const isSilent = readings.collectorHeartbeat === undefined;
+  const isDatabricksDown = isDependencyDown(readings.databricksUp);
+
+  if (arePipelinesQuiet) {
+    return { state: stateOf(isSilent, isDatabricksDown) };
+  }
+
   const latencySeconds = readings.deliveryLatencyP95 ?? 0;
   const iteratorAgeMs = readings.ingestIteratorAge ?? 0;
 
   const isLate = latencySeconds > DELIVERY_DEGRADED_LATENCY_MINUTES * 60;
   const isVeryLate = latencySeconds > DELIVERY_OUTAGE_LATENCY_MINUTES * 60;
-  const isSilent = readings.collectorHeartbeat === undefined;
   // A stopped pipeline reports no latency at all, so only bronze's idle time beside devices still
   // publishing shows it.
   const isStalled =
@@ -236,7 +246,6 @@ function judgeDataDelivery({ readings }: ComponentEvidence): ComponentVerdict {
     (readings.ingestIteratorAgeFloor ?? 0) > ITERATOR_AGE_DEGRADED_MINUTES * 60_000;
   const isResumeSpike = iteratorAgeMs >= ITERATOR_AGE_RESTART_MINUTES * 60_000 && !hasClimbed;
   const isBehindStream = iteratorAgeMs > ITERATOR_AGE_DEGRADED_MINUTES * 60_000 && !isResumeSpike;
-  const isDatabricksDown = isDependencyDown(readings.databricksUp);
 
   return {
     state: stateOf(
@@ -247,12 +256,20 @@ function judgeDataDelivery({ readings }: ComponentEvidence): ComponentVerdict {
   };
 }
 
-function judgeMacroProcessing({ readings }: ComponentEvidence): ComponentVerdict {
+function judgeMacroProcessing({
+  readings,
+  arePipelinesQuiet,
+}: ComponentEvidence): ComponentVerdict {
+  const isFailing = (readings.macroPlatformFailures ?? 0) > 0;
+
+  if (arePipelinesQuiet) {
+    return { state: stateOf(false, isFailing) };
+  }
+
   const latencySeconds = readings.macroLatencyP95 ?? 0;
 
   const isVeryLate = latencySeconds > MACRO_OUTAGE_LATENCY_MINUTES * 60;
   const isLate = latencySeconds > MACRO_DEGRADED_LATENCY_MINUTES * 60;
-  const isFailing = (readings.macroPlatformFailures ?? 0) > 0;
   const isBacklogged = (readings.macroBacklog ?? 0) > 0;
 
   return { state: stateOf(isVeryLate, isLate || isFailing || isBacklogged) };
@@ -295,6 +312,8 @@ interface JudgeInput {
   previous: PublisherState | undefined;
   incidents: Incident[];
   notices: Notice[];
+  /** Undefined where the pipelines run around the clock. */
+  quietHours: PipelineQuietHours | undefined;
 }
 
 export interface JudgeResult {
@@ -356,7 +375,12 @@ function judgeLiveComponent(id: StatusComponentId, run: Run) {
     ? NO_STREAKS
     : { degradedStreak: history?.degradedStreak ?? 0, outageStreak: history?.outageStreak ?? 0 };
 
-  const verdict = judgeComponent(id, { probes: run.probes, readings: run.readings });
+  const arePipelinesQuiet = run.quietHours !== undefined && isQuiet(run.quietHours, run.now);
+  const verdict = judgeComponent(id, {
+    probes: run.probes,
+    readings: run.readings,
+    arePipelinesQuiet,
+  });
   const streaks = nextStreaks(carried, verdict.state, run.isRepeat);
   const confirmed = confirmedState(streaks);
 
