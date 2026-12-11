@@ -1,4 +1,9 @@
-import { ProtocolError, ProtocolErrorCode, UriTemplate } from "@modelcontextprotocol/server";
+import {
+  ProtocolError,
+  ProtocolErrorCode,
+  ResourceNotFoundError,
+  UriTemplate,
+} from "@modelcontextprotocol/server";
 import type { AuthInfo, McpServer } from "@modelcontextprotocol/server";
 import { HttpException, Injectable, Logger } from "@nestjs/common";
 import type { OnApplicationBootstrap } from "@nestjs/common";
@@ -50,6 +55,7 @@ const REFUSALS: Partial<Record<number, McpCallReason>> = {
 
 function statusOf(error: unknown): number {
   if (error instanceof HttpException) return error.getStatus();
+  if (error instanceof ResourceNotFoundError) return 404;
   if (!(error instanceof ProtocolError)) return 500;
   const data: unknown = error.data;
   if (typeof data === "object" && data !== null && "status" in data) {
@@ -276,11 +282,8 @@ export class McpCalls implements OnApplicationBootstrap {
     const target = this.targetOf(method, request.params);
     const caller = this.callerOf(ctx.http?.authInfo);
     const call: Call = {};
-    if (Object.values(target).includes(UNKNOWN_TARGET)) {
-      const uri = request.params?.uri;
-      const malformed =
-        method === "resources/read" && !(typeof uri === "string" && URL.canParse(uri));
-      call.settled = { outcome: "refused", reason: malformed ? "invalid_argument" : "not_found" };
+    if ("tool" in target && target.tool === UNKNOWN_TARGET) {
+      call.settled = { outcome: "refused", reason: "not_found" };
     }
 
     // The SDK aborts the first on a cancel notification, and the second aborts when the HTTP
@@ -319,10 +322,15 @@ export class McpCalls implements OnApplicationBootstrap {
       const name = params?.name;
       return { tool: typeof name === "string" && this.tools.has(name) ? name : UNKNOWN_TARGET };
     }
-    const uri = params?.uri;
-    const address =
-      typeof uri === "string" ? this.addresses.find(({ matches }) => matches(uri)) : undefined;
-    return { resource: address?.name ?? UNKNOWN_TARGET };
+    const raw = params?.uri;
+    const uri = typeof raw === "string" ? URL.parse(raw)?.href : undefined;
+    try {
+      const address = uri && this.addresses.find(({ matches }) => matches(uri));
+      return { resource: address ? address.name : UNKNOWN_TARGET };
+    } catch {
+      // Classification is diagnostic. The SDK still reads the address and decides the outcome.
+      return { resource: UNKNOWN_TARGET };
+    }
   }
 
   private callerOf(authInfo: AuthInfo | undefined): AuthInfo | undefined {
