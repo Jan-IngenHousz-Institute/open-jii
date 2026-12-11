@@ -76,9 +76,10 @@ an enabled `flags["external-agent-access"]` for the backend's `ENVIRONMENT_PREFI
 The example sets it to `dev`. The backend uses `local` when the variable is unset.
 
 Export `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_BASE_URL`, and `MCP_SECOND_ORIGIN` for
-the three running processes. Set `DATABASE_URL` and `AUTH_SECRET` to match the
-local backend. Use a throwaway database. The check adds a temporary OAuth client
-and uses one-time email codes for the seed accounts.
+the three running processes. Set `EMAIL_BASE_URL` on both backends to the
+web address so they return local item links. Set `DATABASE_URL` and `AUTH_SECRET`
+to match the local backend. Use a throwaway database. The check adds a temporary
+OAuth client and uses one-time email codes for the seed accounts.
 
 ```bash
 pnpm --filter backend mcp:check
