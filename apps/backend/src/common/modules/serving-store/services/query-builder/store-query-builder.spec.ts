@@ -182,6 +182,137 @@ describe("StoreQueryBuilder", () => {
     expect(sql).toContain("toJSONString(macro_output._items) AS `macro_output`");
   });
 
+  // Through the view the store reads the whole payload of every row to take one path.
+  describe("a page's read of a path into a payload", () => {
+    const macro = () =>
+      new StoreQueryBuilder()
+        .read(MACRO_RESULTS_TABLE, "e1", "m1")
+        .parseVariant("macro_output", "OBJECT<PAR: DOUBLE, device: STRING>", "output")
+        .parseVariant("questions_data", "OBJECT<plot: STRING>", "answer");
+    const scope = "ifNull(macro_id, '') = 'm1' AND experiment_id = 'e1'";
+    const par = "accurateCastOrNull(macro_output.`PAR`, 'Float64')";
+
+    it("lists a field's distinct values from the table, under the experiment the read sends", () => {
+      const builder = macro()
+        .select(["device"])
+        .distinct()
+        .orderBy({ column: "device" })
+        .limit(201);
+
+      expect(builder.build()).toBe(
+        [
+          "SELECT DISTINCT accurateCastOrNull(macro_output.`device`, 'String') AS `device`",
+          "FROM macro_results FINAL",
+          `WHERE ${scope}`,
+          "ORDER BY accurateCastOrNull(macro_output.`device`, 'String') ASC NULLS FIRST",
+          "LIMIT 201",
+        ].join("\n"),
+      );
+      expect(builder.readsTables()).toBe(true);
+    });
+
+    it("finds and reads a page sorted by a field from the table, showing the payload's text", () => {
+      const builder = macro()
+        .select(["id", "PAR"])
+        .orderBy({ column: "PAR", direction: "DESC" })
+        .limit(10)
+        .offset(20);
+
+      const key = MACRO_RESULTS_TABLE.key.join(", ");
+      const order = `isNaN(${par}) DESC NULLS LAST, ${par} DESC NULLS LAST`;
+      expect(builder.build()).toBe(
+        [
+          "SELECT toString(id) AS `id`, macro_output_text AS `PAR`",
+          "FROM macro_results FINAL",
+          `WHERE ${scope} AND (${key}) IN (SELECT ${key}`,
+          "FROM macro_results FINAL",
+          `WHERE ${scope}`,
+          `ORDER BY ${order}, ${key}`,
+          "LIMIT 10",
+          "OFFSET 20)",
+          `ORDER BY ${order}`,
+        ].join("\n"),
+      );
+      expect(builder.readsTables()).toBe(true);
+    });
+
+    it("reads a page filtered by a field from the table, as its count does", () => {
+      const sql = macro()
+        .select(["id", "PAR"])
+        .filter({ column: "PAR", operator: "greater_than", value: 1 })
+        .build();
+
+      expect(sql).toBe(
+        [
+          "SELECT toString(id) AS `id`, macro_output_text AS `PAR`",
+          "FROM macro_results FINAL",
+          `WHERE ifNull(macro_id, '') = 'm1' AND ${par} > 1 AND experiment_id = 'e1'`,
+        ].join("\n"),
+      );
+    });
+
+    it("lists a payload the feed wrapped from the table", () => {
+      const sql = new StoreQueryBuilder()
+        .read(MACRO_RESULTS_TABLE, "e1", "m2")
+        .parseVariant("macro_output", "ARRAY<OBJECT<k: DOUBLE>>", "output")
+        .select(["macro_output"])
+        .distinct()
+        .build();
+
+      expect(sql).toContain(
+        "FROM macro_results FINAL\nWHERE ifNull(macro_id, '') = 'm2' AND experiment_id = 'e1'",
+      );
+    });
+
+    it("keeps a page of base columns, answers and the payload's text on the view", () => {
+      const page = macro()
+        .select(["id", "PAR", "plot"])
+        .filter({ column: "plot", operator: "equals", value: "A1" })
+        .orderBy({ column: "device_id" })
+        .limit(10);
+      const values = macro().select(["device_id"]).distinct().orderBy({ column: "device_id" });
+
+      for (const builder of [page, values]) {
+        expect(builder.build()).not.toContain("FINAL");
+        expect(builder.readsTables()).toBe(false);
+      }
+    });
+
+    it("reads the table under its alias in a joined page sorted by a field", () => {
+      const secondary = new StoreQueryBuilder()
+        .readForChart(MACRO_RESULTS_TABLE, "e1", "m2")
+        .buildAsOfSecondary({
+          column: "device_id",
+          time: "timestamp",
+          columns: [{ name: "id", alias: "second__id" }],
+        });
+      const sql = macro()
+        .joinAsOf(secondary, { column: "device_id", time: "timestamp", toleranceMinutes: 60 })
+        .select(["id", "second__id"])
+        .orderBy({ column: "PAR" })
+        .limit(10)
+        .build();
+
+      expect(sql.split("FROM macro_results AS __asof_primary FINAL ASOF LEFT JOIN (")).toHaveLength(
+        3,
+      );
+      expect(sql).not.toContain("experiment_macro_results");
+    });
+
+    it("joins the sheets to the table's rows in a page filtered by a field", () => {
+      const sql = macro()
+        .parseVariant("custom_metadata", "OBJECT<soil: STRING>", "metadata")
+        .metadataSheets([
+          { id: "s1", matchOn: "plot", schema: "OBJECT<soil: STRING>", version: "1" },
+        ])
+        .select(["id", "soil"])
+        .filter({ column: "PAR", operator: "greater_than", value: 1 })
+        .build();
+
+      expect(sql).toContain(`FROM (SELECT * FROM macro_results FINAL\nWHERE ${scope}) AS base`);
+    });
+  });
+
   it("compares times, dates and text in the store's own types", () => {
     const sql = measurements()
       .select(["id"])
@@ -592,8 +723,8 @@ describe("StoreQueryBuilder", () => {
     expect(sql).toBe(
       [
         "SELECT DISTINCT accurateCastOrNull(uploaded_data.`user_id`, 'String') AS `user_id`",
-        "FROM experiment_uploads(experiment = 'e1')",
-        "WHERE ifNull(upload_table_id, '') = 't1'",
+        "FROM uploads FINAL",
+        "WHERE ifNull(upload_table_id, '') = 't1' AND experiment_id = 'e1'",
         "ORDER BY accurateCastOrNull(uploaded_data.`user_id`, 'String') ASC NULLS FIRST",
         "LIMIT 11",
         "OFFSET 10",

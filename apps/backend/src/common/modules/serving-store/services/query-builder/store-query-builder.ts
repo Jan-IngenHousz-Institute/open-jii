@@ -129,6 +129,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   private fromClause = "";
   /** The table a chart reads with FINAL, which an alias must come before. */
   private finalTable?: string;
+  /** The table under the view a page reads. */
+  private viewedTable?: string;
   /** An as-of read's second table, joined beside the rows every statement reads. */
   private matchedDecimalFilters = new Map<string, string>();
   private asOfJoin?: string;
@@ -185,6 +187,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   read(table: StoreTable, experimentId: string, identifier?: string): this {
     this.columnsOf(table, experimentId, identifier);
+    this.viewedTable = table.table;
     return this.from(`${table.view}(experiment = ${this.experiment})`);
   }
 
@@ -204,7 +207,41 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   /** Whether the statement names a table rather than a view, which the reader's row policy guards. */
   readsTables(): boolean {
-    return this.finalTable !== undefined || this.joinsTable;
+    return this.finalTable !== undefined || this.pathsTable() !== undefined || this.joinsTable;
+  }
+
+  /**
+   * The table a page's read takes in place of its view, with FINAL, where it filters, sorts or lists
+   * the distinct values of a path into a JSON payload: through the view the store reads the whole
+   * payload of every row to take one path. The reader's row policy keeps it to the experiment the
+   * read sends, as it keeps a chart's.
+   */
+  private pathsTable(): string | undefined {
+    const sorted = this.ordering === undefined ? [] : [this.ordering.column];
+    const listed = this.isDistinct ? this.outputColumns().map(({ name }) => name) : [];
+    const namesPath = [...this.filterColumns, ...sorted, ...listed].some((name) =>
+      this.isPayloadPath(name),
+    );
+    return namesPath ? this.viewedTable : undefined;
+  }
+
+  /** A field of a payload the store holds as JSON, or such a payload read whole as its value. */
+  private isPayloadPath(name: string): boolean {
+    const payload = this.flattenedFields().get(name)?.column ?? this.wholeVariant(name)?.column;
+    return payload !== undefined && this.payloadTexts[payload] !== undefined;
+  }
+
+  /** What a statement reads its rows from: the view, or the table in its place. */
+  private source(): string {
+    const table = this.pathsTable();
+    return table === undefined ? this.fromClause : `${table} FINAL`;
+  }
+
+  /** The conditions with the read's experiment, where it reads the table in place of the view. */
+  private scoped(conditions: string[]): string[] {
+    return this.pathsTable() === undefined
+      ? conditions
+      : [...conditions, `experiment_id = ${this.experiment}`];
   }
 
   private columnsOf(table: StoreTable, experimentId: string, identifier?: string): void {
@@ -1069,8 +1106,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     const projection = outputs
       .map((column) => `${this.valueOf(column)} AS ${this.quoteName(column.name)}`)
       .join(", ");
-    const where =
-      this.whereConditions.length > 0 ? `WHERE ${this.whereConditions.join(" AND ")}` : "";
+    const scoped = this.scoped(this.whereConditions);
+    const where = scoped.length > 0 ? `WHERE ${scoped.join(" AND ")}` : "";
     const first = this.firstRows;
     const isMetadataPicked = this.readsMetadata([
       ...this.filterColumns,
@@ -1104,7 +1141,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       first.withTies ? `ORDER BY ${order}` : `ORDER BY ${order}, ${key}`,
       first.withTies ? `LIMIT ${first.count} WITH TIES` : `LIMIT ${first.count}`,
     ]);
-    const conditions = [...this.whereConditions, `(${key}) IN (${firstKeys})`];
+    const conditions = [...scoped, `(${key}) IN (${firstKeys})`];
     return this.joinClauses([
       this.withClause(),
       `SELECT ${projection}`,
@@ -1333,8 +1370,8 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
     const selectKeyword = this.isDistinct ? "SELECT DISTINCT" : "SELECT";
     const projection = this.projection();
-    const where =
-      this.whereConditions.length > 0 ? `WHERE ${this.whereConditions.join(" AND ")}` : "";
+    const scoped = this.scoped(this.whereConditions);
+    const where = scoped.length > 0 ? `WHERE ${scoped.join(" AND ")}` : "";
     const order = this.ordering === undefined ? "" : `ORDER BY ${this.sortClause(this.ordering)}`;
     const limitClause = this.limitValue === undefined ? "" : `LIMIT ${this.limitValue}`;
     const offsetClause = this.offsetValue === undefined ? "" : `OFFSET ${this.offsetValue}`;
@@ -1397,7 +1434,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
               this.withClause(),
               `SELECT ${projection}`,
               `FROM ${this.rowsFrom(false)}`,
-              `WHERE ${[...this.scope, isOnPage].join(" AND ")}`,
+              `WHERE ${[...this.scoped(this.scope), isOnPage].join(" AND ")}`,
               order,
             ],
       );
@@ -1514,14 +1551,15 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
    * sheets the statement applies `rowConditions` itself.
    */
   private rowsFrom(isMetadataRead: boolean, rowConditions: string[] = []): string {
-    const rows = isMetadataRead ? this.withMetadata(rowConditions) : this.fromClause;
+    const rows = isMetadataRead ? this.withMetadata(rowConditions) : this.source();
     if (this.asOfJoin === undefined) {
       return rows;
     }
+    const table = this.finalTable ?? this.pathsTable();
     const primary =
-      isMetadataRead || this.finalTable === undefined
+      isMetadataRead || table === undefined
         ? `${rows} AS ${ASOF_PRIMARY}`
-        : `${this.finalTable} AS ${ASOF_PRIMARY} FINAL`;
+        : `${table} AS ${ASOF_PRIMARY} FINAL`;
     return `${primary} ${this.asOfJoin}`;
   }
 
@@ -1538,9 +1576,9 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     );
     const fields = sheets.map(({ alias }) => `${alias}.fields AS ${alias}_fields`);
 
-    const conditions = [...this.scope, ...rowConditions];
+    const conditions = [...this.scoped(this.scope), ...rowConditions];
     const rows = this.joinClauses([
-      `SELECT * FROM ${this.fromClause}`,
+      `SELECT * FROM ${this.source()}`,
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "",
     ]);
     const joined = this.joinClauses([
