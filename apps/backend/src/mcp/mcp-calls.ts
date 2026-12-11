@@ -120,7 +120,9 @@ interface Call {
  * unknown tools, argument and result checks, scope refusals and cancellation. Each registry handler
  * is wrapped too, only to note the status of a Nest exception the SDK's answer no longer carries.
  * Those are private parts of both libraries, so the boot builds one server and stops the app when
- * any of them is missing, naming the versions the wrap was written for.
+ * any of them is missing, naming the versions the wrap was written for. The unauthenticated
+ * probe needs both tool and resource handlers. A factory with tools only, or a filter that hides
+ * resources from the probe, will fail this check.
  */
 @Injectable()
 export class McpCalls implements OnApplicationBootstrap {
