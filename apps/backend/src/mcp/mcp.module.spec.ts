@@ -1225,7 +1225,8 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
 
   it("gives the read the MCP request's log id", async () => {
     const userId = await app.createTestUser();
-    const traceId = `Root=1-${crypto.randomUUID()}`;
+    // An MCP request keeps only a well-formed trace root as its log id.
+    const traceRoot = `1-${randomBytes(4).toString("hex")}-${randomBytes(12).toString("hex")}`;
     const server = app.module.get(HttpAdapterHost).httpAdapter.getHttpServer() as Server;
     const seen: unknown[] = [];
     const record = (request: IncomingMessage) => {
@@ -1242,14 +1243,14 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
           requestInit: {
             headers: {
               Authorization: `Bearer ${await tokenFor(userId)}`,
-              "x-amzn-trace-id": traceId,
+              "x-amzn-trace-id": `Root=${traceRoot};Sampled=1`,
             },
           },
         }),
       );
       const listed = await call(client, "workbooks.listWorkbooks", {});
       expect(listed.isError).not.toBe(true);
-      expect(seen).toEqual([traceId]);
+      expect(seen).toEqual([traceRoot]);
     } finally {
       server.off("request", record);
       await client.close();
