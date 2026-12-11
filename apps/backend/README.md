@@ -21,6 +21,9 @@ pnpm dev:fb                # backend + web together
 pnpm --filter backend dev
 ```
 
+The OAuth resource derived from `NEXT_PUBLIC_API_URL` requires HTTPS or a loopback HTTP address.
+For local Android testing, keep the backend URL on localhost and run `pnpm --filter mobile adb:reverse`.
+
 ### Token signing key
 
 The backend signs the tokens it issues to connected apps with an RS256 key from the `jwks` table,
