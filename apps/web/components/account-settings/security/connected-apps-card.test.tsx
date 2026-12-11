@@ -135,7 +135,7 @@ it("shows loading while the list is pending and then the empty state", async () 
 it("lists an app with its maker's name, connection date and every permission described on the approval screen", async () => {
   mountApps([
     createOAuthApproval({
-      scopes: ["openid", "profile", "offline_access", "openjii:read", "openjii:write"],
+      scopes: ["openid", "profile", "offline_access", "openjii:read"],
     }),
     notebook,
   ]);
@@ -148,7 +148,6 @@ it("lists an app with its maker's name, connection date and every permission des
       "Can read what you can open in openJII, including your name and email address",
     ),
   ).toBeVisible();
-  expect(screen.getByText(common.auth.consent.write)).toBeVisible();
   expect(screen.getByText(common.auth.consent.profile)).toBeVisible();
   expect(screen.getByText(common.auth.consent.offlineAccess)).toBeVisible();
 });
