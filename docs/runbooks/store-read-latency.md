@@ -91,8 +91,11 @@ read the same way and log the same lines.
 
 - **A page sorted by a contributor's or a device's name on a large experiment.** The store ranks
   every row of the experiment; measured locally, that took about a second for 20 million rows.
-- **A filter or sort on a payload field,** which reads the JSON column of every row in the
-  experiment.
+- **A filter, sort or value list on a payload field of a large macro or upload table,** which reads
+  that field from every row of the table. Two reads still take the whole payload of every row: a
+  page filtered on a payload field and on a metadata sheet's field at once, since the sheet join
+  carries every column, and a filter that needs a decimal field's exact value, such as `not_in`,
+  which parses the payload's text to keep the decimal's precision.
 - **Overviews open on a large experiment that is receiving measurements.** Each visible overview
   asks once a minute. Each task counts the experiment's last 60 days at most twice a minute, failed
   counts included, while it still holds the experiment among the thousand it keeps, a read of
