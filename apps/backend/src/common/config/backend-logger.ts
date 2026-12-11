@@ -39,12 +39,16 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null &&
   [Object.prototype, null].includes(Object.getPrototypeOf(value) as object | null);
 
-// A static Nest logger's last argument becomes the context, so it must read as a class name.
+// Only scalar values: an object or array under an allowed key could carry anything. A static Nest
+// logger's last argument becomes the context, so it must read as a class name.
 setLogPolicy((fields) =>
   agentCaller()
     ? Object.fromEntries(
         Object.entries(fields).filter(
-          ([key, value]) => AGENT_LOG_FIELDS.has(key) && (key !== "context" || isClassName(value)),
+          ([key, value]) =>
+            AGENT_LOG_FIELDS.has(key) &&
+            ["string", "number", "boolean"].includes(typeof value) &&
+            (key !== "context" || isClassName(value)),
         ),
       )
     : fields,
@@ -97,6 +101,8 @@ export const backendPinoHttpOptions: Options = {
   },
   serializers: {
     ...pinoConfig.serializers,
+    // The request is a child binding, which pino writes through this serializer and never through
+    // the policy: it keeps only the id, the method and, for an MCP request, the constant path.
     req: (req: { id: string; method: string; url: string }) => ({
       id: req.id,
       method: req.method,

@@ -254,6 +254,17 @@ describe("a log line written during an agent's request", () => {
     expect(written.join("")).not.toContain(sentinel);
   });
 
+  it.each([
+    ["an object", { query: sentinel }],
+    ["an array", [sentinel]],
+  ])("drops %s under an allowed key and still writes the line", (_, value) => {
+    const written = asAgent(() => probe.log({ msg: MCP_CALL_MESSAGE, status: value, tool: value }));
+    expect(written).toEqual([expect.objectContaining({ context: "Probe", msg: MCP_CALL_MESSAGE })]);
+    expect(written[0]).not.toHaveProperty("status");
+    expect(written[0]).not.toHaveProperty("tool");
+    expect(JSON.stringify(written)).not.toContain(sentinel);
+  });
+
   it("keeps a fixed message and leaves other requests' lines as they are", () => {
     probe.warn(`found ${sentinel}`);
     expect(
