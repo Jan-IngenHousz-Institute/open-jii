@@ -1,4 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { connectMcpClient } from "@nestjs/mcp/testing";
 import { z } from "zod";
@@ -17,9 +18,12 @@ import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
+import { ErrorReporterService } from "../../common/modules/analytics/services/errors/error-reporter.service";
+import { assertSuccess } from "../../common/utils/fp-utils";
 import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
 import { startPostHogFlagReceiver } from "../../test/posthog-flag-receiver";
 import { TestHarness } from "../../test/test-harness";
+import { DeleteUserUseCase } from "../../users/application/use-cases/delete-user/delete-user";
 import { FETCH_CACHE_TTL_MS } from "./fetch.tools";
 
 const app = TestHarness.App;
@@ -355,9 +359,9 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
         const uri = `openjii://${type}/${items[type].id}`;
         const message = await refusal(reader, { id: items[type].id, type });
         expect(await readError(reader, uri)).toEqual({
-          code: -32603,
+          code: -32602,
           message,
-          data: { status: 403 },
+          data: { uri, status: 403 },
         });
       }
 
@@ -368,6 +372,39 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
     } finally {
       await owner.close();
       await reader.close();
+    }
+  });
+
+  it("refuses a closed account at an address without logging or reporting the refusal", async () => {
+    const ownerId = await app.createTestUser();
+    const readerId = await app.createTestUser();
+    const items = await createItems(ownerId);
+    const closedId = await app.createTestUser();
+    const reader = await connect(readerId);
+    const closed = await connect(closedId);
+    assertSuccess(await app.module.get(DeleteUserUseCase).execute(closedId));
+    const uri = `openjii://protocol/${items.protocol.id}`;
+    const errorLog = vi.spyOn(Logger.prototype, "error");
+    const report = vi.spyOn(ErrorReporterService.prototype, "report");
+
+    try {
+      expect(await readError(reader, uri)).toEqual({
+        code: -32602,
+        message: "You cannot read this protocol",
+        data: { uri, status: 403 },
+      });
+      expect(await readError(closed, uri)).toEqual({
+        code: -32602,
+        message: "This tool needs an active openJII account.",
+        data: { uri, status: 401 },
+      });
+      expect(errorLog).not.toHaveBeenCalled();
+      expect(report).not.toHaveBeenCalled();
+    } finally {
+      errorLog.mockRestore();
+      report.mockRestore();
+      await reader.close();
+      await closed.close();
     }
   });
 
