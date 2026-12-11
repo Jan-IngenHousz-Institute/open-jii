@@ -149,7 +149,7 @@ jobs:
             shopt -s nullglob
             for external in node_modules/[!@]* node_modules/@*/*; do
               name="${external#node_modules/}"
-              node --input-type=module -e 'await import(process.argv[1])' "$name" || {
+              node --no-experimental-require-module --input-type=module -e 'await import(process.argv[1])' "$name" || {
                 echo "::error::The packed server function cannot load ${name}"
                 exit 1
               }
