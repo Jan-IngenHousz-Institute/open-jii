@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import type { Server } from "node:http";
 
 import { TestHarness } from "./test-harness";
 
@@ -18,15 +19,29 @@ describe("TestHarness", () => {
     expect(written.join("")).not.toContain("after the app");
   });
 
-  it("leaves Nest's logger usable when cleaning up after such an app fails", async () => {
+  it("logs to a second app's sink after the first app's cleanup fails", async () => {
     await app.setup({ logTo: sink });
+    const first = app.application;
+    const server = first.getHttpServer<Server>();
     vi.spyOn(
       app as unknown as { clearDatabase(): Promise<void> },
       "clearDatabase",
     ).mockRejectedValueOnce(new Error("The database is gone"));
 
     await expect(app.teardown()).rejects.toThrow("The database is gone");
+    expect(server.listening).toBe(false);
     expect(() => new Logger("Probe").log("after a failed teardown")).not.toThrow();
-    await app.teardown();
+    expect(() => app.application).toThrow("Call setup()");
+
+    const second: string[] = [];
+    try {
+      await app.setup({ logTo: { write: (line) => second.push(line) } });
+      expect(app.application).not.toBe(first);
+      new Logger("Probe").log("in the second app");
+      expect(second.join("")).toContain("in the second app");
+      expect(written.join("")).not.toContain("in the second app");
+    } finally {
+      await app.teardown();
+    }
   });
 });
