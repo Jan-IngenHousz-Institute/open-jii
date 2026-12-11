@@ -1,4 +1,4 @@
-import { HttpException } from "@nestjs/common";
+import { HttpException, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { BaseExceptionFilter, HttpAdapterHost } from "@nestjs/core";
 import { ExecutionContextHost } from "@nestjs/core/helpers/execution-context-host";
@@ -113,5 +113,20 @@ describe("ErrorReportingFilter", () => {
     expect(() => filter.catch(error, host)).toThrow(error);
     expect(reporter.reports).toEqual([]);
     expect(respond).not.toHaveBeenCalled();
+  });
+
+  it("logs and reports an unexpected MCP tool failure before rethrowing it", () => {
+    const error = new Error("Tool failed");
+    const host = new ExecutionContextHost([{}, {}]);
+    host.setType("mcp");
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      expect(() => filter.catch(error, host)).toThrow(error);
+      expect(log).toHaveBeenCalledWith(error);
+      expect(reporter.reports).toEqual([{ error, properties: { route: "/mcp", status: 500 } }]);
+      expect(respond).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 });

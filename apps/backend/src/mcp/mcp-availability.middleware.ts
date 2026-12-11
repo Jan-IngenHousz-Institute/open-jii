@@ -63,9 +63,11 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
 
     if (path !== MCP_PATH) {
       // Keep resource metadata uncached when the adapter sets its response headers.
-      const setHeader = response.setHeader.bind(response) as Response["setHeader"];
-      response.setHeader = (name, value) =>
-        setHeader(name, name.toLowerCase() === "cache-control" ? "no-store" : value);
+      const setHeader = response.setHeader;
+      response.setHeader = (name, value) => {
+        setHeader.call(response, name, name.toLowerCase() === "cache-control" ? "no-store" : value);
+        return response;
+      };
       response.setHeader("Cache-Control", "no-store");
       next();
       return;
