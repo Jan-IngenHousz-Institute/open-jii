@@ -472,11 +472,13 @@ module "node_cluster_policy" {
     }
   })
 
-  libraries = local.pipeline_libraries
-
   permissions = [
     {
       service_principal_name = module.node_service_principal.service_principal_application_id
+      permission_level       = "CAN_USE"
+    },
+    {
+      service_principal_name = module.github_cicd_service_principal.service_principal_application_id
       permission_level       = "CAN_USE"
     }
   ]
@@ -535,11 +537,13 @@ module "macro_cluster_policy" {
     }
   })
 
-  libraries = local.pipeline_libraries
-
   permissions = [
     {
       service_principal_name = module.node_service_principal.service_principal_application_id
+      permission_level       = "CAN_USE"
+    },
+    {
+      service_principal_name = module.github_cicd_service_principal.service_principal_application_id
       permission_level       = "CAN_USE"
     }
   ]
@@ -864,6 +868,8 @@ module "centrum_pipeline" {
     "DEVICE_LIFECYCLE_EVENTS_S3_PATH" = "s3://${module.iot_raw_archive_s3.bucket_id}/device-lifecycle-events/"
     # One shared Python REPL for all 17 notebooks; per-notebook REPLs exhaust a 16 GB driver
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
+    # Opts the pipeline into the default publishing mode, which cannot be undone.
+    "pipelines.enableDPMForExistingPipeline" = "true"
   }, local.serving_store_feed_settings)
 
   # Centrum uses neither AUTO CDC nor expectations. Production follows dev to CORE once dev has
@@ -887,6 +893,8 @@ module "centrum_pipeline" {
     zone_id                = "auto"
     spot_bid_price_percent = 100
   }
+
+  environment_dependencies = local.pipeline_wheels
 
   spark_conf = {
     # Streaming skips AQE, so shuffles run at one per worker core.
@@ -957,6 +965,8 @@ module "macro_execution_pipeline" {
     # Lets the macro results id widen from INT to BIGINT in place. Set on one table only, the
     # tables that stream from it refuse the new type and the update stops.
     "pipelines.enableTypeWidening" = "true"
+    # Opts the pipeline into the default publishing mode, which cannot be undone.
+    "pipelines.enableDPMForExistingPipeline" = "true"
   }, local.serving_store_feed_settings)
 
   # Neither AUTO CDC nor expectations, so CORE is enough.
@@ -970,6 +980,8 @@ module "macro_execution_pipeline" {
   driver_node_type_id = "m7i.xlarge"
   num_workers         = 1
   policy_id           = module.macro_cluster_policy.policy_id
+
+  environment_dependencies = local.pipeline_wheels
 
   spark_conf = {
     # Streaming skips AQE, so shuffles run at one per worker core.
@@ -1038,6 +1050,8 @@ module "metrics_pipeline" {
     "CENTRUM_SCHEMA_NAME" = "centrum"
     "SILVER_TABLE"        = "clean_data"
     "BRONZE_TABLE"        = "raw_data"
+    # Opts the pipeline into the default publishing mode, which cannot be undone.
+    "pipelines.enableDPMForExistingPipeline" = "true"
   }
 
   continuous_mode  = false
@@ -1111,6 +1125,10 @@ module "metrics_pipeline_scheduler" {
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
+    },
+    {
+      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      permission_level         = "CAN_MANAGE"
     }
   ]
 
@@ -1203,6 +1221,10 @@ module "metrics_heartbeat_export" {
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
+    },
+    {
+      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      permission_level         = "CAN_MANAGE"
     }
   ]
 
@@ -1339,6 +1361,10 @@ module "centrum_backup_job" {
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
+    },
+    {
+      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      permission_level         = "CAN_MANAGE"
     }
   ]
 
@@ -1426,6 +1452,10 @@ module "data_upload_job" {
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
+    },
+    {
+      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      permission_level         = "CAN_MANAGE"
     }
   ]
 
@@ -2015,6 +2045,10 @@ module "data_export_job" {
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
+    },
+    {
+      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      permission_level         = "CAN_MANAGE"
     }
   ]
 
@@ -2098,6 +2132,10 @@ module "project_transfer_job" {
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
+    },
+    {
+      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      permission_level         = "CAN_MANAGE"
     }
   ]
 
@@ -2218,11 +2256,13 @@ module "serving_store_reload_cluster_policy" {
     }
   })
 
-  libraries = local.pipeline_libraries
-
   permissions = [
     {
       service_principal_name = module.node_service_principal.service_principal_application_id
+      permission_level       = "CAN_USE"
+    },
+    {
+      service_principal_name = module.github_cicd_service_principal.service_principal_application_id
       permission_level       = "CAN_USE"
     }
   ]
@@ -2269,6 +2309,7 @@ module "serving_store_reload_job" {
       data_security_mode  = "SINGLE_USER"
       single_user_name    = module.node_service_principal.service_principal_application_id
       policy_id           = module.serving_store_reload_cluster_policy.policy_id
+      libraries           = local.pipeline_wheels
 
       parameters = {
         "CATALOG_NAME"   = module.databricks_catalog.catalog_name
@@ -2293,6 +2334,10 @@ module "serving_store_reload_job" {
     {
       principal_application_id = module.node_service_principal.service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
+    },
+    {
+      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      permission_level         = "CAN_MANAGE"
     }
   ]
 
@@ -2898,6 +2943,7 @@ module "backend_ecs" {
       name  = "DATABRICKS_HOST"
       value = module.databricks_workspace.workspace_url
     },
+    # Older backend images read the job ids, so a rollback still boots on this task definition.
     {
       name  = "DATABRICKS_DATA_UPLOAD_JOB_ID"
       value = module.data_upload_job.job_id
@@ -2905,6 +2951,14 @@ module "backend_ecs" {
     {
       name  = "DATABRICKS_DATA_EXPORT_JOB_ID"
       value = module.data_export_job.job_id
+    },
+    {
+      name  = "DATABRICKS_DATA_UPLOAD_JOB_NAME"
+      value = "Data-Upload-Job-PROD"
+    },
+    {
+      name  = "DATABRICKS_DATA_EXPORT_JOB_NAME"
+      value = "Data-Export-Job-PROD"
     },
     {
       name  = "DATABRICKS_WAREHOUSE_ID"
