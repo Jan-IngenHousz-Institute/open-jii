@@ -321,6 +321,58 @@ describe("WorkbookRepository", () => {
       expect(await searchWorkbooks("voronoi")).toContain("Quill notebook");
     });
 
+    it.each([false, true])(
+      "counts a workbook once across pages with repeated legacy references (organization filter %s)",
+      async (scoped) => {
+        const reader = await testApp.createTestUser({});
+        const organizationId = await testApp.createOrganization();
+        await testApp.addOrganizationMember(organizationId, testUserId, "owner");
+        const search = "Solanlens";
+        const protocol = await testApp.createProtocol({
+          name: search,
+          createdBy: testUserId,
+          visibility: "public",
+        });
+        const hidden = await testApp.createMacro({
+          name: search,
+          createdBy: testUserId,
+          visibility: "private",
+        });
+        const book = { createdBy: testUserId, organizationId, visibility: "public" } as const;
+        const reference = (protocolId: string) => ({ type: "protocol", payload: { protocolId } });
+        const legacyId = `{${protocol.id.replaceAll("-", "").toUpperCase()}}`;
+        const linked = await testApp.createWorkbook({
+          ...book,
+          name: "Canopy notebook",
+          cells: [reference(legacyId), reference(legacyId)],
+        });
+        const direct = await testApp.createWorkbook({ ...book, name: search });
+        await testApp.createWorkbook({
+          ...book,
+          name: "Excluded notebook",
+          cells: [
+            reference(`${protocol.id.slice(0, -1)}z`),
+            reference("invalid"),
+            { type: "protocol", payload: {} },
+            { type: "macro", payload: { macroId: hidden.id } },
+          ],
+        });
+
+        const filter = {
+          search,
+          userId: reader,
+          organizationId: scoped ? organizationId : undefined,
+          sort: [{ field: "name" as const, direction: "asc" as const }],
+        };
+        for (const [index, ids] of [[linked.id], [direct.id], []].entries()) {
+          const page = await repository.findPage(index + 1, 1, filter);
+          assertSuccess(page);
+          expect(page.value.totalCount).toBe(2);
+          expect(page.value.items.map((row) => row.id)).toEqual(ids);
+        }
+      },
+    );
+
     it("does not match a stale/label payload.name that differs from the live entity name", async () => {
       const protocol = await testApp.createProtocol({
         name: "Actual protocol name",
