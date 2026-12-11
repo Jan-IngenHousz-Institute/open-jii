@@ -1009,7 +1009,7 @@ describe("pipelines stopped on schedule", () => {
 
   it.each([
     ["data-delivery", "a stall, lateness and a lag", LATE_AND_STALLED, "operational"],
-    ["data-delivery", "a silent collector", { collectorHeartbeat: undefined }, "outage"],
+    ["data-delivery", "a silent collector", { collectorHeartbeat: undefined }, "operational"],
     ["data-delivery", "Databricks not answering", { databricksUp: 0 }, "degraded"],
     ["macro-processing", "a backlog and lateness", LATE_AND_BACKLOGGED, "operational"],
     ["macro-processing", "a macro platform failure", { macroPlatformFailures: 1 }, "degraded"],

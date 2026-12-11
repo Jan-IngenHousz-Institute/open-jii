@@ -228,8 +228,9 @@ function judgeDataDelivery({ readings, arePipelinesQuiet }: ComponentEvidence): 
   const isSilent = readings.collectorHeartbeat === undefined;
   const isDatabricksDown = isDependencyDown(readings.databricksUp);
 
+  // The heartbeat export runs only in the pipelines' hours, so its silence says nothing either.
   if (arePipelinesQuiet) {
-    return { state: stateOf(isSilent, isDatabricksDown) };
+    return { state: stateOf(false, isDatabricksDown) };
   }
 
   const latencySeconds = readings.deliveryLatencyP95 ?? 0;

@@ -5734,9 +5734,10 @@ resource "grafana_rule_group" "lakehouse_freshness" {
 }
 
 # With the pipelines stopped, what devices send waits in the stream and nothing reaches the tables,
-# and a start works through what waited. These rules fire on exactly that.
+# and a start works through what waited. These rules fire on exactly that, and the dead-man on the
+# heartbeat export, which runs only in the same hours.
 locals {
-  pipeline_fed_metric_ids = [
+  pipelines_off_metric_ids = [
     "ingest-lag",
     "ingest-idle",
     "ingest-healthcheck-age",
@@ -5744,6 +5745,7 @@ locals {
     "experiment-latency",
     "macro-latency",
     "macro-backlog",
+    "dlt-heartbeat",
   ]
 }
 
@@ -5791,7 +5793,7 @@ resource "grafana_notification_policy" "policy" {
       matcher {
         label = "metric_id"
         match = "=~"
-        value = join("|", local.pipeline_fed_metric_ids)
+        value = join("|", local.pipelines_off_metric_ids)
       }
       contact_point = grafana_contact_point.slack.name
       mute_timings  = [quiet.value.name]

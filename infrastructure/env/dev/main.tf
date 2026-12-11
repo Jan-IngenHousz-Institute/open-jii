@@ -1238,9 +1238,11 @@ module "metrics_heartbeat_export" {
   name        = "Metrics-Heartbeat-Export-DEV"
   description = "Exports lakehouse observability and usage signals for the platform heartbeat"
 
-  # Every 30 minutes. These are slow-moving counts and one cycle sits well inside the
-  # dead-man window.
-  schedule = "0 0/30 * * * ?"
+  # Every half hour while the pipelines run, the last run counting the half hour the macro
+  # pipeline stops in. With them stopped there is nothing to count, and the alerts and the status
+  # page expect the silence.
+  schedule          = "0 0/30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour} ? * MON-FRI"
+  schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1
   use_serverless                = true
