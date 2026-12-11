@@ -462,7 +462,7 @@ describe("OAuth authorization server", () => {
     { kind: "empty", scope: "" },
     { kind: "whitespace", scope: " \t " },
   ])("uses the default scopes for an $kind scope", async ({ scope }) => {
-    const { clientId } = await seedClient({ scopes: [...scopes, MCP_SCOPES.write] });
+    const { clientId } = await seedClient({ scopes: [...scopes, "profile"] });
     const { query } = authorizationParameters(clientId, { scope });
     for (const method of ["GET", "POST"] as const) {
       const response = await requestAuthorization(query, method, {
@@ -515,7 +515,7 @@ describe("OAuth authorization server", () => {
     expect(accessClaims.exp - accessClaims.iat).toBe(900);
   });
 
-  it("uses default scopes for a metadata client and grants write after explicit consent", async () => {
+  it("uses default scopes for a metadata client and refuses requests for write access", async () => {
     const { cookie } = await signIn();
     const metadataOrigin = "https://8.8.8.8";
     const clientId = `${metadataOrigin}/oauth/client.json`;
@@ -544,18 +544,13 @@ describe("OAuth authorization server", () => {
     expect(tokens.scope).toBe(scopes.join(" "));
     expect(accessTokenScope(tokens.access_token)).toBe(scopes.join(" "));
 
-    const writeScope = [...scopes, MCP_SCOPES.write].join(" ");
     const writing = await authorize(clientId, cookie, {
       resource: mcpResource,
-      scope: writeScope,
+      scope: [...scopes, "openjii:write"].join(" "),
     });
-    expect(writing.location.searchParams.get("scope")).toBe(writeScope);
-    const writeCode = await approve(writing.location, cookie);
-    const writeResult = await exchange(clientId, writeCode, writing.verifier, mcpResource);
-    expect(writeResult.status).toBe(200);
-    const writeTokens = tokenResponse.parse(await writeResult.json());
-    expect(writeTokens.scope).toBe(writeScope);
-    expect(accessTokenScope(writeTokens.access_token)).toBe(writeScope);
+    expect(writing.location.origin).toBe(new URL(redirectUri).origin);
+    expect(writing.location.searchParams.get("error")).toBe("invalid_scope");
+    expect(writing.location.searchParams.has("code")).toBe(false);
     expect(metadata.isDone()).toBe(true);
     const [client] = await db
       .select()
@@ -566,6 +561,7 @@ describe("OAuth authorization server", () => {
       tokenEndpointAuthMethod: "none",
       userId: null,
     });
+    expect(client.scopes).not.toContain("openjii:write");
   });
 
   it("removes a closed account's app approvals, stored tokens and unused codes", async () => {
