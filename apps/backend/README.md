@@ -21,6 +21,21 @@ pnpm dev:fb                # backend + web together
 pnpm --filter backend dev
 ```
 
+The OAuth resource derived from `NEXT_PUBLIC_API_URL` requires HTTPS or a loopback HTTP address.
+For local Android testing, keep the backend URL on localhost and run `pnpm --filter mobile adb:reverse`.
+
+### Token signing key
+
+The backend signs the tokens it issues to connected apps with an RS256 key from the `jwks` table,
+whose private half is encrypted with `AUTH_SECRET`, and creates the key with the first token. If
+token requests fail with "Failed to decrypt private key" after `AUTH_SECRET` changed, or the local
+database holds a key of another type, remove the stored key; the backend creates a new RS256 key
+with the next token, or one per request when several arrive at once, and publishes each:
+
+```bash
+psql "$DATABASE_URL" -c 'DELETE FROM jwks;'
+```
+
 ### Scripts
 
 ```bash

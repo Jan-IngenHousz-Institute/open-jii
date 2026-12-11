@@ -2,6 +2,7 @@ import { Injectable, Inject } from "@nestjs/common";
 import { z } from "zod";
 
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
+import { removeAuthorizationCodes } from "@repo/auth/oauth-consent-storage";
 import {
   alias,
   eq,
@@ -23,6 +24,7 @@ import {
   apiKeys,
   passkeys,
   sessions,
+  oauthConsents,
   // authenticators table removed - Better Auth uses accounts table
   experiments,
   experimentMembers,
@@ -43,6 +45,8 @@ import {
   personalOrgName,
   deleteGranteeGrants,
   resourceGrants,
+  isLivingUser,
+  lockUserAccount,
   workbooks,
 } from "@repo/database";
 import type { AnyColumn, DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
@@ -66,8 +70,6 @@ import {
   findBlockingResources,
   lockAndFindBlockingOrganizations,
   lockAndFindBlockingResources,
-  isLivingUser,
-  lockUserAccount,
 } from "../../../sharing/core/resource-staffing";
 import type { BlockingResourceKey } from "../../../sharing/core/resource-staffing";
 import {
@@ -636,12 +638,15 @@ export class UserRepository {
     //    could land a grant *after* the teardown, and nothing revisits those.
     await lockUserAccount(tx, id, "update");
 
-    // 1. Revoke every credential and browser session. The user row is kept
-    //    for referential integrity, so its credential FKs never cascade.
+    // 1. Revoke every credential, browser session and app approval. The user row
+    //    is kept for referential integrity, so its credential FKs never cascade;
+    //    an approval takes its app's stored tokens with it.
     await tx.delete(apiKeys).where(eq(apiKeys.referenceId, id));
     await tx.delete(passkeys).where(eq(passkeys.userId, id));
     await tx.delete(accounts).where(eq(accounts.userId, id));
     await tx.delete(sessions).where(eq(sessions.userId, id));
+    await tx.delete(oauthConsents).where(eq(oauthConsents.userId, id));
+    await removeAuthorizationCodes(tx, id);
 
     // 2. Re-check the deletion blockers inside the transaction. The pre-flight
     //    checks in DeleteUserUseCase drive the hand-off UX but are raceable on

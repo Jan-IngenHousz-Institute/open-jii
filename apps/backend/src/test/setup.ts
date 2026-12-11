@@ -2,6 +2,7 @@ import { config } from "dotenv";
 import { resolve } from "path";
 
 import type * as AnalyticsServer from "@repo/analytics/server";
+import type * as AuthServer from "@repo/auth/server";
 
 // Setup environment variables for tests FIRST before any other imports
 config({ path: resolve(import.meta.dirname, "../../.env.test") });
@@ -10,6 +11,14 @@ const mockGetSession = vi.fn().mockResolvedValue(null);
 
 // Mock Better Auth to prevent database connection during import
 vi.mock("@repo/auth/server", () => ({
+  oauthAuthorizationServerMetadata: async (request: Request) =>
+    (
+      await vi.importActual<typeof AuthServer>("@repo/auth/server")
+    ).oauthAuthorizationServerMetadata(request),
+  oauthOpenIdConfigurationMetadata: async (request: Request) =>
+    (
+      await vi.importActual<typeof AuthServer>("@repo/auth/server")
+    ).oauthOpenIdConfigurationMetadata(request),
   auth: {
     api: {
       getSession: mockGetSession,

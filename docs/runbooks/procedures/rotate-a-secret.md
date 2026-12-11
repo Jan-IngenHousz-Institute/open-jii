@@ -15,6 +15,8 @@ someone who could read it leaves, or when it may have leaked.
   key and the store's writer and reloader passwords also go into a Databricks secret scope, so sign
   in with `databricks auth login` first. Without these, the command stops partway and says what
   already holds the new value.
+- `AUTH_SECRET` also needs a psql session to the environment's Aurora as the admin, to replace the
+  token signing key; no runbook here covers opening one, so have it ready before you start.
 - One person rotates a secret at a time. Two people setting different keys of one secret at once can
   both see success while the second write drops the first one's value.
 - Open a ticket for the rotation and note in it what you rotated, when, and the run that redeployed.
@@ -79,7 +81,7 @@ someone who could read it leaves, or when it may have leaked.
 
 | `secrets:set` secret | Key                                    | Made at                                 | Read by               | Restart after setting                                                    | Two values at once                                                                |
 | -------------------- | -------------------------------------- | --------------------------------------- | --------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `auth`               | `AUTH_SECRET`                          | `openssl rand -base64 48`               | backend               | backend                                                                  | no: every user is signed out, so pick a quiet time                                |
+| `auth`               | `AUTH_SECRET`                          | `openssl rand -base64 48`               | backend               | backend, then replace the token signing key: see below                   | no: every user is signed out, so pick a quiet time                                |
 | `auth`               | `NOTIFICATION_UNSUBSCRIBE_SECRET`      | `openssl rand -base64 48`               | backend               | backend                                                                  | no: unsubscribe links in emails sent before the rotation stop working             |
 | `auth`               | `AUTH_GITHUB_SECRET`                   | the GitHub OAuth app, Client secrets    | backend               | backend                                                                  | yes: GitHub keeps both until you delete the old one                               |
 | `auth`               | `AUTH_ORCID_SECRET`                    | the ORCID developer tools               | backend               | backend                                                                  | no: sign-in with ORCID fails until the backend restarts, so restart straight away |
@@ -97,6 +99,33 @@ someone who could read it leaves, or when it may have leaked.
 
 The ids in these secrets, such as `AUTH_GITHUB_ID`, `CONTENTFUL_SPACE_ID` and the Mailchimp audience,
 change only when the account behind them changes, not on rotation.
+
+**The token signing key** is stored in the `jwks` table, encrypted with `AUTH_SECRET`, and signs
+the tokens the backend issues to connected apps. A backend on the new `AUTH_SECRET` cannot sign with
+it, so token requests and refreshes from connected apps answer 500 until the key is replaced. Once
+the backend has rolled out with the new value, and not before, so that no task on the old value
+creates a key with it, remove the stored key in a psql session to the environment's Aurora, as the
+admin:
+
+```sql
+DELETE FROM jwks;
+```
+
+The next token the backend issues creates a new RS256 key with the new value, and the published key
+set then holds only keys created after the deletion. Check it after an app has asked for a token:
+every row `SELECT alg, created_at FROM jwks;` returns is `RS256` and was created after the deletion,
+the key that was there before is gone, and a token issued since then verifies against the key set
+published at `/api/v1/auth/jwks`. There may be more than one new row, because two backend tasks can
+each create a key at the same moment; both are published and both verify, so more than one new key
+is not a reason to delete again. For what was issued before the rotation:
+
+- Refresh tokens keep working: an app's next refresh gets tokens signed with a new key.
+- Access tokens stop verifying once the old key leaves the key set. They last fifteen minutes, and
+  apps replace them with a refresh.
+- An app that asked for a token between the rollout and the deletion was refused. If it was
+  refreshing, that refresh token is spent, and the researcher connects the app again. Their approval
+  is kept, so they only sign in.
+- ID tokens can no longer be checked against the published keys.
 
 **The web build** also reads `CONTENTFUL_ACCESS_TOKEN` from the GitHub secret of the same name in each
 environment. Set it there too before redeploying web, or the build uses the old key.

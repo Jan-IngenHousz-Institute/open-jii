@@ -1,12 +1,12 @@
 import { Injectable, Logger } from "@nestjs/common";
 
 import type { RedeemJoinCodeResponse } from "@repo/api/domains/experiment/join-codes/experiment-join-codes.schema";
+import { isLivingUser, lockUserAccount } from "@repo/database";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
-import { isLivingUser, lockUserAccount } from "../../../../sharing/core/resource-staffing";
 import { insertJoinGrant } from "../../../core/join-grant";
 import { ExperimentJoinCodeRepository } from "../../../core/repositories/experiment-join-code.repository";
 import { ExperimentJoinRequestRepository } from "../../../core/repositories/experiment-join-request.repository";
