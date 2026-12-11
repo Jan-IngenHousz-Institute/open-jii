@@ -1,19 +1,27 @@
 import type { ToolEntry } from "./tool-registry.ts";
 
-type RegisteredToolMetadata = Pick<ToolEntry, "name" | "title" | "description">;
+type RegisteredToolMetadata = Pick<
+  ToolEntry,
+  "name" | "title" | "description" | "annotations" | "scopes"
+>;
+type ToolAnnotation = keyof ToolEntry["annotations"];
 
 interface ServedToolMetadata {
   name: string;
   title?: string;
   description?: string;
+  annotations?: Partial<ToolEntry["annotations"]>;
+  scopes?: readonly string[];
 }
 
 interface ToolMetadataDifference {
   name: string;
-  field: "title" | "description";
-  expected: string;
-  actual: string | undefined;
+  field: "title" | "description" | "scopes" | `annotations.${ToolAnnotation}`;
+  expected: string | boolean | readonly string[];
+  actual: string | boolean | readonly string[] | undefined;
 }
+
+const annotations = ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] as const;
 
 export function checkToolRegistry(
   entries: readonly RegisteredToolMetadata[],
@@ -46,6 +54,26 @@ export function checkToolRegistry(
           actual: tool[field],
         });
       }
+    }
+
+    for (const annotation of annotations) {
+      if (tool.annotations?.[annotation] !== entry.annotations[annotation]) {
+        differences.push({
+          name: tool.name,
+          field: `annotations.${annotation}`,
+          expected: entry.annotations[annotation],
+          actual: tool.annotations?.[annotation],
+        });
+      }
+    }
+
+    if (tool.scopes?.slice().sort().join(" ") !== entry.scopes.slice().sort().join(" ")) {
+      differences.push({
+        name: tool.name,
+        field: "scopes",
+        expected: entry.scopes,
+        actual: tool.scopes,
+      });
     }
   }
 

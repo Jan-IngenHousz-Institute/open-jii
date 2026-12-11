@@ -40,8 +40,8 @@ export const TOOL_REGISTRY = {
     name: WHO_AM_I,
     title: "Check the connected openJII account",
     description:
-      "Returns the openJII account and organizations you act for. Use this to verify the " +
-      "connection or check which account is active.",
+      "Returns your openJII account's id, name and email, and the id, name and your role for " +
+      "each organization you belong to. Use this to verify the connection or check which account is active.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,

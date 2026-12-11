@@ -84,6 +84,36 @@ session cookie is cached for a day, so an embedded membership map would go
 stale on every role change and inflate every request;
 `GET /users/me/organizations` is the read instead.
 
+### OAuth access for external agents
+
+The API host serves MCP at `/mcp`. An agent uses the protected-resource metadata
+at `/.well-known/oauth-protected-resource/mcp` to discover the Better Auth
+authorization server. The researcher signs in and approves access through openJII.
+
+The endpoint requires a Bearer access token with `openjii:read` and the MCP
+resource as its audience. The backend checks the path and feature flag, then
+verifies the token against Better Auth's signing keys and checks its scope
+before reading the request body. If the backend cannot load a token's signing
+key, it returns a retryable HTTP 500. That token can still receive the same error
+for up to 30 seconds after the key store returns, while the backend waits to retry
+the lookup. Tokens the backend can identify as expired or invalid receive a 401
+challenge.
+
+The token lasts fifteen minutes. The `who_am_i` tool returns your
+account ID, name and email. For each organization you belong to, it returns the
+organization's ID and name and your role.
+
+After you disconnect an app, it cannot refresh its access token. A token the
+app already holds can still call `who_am_i` for up to fifteen minutes after
+disconnection, until that token expires. Closing your account stops the tool
+from returning your account or organizations immediately.
+
+The `external-agent-access` feature flag controls the route and its resource
+metadata. It starts disabled, with its first rollout condition set to the dev
+environment. With the flag off, the route returns 403 and resource discovery returns 404.
+Each running backend can keep a flag answer for up to 60 seconds. If a flag check
+fails, the backend uses the default and waits up to 10 seconds before trying again.
+
 ### Personal API keys
 
 A personal API key is a non-browser credential for REST clients:

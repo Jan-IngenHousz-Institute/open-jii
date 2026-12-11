@@ -128,6 +128,20 @@ export class UserRepository {
     });
   }
 
+  async findOpenAccount(
+    id: string,
+  ): Promise<Result<Pick<UserDto, "id" | "name" | "email"> | null>> {
+    return tryCatch(async () => {
+      const accounts = await this.database
+        .select({ id: users.id, name: users.name, email: users.email })
+        .from(users)
+        .leftJoin(profiles, eq(profiles.userId, users.id))
+        .where(and(eq(users.id, id), isNull(profiles.deletedAt)))
+        .limit(1);
+      return accounts.length > 0 ? accounts[0] : null;
+    });
+  }
+
   async findByEmail(email: string): Promise<Result<UserDto | null>> {
     return tryCatch(async () => {
       const result = await this.database

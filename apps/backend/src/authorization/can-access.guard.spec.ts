@@ -1,11 +1,24 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import type { ExecutionContext } from "@nestjs/common";
-import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import type { Reflector } from "@nestjs/core";
+import { ExecutionContextHost } from "@nestjs/core/helpers/execution-context-host";
 
+import { db } from "@repo/database";
+
+import { assertSuccess } from "../common/utils/fp-utils";
+import { McpCaller } from "../mcp/mcp-caller";
+import { TestHarness } from "../test/test-harness";
+import { DeleteUserUseCase } from "../users/application/use-cases/delete-user/delete-user";
+import { UserRepository } from "../users/core/repositories/user.repository";
 import type { AuthorizationService } from "./authorization.service";
 import type { CanAccessMetadata } from "./can-access.guard";
-import { CanAccessGuard } from "./can-access.guard";
+import { CAN_ACCESS_KEY, CanAccessGuard } from "./can-access.guard";
 
 describe("CanAccessGuard", () => {
   let reflector: Reflector;
@@ -19,7 +32,11 @@ describe("CanAccessGuard", () => {
     authorizationService = {
       can: vi.fn(),
     } as unknown as AuthorizationService;
-    guard = new CanAccessGuard(reflector, authorizationService);
+    guard = new CanAccessGuard(
+      reflector,
+      authorizationService,
+      new McpCaller(new UserRepository(db)),
+    );
   });
 
   function setMetadata(metadata: CanAccessMetadata | undefined) {
@@ -45,6 +62,7 @@ describe("CanAccessGuard", () => {
     };
 
     return {
+      getType: () => "http",
       getHandler: () => handler,
       getClass: () => class TestController {},
       switchToHttp: () => ({
@@ -262,4 +280,94 @@ describe("CanAccessGuard", () => {
       ),
     ).rejects.toThrow("You cannot manage this experiment");
   });
+});
+
+describe("CanAccessGuard for MCP tools", () => {
+  const app = TestHarness.App;
+  let guard: CanAccessGuard;
+
+  beforeAll(async () => {
+    await app.setup();
+    guard = app.module.get(CanAccessGuard);
+  });
+
+  beforeEach(async () => {
+    await app.beforeEach();
+  });
+
+  afterAll(async () => {
+    await app.teardown();
+  });
+
+  function toolContext(input: object, userId?: string, param = "id") {
+    const handler = () => undefined;
+    Reflect.defineMetadata(
+      CAN_ACCESS_KEY,
+      { resource: "experiment", action: "read", param },
+      handler,
+    );
+    const context = new ExecutionContextHost(
+      [input, { authInfo: userId ? { extra: { userId } } : undefined }],
+      class ExperimentTool {},
+      handler,
+    );
+    context.setType("mcp");
+    return context;
+  }
+
+  it("uses the verified token caller and the named tool argument", async () => {
+    const owner = await app.createTestUser();
+    const other = await app.createTestUser();
+    const { experiment } = await app.createExperiment({
+      name: "Guarded private trial",
+      userId: owner,
+    });
+
+    await expect(
+      guard.canActivate(
+        toolContext({ experimentId: experiment.id, userId: other }, owner, "experimentId"),
+      ),
+    ).resolves.toBe(true);
+    await expect(
+      guard.canActivate(
+        toolContext({ experimentId: experiment.id, userId: owner }, other, "experimentId"),
+      ),
+    ).rejects.toMatchObject({ status: 403, message: "You cannot read this experiment" });
+  });
+
+  it("fails closed without a verified caller", async () => {
+    await expect(
+      guard.canActivate(toolContext({ id: crypto.randomUUID(), userId: crypto.randomUUID() })),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it("refuses a closed account for both a valid and a malformed resource id", async () => {
+    const owner = await app.createTestUser();
+    const closed = await app.createTestUser();
+    await app.personalOrganizationId(closed);
+    const { experiment } = await app.createExperiment({
+      name: "Guarded public trial",
+      userId: owner,
+      visibility: "public",
+    });
+    assertSuccess(await app.module.get(DeleteUserUseCase).execute(closed));
+
+    for (const id of [experiment.id, "invalid"]) {
+      await expect(guard.canActivate(toolContext({ id }, closed))).rejects.toMatchObject({
+        status: 401,
+        message: "This tool needs an active openJII account.",
+      });
+    }
+  });
+
+  it.each([{ id: "invalid" }, {}])(
+    "returns 400 for an open account with argument %j",
+    async (input) => {
+      const userId = await app.createTestUser();
+      await expect(guard.canActivate(toolContext(input, userId))).rejects.toMatchObject({
+        status: 400,
+        message: "Invalid id",
+      });
+    },
+  );
 });
