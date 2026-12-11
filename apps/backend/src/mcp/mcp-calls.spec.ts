@@ -512,7 +512,7 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
           await answer(client.callTool({ name, arguments: args }));
         }
         for (const uri of [
-          `openjii://experiment/${own.id}`,
+          `OPENJII://experiment/${own.id}`,
           `openjii://experiment/${hidden.id}`,
           `openjii://experiment/${missingId}`,
           "openjii://experiment/not-an-id",
@@ -544,6 +544,36 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
         record({ resource: UNKNOWN_TARGET }, userId, "refused", "not_found"),
       ]);
       expect(JSON.stringify(records())).not.toContain("a_tool_that_does_not_exist");
+    });
+
+    it("lets the SDK answer even if the record's address matcher throws", async () => {
+      const userId = await app.createTestUser();
+      const { experiment } = await app.createExperiment({ name: "Own trial", userId });
+      const calls = app.module.get(McpCalls) as unknown as {
+        addresses: { name: string; matches(uri: string): boolean }[];
+      };
+      const matcher = calls.addresses.find(({ name }) => name === "experiment");
+      if (!matcher) throw new Error("Missing experiment address matcher");
+      const match = vi.spyOn(matcher, "matches").mockImplementation(() => {
+        throw new Error("The record could not classify the address");
+      });
+      const client = await connect(userId, revision);
+      try {
+        const answer = await client.readResource({ uri: `openjii://experiment/${experiment.id}` });
+        expect(answer.contents).toHaveLength(1);
+        expect(match).toHaveBeenCalled();
+        await expect(
+          client.readResource({ uri: `openjii://unregistered/${experiment.id}` }),
+        ).rejects.toThrow();
+      } finally {
+        await client.close();
+        match.mockRestore();
+      }
+
+      expect(records()).toEqual([
+        record({ resource: UNKNOWN_TARGET }, userId, "succeeded"),
+        record({ resource: UNKNOWN_TARGET }, userId, "refused", "not_found"),
+      ]);
     });
 
     it("names the researcher and agent of the verified token, whatever the agent says it is", async () => {
