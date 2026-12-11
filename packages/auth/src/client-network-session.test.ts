@@ -65,3 +65,30 @@ it("keeps client network keys out of stored and API-key sessions over HTTP", asy
   expect(sessionWithoutKey.user.id).toBe(user.id);
   expect(await getApiKeySession(networkHeaders)).toEqual(sessionWithoutKey);
 });
+
+it("returns a retry interval when the inbox has used its sign-in allowance", async () => {
+  const email = `${randomUUID()}@example.com`;
+  await db.insert(users).values({ name: "Retry researcher", email, emailVerified: true });
+
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    const otp = await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
+    const response = await auth.handler(
+      new Request(`http://localhost:3020${sharedAuthOptions.basePath}/sign-in/email-otp`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, otp }),
+      }),
+    );
+
+    if (attempt <= 5) {
+      expect(response.status).toBe(200);
+      continue;
+    }
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ message: "Too many sign-in attempts" });
+    const retryAfter = Number(response.headers.get("Retry-After"));
+    expect(retryAfter).toBeGreaterThan(0);
+    expect(retryAfter).toBeLessThanOrEqual(900);
+  }
+});
