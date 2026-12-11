@@ -119,6 +119,37 @@ jobs:
           workspace_id: ${{ inputs.environment == 'prod' && secrets.GRAFANA_WORKSPACE_ID_PROD || secrets.GRAFANA_WORKSPACE_ID_DEV }}
           service_account_id: ${{ inputs.environment == 'prod' && vars.GRAFANA_SERVICE_ACCOUNT_ID_PROD || vars.GRAFANA_SERVICE_ACCOUNT_ID_DEV }}
 
+      # A plan prints the attributes of what it adds, changes or forgets, among them the workspace's
+      # deployment name and the service principals' application IDs, which are client IDs. This
+      # public log must show none of them. They are secrets, but only the ones a job reads are
+      # masked, and the deployment name is only part of one, so this reads them here. An unset
+      # secret reads as empty and would skip its mask, so dev, which holds all three, stops here
+      # instead.
+      - name: Mask the workspace's address and the principals' IDs
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_NODE_CLIENT_ID: ${{ secrets.DATABRICKS_NODE_CLIENT_ID }}
+          DATABRICKS_GHA_CLIENT_ID: ${{ secrets.DATABRICKS_GHA_CLIENT_ID }}
+        run: |
+          if [[ "$TARGET_ENV" == dev ]]; then
+            for name in DATABRICKS_HOST DATABRICKS_NODE_CLIENT_ID DATABRICKS_GHA_CLIENT_ID; do
+              if [[ -z "${!name}" ]]; then
+                echo "::error::The dev environment has no $name secret, so the plan would print it unmasked."
+                exit 1
+              fi
+            done
+          fi
+          if [[ -n "$DATABRICKS_HOST" ]]; then
+            deployment="${DATABRICKS_HOST#https://}"
+            echo "::add-mask::${deployment%%.*}"
+          fi
+          for id in "$DATABRICKS_NODE_CLIENT_ID" "$DATABRICKS_GHA_CLIENT_ID"; do
+            if [[ -n "$id" ]]; then
+              echo "::add-mask::$id"
+            fi
+          done
+
       - name: OpenTofu Plan
         uses: ./.github/actions/tofu/tofu-plan
         env:
