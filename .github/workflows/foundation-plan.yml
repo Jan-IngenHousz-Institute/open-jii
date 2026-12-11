@@ -1,11 +1,10 @@
-# Foundation Workflow
-# Plans and applies infrastructure/foundation: CI's roles, the GitHub trust, the state backend and,
-# in dev, the Databricks workspace and its service principals. The plan runs with the environment's
-# deploy identities, which can read all of it. The apply runs with the foundation's, which only the
-# foundation-<env> environment can use, so it waits for that environment's reviewers. It runs
-# only when the plan changes something. A caller can run the two as separate stages of one run.
+# Foundation Plan
+# Plans infrastructure/foundation: CI's roles, the GitHub trust, the state backend and, in dev, the
+# Databricks workspace and its service principals. It runs with the environment's deploy
+# identities, which can read all of it. foundation-apply.yml applies the saved plan later in the
+# same run, only when it changes something.
 
-name: Foundation Workflow
+name: Foundation Plan
 
 on:
   workflow_call:
@@ -24,14 +23,9 @@ on:
         required: false
         type: string
         default: ""
-      stage:
-        description: "plan: the plan alone. apply: the apply of the plan an earlier call in this run saved. Empty: both."
-        required: false
-        type: string
-        default: ""
     outputs:
       has_changes:
-        description: "Whether the plan changes something, so that an apply stage has a plan to apply"
+        description: "Whether the plan changes something, so that foundation-apply.yml has a plan to apply"
         value: ${{ jobs.plan.outputs.has_changes }}
 
 concurrency:
@@ -41,7 +35,6 @@ concurrency:
 jobs:
   plan:
     name: Foundation Plan
-    if: inputs.stage != 'apply'
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     outputs:
@@ -181,83 +174,3 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           overwrite: true
-
-  apply:
-    name: Foundation Apply
-    needs: plan
-    if: >-
-      always() &&
-      inputs.stage != 'plan' &&
-      (inputs.stage == 'apply' || (needs.plan.result == 'success' && needs.plan.outputs.has_changes == 'true'))
-    runs-on: ubuntu-latest
-    environment: foundation-${{ inputs.environment }}
-    permissions:
-      id-token: write
-      contents: read
-    # The apply takes every other input from the plan, which must not differ from it. The client ID
-    # is ephemeral, so the plan holds none and this job signs in as the foundation's own identity.
-    env:
-      environment: ${{ inputs.environment }}
-      TF_VAR_databricks_client_id: ${{ secrets.DATABRICKS_CLIENT_ID }}
-    steps:
-      # The apply prints each import's ID, and an account object's ID starts with the account ID,
-      # which reaches this job only inside the saved plan. GitHub masks only the secrets a job reads,
-      # so this reads it here, for the mask alone. In dev an unset secret stops the apply instead of
-      # skipping the mask.
-      - name: Mask the Databricks account ID
-        env:
-          TARGET_ENV: ${{ inputs.environment }}
-          DATABRICKS_ACCOUNT_ID: ${{ secrets.DATABRICKS_ACCOUNT_ID }}
-        run: |
-          if [[ "$TARGET_ENV" == dev && -z "$DATABRICKS_ACCOUNT_ID" ]]; then
-            echo "::error::The foundation-dev environment has no DATABRICKS_ACCOUNT_ID secret, so the apply would print it unmasked."
-            exit 1
-          fi
-          if [[ -n "$DATABRICKS_ACCOUNT_ID" ]]; then
-            echo "::add-mask::$DATABRICKS_ACCOUNT_ID"
-          fi
-
-      - name: Checkout Repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-          persist-credentials: false
-
-      - name: Setup OpenTofu and AWS Credentials
-        uses: ./.github/actions/tofu/tofu-setup
-        with:
-          aws_role_arn: ${{ secrets.AWS_ROLE_ARN }}
-          aws_region: ${{ secrets.AWS_REGION }}
-
-      - name: Fetch the approved plan
-        env:
-          TARGET_ENV: ${{ inputs.environment }}
-        run: |
-          KEY="plans/foundation-${GITHUB_RUN_ID}"
-          BUCKET="s3://open-jii-terraform-state-${TARGET_ENV}"
-          aws s3 cp "${BUCKET}/${KEY}.tfplan" "$RUNNER_TEMP/tfplan" --only-show-errors
-
-      - name: Download the plan's digest
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: foundation-plan-digest-${{ inputs.environment }}
-          path: ${{ runner.temp }}/plan-digest
-
-      - name: Check the plan is the one reviewed
-        run: |
-          PLAN_SHA=$(sha256sum "$RUNNER_TEMP/tfplan" | cut -d' ' -f1)
-          if [ "$PLAN_SHA" != "$(cat "$RUNNER_TEMP/plan-digest/tfplan.sha256")" ]; then
-            echo "::error::The saved plan changed after it was planned. Plan again before applying."
-            exit 1
-          fi
-
-      - name: OpenTofu Init and Validate
-        uses: ./.github/actions/tofu/tofu-init-validate
-        with:
-          root: foundation
-
-      - name: OpenTofu Apply
-        uses: ./.github/actions/tofu/tofu-apply
-        with:
-          root: foundation
-          plan_file: ${{ runner.temp }}/tfplan
