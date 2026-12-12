@@ -1,21 +1,18 @@
 import { eq } from "drizzle-orm";
 
-import { db } from "../../src/postgres/database.ts";
-import {
-  protocols,
-  macros,
-  experiments,
-  workbooks,
-  workbookVersions,
-} from "../../src/postgres/schema.ts";
-import type { SeedExperiment, SeedProtocol, SeedUser, SeedWorkbook } from "./types.ts";
+import { zWorkbookCellArrayInput } from "@repo/api/domains/workbook/workbook-cells.schema";
 
-/** Workbooks with a published version, pinned to the experiments that chart real data. */
+import { db } from "../../src/postgres/database.ts";
+import { experiments, workbooks, workbookVersions } from "../../src/postgres/schema.ts";
+import type { SeedExperiment, SeedMacro, SeedProtocol, SeedUser, SeedWorkbook } from "./types.ts";
+
+/** Two pinned procedures and a private draft with repeated linked sources. */
 export async function seedWorkbooks(
   user: SeedUser,
   personalOrganizationId: string,
   createdExperiments: SeedExperiment[],
   createdProtocols: SeedProtocol[],
+  createdMacros: SeedMacro[],
 ) {
   const ex = createdExperiments;
   const p = createdProtocols;
@@ -111,6 +108,39 @@ export async function seedWorkbooks(
       .where(eq(experiments.id, wb.experimentId));
   }
 
-  console.log(`  Created ${workbookSeeds.length} workbooks (pinned versions)`);
+  // Search for "fluorescence" or "Phi2" to find this draft through its sources.
+  // Both observations use the same pair, so each kind should count only once.
+  const protocol = p[0];
+  const macro = createdMacros[0];
+  const cells = ["Morning", "Afternoon"].flatMap((period) => [
+    {
+      id: crypto.randomUUID(),
+      type: "markdown",
+      content: `## ${period} reading\nRecord ambient light at the canopy before measuring the marked leaf.`,
+    },
+    {
+      id: crypto.randomUUID(),
+      type: "protocol",
+      payload: { protocolId: protocol.id, version: 1, name: `${period} reading` },
+    },
+    {
+      id: crypto.randomUUID(),
+      type: "macro",
+      payload: { macroId: macro.id, language: macro.language, name: `${period} analysis` },
+    },
+  ]);
+  const [draft] = await db
+    .insert(workbooks)
+    .values({
+      name: "[Seed] Diurnal Leaf Response",
+      description: "Compare the same leaf at two points in the day.",
+      visibility: "private",
+      createdBy: user.id,
+      organizationId: personalOrganizationId,
+      cells: zWorkbookCellArrayInput.parse(cells),
+    })
+    .returning();
+  createdWorkbooks.push(draft);
+  console.log(`  Created ${createdWorkbooks.length} workbooks (two pinned, one draft)`);
   return createdWorkbooks;
 }
