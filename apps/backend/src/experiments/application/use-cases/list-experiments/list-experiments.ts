@@ -5,16 +5,14 @@ import type {
   ExperimentSort,
   ExperimentVisibility,
 } from "@repo/api/domains/experiment/experiment.schema";
-import type { ResourceSeries } from "@repo/api/domains/metrics/metrics.schema";
 import type { ResourceScope } from "@repo/api/shared/listing";
 
-import { sortsByActivity, withoutActivity } from "../../../../common/utils/activity-sort";
-import { AppError, Result, success } from "../../../../common/utils/fp-utils";
+import type { AppError, Result } from "../../../../common/utils/fp-utils";
+import { activityOrder, activityPage } from "../../../../metrics/application/activity-listing";
+import type { ActivityPage } from "../../../../metrics/application/activity-listing";
 import { ResourceMetricsService } from "../../../../metrics/application/resource-metrics.service";
 import { ExperimentRepository } from "../../../core/repositories/experiment.repository";
 import type { ExperimentSearchRow } from "../../../core/repositories/experiment.repository";
-
-type ExperimentWithActivity = ExperimentSearchRow & { activity: ResourceSeries | null };
 
 @Injectable()
 export class ListExperimentsUseCase {
@@ -44,13 +42,10 @@ export class ListExperimentsUseCase {
       scope,
       statuses,
       visibilities,
-      search,
+      hasSearch: !!search,
     });
 
-    const snapshot = sortsByActivity(sort)
-      ? await this.resourceMetrics.activitySnapshot("experiment")
-      : undefined;
-    const activeSort = snapshot === null ? withoutActivity(sort) : sort;
+    const order = await activityOrder(this.resourceMetrics, "experiment", sort);
     const result = await this.experimentRepository.findAll(
       userId,
       scope,
@@ -58,8 +53,8 @@ export class ListExperimentsUseCase {
       search,
       undefined,
       { visibilities },
-      activeSort,
-      sortsByActivity(activeSort) ? snapshot?.totals : undefined,
+      order.sort,
+      order.totals,
     );
 
     result.fold(
@@ -77,7 +72,6 @@ export class ListExperimentsUseCase {
           errorCode: error.code,
           operation: "list",
           userId,
-          error,
         });
       },
     );
@@ -99,9 +93,7 @@ export class ListExperimentsUseCase {
     search?: string,
     sort?: ExperimentSort,
     visibilities?: ExperimentVisibility[],
-  ): Promise<
-    Result<{ items: ExperimentWithActivity[]; totalCount: number; activityAvailable: boolean }>
-  > {
+  ): Promise<Result<ActivityPage<ExperimentSearchRow>>> {
     this.logger.log({
       msg: "Listing experiments",
       operation: "listPaginated",
@@ -111,39 +103,22 @@ export class ListExperimentsUseCase {
       scope,
       statuses,
       visibilities,
-      search,
+      hasSearch: !!search,
       sort,
     });
 
-    const snapshot = await this.resourceMetrics.activitySnapshot("experiment");
-    const activeSort = snapshot === null ? withoutActivity(sort) : sort;
-    const paged = await this.experimentRepository.findPage(
-      userId,
-      page,
-      pageSize,
-      scope,
-      statuses,
-      search,
-      { visibilities },
-      activeSort,
-      sortsByActivity(activeSort) ? snapshot?.totals : undefined,
+    return activityPage(this.resourceMetrics, "experiment", sort, (activeSort, totals) =>
+      this.experimentRepository.findPage(
+        userId,
+        page,
+        pageSize,
+        scope,
+        statuses,
+        search,
+        { visibilities },
+        activeSort,
+        totals,
+      ),
     );
-    if (paged.isFailure()) {
-      return paged;
-    }
-
-    // These ids already passed the access check.
-    const series =
-      snapshot?.seriesFor(paged.value.items.map((item) => item.id)) ??
-      new Map<string, ResourceSeries>();
-
-    return success({
-      items: paged.value.items.map((item) => ({
-        ...item,
-        activity: series.get(item.id) ?? null,
-      })),
-      totalCount: paged.value.totalCount,
-      activityAvailable: snapshot !== null,
-    });
   }
 }
