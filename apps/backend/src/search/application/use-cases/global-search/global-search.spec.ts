@@ -467,6 +467,37 @@ describe("GlobalSearchUseCase", () => {
     ]);
   });
 
+  it.each(["asc", "desc"] as const)(
+    "sorts every kind by display name %s before the cutoff",
+    async (direction) => {
+      await seedSearchableResources();
+      await testApp.createIotDevice({
+        createdBy: userId,
+        name: null,
+        serialNumber: "AAA-photosynthesis",
+      });
+      await testApp.createIotDevice({
+        createdBy: userId,
+        name: null,
+        serialNumber: "ZZZ-photosynthesis",
+      });
+      for (const name of ["BBB photosynthesis", "YYY photosynthesis", "Photosynthesis"]) {
+        await testApp.createProtocol({ createdBy: userId, name });
+      }
+      const driver = vi.spyOn(testApp.database.$client, "unsafe");
+      const result = await useCase.execute(userId, "photosynthesis", 2, true, {
+        sort: [{ field: "name", direction }],
+      });
+      assertSuccess(result);
+      expect(driver).toHaveBeenCalledTimes(1);
+      expect(result.value.results.map((row) => row.title)).toEqual(
+        direction === "asc"
+          ? ["AAA-photosynthesis", "BBB photosynthesis"]
+          : ["ZZZ-photosynthesis", "YYY photosynthesis"],
+      );
+    },
+  );
+
   it("breaks equal scores by ID and then by branch order at the global cutoff", async () => {
     const firstId = "00000000-0000-4000-8000-000000000001";
     const sharedId = "00000000-0000-4000-8000-000000000002";
@@ -496,6 +527,11 @@ describe("GlobalSearchUseCase", () => {
     assertSuccess(firstTwo);
     expect(all.value).toEqual(expected);
     expect(firstTwo.value).toEqual(expected.slice(0, 2));
+    const named = await combined.search(userId, name, 2, false, {
+      sort: [{ field: "name", direction: "desc" }],
+    });
+    assertSuccess(named);
+    expect(named.value).toEqual(expected.slice(0, 2));
   });
 
   it("matches description text (FTS) and tolerates typos in the name (trigram)", async () => {
