@@ -58,6 +58,26 @@ variable "page_url" {
   type        = string
 }
 
+variable "pipeline_quiet_hours" {
+  description = "Where the always-on pipelines stop on a schedule: the weekday hour they stop, and the hour of the next working day by which they have started and caught up. Between the two, and over the weekend, data delivery and macro processing are not judged late, stalled or backlogged."
+  type = object({
+    from_hour  = number
+    until_hour = number
+    timezone   = string
+  })
+  default = null
+}
+
+variable "heartbeat_quiet_hours" {
+  description = "Where the heartbeat export stops for the night: the hour it has stopped by, and the hour of the next morning by which it has run again. Between the two, every day, a silent collector is not judged against data delivery."
+  type = object({
+    from_hour  = number
+    until_hour = number
+    timezone   = string
+  })
+  default = null
+}
+
 variable "log_retention_days" {
   description = "CloudWatch log retention for the status publisher's log group"
   type        = number

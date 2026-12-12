@@ -22,6 +22,7 @@ verify them against the code.
 | `packages/auth`                                                   | Sessions, email OTP, OAuth, passkeys, API keys.                     |
 | `packages/database`                                               | Postgres and ClickHouse schemas and migrations, Postgres seeding.   |
 | `packages/iot`                                                    | Device connectivity and payload handling.                           |
+| `packages/mcp`                                                    | Tool metadata for openJII assistants.                               |
 | `packages/ui`                                                     | Shared components, consumed from source.                            |
 | `packages/cms`                                                    | Contentful client and generated types.                              |
 | `packages/i18n` · `packages/analytics` · `packages/transactional` | Translations · logging and product analytics · transactional email. |
@@ -51,6 +52,8 @@ The platform UI is auth-gated, so a real check needs Postgres and the backend, n
   a shell. `tooling/devkit/README.md` has the one-time setup a person follows.
 - `pnpm posthog:auth` does the same for a PostHog key; `pnpm posthog:query` runs HogQL and
   `pnpm posthog:issues` lists, shows and triages error-tracking issues.
+- `pnpm cost:read` prints a month's bill: AWS per account, read from the management account, and
+  Databricks per workspace at list price. `tooling/devkit/README.md` says which logins it needs.
 - `docs/agents/environments.md` covers dev and prod: URLs, signing in without a browser, the
   production rule and the dev API key recipe.
 
@@ -154,7 +157,7 @@ decision actually needs recording. See `docs/agents/domain.md`.
 ## Conventions
 
 - Define API changes contracts-first in `packages/api`, then implement both sides against them.
-- `@repo/api` and `@repo/analytics` are consumed from build output, so rebuild workspace packages
+- `@repo/api`, `@repo/analytics`, and `@repo/mcp` are consumed from build output, so rebuild workspace packages
   after changing them. Analytics types point at `src/` while runtime code points at `dist/`, so the
   IDE can look current while the running code is stale. `@repo/ui` is consumed from source and needs
   no rebuild.

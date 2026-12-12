@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
+import type { AppConnectionNotificationDetails } from "@repo/transactional/render/app-connection-notification";
 
 import type { EmailPort as HealthEmailPort } from "../../../../health/core/ports/email.port";
 import { EmailPort as UsersEmailPort } from "../../../../users/core/ports/email.port";
@@ -378,6 +379,18 @@ export class EmailAdapter implements UsersEmailPort, HealthEmailPort {
     });
 
     return this.notificationService.sendEmailAddressChangedNotification(input);
+  }
+
+  async sendAppConnectionNotification(
+    input: AppConnectionNotificationDetails & { email: string },
+  ): Promise<Result<void>> {
+    this.logger.log({
+      msg: "Sending app connection notification",
+      operation: "sendAppConnectionNotification",
+      type: input.type,
+    });
+
+    return this.notificationService.sendAppConnectionNotification(input);
   }
 
   verifyTransport(): Promise<Result<void>> {

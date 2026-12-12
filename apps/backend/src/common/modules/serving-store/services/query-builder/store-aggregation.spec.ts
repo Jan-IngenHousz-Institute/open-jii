@@ -2437,6 +2437,104 @@ describe("StoreAggregation against a store", () => {
     ]);
   });
 
+  describe("a chart of a sheet's field over payload paths", () => {
+    const experiment = "sheet-paths";
+    const reading = (id: number, deviceId: string, fvfm: number, passed: boolean, version = 1) => ({
+      ...emptyMacroRow(experiment),
+      id,
+      raw_id: id,
+      device_id: deviceId,
+      timestamp: "2026-09-07 10:00:00",
+      macro_output: { fvfm, passed },
+      macro_output_text: JSON.stringify({ fvfm, passed }),
+      _commit_version: version,
+    });
+    const read: StoreQueryParams = {
+      tableName: "m1",
+      tableType: "macro",
+      experimentId: experiment,
+      reservedColumns: STORE_COLUMNS,
+      variants: [
+        {
+          columnName: "macro_output",
+          schema: "OBJECT<fvfm: DOUBLE, passed: BOOLEAN>",
+          suffix: "output",
+        },
+        { columnName: "custom_metadata", schema: "OBJECT<species: STRING>", suffix: "metadata" },
+      ],
+      metadataSheets: [
+        { id: "s1", matchOn: "column:device_id", schema: "OBJECT<species: STRING>", version: "1" },
+      ],
+      filters: [{ column: "passed", operator: "equals", value: true }],
+      aggregation: {
+        groupBy: [{ column: "species" }],
+        functions: [{ column: "fvfm", function: "avg" }],
+      },
+      ordering: { column: "species", direction: "ASC" },
+      isChartRead: true,
+      limit: CHART_LIMIT,
+    };
+
+    beforeAll(async () => {
+      // The newer copies stay apart, as on a store that has not merged them yet.
+      await admin.command({ query: "SYSTEM STOP MERGES store.macro_results" });
+      await admin.insert({
+        table: "macro_results",
+        values: [
+          reading(1, "d1", 0.5, true),
+          reading(2, "d1", 0.25, true),
+          reading(3, "d1", 0.125, false),
+          reading(4, "d2", 0.25, true),
+        ],
+        format: "JSONEachRow",
+      });
+      // Row 2's newer copy stops passing the filter, and row 3's starts.
+      await admin.insert({
+        table: "macro_results",
+        values: [reading(2, "d1", 0.25, false, 2), reading(3, "d1", 0.75, true, 2)],
+        format: "JSONEachRow",
+      });
+      await admin.insert({
+        table: "metadata_rows",
+        values: [
+          {
+            ...metadataRow(experiment, "d1", '{"species":"Zea mays"}'),
+            match_on: "column:device_id",
+          },
+        ],
+        format: "JSONEachRow",
+      });
+    });
+
+    afterAll(async () => {
+      await admin.command({ query: "SYSTEM START MERGES store.macro_results" });
+    });
+
+    it("averages each row's newest copy, the rows no sheet matches as null", async () => {
+      const data = await rowsOf(read);
+
+      expect(data.rows).toEqual([
+        [null, "0.25"],
+        ["Zea mays", "0.625"],
+      ]);
+    });
+
+    it("reads from the table only the payload paths the chart names", async () => {
+      const query = adapter.buildExperimentQuery(read);
+      assertSuccess(query);
+      const plan = await admin.query({
+        query: `EXPLAIN header = 1 ${query.value.sql}`,
+        format: "JSONEachRow",
+      });
+
+      // Only the table's read names its columns without a table's prefix.
+      const payload = (await plan.json<{ explain: string }>())
+        .map(({ explain }) => explain.trim().replace(/^Header: /, ""))
+        .filter((line) => line.startsWith("macro_output"));
+      expect(payload.sort()).toEqual(["macro_output.fvfm Dynamic", "macro_output.passed Dynamic"]);
+    });
+  });
+
   it("matches a second table by time on -0.0 and 0.0 as one key, as Spark does", async () => {
     // Inserted as SQL, since JSON from JavaScript writes -0.0 as 0.
     const rows = [

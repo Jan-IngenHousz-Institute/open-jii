@@ -300,6 +300,8 @@ module "macro_sandbox" {
     r      = { memory = 1024, timeout = 65 }
   }
 
+  image_tag = var.release_sha
+
   log_retention_days      = 30
   flow_log_retention_days = 30
 
@@ -326,6 +328,8 @@ module "calibration_sandbox" {
   # function needs headroom above that for the graceful failure to win.
   memory  = 1024
   timeout = 45
+
+  image_tag = var.release_sha
 
   log_retention_days = 30
 
@@ -604,6 +608,7 @@ module "storage_credential" {
   ]
   additional_bucket_access = {
     lakehouse-backups = { bucket_name = module.lakehouse_backup_s3.bucket_id }
+    pipeline-logs     = { bucket_name = module.pipeline_logs_s3.bucket_id }
   }
 
   providers = {
@@ -866,9 +871,8 @@ module "centrum_pipeline" {
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
   }, local.serving_store_feed_settings)
 
-  # Centrum uses neither AUTO CDC nor expectations. Production follows dev to CORE once dev has
-  # run on it.
-  edition = "ADVANCED"
+  # Neither AUTO CDC nor expectations, so CORE is enough.
+  edition = "CORE"
 
   continuous_mode = true
   # Production mode restarts the cluster and retries after a recoverable failure.
@@ -905,7 +909,7 @@ module "centrum_pipeline" {
   spark_env_vars = {
     JAVA_TOOL_OPTIONS = "-Xlog:gc+classhisto=trace"
   }
-  cluster_log_volume_path = "${module.pipeline_logs_volume.volume_path}/centrum"
+  cluster_log_volume_path = "${module.cluster_logs_volume.volume_path}/centrum"
 
   run_as = {
     service_principal_name = module.node_service_principal.service_principal_application_id
@@ -981,7 +985,7 @@ module "macro_execution_pipeline" {
     # and the driver swapped. The heap holds 2 to 4 GB between collections.
     "spark.driver.memory" = "5g"
   }
-  cluster_log_volume_path = "${module.pipeline_logs_volume.volume_path}/macro"
+  cluster_log_volume_path = "${module.cluster_logs_volume.volume_path}/macro"
 
   run_as = {
     service_principal_name = module.node_service_principal.service_principal_application_id
@@ -1184,7 +1188,7 @@ module "metrics_heartbeat_export" {
         # Environment dimension, which the catalog and Grafana query as-is.
         "ENVIRONMENT"        = var.environment
         "HEARTBEAT_LOCATION" = "s3://${module.heartbeat_metrics_s3.bucket_id}"
-        "PIPELINE_LOGS_PATH" = module.pipeline_logs_volume.volume_path
+        "PIPELINE_LOGS_PATH" = module.cluster_logs_volume.volume_path
         "COST_COMPONENTS"    = jsonencode(local.databricks_cost_components)
         "WORKSPACE_ID"       = tostring(module.databricks_workspace.workspace_id)
       }
@@ -1580,13 +1584,63 @@ module "data_legacy_volume" {
   depends_on = [databricks_grants.centrum_schema]
 }
 
-module "pipeline_logs_volume" {
+# The heartbeat reads only the latest hours of these logs, and two weeks covers looking back at an
+# incident.
+module "pipeline_logs_s3" {
+  source      = "../../modules/s3"
+  bucket_name = "open-jii-pipeline-logs-${var.environment}"
+
+  enable_versioning = false
+
+  lifecycle_rules = [
+    {
+      id                                     = "expire-pipeline-logs"
+      status                                 = "Enabled"
+      transitions                            = []
+      expiration_days                        = 14
+      abort_incomplete_multipart_upload_days = 7
+    }
+  ]
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "terraform"
+    Component   = "pipeline-logs"
+  }
+
+  providers = {
+    aws    = aws
+    aws.dr = aws.dr
+  }
+}
+
+module "pipeline_logs_external_location" {
+  source = "../../modules/databricks/external-location"
+
+  external_location_name  = "pipeline-logs-${var.environment}"
+  bucket_name             = module.pipeline_logs_s3.bucket_id
+  external_location_path  = ""
+  storage_credential_name = module.storage_credential.storage_credential_name
+  environment             = var.environment
+  comment                 = "External location for the classic pipeline clusters' logs"
+  isolation_mode          = "ISOLATION_MODE_ISOLATED"
+
+  providers = {
+    databricks.workspace = databricks.workspace
+  }
+
+  depends_on = [module.storage_credential]
+}
+
+module "cluster_logs_volume" {
   source = "../../modules/databricks/volume"
 
-  catalog_name = module.databricks_catalog.catalog_name
-  schema_name  = "centrum"
-  volume_name  = "pipeline-logs"
-  comment      = "Driver and worker logs of the classic pipeline clusters, which are otherwise lost when a cluster ends"
+  catalog_name     = module.databricks_catalog.catalog_name
+  schema_name      = "centrum"
+  volume_name      = "cluster-logs"
+  storage_location = "s3://${module.pipeline_logs_s3.bucket_id}/cluster-logs"
+  comment          = "Driver and worker logs of the classic pipeline clusters, which are otherwise lost when a cluster ends"
 
   grants = {
     node_service_principal = {
@@ -1599,7 +1653,7 @@ module "pipeline_logs_volume" {
     databricks.workspace = databricks.workspace
   }
 
-  depends_on = [databricks_grants.centrum_schema]
+  depends_on = [databricks_grants.centrum_schema, module.pipeline_logs_external_location]
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -2374,6 +2428,8 @@ module "auth_secrets" {
   name        = "openjii-auth-secrets-${var.environment}"
   description = "Authentication and OAuth secrets for the openJII services"
 
+  replica_regions = [var.dr_region]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2391,6 +2447,8 @@ module "databricks_secrets" {
   name        = "openjii-databricks-secrets-${var.environment}"
   description = "Databricks connection secrets for the openJII services"
 
+  replica_regions = [var.dr_region]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2407,6 +2465,8 @@ module "contentful_secrets" {
   name        = "openjii-contentful-secrets-${var.environment}"
   description = "Contentful API secrets for the openJII services"
 
+  replica_regions = [var.dr_region]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2422,6 +2482,8 @@ module "mailchimp_secrets" {
 
   name        = "openjii-mailchimp-secrets-${var.environment}"
   description = "Mailchimp API secrets for the openJII backend service"
+
+  replica_regions = [var.dr_region]
 
   tags = {
     Environment = var.environment
@@ -2582,6 +2644,28 @@ module "migration_runner_ecr" {
   }
 }
 
+# The web app's OpenNext build, packed as an image so it stays private. Only CI reads and writes it.
+module "web_ecr" {
+  source = "../../modules/ecr"
+
+  aws_region  = var.aws_region
+  environment = var.environment
+
+  repository_name               = "open-jii-web"
+  service_name                  = "web"
+  enable_vulnerability_scanning = true
+  encryption_type               = "KMS"
+  image_tag_mutability          = "IMMUTABLE"
+  create_repository_policy      = false
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "terraform"
+    Component   = "web"
+  }
+}
+
 module "ecr_replication" {
   source = "../../modules/ecr-replication"
 
@@ -2671,7 +2755,6 @@ module "backend_ecr" {
   environment                   = var.environment
   repository_name               = "open-jii-backend"
   service_name                  = "backend"
-  max_image_count               = 5
   enable_vulnerability_scanning = true
   encryption_type               = "KMS"
   image_tag_mutability          = "IMMUTABLE"
@@ -3164,7 +3247,11 @@ module "backend_waf" {
     limit      = 2500
     path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
-  enable_bot_control = true
+  enable_mcp_rate_limit     = true
+  mcp_rate_limit            = 60
+  mcp_ip_rate_limit         = 600
+  protected_request_headers = ["authorization"]
+  enable_bot_control        = true
 
   large_body_bypass_routes = [
     {
@@ -3202,6 +3289,7 @@ module "backend_cloudfront" {
   price_class = "PriceClass_200" # Adds edges in Africa, the Middle East and Asia, where many of our users are
   default_ttl = 0                # API shouldn't cache by default
   max_ttl     = 0                # API shouldn't cache by default
+  enable_mcp  = true
 
   # Security settings
   certificate_arn = module.route53.cloudfront_certificate_arns["api"] # Use the us-east-1 certificate for 'api'
@@ -3537,6 +3625,7 @@ module "grafana_dashboard" {
   slack_webhook_url              = local.slack_webhooks.grafana
   posthog_project_id             = "80726"
   kinesis_shard_count            = module.kinesis.shard_count
+  kinesis_retention_hours        = module.kinesis.retention_period_hours
   payload_samples_log_group_name = module.iot_core.payload_samples_log_group_name
   storage_buckets = {
     "Raw payload archive"  = module.iot_raw_archive_s3.bucket_id

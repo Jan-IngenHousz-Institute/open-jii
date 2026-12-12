@@ -14,7 +14,11 @@ import {
 import { useCallback, useMemo, useState } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 
-import { MATCHABLE_MEASUREMENT_COLUMNS } from "@repo/api/domains/experiment/metadata/experiment-metadata.schema";
+import {
+  exceedsMetadataSize,
+  MATCHABLE_MEASUREMENT_COLUMNS,
+  METADATA_TOO_LARGE,
+} from "@repo/api/domains/experiment/metadata/experiment-metadata.schema";
 import type { ExperimentMetadata } from "@repo/api/domains/experiment/metadata/experiment-metadata.schema";
 import { useTranslation } from "@repo/i18n/client";
 import { Button } from "@repo/ui/components/button";
@@ -66,8 +70,17 @@ export function MetadataEditView({
   const { t } = useTranslation("experiments");
   const createMutation = useExperimentMetadataCreate();
   const updateMutation = useExperimentMetadataUpdate();
-  const { control, register, handleSubmit, watch, setValue, getValues, trigger, formState } =
-    useFormContext<MetadataFormValues>();
+  const {
+    control,
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    getValues,
+    trigger,
+    setError,
+    formState,
+  } = useFormContext<MetadataFormValues>();
   const { errors } = formState;
 
   const columns = watch("columns");
@@ -170,10 +183,17 @@ export function MetadataEditView({
   );
 
   const onSubmit = async (values: MetadataFormValues) => {
+    const body = toWirePayload(values, existingRecords);
+    // Measured as sent: the column names that replace the col_X keys change a sheet's size.
+    const isTooLarge = exceedsMetadataSize(body.metadata);
+    if (isTooLarge) {
+      setError("rows", { message: METADATA_TOO_LARGE });
+      return;
+    }
+
     setSaveStatus("saving");
     setSaveError(null);
     try {
-      const body = toWirePayload(values, existingRecords);
       if (editingMetadataId) {
         await updateMutation.mutateAsync({
           id: experimentId,

@@ -50,9 +50,12 @@ function renderList(respond: (view: View) => ListResponse<Row>, searchKey: "q" |
   return { ...hook, views: fake.views };
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("useResourceList", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/list");
+    vi.spyOn(window.history, "replaceState");
     vi.mocked(nav.useSearchParams).mockReturnValue(new nav.ReadonlyURLSearchParams(""));
     vi.mocked(nav.usePathname).mockReturnValue("/list");
   });
@@ -81,18 +84,22 @@ describe("useResourceList", () => {
 
   it("opens a shared page and writes the next page alongside the existing URL parameters", async () => {
     openOnUrl("/list", "view=compact&status=stale&page=2");
-    const { result, router, views } = renderList((view) => envelope(rows(2), view.page, 4));
+    const { result, views } = renderList((view) => envelope(rows(2), view.page, 4));
 
     await waitFor(() => expect(result.current.data?.page).toBe(2));
     expect(views[0]?.page).toBe(2);
     act(() => result.current.setPage(3));
-    expect(router.replace).toHaveBeenLastCalledWith("/list?view=compact&status=stale&page=3", {
-      scroll: false,
-    });
+    expect(window.history.replaceState).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "/list?view=compact&status=stale&page=3",
+    );
     act(() => result.current.setFilter("status", ["active"]));
-    expect(router.replace).toHaveBeenLastCalledWith("/list?view=compact&status=active", {
-      scroll: false,
-    });
+    expect(window.history.replaceState).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "/list?view=compact&status=active",
+    );
   });
 
   it("marks activity unavailable when the response says so, and keeps the URL sort", async () => {
@@ -274,7 +281,7 @@ describe("useResourceList", () => {
         vi.advanceTimersByTime(1);
       });
       expect(views.at(-1)?.search).toBe("parallel");
-      expect(nav.useRouter().replace).toHaveBeenCalledWith("/list?q=parallel", { scroll: false });
+      expect(window.history.replaceState).toHaveBeenCalledWith(null, "", "/list?q=parallel");
     } finally {
       vi.useRealTimers();
     }

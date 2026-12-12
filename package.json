@@ -52,6 +52,7 @@
     "ingest:replay": "pnpm --filter @repo/devkit ingest:replay --",
     "cms:lab-navigation": "pnpm --filter @repo/devkit cms:lab-navigation --",
     "cms:models": "pnpm --filter @repo/devkit cms:models --",
+    "cost:read": "pnpm --filter @repo/devkit cost:read --",
     "round:read": "pnpm --filter @repo/devkit round:read --",
     "status:fixtures": "pnpm --filter @repo/devkit status:fixtures --",
     "status:incident": "pnpm --filter @repo/devkit status:incident --",

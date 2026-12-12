@@ -180,7 +180,19 @@ vi.mock("@repo/i18n", () => ({
                           ? `${key}:${String(options?.name)}`
                           : key === "errors.missingColumn"
                             ? `${key}:${String(options?.column)}`
-                            : key,
+                            : key.startsWith("settings.ProfileInformationCard.") && options
+                              ? [
+                                  key,
+                                  ...["interest", "label", "number", "max", "count"].flatMap(
+                                    (name) => {
+                                      const value = options[name];
+                                      return typeof value === "string" || typeof value === "number"
+                                        ? [String(value)]
+                                        : [];
+                                    },
+                                  ),
+                                ].join(":")
+                              : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",
@@ -266,6 +278,7 @@ beforeEach(async () => {
   }
   try {
     const { authClient } = await import("@repo/auth/client");
+    if (!vi.isMockFunction(authClient.listAccounts)) return;
     vi.mocked(authClient.listAccounts).mockResolvedValue({ data: [], error: null });
     vi.mocked(authClient.accountInfo).mockResolvedValue({ data: null, error: null });
     vi.mocked(authClient.linkSocial).mockResolvedValue({ data: null, error: null });
@@ -311,6 +324,9 @@ vi.mock("~/app/actions/revalidate", () => ({
 
 vi.mock("@repo/auth/client", () => ({
   cancelPasskeyCeremony: vi.fn(),
+  hasExpiredOAuthRequest: () => false,
+  hasOAuthRequest: () => false,
+  didFollowAppRedirect: () => false,
   authClient: {
     signOut: vi.fn().mockResolvedValue({ data: null, error: null }),
     emailOtp: {
@@ -392,6 +408,10 @@ vi.mock("posthog-js", () => ({
     init: vi.fn(),
     capture: vi.fn(),
     captureException: vi.fn(),
+    captureLog: vi.fn(),
+    startSessionRecording: vi.fn(),
+    isFeatureEnabled: vi.fn(),
+    onFeatureFlags: vi.fn(),
     identify: vi.fn(),
     reset: vi.fn(),
     get_property: vi.fn(),

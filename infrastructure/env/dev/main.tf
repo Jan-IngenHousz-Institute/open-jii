@@ -132,6 +132,9 @@ module "kinesis" {
   source      = "../../modules/kinesis"
   stream_name = "open-jii-${var.environment}-data-ingest-stream"
 
+  # The pipelines that read it are stopped from Friday evening to Monday morning (local.pipeline_hours).
+  retention_period_hours = 168
+
   workspace_kinesis_credential_id = var.kinesis_credential_id
 }
 
@@ -332,6 +335,8 @@ module "macro_sandbox" {
     r      = { memory = 1024, timeout = 65 }
   }
 
+  image_tag = var.release_sha
+
   # Dev overrides
   image_tag_mutability = "IMMUTABLE"
   force_delete         = true
@@ -360,6 +365,8 @@ module "calibration_sandbox" {
   # function needs headroom above that for the graceful failure to win.
   memory  = 1024
   timeout = 45
+
+  image_tag = var.release_sha
 
   # Dev overrides
   image_tag_mutability = "IMMUTABLE"
@@ -631,9 +638,11 @@ module "storage_credential" {
     module.iot_core.databricks_device_lifecycle_read_policy_arn,
     module.metrics_forwarder.databricks_write_policy_arn,
     module.data_exports.databricks_write_policy_arn,
+    aws_iam_policy.databricks_file_events.arn,
   ]
   additional_bucket_access = {
     lakehouse-backups = { bucket_name = module.lakehouse_backup_s3.bucket_id }
+    pipeline-logs     = { bucket_name = module.pipeline_logs_s3.bucket_id }
   }
 
   providers = {
@@ -641,6 +650,75 @@ module "storage_credential" {
   }
 
   depends_on = [module.databricks_workspace]
+}
+
+# What Databricks needs to run file events for the large payload and device lifecycle locations: it
+# creates an SNS topic and an SQS queue named csms-* for each, and points the bucket's notifications
+# at the topic. The statements are Databricks' own, narrowed to this account, region and two buckets.
+resource "aws_iam_policy" "databricks_file_events" {
+  name = "open-jii-${var.environment}-databricks-file-events"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "ManagedFileEventsSetupStatement"
+        Effect = "Allow"
+        Action = [
+          "s3:GetBucketNotification",
+          "s3:PutBucketNotification",
+          "sns:ListSubscriptionsByTopic",
+          "sns:GetTopicAttributes",
+          "sns:SetTopicAttributes",
+          "sns:CreateTopic",
+          "sns:TagResource",
+          "sns:Publish",
+          "sns:Subscribe",
+          "sqs:CreateQueue",
+          "sqs:DeleteMessage",
+          "sqs:ReceiveMessage",
+          "sqs:SendMessage",
+          "sqs:GetQueueUrl",
+          "sqs:GetQueueAttributes",
+          "sqs:SetQueueAttributes",
+          "sqs:TagQueue",
+          "sqs:ChangeMessageVisibility",
+          "sqs:PurgeQueue",
+        ]
+        Resource = [
+          module.large_iot_s3.bucket_arn,
+          module.iot_raw_archive_s3.bucket_arn,
+          "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+          "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+        ]
+      },
+      {
+        Sid      = "ManagedFileEventsListStatement"
+        Effect   = "Allow"
+        Action   = ["sqs:ListQueueTags"]
+        Resource = "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*"
+      },
+      # AWS has no resource type for listing queues or topics, so these take "*" and the region instead.
+      {
+        Sid      = "ManagedFileEventsListAllStatement"
+        Effect   = "Allow"
+        Action   = ["sqs:ListQueues", "sns:ListTopics"]
+        Resource = "*"
+        Condition = {
+          StringEquals = { "aws:RequestedRegion" = var.aws_region }
+        }
+      },
+      {
+        Sid    = "ManagedFileEventsTeardownStatement"
+        Effect = "Allow"
+        Action = ["sns:Unsubscribe", "sns:DeleteTopic", "sqs:DeleteQueue"]
+        Resource = [
+          "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+          "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:csms-*",
+        ]
+      },
+    ]
+  })
 }
 
 # Create external location for this environment
@@ -683,6 +761,7 @@ module "large_iot_external_location" {
   comment                 = "External location for large IoT payloads (>128 KB) uploaded via pre-signed URL"
   isolation_mode          = "ISOLATION_MODE_ISOLATED"
   read_only               = true
+  enable_file_events      = true
 
   grants = {
     node_service_principal = {
@@ -709,6 +788,7 @@ module "device_lifecycle_external_location" {
   comment                 = "External location for AWS IoT lifecycle (presence) events archived by the lifecycle topic rule"
   isolation_mode          = "ISOLATION_MODE_ISOLATED"
   read_only               = true
+  enable_file_events      = true
 
   grants = {
     node_service_principal = {
@@ -884,6 +964,7 @@ module "centrum_pipeline" {
     "MONITORING_SLACK_CHANNEL"        = var.slack_channel
     "LARGE_IOT_S3_PATH"               = "s3://${module.large_iot_s3.bucket_id}/"
     "DEVICE_LIFECYCLE_EVENTS_S3_PATH" = "s3://${module.iot_raw_archive_s3.bucket_id}/device-lifecycle-events/"
+    "AUTO_LOADER_FILE_EVENTS"         = "true"
     # One shared Python REPL for all 17 notebooks; per-notebook REPLs exhaust a 16 GB driver
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
   }, local.serving_store_feed_settings)
@@ -918,7 +999,7 @@ module "centrum_pipeline" {
   spark_env_vars = {
     JAVA_TOOL_OPTIONS = "-Xlog:gc+classhisto=trace"
   }
-  cluster_log_volume_path = "${module.pipeline_logs_volume.volume_path}/centrum"
+  cluster_log_volume_path = "${module.cluster_logs_volume.volume_path}/centrum"
 
   run_as = {
     service_principal_name = module.node_service_principal.service_principal_application_id
@@ -993,7 +1074,7 @@ module "macro_execution_pipeline" {
     # and the driver swapped. The heap holds 2 to 4 GB between collections.
     "spark.driver.memory" = "5g"
   }
-  cluster_log_volume_path = "${module.pipeline_logs_volume.volume_path}/macro"
+  cluster_log_volume_path = "${module.cluster_logs_volume.volume_path}/macro"
 
   run_as = {
     service_principal_name = module.node_service_principal.service_principal_application_id
@@ -1015,6 +1096,87 @@ module "macro_execution_pipeline" {
   }
 
   depends_on = [module.macro_cluster_policy, module.centrum_pipeline]
+}
+
+# Centrum and the macro pipeline stay continuous, so inside the hours dev behaves as prod does.
+# Nothing else starts them: a stopped continuous pipeline waits for a start or a change to its settings.
+module "pipeline_hours" {
+  source = "../../modules/databricks/job"
+
+  name        = "Pipeline-Hours-DEV"
+  description = "Starts the always-on pipelines on weekday mornings and stops them in the evening"
+
+  # On the hour and the half hour at the start, at the stop, and at 01:00 for a pipeline that a
+  # deploy or a person started after hours. The half hours are for the macro pipeline.
+  # Format: "seconds minutes hours day-of-month month day-of-week"
+  schedule          = "0 0/30 1,${local.pipeline_hours.start_hour},${local.pipeline_hours.stop_hour} * * ?"
+  schedule_timezone = local.pipeline_hours.timezone
+
+  max_concurrent_runs           = 1
+  use_serverless                = true
+  continuous                    = false
+  serverless_performance_target = "STANDARD"
+
+  run_as = {
+    service_principal_name = module.node_service_principal.service_principal_application_id
+  }
+
+  task_retry_config = {
+    retries                   = 2
+    min_retry_interval_millis = 60000
+    retry_on_timeout          = true
+  }
+
+  environments = [
+    {
+      environment_key = "pipeline_hours"
+      spec = {
+        environment_version = "4"
+        dependencies = [
+          "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/openjii-0.1.0-py3-none-any.whl"
+        ]
+      }
+    }
+  ]
+
+  tasks = [
+    {
+      key           = "keep_pipeline_hours"
+      task_type     = "notebook"
+      compute_type  = "serverless"
+      notebook_path = "/Workspace/Shared/.bundle/open-jii/dev/notebooks/src/tasks/pipeline_hours_task"
+
+      parameters = {
+        # Minutes behind the hours. The macro pipeline reads what Centrum writes, so it starts once
+        # Centrum is up and stops once it has worked through what Centrum left.
+        "PIPELINES" = jsonencode({
+          (module.centrum_pipeline.pipeline_id)         = 0
+          (module.macro_execution_pipeline.pipeline_id) = 30
+        })
+        "START_HOUR" = tostring(local.pipeline_hours.start_hour)
+        "STOP_HOUR"  = tostring(local.pipeline_hours.stop_hour)
+        "TIMEZONE"   = local.pipeline_hours.timezone
+      }
+    }
+  ]
+
+  # A missed start leaves dev without new data for the day, so a failed run has to reach someone.
+  webhook_notifications = {
+    on_failure = [
+      module.slack_notification_destination.notification_destination_id
+    ]
+  }
+
+  permissions = [
+    {
+      principal_application_id = module.node_service_principal.service_principal_application_id
+      permission_level         = "CAN_MANAGE_RUN"
+    }
+  ]
+
+  providers = {
+    databricks.workspace = databricks.workspace
+  }
 }
 
 module "metrics_pipeline" {
@@ -1084,9 +1246,13 @@ module "metrics_pipeline_scheduler" {
   name        = "Metrics-Pipeline-Scheduler-DEV"
   description = "Triggers the public metrics pipeline refresh"
 
-  # Schedule: hourly, which is how often the backend reads the figures
+  # Hourly, which is how often the backend reads the figures, at half past while the pipelines run.
+  # The heartbeat export reads the tables' age at about five and 35 past, so a healthy refresh is
+  # read at about 30 or 60 minutes and a missed last one passes 90 before the night. Nobody reads
+  # dev's public metrics overnight.
   # Format: "seconds minutes hours day-of-month month day-of-week"
-  schedule = "0 0 * * * ?"
+  schedule          = "0 30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour} * * ?"
+  schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1
   use_serverless                = true
@@ -1150,9 +1316,12 @@ module "metrics_heartbeat_export" {
   name        = "Metrics-Heartbeat-Export-DEV"
   description = "Exports lakehouse observability and usage signals for the platform heartbeat"
 
-  # Every 30 minutes. These are slow-moving counts and one cycle sits well inside the
-  # dead-man window.
-  schedule = "0 0/30 * * * ?"
+  # Every half hour from the pipelines' start until an hour after their stop, so the last runs
+  # count the half hour the macro pipeline stops in. Weekends too, because each run reports the
+  # previous day's Databricks spend. Overnight there is nothing to count, and the alerts and the
+  # status page expect the silence.
+  schedule          = "0 0/30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour + 1} * * ?"
+  schedule_timezone = local.pipeline_hours.timezone
 
   max_concurrent_runs           = 1
   use_serverless                = true
@@ -1196,7 +1365,7 @@ module "metrics_heartbeat_export" {
         # Environment dimension, which the catalog and Grafana query as-is.
         "ENVIRONMENT"        = var.environment
         "HEARTBEAT_LOCATION" = "s3://${module.heartbeat_metrics_s3.bucket_id}"
-        "PIPELINE_LOGS_PATH" = module.pipeline_logs_volume.volume_path
+        "PIPELINE_LOGS_PATH" = module.cluster_logs_volume.volume_path
         "COST_COMPONENTS"    = jsonencode(local.databricks_cost_components)
         "WORKSPACE_ID"       = tostring(module.databricks_workspace.workspace_id)
       }
@@ -1592,13 +1761,63 @@ module "data_legacy_volume" {
   depends_on = [databricks_grants.centrum_schema]
 }
 
-module "pipeline_logs_volume" {
+# The heartbeat reads only the latest hours of these logs, and two weeks covers looking back at an
+# incident.
+module "pipeline_logs_s3" {
+  source      = "../../modules/s3"
+  bucket_name = "open-jii-pipeline-logs-${var.environment}"
+
+  enable_versioning = false
+
+  lifecycle_rules = [
+    {
+      id                                     = "expire-pipeline-logs"
+      status                                 = "Enabled"
+      transitions                            = []
+      expiration_days                        = 14
+      abort_incomplete_multipart_upload_days = 7
+    }
+  ]
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "terraform"
+    Component   = "pipeline-logs"
+  }
+
+  providers = {
+    aws    = aws
+    aws.dr = aws.dr
+  }
+}
+
+module "pipeline_logs_external_location" {
+  source = "../../modules/databricks/external-location"
+
+  external_location_name  = "pipeline-logs-${var.environment}"
+  bucket_name             = module.pipeline_logs_s3.bucket_id
+  external_location_path  = ""
+  storage_credential_name = module.storage_credential.storage_credential_name
+  environment             = var.environment
+  comment                 = "External location for the classic pipeline clusters' logs"
+  isolation_mode          = "ISOLATION_MODE_ISOLATED"
+
+  providers = {
+    databricks.workspace = databricks.workspace
+  }
+
+  depends_on = [module.storage_credential]
+}
+
+module "cluster_logs_volume" {
   source = "../../modules/databricks/volume"
 
-  catalog_name = module.databricks_catalog.catalog_name
-  schema_name  = "centrum"
-  volume_name  = "pipeline-logs"
-  comment      = "Driver and worker logs of the classic pipeline clusters, which are otherwise lost when a cluster ends"
+  catalog_name     = module.databricks_catalog.catalog_name
+  schema_name      = "centrum"
+  volume_name      = "cluster-logs"
+  storage_location = "s3://${module.pipeline_logs_s3.bucket_id}/cluster-logs"
+  comment          = "Driver and worker logs of the classic pipeline clusters, which are otherwise lost when a cluster ends"
 
   grants = {
     node_service_principal = {
@@ -1611,7 +1830,7 @@ module "pipeline_logs_volume" {
     databricks.workspace = databricks.workspace
   }
 
-  depends_on = [databricks_grants.centrum_schema]
+  depends_on = [databricks_grants.centrum_schema, module.pipeline_logs_external_location]
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -2350,6 +2569,8 @@ module "auth_secrets" {
   name        = "openjii-auth-secrets-${var.environment}"
   description = "Authentication and OAuth secrets for the openJII services"
 
+  replica_regions = ["eu-west-1"]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2367,6 +2588,8 @@ module "databricks_secrets" {
   name        = "openjii-databricks-secrets-${var.environment}"
   description = "Databricks connection secrets for the openJII services"
 
+  replica_regions = ["eu-west-1"]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2383,6 +2606,8 @@ module "contentful_secrets" {
   name        = "openjii-contentful-secrets-${var.environment}"
   description = "Contentful API secrets for the openJII services"
 
+  replica_regions = ["eu-west-1"]
+
   tags = {
     Environment = var.environment
     Project     = "open-jii"
@@ -2398,6 +2623,8 @@ module "mailchimp_secrets" {
 
   name        = "openjii-mailchimp-secrets-${var.environment}"
   description = "Mailchimp API secrets for the openJII backend service"
+
+  replica_regions = ["eu-west-1"]
 
   tags = {
     Environment = var.environment
@@ -2557,6 +2784,28 @@ module "migration_runner_ecr" {
   }
 }
 
+# The web app's OpenNext build, packed as an image so it stays private. Only CI reads and writes it.
+module "web_ecr" {
+  source = "../../modules/ecr"
+
+  aws_region  = var.aws_region
+  environment = var.environment
+
+  repository_name               = "open-jii-web"
+  service_name                  = "web"
+  enable_vulnerability_scanning = true
+  encryption_type               = "KMS"
+  image_tag_mutability          = "IMMUTABLE"
+  create_repository_policy      = false
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "terraform"
+    Component   = "web"
+  }
+}
+
 module "ecr_replication" {
   source = "../../modules/ecr-replication"
 
@@ -2646,7 +2895,6 @@ module "backend_ecr" {
   environment                   = var.environment
   repository_name               = "open-jii-backend"
   service_name                  = "backend"
-  max_image_count               = 5
   enable_vulnerability_scanning = true
   encryption_type               = "KMS"
   image_tag_mutability          = "IMMUTABLE"
@@ -3135,7 +3383,11 @@ module "backend_waf" {
     limit      = 2500
     path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
-  enable_bot_control = true
+  enable_mcp_rate_limit     = true
+  mcp_rate_limit            = 60
+  mcp_ip_rate_limit         = 600
+  protected_request_headers = ["authorization"]
+  enable_bot_control        = true
 
   large_body_bypass_routes = [
     {
@@ -3172,6 +3424,7 @@ module "backend_cloudfront" {
   price_class = "PriceClass_200" # Adds edges in Africa, the Middle East and Asia, where many of our users are
   default_ttl = 0                # API shouldn't cache by default
   max_ttl     = 0                # API shouldn't cache by default
+  enable_mcp  = true
 
   # Security settings
   certificate_arn = module.route53.cloudfront_certificate_arns["api"] # Use the us-east-1 certificate for 'api'
@@ -3496,6 +3749,7 @@ module "grafana_dashboard" {
   slack_webhook_url              = local.slack_webhooks.grafana
   posthog_project_id             = "80726"
   kinesis_shard_count            = module.kinesis.shard_count
+  kinesis_retention_hours        = module.kinesis.retention_period_hours
   payload_samples_log_group_name = module.iot_core.payload_samples_log_group_name
   storage_buckets = {
     "Raw payload archive"  = module.iot_raw_archive_s3.bucket_id
@@ -3504,6 +3758,8 @@ module "grafana_dashboard" {
   }
   posthog_grafana_api_key    = var.posthog_grafana_api_key
   serving_store_feed_enabled = local.serving_store_feed
+  pipeline_quiet_hours       = local.pipeline_quiet_hours
+  heartbeat_quiet_hours      = local.heartbeat_quiet_hours
 
   # Passed in rather than interpolated: a rule watching a misspelled function is NoData
   # forever, which is either permanently firing or permanently silent.
@@ -3608,6 +3864,9 @@ module "status_publisher" {
   # An ARN is not a secret, and a sensitive one would hide the role policy's diff.
   contentful_secret_arn = nonsensitive(module.status_contentful_secrets.secret_arn)
   page_url              = "https://${module.route53.status_domain}"
+
+  pipeline_quiet_hours  = local.pipeline_quiet_hours
+  heartbeat_quiet_hours = local.heartbeat_quiet_hours
 }
 
 # The webhook is the whole secret value, a plain address and not JSON.

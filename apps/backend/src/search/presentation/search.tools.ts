@@ -1,0 +1,55 @@
+import { Inject, Injectable, InternalServerErrorException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { Tool } from "@nestjs/mcp";
+import type { McpContext } from "@nestjs/mcp";
+import type { z } from "zod";
+
+import { FEATURE_FLAGS } from "@repo/analytics";
+import { searchResultPath } from "@repo/api/domains/search/search-result-path";
+import { zSearchToolInput, zSearchToolOutput } from "@repo/api/domains/search/search.tools.schema";
+import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+
+import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
+import { GlobalSearchUseCase } from "../application/use-cases/global-search/global-search";
+import { ANALYTICS_PORT } from "../core/ports/analytics.port";
+import type { AnalyticsPort } from "../core/ports/analytics.port";
+
+@Injectable()
+export class SearchTools {
+  constructor(
+    private readonly caller: McpCaller,
+    @Inject(ANALYTICS_PORT)
+    private readonly analytics: AnalyticsPort,
+    private readonly globalSearch: GlobalSearchUseCase,
+    private readonly config: ConfigService,
+  ) {}
+
+  @Tool({
+    ...TOOL_REGISTRY.search,
+    inputSchema: zSearchToolInput,
+    outputSchema: zSearchToolOutput,
+  })
+  async search(input: z.infer<typeof zSearchToolInput>, context: McpContext) {
+    const user = await this.caller.resolve(context);
+    const includeCalibrations = await this.analytics.isFeatureFlagEnabled(
+      FEATURE_FLAGS.CALIBRATION,
+      user,
+    );
+    const result = await this.globalSearch.execute(
+      user.id,
+      input.query,
+      input.limit,
+      includeCalibrations,
+    );
+    if (result.isFailure()) throwMcpFailure(result);
+
+    const baseUrl = this.config.getOrThrow<string>("email.baseUrl");
+    return zSearchToolOutput.parse({
+      results: result.value.results.map((entry) => {
+        const path = searchResultPath(entry);
+        if (!path) throw new InternalServerErrorException("Search returned an item without a page");
+        return { ...entry, url: new URL(path, baseUrl).href };
+      }),
+    });
+  }
+}

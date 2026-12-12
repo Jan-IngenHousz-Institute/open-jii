@@ -25,6 +25,7 @@ import {
 } from "./lib/status-feed.js";
 import { judgeStatus, publisherStateSchema } from "./lib/status-judge.js";
 import { isApiHealthy, isWebsiteHealthy, websiteProbeUrl } from "./lib/status-probes.js";
+import { quietHoursSchema } from "./lib/status-quiet-hours.js";
 import { collapseReadings, unreadableResults } from "./lib/status-readings.js";
 
 const MINUTE_MS = 60_000;
@@ -57,6 +58,16 @@ function required(name) {
   }
   return value;
 }
+
+// Set only where the always-on pipelines stop on a schedule.
+const quietHours = process.env.PIPELINE_QUIET_HOURS
+  ? quietHoursSchema.parse(JSON.parse(process.env.PIPELINE_QUIET_HOURS))
+  : undefined;
+
+// Set only where the heartbeat export stops for the night.
+const collectorQuietHours = process.env.HEARTBEAT_QUIET_HOURS
+  ? quietHoursSchema.parse(JSON.parse(process.env.HEARTBEAT_QUIET_HOURS))
+  : undefined;
 
 function cloudwatch(region) {
   if (!cloudwatchByRegion.has(region)) {
@@ -358,6 +369,8 @@ export const handler = async (event) => {
     previous,
     incidents: content?.incidents ?? [],
     notices: content?.notices ?? [],
+    quietHours,
+    collectorQuietHours,
   });
 
   const validDocument = statusDocumentSchema.parse(document);

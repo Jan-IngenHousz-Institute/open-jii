@@ -3,6 +3,7 @@ import type { MockInstance } from "vitest";
 
 import { FEATURE_FLAGS, FEATURE_FLAG_DEFAULTS } from "@repo/analytics";
 
+import { startPostHogFlagReceiver } from "../../../../../test/posthog-flag-receiver";
 import { TestHarness } from "../../../../../test/test-harness";
 import { AnalyticsConfigService } from "../config/config.service";
 import { FlagsService } from "./flags.service";
@@ -156,6 +157,36 @@ describe("FlagsService", () => {
   });
 
   describe("isFeatureFlagEnabled", () => {
+    it("keeps external agent access off without a configured PostHog client", async () => {
+      mockGetPostHogServerClient.mockReturnValue(null);
+
+      await expect(service.isFeatureFlagEnabled(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS)).resolves.toBe(
+        false,
+      );
+    });
+
+    it("keeps external agent access off when PostHog does not know the flag", async () => {
+      mockGetPostHogServerClient.mockReturnValue({
+        isFeatureEnabled: vi.fn().mockResolvedValue(undefined),
+        on: vi.fn(() => () => undefined),
+      });
+
+      await expect(service.isFeatureFlagEnabled(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS)).resolves.toBe(
+        false,
+      );
+    });
+
+    it("keeps external agent access off when PostHog is unreachable", async () => {
+      mockGetPostHogServerClient.mockReturnValue({
+        isFeatureEnabled: vi.fn().mockRejectedValue(new Error("network unreachable")),
+        on: vi.fn(() => () => undefined),
+      });
+
+      await expect(service.isFeatureFlagEnabled(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS)).resolves.toBe(
+        false,
+      );
+    });
+
     it("should return PostHog result when client is available", async () => {
       const mockClient = {
         isFeatureEnabled: vi.fn().mockResolvedValue(true),
@@ -480,10 +511,10 @@ describe("FlagsService", () => {
       const clients: PostHog[] = [];
 
       /** posthog-node as the backend runs it, with every request it makes answered by `answer`. */
-      function postHog(answer: (path: string) => Promise<Response>): PostHog {
+      function postHog(answer: (path: string, body: unknown) => Promise<Response>): PostHog {
         const client = new PostHog("phc_test", {
           host: "https://posthog.test",
-          fetch: (url) => answer(new URL(url).pathname),
+          fetch: (url, options) => answer(new URL(url).pathname, options.body),
           flushAt: 1,
           fetchRetryCount: 0,
           featureFlagsRequestMaxRetries: 0,
@@ -626,4 +657,47 @@ describe("FlagsService", () => {
       expect(typeof result).toBe("boolean");
     });
   });
+});
+
+describe("MCP environment rollout", () => {
+  it.each(["dev", "prod"] as const)(
+    "matches a dev-only flag when the backend runs in %s",
+    async (environment) => {
+      const app = TestHarness.App;
+      const receiver = await startPostHogFlagReceiver(({ person_properties }) => ({
+        [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: person_properties?.environment === "dev",
+      }));
+      vi.stubEnv("ENVIRONMENT_PREFIX", environment);
+      vi.stubEnv("POSTHOG_KEY", "phc_test");
+      vi.stubEnv("POSTHOG_HOST", receiver.origin);
+
+      try {
+        await app.setup({ useProductionBodyParser: true });
+        const malformed = app.post("/mcp").withoutAuth().type("application/json").send("{");
+        if (environment === "dev") {
+          await malformed.expect(401);
+        } else {
+          await malformed
+            .expect(403, "External agent access is currently disabled")
+            .expect("Content-Type", /text\/plain/)
+            .expect("Cache-Control", "no-store");
+        }
+
+        for (const suffix of ["", "/mcp"]) {
+          await app
+            .get(`/.well-known/oauth-protected-resource${suffix}`)
+            .withoutAuth()
+            .expect(environment === "dev" ? 200 : 404)
+            .expect("Cache-Control", "no-store");
+        }
+        expect(receiver.evaluations).toEqual([
+          { distinct_id: "openjii-backend", person_properties: { environment } },
+        ]);
+      } finally {
+        await app.teardown();
+        vi.unstubAllEnvs();
+        await receiver.close();
+      }
+    },
+  );
 });

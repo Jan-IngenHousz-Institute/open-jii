@@ -1,5 +1,5 @@
 # Deploy Next.js App with OpenNext to AWS
-# Builds and deploys Next.js application using OpenNext for AWS Lambda/S3/CloudFront
+# Deploys the commit's OpenNext build, which a release built and scanned, to Lambda, S3 and CloudFront
 
 name: Web Deployment Workflow
 
@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   deploy-opennext:
-    name: Build & Deploy Next.js with OpenNext
+    name: Deploy Next.js with OpenNext
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     # Job-level (workflow_call ignores workflow-level): overlapping runs' sync --delete would remove each other's staged zip
@@ -71,40 +71,6 @@ jobs:
       - name: Capture Deployment Start Time
         uses: ./.github/actions/capture-dora-start
 
-      - name: Build with OpenNext
-        uses: ./.github/actions/opennext-build
-        with:
-          environment: ${{ inputs.environment }}
-          web-base-origin: ${{ vars.WEB_BASE_ORIGIN }}
-          posthog-key: ${{ secrets.POSTHOG_KEY }}
-          contentful-space-id: ${{ secrets.CONTENTFUL_SPACE_ID }}
-          contentful-access-token: ${{ secrets.CONTENTFUL_ACCESS_TOKEN }}
-
-      # PostHog maps minified browser stack traces back to source with these. Injecting marks each
-      # chunk with an id, so it runs before the assets are published. A PostHog outage or a missing
-      # key must not block a deploy, so the step never fails the job.
-      - name: Upload Browser Source Maps to PostHog
-        continue-on-error: true
-        env:
-          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
-          POSTHOG_CLI_PROJECT_ID: "80726"
-          POSTHOG_CLI_HOST: https://eu.posthog.com
-          RELEASE_VERSION: ${{ steps.get-sha.outputs.sha }}
-        run: |
-          if [[ -z "${POSTHOG_CLI_API_KEY}" ]]; then
-            echo "POSTHOG_CLI_API_KEY is not set; skipping the source map upload"
-            exit 0
-          fi
-          pnpm dlx @posthog/cli@0.18.7 sourcemap process \
-            --directory apps/web/.open-next/assets/_next/static \
-            --release-name openjii-web \
-            --release-version "${RELEASE_VERSION}" \
-            --delete-after
-
-      # Source maps stay out of the public bucket whether or not the upload ran.
-      - name: Remove Source Maps from the Public Assets
-        run: find apps/web/.open-next/assets -name '*.map' -type f -delete
-
       - name: Configure AWS Credentials via OIDC
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
@@ -113,6 +79,30 @@ jobs:
           mask-aws-account-id: true
           role-duration-seconds: 3600 # 1 hour
           output-credentials: true
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      # A release builds and scans this commit's build before it changes anything, and keeps it in
+      # the private open-jii-web registry. A dispatch redeploys one a release built.
+      - name: Find this commit's build
+        id: build
+        uses: ./.github/actions/ecr-image-lookup
+        with:
+          registry: ${{ steps.login-ecr.outputs.registry }}
+          repository: open-jii-web
+          tag: ${{ steps.get-sha.outputs.sha }}
+          require: "true"
+
+      - name: Unpack the build
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          docker pull --quiet "$IMAGE"
+          CONTAINER=$(docker create "$IMAGE" /none)
+          docker cp "$CONTAINER:/.open-next" apps/web/
+          docker rm "$CONTAINER" > /dev/null
 
       - name: Get Infrastructure Configuration
         uses: ./.github/actions/get-infrastructure-config
@@ -132,7 +122,7 @@ jobs:
             echo "No server function found or SERVER_FUNCTION not set"
           fi
 
-      # Before anything is uploaded: a failed pack or test leaves the buckets and the function as they were.
+      # Before anything is uploaded: a failed pack leaves the buckets and the function as they were.
       - name: Deploy Server Function
         id: deploy-server
         if: steps.check-server.outputs.exists == 'true'
@@ -143,17 +133,6 @@ jobs:
           zip-name: server-function.zip
           assets-bucket: ${{ env.ASSETS_BUCKET }}
           sha: ${{ steps.get-sha.outputs.sha }}
-          # Next loads the packages it leaves out of its chunks through these links, on first use.
-          smoke-test: |
-            cd apps/web/.next
-            shopt -s nullglob
-            for external in node_modules/[!@]* node_modules/@*/*; do
-              name="${external#node_modules/}"
-              node --input-type=module -e 'await import(process.argv[1])' "$name" || {
-                echo "::error::The packed server function cannot load ${name}"
-                exit 1
-              }
-            done
 
       # Read before the syncs, so a failed sync also removes the version this run published.
       - name: Get Previous Server Alias Version
@@ -161,7 +140,9 @@ jobs:
         run: |
           ALIAS_NAME="live"
           PREV_VERSION=$(aws lambda get-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --query 'FunctionVersion' --output text || echo "")
+          PREV_DESCRIPTION=$(aws lambda get-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --query 'Description' --output text || echo "")
           echo "prev_version=$PREV_VERSION" >> $GITHUB_OUTPUT
+          echo "prev_description=${PREV_DESCRIPTION#None}" >> "$GITHUB_OUTPUT"
           echo "Current alias version: $PREV_VERSION"
 
       - name: Upload Static Assets and Cache to S3
@@ -305,8 +286,10 @@ jobs:
         run: |
           ALIAS_NAME="live"
           echo "Updating alias '$ALIAS_NAME' to version ${{ steps.deploy-server.outputs.version }}..."
-          aws lambda update-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --function-version "${{ steps.deploy-server.outputs.version }}" || \
-          aws lambda create-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --function-version "${{ steps.deploy-server.outputs.version }}"
+          # The description names the commit, so a restart can redeploy the build that runs.
+          DESCRIPTION="sha=${{ steps.get-sha.outputs.sha }}"
+          aws lambda update-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --function-version "${{ steps.deploy-server.outputs.version }}" --description "$DESCRIPTION" || \
+          aws lambda create-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --function-version "${{ steps.deploy-server.outputs.version }}" --description "$DESCRIPTION"
           echo "✅ Alias updated successfully"
 
       - name: Rollback on Failure
@@ -316,7 +299,8 @@ jobs:
           PREV_VERSION="${{ steps.get-server-alias.outputs.prev_version }}"
 
           echo "❌ Deployment failed - rolling back alias to previous version $PREV_VERSION"
-          aws lambda update-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --function-version "$PREV_VERSION"
+          aws lambda update-alias --function-name "${{ env.SERVER_FUNCTION }}" --name "$ALIAS_NAME" --function-version "$PREV_VERSION" \
+            --description "${{ steps.get-server-alias.outputs.prev_description }}"
           echo "✅ Rolled back Lambda alias to previous version"
 
           # Also delete the failed version to keep things clean

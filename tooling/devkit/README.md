@@ -28,6 +28,7 @@ linked worktree serves only that worktree.
 | `pnpm grafana:auth`                       | Stores your Grafana token for the daily round               |
 | `pnpm grafana:get`                        | Reads one path of a Grafana workspace's API                 |
 | `pnpm round:read`                         | Writes the daily round's reading of one environment         |
+| `pnpm cost:read`                          | Prints a month's bill per AWS account and workspace         |
 | `pnpm cms:models`                         | Diffs, pulls and applies Contentful content types           |
 | `pnpm cms:lab-navigation`                 | Adds the openJII Lab link to the public navbar and footer   |
 | `pnpm status:fixtures`                    | Serves a sample status file to the status page's dev server |
@@ -449,6 +450,55 @@ profile and the Databricks profile named after the environment; `--aws-profile` 
 `--databricks-profile` pick others, and sending needs a role that may write to the stream. Every
 decision goes to a manifest under `.claude/ingest-replays/`. When to run it and how to read the result
 is in `docs/runbooks/ingest-forwarding-failures.md`.
+
+## Reading the whole bill
+
+```bash
+pnpm cost:read --warehouse <warehouse id>                  # the month before this one
+pnpm cost:read --warehouse <warehouse id> --month 2026-12  # a named month, up to yesterday if it is this one
+```
+
+Prints one month per AWS account and per Databricks workspace, and writes the same figures to
+`.claude/cost/<month>.json`. No account's own view adds up to what is paid: each account's Cost
+Explorer shows that account alone, and Databricks is bought through AWS Marketplace on the
+management account.
+
+AWS comes from Cost Explorer on the management account, which pays for every account: usage, tax
+and everything else per linked account. It needs a profile on that account whose role may call
+`ce:GetCostAndUsage`, which `ReadOnlyAccess` includes. The command uses `openjii-mgmt` unless
+`--aws-profile` names another, so add it once beside the profiles above, in `~/.aws/config`:
+
+```ini
+[profile openjii-mgmt]
+sso_session = openjii
+sso_account_id = <the management account id>
+sso_role_name = <your role>
+region = eu-central-1
+```
+
+A member account's profile answers for that account alone, so check the number of accounts the
+command says AWS answered for, under the AWS total. A request costs a cent.
+
+Databricks comes from `system.billing.usage` at list price, per workspace and per pipeline,
+warehouse and job. The billing tables cover the whole Databricks account, so any workspace's SQL
+warehouse will do: it uses the profile named `dev` unless `--databricks-profile` names another, and
+the warehouse you pass. The environment's Investigations warehouse is the one to pass, and
+`databricks warehouses list -p <profile>` gives its id. Your user needs `USE CATALOG` on `system`,
+`USE SCHEMA` on `system.billing`, `system.access` and `system.compute`, `SELECT` on
+`system.billing.usage`, `system.billing.list_prices`, `system.access.workspaces_latest` and
+`system.compute.warehouses`, and `CAN USE` on the warehouse. The billing tables hold only a
+pipeline's id and a workspace lists only its own pipelines, so `--pipeline-profiles dev,prod` names
+the pipelines of each workspace listed and the others keep their id. A warehouse or job with no
+name is shown by its id.
+
+Usage with no list price is in no figure, and the command says how many such records there were. A
+free allowance such as `GENIE_FREE_USAGE` shows up there every month; a new product that does is
+worth a look at the invoice.
+
+The management account's AWS figures already hold Databricks' charge, and AWS marks a period whose figures can still
+change as estimated, which the command repeats. A bill that cannot be read is named with its error
+and the sign-in to try, the other one is still read, and the command exits 1. A workspace whose
+pipelines cannot be listed keeps their ids, and the command exits 1 for that too.
 
 ## Setting a secret's value
 

@@ -119,7 +119,7 @@ resource "aws_lambda_function" "status_publisher" {
   reserved_concurrent_executions = 1
 
   environment {
-    variables = {
+    variables = merge({
       ENVIRONMENT         = var.environment
       SITE_BUCKET         = var.site_bucket_id
       STATE_BUCKET        = var.state_bucket_id
@@ -132,7 +132,19 @@ resource "aws_lambda_function" "status_publisher" {
       STATUS_CONTENTFUL_SECRET_ARN = var.contentful_secret_arn
       STATUS_EVENTS_TOPIC_ARN      = aws_sns_topic.status_events.arn
       STATUS_PAGE_URL              = var.page_url
-    }
+      }, var.pipeline_quiet_hours == null ? {} : {
+      PIPELINE_QUIET_HOURS = jsonencode({
+        fromHour  = var.pipeline_quiet_hours.from_hour
+        untilHour = var.pipeline_quiet_hours.until_hour
+        timezone  = var.pipeline_quiet_hours.timezone
+      })
+      }, var.heartbeat_quiet_hours == null ? {} : {
+      HEARTBEAT_QUIET_HOURS = jsonencode({
+        fromHour  = var.heartbeat_quiet_hours.from_hour
+        untilHour = var.heartbeat_quiet_hours.until_hour
+        timezone  = var.heartbeat_quiet_hours.timezone
+      })
+    })
   }
 
   tags = local.tags

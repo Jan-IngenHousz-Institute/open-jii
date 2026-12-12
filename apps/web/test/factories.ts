@@ -435,6 +435,11 @@ export function createUserProfileResponse(
     activated: true,
     avatarUrl: null,
     orcidId: null,
+    position: null,
+    affiliation: null,
+    country: null,
+    links: [],
+    researchInterests: [],
     ...overrides,
   };
 }
@@ -616,11 +621,12 @@ export function createMyOrganization(overrides: Partial<MyOrganization> = {}): M
     isPersonal: false,
     memberCount: 4,
     resourceCount: 0,
+    showOnProfile: false,
     ...overrides,
   };
 }
 
-/** A roster row. `role` is stored verbatim by Better Auth, hence the plain string. */
+/** A roster row that can carry a legacy role value. */
 export function createOrganizationMember(
   overrides: Partial<OrganizationMember> = {},
 ): OrganizationMember {
