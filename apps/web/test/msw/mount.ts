@@ -14,6 +14,15 @@ import type { SetupServer } from "msw/node";
 
 export const API_URL = "http://localhost:3020";
 
+const listViews = new Map([
+  ["/api/v1/experiments", "experiment"],
+  ["/api/v1/protocols", "protocol"],
+  ["/api/v1/macros", "macro"],
+  ["/api/v1/workbooks", "workbook"],
+  ["/api/v1/organizations", "organization"],
+  ["/api/v1/devices", "device"],
+]);
+
 // ── Types ───────────────────────────────────────────────────────
 
 /**
@@ -134,13 +143,26 @@ export function createMount(server: SetupServer): MountFn {
       url: "",
     };
 
-    const handler = http[method](url, async ({ request, params }) => {
+    // A list fixture serves its browse route and its own search view. Keep the
+    // raw URL on the spy for tests that assert which request crossed the wire.
+    const view = method === "get" ? listViews.get(path) : undefined;
+    const searchPath = "/api/v1/search";
+    const pattern = view ? new RegExp(`^${API_URL}(?:${path}|${searchPath})$`) : url;
+    const handler = http[method](pattern, async ({ request, params }) => {
       // ── Parse query params ──────────────────────────────────
       const parsed = new URL(request.url);
+      const scoped = parsed.pathname === searchPath && view;
+      if (scoped && parsed.searchParams.get("view") !== view) return;
       const query: Record<string, string> = {};
       parsed.searchParams.forEach((v, k) => {
         query[k] = v;
       });
+
+      if (scoped && query.query) {
+        query.search = query.query;
+        delete query.query;
+        delete query.view;
+      }
 
       // ── Parse body ──────────────────────────────────────────
       // Multipart endpoints (file uploads) need formData parsing; JSON
@@ -198,7 +220,10 @@ export function createMount(server: SetupServer): MountFn {
         }
         return new HttpResponse(responseBody, { status, headers: streamHeaders });
       }
-      return HttpResponse.json(responseBody ?? null, { status, headers });
+      return HttpResponse.json(scoped ? { view, data: responseBody } : (responseBody ?? null), {
+        status,
+        headers,
+      });
     });
 
     server.use(handler);

@@ -17,6 +17,10 @@ test.setTimeout(60_000);
 
 const listPath = `/${locale}/platform/protocols`;
 const protocolListUrl = /\/api\/v1\/protocols(?:\?|$)/;
+function protocolSearch(url: string) {
+  const { pathname, searchParams } = new URL(url);
+  return pathname === "/api/v1/search" && searchParams.get("view") === "protocol";
+}
 const rowName = "[Seed] Ambient Light & Temperature";
 const partialTerm = "Ambient Light";
 const excludedName = "[Seed] Soil Moisture Probe";
@@ -124,14 +128,14 @@ test.beforeEach(({ page }) => {
   page.on("request", (request) => {
     if (request.headers().rsc) {
       entries.push({ event: "rsc-request", url: request.url(), at: Date.now() });
-    } else if (protocolListUrl.test(request.url())) {
+    } else if (protocolListUrl.test(request.url()) || protocolSearch(request.url())) {
       entries.push({ event: "api-request", url: request.url(), at: Date.now() });
     }
   });
   page.on("response", (response) => {
     if (response.request().headers().rsc) {
       entries.push({ event: "rsc-response", url: response.url(), at: Date.now() });
-    } else if (protocolListUrl.test(response.url())) {
+    } else if (protocolListUrl.test(response.url()) || protocolSearch(response.url())) {
       entries.push({ event: "api-response", url: response.url(), at: Date.now() });
     }
   });
@@ -229,7 +233,8 @@ test("a valid non-default page reaches the API and renders its own rows", async 
     const sort = JSON.stringify([{ field: "name", direction: "asc" }]);
     const response = page.waitForResponse(
       (candidate) =>
-        protocolListUrl.test(candidate.url()) &&
+        protocolSearch(candidate.url()) &&
+        new URL(candidate.url()).searchParams.get("query") === token &&
         new URL(candidate.url()).searchParams.get("page") === "2",
     );
     await page.goto(

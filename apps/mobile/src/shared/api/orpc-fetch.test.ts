@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { orpcClient } from "~/shared/api/orpc";
 import { configureAuthRefresh, orpcFetch } from "~/shared/api/orpc-fetch";
 import { deferred } from "~/shared/testing/deferred";
 
@@ -41,6 +42,32 @@ describe("orpcFetch", () => {
       refreshSession: mockRefreshSession,
       signOut: mockSignOut,
     });
+  });
+
+  it("sends Discover searches through the shared endpoint with the session and page", async () => {
+    const data = {
+      items: [],
+      page: 2,
+      pageSize: 20,
+      totalCount: 0,
+      totalPages: 0,
+      activityAvailable: true,
+    };
+    mockFetch.mockImplementationOnce((request: Request, init: RequestInit) => {
+      const url = new URL(request.url);
+      expect(url.pathname).toBe("/api/v1/search");
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        view: "experiment",
+        query: "leaf",
+        page: "2",
+        scope: "all",
+      });
+      expect(new Headers(init.headers).get("Cookie")).toBe(SESSION);
+      return Promise.resolve(Response.json({ view: "experiment", data }));
+    });
+    expect(
+      await orpcClient.experiments.listExperiments({ search: "leaf", page: 2, scope: "all" }),
+    ).toEqual(data);
   });
 
   it("passes through a 200 response without touching auth", async () => {
