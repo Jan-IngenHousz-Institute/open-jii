@@ -37,6 +37,8 @@ const LIST_EXPERIMENTS = "list_experiments";
 const FETCH = "fetch";
 const FIND_OPERATION = "find_operation";
 const CALL_OPERATION = "call_operation";
+const LIST_EXPERIMENT_TABLES = "list_experiment_tables";
+const READ_EXPERIMENT_ROWS = "read_experiment_rows";
 
 const OPERATION_CATALOGUE_TICKET = "OJD-2882";
 
@@ -47,6 +49,8 @@ export const TOOL_NAMES = [
   FETCH,
   FIND_OPERATION,
   CALL_OPERATION,
+  LIST_EXPERIMENT_TABLES,
+  READ_EXPERIMENT_ROWS,
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
@@ -167,5 +171,39 @@ export const TOOL_REGISTRY = {
     area: "catalogue",
     catalogueSection: "reading-work",
     ticket: OPERATION_CATALOGUE_TICKET,
+  },
+  [LIST_EXPERIMENT_TABLES]: {
+    name: LIST_EXPERIMENT_TABLES,
+    title: "List experiment tables",
+    description:
+      "Lists the tables on an experiment's Data tab, with their identifiers, display names, columns and row counts. Use an identifier as tableName in read_experiment_rows.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "data",
+    catalogueSection: "reading-data",
+    ticket: "OJD-2819",
+  },
+  [READ_EXPERIMENT_ROWS]: {
+    name: READ_EXPERIMENT_ROWS,
+    title: "Read experiment rows",
+    description:
+      "Reads up to 100 rows from a table listed by list_experiment_tables, newest first. " +
+      "Use columns or filters to narrow the read. The result gives totalRows and nextPage. " +
+      "While nextPage is not null, repeat the same request with page set to nextPage.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "data",
+    catalogueSection: "reading-data",
+    ticket: "OJD-2819",
   },
 } satisfies { [Name in ToolName]: ToolEntry<Name> };

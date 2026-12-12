@@ -17,6 +17,7 @@ import {
   tryCatch,
   validate,
 } from "./fp-utils";
+import { privateRead } from "./private-read";
 
 describe("Functional Programming Utilities", () => {
   describe("Result Type", () => {
@@ -346,6 +347,21 @@ describe("Functional Programming Utilities", () => {
     function driverError(message: string, code: string): Error {
       return Object.assign(new Error(message), { code });
     }
+
+    it("keeps statements and driver details out of private read failures", () => {
+      const log = vi.spyOn(Logger.prototype, "error");
+      const error = failedQuery(
+        "SELECT private_column",
+        [],
+        driverError("invalid row value", "42P01"),
+      );
+      privateRead.run({}, () => defaultRepositoryErrorMapper(error));
+      expect(log.mock.calls[0][0]).toEqual({
+        msg: "Repository operation failed",
+        errorCode: "REPOSITORY_ERROR",
+        databaseCode: "42P01",
+      });
+    });
 
     it.each([
       ["table", 'relation "iot_devices" does not exist', "42P01"],

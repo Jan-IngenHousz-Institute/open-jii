@@ -3,6 +3,7 @@ import nock from "nock";
 
 import { TestHarness } from "../../../../../test/test-harness";
 import { assertFailure, assertSuccess } from "../../../../utils/fp-utils";
+import { privateRead } from "../../../../utils/private-read";
 import { DatabricksAuthService } from "../auth/auth.service";
 import { DatabricksSqlService } from "./sql.service";
 import type { StatementParameter } from "./sql.types";
@@ -355,6 +356,38 @@ describe("DatabricksSqlService", () => {
       assertSuccess(result);
       expect(statementCall.isDone()).toBe(true);
       expect(result.value.truncated).toBe(true);
+    });
+
+    it("omits a private read's SQL and the statement error that quotes its filters", async () => {
+      nock(databricksHost).post(DatabricksAuthService.TOKEN_ENDPOINT).reply(200, {
+        access_token: MOCK_ACCESS_TOKEN,
+        expires_in: MOCK_EXPIRES_IN,
+        token_type: "Bearer",
+      });
+      const statement = "SELECT * FROM trial WHERE plot = 'private-filter'";
+      const request = nock(databricksHost)
+        .post(
+          DatabricksSqlService.SQL_STATEMENTS_ENDPOINT + "/",
+          (body: { statement: string; wait_timeout: string; on_wait_timeout: string }) =>
+            body.statement === statement &&
+            body.wait_timeout === "30s" &&
+            body.on_wait_timeout === "CANCEL",
+        )
+        .reply(200, {
+          status: { state: "FAILED", error: { message: statement, error_code: "BAD_REQUEST" } },
+        });
+      const debug = vi.spyOn(Logger.prototype, "debug");
+      const errors = vi.spyOn(Logger.prototype, "error");
+
+      const result = await privateRead.run({ signal: new AbortController().signal }, () =>
+        sqlService.executeSqlQuery(schemaName, statement),
+      );
+
+      expect(request.isDone()).toBe(true);
+      assertFailure(result);
+      expect(result.error.code).toBe("INVALID_SQL_QUERY");
+      expect(errors).toHaveBeenCalled();
+      expect(JSON.stringify([debug.mock.calls, errors.mock.calls])).not.toContain("private-filter");
     });
 
     it("should handle SQL execution errors", async () => {

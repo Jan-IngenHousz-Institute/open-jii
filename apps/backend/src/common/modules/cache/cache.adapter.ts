@@ -4,6 +4,7 @@ import type { Cache } from "cache-manager";
 import type { CachePort as ExperimentCachePort } from "../../../experiments/core/ports/cache.port";
 import type { CachePort as MacroCachePort } from "../../../macros/core/ports/cache.port";
 import type { CachePort as MetricsCachePort } from "../../../metrics/core/ports/cache.port";
+import { privateRead } from "../../utils/private-read";
 
 export interface CacheNamespace {
   prefix: string;
@@ -175,7 +176,7 @@ export class CacheAdapter implements MacroCachePort, MetricsCachePort, Experimen
     generation: number,
     isComplete: ((value: NonNullable<R>) => boolean) | undefined,
   ): Promise<R> {
-    const value: R = await fetchFn();
+    const value: R = await (privateRead.getStore() ? privateRead.run({}, fetchFn) : fetchFn());
 
     const mayStore =
       value !== null && value !== undefined && (await this.mayReplace(cacheKey, value, isComplete));
