@@ -7,13 +7,12 @@ import { FEATURE_FLAGS } from "@repo/analytics";
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
 import type { ExperimentFilterQuery } from "@repo/api/domains/experiment/experiment.schema";
 import { DEFAULT_HOME_EXPERIMENTS_LIMIT } from "@repo/api/domains/experiment/experiment.schema";
-import { resolveListScope } from "@repo/api/shared/listing";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { formatDates } from "../../common/utils/date-formatter";
 import { AppError } from "../../common/utils/fp-utils";
-import { listResponse } from "../../common/utils/list-response";
+import { listFilters, listResponse } from "../../common/utils/list-response";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { CreateExperimentUseCase } from "../application/use-cases/create-experiment/create-experiment";
@@ -180,11 +179,7 @@ export function listExperiments(
   logger: Logger,
 ) {
   return listResponse(input, logger, list, {
-    userId,
-    search: input.search,
-    scope: resolveListScope(input),
-    sort: input.sort,
-    visibilities: input.visibility,
+    ...listFilters(userId, input),
     statuses: input.status,
   });
 }

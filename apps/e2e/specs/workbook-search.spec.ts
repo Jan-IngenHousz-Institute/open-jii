@@ -9,7 +9,6 @@ import {
   workbookSearchNames,
 } from "../workbook-fixtures.ts";
 
-const workbookListUrl = /\/api\/v1\/workbooks(?:\?|$)/;
 const workbookSearch = (url: URL) =>
   url.pathname === "/api/v1/search" && url.searchParams.get("view") === "workbook";
 let fixtures: WorkbookSearchFixtures;
@@ -111,8 +110,9 @@ test("shows a loading state when no previous results exist", async ({ page }) =>
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     await route.continue();
   };
+  const workbookListUrl = (url: URL) => workbookSearch(url) && !url.searchParams.has("query");
   await page.route(workbookListUrl, coldDelay);
-  const coldResponse = page.waitForResponse(workbookListUrl);
+  const coldResponse = page.waitForResponse((response) => workbookListUrl(new URL(response.url())));
   await page.goto(designUrl(fixtures.experimentId), { waitUntil: "domcontentloaded" });
   await dismissCookieBanner(page);
   await openPicker(page);

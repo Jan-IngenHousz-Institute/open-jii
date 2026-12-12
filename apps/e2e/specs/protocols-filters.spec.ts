@@ -1,22 +1,13 @@
 import { expect, test } from "../fixtures.ts";
-import { dismissCookieBanner, expectSearchSurvivesReopen, locale } from "../helpers.ts";
-
-const protocolListUrl = /\/api\/v1\/protocols(?:\?|$)/;
-
-function arrayParam(url: string, key: string): string[] {
-  const params = new URL(url).searchParams;
-  return [...params.keys()]
-    .filter((name) => name.startsWith(`${key}[`))
-    .map((name) => params.get(name) ?? "");
-}
+import {
+  waitForListBrowse,
+  dismissCookieBanner,
+  expectSearchSurvivesReopen,
+  locale,
+} from "../helpers.ts";
 
 test("a shared filtered link opens the filtered list and clears back to all", async ({ page }) => {
-  const filtered = page.waitForResponse(
-    (response) =>
-      protocolListUrl.test(response.url()) &&
-      arrayParam(response.url(), "family").join() === "ambyte" &&
-      arrayParam(response.url(), "visibility").join() === "public",
-  );
+  const filtered = waitForListBrowse(page, "protocol", { family: "ambyte", visibility: "public" });
 
   await page.goto(`/${locale}/platform/protocols?family=ambyte&visibility=public`);
   await dismissCookieBanner(page);
@@ -29,12 +20,7 @@ test("a shared filtered link opens the filtered list and clears back to all", as
     0,
   );
 
-  const cleared = page.waitForResponse(
-    (response) =>
-      protocolListUrl.test(response.url()) &&
-      arrayParam(response.url(), "family").length === 0 &&
-      arrayParam(response.url(), "visibility").length === 0,
-  );
+  const cleared = waitForListBrowse(page, "protocol", { family: null, visibility: null });
   await page.getByRole("button", { name: "Clear filters" }).click();
   await cleared;
 

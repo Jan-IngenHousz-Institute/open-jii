@@ -6,11 +6,9 @@ import { env } from "~/env";
 
 import type { contract } from "@repo/api/contract";
 import { contractRoutes } from "@repo/api/contract-routes";
-import { resourceSearch } from "@repo/api/domains/search/resource-search";
 
 // Routes only: the full contract would ship zod and every schema to every page.
 const link = new OpenAPILink(contractRoutes, {
-  interceptors: [resourceSearch],
   url: env.NEXT_PUBLIC_API_URL,
   // Send the session cookie with every request (browser-managed); oRPC throws
   // an ORPCError on >= 400, which hooks narrow via `getOrpcError`.

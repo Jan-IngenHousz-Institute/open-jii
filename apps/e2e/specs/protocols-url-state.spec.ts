@@ -5,7 +5,9 @@ import postgres from "postgres";
 
 import { expect, test } from "../fixtures.ts";
 import {
+  arrayParam,
   assertSafeFixtureDatabase,
+  waitForListBrowse,
   databaseUrl,
   dismissCookieBanner,
   expectSearchSurvivesReopen,
@@ -16,7 +18,6 @@ import {
 test.setTimeout(60_000);
 
 const listPath = `/${locale}/platform/protocols`;
-const protocolListUrl = /\/api\/v1\/protocols(?:\?|$)/;
 function protocolSearch(url: string) {
   const { pathname, searchParams } = new URL(url);
   return pathname === "/api/v1/search" && searchParams.get("view") === "protocol";
@@ -24,13 +25,6 @@ function protocolSearch(url: string) {
 const rowName = "[Seed] Ambient Light & Temperature";
 const partialTerm = "Ambient Light";
 const excludedName = "[Seed] Soil Moisture Probe";
-
-function arrayParam(url: string, key: string): string[] {
-  const params = new URL(url).searchParams;
-  return [...params.keys()]
-    .filter((name) => name.startsWith(`${key}[`))
-    .map((name) => params.get(name) ?? "");
-}
 
 // Rows added only for "a valid non-default page" below, created and removed inside that single
 // test so every other test in this file keeps seeing just the fixture data it was written against.
@@ -128,14 +122,14 @@ test.beforeEach(({ page }) => {
   page.on("request", (request) => {
     if (request.headers().rsc) {
       entries.push({ event: "rsc-request", url: request.url(), at: Date.now() });
-    } else if (protocolListUrl.test(request.url()) || protocolSearch(request.url())) {
+    } else if (protocolSearch(request.url())) {
       entries.push({ event: "api-request", url: request.url(), at: Date.now() });
     }
   });
   page.on("response", (response) => {
     if (response.request().headers().rsc) {
       entries.push({ event: "rsc-response", url: response.url(), at: Date.now() });
-    } else if (protocolListUrl.test(response.url()) || protocolSearch(response.url())) {
+    } else if (protocolSearch(response.url())) {
       entries.push({ event: "api-response", url: response.url(), at: Date.now() });
     }
   });
@@ -270,11 +264,7 @@ test("rapid tick, tick, untick leaves only the first option in the picker, URL a
   const values = page.getByRole("listbox", { name: "Family" });
   const traceStart = traces.get(page)?.length ?? 0;
   // Armed before the first tick, so it captures the actual request that one query produces.
-  const firstTick = page.waitForResponse(
-    (candidate) =>
-      protocolListUrl.test(candidate.url()) &&
-      arrayParam(candidate.url(), "family").join() === "multispeq",
-  );
+  const firstTick = waitForListBrowse(page, "protocol", { family: "multispeq" });
   await values.getByRole("option", { name: "MultispeQ" }).click();
   const firstRequest = await firstTick;
   // The untick returns to the same query key the first tick already fetched, so TanStack Query

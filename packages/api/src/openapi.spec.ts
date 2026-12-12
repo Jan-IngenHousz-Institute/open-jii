@@ -88,7 +88,7 @@ describe("OpenAPI resource search", () => {
     }
     expect(paths?.["/api/v1/search"]?.get?.parameters).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ name: "query", required: true }),
+        expect.objectContaining({ name: "query", required: false }),
         expect.objectContaining({ name: "view", required: false }),
         expect.objectContaining({ name: "sort", required: false }),
       ]),

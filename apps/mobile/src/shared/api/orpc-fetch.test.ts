@@ -1,5 +1,10 @@
+import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { orpcClient } from "~/shared/api/orpc";
+import {
+  experimentDirectoryQuery,
+  organizationDirectoryQuery,
+} from "~/shared/api/directory-queries";
+import { orpc } from "~/shared/api/orpc";
 import { configureAuthRefresh, orpcFetch } from "~/shared/api/orpc-fetch";
 import { deferred } from "~/shared/testing/deferred";
 
@@ -47,7 +52,7 @@ describe("orpcFetch", () => {
   it("sends Discover searches through the shared endpoint with the session and page", async () => {
     const data = {
       items: [],
-      page: 2,
+      page: 1,
       pageSize: 20,
       totalCount: 0,
       totalPages: 0,
@@ -59,15 +64,33 @@ describe("orpcFetch", () => {
       expect(Object.fromEntries(url.searchParams)).toEqual({
         view: "experiment",
         query: "leaf",
-        page: "2",
+        page: "1",
+        pageSize: "20",
         scope: "all",
       });
       expect(new Headers(init.headers).get("Cookie")).toBe(SESSION);
       return Promise.resolve(Response.json({ view: "experiment", data }));
     });
-    expect(
-      await orpcClient.experiments.listExperiments({ search: "leaf", page: 2, scope: "all" }),
-    ).toEqual(data);
+    const cache = new QueryClient();
+    const query = experimentDirectoryQuery("leaf");
+    const result = await cache.fetchInfiniteQuery(query);
+    expect(result.pages).toEqual([data]);
+    await cache.invalidateQueries({ queryKey: orpc.experiments.listExperiments.key() });
+    expect(cache.getQueryState(query.queryKey)?.isInvalidated).toBe(true);
+  });
+
+  it("browses organizations without a query and caches the unwrapped directory for Home", async () => {
+    const data = { organizations: [] };
+    mockFetch.mockImplementationOnce((request: Request) => {
+      const url = new URL(request.url);
+      expect(url.pathname).toBe("/api/v1/search");
+      expect(Object.fromEntries(url.searchParams)).toEqual({ view: "organization", scope: "all" });
+      return Promise.resolve(Response.json({ view: "organization", data }));
+    });
+    const cache = new QueryClient();
+    await cache.fetchQuery(organizationDirectoryQuery({}));
+    const key = orpc.organizations.listOrganizations.queryKey({ input: { scope: "all" } });
+    expect(cache.getQueryData(key)).toEqual(data);
   });
 
   it("passes through a 200 response without touching auth", async () => {

@@ -1,23 +1,15 @@
 import { expect, test } from "../fixtures.ts";
-import { dismissCookieBanner, expectSearchSurvivesReopen, locale } from "../helpers.ts";
-
-const organizationListUrl = /\/api\/v1\/organizations(?:\?|$)/;
-
-function arrayParam(url: string, key: string): string[] {
-  const params = new URL(url).searchParams;
-  return [...params.keys()]
-    .filter((name) => name.startsWith(`${key}[`))
-    .map((name) => params.get(name) ?? "");
-}
+import {
+  waitForListBrowse,
+  dismissCookieBanner,
+  expectSearchSurvivesReopen,
+  locale,
+} from "../helpers.ts";
 
 test("a shared filtered link opens the filtered directory and clears back to all", async ({
   page,
 }) => {
-  const filtered = page.waitForResponse(
-    (response) =>
-      organizationListUrl.test(response.url()) &&
-      arrayParam(response.url(), "type").join() === "university",
-  );
+  const filtered = waitForListBrowse(page, "organization", { type: "university" });
 
   await page.goto(`/${locale}/platform/organizations?type=university`);
   await dismissCookieBanner(page);
@@ -27,10 +19,7 @@ test("a shared filtered link opens the filtered directory and clears back to all
   await expect(page.getByRole("link", { name: "[Seed] Northfield University" })).toBeVisible();
   await expect(page.getByRole("link", { name: "[Seed] Leaf Physiology Institute" })).toHaveCount(0);
 
-  const cleared = page.waitForResponse(
-    (response) =>
-      organizationListUrl.test(response.url()) && arrayParam(response.url(), "type").length === 0,
-  );
+  const cleared = waitForListBrowse(page, "organization", { type: null });
   await page.getByRole("button", { name: "Clear filters" }).click();
   await cleared;
 

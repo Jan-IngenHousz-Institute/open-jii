@@ -7,6 +7,7 @@ import type { MacroLanguage } from "@repo/api/domains/macro/macro.schema";
 import type { ListResponse } from "@repo/api/shared/listing";
 import { listItems } from "@repo/api/shared/listing";
 
+import { macrosListQuery, protocolsListQuery, workbooksListQuery } from "./resource-list-queries";
 import { useDebounce } from "./useDebounce";
 
 /** Only browse a closed picker when its trigger needs the selected row. */
@@ -43,27 +44,16 @@ export function useMacroPicker({
   value,
   language,
 }: { value?: string; language?: MacroLanguage } = {}) {
-  return usePickerSearch(
-    (search) =>
-      orpc.macros.listMacros.queryOptions({ input: { search, language, fields: "summary" } }),
-    !!value,
-  );
+  return usePickerSearch((search) => macrosListQuery(orpc, { search, language }), !!value);
 }
 
 export function useProtocolPicker(value?: string) {
-  return usePickerSearch(
-    (search) => orpc.protocols.listProtocols.queryOptions({ input: { search } }),
-    !!value,
-  );
+  return usePickerSearch((search) => protocolsListQuery(orpc, { search }), !!value);
 }
 
 export function useWorkbookPicker(value?: string) {
   return usePickerSearch(
-    (search) =>
-      orpc.workbooks.listWorkbooks.queryOptions({
-        input: { search },
-        placeholderData: keepPreviousData,
-      }),
+    (search) => ({ ...workbooksListQuery(orpc, { search }), placeholderData: keepPreviousData }),
     !!value,
   );
 }

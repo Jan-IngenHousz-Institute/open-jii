@@ -1,21 +1,13 @@
 import { expect, test } from "../fixtures.ts";
-import { dismissCookieBanner, expectSearchSurvivesReopen, locale } from "../helpers.ts";
-
-const workbookListUrl = /\/api\/v1\/workbooks(?:\?|$)/;
-
-function arrayParam(url: string, key: string): string[] {
-  const params = new URL(url).searchParams;
-  return [...params.keys()]
-    .filter((name) => name.startsWith(`${key}[`))
-    .map((name) => params.get(name) ?? "");
-}
+import {
+  waitForListBrowse,
+  dismissCookieBanner,
+  expectSearchSurvivesReopen,
+  locale,
+} from "../helpers.ts";
 
 test("a shared filtered link opens the filtered list and clears back to all", async ({ page }) => {
-  const filtered = page.waitForResponse(
-    (response) =>
-      workbookListUrl.test(response.url()) &&
-      arrayParam(response.url(), "visibility").join() === "public",
-  );
+  const filtered = waitForListBrowse(page, "workbook", { visibility: "public" });
 
   await page.goto(`/${locale}/platform/workbooks?visibility=public`);
   await dismissCookieBanner(page);
@@ -26,10 +18,7 @@ test("a shared filtered link opens the filtered list and clears back to all", as
     page.getByRole("link", { name: "[Seed] Wheat Phenotyping Workbook" }).first(),
   ).toBeVisible();
 
-  const cleared = page.waitForResponse(
-    (response) =>
-      workbookListUrl.test(response.url()) && arrayParam(response.url(), "visibility").length === 0,
-  );
+  const cleared = waitForListBrowse(page, "workbook", { visibility: null });
   await page.getByRole("button", { name: "Clear filters" }).click();
   await cleared;
 

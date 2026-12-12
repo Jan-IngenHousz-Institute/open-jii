@@ -9,7 +9,6 @@ import { protocolContract } from "@repo/api/domains/protocol/protocol.contract";
 import type { ProtocolFilterQuery } from "@repo/api/domains/protocol/protocol.schema";
 import { zJsonValue } from "@repo/api/domains/protocol/protocol.schema";
 import type { JsonValue } from "@repo/api/domains/protocol/protocol.schema";
-import { resolveListScope } from "@repo/api/shared/listing";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -18,7 +17,7 @@ import { resolveResourceCapabilities } from "../../authorization/resource-capabi
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { ErrorCodes } from "../../common/utils/error-codes";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
-import { listResponse } from "../../common/utils/list-response";
+import { listFilters, listResponse } from "../../common/utils/list-response";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { AddCompatibleMacrosUseCase } from "../application/use-cases/add-compatible-macros/add-compatible-macros";
@@ -366,11 +365,7 @@ export function listProtocols(
   logger: Logger,
 ) {
   return listResponse(input, logger, list, {
-    userId,
-    search: input.search,
-    scope: resolveListScope(input),
-    sort: input.sort,
-    visibilities: input.visibility,
+    ...listFilters(userId, input),
     families: input.family,
   });
 }

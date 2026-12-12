@@ -97,34 +97,42 @@ describe("SearchController", () => {
     });
   });
 
-  it("preserves each directory's list shape, summary mode and page metadata", async () => {
-    const name = "Greencanopy";
-    await testApp.createMacro({ name, createdBy: userId });
-    await testApp.createWorkbook({ name, createdBy: userId });
-    await testApp.createProtocol({ name, createdBy: userId });
-    await testApp.createIotDevice({ name, createdBy: userId });
-    await testApp.createOrganization(name, { visibility: "public" });
+  it.each([undefined, "Greencanopy"])(
+    "matches list rows and metadata for query %j",
+    async (query) => {
+      const name = "Greencanopy";
+      await testApp.createExperiment({ name, userId, status: "active" });
+      await testApp.createMacro({ name, createdBy: userId });
+      await testApp.createWorkbook({ name, createdBy: userId });
+      await testApp.createProtocol({ name, createdBy: userId });
+      await testApp.createIotDevice({ name, createdBy: userId });
+      await testApp.createOrganization(name, { visibility: "public" });
 
-    for (const [view, procedure, options] of [
-      ["protocol", contract.protocols.listProtocols, {}],
-      ["macro", contract.macros.listMacros, { fields: "summary", page: 1 }],
-      ["workbook", contract.workbooks.listWorkbooks, { page: 1 }],
-      ["device", contract.iot.listIotDevices, { page: 1 }],
-      ["organization", contract.organizations.listOrganizations, {}],
-    ] as const) {
-      const expected = await testApp
-        .get(testApp.resolveOrpcPath(procedure))
-        .withAuth(userId)
-        .query({ search: name, ...options })
-        .expect(StatusCodes.OK);
-      const response = await search()
-        .query({ query: name, view, ...options })
-        .expect(StatusCodes.OK);
-      expect(response.body).toEqual({ view, data: expected.body as unknown });
-      expect(response.text).toContain(name);
-      if (view === "macro") expect(response.text).not.toContain('"code":');
-    }
-  });
+      for (const [view, procedure, options] of [
+        ["experiment", contract.experiments.listExperiments, { page: 1, scope: "all" }],
+        ["protocol", contract.protocols.listProtocols, {}],
+        ["macro", contract.macros.listMacros, { fields: "summary" }],
+        ["workbook", contract.workbooks.listWorkbooks, {}],
+        ["device", contract.iot.listIotDevices, {}],
+        ["macro", contract.macros.listMacros, { fields: "summary", page: 1 }],
+        ["workbook", contract.workbooks.listWorkbooks, { page: 1 }],
+        ["device", contract.iot.listIotDevices, { page: 1 }],
+        ["organization", contract.organizations.listOrganizations, {}],
+      ] as const) {
+        const expected = await testApp
+          .get(testApp.resolveOrpcPath(procedure))
+          .withAuth(userId)
+          .query({ search: query, ...options })
+          .expect(StatusCodes.OK);
+        const response = await search()
+          .query({ query, view, ...options })
+          .expect(StatusCodes.OK);
+        expect(response.body).toEqual({ view, data: expected.body as unknown });
+        expect(response.text).toContain(name);
+        if (view === "macro") expect(response.text).not.toContain('"code":');
+      }
+    },
+  );
 
   it.each([
     "view=macro&status=active",
@@ -140,7 +148,21 @@ describe("SearchController", () => {
     },
   );
 
-  it("returns 400 when the query param is missing", async () => {
+  it("clearing a list term keeps the reader's access and filters", async () => {
+    const other = await testApp.createTestUser();
+    await testApp.createExperiment({ name: "Hidden", userId: other, visibility: "private" });
+    await testApp.createExperiment({ name: "Visible", userId, visibility: "private" });
+    await testApp.createExperiment({ name: "Excluded", userId, visibility: "public" });
+    const response = await search()
+      .query("view=experiment&query=%20%20&visibility=private&page=1")
+      .expect(StatusCodes.OK);
+    expect(response.body).toMatchObject({
+      view: "experiment",
+      data: { items: [{ name: "Visible" }], totalCount: 1 },
+    });
+  });
+
+  it("returns 400 when the global query param is missing", async () => {
     await testApp
       .get(testApp.resolveOrpcPath(contract.search.globalSearch))
       .withAuth(userId)
