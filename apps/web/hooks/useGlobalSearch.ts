@@ -1,7 +1,7 @@
 import { usePrincipal } from "@/components/auth/principal-context";
 import { ANONYMOUS_PRINCIPAL, withPrincipal } from "@/hooks/principal-query-key";
 import { orpc } from "@/lib/orpc";
-import { hashKey, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import type { GlobalSearchQuery } from "@repo/api/domains/search/search.schema";
 
@@ -29,21 +29,14 @@ export function useGlobalSearch(query: string, limit = DEFAULT_LIMIT, filters: S
     excludeTypes: filters.excludeTypes?.length ? filters.excludeTypes : undefined,
   };
 
-  const scope =
-    input.types || input.excludeTypes || input.sort
-      ? hashKey([input.types, input.excludeTypes, input.sort])
-      : undefined;
+  // The palette stays mounted when closed. A placeholder could revive a result
+  // that was removed from the cache after an access change.
   const result = useQuery(
     orpc.search.globalSearch.queryOptions({
       input,
       queryKey: withPrincipal(orpc.search.globalSearch.queryKey({ input }), userId),
       enabled: queryEnabled,
-      meta: scope ? { principal, scope } : { principal },
-      // Retain results during typing only within the same account, filters and order.
-      placeholderData: (previous, previousQuery) =>
-        previousQuery?.meta?.principal === principal && previousQuery.meta.scope === scope
-          ? previous
-          : undefined,
+      meta: { principal },
     }),
   );
 
