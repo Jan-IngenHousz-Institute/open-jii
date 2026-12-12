@@ -7,6 +7,10 @@ import { z } from "zod";
 
 import type * as Database from "@repo/database";
 
+vi.mock("./sign-in-email-rate-limit.ts", () => ({
+  signInEmailRateLimit: () => ({ id: "openjii-sign-in-email-rate-limit" }),
+}));
+
 const ADR = "apps/docs/content/developers/design-decisions/first-party-session-contract-adr.mdx";
 
 // This test is the contract sibling apps such as openJII Lab sign in against, so each failure says what they rely on.

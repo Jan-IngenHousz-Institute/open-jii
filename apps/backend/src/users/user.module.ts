@@ -28,7 +28,7 @@ import { DATABRICKS_PORT } from "./core/ports/databricks.port";
 import { EMAIL_PORT } from "./core/ports/email.port";
 import { AppConnectionRepository } from "./core/repositories/app-connection.repository";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
-import { UserRepository } from "./core/repositories/user.repository";
+import { UserRepositoryModule } from "./core/repositories/user-repository.module";
 import { AccountSecurityAuthHook } from "./presentation/hooks/account-security-auth.hook";
 import { AppConnectionAuthHook } from "./presentation/hooks/app-connection-auth.hook";
 import { SignInMethodsAuthHook } from "./presentation/hooks/sign-in-methods-auth.hook";
@@ -45,13 +45,13 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     EmailModule,
     NewsletterQueueModule,
     NotificationModule,
+    UserRepositoryModule,
     forwardRef(() => ExperimentModule),
   ],
   controllers: [UserController, InvitationController, WhatsNewController, OAuthMetadataController],
   providers: [
     // Repositories
     AppConnectionRepository,
-    UserRepository,
     InvitationRepository,
 
     // Ports
@@ -90,7 +90,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     SignInMethodsAuthHook,
   ],
   exports: [
-    UserRepository,
+    UserRepositoryModule,
     InvitationRepository,
     CreateInvitationUseCase,
     GetInvitationsUseCase,

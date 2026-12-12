@@ -121,6 +121,16 @@ export const rateLimits = pgTable("rate_limits", {
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
+export const signInEmailRateLimits = pgTable(
+  "sign_in_email_rate_limits",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull(),
+    startedAt: bigint("started_at", { mode: "number" }).notNull(),
+  },
+  (table) => [index("sign_in_email_rate_limits_started_at_idx").on(table.startedAt)],
+);
+
 // API Keys Table - for the Better Auth api-key plugin. Owner column is
 // referenceId (not userId) in the plugin's model at 1.6.23.
 export const apiKeys = pgTable(

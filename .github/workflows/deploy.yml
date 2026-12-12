@@ -47,6 +47,7 @@ on:
 concurrency:
   group: deploy-${{ inputs.environment }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   detect:
@@ -203,9 +204,9 @@ jobs:
       - name: Await Approval for Deployment
         run: echo "Approved deployment for ${{ inputs.environment }} environment."
 
-  # Every image the run deploys is built and scanned, or found from an earlier run of the commit,
-  # before anything is applied or rolled out, so a failed scan stops the release before it changes
-  # anything. Prod builds only after the first approval.
+  # Every image and the web build the run deploys are built and scanned before anything is applied
+  # or rolled out, so a failed scan stops the release before it changes anything. An image an
+  # earlier run of the commit pushed is reused. Prod builds only after the first approval.
   build-artifacts:
     name: Build Artifacts
     needs: [detect, approval-gate]
@@ -220,6 +221,7 @@ jobs:
       migrations: ${{ needs.detect.outputs.migrations_needed == 'true' }}
       macro_languages: ${{ needs.detect.outputs.macro_sandbox_needed == 'true' && needs.detect.outputs.macro_languages || '[]' }}
       calibration: ${{ needs.detect.outputs.calibration_sandbox_needed == 'true' }}
+      web: ${{ needs.detect.outputs.frontend_needed == 'true' }}
     secrets: inherit
 
   # CI's roles, the GitHub trust, the state backend and dev's Databricks workspace, applied before
@@ -232,12 +234,11 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    uses: ./.github/workflows/foundation.yml
+    uses: ./.github/workflows/foundation-plan.yml
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
       allow_deletions: ${{ inputs.allow_deletions }}
-      stage: plan
     secrets: inherit
 
   deploy-foundation:
@@ -247,14 +248,13 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    uses: ./.github/workflows/foundation.yml
+    uses: ./.github/workflows/foundation-apply.yml
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
-      stage: apply
     secrets: inherit
 
-  # The plan and its approval, then the apply of exactly that plan, as two calls of one run. The
+  # The plan and its approval, then the apply of exactly that plan, as two jobs of one run. The
   # plan runs beside the builds, after the foundation's plan but before its apply, so an
   # infrastructure change that needs a foundation change of the same release goes out in the next.
   plan-infrastructure:
@@ -269,12 +269,11 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    uses: ./.github/workflows/tofu.yml
+    uses: ./.github/workflows/tofu-plan.yml
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
       allow_deletions: ${{ inputs.allow_deletions }}
-      stage: plan
     secrets: inherit
 
   deploy-infrastructure:
@@ -288,11 +287,9 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    uses: ./.github/workflows/tofu.yml
+    uses: ./.github/workflows/tofu-apply.yml
     with:
       environment: ${{ inputs.environment }}
-      ref: ${{ needs.detect.outputs.deploy_sha }}
-      stage: apply
     secrets: inherit
 
   # Each job below runs only if every deploy job it needs either succeeded or

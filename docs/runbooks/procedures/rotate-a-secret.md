@@ -32,8 +32,8 @@ someone who could read it leaves, or when it may have leaked.
    webhook, which is a single value with no key. The command prints which keys of that secret still have
    no value. In the AWS console, edit the secret's JSON and change only that key.
 3. **Restart what reads it**, from the table: a service reads a secret when it starts, not after.
-   The backend's deploy redeploys the image a release built for the commit, so a restart needs
-   nothing new merged or released.
+   The backend's and web's deploys redeploy what a release built for the commit, so a restart
+   needs nothing new merged or released.
    - dev: dispatch the app's deploy workflow (`deploy-backend.yml`, `deploy-nextjs-opennext.yml`) on
      `main`. For the backend, pass the commit dev runs as `ref`, which its image's tag names.
      Without it the deploy takes main's latest commit, and fails when no release built an image for
@@ -49,7 +49,21 @@ someone who could read it leaves, or when it may have leaked.
        echo "The backend runs no image tagged with a commit: '$image'"
      fi
      ```
-     A failed read dispatches nothing.
+     A failed read dispatches nothing. For web, pass the commit its server function's `live` alias
+     names:
+     ```bash
+     sha=$(aws lambda get-alias --profile <profile> --function-name open-jii-dev-opennext-server \
+       --name live --query Description --output text)
+     if [[ $sha =~ ^sha=[0-9a-f]{40}$ ]]; then
+       gh workflow run deploy-nextjs-opennext.yml --ref main -f environment=dev -f ref="${sha#sha=}"
+     else
+       echo "The live alias names no commit: '$sha'"
+     fi
+     ```
+     An alias deployed before releases kept web's build names no commit: its description reads
+     `None`, and nothing is dispatched. Then release web instead, as for prod. Each registry keeps
+     its newest 30 builds, and every release that builds one counts, so the build of the commit dev
+     runs can be gone. Its dispatch then fails before it deploys anything; release the app instead.
    - prod: start the PROD Release Workflow from the current `release/*` branch with the app in
      `deploy_app` and `deploy_infrastructure` off. It passes the `prod-approval` gate like any release.
 4. **Check** the restarted app works with the new value: it now reads nothing else, so this is the
@@ -120,15 +134,17 @@ each create a key at the same moment; both are published and both verify, so mor
 is not a reason to delete again. For what was issued before the rotation:
 
 - Refresh tokens keep working: an app's next refresh gets tokens signed with a new key.
-- Access tokens stop verifying once the old key leaves the key set. They last fifteen minutes, and
-  apps replace them with a refresh.
+- A running backend can keep accepting an access token signed by a removed key until the token
+  expires or its cached key set ages out, up to five minutes after the last successful key fetch
+  or up to ten minutes if refreshing that key set fails.
 - An app that asked for a token between the rollout and the deletion was refused. If it was
   refreshing, that refresh token is spent, and the researcher connects the app again. Their approval
   is kept, so they only sign in.
 - ID tokens can no longer be checked against the published keys.
 
 **The web build** also reads `CONTENTFUL_ACCESS_TOKEN` from the GitHub secret of the same name in each
-environment. Set it there too before redeploying web, or the build uses the old key.
+environment. Set it there too, or the next release builds web with the old key. Redeploying web
+reuses a build a release already made, so it does not read the new token.
 
 **The Contentful API key** carries two tokens, delivery and preview, and deleting the key revokes both.
 So rotate them together from one new API key. Store its delivery token in all three places that hold

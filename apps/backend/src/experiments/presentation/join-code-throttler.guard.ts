@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
-import { ThrottlerGuard } from "@nestjs/throttler";
+
+import { ClientIpThrottlerGuard } from "../../common/guards/client-ip-throttler.guard";
 
 interface ThrottledRequest {
   session?: { user?: { id?: string } };
@@ -12,30 +13,17 @@ interface ThrottledRequest {
  * user id is the honest bucket: sharing an office IP must not make one participant's
  * scan exhaust everyone else's, and a rotating IP must not mint fresh buckets.
  *
- * The forwarded-for fallback is the newsletter guard's, for the window between the
- * guard running and a session being attached.
+ * Until a session is attached, the guard uses the second-to-last forwarded entry,
+ * a lone forwarded entry, or the request IP.
  */
 @Injectable()
-export class JoinCodeThrottlerGuard extends ThrottlerGuard {
+export class JoinCodeThrottlerGuard extends ClientIpThrottlerGuard {
   protected getTracker(req: ThrottledRequest): Promise<string> {
     const userId = req.session?.user?.id;
     if (userId) {
       return Promise.resolve(userId);
     }
 
-    const header = req.headers?.["x-forwarded-for"];
-    const raw = Array.isArray(header) ? header.join(",") : header;
-    const chain = (raw ?? "")
-      .split(",")
-      .map((entry) => entry.trim())
-      .filter((entry) => entry.length > 0);
-
-    if (chain.length >= 2) {
-      return Promise.resolve(chain[chain.length - 2]);
-    }
-    if (chain.length === 1) {
-      return Promise.resolve(chain[0]);
-    }
-    return Promise.resolve(req.ip ?? "");
+    return super.getTracker(req);
   }
 }
