@@ -13,10 +13,7 @@ import {
   deleteResourceGrants,
   desc,
   eq,
-  ilike,
-  isNull,
   inArray,
-  or,
   protocolMacros,
   protocols,
   macros,
@@ -35,13 +32,6 @@ import {
   sortsByActivity,
 } from "../../../common/utils/activity-sort";
 import { Result, success, tryCatch } from "../../../common/utils/fp-utils";
-import {
-  crossTableBonus,
-  escapeLike,
-  ftsMatch,
-  ftsRank,
-  searchScore,
-} from "../../../common/utils/fts";
 import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import {
   getAnonymizedFirstName,
@@ -49,11 +39,18 @@ import {
 } from "../../../common/utils/profile-anonymization";
 import {
   accessibleResourceCondition,
-  relatedResourceCondition,
   resourceRoleExpression,
-  resourceTierExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import {
+  listingOrder,
+  listingScope,
+  creatorOrTagMatch,
+  rankedSearch,
+  readPage,
+  resourceColumns,
+} from "../../../common/utils/search-listing";
+import type { ListingFilter } from "../../../common/utils/search-listing";
 import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/resource-staffing";
 import { CreateProtocolDto, UpdateProtocolDto, ProtocolDto } from "../models/protocol.model";
 
@@ -125,166 +122,72 @@ export class ProtocolRepository {
   }
 
   private macroCountSql(userId?: string) {
-    const accessScope = accessibleResourceCondition({
-      database: this.database,
-      resourceType: "macro",
-      resourceIdColumn: macros.id,
-      organizationIdColumn: macros.organizationId,
-      visibilityColumn: macros.visibility,
-      userId,
-    });
+    const accessScope = accessibleResourceCondition(
+      resourceColumns(this.database, "macro", userId),
+    );
     return sql<number>`(select count(*)::int from ${protocolMacros}
       inner join ${macros} on ${protocolMacros.macroId} = ${macros.id}
       where ${protocolMacros.protocolId} = ${protocols.id} and ${accessScope})`;
   }
 
-  /**
-   * Shared shape behind the array and paginated listings, so both apply identical
-   * scoping, ranking and ordering and the count matches the rows exactly.
-   */
-  private buildListing(
-    search?: ProtocolFilter,
-    scope?: ResourceScope,
-    userId?: string,
-    organizationId?: string,
-    sort?: ProtocolSort,
-    filter?: ProtocolListFilter,
+  listing<T extends Record<string, SQL>>(
+    filter: ProtocolListFilter & ListingFilter & { sort?: ProtocolSort },
+    extra: T,
     activityTotals?: ReadonlyMap<string, number>,
   ) {
-    {
-      const conditions: (SQL | undefined)[] = [];
-
-      // Creator name + family enum matched at query time (alongside the name/description vector).
-      // Deactivated/deleted creators are excluded from name matching.
-      const creatorName = sql<string>`(${profiles.firstName} || ' ' || ${profiles.lastName})`;
-      const creatorMatch = (term: string) =>
-        sql`(${profiles.activated} = true AND ${isNull(profiles.deletedAt)} AND ${ilike(creatorName, `%${escapeLike(term)}%`)})`;
-      const familyText = sql<string>`${protocols.family}::text`;
-
-      if (search) {
-        conditions.push(
-          sql`(${ftsMatch(protocols.searchVector, protocols.name, search)} OR ${creatorMatch(search)} OR ${ilike(familyText, `%${escapeLike(search)}%`)})`,
-        );
-      }
-
-      const accessScope = accessibleResourceCondition({
-        forSearch: !!search,
-        database: this.database,
-        resourceType: "protocol",
-        resourceIdColumn: protocols.id,
-        organizationIdColumn: protocols.organizationId,
-        visibilityColumn: protocols.visibility,
-        userId: userId,
-      });
-      if (accessScope) {
-        conditions.push(accessScope);
-      }
-
-      // Narrow to one owning organization (the org profile's resources showcase).
-      // Applied on top of the access scope, never instead of it.
-      if (organizationId) {
-        conditions.push(eq(protocols.organizationId, organizationId));
-      }
-
-      if (scope === "related") {
-        // "Mine": authorship plus every path tying the caller to the row personally.
-        // Without a caller nothing resolves, so the scope admits nothing.
-        const related = relatedResourceCondition({
-          database: this.database,
-          resourceType: "protocol",
-          resourceIdColumn: protocols.id,
-          organizationIdColumn: protocols.organizationId,
-          userId,
-        });
-        conditions.push(userId ? or(related, eq(protocols.createdBy, userId)) : sql`false`);
-      }
-
-      if (filter?.families?.length) {
-        conditions.push(inArray(protocols.family, filter.families));
-      }
-      if (filter?.visibilities?.length) {
-        conditions.push(inArray(protocols.visibility, filter.visibilities));
-      }
-
-      const tier = resourceTierExpression({
-        forSearch: !!search,
-        database: this.database,
-        resourceType: "protocol",
-        resourceIdColumn: protocols.id,
-        organizationIdColumn: protocols.organizationId,
-        createdByColumn: protocols.createdBy,
-        userId,
-      });
-      // Browsing has no term to rank against, so it skips the scoring probes entirely.
-      const score = (
-        search
-          ? searchScore(
-              sql<number>`(${ftsRank(protocols.searchVector, protocols.name, search)} + ${crossTableBonus(
-                sql`(${creatorMatch(search)} OR ${ilike(familyText, `%${escapeLike(search)}%`)})`,
-              )})`,
-              tier,
-            )
-          : sql<number>`0::int`
-      ).as("score");
-
-      const compatibleMacroCount = this.macroCountSql(userId);
-      const sortFields = {
+    const { scope, tier } = listingScope(this.database, "protocol", filter);
+    const family = sql<string>`${protocols.family}::text`;
+    const search = rankedSearch(protocols, filter.search, tier, (term) => [
+      creatorOrTagMatch(term, family),
+    ]);
+    const where = and(
+      scope,
+      search.match,
+      filter.families?.length ? inArray(protocols.family, filter.families) : undefined,
+    );
+    const orderBy = listingOrder(
+      protocols.id,
+      search,
+      filter.sort,
+      {
         name: protocols.name,
-        family: familyText,
-        macros: compatibleMacroCount,
+        family,
+        macros: this.macroCountSql(filter.userId),
         updated: protocols.updatedAt,
         activity: activityTotalSql,
-      };
-      // Browse keeps tiers strict, with the curated `sortOrder` surviving as a
-      // within-tier tiebreak. Every ordering ends on `id` so paging is stable.
-      // Sorted columns fall back to the default order, so ties keep a familiar order.
-      const defaultOrder = [
-        desc(tier),
-        asc(protocols.sortOrder),
-        asc(protocols.name),
-        asc(protocols.id),
-      ];
-      const orderBy = sort?.length
-        ? [
-            ...sort.map(
-              ({ field, direction }) =>
-                sql`${direction === "asc" ? asc(sortFields[field]) : desc(sortFields[field])} nulls last`,
-            ),
-            ...defaultOrder,
-          ]
-        : search
-          ? [desc(score), asc(protocols.id)]
-          : defaultOrder;
-
-      const where = conditions.length > 0 ? and(...conditions) : undefined;
-
-      return {
-        where,
-        orderBy,
-        score,
-        compatibleMacroCount,
-        activitySource: sortsByActivity(sort)
-          ? activityTotalsSource(activityTotals ?? new Map())
-          : null,
-      };
-    }
-  }
-
-  private baseQuery<T extends Record<string, SQL> = Record<never, never>>(
-    score: SQL.Aliased<number>,
-    extra: T = {} as T,
-  ) {
-    return this.database
+      },
+      desc(tier),
+      asc(protocols.sortOrder),
+      asc(protocols.name),
+    );
+    const creator = eq(protocols.createdBy, profiles.userId);
+    const base = this.database
       .select({
         protocols: protocolColumns,
         firstName: getAnonymizedFirstName(),
         lastName: getAnonymizedLastName(),
-        score,
+        score: search.score,
         ...extra,
       })
       .from(protocols)
-      .innerJoin(profiles, eq(protocols.createdBy, profiles.userId))
-      .$dynamic();
+      .innerJoin(profiles, creator)
+      .where(where)
+      .orderBy(...orderBy);
+    const rows = sortsByActivity(filter.sort)
+      ? base.leftJoin(
+          activityTotalsSource(activityTotals ?? new Map()),
+          sql`${protocols.id} = activity_totals.id`,
+        )
+      : base;
+    return {
+      rows,
+      count: () =>
+        this.database
+          .select({ count: sql<number>`count(*)::int` })
+          .from(protocols)
+          .innerJoin(profiles, creator)
+          .where(where),
+    };
   }
 
   async findAll(
@@ -297,55 +200,14 @@ export class ProtocolRepository {
     filter?: ProtocolListFilter,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<ProtocolSearchRow[]>> {
-    return tryCatch(async () =>
-      (
-        await this.findAllQuery(
-          search,
-          scope,
-          userId,
-          limit,
-          organizationId,
-          sort,
-          filter,
-          activityTotals,
-        )
-      ).map(toProtocolRow),
-    );
-  }
-
-  findAllQuery(
-    search?: ProtocolFilter,
-    scope?: ResourceScope,
-    userId?: string,
-    limit?: number,
-    organizationId?: string,
-    sort?: ProtocolSort,
-    filter?: ProtocolListFilter,
-    activityTotals?: ReadonlyMap<string, number>,
-  ) {
-    const { where, orderBy, score, activitySource } = this.buildListing(
-      search,
-      scope,
-      userId,
-      organizationId,
-      sort,
-      filter,
-      activityTotals,
-    );
-
-    let query = this.baseQuery(score);
-    if (activitySource) {
-      query = query.leftJoin(activitySource, sql`${protocols.id} = activity_totals.id`);
-    }
-    if (where) {
-      query = query.where(where);
-    }
-    query = query.orderBy(...orderBy);
-    if (limit !== undefined) {
-      query = query.limit(limit);
-    }
-
-    return query;
+    return tryCatch(async () => {
+      const { rows } = this.listing(
+        { search, scope, userId, organizationId, sort, ...filter },
+        {},
+        activityTotals,
+      );
+      return (await (limit === undefined ? rows : rows.limit(limit))).map(toProtocolRow);
+    });
   }
 
   /**
@@ -410,45 +272,18 @@ export class ProtocolRepository {
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<{ items: PaginatedProtocolRow[]; totalCount: number }>> {
     return tryCatch(async () => {
-      const { where, orderBy, score, activitySource, compatibleMacroCount } = this.buildListing(
-        search,
-        scope,
-        userId,
-        organizationId,
-        sort,
-        filter,
+      const listing = this.listing(
+        { search, scope, userId, organizationId, sort, ...filter },
+        { compatibleMacroCount: this.macroCountSql(userId) },
         activityTotals,
       );
-
-      let rows = this.baseQuery(score, { compatibleMacroCount });
-      if (activitySource) {
-        rows = rows.leftJoin(activitySource, sql`${protocols.id} = activity_totals.id`);
-      }
-      let total = this.database
-        .select({ count: sql<number>`count(*)::int` })
-        .from(protocols)
-        .innerJoin(profiles, eq(protocols.createdBy, profiles.userId))
-        .$dynamic();
-
-      if (where) {
-        rows = rows.where(where);
-        total = total.where(where);
-      }
-
-      const [items, [{ count }]] = await Promise.all([
-        rows
-          .orderBy(...orderBy)
-          .limit(pageSize)
-          .offset((page - 1) * pageSize),
-        total,
-      ]);
-
+      const { items, totalCount } = await readPage(listing, page, pageSize);
       return {
         items: items.map((item) => ({
           ...toProtocolRow(item),
           compatibleMacroCount: item.compatibleMacroCount,
         })),
-        totalCount: count,
+        totalCount,
       };
     });
   }

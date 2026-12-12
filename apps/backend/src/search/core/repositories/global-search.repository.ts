@@ -58,21 +58,21 @@ export class GlobalSearchRepository {
       const branches: SearchBranch[] = [
         {
           type: "experiment",
-          query: this.experimentRepository.findAllQuery(userId, undefined, undefined, query, limit),
+          query: this.experimentRepository.listing({ userId, search: query }).rows.limit(limit),
         },
         {
           type: "protocol",
-          query: this.protocolRepository.findAllQuery(query, undefined, userId, limit),
+          query: this.protocolRepository.listing({ userId, search: query }, {}).rows.limit(limit),
           meta: sql`family`,
         },
         {
           type: "macro",
-          query: this.macroRepository.findAllQuery({ search: query, userId }, limit),
+          query: this.macroRepository.listing({ search: query, userId }, {}).rows.limit(limit),
           meta: sql`language`,
         },
         {
           type: "workbook",
-          query: this.workbookRepository.findAllQuery({ search: query, userId }, limit),
+          query: this.workbookRepository.listing({ search: query, userId }).rows.limit(limit),
         },
         ...(includeCalibrations
           ? [
