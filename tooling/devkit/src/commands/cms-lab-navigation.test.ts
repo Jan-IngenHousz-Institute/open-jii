@@ -41,6 +41,7 @@ function link(id: string) {
 class FakeContentful {
   readonly calls: Call[] = [];
   readonly entries = new Map<string, Stored>();
+  afterPublish?: (id: string) => void;
   private created = 0;
   readonly request = vi.fn<typeof fetch>((input, init) =>
     Promise.resolve(this.respond(input, init ?? {})),
@@ -120,6 +121,7 @@ class FakeContentful {
     if (published) {
       entry.sys.publishedVersion = entry.sys.version;
       entry.sys.version += 1;
+      this.afterPublish?.(id);
     } else {
       entry.fields = body?.fields ?? entry.fields;
       entry.sys.version += 1;
@@ -279,6 +281,25 @@ describe("apply", () => {
 
     await expect(navigation.apply("footer1", 2, "master")).rejects.toThrow("reviewed 2");
     expect(fake.writes()).toEqual([]);
+  });
+
+  it("leaves the footer untouched if an editor republishes it while the Lab button is being saved", async () => {
+    const { fake, navigation } = setup();
+    fake.footer();
+    fake.afterPublish = (id) => {
+      if (id !== "new1") return;
+      fake.seed(
+        "footer1",
+        "footer",
+        { navigationButtons: { "en-US": [link("home"), link("news")] } },
+        { version: 5, publishedVersion: 4 },
+      );
+    };
+
+    await expect(navigation.apply("footer1", 3, "master")).rejects.toThrow(
+      "Footer footer1 changed while the button was being saved",
+    );
+    expect(fake.writes()).toEqual(["POST entries", "PUT entries/new1/published"]);
   });
 
   it.each([undefined, "", "staging"])(

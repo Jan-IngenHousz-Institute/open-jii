@@ -419,6 +419,17 @@ reviewed and the named environment is the configured one. It creates and publish
 needed, appends it to the lists that lack it and publishes the footer. A second run changes nothing.
 Every write lands in `.claude/contentful-writes.log`.
 
+If `apply` stops partway through, check the entries in the same Contentful environment.
+
+- If the Lab button is still a draft, fix any validation errors and publish it. The draft blocks
+  another run.
+- If the button is live but the footer failed to publish, keep the button. Publish the footer only
+  if the pending changes are the Lab links you reviewed. If you see other edits, ask the editor
+  to resolve them first.
+
+Run `inspect --footer-id <id>` again. If links are still missing, review the new plan and retry
+`apply` with the current footer version. It reuses the published button.
+
 ## A local session without a browser
 
 ```bash
