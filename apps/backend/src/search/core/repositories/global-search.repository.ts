@@ -5,7 +5,7 @@ import type {
   SearchResult,
   SearchResultType,
 } from "@repo/api/domains/search/search.schema";
-import { experimentDashboards, experimentVisualizations, sql } from "@repo/database";
+import { asc, desc, experimentDashboards, experimentVisualizations, sql } from "@repo/database";
 import type { DatabaseInstance, SQL, SQLWrapper } from "@repo/database";
 
 import { tryCatch } from "../../../common/utils/fp-utils";
@@ -21,7 +21,7 @@ import { OrganizationRepository } from "../../../organizations/core/repositories
 import { ProtocolRepository } from "../../../protocols/core/repositories/protocol.repository";
 import { WorkbookRepository } from "../../../workbooks/core/repositories/workbook.repository";
 
-export type SearchScope = Pick<GlobalSearchQuery, "types" | "excludeTypes">;
+export type SearchScope = Pick<GlobalSearchQuery, "types" | "excludeTypes" | "sort">;
 
 type RankedResult = SearchResult & { score: number };
 
@@ -33,10 +33,15 @@ type Candidate = RankedResult & {
   > | null;
 };
 
+interface Limitable {
+  limit(size: number): SQLWrapper;
+}
+
 interface SearchBranch {
   type: SearchResultType;
-  build: () => { limit(size: number): SQLWrapper };
-  display?: SQL;
+  build: () => Limitable & { $dynamic(): { orderBy(...columns: SQL[]): Limitable } };
+  title?: SQL;
+  subtitle?: SQL;
   meta?: SQL;
   parent?: SQL;
   calibrationFields?: SQL;
@@ -62,7 +67,7 @@ export class GlobalSearchRepository {
     query: string,
     limit: number,
     includeCalibrations: boolean,
-    { types, excludeTypes }: SearchScope = {},
+    { types, excludeTypes, sort }: SearchScope = {},
   ) {
     return tryCatch(async () => {
       const filter = { userId, search: query };
@@ -105,7 +110,8 @@ export class GlobalSearchRepository {
         {
           type: "device",
           build: () => this.deviceRepository.listing(filter).rows,
-          display: sql`coalesce(name,serial_number) as title, case when name is not null then serial_number end as subtitle`,
+          title: sql`coalesce(name, serial_number)`,
+          subtitle: sql`case when name is not null then serial_number end`,
           meta: sql`device_type`,
         },
       ];
@@ -117,19 +123,40 @@ export class GlobalSearchRepository {
       );
       if (!selected.length) return [];
 
-      const statement = sql.join(
+      const order = sort?.[0];
+      const byName = order?.direction === "desc" ? desc : asc;
+      const candidates = sql.join(
         selected.map(
-          ({ type, build, display, meta, parent, calibrationFields }, index) => sql`
-            select ${type}::text as type, id, ${display ?? sql`name as title, description as subtitle`},
-                   ${meta ?? sql`null`}::text as meta, ${parent ?? sql`null`}::jsonb as parent,
-                   score, ${index}::int as branch_order,
-                   ${calibrationFields ?? sql`null`}::jsonb as calibration_fields
-            from (${build().limit(limit)}) as candidate
-          `,
+          (
+            {
+              type,
+              build,
+              title = sql`name`,
+              subtitle = sql`description`,
+              meta,
+              parent,
+              calibrationFields,
+            },
+            index,
+          ) => {
+            const listing = build();
+            // The same collation and tie-breaks must determine which rows survive both limits.
+            const rows = order ? listing.$dynamic().orderBy(byName(title), sql`id`) : listing;
+            return sql`
+              select ${type}::text as type, id, ${title} as title, ${subtitle} as subtitle,
+                     ${meta ?? sql`null`}::text as meta, ${parent ?? sql`null`}::jsonb as parent,
+                     score, ${index}::int as branch_order,
+                     ${calibrationFields ?? sql`null`}::jsonb as calibration_fields
+              from (${rows.limit(limit)}) as candidate
+            `;
+          },
         ),
         sql` union all `,
       );
-      const rows = await this.database.execute<Candidate>(statement);
+      const sortKey = order ? byName(sql`title`) : sql`score desc`;
+      const rows = await this.database.execute<Candidate>(
+        sql`${candidates} order by ${sortKey}, id, branch_order`,
+      );
 
       // Calibration fields must pass the same checks as the list before the global cutoff.
       for (const { meta, calibration_fields } of rows) {
@@ -138,12 +165,7 @@ export class GlobalSearchRepository {
         }
       }
 
-      // Preserve the stable merge order even if two kinds share an ID and score.
       return rows
-        .sort(
-          (a, b) =>
-            b.score - a.score || a.id.localeCompare(b.id) || a.branch_order - b.branch_order,
-        )
         .slice(0, limit)
         .map(({ branch_order: _order, calibration_fields: _calibrationFields, ...row }) => row);
     });
