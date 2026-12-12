@@ -16,7 +16,11 @@ export class DeleteWorkbookUseCase {
     private readonly deletionNotifier: ResourceDeletedNotifier,
   ) {}
 
-  async execute(id: string, userId: string): Promise<Result<void>> {
+  async execute(
+    id: string,
+    userId: string,
+    allowVisibleAttachments = false,
+  ): Promise<Result<void>> {
     this.logger.log({
       msg: "Deleting workbook",
       operation: "deleteWorkbook",
@@ -43,9 +47,13 @@ export class DeleteWorkbookUseCase {
 
     const members = await this.sharingRepository.listMemberIds("workbook", id);
 
-    const deleteResult = await this.workbookRepository.delete(id);
+    const deleteResult = await this.workbookRepository.delete(
+      id,
+      allowVisibleAttachments ? userId : undefined,
+    );
 
     if (deleteResult.isFailure()) {
+      if (deleteResult.error.code === "CONFLICT") return deleteResult;
       this.logger.error({
         msg: "Failed to delete workbook from database",
         errorCode: ErrorCodes.WORKBOOK_DELETE_FAILED,

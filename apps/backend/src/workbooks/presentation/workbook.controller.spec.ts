@@ -1,13 +1,16 @@
 import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
 
+import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
 import type { WorkbookPaginatedList } from "@repo/api/domains/workbook/workbook.schema";
+import { eq, experiments, resourceGrants, workbookVersions } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
+import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { assertSuccess, success, failure, AppError } from "../../common/utils/fp-utils";
 import { TestHarness } from "../../test/test-harness";
-import type { SuperTestResponse } from "../../test/test-harness";
+import type { MockAnalyticsAdapter, SuperTestResponse } from "../../test/test-harness";
 import { CreateWorkbookUseCase } from "../application/use-cases/create-workbook/create-workbook";
 import { DeleteWorkbookUseCase } from "../application/use-cases/delete-workbook/delete-workbook";
 import { GetWorkbookVersionUseCase } from "../application/use-cases/get-workbook-version/get-workbook-version";
@@ -400,6 +403,105 @@ describe("WorkbookController", () => {
         .withAuth(testUserId)
         .send({ name: "Nope" })
         .expect(StatusCodes.NOT_FOUND);
+    });
+  });
+
+  describe("workbook usage", () => {
+    let analytics: MockAnalyticsAdapter;
+    beforeEach(() => {
+      vi.spyOn(testApp.module.get(AuthorizationService), "can").mockRestore();
+      analytics = testApp.module.get(AnalyticsAdapter);
+    });
+
+    afterEach(() => analytics.reset());
+
+    it.each([
+      { enabled: false, mixed: false },
+      { enabled: true, mixed: false },
+      { enabled: true, mixed: true },
+    ])(
+      "protects hidden attachments with flag $enabled and mixed usage $mixed",
+      async ({ enabled, mixed }) => {
+        analytics.setFlag(FEATURE_FLAGS.WORKBOOK_DELETION, enabled);
+        const other = await testApp.createTestUser({});
+        const { id } = await testApp.createWorkbook({ name: "Shared", createdBy: testUserId });
+        const grant = await testApp.addResourceAdmin("workbook", id, other);
+        const { experiment } = await testApp.createExperiment({
+          name: "Hidden trial",
+          userId: other,
+        });
+        if (mixed) {
+          await testApp.createExperiment({ name: "Visible trial", userId: testUserId });
+        }
+        await testApp.database.update(experiments).set({ workbookId: id });
+
+        const path = testApp.resolveOrpcPath(contract.workbooks.getWorkbook, { id });
+        for (const userId of [other, testUserId]) {
+          const response = await testApp.get(path).withAuth(userId).expect(StatusCodes.OK);
+          const expected = { id, experimentCount: userId === other || mixed ? 1 : 0 };
+          expect(response.body).toMatchObject(expected);
+        }
+        const refused = await testApp
+          .delete(path)
+          .withAuth(testUserId)
+          .expect(StatusCodes.CONFLICT);
+        expect(refused.body).toMatchObject({ message: "This workbook cannot be deleted." });
+        expect(JSON.stringify(refused.body)).not.toContain(experiment.id);
+        expect(JSON.stringify(refused.body)).not.toContain(experiment.name);
+        expect(
+          await testApp.database
+            .select()
+            .from(resourceGrants)
+            .where(eq(resourceGrants.id, grant.id)),
+        ).toHaveLength(1);
+        expect(
+          await testApp.database
+            .select()
+            .from(experiments)
+            .where(eq(experiments.id, experiment.id)),
+        ).toMatchObject([{ workbookId: id }]);
+      },
+    );
+
+    it("requires the deletion flag for an attachment the manager can see", async () => {
+      const { id } = await testApp.createWorkbook({ name: "In use", createdBy: testUserId });
+      const { experiment } = await testApp.createExperiment({
+        name: "My trial",
+        userId: testUserId,
+      });
+      await testApp.database
+        .update(experiments)
+        .set({ workbookId: id })
+        .where(eq(experiments.id, experiment.id));
+      const path = testApp.resolveOrpcPath(contract.workbooks.deleteWorkbook, { id });
+      await testApp.delete(path).withAuth(testUserId).expect(StatusCodes.CONFLICT);
+      analytics.setFlag(FEATURE_FLAGS.WORKBOOK_DELETION, true);
+      await testApp.delete(path).withAuth(testUserId).expect(StatusCodes.NO_CONTENT);
+    });
+
+    it("protects an archived attachment until detached, even when a historical pin remains", async () => {
+      analytics.setFlag(FEATURE_FLAGS.WORKBOOK_DELETION, true);
+      const { id } = await testApp.createWorkbook({ name: "Pinned", createdBy: testUserId });
+      const [version] = await testApp.database
+        .insert(workbookVersions)
+        .values({ workbookId: id, version: 1, cells: [], createdBy: testUserId })
+        .returning();
+      const { experiment } = await testApp.createExperiment({
+        name: "Archived",
+        userId: testUserId,
+        status: "archived",
+      });
+      await testApp.database
+        .update(experiments)
+        .set({ workbookId: id, workbookVersionId: version.id })
+        .where(eq(experiments.id, experiment.id));
+      const path = testApp.resolveOrpcPath(contract.workbooks.deleteWorkbook, { id });
+      await testApp.delete(path).withAuth(testUserId).expect(StatusCodes.CONFLICT);
+      await testApp.database
+        .update(experiments)
+        .set({ workbookId: null })
+        .where(eq(experiments.id, experiment.id));
+      await testApp.delete(path).withAuth(testUserId).expect(StatusCodes.NO_CONTENT);
     });
   });
 

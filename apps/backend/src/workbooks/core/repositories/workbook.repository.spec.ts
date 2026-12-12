@@ -7,6 +7,7 @@ import { and, eq, experiments, resourceGrants, sql } from "@repo/database";
 import { assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
 import type { SuperTestResponse } from "../../../test/test-harness";
+import type { WorkbookFilter } from "./workbook.repository";
 import { WorkbookRepository } from "./workbook.repository";
 
 describe("WorkbookRepository", () => {
@@ -37,6 +38,86 @@ describe("WorkbookRepository", () => {
     assertSuccess(result);
     return result.value.map((workbook) => workbook.name);
   };
+
+  describe("visible experiment counts", () => {
+    it("orders the list and each page by the count the reader sees on the workbook", async () => {
+      const reader = await testApp.createTestUser({});
+      const unused = await testApp.createWorkbook({ name: "Alpha", createdBy: reader });
+      const used = await testApp.createWorkbook({ name: "Bravo", createdBy: reader });
+      const { experiment } = await testApp.createExperiment({
+        name: "Private trial",
+        userId: testUserId,
+        visibility: "private",
+      });
+      await testApp.database
+        .update(experiments)
+        .set({ workbookId: used.id })
+        .where(eq(experiments.id, experiment.id));
+
+      for (const userId of [testUserId, reader]) {
+        const filter: WorkbookFilter = { userId, sort: [{ field: "usedBy", direction: "desc" }] };
+        const empty = { id: unused.id, experimentCount: 0 };
+        const linked = { id: used.id, experimentCount: userId === testUserId ? 1 : 0 };
+        const expected = userId === testUserId ? [linked, empty] : [empty, linked];
+
+        const detail = await repository.findById(used.id, userId);
+        assertSuccess(detail);
+        expect(detail.value).toMatchObject(linked);
+        const list = await repository.findAll(filter);
+        assertSuccess(list);
+        expect(list.value).toMatchObject(expected);
+        for (const [index, item] of expected.entries()) {
+          const page = await repository.findPage(index + 1, 1, filter);
+          assertSuccess(page);
+          expect(page.value).toMatchObject({ totalCount: 2, items: [item] });
+        }
+      }
+    });
+
+    it("counts public and shared experiments once, respects revocation and skips archived rows", async () => {
+      const reader = await testApp.createTestUser({});
+      const workbook = await testApp.createWorkbook({ name: "Field guide", createdBy: reader });
+      const { experiment } = await testApp.createExperiment({
+        name: "Private",
+        userId: testUserId,
+      });
+      await testApp.createExperiment({ name: "Public", userId: testUserId, visibility: "public" });
+      await testApp.createExperiment({
+        name: "Archived",
+        userId: testUserId,
+        visibility: "public",
+        status: "archived",
+      });
+      await testApp.database.update(experiments).set({ workbookId: workbook.id });
+
+      const grant = await testApp.addExperimentCollaborator(experiment.id, reader);
+      const team = await testApp.createTeam(await testApp.personalOrganizationId(reader));
+      await testApp.addTeamMember(team, reader);
+      const teamGrant = await testApp.addResourceGrant({
+        resourceType: "experiment",
+        resourceId: experiment.id,
+        granteeType: "team",
+        granteeId: team,
+        role: "viewer",
+      });
+      const shared = await repository.findAll({ userId: reader, search: "Field" });
+      assertSuccess(shared);
+      expect(shared.value).toMatchObject([{ id: workbook.id, experimentCount: 2 }]);
+      const anonymous = await repository.findById(workbook.id);
+      assertSuccess(anonymous);
+      expect(anonymous.value?.experimentCount).toBe(1);
+
+      await testApp.removeResourceGrant(grant.id);
+      const throughTeam = await repository.findById(workbook.id, reader);
+      assertSuccess(throughTeam);
+      expect(throughTeam.value?.experimentCount).toBe(2);
+
+      await testApp.removeResourceGrant(teamGrant.id);
+      const revoked = await repository.findById(workbook.id, reader);
+      assertSuccess(revoked);
+      expect(revoked.value?.experimentCount).toBe(1);
+    });
+  });
 
   describe("findAll search coverage", () => {
     it.each([

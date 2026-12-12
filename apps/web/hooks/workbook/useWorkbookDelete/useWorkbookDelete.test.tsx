@@ -42,6 +42,7 @@ describe("useWorkbookDelete", () => {
 
     const detailKey = orpc.workbooks.getWorkbook.queryKey({ input: { id: "wb-3" } });
     const queryClient = createTestQueryClient();
+    queryClient.setQueryDefaults(detailKey, { gcTime: Infinity });
     queryClient.setQueryData(detailKey, createWorkbookDetail({ id: "wb-3" }));
 
     const { result } = renderHook(() => useWorkbookDelete(), { queryClient });
@@ -53,6 +54,26 @@ describe("useWorkbookDelete", () => {
     await waitFor(() => {
       expect(queryClient.getQueryData(detailKey)).toBeUndefined();
     });
+  });
+
+  it("keeps the workbook detail when the server refuses deletion", async () => {
+    server.mount(contract.workbooks.deleteWorkbook, {
+      status: 409,
+      body: { message: "This workbook cannot be deleted." },
+    });
+
+    const input = { id: "wb-4" };
+    const detailKey = orpc.workbooks.getWorkbook.queryKey({ input });
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryDefaults(detailKey, { gcTime: Infinity });
+    const workbook = createWorkbookDetail({ ...input, experimentCount: 0 });
+    queryClient.setQueryData(detailKey, workbook);
+    const { result } = renderHook(() => useWorkbookDelete(), { queryClient });
+
+    act(() => result.current.mutate(input));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(queryClient.getQueryData(detailKey)).toEqual(workbook);
   });
 
   it("invalidates workbooks query on settled", async () => {

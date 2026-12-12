@@ -34,7 +34,7 @@ import {
   activityTotalSql,
   sortsByActivity,
 } from "../../../common/utils/activity-sort";
-import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
 import {
   crossTableBonus,
   escapeLike,
@@ -87,6 +87,7 @@ const { searchVector: _workbookSearchVector, ...workbookColumns } = getTableColu
 // List queries additionally drop `cells`: the list contract doesn't expose them and
 // they are by far the heaviest column.
 const { cells: _workbookCells, ...workbookListColumns } = workbookColumns;
+const experimentCountAlias = "experiment_count";
 
 // Null until the workbook's first version is published.
 function latestVersionSql() {
@@ -95,12 +96,26 @@ function latestVersionSql() {
   >`(select max(${workbookVersions.version}) from ${workbookVersions} where ${workbookVersions.workbookId} = ${workbooks.id})`;
 }
 
-// Number of experiments currently referencing a workbook. A correlated subquery
-// keeps findAll/findById single-query (no N+1).
-function experimentCountSql() {
-  return sql<number>`(select count(*)::int from ${experiments} where ${experiments.workbookId} = ${workbooks.id})`.mapWith(
-    Number,
+function visibleExperimentCondition(database: DatabaseInstance, userId?: string) {
+  return and(
+    ne(experiments.status, "archived"),
+    accessibleResourceCondition({
+      database,
+      resourceType: "experiment",
+      resourceIdColumn: experiments.id,
+      organizationIdColumn: experiments.organizationId,
+      visibilityColumn: experiments.visibility,
+      userId,
+    }),
   );
+}
+
+function experimentCountSql(database: DatabaseInstance, userId?: string) {
+  return sql<number>`(
+    select count(*)::int from ${experiments}
+    where ${experiments.workbookId} = ${workbooks.id}
+      and ${visibleExperimentCondition(database, userId)}
+  )`.mapWith(Number);
 }
 
 // Cells grouped by raw `type` for list badges. Computed in SQL on purpose: it works
@@ -195,12 +210,6 @@ export class WorkbookRepository {
       const creatorName = sql<string>`(${profiles.firstName} || ' ' || ${profiles.lastName})`;
       const creatorMatch = (term: string) =>
         sql`(${profiles.activated} = true AND ${isNull(profiles.deletedAt)} AND ${ilike(creatorName, `%${escapeLike(term)}%`)})`;
-      // Match the name/description of a linked, non-archived experiment. Scoped
-      // through the same shared predicate as the protocol/macro matches below, so
-      // "which experiments may this caller discover" has one definition: public, a
-      // grant of any kind, or membership of the owning org. The owning-org arm is
-      // what covers the caller's *own* private experiments — they hold no grant on
-      // what they own.
       const linkedExperimentMatch = (term: string) =>
         exists(
           this.database
@@ -209,15 +218,7 @@ export class WorkbookRepository {
             .where(
               and(
                 eq(experiments.workbookId, workbooks.id),
-                ne(experiments.status, "archived"),
-                accessibleResourceCondition({
-                  database: this.database,
-                  resourceType: "experiment",
-                  resourceIdColumn: experiments.id,
-                  organizationIdColumn: experiments.organizationId,
-                  visibilityColumn: experiments.visibility,
-                  userId: filter?.userId,
-                }),
+                visibleExperimentCondition(this.database, filter?.userId),
                 ftsMatch(experiments.searchVector, experiments.name, term),
               ),
             ),
@@ -342,7 +343,7 @@ export class WorkbookRepository {
       >`nullif(trim(concat_ws(' ', ${getAnonymizedFirstName()}, ${getAnonymizedLastName()})), '')`;
       const sortFields = {
         name: workbooks.name,
-        usedBy: experimentCountSql(),
+        usedBy: sql.identifier(experimentCountAlias),
         user: authorName,
         updated: workbooks.updatedAt,
         activity: activityTotalSql,
@@ -374,13 +375,13 @@ export class WorkbookRepository {
     }
   }
 
-  private baseQuery(score: SQL<number>) {
+  private baseQuery(score: SQL<number>, userId?: string) {
     return this.database
       .select({
         workbooks: workbookListColumns,
         firstName: getAnonymizedFirstName(),
         lastName: getAnonymizedLastName(),
-        experimentCount: experimentCountSql(),
+        experimentCount: experimentCountSql(this.database, userId).as(experimentCountAlias),
         cellTypeCounts: cellTypeCountsSql(),
         score,
       })
@@ -397,7 +398,7 @@ export class WorkbookRepository {
     return tryCatch(async () => {
       const { where, orderBy, score, activitySource } = this.buildListing(filter, activityTotals);
 
-      let query = this.baseQuery(score);
+      let query = this.baseQuery(score, filter?.userId);
       if (activitySource) {
         query = query.leftJoin(activitySource, sql`${workbooks.id} = activity_totals.id`);
       }
@@ -472,7 +473,7 @@ export class WorkbookRepository {
     return tryCatch(async () => {
       const { where, orderBy, score, activitySource } = this.buildListing(filter, activityTotals);
 
-      let rows = this.baseQuery(score);
+      let rows = this.baseQuery(score, filter?.userId);
       if (activitySource) {
         rows = rows.leftJoin(activitySource, sql`${workbooks.id} = activity_totals.id`);
       }
@@ -499,7 +500,7 @@ export class WorkbookRepository {
     });
   }
 
-  async findById(id: string): Promise<Result<WorkbookDto | null>> {
+  async findById(id: string, userId?: string): Promise<Result<WorkbookDto | null>> {
     return tryCatch(async () => {
       const result = await this.database
         .select({
@@ -507,7 +508,7 @@ export class WorkbookRepository {
           firstName: getAnonymizedFirstName(),
           lastName: getAnonymizedLastName(),
           organizationName: owningOrganizationNameSql("workbooks"),
-          experimentCount: experimentCountSql(),
+          experimentCount: experimentCountSql(this.database, userId),
         })
         .from(workbooks)
         .innerJoin(profiles, eq(workbooks.createdBy, profiles.userId))
@@ -568,7 +569,7 @@ export class WorkbookRepository {
     });
   }
 
-  async delete(id: string): Promise<Result<WorkbookDto[]>> {
+  async delete(id: string, allowVisibleAttachmentsFor?: string): Promise<Result<WorkbookDto[]>> {
     return tryCatch(async () => {
       // One transaction: the grants table is polymorphic (no FK cascade) so it must
       // be cleaned by hand, and a delete that failed after a committed cleanup
@@ -576,6 +577,24 @@ export class WorkbookRepository {
       // stripping collaborators' access while the API reported failure.
       const results = await this.database.transaction(async (tx) => {
         await lockStaffedResource(tx, "workbook", id, "update");
+
+        // The FK would silently detach experiments. Check after locking the workbook
+        // so a concurrent attachment cannot slip in before deletion.
+        const blockers = await tx
+          .select({ id: experiments.id })
+          .from(experiments)
+          .where(
+            and(
+              eq(experiments.workbookId, id),
+              allowVisibleAttachmentsFor
+                ? sql`(${visibleExperimentCondition(this.database, allowVisibleAttachmentsFor)}) is not true`
+                : undefined,
+            ),
+          )
+          .limit(1);
+        if (blockers.length > 0) {
+          throw AppError.conflict("This workbook cannot be deleted.");
+        }
 
         await deleteResourceGrants(tx, "workbook", id);
 
