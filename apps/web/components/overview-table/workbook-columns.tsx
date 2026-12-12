@@ -2,11 +2,6 @@
 
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
-import { ResourceMetricsCell } from "@/components/overview-table/resource-metrics-cell";
-import { ownName, personName } from "@/components/people/person-name";
-import { LocalTime } from "@/components/shared/local-time";
-import { UserAvatar } from "@/components/user-avatar";
-import { VisibilityBadge } from "@/components/visibility/visibility-badge";
 import { WorkbookCellSummary } from "@/components/workbook/workbook-cell-summary";
 import { useLocale } from "@/hooks/useLocale";
 import { useWorkbookCreate } from "@/hooks/workbook/useWorkbookCreate/useWorkbookCreate";
@@ -28,8 +23,10 @@ import {
 import { toast } from "@repo/ui/hooks/use-toast";
 import { cn } from "@repo/ui/lib/utils";
 
+import { ListAuthorCell } from "./list-author-cell";
 import type { OverviewTableColumn } from "./overview-table";
 import { overviewTableText } from "./overview-table";
+import { resourceNameColumn, activityColumn, updatedColumn } from "./resource-columns";
 
 function WorkbookActionsCell({ workbook, href }: { workbook: WorkbookListItem; href: string }) {
   const { t } = useTranslation("workbook");
@@ -110,30 +107,11 @@ export function getWorkbookColumns(
   locale: string,
 ): OverviewTableColumn<WorkbookListEntry, WorkbookSort[number]["field"]>[] {
   return [
-    {
-      header: t("workbooks.columns.name"),
-      sortId: "name",
-      cell: (workbook, href) => (
-        <>
-          <div className="flex min-w-0 items-center gap-2">
-            <IntentLink
-              href={href}
-              title={workbook.name}
-              onClick={(e) => e.stopPropagation()}
-              className={cn(
-                "focus-visible:ring-primary/40 focus-visible:outline-hidden min-w-0 truncate text-[13px] font-semibold hover:underline focus-visible:ring-2",
-                overviewTableText.strong,
-              )}
-            >
-              {workbook.name}
-            </IntentLink>
-            {/* Only when private: "public" is the unremarkable default. */}
-            <VisibilityBadge visibility={workbook.visibility} privateOnly className="shrink-0" />
-          </div>
-          <WorkbookCellSummary counts={workbook.cellTypeCounts ?? {}} className="mt-1.5" />
-        </>
+    resourceNameColumn(t("workbooks.columns.name"), {
+      summary: (row: WorkbookListEntry) => (
+        <WorkbookCellSummary counts={row.cellTypeCounts ?? {}} className="mt-1.5" />
       ),
-    },
+    }),
     {
       header: t("workbooks.columns.usedBy"),
       sortId: "usedBy",
@@ -155,41 +133,10 @@ export function getWorkbookColumns(
       header: t("workbooks.columns.user"),
       sortId: "user",
       className: "hidden w-48 xl:table-cell",
-      cell: (workbook) => {
-        const author = { displayName: workbook.createdByName };
-        const authorName = personName(author, t);
-        return (
-          <div className="flex items-center gap-2">
-            <UserAvatar name={ownName(author) ?? ""} className="size-6 text-[10px]" />
-            <span
-              title={authorName}
-              className={cn("min-w-0 truncate text-[13px]", overviewTableText.muted)}
-            >
-              {authorName}
-            </span>
-          </div>
-        );
-      },
+      cell: (workbook) => <ListAuthorCell displayName={workbook.createdByName} />,
     },
-    {
-      header: t("workbooks.columns.activity"),
-      sortId: "activity",
-      // Gated like the other secondary columns: ungated, it left the name ~90px.
-      className: "hidden w-48 lg:table-cell",
-      cell: (workbook) => (
-        <ResourceMetricsCell activity={workbook.activity ?? null} windowDays={30} kind="workbook" />
-      ),
-    },
-    {
-      header: t("workbooks.columns.updated"),
-      sortId: "updated",
-      className: "hidden w-40 lg:table-cell",
-      cell: (workbook) => (
-        <span className={cn("text-[13px] tabular-nums", overviewTableText.muted)}>
-          <LocalTime value={workbook.updatedAt} locale={locale} />
-        </span>
-      ),
-    },
+    activityColumn(t("workbooks.columns.activity"), "workbook"),
+    updatedColumn(t("workbooks.columns.updated"), locale),
     {
       header: null,
       className: "w-14 px-3",

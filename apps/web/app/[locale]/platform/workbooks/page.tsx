@@ -1,39 +1,17 @@
 import { ListWorkbooks } from "@/components/list-workbooks";
-import { ResourceMetricsSummary } from "@/components/metrics/resource-metrics-summary";
-import { PageContainer } from "@/components/page-container";
-import { PrefetchedQueries } from "@/components/server-prefetch/prefetched-queries";
-import { workbooksListQuery } from "@/hooks/workbook/useWorkbooks/workbooks-list-query";
-import type { Metadata } from "next";
+import type { ResourcePageProps } from "@/components/resource-list/resource-list-page";
+import {
+  ResourceListPage,
+  resourcePageMetadata,
+} from "@/components/resource-list/resource-list-page";
+import { workbooksListQuery } from "@/hooks/resource-list-queries";
 
-import initTranslations from "@repo/i18n/server";
+export const generateMetadata = resourcePageMetadata("workbooks.title", "workbook");
 
-interface WorkbookPageProps {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string; sort?: string; visibility?: string }>;
-}
-
-export async function generateMetadata({
-  params,
-}: Pick<WorkbookPageProps, "params">): Promise<Metadata> {
-  const { locale } = await params;
-  const { t } = await initTranslations({ locale, namespaces: ["workbook"] });
-
-  return { title: t("workbooks.title") };
-}
-
-export default async function WorkbookPage({ searchParams }: WorkbookPageProps) {
-  // Only the default view is fetched ahead; other views use the client's parsing.
-  const { q, sort, visibility } = await searchParams;
-  const isDefaultView = !q && !sort && !visibility;
-
+export default async function WorkbookPage({ searchParams }: ResourcePageProps) {
   return (
-    <PageContainer width="fluid" className="space-y-6">
-      <ResourceMetricsSummary kind="workbook" />
-      <PrefetchedQueries
-        queries={(utils) => (isDefaultView ? [workbooksListQuery(utils, { page: 1 })] : [])}
-      >
-        <ListWorkbooks />
-      </PrefetchedQueries>
-    </PageContainer>
+    <ResourceListPage kind="workbook" params={await searchParams} query={workbooksListQuery}>
+      <ListWorkbooks />
+    </ResourceListPage>
   );
 }
