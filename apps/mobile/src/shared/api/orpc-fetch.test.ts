@@ -98,11 +98,11 @@ describe("orpcFetch", () => {
     expect(cache.getQueryData(key)).toEqual(data);
   });
 
-  it("reads a previous build's saved experiment and workbook without a network request", () => {
+  it("reads a previous build's saved experiment and workbook without a network request", async () => {
     const previous = new QueryClient();
     const rows = [{ id: "saved", workbookId: "w1", workbookVersionId: "v1" }];
     const version = { id: "v1", cells: [] };
-    const flow = { experimentId: "saved" };
+    const flow = { workbookVersionId: "v1" };
     const discover = experimentDirectoryQuery("a", "leaf").queryKey;
     // These keys came from the old contract. An upgrade must read them as stored.
     previous.setQueryData(
@@ -123,11 +123,12 @@ describe("orpcFetch", () => {
     const restored = new QueryClient();
     hydrate(restored, JSON.parse(JSON.stringify(snapshot)) as unknown);
     const saved = lists.experiments.listExperiments.queryKey({ input: { scope: "related" } });
-    const workbook = orpc.workbooks.getWorkbookVersion.queryKey({
+    const workbook = orpc.workbooks.getWorkbookVersion.queryOptions({
       input: { id: "w1", versionId: "v1" },
+      staleTime: Infinity,
     });
     expect(restored.getQueryData(saved)).toEqual(rows);
-    expect(restored.getQueryData(workbook)).toEqual(version);
+    await expect(restored.fetchQuery(workbook)).resolves.toEqual(version);
     expect(restored.getQueryData(["precache-experiment-data", "saved"])).toEqual(flow);
     expect(restored.getQueryData(discover)).toBeUndefined();
     expect(mockFetch).not.toHaveBeenCalled();
