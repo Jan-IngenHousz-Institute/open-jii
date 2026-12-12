@@ -4,6 +4,7 @@ import { unwrapAuthResult } from "@/hooks/organization/auth-organization-result"
 import {
   invalidateFamilies,
   organizationMembershipFamilies,
+  resetOrganizationResources,
 } from "@/hooks/organization/organization-cache";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -28,8 +29,7 @@ export const useUpdateOrganizationMemberRole = (organizationId: string) => {
           role: input.role,
         }),
       ),
-    onSettled: async () => {
-      await invalidateFamilies(queryClient, organizationMembershipFamilies());
-    },
+    onSuccess: () => resetOrganizationResources(queryClient),
+    onSettled: () => invalidateFamilies(queryClient, organizationMembershipFamilies()),
   });
 };
