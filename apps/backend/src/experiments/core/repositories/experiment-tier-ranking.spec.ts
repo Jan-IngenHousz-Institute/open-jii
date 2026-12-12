@@ -68,7 +68,7 @@ describe("ExperimentRepository relationship-tier ordering", () => {
       visibility: "private",
     });
 
-    const result = await repository.findAll(caller);
+    const result = await repository.findAll({ userId: caller });
 
     assertSuccess(result);
     const ranked = result.value
@@ -89,7 +89,7 @@ describe("ExperimentRepository relationship-tier ordering", () => {
       userId: caller,
     });
 
-    const result = await repository.findAll(caller);
+    const result = await repository.findAll({ userId: caller });
 
     assertSuccess(result);
     const ids = result.value.filter((e) => e.name.startsWith("Recencyprobe")).map((e) => e.id);
@@ -103,7 +103,10 @@ describe("ExperimentRepository relationship-tier ordering", () => {
       visibility: "public",
     });
 
-    const result = await repository.findAll(undefined as unknown as string, "related");
+    const result = await repository.findAll({
+      userId: undefined as unknown as string,
+      scope: "related",
+    });
 
     assertSuccess(result);
     expect(result.value).toEqual([]);
@@ -122,7 +125,7 @@ describe("ExperimentRepository relationship-tier ordering", () => {
       visibility: "private",
     });
 
-    const result = await repository.findAll(caller, undefined, undefined, "quorndalf");
+    const result = await repository.findAll({ userId: caller, search: "quorndalf" });
 
     assertSuccess(result);
     // Tier weights near-ties, it does not bury relevance: the exact name match wins

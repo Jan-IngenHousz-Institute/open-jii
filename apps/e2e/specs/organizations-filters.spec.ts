@@ -1,82 +1,21 @@
 import { expect, test } from "../fixtures.ts";
 import { dismissCookieBanner, expectSearchSurvivesReopen, locale } from "../helpers.ts";
+import { testSharedFilters, testSearchAndClear } from "../list-filters.ts";
 
-const organizationListUrl = /\/api\/v1\/organizations(?:\?|$)/;
-
-function arrayParam(url: string, key: string): string[] {
-  const params = new URL(url).searchParams;
-  return [...params.keys()]
-    .filter((name) => name.startsWith(`${key}[`))
-    .map((name) => params.get(name) ?? "");
-}
-
-test("a shared filtered link opens the filtered directory and clears back to all", async ({
-  page,
-}) => {
-  const filtered = page.waitForResponse(
-    (response) =>
-      organizationListUrl.test(response.url()) &&
-      arrayParam(response.url(), "type").join() === "university",
-  );
-
-  await page.goto(`/${locale}/platform/organizations?type=university`);
-  await dismissCookieBanner(page);
-  await filtered;
-
-  await expect(page.getByRole("group", { name: "Type is University" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "[Seed] Northfield University" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "[Seed] Leaf Physiology Institute" })).toHaveCount(0);
-
-  const cleared = page.waitForResponse(
-    (response) =>
-      organizationListUrl.test(response.url()) && arrayParam(response.url(), "type").length === 0,
-  );
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await cleared;
-
-  await expect(page).toHaveURL((url) => !url.search.includes("type"));
-  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "[Seed] Northfield University" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "[Seed] Leaf Physiology Institute" })).toBeVisible();
+testSharedFilters({
+  view: "organization",
+  filters: { type: "university" },
+  chips: ["Type is University"],
+  shown: "[Seed] Northfield University",
+  hidden: "[Seed] Leaf Physiology Institute",
 });
 
-test("organizations search survives reload and a shared link with filters and sort", async ({
-  page,
-}) => {
-  const sort = JSON.stringify([{ field: "name", direction: "asc" }]);
-  await page.goto(
-    `/${locale}/platform/organizations?type=university,research_institute&sort=${encodeURIComponent(sort)}`,
-  );
-  await dismissCookieBanner(page);
-
-  await expect(
-    page.getByRole("link", { name: "[Seed] Leaf Physiology Institute", exact: true }).first(),
-  ).toBeVisible();
-
-  const search = page.getByPlaceholder("Search organizations…", { exact: true });
-  await search.fill("Northfield");
-  await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Northfield");
-  await expect(
-    page.getByRole("link", { name: "[Seed] Leaf Physiology Institute", exact: true }),
-  ).toHaveCount(0);
-
-  await expectSearchSurvivesReopen(page, {
-    search,
-    term: "Northfield",
-    matchingName: "[Seed] Northfield University",
-    excludedName: "[Seed] Leaf Physiology Institute",
-  });
-
-  await search.clear();
-  await expect(page).toHaveURL((url) => !url.searchParams.has("q"));
-  expect(new URL(page.url()).searchParams.get("sort")).toBe(sort);
-  for (const [key, value] of new URLSearchParams("type=university,research_institute")) {
-    expect(new URL(page.url()).searchParams.get(key)).toBe(value);
-  }
-  await expect(
-    page.getByRole("link", { name: "[Seed] Leaf Physiology Institute", exact: true }).first(),
-  ).toBeVisible();
+testSearchAndClear({
+  view: "organization",
+  filters: { type: "university,research_institute" },
+  term: "Northfield",
+  matchingName: "[Seed] Northfield University",
+  excludedName: "[Seed] Leaf Physiology Institute",
 });
 
 test("organization resource search survives reload and a shared link", async ({ page }) => {

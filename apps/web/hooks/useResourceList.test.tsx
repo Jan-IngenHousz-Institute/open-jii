@@ -192,12 +192,10 @@ describe("useResourceList", () => {
     await waitFor(() => expect(result.current.page).toBe(2));
   });
 
-  it("keeps the restored page while the URL search is debouncing", async () => {
+  it("restores a page without requesting it for the previous keyword", async () => {
     openOnUrl("/list", "q=old");
-    const { result, rerender } = renderList(
-      (view) => envelope([], view.page, view.search === "old" ? 1 : 4),
-      "q",
-    );
+    const respond = vi.fn((view: View) => envelope([], view.page, view.search === "old" ? 1 : 4));
+    const { result, rerender } = renderList(respond, "q");
     await waitFor(() => expect(result.current.data?.page).toBe(1));
 
     vi.useFakeTimers();
@@ -210,13 +208,15 @@ describe("useResourceList", () => {
       await act(() => vi.advanceTimersByTimeAsync(50));
 
       expect(result.current.debouncedSearch).toBe("old");
-      expect(result.current.data).toMatchObject({ page: 3, totalPages: 1 });
+      expect(respond).toHaveBeenCalledTimes(1);
+      expect(result.current.isPlaceholderData).toBe(true);
       expect(result.current.page).toBe(3);
 
       await act(() => vi.advanceTimersByTimeAsync(300));
       await act(() => vi.advanceTimersByTimeAsync(50));
       expect(result.current.debouncedSearch).toBe("new");
       expect(result.current.data).toMatchObject({ page: 3, totalPages: 4 });
+      expect(respond).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }

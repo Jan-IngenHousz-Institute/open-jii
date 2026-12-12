@@ -22,9 +22,9 @@ import {
 import type { DatabaseInstance } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
-import { ftsMatch, ftsRank, searchScore } from "../../../common/utils/fts";
 import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import { accessibleResourceCondition } from "../../../common/utils/resource-access-scope";
+import { rankedSearch, resourceColumns } from "../../../common/utils/search-listing";
 import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/resource-staffing";
 import type {
   CalibrationDefinitionDto,
@@ -33,6 +33,35 @@ import type {
 
 const { searchVector: _searchVector, ...definitionColumns } =
   getTableColumns(calibrationDefinitions);
+
+interface DefinitionFilter {
+  family?: CalibrationDefinitionDto["family"];
+  organizationId?: string;
+  search?: string;
+}
+
+interface CalibrationDefinitionFields {
+  family: unknown;
+  captureProcedure: unknown;
+  outputSchema: unknown;
+}
+
+function parseCalibrationDefinitionFields(row: CalibrationDefinitionFields) {
+  return {
+    family: zCalibrationFamily.parse(row.family),
+    captureProcedure: zCaptureProcedure.parse(row.captureProcedure),
+    outputSchema: zCalibrationOutputSchema.parse(row.outputSchema),
+  };
+}
+
+export function validateRawCalibrationSearchFields(row: CalibrationDefinitionFields): void {
+  // The union returns these fields inside an object, so Drizzle cannot decode each column.
+  parseCalibrationDefinitionFields({
+    family: row.family,
+    captureProcedure: definitionColumns.captureProcedure.mapFromDriverValue(row.captureProcedure),
+    outputSchema: definitionColumns.outputSchema.mapFromDriverValue(row.outputSchema),
+  });
+}
 
 @Injectable()
 export class IotCalibrationDefinitionRepository {
@@ -72,79 +101,35 @@ export class IotCalibrationDefinitionRepository {
 
   async listAccessible(
     userId: string,
-    options?: { family?: CalibrationDefinitionDto["family"]; organizationId?: string },
+    options?: DefinitionFilter,
   ): Promise<Result<CalibrationDefinitionDto[]>> {
     return tryCatch(async () => {
-      const scope = accessibleResourceCondition({
-        database: this.database,
-        resourceType: "calibration_definition",
-        resourceIdColumn: calibrationDefinitions.id,
-        organizationIdColumn: calibrationDefinitions.organizationId,
-        visibilityColumn: calibrationDefinitions.visibility,
-        userId,
-      });
-      const visible = or(eq(calibrationDefinitions.createdBy, userId), scope);
-
-      const filters = [visible];
-      if (options?.family) {
-        filters.push(eq(calibrationDefinitions.family, options.family));
-      }
-      if (options?.organizationId) {
-        filters.push(eq(calibrationDefinitions.organizationId, options.organizationId));
-      }
-
-      const results = await this.database
-        .select(definitionColumns)
-        .from(calibrationDefinitions)
-        .where(and(...filters))
-        .orderBy(desc(calibrationDefinitions.createdAt));
-      return this.parseRows(results);
+      const rows = await this.listing(userId, options);
+      return this.parseRows(rows.map(({ definition }) => definition));
     });
   }
 
-  /**
-   * Relevance-ranked search over the same rows `listAccessible` would return, so global
-   * search can never surface a definition its caller cannot open.
-   */
-  async search(
-    query: string,
-    userId: string,
-    limit: number,
-  ): Promise<Result<(CalibrationDefinitionDto & { score: number })[]>> {
-    return tryCatch(async () => {
-      const scope = accessibleResourceCondition({
-        database: this.database,
-        resourceType: "calibration_definition",
-        resourceIdColumn: calibrationDefinitions.id,
-        organizationIdColumn: calibrationDefinitions.organizationId,
-        visibilityColumn: calibrationDefinitions.visibility,
-        userId,
-      });
-      const visible = or(eq(calibrationDefinitions.createdBy, userId), scope);
-
-      // No related table to probe, so the tier term is zero and relevance alone orders these.
-      const score = searchScore(
-        ftsRank(calibrationDefinitions.searchVector, calibrationDefinitions.name, query),
-        sql<number>`0::numeric`,
+  listing(userId: string, { family, organizationId, search }: DefinitionFilter = {}) {
+    const scope = accessibleResourceCondition(
+      resourceColumns(this.database, "calibration_definition", userId, !!search),
+    );
+    const { match, score } = rankedSearch(calibrationDefinitions, search);
+    return this.database
+      .select({ definition: definitionColumns, score })
+      .from(calibrationDefinitions)
+      .where(
+        and(
+          or(eq(calibrationDefinitions.createdBy, userId), scope),
+          family ? eq(calibrationDefinitions.family, family) : undefined,
+          organizationId ? eq(calibrationDefinitions.organizationId, organizationId) : undefined,
+          match,
+        ),
+      )
+      .orderBy(
+        ...(match
+          ? [desc(score), calibrationDefinitions.id]
+          : [desc(calibrationDefinitions.createdAt)]),
       );
-
-      const results = await this.database
-        .select({ ...definitionColumns, score })
-        .from(calibrationDefinitions)
-        .where(
-          and(
-            visible,
-            ftsMatch(calibrationDefinitions.searchVector, calibrationDefinitions.name, query),
-          ),
-        )
-        .orderBy(desc(score), calibrationDefinitions.id)
-        .limit(limit);
-
-      return results.map(({ score: rowScore, ...row }) => ({
-        ...this.parseRows([row])[0],
-        score: Number(rowScore),
-      }));
-    });
   }
 
   // Authorization is enforced upstream by @CanAccess, not owner-scoped here.
@@ -228,9 +213,7 @@ export class IotCalibrationDefinitionRepository {
   private parseRows(rows: Omit<typeof calibrationDefinitions.$inferSelect, "searchVector">[]) {
     return rows.map((row) => ({
       ...row,
-      family: zCalibrationFamily.parse(row.family),
-      captureProcedure: zCaptureProcedure.parse(row.captureProcedure),
-      outputSchema: zCalibrationOutputSchema.parse(row.outputSchema),
+      ...parseCalibrationDefinitionFields(row),
     }));
   }
 }

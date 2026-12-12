@@ -25,6 +25,7 @@ import { orpc } from "@/lib/orpc";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { listQueries } from "~/hooks/resource-list-queries";
 
 import type { DeviceMonitoring } from "@repo/api/domains/iot/iot.schema";
 import { listItems } from "@repo/api/shared/listing";
@@ -70,17 +71,18 @@ export default function DeviceMonitoringPage() {
   // Names for experiments the viewer is a member of; ids outside this list stay
   // unnamed, since a device publishing to an experiment says nothing about the
   // viewer's access to it.
+  const lists = listQueries(orpc);
   const { data: visibleExperiments } = useQuery(
-    orpc.experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
+    lists.experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
   );
   const { data: visibleProtocols } = useQuery(
-    orpc.protocols.listProtocols.queryOptions({ input: {} }),
+    lists.protocols.listProtocols.queryOptions({ input: {} }),
   );
   const { data: visibleWorkbooks } = useQuery(
-    orpc.workbooks.listWorkbooks.queryOptions({ input: {} }),
+    lists.workbooks.listWorkbooks.queryOptions({ input: {} }),
   );
   const { data: visibleMacros } = useQuery(
-    orpc.macros.listMacros.queryOptions({ input: { fields: "summary" } }),
+    lists.macros.listMacros.queryOptions({ input: { fields: "summary" } }),
   );
   const {
     data: monitoring,

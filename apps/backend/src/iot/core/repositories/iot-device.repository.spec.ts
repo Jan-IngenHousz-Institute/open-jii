@@ -17,6 +17,7 @@ import {
 } from "@repo/database";
 
 import { assertSuccess } from "../../../common/utils/fp-utils";
+import { GlobalSearchRepository } from "../../../search/core/repositories/global-search.repository";
 import { TestHarness } from "../../../test/test-harness";
 import type { IotDeviceDto, CreateIotDeviceDto } from "../models/iot-device.model";
 import { deviceRungSql, IotDeviceRepository } from "./iot-device.repository";
@@ -93,7 +94,54 @@ describe("IotDeviceRepository", () => {
     expect(result.value).toHaveLength(2);
   });
 
-  describe("search", () => {
+  describe("device search", () => {
+    function search(term: string, reader: string, limit: number) {
+      return testApp.module
+        .get(GlobalSearchRepository)
+        .search(reader, term, limit, false, { types: ["device"] });
+    }
+
+    it("ranks the device list like global search unless an explicit sort takes precedence", async () => {
+      const exact = await testApp.createIotDevice({
+        createdBy: userId,
+        name: "Chlorophyll",
+        serialNumber: "FLEET-128",
+      });
+      const fuzzy = await testApp.createIotDevice({
+        createdBy: userId,
+        name: "Chlorophyl",
+        status: "revoked",
+      });
+      await testApp.database
+        .update(iotDevices)
+        .set({ createdAt: new Date("2020-01-01") })
+        .where(eq(iotDevices.id, exact.id));
+      const filter = { userId, search: "chlorophyll" };
+      const ranked = await search(filter.search, userId, 20);
+      const full = await repository.findAll(filter);
+      const page = await repository.findPage(filter, 1, 1);
+      const sorted = await repository.findAll({
+        ...filter,
+        sort: [{ field: "registered", direction: "desc" }],
+      });
+      const browse = await repository.findAll({ userId });
+      const serial = await repository.findAll({ userId, search: "eet-12" });
+      assertSuccess(ranked);
+      assertSuccess(full);
+      assertSuccess(page);
+      assertSuccess(sorted);
+      assertSuccess(browse);
+      assertSuccess(serial);
+      expect(ranked.value.map((row) => row.id)).toEqual([exact.id, fuzzy.id]);
+      expect(full.value.map((row) => row.id)).toEqual([exact.id, fuzzy.id]);
+      expect(page.value.items).toEqual(full.value.slice(0, 1));
+      expect(page.value.items[0]).not.toHaveProperty("score");
+      expect(page.value.totalCount).toBe(2);
+      expect(page.value.statusCounts).toMatchObject({ registered: 1, revoked: 1 });
+      expect(sorted.value.map((row) => row.id)).toEqual([fuzzy.id, exact.id]);
+      expect(browse.value).toEqual(sorted.value);
+      expect(serial.value.map((row) => row.id)).toEqual([exact.id]);
+    });
     it("finds a device by name and returns its family and serial number without its vector", async () => {
       const name = `Canopy ${faker.string.alphanumeric(16)}`;
       const device = await testApp.createIotDevice({
@@ -102,16 +150,18 @@ describe("IotDeviceRepository", () => {
         deviceType: "multispeq",
       });
 
-      const result = await repository.search(name, userId, 20);
+      const result = await search(name, userId, 20);
 
       assertSuccess(result);
       expect(result.value).toHaveLength(1);
       const { score, ...row } = result.value[0];
       expect(row).toEqual({
         id: device.id,
-        name,
-        description: device.serialNumber,
-        deviceType: "multispeq",
+        type: "device",
+        title: name,
+        subtitle: device.serialNumber,
+        meta: "multispeq",
+        parent: null,
       });
       expect(score).toBeGreaterThan(0);
     });
@@ -123,11 +173,11 @@ describe("IotDeviceRepository", () => {
         serialNumber: `MSQ-${faker.string.numeric(16)}`,
       });
 
-      const result = await repository.search(device.serialNumber.toLowerCase(), userId, 20);
+      const result = await search(device.serialNumber.toLowerCase(), userId, 20);
 
       assertSuccess(result);
       expect(result.value).toEqual([
-        expect.objectContaining({ id: device.id, name: "Canopy sensor" }),
+        expect.objectContaining({ id: device.id, title: "Canopy sensor" }),
       ]);
     });
 
@@ -143,8 +193,8 @@ describe("IotDeviceRepository", () => {
         serialNumber: `AMB-${faker.string.numeric(16)}`,
       });
 
-      const namedResult = await repository.search(named.serialNumber, userId, 20);
-      const unnamedResult = await repository.search(unnamed.serialNumber, userId, 20);
+      const namedResult = await search(named.serialNumber, userId, 20);
+      const unnamedResult = await search(unnamed.serialNumber, userId, 20);
 
       assertSuccess(namedResult);
       assertSuccess(unnamedResult);
@@ -160,11 +210,11 @@ describe("IotDeviceRepository", () => {
         serialNumber: `MSQ-${faker.string.numeric(16)}`,
       });
 
-      const result = await repository.search(device.serialNumber, userId, 20);
+      const result = await search(device.serialNumber, userId, 20);
 
       assertSuccess(result);
       expect(result.value).toEqual([
-        expect.objectContaining({ id: device.id, name: device.serialNumber, description: null }),
+        expect.objectContaining({ id: device.id, title: device.serialNumber, subtitle: null }),
       ]);
     });
 
@@ -177,8 +227,8 @@ describe("IotDeviceRepository", () => {
         .where(eq(iotDevices.id, device.id));
       const stranger = await testApp.createTestUser({});
 
-      const own = await repository.search(name, userId, 20);
-      const other = await repository.search(name, stranger, 20);
+      const own = await search(name, userId, 20);
+      const other = await search(name, stranger, 20);
 
       assertSuccess(own);
       assertSuccess(other);
@@ -193,7 +243,7 @@ describe("IotDeviceRepository", () => {
       const name = `Private ${faker.string.alphanumeric(16)}`;
       const device = await testApp.createIotDevice({ createdBy: owner, organizationId, name });
 
-      const hidden = await repository.search(name, userId, 20);
+      const hidden = await search(name, userId, 20);
       assertSuccess(hidden);
       expect(hidden.value).toEqual([]);
 
@@ -204,7 +254,7 @@ describe("IotDeviceRepository", () => {
         granteeId: userId,
         role: "viewer",
       });
-      const shared = await repository.search(name, userId, 20);
+      const shared = await search(name, userId, 20);
       assertSuccess(shared);
       expect(shared.value.map((row) => row.id)).toEqual([device.id]);
     });
@@ -217,7 +267,7 @@ describe("IotDeviceRepository", () => {
         ),
       );
 
-      const result = await repository.search(name, userId, 20);
+      const result = await search(name, userId, 20);
 
       assertSuccess(result);
       expect(result.value.map((row) => row.id).sort()).toEqual(devices.map((row) => row.id).sort());
@@ -229,7 +279,7 @@ describe("IotDeviceRepository", () => {
         Array.from({ length: 3 }, () => testApp.createIotDevice({ createdBy: userId, name })),
       );
 
-      const result = await repository.search(name, userId, 2);
+      const result = await search(name, userId, 2);
 
       assertSuccess(result);
       expect(result.value.map((row) => row.id)).toEqual(
@@ -247,7 +297,7 @@ describe("IotDeviceRepository", () => {
       });
       await testApp.createIotDevice({ createdBy: userId });
 
-      const result = await repository.search(term, userId, 20);
+      const result = await search(term, userId, 20);
 
       assertSuccess(result);
       expect(result.value.map((row) => row.id)).toEqual([device.id]);
@@ -629,15 +679,21 @@ describe("IotDeviceRepository listing", () => {
       createdBy: userId,
       serialNumber: "100%_\\serial",
     });
-    await testApp.createIotDevice({
+    const prefixMatch = await testApp.createIotDevice({
       createdBy: userId,
       name: "10000sensor",
       serialNumber: "10000serial",
     });
-    const filtered = await repository.findAll({ userId, search: " 100%_\\ " });
+    const filtered = await repository.findAll({ userId, search: " %_\\ " });
     assertSuccess(filtered);
     expect(filtered.value.map((device) => device.id).sort()).toEqual(
       [nameMatch.id, serialMatch.id].sort(),
+    );
+    // Full-text search also matches the numeric prefix when punctuation is stripped.
+    const mixed = await repository.findAll({ userId, search: " 100%_\\ " });
+    assertSuccess(mixed);
+    expect(mixed.value.map((row) => row.id).sort()).toEqual(
+      [nameMatch.id, serialMatch.id, prefixMatch.id].sort(),
     );
     const unfiltered = await repository.findPage(
       { userId, search: "  ", status: [], family: [] },

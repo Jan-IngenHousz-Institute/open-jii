@@ -42,7 +42,14 @@ export const organizationContract = {
    * unbounded in the number of organizations — an accepted trade.
    */
   listOrganizations: oc
-    .route({ method: "GET", path: "/api/v1/organizations", successStatus: 200 })
+    .route({
+      method: "GET",
+      path: "/api/v1/organizations",
+      successStatus: 200,
+      deprecated: true,
+      description:
+        "Use GET /api/v1/search?view=organization with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+    })
     .input(zOrganizationDirectoryQuery)
     .output(zOrganizationDirectory),
   /**

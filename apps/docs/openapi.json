@@ -13,6 +13,1333 @@
   "openapi": "3.1.1",
   "components": {
     "schemas": {
+      "ExperimentListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "stale",
+              "archived",
+              "published"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "public"
+            ],
+            "type": "string"
+          },
+          "embargoUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "anonymizeContributors": {
+            "type": "boolean"
+          },
+          "workbookId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workbookVersionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organizationName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerFirstName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ownerLastName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "membersCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "columns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "type_name": {
+                      "type": "string"
+                    },
+                    "type_text": {
+                      "type": "string"
+                    },
+                    "sourceTable": {
+                      "type": "object",
+                      "properties": {
+                        "tableName": {
+                          "type": "string"
+                        },
+                        "columnName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "tableName",
+                        "columnName"
+                      ]
+                    },
+                    "renamedFrom": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "enum": [
+                            "macro_output",
+                            "questions_data",
+                            "custom_metadata",
+                            "uploaded_data"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "source"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type_name",
+                    "type_text"
+                  ]
+                }
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "totalRows": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "truncated": {
+                "type": "boolean",
+                "description": "True when more rows matched than were returned; totalRows then counts them all"
+              }
+            },
+            "required": [
+              "columns",
+              "rows",
+              "totalRows",
+              "truncated"
+            ]
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "latitude": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "longitude": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "country": {
+                  "type": "string"
+                },
+                "region": {
+                  "type": "string"
+                },
+                "municipality": {
+                  "type": "string"
+                },
+                "postalCode": {
+                  "type": "string"
+                },
+                "addressLabel": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "latitude",
+                "longitude",
+                "createdAt",
+                "updatedAt"
+              ]
+            }
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "measurements": {
+                    "type": "number"
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "measurements": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "measurements"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "measurements",
+                  "days"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "membershipStatus": {
+            "enum": [
+              "none",
+              "pending_request",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "status",
+          "visibility",
+          "embargoUntil",
+          "anonymizeContributors",
+          "workbookId",
+          "workbookVersionId",
+          "organizationId",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "membershipStatus"
+        ]
+      },
+      "IotDeviceListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "thingName": {
+            "type": "string"
+          },
+          "thingArn": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deviceType": {
+            "enum": [
+              "multispeq",
+              "ambyte",
+              "minipar",
+              "generic",
+              "ambit",
+              "mobile"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "registered",
+              "active",
+              "revoked",
+              "retired"
+            ],
+            "type": "string"
+          },
+          "certificateId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "certificateArn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "public"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "connectivity": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "connected": {
+                    "type": "boolean"
+                  },
+                  "lastSeenAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "connected",
+                  "lastSeenAt"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "boundExperimentCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "thingName",
+          "thingArn",
+          "serialNumber",
+          "name",
+          "deviceType",
+          "status",
+          "certificateId",
+          "certificateArn",
+          "createdBy",
+          "organizationId",
+          "visibility",
+          "createdAt",
+          "updatedAt",
+          "connectivity",
+          "boundExperimentCount"
+        ]
+      },
+      "MacroListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "language": {
+            "enum": [
+              "python",
+              "r",
+              "javascript"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "forkedFrom": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organizationName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "public"
+            ],
+            "type": "string"
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "measurements": {
+                    "type": "number"
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "measurements": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "measurements"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "measurements",
+                  "days"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compatibleProtocolCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "filename",
+          "description",
+          "language",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "organizationId",
+          "visibility"
+        ]
+      },
+      "ProtocolListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {},
+          "family": {
+            "enum": [
+              "multispeq",
+              "ambyte",
+              "minipar",
+              "generic",
+              "ambit"
+            ],
+            "type": "string"
+          },
+          "sortOrder": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "forkedFrom": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organizationName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "public"
+            ],
+            "type": "string"
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "measurements": {
+                    "type": "number"
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "measurements": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "measurements"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "measurements",
+                  "days"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compatibleMacroCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "family",
+          "sortOrder",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "organizationId",
+          "visibility"
+        ]
+      },
+      "WorkbookListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metadata": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organizationName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "public"
+            ],
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "forkedFrom": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isUpgradable": {
+            "type": "boolean"
+          },
+          "experimentCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "cellTypeCounts": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "measurements": {
+                    "type": "number"
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "measurements": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "measurements"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "measurements",
+                  "days"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "metadata",
+          "organizationId",
+          "visibility",
+          "createdBy",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "OrganizationDirectoryEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "research_institute",
+                  "non_profit",
+                  "private_company",
+                  "government_agency",
+                  "university"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memberCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "resourceCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "public"
+            ],
+            "type": "string"
+          },
+          "membershipStatus": {
+            "enum": [
+              "none",
+              "pending_request",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "logo",
+          "type",
+          "description",
+          "location",
+          "memberCount",
+          "resourceCount",
+          "visibility",
+          "membershipStatus"
+        ]
+      },
+      "ExperimentListResponse": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExperimentListItem"
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ExperimentListItem"
+                }
+              },
+              "page": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalPages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "activityAvailable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "items",
+              "page",
+              "pageSize",
+              "totalPages",
+              "totalCount",
+              "activityAvailable"
+            ]
+          }
+        ]
+      },
+      "IotDeviceListResponse": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IotDeviceListItem"
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IotDeviceListItem"
+                }
+              },
+              "page": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalPages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "statusCounts": {
+                "type": "object",
+                "propertyNames": {
+                  "enum": [
+                    "registered",
+                    "provisioned",
+                    "onboarded",
+                    "revoked",
+                    "retired"
+                  ],
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              }
+            },
+            "required": [
+              "items",
+              "page",
+              "pageSize",
+              "totalPages",
+              "totalCount",
+              "statusCounts"
+            ]
+          }
+        ]
+      },
+      "MacroListResponse": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MacroListItem"
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MacroListItem"
+                }
+              },
+              "page": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalPages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "activityAvailable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "items",
+              "page",
+              "pageSize",
+              "totalPages",
+              "totalCount",
+              "activityAvailable"
+            ]
+          }
+        ]
+      },
+      "ProtocolListResponse": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProtocolListItem"
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProtocolListItem"
+                }
+              },
+              "page": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalPages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "activityAvailable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "items",
+              "page",
+              "pageSize",
+              "totalPages",
+              "totalCount",
+              "activityAvailable"
+            ]
+          }
+        ]
+      },
+      "WorkbookListResponse": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkbookListItem"
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkbookListItem"
+                }
+              },
+              "page": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalPages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "activityAvailable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "items",
+              "page",
+              "pageSize",
+              "totalPages",
+              "totalCount",
+              "activityAvailable"
+            ]
+          }
+        ]
+      },
       "ExperimentDataFilterValue": {
         "anyOf": [
           {
@@ -553,6 +1880,8 @@
       },
       "get": {
         "operationId": "experiments.listExperiments",
+        "description": "Use GET /api/v1/search?view=experiment with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "filter",
@@ -726,728 +2055,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "status": {
-                            "enum": [
-                              "active",
-                              "stale",
-                              "archived",
-                              "published"
-                            ],
-                            "type": "string"
-                          },
-                          "visibility": {
-                            "enum": [
-                              "private",
-                              "public"
-                            ],
-                            "type": "string"
-                          },
-                          "embargoUntil": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "anonymizeContributors": {
-                            "type": "boolean"
-                          },
-                          "workbookId": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "workbookVersionId": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "organizationId": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "organizationName": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "createdBy": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "ownerFirstName": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "ownerLastName": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "membersCount": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "data": {
-                            "type": "object",
-                            "properties": {
-                              "columns": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "name": {
-                                      "type": "string"
-                                    },
-                                    "type_name": {
-                                      "type": "string"
-                                    },
-                                    "type_text": {
-                                      "type": "string"
-                                    },
-                                    "sourceTable": {
-                                      "type": "object",
-                                      "properties": {
-                                        "tableName": {
-                                          "type": "string"
-                                        },
-                                        "columnName": {
-                                          "type": "string"
-                                        }
-                                      },
-                                      "required": [
-                                        "tableName",
-                                        "columnName"
-                                      ]
-                                    },
-                                    "renamedFrom": {
-                                      "type": "object",
-                                      "properties": {
-                                        "name": {
-                                          "type": "string"
-                                        },
-                                        "source": {
-                                          "enum": [
-                                            "macro_output",
-                                            "questions_data",
-                                            "custom_metadata",
-                                            "uploaded_data"
-                                          ],
-                                          "type": "string"
-                                        }
-                                      },
-                                      "required": [
-                                        "name",
-                                        "source"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "name",
-                                    "type_name",
-                                    "type_text"
-                                  ]
-                                }
-                              },
-                              "rows": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "propertyNames": {
-                                    "type": "string"
-                                  },
-                                  "additionalProperties": {
-                                    "anyOf": [
-                                      {},
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  }
-                                }
-                              },
-                              "totalRows": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              },
-                              "truncated": {
-                                "type": "boolean",
-                                "description": "True when more rows matched than were returned; totalRows then counts them all"
-                              }
-                            },
-                            "required": [
-                              "columns",
-                              "rows",
-                              "totalRows",
-                              "truncated"
-                            ]
-                          },
-                          "locations": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "id": {
-                                  "type": "string",
-                                  "format": "uuid"
-                                },
-                                "name": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 255
-                                },
-                                "latitude": {
-                                  "type": "number",
-                                  "minimum": -90,
-                                  "maximum": 90
-                                },
-                                "longitude": {
-                                  "type": "number",
-                                  "minimum": -180,
-                                  "maximum": 180
-                                },
-                                "country": {
-                                  "type": "string"
-                                },
-                                "region": {
-                                  "type": "string"
-                                },
-                                "municipality": {
-                                  "type": "string"
-                                },
-                                "postalCode": {
-                                  "type": "string"
-                                },
-                                "addressLabel": {
-                                  "type": "string"
-                                },
-                                "createdAt": {
-                                  "type": "string",
-                                  "format": "date-time"
-                                },
-                                "updatedAt": {
-                                  "type": "string",
-                                  "format": "date-time"
-                                }
-                              },
-                              "required": [
-                                "id",
-                                "name",
-                                "latitude",
-                                "longitude",
-                                "createdAt",
-                                "updatedAt"
-                              ]
-                            }
-                          },
-                          "activity": {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "measurements": {
-                                    "type": "number"
-                                  },
-                                  "days": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "properties": {
-                                        "date": {
-                                          "type": "string"
-                                        },
-                                        "measurements": {
-                                          "type": "number"
-                                        }
-                                      },
-                                      "required": [
-                                        "date",
-                                        "measurements"
-                                      ]
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "measurements",
-                                  "days"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "membershipStatus": {
-                            "enum": [
-                              "none",
-                              "pending_request",
-                              "member"
-                            ],
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "description",
-                          "status",
-                          "visibility",
-                          "embargoUntil",
-                          "anonymizeContributors",
-                          "workbookId",
-                          "workbookVersionId",
-                          "organizationId",
-                          "createdBy",
-                          "createdAt",
-                          "updatedAt",
-                          "membershipStatus"
-                        ]
-                      }
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "description": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "status": {
-                                "enum": [
-                                  "active",
-                                  "stale",
-                                  "archived",
-                                  "published"
-                                ],
-                                "type": "string"
-                              },
-                              "visibility": {
-                                "enum": [
-                                  "private",
-                                  "public"
-                                ],
-                                "type": "string"
-                              },
-                              "embargoUntil": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "anonymizeContributors": {
-                                "type": "boolean"
-                              },
-                              "workbookId": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "workbookVersionId": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "organizationId": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "organizationName": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "createdBy": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "ownerFirstName": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "ownerLastName": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "membersCount": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "updatedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "data": {
-                                "type": "object",
-                                "properties": {
-                                  "columns": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "properties": {
-                                        "name": {
-                                          "type": "string"
-                                        },
-                                        "type_name": {
-                                          "type": "string"
-                                        },
-                                        "type_text": {
-                                          "type": "string"
-                                        },
-                                        "sourceTable": {
-                                          "type": "object",
-                                          "properties": {
-                                            "tableName": {
-                                              "type": "string"
-                                            },
-                                            "columnName": {
-                                              "type": "string"
-                                            }
-                                          },
-                                          "required": [
-                                            "tableName",
-                                            "columnName"
-                                          ]
-                                        },
-                                        "renamedFrom": {
-                                          "type": "object",
-                                          "properties": {
-                                            "name": {
-                                              "type": "string"
-                                            },
-                                            "source": {
-                                              "enum": [
-                                                "macro_output",
-                                                "questions_data",
-                                                "custom_metadata",
-                                                "uploaded_data"
-                                              ],
-                                              "type": "string"
-                                            }
-                                          },
-                                          "required": [
-                                            "name",
-                                            "source"
-                                          ]
-                                        }
-                                      },
-                                      "required": [
-                                        "name",
-                                        "type_name",
-                                        "type_text"
-                                      ]
-                                    }
-                                  },
-                                  "rows": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "propertyNames": {
-                                        "type": "string"
-                                      },
-                                      "additionalProperties": {
-                                        "anyOf": [
-                                          {},
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      }
-                                    }
-                                  },
-                                  "totalRows": {
-                                    "type": "integer",
-                                    "minimum": -9007199254740991,
-                                    "maximum": 9007199254740991
-                                  },
-                                  "truncated": {
-                                    "type": "boolean",
-                                    "description": "True when more rows matched than were returned; totalRows then counts them all"
-                                  }
-                                },
-                                "required": [
-                                  "columns",
-                                  "rows",
-                                  "totalRows",
-                                  "truncated"
-                                ]
-                              },
-                              "locations": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "id": {
-                                      "type": "string",
-                                      "format": "uuid"
-                                    },
-                                    "name": {
-                                      "type": "string",
-                                      "minLength": 1,
-                                      "maxLength": 255
-                                    },
-                                    "latitude": {
-                                      "type": "number",
-                                      "minimum": -90,
-                                      "maximum": 90
-                                    },
-                                    "longitude": {
-                                      "type": "number",
-                                      "minimum": -180,
-                                      "maximum": 180
-                                    },
-                                    "country": {
-                                      "type": "string"
-                                    },
-                                    "region": {
-                                      "type": "string"
-                                    },
-                                    "municipality": {
-                                      "type": "string"
-                                    },
-                                    "postalCode": {
-                                      "type": "string"
-                                    },
-                                    "addressLabel": {
-                                      "type": "string"
-                                    },
-                                    "createdAt": {
-                                      "type": "string",
-                                      "format": "date-time"
-                                    },
-                                    "updatedAt": {
-                                      "type": "string",
-                                      "format": "date-time"
-                                    }
-                                  },
-                                  "required": [
-                                    "id",
-                                    "name",
-                                    "latitude",
-                                    "longitude",
-                                    "createdAt",
-                                    "updatedAt"
-                                  ]
-                                }
-                              },
-                              "activity": {
-                                "anyOf": [
-                                  {
-                                    "type": "object",
-                                    "properties": {
-                                      "measurements": {
-                                        "type": "number"
-                                      },
-                                      "days": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "object",
-                                          "properties": {
-                                            "date": {
-                                              "type": "string"
-                                            },
-                                            "measurements": {
-                                              "type": "number"
-                                            }
-                                          },
-                                          "required": [
-                                            "date",
-                                            "measurements"
-                                          ]
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "measurements",
-                                      "days"
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "membershipStatus": {
-                                "enum": [
-                                  "none",
-                                  "pending_request",
-                                  "member"
-                                ],
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "name",
-                              "description",
-                              "status",
-                              "visibility",
-                              "embargoUntil",
-                              "anonymizeContributors",
-                              "workbookId",
-                              "workbookVersionId",
-                              "organizationId",
-                              "createdBy",
-                              "createdAt",
-                              "updatedAt",
-                              "membershipStatus"
-                            ]
-                          }
-                        },
-                        "page": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "pageSize": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalPages": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalCount": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "activityAvailable": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "items",
-                        "page",
-                        "pageSize",
-                        "totalPages",
-                        "totalCount",
-                        "activityAvailable"
-                      ]
-                    }
-                  ]
+                  "$ref": "#/components/schemas/ExperimentListResponse"
                 }
               }
             }
@@ -17147,6 +17755,8 @@
     "/api/v1/devices": {
       "get": {
         "operationId": "iot.listIotDevices",
+        "description": "Use GET /api/v1/search?view=device with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",
@@ -17296,367 +17906,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "thingName": {
-                            "type": "string"
-                          },
-                          "thingArn": {
-                            "type": "string"
-                          },
-                          "serialNumber": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "deviceType": {
-                            "enum": [
-                              "multispeq",
-                              "ambyte",
-                              "minipar",
-                              "generic",
-                              "ambit",
-                              "mobile"
-                            ],
-                            "type": "string"
-                          },
-                          "status": {
-                            "enum": [
-                              "registered",
-                              "active",
-                              "revoked",
-                              "retired"
-                            ],
-                            "type": "string"
-                          },
-                          "certificateId": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "certificateArn": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "createdBy": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "organizationId": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "visibility": {
-                            "enum": [
-                              "private",
-                              "public"
-                            ],
-                            "type": "string"
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "connectivity": {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "connected": {
-                                    "type": "boolean"
-                                  },
-                                  "lastSeenAt": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "date-time"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "connected",
-                                  "lastSeenAt"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "boundExperimentCount": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "thingName",
-                          "thingArn",
-                          "serialNumber",
-                          "name",
-                          "deviceType",
-                          "status",
-                          "certificateId",
-                          "certificateArn",
-                          "createdBy",
-                          "organizationId",
-                          "visibility",
-                          "createdAt",
-                          "updatedAt",
-                          "connectivity",
-                          "boundExperimentCount"
-                        ]
-                      }
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "thingName": {
-                                "type": "string"
-                              },
-                              "thingArn": {
-                                "type": "string"
-                              },
-                              "serialNumber": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "deviceType": {
-                                "enum": [
-                                  "multispeq",
-                                  "ambyte",
-                                  "minipar",
-                                  "generic",
-                                  "ambit",
-                                  "mobile"
-                                ],
-                                "type": "string"
-                              },
-                              "status": {
-                                "enum": [
-                                  "registered",
-                                  "active",
-                                  "revoked",
-                                  "retired"
-                                ],
-                                "type": "string"
-                              },
-                              "certificateId": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "certificateArn": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "createdBy": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "organizationId": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "visibility": {
-                                "enum": [
-                                  "private",
-                                  "public"
-                                ],
-                                "type": "string"
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "updatedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "connectivity": {
-                                "anyOf": [
-                                  {
-                                    "type": "object",
-                                    "properties": {
-                                      "connected": {
-                                        "type": "boolean"
-                                      },
-                                      "lastSeenAt": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "format": "date-time"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      }
-                                    },
-                                    "required": [
-                                      "connected",
-                                      "lastSeenAt"
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "boundExperimentCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "thingName",
-                              "thingArn",
-                              "serialNumber",
-                              "name",
-                              "deviceType",
-                              "status",
-                              "certificateId",
-                              "certificateArn",
-                              "createdBy",
-                              "organizationId",
-                              "visibility",
-                              "createdAt",
-                              "updatedAt",
-                              "connectivity",
-                              "boundExperimentCount"
-                            ]
-                          }
-                        },
-                        "page": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "pageSize": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalPages": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalCount": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "statusCounts": {
-                          "type": "object",
-                          "propertyNames": {
-                            "enum": [
-                              "registered",
-                              "provisioned",
-                              "onboarded",
-                              "revoked",
-                              "retired"
-                            ],
-                            "type": "string"
-                          },
-                          "additionalProperties": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991
-                          }
-                        }
-                      },
-                      "required": [
-                        "items",
-                        "page",
-                        "pageSize",
-                        "totalPages",
-                        "totalCount",
-                        "statusCounts"
-                      ]
-                    }
-                  ]
+                  "$ref": "#/components/schemas/IotDeviceListResponse"
                 }
               }
             }
@@ -30189,6 +30439,8 @@
     "/api/v1/macros": {
       "get": {
         "operationId": "macros.listMacros",
+        "description": "Use GET /api/v1/search?view=macro with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",
@@ -30371,358 +30623,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "filename": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "language": {
-                            "enum": [
-                              "python",
-                              "r",
-                              "javascript"
-                            ],
-                            "type": "string"
-                          },
-                          "code": {
-                            "type": "string"
-                          },
-                          "sortOrder": {
-                            "anyOf": [
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "createdBy": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "createdByName": {
-                            "type": "string"
-                          },
-                          "forkedFrom": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "organizationId": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "organizationName": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "visibility": {
-                            "enum": [
-                              "private",
-                              "public"
-                            ],
-                            "type": "string"
-                          },
-                          "activity": {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "measurements": {
-                                    "type": "number"
-                                  },
-                                  "days": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "properties": {
-                                        "date": {
-                                          "type": "string"
-                                        },
-                                        "measurements": {
-                                          "type": "number"
-                                        }
-                                      },
-                                      "required": [
-                                        "date",
-                                        "measurements"
-                                      ]
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "measurements",
-                                  "days"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "compatibleProtocolCount": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "filename",
-                          "description",
-                          "language",
-                          "createdBy",
-                          "createdAt",
-                          "updatedAt",
-                          "organizationId",
-                          "visibility"
-                        ]
-                      }
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "filename": {
-                                "type": "string"
-                              },
-                              "description": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "language": {
-                                "enum": [
-                                  "python",
-                                  "r",
-                                  "javascript"
-                                ],
-                                "type": "string"
-                              },
-                              "code": {
-                                "type": "string"
-                              },
-                              "sortOrder": {
-                                "anyOf": [
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "createdBy": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "createdByName": {
-                                "type": "string"
-                              },
-                              "forkedFrom": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "updatedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "organizationId": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "organizationName": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "visibility": {
-                                "enum": [
-                                  "private",
-                                  "public"
-                                ],
-                                "type": "string"
-                              },
-                              "activity": {
-                                "anyOf": [
-                                  {
-                                    "type": "object",
-                                    "properties": {
-                                      "measurements": {
-                                        "type": "number"
-                                      },
-                                      "days": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "object",
-                                          "properties": {
-                                            "date": {
-                                              "type": "string"
-                                            },
-                                            "measurements": {
-                                              "type": "number"
-                                            }
-                                          },
-                                          "required": [
-                                            "date",
-                                            "measurements"
-                                          ]
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "measurements",
-                                      "days"
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "compatibleProtocolCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "name",
-                              "filename",
-                              "description",
-                              "language",
-                              "createdBy",
-                              "createdAt",
-                              "updatedAt",
-                              "organizationId",
-                              "visibility"
-                            ]
-                          }
-                        },
-                        "page": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "pageSize": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalPages": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalCount": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "activityAvailable": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "items",
-                        "page",
-                        "pageSize",
-                        "totalPages",
-                        "totalCount",
-                        "activityAvailable"
-                      ]
-                    }
-                  ]
+                  "$ref": "#/components/schemas/MacroListResponse"
                 }
               }
             }
@@ -33325,6 +33226,8 @@
     "/api/v1/organizations": {
       "get": {
         "operationId": "organizations.listOrganizations",
+        "description": "Use GET /api/v1/search?view=organization with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",
@@ -33438,111 +33341,7 @@
                     "organizations": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "slug": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "logo": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "type": {
-                            "anyOf": [
-                              {
-                                "enum": [
-                                  "research_institute",
-                                  "non_profit",
-                                  "private_company",
-                                  "government_agency",
-                                  "university"
-                                ],
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "description": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "location": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "memberCount": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "resourceCount": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "visibility": {
-                            "enum": [
-                              "private",
-                              "public"
-                            ],
-                            "type": "string"
-                          },
-                          "membershipStatus": {
-                            "enum": [
-                              "none",
-                              "pending_request",
-                              "member"
-                            ],
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "slug",
-                          "logo",
-                          "type",
-                          "description",
-                          "location",
-                          "memberCount",
-                          "resourceCount",
-                          "visibility",
-                          "membershipStatus"
-                        ]
+                        "$ref": "#/components/schemas/OrganizationDirectoryEntry"
                       }
                     }
                   },
@@ -35293,6 +35092,8 @@
     "/api/v1/protocols": {
       "get": {
         "operationId": "protocols.listProtocols",
+        "description": "Use GET /api/v1/search?view=protocol with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",
@@ -35465,352 +35266,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "code": {},
-                          "family": {
-                            "enum": [
-                              "multispeq",
-                              "ambyte",
-                              "minipar",
-                              "generic",
-                              "ambit"
-                            ],
-                            "type": "string"
-                          },
-                          "sortOrder": {
-                            "anyOf": [
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "createdBy": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "createdByName": {
-                            "type": "string"
-                          },
-                          "forkedFrom": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "organizationId": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "organizationName": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "visibility": {
-                            "enum": [
-                              "private",
-                              "public"
-                            ],
-                            "type": "string"
-                          },
-                          "activity": {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "measurements": {
-                                    "type": "number"
-                                  },
-                                  "days": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "properties": {
-                                        "date": {
-                                          "type": "string"
-                                        },
-                                        "measurements": {
-                                          "type": "number"
-                                        }
-                                      },
-                                      "required": [
-                                        "date",
-                                        "measurements"
-                                      ]
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "measurements",
-                                  "days"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "compatibleMacroCount": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "description",
-                          "family",
-                          "sortOrder",
-                          "createdBy",
-                          "createdAt",
-                          "updatedAt",
-                          "organizationId",
-                          "visibility"
-                        ]
-                      }
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "description": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "code": {},
-                              "family": {
-                                "enum": [
-                                  "multispeq",
-                                  "ambyte",
-                                  "minipar",
-                                  "generic",
-                                  "ambit"
-                                ],
-                                "type": "string"
-                              },
-                              "sortOrder": {
-                                "anyOf": [
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "createdBy": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "createdByName": {
-                                "type": "string"
-                              },
-                              "forkedFrom": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "updatedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "organizationId": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "organizationName": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "visibility": {
-                                "enum": [
-                                  "private",
-                                  "public"
-                                ],
-                                "type": "string"
-                              },
-                              "activity": {
-                                "anyOf": [
-                                  {
-                                    "type": "object",
-                                    "properties": {
-                                      "measurements": {
-                                        "type": "number"
-                                      },
-                                      "days": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "object",
-                                          "properties": {
-                                            "date": {
-                                              "type": "string"
-                                            },
-                                            "measurements": {
-                                              "type": "number"
-                                            }
-                                          },
-                                          "required": [
-                                            "date",
-                                            "measurements"
-                                          ]
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "measurements",
-                                      "days"
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "compatibleMacroCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "name",
-                              "description",
-                              "family",
-                              "sortOrder",
-                              "createdBy",
-                              "createdAt",
-                              "updatedAt",
-                              "organizationId",
-                              "visibility"
-                            ]
-                          }
-                        },
-                        "page": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "pageSize": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalPages": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalCount": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "activityAvailable": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "items",
-                        "page",
-                        "pageSize",
-                        "totalPages",
-                        "totalCount",
-                        "activityAvailable"
-                      ]
-                    }
-                  ]
+                  "$ref": "#/components/schemas/ProtocolListResponse"
                 }
               }
             }
@@ -37083,17 +36539,394 @@
     "/api/v1/search": {
       "get": {
         "operationId": "search.globalSearch",
+        "description": "Set view to browse a list with its own filters and sorting. An omitted or blank query returns the unsearched list. Omit view or use global for ranked matches across types, which require a nonblank query. Only global results use limit, types and excludeTypes.",
         "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "global"
+                },
+                {
+                  "const": "experiment"
+                },
+                {
+                  "const": "protocol"
+                },
+                {
+                  "const": "macro"
+                },
+                {
+                  "const": "workbook"
+                },
+                {
+                  "const": "device"
+                },
+                {
+                  "const": "organization"
+                }
+              ]
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "enum": [
+                          "name"
+                        ],
+                        "type": "string"
+                      },
+                      "direction": {
+                        "enum": [
+                          "asc",
+                          "desc"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "direction"
+                    ]
+                  },
+                  "description": "Sort by display name across resource kinds. Defaults to relevance."
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "enum": [
+                          "name",
+                          "status",
+                          "owner",
+                          "organization",
+                          "members",
+                          "updated",
+                          "activity"
+                        ],
+                        "type": "string"
+                      },
+                      "direction": {
+                        "enum": [
+                          "asc",
+                          "desc"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "direction"
+                    ]
+                  },
+                  "description": "Up to two ordered sort criteria"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "enum": [
+                          "name",
+                          "family",
+                          "macros",
+                          "updated",
+                          "activity"
+                        ],
+                        "type": "string"
+                      },
+                      "direction": {
+                        "enum": [
+                          "asc",
+                          "desc"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "direction"
+                    ]
+                  },
+                  "description": "Up to two ordered sort criteria"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "enum": [
+                          "name",
+                          "language",
+                          "protocols",
+                          "updated",
+                          "activity"
+                        ],
+                        "type": "string"
+                      },
+                      "direction": {
+                        "enum": [
+                          "asc",
+                          "desc"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "direction"
+                    ]
+                  },
+                  "description": "Up to two ordered sort criteria"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "enum": [
+                          "name",
+                          "usedBy",
+                          "user",
+                          "updated",
+                          "activity"
+                        ],
+                        "type": "string"
+                      },
+                      "direction": {
+                        "enum": [
+                          "asc",
+                          "desc"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "direction"
+                    ]
+                  },
+                  "description": "Up to two ordered sort criteria"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "enum": [
+                          "name",
+                          "status",
+                          "family",
+                          "registered"
+                        ],
+                        "type": "string"
+                      },
+                      "direction": {
+                        "enum": [
+                          "asc",
+                          "desc"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "direction"
+                    ]
+                  }
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "enum": [
+                          "name",
+                          "type",
+                          "members",
+                          "resources"
+                        ],
+                        "type": "string"
+                      },
+                      "direction": {
+                        "enum": [
+                          "asc",
+                          "desc"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "direction"
+                    ]
+                  },
+                  "description": "Up to two ordered sort criteria"
+                }
+              ]
+            },
+            "style": "deepObject",
+            "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true,
+            "description": "Global results default to relevance. To order by display name, send sort[0][field]=name&sort[0][direction]=asc or desc. A list view accepts up to two sort fields from its own listing.",
+            "example": "sort[0][field]=name&sort[0][direction]=asc"
+          },
           {
             "name": "query",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200,
-              "description": "Search term"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Search term"
+                },
+                {
+                  "type": "string",
+                  "description": "Search term for experiment name"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "Name, description, location or type; also member and team names, for organizations you belong to"
+                }
+              ]
             },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 9,
+                  "items": {
+                    "enum": [
+                      "experiment",
+                      "protocol",
+                      "macro",
+                      "workbook",
+                      "calibration_definition",
+                      "organization",
+                      "device",
+                      "dashboard",
+                      "visualization"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "enum": [
+                    "experiment",
+                    "protocol",
+                    "macro",
+                    "workbook",
+                    "calibration_definition",
+                    "organization",
+                    "device",
+                    "dashboard",
+                    "visualization"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "description": "Only search these resource kinds"
+            },
+            "style": "deepObject",
+            "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "excludeTypes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 9,
+                  "items": {
+                    "enum": [
+                      "experiment",
+                      "protocol",
+                      "macro",
+                      "workbook",
+                      "calibration_definition",
+                      "organization",
+                      "device",
+                      "dashboard",
+                      "visualization"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "enum": [
+                    "experiment",
+                    "protocol",
+                    "macro",
+                    "workbook",
+                    "calibration_definition",
+                    "organization",
+                    "device",
+                    "dashboard",
+                    "visualization"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "description": "Omit these kinds even when included in types"
+            },
+            "style": "deepObject",
+            "explode": true,
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -37109,6 +36942,402 @@
             },
             "allowEmptyValue": true,
             "allowReserved": true
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "member"
+                  ],
+                  "type": "string",
+                  "description": "Deprecated alias for scope=related"
+                },
+                {
+                  "enum": [
+                    "my"
+                  ],
+                  "type": "string",
+                  "description": "Deprecated alias for scope=related"
+                }
+              ]
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "related",
+                    "all"
+                  ],
+                  "type": "string",
+                  "description": "Which slice of the accessible set to return"
+                },
+                {
+                  "enum": [
+                    "related",
+                    "all"
+                  ],
+                  "type": "string",
+                  "description": "Which slice of the visible set to return"
+                }
+              ]
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "active",
+                        "stale",
+                        "archived",
+                        "published"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "active",
+                          "stale",
+                          "archived",
+                          "published"
+                        ],
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "description": "Filter experiments by status; several values match either"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "registered",
+                        "provisioned",
+                        "onboarded",
+                        "revoked",
+                        "retired"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "registered",
+                          "provisioned",
+                          "onboarded",
+                          "revoked",
+                          "retired"
+                        ],
+                        "type": "string"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "style": "deepObject",
+            "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "visibility",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "private",
+                        "public"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "private",
+                          "public"
+                        ],
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "description": "Filter experiments by visibility; several values match either"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "private",
+                        "public"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "private",
+                          "public"
+                        ],
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "description": "Filter protocols by visibility; several values match either"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "private",
+                        "public"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "private",
+                          "public"
+                        ],
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "description": "Filter macros by visibility; several values match either"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "private",
+                        "public"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "private",
+                          "public"
+                        ],
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "description": "Filter workbooks by visibility; several values match either"
+                }
+              ]
+            },
+            "style": "deepObject",
+            "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "1-based page number"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Rows per page"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "multispeq",
+                        "ambyte",
+                        "minipar",
+                        "generic",
+                        "ambit"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "multispeq",
+                          "ambyte",
+                          "minipar",
+                          "generic",
+                          "ambit"
+                        ],
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "description": "Filter protocols by sensor family; several values match either"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "multispeq",
+                        "ambyte",
+                        "minipar",
+                        "generic",
+                        "ambit",
+                        "mobile"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "multispeq",
+                          "ambyte",
+                          "minipar",
+                          "generic",
+                          "ambit",
+                          "mobile"
+                        ],
+                        "type": "string"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "style": "deepObject",
+            "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "python",
+                    "r",
+                    "javascript"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "python",
+                      "r",
+                      "javascript"
+                    ],
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "Filter macros by language; several values match either"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string",
+              "description": "`summary` leaves each macro's code out of the rows; `full`, the default, keeps it"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "research_institute",
+                    "non_profit",
+                    "private_company",
+                    "government_agency",
+                    "university"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "research_institute",
+                      "non_profit",
+                      "private_company",
+                      "government_agency",
+                      "university"
+                    ],
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "Filter organizations by type; several values match either. Untyped organizations match no type"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -37117,95 +37346,204 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "enum": [
-                              "experiment",
-                              "protocol",
-                              "macro",
-                              "workbook",
-                              "calibration_definition",
-                              "organization",
-                              "device",
-                              "dashboard",
-                              "visualization"
-                            ],
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "subtitle": {
-                            "anyOf": [
-                              {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "enum": [
+                                  "experiment",
+                                  "protocol",
+                                  "macro",
+                                  "workbook",
+                                  "calibration_definition",
+                                  "organization",
+                                  "device",
+                                  "dashboard",
+                                  "visualization"
+                                ],
                                 "type": "string"
                               },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "meta": {
-                            "anyOf": [
-                              {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "title": {
                                 "type": "string"
                               },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "parent": {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "type": {
-                                    "const": "experiment"
-                                  },
-                                  "id": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  "title": {
+                              "subtitle": {
+                                "anyOf": [
+                                  {
                                     "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
                                   }
-                                },
-                                "required": [
-                                  "type",
-                                  "id",
-                                  "title"
                                 ]
                               },
-                              {
-                                "type": "null"
+                              "meta": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "parent": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "const": "experiment"
+                                      },
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "type",
+                                      "id",
+                                      "title"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
+                            },
+                            "required": [
+                              "type",
+                              "id",
+                              "title",
+                              "subtitle",
+                              "meta",
+                              "parent"
                             ]
                           }
+                        }
+                      },
+                      "required": [
+                        "results"
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "const": "experiment"
+                            },
+                            "data": {
+                              "$ref": "#/components/schemas/ExperimentListResponse"
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "data"
+                          ]
                         },
-                        "required": [
-                          "type",
-                          "id",
-                          "title",
-                          "subtitle",
-                          "meta",
-                          "parent"
-                        ]
-                      }
+                        {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "const": "protocol"
+                            },
+                            "data": {
+                              "$ref": "#/components/schemas/ProtocolListResponse"
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "data"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "const": "macro"
+                            },
+                            "data": {
+                              "$ref": "#/components/schemas/MacroListResponse"
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "data"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "const": "workbook"
+                            },
+                            "data": {
+                              "$ref": "#/components/schemas/WorkbookListResponse"
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "data"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "const": "device"
+                            },
+                            "data": {
+                              "$ref": "#/components/schemas/IotDeviceListResponse"
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "data"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "const": "organization"
+                            },
+                            "data": {
+                              "type": "object",
+                              "properties": {
+                                "organizations": {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "#/components/schemas/OrganizationDirectoryEntry"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "organizations"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "data"
+                          ]
+                        }
+                      ]
                     }
-                  },
-                  "required": [
-                    "results"
                   ]
                 }
               }
@@ -40655,6 +40993,8 @@
     "/api/v1/workbooks": {
       "get": {
         "operationId": "workbooks.listWorkbooks",
+        "description": "Use GET /api/v1/search?view=workbook with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",
@@ -40793,350 +41133,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "metadata": {
-                            "type": "object",
-                            "propertyNames": {
-                              "type": "string"
-                            },
-                            "additionalProperties": {}
-                          },
-                          "organizationId": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "organizationName": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "visibility": {
-                            "enum": [
-                              "private",
-                              "public"
-                            ],
-                            "type": "string"
-                          },
-                          "createdBy": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "createdByName": {
-                            "type": "string"
-                          },
-                          "forkedFrom": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "isUpgradable": {
-                            "type": "boolean"
-                          },
-                          "experimentCount": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991
-                          },
-                          "cellTypeCounts": {
-                            "type": "object",
-                            "propertyNames": {
-                              "type": "string"
-                            },
-                            "additionalProperties": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            }
-                          },
-                          "activity": {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "measurements": {
-                                    "type": "number"
-                                  },
-                                  "days": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "properties": {
-                                        "date": {
-                                          "type": "string"
-                                        },
-                                        "measurements": {
-                                          "type": "number"
-                                        }
-                                      },
-                                      "required": [
-                                        "date",
-                                        "measurements"
-                                      ]
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "measurements",
-                                  "days"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "description",
-                          "metadata",
-                          "organizationId",
-                          "visibility",
-                          "createdBy",
-                          "createdAt",
-                          "updatedAt"
-                        ]
-                      }
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "description": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "metadata": {
-                                "type": "object",
-                                "propertyNames": {
-                                  "type": "string"
-                                },
-                                "additionalProperties": {}
-                              },
-                              "organizationId": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "organizationName": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "visibility": {
-                                "enum": [
-                                  "private",
-                                  "public"
-                                ],
-                                "type": "string"
-                              },
-                              "createdBy": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "createdByName": {
-                                "type": "string"
-                              },
-                              "forkedFrom": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "updatedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "isUpgradable": {
-                                "type": "boolean"
-                              },
-                              "experimentCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              },
-                              "cellTypeCounts": {
-                                "type": "object",
-                                "propertyNames": {
-                                  "type": "string"
-                                },
-                                "additionalProperties": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                }
-                              },
-                              "activity": {
-                                "anyOf": [
-                                  {
-                                    "type": "object",
-                                    "properties": {
-                                      "measurements": {
-                                        "type": "number"
-                                      },
-                                      "days": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "object",
-                                          "properties": {
-                                            "date": {
-                                              "type": "string"
-                                            },
-                                            "measurements": {
-                                              "type": "number"
-                                            }
-                                          },
-                                          "required": [
-                                            "date",
-                                            "measurements"
-                                          ]
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "measurements",
-                                      "days"
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "name",
-                              "description",
-                              "metadata",
-                              "organizationId",
-                              "visibility",
-                              "createdBy",
-                              "createdAt",
-                              "updatedAt"
-                            ]
-                          }
-                        },
-                        "page": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "pageSize": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalPages": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalCount": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "activityAvailable": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "items",
-                        "page",
-                        "pageSize",
-                        "totalPages",
-                        "totalCount",
-                        "activityAvailable"
-                      ]
-                    }
-                  ]
+                  "$ref": "#/components/schemas/WorkbookListResponse"
                 }
               }
             }

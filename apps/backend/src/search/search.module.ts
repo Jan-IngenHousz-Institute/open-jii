@@ -10,6 +10,7 @@ import { ProtocolModule } from "../protocols/protocol.module";
 import { WorkbookModule } from "../workbooks/workbook.module";
 import { GlobalSearchUseCase } from "./application/use-cases/global-search/global-search";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
+import { GlobalSearchRepository } from "./core/repositories/global-search.repository";
 import { SearchController } from "./presentation/search.controller";
 import { SearchTools } from "./presentation/search.tools";
 
@@ -26,6 +27,7 @@ import { SearchTools } from "./presentation/search.tools";
   ],
   controllers: [SearchController],
   providers: [
+    GlobalSearchRepository,
     GlobalSearchUseCase,
     SearchTools,
     {

@@ -43,6 +43,7 @@ async function main() {
     personalOrganizationId,
     createdExperiments,
     createdProtocols,
+    createdMacros,
   );
   await seedDashboards(user, createdExperiments);
 

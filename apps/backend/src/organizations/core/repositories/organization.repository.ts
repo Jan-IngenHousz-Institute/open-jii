@@ -20,7 +20,6 @@ import {
   inArray,
   iotDevices,
   isNotPersonalOrgSql,
-  isNull,
   isPersonalOrgSlug,
   macros,
   organizationJoinRequests,
@@ -39,14 +38,7 @@ import {
 import type { AnyColumn, DatabaseInstance, ResourceType, SQL } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
-import {
-  crossTableBonus,
-  escapeLike,
-  ftsMatch,
-  ftsRank,
-  searchScore,
-  tsQuery,
-} from "../../../common/utils/fts";
+import { escapeLike, tsQuery } from "../../../common/utils/fts";
 import {
   getAnonymizedAvatarUrl,
   getAnonymizedEmail,
@@ -58,6 +50,7 @@ import {
   RESOURCE_TIER,
   accessibleResourceCondition,
 } from "../../../common/utils/resource-access-scope";
+import { listingOrder, profileMatch, rankedSearch } from "../../../common/utils/search-listing";
 import type {
   GranteeTeamDto,
   MembershipStatus,
@@ -66,7 +59,6 @@ import type {
   OrganizationDirectoryEntryDto,
   OrganizationMemberDto,
   OrganizationResourceTotalsDto,
-  OrganizationSearchRow,
   OrganizationTeamDto,
   OrganizationTeamGrantDto,
 } from "../models/organization.model";
@@ -238,6 +230,15 @@ const personFields = {
   avatarUrl: getAnonymizedAvatarUrl(),
 };
 
+type DirectoryColumn = (typeof organizations)[keyof typeof organizations.$inferSelect];
+
+interface DirectoryFilter {
+  search?: string;
+  scope?: ResourceScope;
+  sort?: OrganizationSort;
+  types?: OrganizationType[];
+}
+
 @Injectable()
 export class OrganizationRepository {
   constructor(
@@ -382,42 +383,9 @@ export class OrganizationRepository {
     });
   }
 
-  /**
-   * The directory: every non-personal organization the caller may see — public ones,
-   * plus the private ones they belong to. "All organizations" means all of the ones
-   * they can see, the same promise the experiments listing makes.
-   *
-   * So the row *set* depends on the caller now, not only `membershipStatus`. The
-   * membership test is built once and used for both, which is the point: two copies
-   * could drift, and a drift here would either hide an organization from its own
-   * member or reveal a private one to an outsider.
-   *
-   * Personal workspaces stay out regardless — they are not organizations in product
-   * terms. Unpaged: every matching row comes back, so the payload is unbounded in the
-   * number of organizations. Accepted, as with the resources showcase.
-   *
-   * `scope: "related"` is "my organizations": one extra condition here, never a second
-   * read. The memberships used to be filtered client-side, so the two slices disagreed
-   * about what matched.
-   *
-   * A nonempty `types` selection matches any selected type and excludes untyped
-   * organizations; an omitted or empty selection applies no type filter. This
-   * combines with search and scope without widening visibility.
-   *
-   * Explicit sorts override relevance and ownership ordering, with ID as the final
-   * tie-breaker. Type sorting uses stored type names, with untyped organizations
-   * last in either direction. Without an explicit sort, search uses relevance;
-   * otherwise ownership tier, name, and ID determine the order.
-   * Query errors are converted to a failed Result.
-   */
   async listDirectory(
     userId: string,
-    params: {
-      search?: string;
-      scope?: ResourceScope;
-      sort?: OrganizationSort;
-      types?: OrganizationType[];
-    },
+    params: DirectoryFilter,
   ): Promise<Result<{ organizations: OrganizationDirectoryEntryDto[] }>> {
     return tryCatch(async () => {
       const isMember = this.membershipExists(userId);
@@ -434,88 +402,71 @@ export class OrganizationRepository {
           ),
       );
 
-      const { match, score } = this.buildDirectorySearch(userId, params.search);
-      const ownershipTier = this.organizationTierExpression(userId);
-      const where = and(
-        this.visibleOrganizationsCondition(userId),
-        match,
-        // "Mine": the visible set narrowed to what the caller belongs to. Applied on top
-        // of the visibility boundary, never instead of it.
-        params.scope === "related" ? isMember : undefined,
-        params.types?.length ? inArray(organizations.type, params.types) : undefined,
-      );
-
-      const sortFields = {
-        name: organizations.name,
-        type: sql<string | null>`${organizations.type}::text`,
-        members: memberCountSql(),
-        resources: resourceCountSql(this.database, userId),
-      };
-      const orderBy = params.sort?.length
-        ? [
-            ...params.sort.map(
-              ({ field, direction }) =>
-                sql`${direction === "asc" ? asc(sortFields[field]) : desc(sortFields[field])} nulls last`,
-            ),
-            asc(organizations.id),
-          ]
-        : params.search
-          ? [desc(score), asc(organizations.id)]
-          : [desc(ownershipTier), asc(organizations.name), asc(organizations.id)];
-
-      const rows = await this.database
-        .select({
-          id: organizations.id,
-          name: organizations.name,
-          slug: organizations.slug,
-          logo: organizations.logo,
-          type: organizations.type,
-          description: organizations.description,
-          location: organizations.location,
-          memberCount: memberCountSql(),
-          resourceCount: resourceCountSql(this.database, userId),
-          // Selected rather than assumed: the set is no longer public-only, so a row
-          // that did not carry this would be rendered as public.
-          visibility: organizations.visibility,
-          membershipStatus: sql<MembershipStatus>`CASE
-            WHEN ${isMember} THEN 'member'
-            WHEN ${hasPendingRequest} THEN 'pending_request'
-            ELSE 'none'
-          END`,
-        })
-        .from(organizations)
-        .where(where)
-        .orderBy(...orderBy);
-
-      return { organizations: rows };
+      const rows = await this.directoryListing(userId, params, {
+        slug: organizations.slug,
+        logo: organizations.logo,
+        location: organizations.location,
+        memberCount: memberCountSql(),
+        resourceCount: resourceCountSql(this.database, userId),
+        visibility: organizations.visibility,
+        membershipStatus: sql<MembershipStatus>`CASE
+          WHEN ${isMember} THEN 'member'
+          WHEN ${hasPendingRequest} THEN 'pending_request'
+          ELSE 'none'
+        END`,
+      });
+      return { organizations: rows.map(({ score: _score, ...entry }) => entry) };
     });
   }
 
-  /**
-   * Global search's view of {@link listDirectory}: same boundary, same match rules, same
-   * score, minus the columns a result row never renders.
-   */
-  async searchDirectory(
+  // The palette skips the directory's correlated counts and membership details.
+  directoryListing<T extends Record<string, SQL | DirectoryColumn>>(
     userId: string,
-    search: string,
-    limit: number,
-  ): Promise<Result<OrganizationSearchRow[]>> {
-    return tryCatch(async () => {
-      const { match, score } = this.buildDirectorySearch(userId, search);
-
-      return this.database
-        .select({
-          id: organizations.id,
-          name: organizations.name,
-          description: organizations.description,
-          type: organizations.type,
-          score,
-        })
-        .from(organizations)
-        .where(and(this.visibleOrganizationsCondition(userId), match))
-        .orderBy(desc(score), asc(organizations.id))
-        .limit(limit);
-    });
+    params: DirectoryFilter,
+    extra: T,
+  ) {
+    const tier = this.organizationTierExpression(userId);
+    const search = rankedSearch(organizations, params.search, tier, (term) => [
+      sql`to_tsvector('english', ${ORGANIZATION_TYPE_SEARCH_TEXT}) @@ ${tsQuery(term.replace(/_/g, " "))}`,
+      this.memberNameMatch(userId, term),
+      this.teamNameMatch(userId, term),
+    ]);
+    const { database } = this;
+    const orderBy = listingOrder(
+      organizations.id,
+      search,
+      params.sort,
+      {
+        name: organizations.name,
+        type: sql`${organizations.type}::text`,
+        get members() {
+          return memberCountSql();
+        },
+        get resources() {
+          return resourceCountSql(database, userId);
+        },
+      },
+      ...(params.sort?.length ? [] : [desc(tier), asc(organizations.name)]),
+    );
+    return this.database
+      .select({
+        id: organizations.id,
+        name: organizations.name,
+        description: organizations.description,
+        type: organizations.type,
+        score: search.score,
+        ...extra,
+      })
+      .from(organizations)
+      .where(
+        and(
+          this.visibleOrganizationsCondition(userId),
+          search.match,
+          params.scope === "related" ? this.membershipExists(userId) : undefined,
+          params.types?.length ? inArray(organizations.type, params.types) : undefined,
+        ),
+      )
+      .orderBy(...orderBy);
   }
 
   /** Whether the caller belongs to the `organizations` row the outer query is on. */
@@ -546,36 +497,6 @@ export class OrganizationRepository {
   }
 
   /**
-   * One definition of what a search matches and how well, so the listing and global
-   * search can never disagree. Three separate bonus args, not one OR'd together, so the
-   * ceiling is the full 0.1 and matching on two fronts outranks one.
-   */
-  private buildDirectorySearch(
-    userId: string,
-    search: string | undefined,
-  ): { match: SQL | undefined; score: SQL<number> } {
-    if (!search) {
-      // Cast, never a bare integer: Postgres reads an unadorned constant in ORDER BY as
-      // an ordinal position, so a plain `0` would fail the query rather than sort by it.
-      return { match: undefined, score: sql<number>`0::int` };
-    }
-
-    const typeMatch = sql`to_tsvector('english', ${ORGANIZATION_TYPE_SEARCH_TEXT}) @@ ${tsQuery(
-      search.replace(/_/g, " "),
-    )}`;
-    const memberMatch = this.memberNameMatch(userId, search);
-    const teamMatch = this.teamNameMatch(userId, search);
-
-    return {
-      match: sql`(${ftsMatch(organizations.searchVector, organizations.name, search)} OR ${typeMatch} OR ${memberMatch} OR ${teamMatch})`,
-      score: searchScore(
-        sql<number>`(${ftsRank(organizations.searchVector, organizations.name, search)} + ${crossTableBonus(typeMatch, memberMatch, teamMatch)})`,
-        this.organizationTierExpression(userId),
-      ),
-    };
-  }
-
-  /**
    * Whether anyone here is named `term`, gated to the caller's own organizations. The
    * roster is members-only even on a public org, so an ungated probe would leak the very
    * list that guard refuses. Deactivated/deleted profiles are anonymized on the way out,
@@ -587,17 +508,7 @@ export class OrganizationRepository {
         .select()
         .from(organizationMembers)
         .innerJoin(profiles, eq(profiles.userId, organizationMembers.userId))
-        .where(
-          and(
-            eq(organizationMembers.organizationId, organizations.id),
-            eq(profiles.activated, true),
-            isNull(profiles.deletedAt),
-            ilike(
-              sql<string>`(${profiles.firstName} || ' ' || ${profiles.lastName})`,
-              `%${escapeLike(term)}%`,
-            ),
-          ),
-        ),
+        .where(and(eq(organizationMembers.organizationId, organizations.id), profileMatch(term))),
     )})`;
   }
 

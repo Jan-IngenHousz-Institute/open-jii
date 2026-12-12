@@ -1,6 +1,8 @@
 import type { ListFilters, ListFilterShape } from "@/hooks/useListUrlState";
+import { Eye } from "lucide-react";
 import type { z } from "zod";
 
+import type { zVisibility } from "@repo/api/domains/visibility/visibility.schema";
 import type { ListFilter } from "@repo/ui/components/list-filter-menu";
 
 interface FilterableList<S extends ListFilterShape> {
@@ -34,4 +36,16 @@ export function resourceListFilter<S extends ListFilterShape, K extends keyof S 
     selected: list.filters[key],
     onChange: (picked) => list.setFilter(key, picked),
   };
+}
+
+export function visibilityFilter(
+  list: FilterableList<{ visibility: typeof zVisibility }>,
+  section: "macros" | "protocols" | "workbooks" | "experiments",
+  t: (key: string) => string,
+) {
+  return resourceListFilter(list, "visibility", {
+    label: t(section === "experiments" ? "filters.visibility" : `${section}.visibility`),
+    icon: Eye,
+    optionLabel: (value) => t(`${section === "experiments" ? "visibility" : section}.${value}`),
+  });
 }

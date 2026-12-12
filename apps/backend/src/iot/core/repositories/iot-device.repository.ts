@@ -3,7 +3,6 @@ import { Injectable, Inject } from "@nestjs/common";
 import type { IotDeviceFilterQuery, IotDeviceRung } from "@repo/api/domains/iot/iot.schema";
 import {
   and,
-  asc,
   desc,
   deleteResourceGrants,
   eq,
@@ -11,7 +10,6 @@ import {
   iotDevices,
   getTableColumns,
   isNull,
-  ilike,
   or,
   sql,
   ensurePersonalOrganization,
@@ -20,11 +18,11 @@ import {
 import type { DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
-import { escapeLike, ftsMatch, searchScore, tsQuery } from "../../../common/utils/fts";
 import {
   accessibleResourceCondition,
   resourceTierExpression,
 } from "../../../common/utils/resource-access-scope";
+import { listingOrder, rankedSearch, resourceColumns } from "../../../common/utils/search-listing";
 import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/resource-staffing";
 import { CreateIotDeviceDto, IotDeviceDto, UpdateIotDeviceDto } from "../models/iot-device.model";
 
@@ -50,65 +48,65 @@ export class IotDeviceRepository {
     private readonly database: DatabaseInstance,
   ) {}
 
-  private buildListing({ userId, search, status, family, sort }: DeviceListingParams) {
+  listing({ userId, search, status, family, sort }: DeviceListingParams) {
     const term = search?.trim();
-    const like = term ? `%${escapeLike(term)}%` : undefined;
-    const where = and(
-      this.visibleCondition(userId),
-      like ? or(ilike(iotDevices.name, like), ilike(iotDevices.serialNumber, like)) : undefined,
+    const name = sql<string>`coalesce(${iotDevices.name}, ${iotDevices.serialNumber})`;
+    const tier = term
+      ? resourceTierExpression(resourceColumns(this.database, "device", userId, true))
+      : undefined;
+    const ranked = rankedSearch(
+      { name, serialNumber: iotDevices.serialNumber, searchVector: iotDevices.searchVector },
+      term,
+      tier,
+    );
+    // Status counts cover all matching devices so a filter cannot hide the other rungs.
+    const countsWhere = and(
+      this.visibleCondition(userId, !!term),
+      ranked.match,
       family?.length ? inArray(iotDevices.deviceType, family) : undefined,
-      status?.length ? inArray(deviceRungSql(), status) : undefined,
     );
     const rung = deviceRungSql();
-    const fields = {
-      name: sql`coalesce(${iotDevices.name}, ${iotDevices.serialNumber})`,
-      status: sql`case ${rung} when 'registered' then 0 when 'provisioned' then 1
+    const where = and(countsWhere, status?.length ? inArray(rung, status) : undefined);
+    const orderBy = listingOrder(
+      iotDevices.id,
+      ranked,
+      sort,
+      {
+        name,
+        status: sql`case ${rung} when 'registered' then 0 when 'provisioned' then 1
         when 'onboarded' then 2 when 'revoked' then 3 when 'retired' then 4 end`,
-      family: sql`${iotDevices.deviceType}::text`,
-      registered: iotDevices.createdAt,
-    };
-    const orderBy = [
-      ...(sort?.length
-        ? sort.map(
-            ({ field, direction }) =>
-              sql`${direction === "asc" ? asc(fields[field]) : desc(fields[field])} nulls last`,
-          )
-        : [sql`${desc(iotDevices.createdAt)} nulls last`]),
-      asc(iotDevices.id),
-    ];
-    return { where, orderBy };
-  }
-
-  async findAll(params: DeviceListingParams): Promise<Result<IotDeviceDto[]>> {
-    return tryCatch(async () => {
-      const { where, orderBy } = this.buildListing(params);
-      return this.database
-        .select(deviceColumns)
+        family: sql`${iotDevices.deviceType}::text`,
+        registered: iotDevices.createdAt,
+      },
+      ...(sort?.length ? [] : [sql`${desc(iotDevices.createdAt)} nulls last`]),
+    );
+    return {
+      rows: this.database
+        .select({ device: deviceColumns, score: ranked.score })
         .from(iotDevices)
         .where(where)
-        .orderBy(...orderBy);
-    });
-  }
-
-  async findPage(params: DeviceListingParams, page: number, pageSize: number) {
-    return tryCatch(async () => {
-      const { where, orderBy } = this.buildListing(params);
-      const countsWhere = this.buildListing({ ...params, status: undefined }).where;
-      const rung = deviceRungSql();
-      const [items, counts] = await Promise.all([
-        this.database
-          .select(deviceColumns)
-          .from(iotDevices)
-          .where(where)
-          .orderBy(...orderBy)
-          .limit(pageSize)
-          .offset((page - 1) * pageSize),
+        .orderBy(...orderBy),
+      counts: () =>
         this.database
           .select({ rung, count: sql<number>`count(*)::int` })
           .from(iotDevices)
           .where(countsWhere)
           .groupBy(sql`1`),
+    };
+  }
+
+  async findAll(params: DeviceListingParams): Promise<Result<IotDeviceDto[]>> {
+    return tryCatch(async () => (await this.listing(params).rows).map(({ device }) => device));
+  }
+
+  async findPage(params: DeviceListingParams, page: number, pageSize: number) {
+    return tryCatch(async () => {
+      const listing = this.listing(params);
+      const [rows, counts] = await Promise.all([
+        listing.rows.limit(pageSize).offset((page - 1) * pageSize),
+        listing.counts(),
       ]);
+      const items = rows.map(({ device }) => device);
       const statusCounts: Record<IotDeviceRung, number> = {
         registered: 0,
         provisioned: 0,
@@ -180,74 +178,10 @@ export class IotDeviceRepository {
     });
   }
 
-  async search(
-    query: string,
-    userId: string,
-    limit: number,
-  ): Promise<
-    Result<
-      {
-        id: string;
-        name: string;
-        description: string | null;
-        deviceType: IotDeviceDto["deviceType"];
-        score: number;
-      }[]
-    >
-  > {
-    return tryCatch(async () => {
-      const name = sql<string>`coalesce(${iotDevices.name}, ${iotDevices.serialNumber})`;
-      const rank = sql<number>`(ts_rank(${iotDevices.searchVector}, ${tsQuery(query)}) + 0.3 * GREATEST(similarity(${name}, ${query}), similarity(${iotDevices.serialNumber}, ${query})))`;
-      const score = searchScore(
-        rank,
-        resourceTierExpression({
-          database: this.database,
-          resourceType: "device",
-          resourceIdColumn: iotDevices.id,
-          organizationIdColumn: iotDevices.organizationId,
-          createdByColumn: iotDevices.createdBy,
-          userId,
-        }),
-      );
-      const rows = await this.database
-        .select({
-          id: iotDevices.id,
-          name: iotDevices.name,
-          serialNumber: iotDevices.serialNumber,
-          deviceType: iotDevices.deviceType,
-          score,
-        })
-        .from(iotDevices)
-        .where(
-          and(
-            this.visibleCondition(userId),
-            or(
-              ftsMatch(iotDevices.searchVector, name, query),
-              ilike(iotDevices.serialNumber, `%${escapeLike(query)}%`),
-            ),
-          ),
-        )
-        .orderBy(desc(score), iotDevices.id)
-        .limit(limit);
-
-      return rows.map(({ serialNumber, name, score, ...row }) => ({
-        ...row,
-        name: name ?? serialNumber,
-        description: name !== null ? serialNumber : null,
-        score: Number(score),
-      }));
-    });
-  }
-
-  private visibleCondition(userId: string) {
-    const scope = accessibleResourceCondition({
-      database: this.database,
-      resourceType: "device",
-      resourceIdColumn: iotDevices.id,
-      organizationIdColumn: iotDevices.organizationId,
-      visibilityColumn: iotDevices.visibility,
-      userId,
-    });
+  private visibleCondition(userId: string, forSearch = false) {
+    const scope = accessibleResourceCondition(
+      resourceColumns(this.database, "device", userId, forSearch),
+    );
     // Legacy devices may have no owning organization, so their creators retain access
     // through this fallback. New mobile self-registrations belong to the creator's
     // personal organization. Once a device has an organization, access follows its

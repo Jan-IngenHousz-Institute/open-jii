@@ -1,77 +1,18 @@
-import { expect, test } from "../fixtures.ts";
-import { dismissCookieBanner, expectSearchSurvivesReopen, locale } from "../helpers.ts";
+import { testSharedFilters, testSearchAndClear } from "../list-filters.ts";
 
-const workbookListUrl = /\/api\/v1\/workbooks(?:\?|$)/;
+const filters = { visibility: "public" };
 
-function arrayParam(url: string, key: string): string[] {
-  const params = new URL(url).searchParams;
-  return [...params.keys()]
-    .filter((name) => name.startsWith(`${key}[`))
-    .map((name) => params.get(name) ?? "");
-}
-
-test("a shared filtered link opens the filtered list and clears back to all", async ({ page }) => {
-  const filtered = page.waitForResponse(
-    (response) =>
-      workbookListUrl.test(response.url()) &&
-      arrayParam(response.url(), "visibility").join() === "public",
-  );
-
-  await page.goto(`/${locale}/platform/workbooks?visibility=public`);
-  await dismissCookieBanner(page);
-  await filtered;
-
-  await expect(page.getByRole("group", { name: "Visibility is Public" })).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "[Seed] Wheat Phenotyping Workbook" }).first(),
-  ).toBeVisible();
-
-  const cleared = page.waitForResponse(
-    (response) =>
-      workbookListUrl.test(response.url()) && arrayParam(response.url(), "visibility").length === 0,
-  );
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await cleared;
-
-  await expect(page).toHaveURL((url) => !url.search.includes("visibility"));
-  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
+testSharedFilters({
+  view: "workbook",
+  filters,
+  chips: ["Visibility is Public"],
+  shown: "[Seed] Wheat Phenotyping Workbook",
 });
 
-test("workbooks search survives reload and a shared link with filters and sort", async ({
-  page,
-}) => {
-  const sort = JSON.stringify([{ field: "name", direction: "asc" }]);
-  await page.goto(
-    `/${locale}/platform/workbooks?visibility=public&sort=${encodeURIComponent(sort)}`,
-  );
-  await dismissCookieBanner(page);
-
-  await expect(
-    page.getByRole("link", { name: "[Seed] Corn Measurement Workbook", exact: true }).first(),
-  ).toBeVisible();
-
-  const search = page.getByPlaceholder("Search workbooks...", { exact: true });
-  await search.fill("Wheat");
-  await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Wheat");
-  await expect(
-    page.getByRole("link", { name: "[Seed] Corn Measurement Workbook", exact: true }),
-  ).toHaveCount(0);
-
-  await expectSearchSurvivesReopen(page, {
-    search,
-    term: "Wheat",
-    matchingName: "[Seed] Wheat Phenotyping Workbook",
-    excludedName: "[Seed] Corn Measurement Workbook",
-  });
-
-  await search.clear();
-  await expect(page).toHaveURL((url) => !url.searchParams.has("q"));
-  expect(new URL(page.url()).searchParams.get("sort")).toBe(sort);
-  for (const [key, value] of new URLSearchParams("visibility=public")) {
-    expect(new URL(page.url()).searchParams.get(key)).toBe(value);
-  }
-  await expect(
-    page.getByRole("link", { name: "[Seed] Corn Measurement Workbook", exact: true }).first(),
-  ).toBeVisible();
+testSearchAndClear({
+  view: "workbook",
+  filters,
+  term: "Wheat",
+  matchingName: "[Seed] Wheat Phenotyping Workbook",
+  excludedName: "[Seed] Corn Measurement Workbook",
 });

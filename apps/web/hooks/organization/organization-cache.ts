@@ -1,17 +1,9 @@
 import { withPrincipal } from "@/hooks/principal-query-key";
+import { allResourceCacheFamilies } from "@/hooks/sharing/resource-cache-keys";
 import { orpc } from "@/lib/orpc";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
-/**
- * The organization screens read through two idioms at once: Nest endpoints via
- * oRPC (the directory, profiles, rosters, teams) and Better Auth directly for the
- * models whose state machines the plugin owns (invitations). Every Better Auth
- * write therefore has to invalidate the oRPC queries it moved, or a screen keeps
- * rendering the roster it had before the write landed.
- *
- * The families are listed per kind of write rather than as one blanket set, so a
- * team rename does not re-fetch the directory.
- */
+// Better Auth writes must invalidate the affected oRPC reads as well.
 
 /**
  * Better Auth reads sit under the `["auth", …]` namespace `useSignOut` clears, and
@@ -102,17 +94,24 @@ export function organizationTeamGranteeFamilies(): QueryKey[] {
 
 export function organizationTeamFamilies(): QueryKey[] {
   return [
+    // The directory also matches organizations by team name.
+    orpc.organizations.listOrganizations.key(),
     orpc.organizations.listOrganizationTeams.key(),
     orpc.search.globalSearch.key(),
     ...organizationTeamGranteeFamilies(),
   ];
 }
 
-/**
- * Sequential rather than concurrent: `invalidateQueries` resolves once the
- * refetches it triggered settle, and awaiting them in order keeps a mutation's
- * `isPending` true until every screen it touched has caught up.
- */
+// Invalidation alone can show revoked rows until the next successful fetch.
+// Reset drops cached rows immediately and refetches only the mounted queries.
+export async function resetOrganizationResources(queryClient: QueryClient) {
+  // Membership and team invalidation already refetch an open palette.
+  queryClient.removeQueries({ queryKey: orpc.search.globalSearch.key(), type: "inactive" });
+  const keys = [...allResourceCacheFamilies(), orpc.organizations.listOrganizationResources.key()];
+  await Promise.all(keys.map((queryKey) => queryClient.resetQueries({ queryKey })));
+}
+
+/** Keep the mutation pending until the affected screens have refreshed. */
 export async function invalidateFamilies(
   queryClient: QueryClient,
   families: QueryKey[],

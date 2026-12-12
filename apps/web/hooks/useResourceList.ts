@@ -24,11 +24,7 @@ export interface ResourceListView<S extends ListFilterShape, T extends ListSortI
 /** The data a query's options produce: what `select` returns, else what `queryFn` resolves to. */
 type QueryData<Q> = Q extends { select: (data: never) => infer Selected }
   ? Selected
-  : Q extends { queryFn?: infer Fn }
-    ? Fn extends (...args: never[]) => infer Result
-      ? Awaited<Result>
-      : never
-    : never;
+  : QueryFnData<Q>;
 
 /** What a query's `queryFn` resolves to, before any `select`. */
 type QueryFnData<Q> = Q extends { queryFn?: infer Fn }
@@ -101,6 +97,7 @@ export function useResourceList<
   });
   const { page, setPage } = url;
   const [debouncedSearch] = useDebounce(url.search, 300);
+  const searchReady = url.search === debouncedSearch;
 
   const queryOptions: UseQueryOptions<
     QueryFnData<Q>,
@@ -108,7 +105,12 @@ export function useResourceList<
     ListResponse<Item>,
     QueryKey
   > = options.query({ search: debouncedSearch, page, sort: url.sort, filters: url.filters });
-  const query = useQuery({ placeholderData: keepPreviousData, ...queryOptions });
+  const query = useQuery({
+    placeholderData: keepPreviousData,
+    ...queryOptions,
+    // Page resets immediately. Wait for the matching term before fetching that page.
+    enabled: searchReady && queryOptions.enabled,
+  });
 
   const data: PaginatedList<Item> | undefined =
     query.data === undefined
@@ -127,15 +129,10 @@ export function useResourceList<
     isFetching: query.isFetching,
   });
 
-  // A mutation or background update can shrink the result set under the current
-  // page; snap back into range once a real (non-placeholder) response says so.
-  if (
-    data &&
-    !query.isPlaceholderData &&
-    url.search === debouncedSearch &&
-    page > Math.max(1, data.totalPages)
-  ) {
-    setPage(Math.max(1, data.totalPages));
+  // Only a settled result for the current term can tell us the page is out of range.
+  if (data && searchReady && !query.isPlaceholderData) {
+    const lastPage = Math.max(1, data.totalPages);
+    if (page > lastPage) setPage(lastPage);
   }
 
   return {

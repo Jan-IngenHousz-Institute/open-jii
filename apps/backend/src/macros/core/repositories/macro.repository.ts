@@ -1,20 +1,15 @@
 import { Injectable, Inject } from "@nestjs/common";
 
 import type { MacroLanguage, MacroSort } from "@repo/api/domains/macro/macro.schema";
-import type { Visibility } from "@repo/api/domains/visibility/visibility.schema";
-import type { ResourceScope } from "@repo/api/shared/listing";
 import {
   and,
   asc,
   deleteResourceGrants,
   desc,
   eq,
-  ilike,
-  isNull,
   inArray,
   macros,
   protocols,
-  or,
   profiles,
   protocolMacros,
   resourceVisits,
@@ -30,13 +25,6 @@ import {
   sortsByActivity,
 } from "../../../common/utils/activity-sort";
 import { Result, success, tryCatch } from "../../../common/utils/fp-utils";
-import {
-  crossTableBonus,
-  escapeLike,
-  ftsMatch,
-  ftsRank,
-  searchScore,
-} from "../../../common/utils/fts";
 import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import {
   getAnonymizedFirstName,
@@ -44,11 +32,19 @@ import {
 } from "../../../common/utils/profile-anonymization";
 import {
   accessibleResourceCondition,
-  relatedResourceCondition,
   resourceRoleExpression,
-  resourceTierExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import {
+  listingOrder,
+  listingScope,
+  creatorOrTagMatch,
+  rankedSearch,
+  readPage,
+  withCreatorName,
+  resourceColumns,
+} from "../../../common/utils/search-listing";
+import type { ListingFilter } from "../../../common/utils/search-listing";
 import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/resource-staffing";
 import {
   CreateMacroDto,
@@ -59,14 +55,8 @@ import {
 } from "../models/macro.model";
 import { CACHE_PORT, CachePort } from "../ports/cache.port";
 
-export interface MacroFilter {
-  search?: string;
+export interface MacroFilter extends ListingFilter {
   languages?: MacroLanguage[];
-  visibilities?: Visibility[];
-  scope?: ResourceScope;
-  userId?: string;
-  /** Narrow to one owning organization (the org profile's resources showcase). */
-  organizationId?: string;
   sort?: MacroSort;
 }
 
@@ -85,19 +75,6 @@ export type RecentlyOpenedMacroRow = Pick<
   openedAt: Date;
   callerRole: ResourceRoleName | null;
 };
-
-function toMacroRow(result: {
-  macros: unknown;
-  firstName: string | null;
-  lastName: string | null;
-  score: number;
-}): MacroSearchRow {
-  const augmentedResult = result.macros as MacroSearchRow;
-  const { firstName, lastName } = result;
-  augmentedResult.createdByName = firstName && lastName ? `${firstName} ${lastName}` : undefined;
-  augmentedResult.score = result.score;
-  return augmentedResult;
-}
 
 @Injectable()
 export class MacroRepository {
@@ -140,152 +117,72 @@ export class MacroRepository {
   }
 
   private protocolCountSql(userId?: string) {
-    const accessScope = accessibleResourceCondition({
-      database: this.database,
-      resourceType: "protocol",
-      resourceIdColumn: protocols.id,
-      organizationIdColumn: protocols.organizationId,
-      visibilityColumn: protocols.visibility,
-      userId,
-    });
+    const accessScope = accessibleResourceCondition(
+      resourceColumns(this.database, "protocol", userId),
+    );
     return sql<number>`(select count(*)::int from ${protocolMacros}
       inner join ${protocols} on ${protocolMacros.protocolId} = ${protocols.id}
       where ${protocolMacros.macroId} = ${macros.id} and ${accessScope})`;
   }
 
-  /**
-   * Shared shape behind the array and paginated listings, so both apply identical
-   * scoping, ranking and ordering and the count matches the rows exactly.
-   */
-  private buildListing(filter?: MacroFilter, activityTotals?: ReadonlyMap<string, number>) {
-    {
-      const conditions: (SQL | undefined)[] = [];
-
-      const search = filter?.search;
-      // Creator name + language enum matched at query time (alongside the name/description vector).
-      // Deactivated/deleted creators are excluded from name matching.
-      const creatorName = sql<string>`(${profiles.firstName} || ' ' || ${profiles.lastName})`;
-      const creatorMatch = (term: string) =>
-        sql`(${profiles.activated} = true AND ${isNull(profiles.deletedAt)} AND ${ilike(creatorName, `%${escapeLike(term)}%`)})`;
-      const languageText = sql<string>`${macros.language}::text`;
-
-      if (search) {
-        conditions.push(
-          sql`(${ftsMatch(macros.searchVector, macros.name, search)} OR ${creatorMatch(search)} OR ${ilike(languageText, `%${escapeLike(search)}%`)})`,
-        );
-      }
-
-      if (filter?.languages?.length) {
-        conditions.push(inArray(macros.language, filter.languages));
-      }
-      if (filter?.visibilities?.length) {
-        conditions.push(inArray(macros.visibility, filter.visibilities));
-      }
-
-      const accessScope = accessibleResourceCondition({
-        database: this.database,
-        resourceType: "macro",
-        resourceIdColumn: macros.id,
-        organizationIdColumn: macros.organizationId,
-        visibilityColumn: macros.visibility,
-        userId: filter?.userId,
-      });
-      if (accessScope) {
-        conditions.push(accessScope);
-      }
-
-      // Applied on top of the access scope, never instead of it: an org's page shows
-      // each viewer exactly the rows they could already reach.
-      if (filter?.organizationId) {
-        conditions.push(eq(macros.organizationId, filter.organizationId));
-      }
-
-      if (filter?.scope === "related") {
-        // "Mine": authorship plus every path tying the caller to the row personally.
-        // Without a caller nothing resolves, so the scope admits nothing.
-        const related = relatedResourceCondition({
-          database: this.database,
-          resourceType: "macro",
-          resourceIdColumn: macros.id,
-          organizationIdColumn: macros.organizationId,
-          userId: filter.userId,
-        });
-        conditions.push(
-          filter.userId ? or(related, eq(macros.createdBy, filter.userId)) : sql`false`,
-        );
-      }
-
-      const tier = resourceTierExpression({
-        database: this.database,
-        resourceType: "macro",
-        resourceIdColumn: macros.id,
-        organizationIdColumn: macros.organizationId,
-        createdByColumn: macros.createdBy,
-        userId: filter?.userId,
-      });
-      // Browsing has no term to rank against, so it skips the scoring probes entirely.
-      const score = search
-        ? searchScore(
-            sql<number>`(${ftsRank(macros.searchVector, macros.name, search)} + ${crossTableBonus(
-              sql`(${creatorMatch(search)} OR ${ilike(languageText, `%${escapeLike(search)}%`)})`,
-            )})`,
-            tier,
-          )
-        : sql<number>`0::int`;
-
-      const compatibleProtocolCount = this.protocolCountSql(filter?.userId);
-      const sortFields = {
+  listing<T extends Record<string, SQL>>(
+    filter: MacroFilter,
+    extra: T,
+    activityTotals?: ReadonlyMap<string, number>,
+  ) {
+    const { scope, tier } = listingScope(this.database, "macro", filter);
+    const language = sql<string>`${macros.language}::text`;
+    const search = rankedSearch(macros, filter.search, tier, (term) => [
+      creatorOrTagMatch(term, language),
+    ]);
+    const where = and(
+      scope,
+      search.match,
+      filter.languages?.length ? inArray(macros.language, filter.languages) : undefined,
+    );
+    const orderBy = listingOrder(
+      macros.id,
+      search,
+      filter.sort,
+      {
         name: macros.name,
-        language: languageText,
-        protocols: compatibleProtocolCount,
+        language,
+        protocols: this.protocolCountSql(filter.userId),
         updated: macros.updatedAt,
         activity: activityTotalSql,
-      };
-      // Browse keeps tiers strict, with the curated `sortOrder` surviving as a
-      // within-tier tiebreak. Every ordering ends on `id` so paging is stable.
-      // Sorted columns fall back to the default order, so ties keep a familiar order.
-      const defaultOrder = [desc(tier), asc(macros.sortOrder), asc(macros.name), asc(macros.id)];
-      const orderBy = filter?.sort?.length
-        ? [
-            ...filter.sort.map(
-              ({ field, direction }) =>
-                sql`${direction === "asc" ? asc(sortFields[field]) : desc(sortFields[field])} nulls last`,
-            ),
-            ...defaultOrder,
-          ]
-        : search
-          ? [desc(score), asc(macros.id)]
-          : defaultOrder;
-
-      const where = conditions.length > 0 ? and(...conditions) : undefined;
-
-      return {
-        where,
-        orderBy,
-        score,
-        compatibleProtocolCount,
-        activitySource: sortsByActivity(filter?.sort)
-          ? activityTotalsSource(activityTotals ?? new Map())
-          : null,
-      };
-    }
-  }
-
-  private baseQuery<T extends Record<string, SQL> = Record<never, never>>(
-    score: SQL<number>,
-    extra: T = {} as T,
-  ) {
-    return this.database
+      },
+      desc(tier),
+      asc(macros.sortOrder),
+      asc(macros.name),
+    );
+    const creator = eq(macros.createdBy, profiles.userId);
+    const base = this.database
       .select({
-        macros: macroColumns,
+        ...macroColumns,
         firstName: getAnonymizedFirstName(),
         lastName: getAnonymizedLastName(),
-        score,
+        score: search.score,
         ...extra,
       })
       .from(macros)
-      .innerJoin(profiles, eq(macros.createdBy, profiles.userId))
-      .$dynamic();
+      .innerJoin(profiles, creator)
+      .where(where)
+      .orderBy(...orderBy);
+    const rows = sortsByActivity(filter.sort)
+      ? base.leftJoin(
+          activityTotalsSource(activityTotals ?? new Map()),
+          sql`${macros.id} = activity_totals.id`,
+        )
+      : base;
+    return {
+      rows,
+      count: () =>
+        this.database
+          .select({ count: sql<number>`count(*)::int` })
+          .from(macros)
+          .innerJoin(profiles, creator)
+          .where(where),
+    };
   }
 
   async findAll(
@@ -294,21 +191,8 @@ export class MacroRepository {
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<MacroSearchRow[]>> {
     return tryCatch(async () => {
-      const { where, orderBy, score, activitySource } = this.buildListing(filter, activityTotals);
-
-      let query = this.baseQuery(score);
-      if (activitySource) {
-        query = query.leftJoin(activitySource, sql`${macros.id} = activity_totals.id`);
-      }
-      if (where) {
-        query = query.where(where);
-      }
-      query = query.orderBy(...orderBy);
-      if (limit !== undefined) {
-        query = query.limit(limit);
-      }
-
-      return (await query).map(toMacroRow);
+      const { rows } = this.listing(filter ?? {}, {}, activityTotals);
+      return (await (limit === undefined ? rows : rows.limit(limit))).map(withCreatorName);
     });
   }
 
@@ -369,41 +253,13 @@ export class MacroRepository {
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<{ items: PaginatedMacroRow[]; totalCount: number }>> {
     return tryCatch(async () => {
-      const { where, orderBy, score, activitySource, compatibleProtocolCount } = this.buildListing(
-        filter,
+      const listing = this.listing(
+        filter ?? {},
+        { compatibleProtocolCount: this.protocolCountSql(filter?.userId) },
         activityTotals,
       );
-
-      let rows = this.baseQuery(score, { compatibleProtocolCount });
-      if (activitySource) {
-        rows = rows.leftJoin(activitySource, sql`${macros.id} = activity_totals.id`);
-      }
-      let total = this.database
-        .select({ count: sql<number>`count(*)::int` })
-        .from(macros)
-        .innerJoin(profiles, eq(macros.createdBy, profiles.userId))
-        .$dynamic();
-
-      if (where) {
-        rows = rows.where(where);
-        total = total.where(where);
-      }
-
-      const [items, [{ count }]] = await Promise.all([
-        rows
-          .orderBy(...orderBy)
-          .limit(pageSize)
-          .offset((page - 1) * pageSize),
-        total,
-      ]);
-
-      return {
-        items: items.map((item) => ({
-          ...toMacroRow(item),
-          compatibleProtocolCount: item.compatibleProtocolCount,
-        })),
-        totalCount: count,
-      };
+      const { items, totalCount } = await readPage(listing, page, pageSize);
+      return { items: items.map(withCreatorName), totalCount };
     });
   }
 

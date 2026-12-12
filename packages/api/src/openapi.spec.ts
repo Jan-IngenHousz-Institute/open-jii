@@ -68,3 +68,30 @@ describe("OpenAPI rolling-window schema", () => {
     }
   });
 });
+
+describe("OpenAPI resource search", () => {
+  it("uses the same response shapes for browsing and searching each listing", async () => {
+    const { paths } = await generateOpenApiDocument();
+    const response = (name: string) => paths?.["/api/v1/" + name]?.get?.responses["200"];
+    const search = JSON.stringify(response("search"));
+    for (const [view, name] of [
+      ["experiments", "ExperimentListResponse"],
+      ["protocols", "ProtocolListResponse"],
+      ["workbooks", "WorkbookListResponse"],
+      ["macros", "MacroListResponse"],
+      ["devices", "IotDeviceListResponse"],
+      ["organizations", "OrganizationDirectoryEntry"],
+    ] as const) {
+      const ref = "#/components/schemas/" + name;
+      expect(search).toContain(ref);
+      expect(JSON.stringify(response(view))).toContain(ref);
+    }
+    expect(paths?.["/api/v1/search"]?.get?.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "query", required: false }),
+        expect.objectContaining({ name: "view", required: false }),
+        expect.objectContaining({ name: "sort", required: false }),
+      ]),
+    );
+  });
+});

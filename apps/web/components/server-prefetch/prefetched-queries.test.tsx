@@ -1,6 +1,7 @@
 import type { DehydratedState } from "@tanstack/react-query";
 import { isValidElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { listQueries } from "~/hooks/resource-list-queries";
 
 import { PrefetchedQueries } from "./prefetched-queries";
 
@@ -9,7 +10,7 @@ const getWorkbook = vi.hoisted(() => vi.fn());
 
 vi.mock("~/lib/server-orpc", () => ({
   createServerOrpcClient: () =>
-    Promise.resolve({ experiments: { listExperiments }, workbooks: { getWorkbook } }),
+    Promise.resolve({ search: { globalSearch: listExperiments }, workbooks: { getWorkbook } }),
 }));
 
 function embeddedKeys(element: unknown): unknown[] {
@@ -25,27 +26,34 @@ describe("PrefetchedQueries", () => {
   });
 
   it("embeds what the server fetched under the keys the client hooks use", async () => {
-    listExperiments.mockResolvedValue({ items: [] });
+    listExperiments.mockResolvedValue({ view: "experiment", data: { items: [] } });
 
     const element = await PrefetchedQueries({
       queries: (utils) => [
-        utils.experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
+        listQueries(utils).experiments.listExperiments.queryOptions({
+          input: { scope: "related" },
+        }),
       ],
       children: null,
     });
 
-    expect(listExperiments).toHaveBeenCalledWith({ scope: "related" }, expect.anything());
+    expect(listExperiments).toHaveBeenCalledWith(
+      { view: "experiment", scope: "related" },
+      expect.anything(),
+    );
     expect(JSON.stringify(embeddedKeys(element))).toContain("listExperiments");
   });
 
   it("clears its one-second budget when the fetches finish first", async () => {
-    listExperiments.mockResolvedValue({ items: [] });
+    listExperiments.mockResolvedValue({ view: "experiment", data: { items: [] } });
     const setTimer = vi.spyOn(globalThis, "setTimeout");
     const clearTimer = vi.spyOn(globalThis, "clearTimeout");
 
     await PrefetchedQueries({
       queries: (utils) => [
-        utils.experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
+        listQueries(utils).experiments.listExperiments.queryOptions({
+          input: { scope: "related" },
+        }),
       ],
       children: null,
     });
@@ -58,12 +66,14 @@ describe("PrefetchedQueries", () => {
 
   it("leaves out a query slower than the budget, for the browser to fetch", async () => {
     vi.useFakeTimers();
-    listExperiments.mockResolvedValue({ items: [] });
+    listExperiments.mockResolvedValue({ view: "experiment", data: { items: [] } });
     getWorkbook.mockReturnValue(new Promise(() => undefined));
 
     const rendering = PrefetchedQueries({
       queries: (utils) => [
-        utils.experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
+        listQueries(utils).experiments.listExperiments.queryOptions({
+          input: { scope: "related" },
+        }),
         utils.workbooks.getWorkbook.queryOptions({ input: { id: "wb-1" } }),
       ],
       children: null,
@@ -76,12 +86,14 @@ describe("PrefetchedQueries", () => {
   });
 
   it("leaves out a result the page should not render on the server", async () => {
-    listExperiments.mockResolvedValue({ items: [] });
+    listExperiments.mockResolvedValue({ view: "experiment", data: { items: [] } });
     getWorkbook.mockResolvedValue({ id: "wb-1", cells: [] });
 
     const element = await PrefetchedQueries({
       queries: (utils) => [
-        utils.experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
+        listQueries(utils).experiments.listExperiments.queryOptions({
+          input: { scope: "related" },
+        }),
         utils.workbooks.getWorkbook.queryOptions({ input: { id: "wb-1" } }),
       ],
       embedWhen: (data) => !(typeof data === "object" && data !== null && "cells" in data),

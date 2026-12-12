@@ -21,7 +21,14 @@ import {
 
 export const macroContract = {
   listMacros: oc
-    .route({ method: "GET", path: "/api/v1/macros", successStatus: 200 })
+    .route({
+      method: "GET",
+      path: "/api/v1/macros",
+      successStatus: 200,
+      deprecated: true,
+      description:
+        "Use GET /api/v1/search?view=macro with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+    })
     .input(zMacroFilterQuery)
     .output(zMacroListResponse),
   getMacro: oc

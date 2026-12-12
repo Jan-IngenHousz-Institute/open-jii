@@ -1,10 +1,10 @@
+import { workbooksListQuery, pageInput } from "@/hooks/resource-list-queries";
 import { orpc } from "@/lib/orpc";
 
 import { zVisibility } from "@repo/api/domains/visibility/visibility.schema";
 import { zWorkbookSort } from "@repo/api/domains/workbook/workbook.schema";
 
 import { useResourceList } from "../../useResourceList";
-import { workbooksListQuery } from "./workbooks-list-query";
 
 const WORKBOOK_LIST_FILTERS = { visibility: zVisibility };
 
@@ -14,12 +14,6 @@ export function useWorkbooks() {
     searchKey: "q",
     filters: WORKBOOK_LIST_FILTERS,
     sort: zWorkbookSort,
-    query: (view) =>
-      workbooksListQuery(orpc, {
-        search: view.search,
-        page: view.page,
-        sort: view.sort,
-        visibilities: view.filters.visibility,
-      }),
+    query: (view) => workbooksListQuery(orpc, pageInput(view)),
   });
 }

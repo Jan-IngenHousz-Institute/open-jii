@@ -142,13 +142,21 @@ function ownsTitleMetadata(source: string): boolean {
   return sourceFile.statements.some((statement) => {
     if (ts.isVariableStatement(statement) && isExported(statement)) {
       return statement.declarationList.declarations.some((declaration) => {
-        if (!ts.isIdentifier(declaration.name) || declaration.name.text !== "metadata")
-          return false;
-        if (!declaration.initializer) return false;
+        if (!ts.isIdentifier(declaration.name) || !declaration.initializer) return false;
 
         const initializer = unwrapExpression(declaration.initializer);
+        if (declaration.name.text === "generateMetadata") {
+          // The overview factory returns the generator tested below in both locales.
+          return (
+            ts.isCallExpression(initializer) &&
+            ts.isIdentifier(initializer.expression) &&
+            initializer.expression.text === "resourcePageMetadata"
+          );
+        }
         return (
-          ts.isObjectLiteralExpression(initializer) && initializer.properties.some(isTitleProperty)
+          declaration.name.text === "metadata" &&
+          ts.isObjectLiteralExpression(initializer) &&
+          initializer.properties.some(isTitleProperty)
         );
       });
     }
@@ -200,6 +208,7 @@ describe("platform metadata ownership inventory", () => {
 describe("title ownership source guard", () => {
   it.each([
     ["static metadata", `export const metadata = { robots: { index: false } };`],
+    ["untested factory", `export const generateMetadata = robotsMetadata("title");`],
     [
       "generated metadata",
       `export function generateMetadata() { return { robots: { index: false } }; }`,
@@ -210,6 +219,7 @@ describe("title ownership source guard", () => {
 
   it.each([
     ["static title", `export const metadata = { title: "Devices" };`],
+    ["resource page", `export const generateMetadata = resourcePageMetadata("macros.title");`],
     [
       "translated generated title",
       `export async function generateMetadata() { return { title: t("devices.title") }; }`,

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { orpc } from "~/shared/api/orpc";
+import { lists } from "~/shared/api/list-queries";
 
 import { listItems } from "@repo/api/shared/listing";
 
@@ -17,7 +17,7 @@ export function useExperimentWorkbookRef(experimentId: string | undefined): {
   isPaused: boolean;
 } {
   const { data, isLoading, error, isPaused } = useQuery(
-    orpc.experiments.listExperiments.queryOptions({
+    lists.experiments.listExperiments.queryOptions({
       input: { scope: "related" },
       enabled: !!experimentId,
       networkMode: "offlineFirst",

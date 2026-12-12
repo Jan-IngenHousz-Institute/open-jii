@@ -651,6 +651,22 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
             url: new URL(paths[type], webBaseUrl).href,
           })),
         });
+
+        const scoped = await client.callTool({
+          name: TOOL_REGISTRY.search.name,
+          arguments: {
+            query,
+            types: ["experiment", "protocol", "macro"],
+            excludeTypes: ["macro"],
+            sort: [{ field: "name", direction: "desc" }],
+          },
+        });
+        expect(scoped.structuredContent).toEqual({
+          results: [
+            expect.objectContaining({ id: experiment.id }),
+            expect.objectContaining({ id: protocol.id }),
+          ],
+        });
       } finally {
         await client.close();
       }

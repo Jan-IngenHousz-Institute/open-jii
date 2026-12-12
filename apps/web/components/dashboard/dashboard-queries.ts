@@ -1,3 +1,4 @@
+import { listQueries } from "~/hooks/resource-list-queries";
 import type { QueryUtils } from "~/lib/orpc";
 
 import type { ListNotificationsQuery } from "@repo/api/domains/notification/notification.schema";
@@ -27,7 +28,7 @@ export const homeExperimentsQuery = (utils: QueryUtils) =>
 export const PUBLIC_EXPERIMENTS_PAGE_SIZE = 6;
 
 export const publicExperimentsQuery = (utils: QueryUtils) =>
-  utils.experiments.listExperiments.queryOptions({
+  listQueries(utils).experiments.listExperiments.queryOptions({
     input: {
       scope: "all",
       visibility: "public",

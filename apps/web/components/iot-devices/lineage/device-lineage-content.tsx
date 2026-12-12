@@ -20,6 +20,7 @@ import { presentDevice, resolveDevicePrimaryLabel } from "@/util/device-presenta
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { listQueries } from "~/hooks/resource-list-queries";
 
 import { listItems } from "@repo/api/shared/listing";
 import { useTranslation } from "@repo/i18n";
@@ -61,17 +62,18 @@ export default function DeviceLineagePage() {
   // Names for entities the viewer can open; ids outside these lists stay
   // opaque, since a device publishing under an id says nothing about the
   // viewer's access to it.
+  const lists = listQueries(orpc);
   const { data: visibleExperiments, isPending: isExperimentListPending } = useQuery(
-    orpc.experiments.listExperiments.queryOptions({ input: { filter: "member" } }),
+    lists.experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
   );
   const { data: visibleProtocols, isPending: isProtocolListPending } = useQuery(
-    orpc.protocols.listProtocols.queryOptions({ input: {} }),
+    lists.protocols.listProtocols.queryOptions({ input: {} }),
   );
   const { data: visibleWorkbooks, isPending: isWorkbookListPending } = useQuery(
-    orpc.workbooks.listWorkbooks.queryOptions({ input: {} }),
+    lists.workbooks.listWorkbooks.queryOptions({ input: {} }),
   );
   const { data: visibleMacros, isPending: isMacroListPending } = useQuery(
-    orpc.macros.listMacros.queryOptions({ input: { fields: "summary" } }),
+    lists.macros.listMacros.queryOptions({ input: { fields: "summary" } }),
   );
   const {
     data: monitoring,

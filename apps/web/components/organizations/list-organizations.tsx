@@ -1,6 +1,7 @@
 "use client";
 
 import { getOrganizationColumns } from "@/components/overview-table/organization-columns";
+import { overviewProps } from "@/components/resource-list/overview-props";
 import { ResourceList } from "@/components/resource-list/resource-list";
 import { resourceListFilter } from "@/components/resource-list/resource-list-filter";
 import { useOrganizationsList } from "@/hooks/organization/useOrganizationsList/useOrganizationsList";
@@ -10,7 +11,6 @@ import { Building2 } from "lucide-react";
 import { useTranslation } from "@repo/i18n";
 
 import { organizationTypeLabelKey } from "./organization-labels";
-import { organizationPath } from "./organization-routes";
 
 /**
  * Organization directory table with URL-backed search, type filters, sorting,
@@ -31,21 +31,13 @@ export function ListOrganizations() {
           optionLabel: (value) => t(organizationTypeLabelKey(value)),
         }),
       ]}
-      searchInput={{
-        placeholder: t("organizations.searchPlaceholder"),
-        "aria-label": t("organizations.searchLabel"),
-        clearLabel: t("common.clear"),
-        loadingLabel: t("common.loading"),
-      }}
-      columns={getOrganizationColumns(t)}
-      getRowKey={(organization) => organization.id}
-      getRowHref={(organization) => organizationPath(locale, organization.id)}
-      errorMessage={t("organizations.directory.loadFailed")}
-      emptyMessages={{
-        filtered: t("organizations.noFilterMatches"),
-        searched: t("organizations.noMatches"),
+      {...overviewProps("organizations", locale, t, {
         empty: t("organizations.directory.emptyTitle"),
-      }}
+        clearLabel: t("common.clear"),
+        searchLabel: t("organizations.searchLabel"),
+        errorMessage: t("organizations.directory.loadFailed"),
+      })}
+      columns={getOrganizationColumns(t)}
     />
   );
 }
