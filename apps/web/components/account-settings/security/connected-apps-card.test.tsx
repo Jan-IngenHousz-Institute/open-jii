@@ -378,7 +378,7 @@ it("distinguishes apps with the same name and connection date", async () => {
 it.each([notebook, null])("distinguishes rows named %s by the connection date", async (name) => {
   mountApps(
     [createOAuthApproval(), name],
-    [createOAuthApproval({ createdAt: new Date("2026-07-04T12:00:00Z") }), name],
+    [createOAuthApproval({ createdAt: new Date(2026, 6, 4, 12) }), name],
   );
   const user = userEvent.setup();
   showCard();

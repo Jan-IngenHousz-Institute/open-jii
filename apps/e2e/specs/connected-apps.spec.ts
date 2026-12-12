@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures.ts";
-import { dismissCookieBanner, locale } from "../helpers.ts";
+import { dismissCookieBanner, locale, seedEmail } from "../helpers.ts";
 import { appName, authorization, issuer, resource, withOAuthApp } from "../oauth-fixtures.ts";
 
 const fieldApp = "Field Data Collector";
@@ -18,10 +18,12 @@ const permissions = [
 
 test.use({ timezoneId: "UTC" });
 
-async function openSecurity(page: Page) {
+async function openSecurity(page: Page, layout: "desktop" | "mobile") {
   await page.goto(`/${locale}/platform`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Seed User/ }).click();
+  if (layout === "mobile") await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await page.getByRole("button", { name: seedEmail }).click();
   await page.getByRole("menuitem", { name: "Account" }).click();
+  if (layout === "mobile") await page.getByRole("button", { name: "General", exact: true }).click();
   await page.getByRole("tab", { name: "Security" }).click();
 }
 
@@ -51,7 +53,7 @@ test("lists approved apps and disconnects one until the researcher approves it a
   const redirectUri = new URL(`/${locale}/login`, baseURL).href;
   await page.route(`${redirectUri}**`, (route) => route.fulfill({ body: "App callback" }));
 
-  await withOAuthApp(redirectUri, async (clientId) => {
+  await withOAuthApp(redirectUri, async (clientId, approvalCreatedAt) => {
     await withOAuthApp(
       redirectUri,
       async (fieldClientId) => {
@@ -87,7 +89,7 @@ test("lists approved apps and disconnects one until the researcher approves it a
           redirectUri,
           authorization(fieldClientId, redirectUri, readScope, fieldResource),
         );
-        await openSecurity(page);
+        await openSecurity(page, "desktop");
         const card = page.getByRole("region", { name: "Connected apps" });
         const disconnectName = /Disconnect .*Research Notebook.*connected on/;
         const disconnect = card.getByRole("button", { name: disconnectName });
@@ -95,12 +97,13 @@ test("lists approved apps and disconnects one until the researcher approves it a
           has: page.getByRole("button", { name: disconnectName }),
         });
         await expect(appRow.getByText(appName, { exact: true })).toBeVisible();
-        const day = new Intl.DateTimeFormat(locale, {
+        const dateFormat = new Intl.DateTimeFormat(locale, {
           day: "numeric",
           month: "short",
           year: "numeric",
           timeZone: "UTC",
-        }).format(new Date());
+        });
+        const day = dateFormat.format(await approvalCreatedAt());
         await expect(appRow.getByText(`Connected on ${day}`)).toBeVisible();
         for (const permission of permissions) {
           await expect(appRow.getByText(permission, { exact: true })).toBeVisible();
@@ -139,8 +142,9 @@ test("lists approved apps and disconnects one until the researcher approves it a
         expect(await refresh.json()).toMatchObject({ error: "invalid_grant" });
 
         await approve(page, appName, redirectUri, authorization(clientId, redirectUri, fullScope));
-        await openSecurity(page);
-        await expect(appRow.getByText(`Connected on ${day}`)).toBeVisible();
+        await openSecurity(page, "desktop");
+        const reapprovedDay = dateFormat.format(await approvalCreatedAt());
+        await expect(appRow.getByText(`Connected on ${reapprovedDay}`)).toBeVisible();
         await expect(fieldDisconnect).toBeVisible();
       },
       { name: fieldApp, resourceUrl: fieldResource },
@@ -170,9 +174,7 @@ test("wraps the name and read permission at 390 px and never queues an offline d
     redirectUri,
     async (clientId) => {
       await approve(page, name, redirectUri, authorization(clientId, redirectUri, readScope));
-      await page.goto(`/${locale}/platform/account`);
-      await page.getByRole("button", { name: "General", exact: true }).click();
-      await page.getByRole("tab", { name: "Security" }).click();
+      await openSecurity(page, "mobile");
       const card = page.getByRole("region", { name: "Connected apps" });
       for (const label of [name, readPermission]) {
         const text = card.getByText(label, { exact: true });

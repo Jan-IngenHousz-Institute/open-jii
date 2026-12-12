@@ -287,8 +287,8 @@ export function createOAuthApproval(overrides: Partial<OAuthApproval> = {}): OAu
     clientId: `app-${sequence}`,
     userId: "user-1",
     scopes: ["openid", "openjii:read"],
-    createdAt: new Date("2026-07-01T12:00:00.000Z"),
-    updatedAt: new Date("2026-07-02T12:00:00.000Z"),
+    createdAt: new Date(2026, 6, 1, 12),
+    updatedAt: new Date(2026, 6, 2, 12),
     ...overrides,
   };
 }

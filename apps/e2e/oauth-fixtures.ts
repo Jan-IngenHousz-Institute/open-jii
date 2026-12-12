@@ -31,7 +31,7 @@ export function authorization(
 
 export async function withOAuthApp(
   redirectUri: string,
-  run: (clientId: string) => Promise<void>,
+  run: (clientId: string, approvalCreatedAt: () => Promise<Date>) => Promise<void>,
   { name = appName, resourceUrl = resource } = {},
 ) {
   assertSafeFixtureDatabase();
@@ -47,7 +47,13 @@ export async function withOAuthApp(
     await sql`insert into oauth_client_resources (client_id, resource_id)
       values (${clientId}, ${resourceUrl})`;
 
-    await run(clientId);
+    await run(clientId, async () => {
+      const approvals = await sql<{ created_at: Date }[]>`
+        select created_at at time zone 'UTC' as created_at
+        from oauth_consents where client_id = ${clientId}`;
+      if (approvals.length !== 1) throw new Error("Expected one approval for the test app");
+      return approvals[0].created_at;
+    });
   } finally {
     try {
       await sql`delete from oauth_clients where client_id = ${clientId}`;

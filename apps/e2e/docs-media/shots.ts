@@ -64,17 +64,22 @@ async function typeInto(target: Locator, text: string): Promise<void> {
 export const SEED_WORKBOOK = "[Seed] Wheat Phenotyping Workbook";
 export const ORG_OWNED_WORKBOOK = "Chamber QC Scratchpad";
 
-/**
- * A capture that can contain a credential has to fail rather than publish one.
- * The one-time API-key dialog is the only surface in this manifest that ever
- * renders a secret, and a stale screenshot of it would leak a working key.
- */
-/**
- * Passkeys and API keys accumulate across runs, so a rerun would publish a list
- * of duplicates. Clearing first makes the capture idempotent and leaves the
- * local account no more populated than it started.
- */
-async function removeExistingRows(page: Page): Promise<void> {
+async function clearPasskeys(page: Page): Promise<void> {
+  const empty = page.getByText("You have no passkeys yet.", { exact: true });
+  const remove = page.getByRole("button", { name: /^Delete / });
+  const dialog = page.getByRole("alertdialog", { name: "Delete passkey?" });
+  const timeout = 10_000;
+  await empty.or(remove.first()).waitFor({ timeout });
+  for (let remaining = await remove.count(); remaining > 0; remaining--) {
+    await remove.first().click({ timeout });
+    await dialog.getByRole("button", { name: "Delete", exact: true }).click({ timeout });
+    await dialog.waitFor({ state: "detached", timeout });
+    await remove.nth(remaining - 1).waitFor({ state: "detached", timeout });
+  }
+  await empty.waitFor({ timeout });
+}
+
+async function removeExistingApiKeys(page: Page): Promise<void> {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const remove = page.getByRole("button", { name: /^(delete|remove|revoke)/i }).first();
     if (!(await remove.isVisible().catch(() => false))) return;
@@ -98,6 +103,7 @@ async function dismissToasts(page: Page): Promise<void> {
   }
 }
 
+/** A stale capture of the one-time API-key dialog would leak a working key. */
 async function assertNoSecretVisible(page: Page): Promise<void> {
   const body = (await page.locator("body").innerText()).toLowerCase();
   for (const marker of ["copy this key now", "will not be shown again", "ojii_", "sk_"]) {
@@ -706,7 +712,7 @@ export const SHOTS: readonly Shot[] = [
     route: "/platform/account/security",
     webauthn: true,
     async prepare(page) {
-      await removeExistingRows(page);
+      await clearPasskeys(page);
       await registerAndNamePasskey(page);
     },
     scope: "Passkeys listed on the Security tab after one has been registered",
@@ -750,7 +756,7 @@ export const SHOTS: readonly Shot[] = [
     frame: "desktop",
     route: "/platform/account/api-keys",
     async prepare(page) {
-      await removeExistingRows(page);
+      await removeExistingApiKeys(page);
       await activate(page, /create api key/i);
       await settle(page, 1400);
       const name = page.getByRole("textbox").first();
@@ -805,9 +811,7 @@ export const SHOTS: readonly Shot[] = [
     frame: "desktop",
     route: "/platform/account/security",
     webauthn: true,
-    async prepare(page) {
-      await removeExistingRows(page);
-    },
+    prepare: clearPasskeys,
     perform: registerAndNamePasskey,
     tailSeconds: 2,
     scope: "Registering a passkey with a platform authenticator, then naming it",
