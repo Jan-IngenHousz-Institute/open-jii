@@ -16,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2, RefreshCw, Rocket } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { listQueries } from "~/hooks/resource-list-queries";
 
 import type {
   IotDeviceGroupMember,
@@ -62,7 +63,7 @@ export function GroupOnboardingContent() {
   const members = useMemo(() => membersData ?? [], [membersData]);
 
   const { data: experimentsData } = useQuery(
-    orpc.experiments.listExperiments.queryOptions({ input: { filter: "member" } }),
+    listQueries(orpc).experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
   );
   const experiments = listItems(experimentsData);
 

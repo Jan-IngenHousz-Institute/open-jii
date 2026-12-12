@@ -47,7 +47,14 @@ export const iotContract = {
     .input(zEnsureMobileDeviceBody)
     .output(zIotDevice),
   listIotDevices: oc
-    .route({ method: "GET", path: "/api/v1/devices", successStatus: 200 })
+    .route({
+      method: "GET",
+      path: "/api/v1/devices",
+      successStatus: 200,
+      deprecated: true,
+      description:
+        "Use GET /api/v1/search?view=device with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+    })
     .input(zIotDeviceFilterQuery)
     .output(zIotDeviceListResponse),
   // Fleet-scoped warehouse facts for the devices overview. The static path

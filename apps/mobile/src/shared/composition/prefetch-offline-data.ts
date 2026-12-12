@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { lists } from "~/shared/api/list-queries";
 import { orpc } from "~/shared/api/orpc";
 import { createLogger } from "~/shared/observability/logger";
 import { trackProductEvent } from "~/shared/observability/product-events";
@@ -69,7 +70,7 @@ async function _prefetchOfflineData(
     : Promise.resolve();
 
   const experimentsResponse = await queryClient.fetchQuery(
-    orpc.experiments.listExperiments.queryOptions({
+    lists.experiments.listExperiments.queryOptions({
       input: { scope: "related" },
       staleTime: 0,
       // Reachable from a background reconnect/foreground refetch; stay silent.

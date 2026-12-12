@@ -48,7 +48,9 @@ export default async function RestApiPage() {
           once when it is created.
         </p>
         <pre className="bg-fd-secondary mt-4 overflow-x-auto rounded-md p-4 text-sm">
-          <code>{'curl -H "x-api-key: jii_..." https://<backend-host>/api/v1/experiments'}</code>
+          <code>
+            {'curl -H "x-api-key: jii_..." "https://<backend-host>/api/v1/search?view=experiment"'}
+          </code>
         </pre>
         <ul className="text-fd-muted-foreground mt-4 list-disc space-y-2 pl-5 text-sm">
           <li>Keys act as the user who created them and have that user&apos;s permissions.</li>
@@ -57,6 +59,15 @@ export default async function RestApiPage() {
           <li>Keys may expire and can be revoked immediately from the API keys tab.</li>
           <li>Keys are stored hashed; treat them like passwords and rotate leaked keys.</li>
         </ul>
+        <h2 className="mt-6 text-lg font-semibold">Migrate list requests to search</h2>
+        <p className="text-fd-muted-foreground mt-2">
+          Use <code>GET /api/v1/search</code> with <code>view</code> set to <code>experiment</code>,{" "}
+          <code>protocol</code>, <code>macro</code>, <code>workbook</code>,{" "}
+          <code>organization</code> or <code>device</code>. Keep your filters, sort and page. Rename
+          the <code>search</code> parameter to <code>query</code> or omit it to browse. Read the
+          original list or page from <code>data</code>. Only collection GETs change. Creation,
+          detail and nested routes keep their URLs.
+        </p>
       </section>
       <OpenAPIPage payload={{ bundled }} operations={operations} showTitle showDescription />
     </div>

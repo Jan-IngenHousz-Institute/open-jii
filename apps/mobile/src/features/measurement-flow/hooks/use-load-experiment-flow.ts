@@ -4,7 +4,7 @@ import { useWorkbookVersionQuery } from "~/features/experiments/hooks/use-experi
 import { useFlowSnapshotsStore } from "~/features/measurement-flow/stores/use-flow-snapshots-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import { hydrateFlowNodes } from "~/features/measurement-flow/utils/hydrate-flow-nodes";
-import { orpc } from "~/shared/api/orpc";
+import { lists } from "~/shared/api/list-queries";
 
 import { listItems } from "@repo/api/shared/listing";
 import { cellsToFlowGraph } from "@repo/api/transforms/cells-to-flow";
@@ -28,7 +28,7 @@ export function useLoadExperimentFlow(experimentId: string | undefined): {
     isLoading: isExperimentsLoading,
     error: experimentsError,
   } = useQuery(
-    orpc.experiments.listExperiments.queryOptions({
+    lists.experiments.listExperiments.queryOptions({
       input: { scope: "related" },
       enabled: !!experimentId,
     }),

@@ -143,16 +143,20 @@ export function createMount(server: SetupServer): MountFn {
       url: "",
     };
 
-    // A list fixture serves its browse route and its own search view. Keep the
+    // List fixtures must match their exact search view. Keep the
     // raw URL on the spy for tests that assert which request crossed the wire.
     const view = method === "get" ? listViews.get(path) : undefined;
     const searchPath = "/api/v1/search";
-    const pattern = view ? new RegExp(`^${API_URL}(?:${path}|${searchPath})$`) : url;
+    const pattern = view ? `${API_URL}${searchPath}` : url;
     const handler = http[method](pattern, async ({ request, params }) => {
       // ── Parse query params ──────────────────────────────────
       const parsed = new URL(request.url);
       const scoped = parsed.pathname === searchPath && view;
-      if (scoped && parsed.searchParams.get("view") !== view) return;
+      if (
+        parsed.pathname === searchPath &&
+        (parsed.searchParams.get("view") ?? "global") !== (view ?? "global")
+      )
+        return;
       const query: Record<string, string> = {};
       parsed.searchParams.forEach((v, k) => {
         query[k] = v;
