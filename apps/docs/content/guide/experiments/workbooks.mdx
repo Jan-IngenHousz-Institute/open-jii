@@ -136,12 +136,11 @@ version is created when someone who can edit an experiment attaches the workbook
 or upgrades the experiment to it, or when someone who can edit the workbook
 selects **Publish & notify** beside the version on the workbook's page, and either
 there is no version yet or the draft, or the code of a protocol or macro it uses,
-has changed since the latest one. **Publish & notify** moves no experiment: each
-stays on its version, and its admins are notified as described below. Editing the
-workbook from an experiment's **Design** tab moves that experiment to the new
-version on each save. If you cannot edit a protocol or
-macro the workbook uses, fork it before editing so the workbook points to your
-copy.
+has changed since the latest one. The confirmation shows the same count as
+**Used by** in your workbook list. Each experiment stays on its current version.
+Editing the workbook from an experiment's **Design** tab moves that experiment
+to the new version on each save. If you cannot edit a protocol or macro the
+workbook uses, fork it before editing so the workbook points to your copy.
 
 You can also fork a **whole workbook**: open it and select **Fork** to create
 your own editable copy of all its cells, then attach that copy to your
@@ -150,11 +149,12 @@ experiment and adjust it. This is the recommended way to start from a
 someone else published.
 
 An experiment continues to use its pinned version until someone with **Can
-edit** changes it. A newer version produces an update indicator, and the admins
-of every experiment still on an older version are told in the bell, with a link
-to that experiment's **Design** tab. Each admin gets one notification, never by
-email, and it names the latest version until they open it. Before upgrading,
-open the review:
+edit** changes it. A newer version produces an update indicator. Admins of
+experiments on older versions can receive a notification if they can open the
+workbook, even if you cannot see their experiment. Archived experiments are
+excluded. The notification appears in the bell, links to the experiment's
+**Design** tab and shows the latest version until the admin opens it. It does
+not go out by email. Before upgrading, open the review:
 
 - compare added, removed, and changed cells;
 - review protocol and macro code changes;
