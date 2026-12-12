@@ -1,5 +1,5 @@
-import { ClickHouseError, createClient } from "@clickhouse/client";
-import type { ClickHouseClient } from "@clickhouse/client";
+import { ClickHouseError, ClickHouseLogLevel, createClient } from "@clickhouse/client";
+import type { ClickHouseClient, Logger as ClickHouseLogger, LogParams } from "@clickhouse/client";
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import { z } from "zod";
 
@@ -10,6 +10,7 @@ import {
 import { ErrorCodes } from "../../../../utils/error-codes";
 import { AppError, failure, success, tryCatch } from "../../../../utils/fp-utils";
 import type { Result } from "../../../../utils/fp-utils";
+import { privateRead } from "../../../../utils/private-read";
 import { ServingStoreConfigService } from "../config/config.service";
 
 export interface StoreResult {
@@ -17,6 +18,23 @@ export interface StoreResult {
 }
 
 const zRow = z.array(z.unknown());
+
+// Socket callbacks can outlive a read. Never forward driver args or errors, which can quote SQL.
+class StoreDriverLogger implements ClickHouseLogger {
+  private readonly logger = new Logger(StoreDriverLogger.name);
+
+  trace = () => undefined;
+  debug = () => undefined;
+  info = () => undefined;
+
+  warn({ module, message }: LogParams) {
+    if (!privateRead.getStore()) this.logger.warn({ module, msg: message });
+  }
+
+  error({ module, message }: LogParams) {
+    if (!privateRead.getStore()) this.logger.error({ module, msg: message });
+  }
+}
 
 @Injectable()
 export class ServingStoreClientService implements OnModuleDestroy {
@@ -74,8 +92,7 @@ export class ServingStoreClientService implements OnModuleDestroy {
         "The read compares a column with a value the store cannot read as its type, takes text that holds no number as a number, or a sum or mean passes the range of its type",
         code,
       ),
-    // ClickHouse's message repeats the statement, which holds the ids a page sorts and filters by;
-    // it stays in the log, and the caller learns only that the read failed.
+    // ClickHouse errors can quote SQL, including the ids a page sorts and filters by.
     [ErrorCodes.SERVING_STORE_QUERY_FAILED]: (code: string) =>
       AppError.internal("The serving store could not answer the read", code),
   };
@@ -92,6 +109,7 @@ export class ServingStoreClientService implements OnModuleDestroy {
             username: config.username,
             password: config.password,
             database: "store",
+            log: { level: ClickHouseLogLevel.WARN, LoggerClass: StoreDriverLogger },
             request_timeout: ServingStoreClientService.REQUEST_TIMEOUT_MS,
             clickhouse_settings: {
               // It would also quote the integers inside a payload's JSON, which the warehouse
@@ -169,6 +187,8 @@ export class ServingStoreClientService implements OnModuleDestroy {
     take: (row: unknown[]) => boolean,
     signal?: AbortSignal,
   ): Promise<Result<{ complete: boolean }>> {
+    const deadline = privateRead.getStore()?.signal;
+    if (deadline) signal = signal ? AbortSignal.any([signal, deadline]) : deadline;
     const client = this.client;
     if (client === null) {
       return failure(this.failed("STORE_NOT_CONFIGURED"));
@@ -231,7 +251,7 @@ export class ServingStoreClientService implements OnModuleDestroy {
       msg: "Serving store query failed",
       errorCode: ErrorCodes.SERVING_STORE_QUERY_FAILED,
       operation: "query",
-      error,
+      ...(!privateRead.getStore() && { error }),
     });
 
     const isStoreTimeout = error instanceof ClickHouseError && error.type === "TIMEOUT_EXCEEDED";

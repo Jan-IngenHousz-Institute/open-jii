@@ -43,7 +43,6 @@ export class GetExperimentDataUseCase {
       operation: "getExperimentData",
       experimentId,
       userId,
-      query,
     });
 
     // Read authorization (owning-org role / grant / public) is enforced by the

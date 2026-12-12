@@ -3,6 +3,8 @@ import { isAxiosError } from "axios";
 import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
 
+import { privateRead } from "./private-read";
+
 /**
  * Result type that represents either a success or failure
  */
@@ -355,8 +357,10 @@ export function defaultRepositoryErrorMapper(error: unknown): AppError {
     msg: "Repository operation failed",
     errorCode: code,
     databaseCode: databaseCodeOf(error),
-    databaseMessage: databaseMessageOf(error),
-    statement: statementOf(error),
+    ...(!privateRead.getStore() && {
+      databaseMessage: databaseMessageOf(error),
+      statement: statementOf(error),
+    }),
   };
   // A missing record, a duplicate or a broken link is often its caller's to handle, so it is only
   // traced; one that reaches a response is logged there.

@@ -81,7 +81,7 @@ export class GetExperimentTablesUseCase {
         msg: "Failed to get experiment table metadata",
         operation: "getExperimentTables",
         experimentId,
-        error: metadataResult.error.message,
+        errorCode: metadataResult.error.code,
       });
       return failure(AppError.internal("Failed to retrieve table metadata"));
     }
@@ -203,7 +203,7 @@ export class GetExperimentTablesUseCase {
         msg: "Failed to resolve macro display names, falling back to IDs",
         operation: "getExperimentTables",
         experimentId,
-        error: result.error.message,
+        errorCode: result.error.code,
       });
       return new Map();
     }

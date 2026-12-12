@@ -30,12 +30,21 @@ export interface ToolEntry<Name extends string = string> {
   ticket: `OJD-${number}`;
 }
 
+const LIST_EXPERIMENT_TABLES = "list_experiment_tables";
+const READ_EXPERIMENT_ROWS = "read_experiment_rows";
 const WHO_AM_I = "who_am_i";
 const SEARCH = "search";
 const LIST_EXPERIMENTS = "list_experiments";
 const GET_EXPERIMENT = "get_experiment";
 
-export const TOOL_NAMES = [WHO_AM_I, SEARCH, LIST_EXPERIMENTS, GET_EXPERIMENT] as const;
+export const TOOL_NAMES = [
+  WHO_AM_I,
+  SEARCH,
+  LIST_EXPERIMENTS,
+  GET_EXPERIMENT,
+  LIST_EXPERIMENT_TABLES,
+  READ_EXPERIMENT_ROWS,
+] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 export const TOOL_REGISTRY = {
@@ -55,6 +64,40 @@ export const TOOL_REGISTRY = {
     area: "account",
     catalogueSection: "account",
     ticket: "OJD-2814",
+  },
+  [LIST_EXPERIMENT_TABLES]: {
+    name: LIST_EXPERIMENT_TABLES,
+    title: "List experiment tables",
+    description:
+      "Lists the tables on an experiment's Data tab, with their identifiers, display names, columns and row counts. Use an identifier as tableName in read_experiment_rows.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "data",
+    catalogueSection: "reading-data",
+    ticket: "OJD-2819",
+  },
+  [READ_EXPERIMENT_ROWS]: {
+    name: READ_EXPERIMENT_ROWS,
+    title: "Read experiment rows",
+    description:
+      "Reads up to 100 rows from a table listed by list_experiment_tables, newest first. " +
+      "Use columns or filters to narrow the read. The result gives totalRows and nextPage. " +
+      "While nextPage is not null, repeat the same request with page set to nextPage.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "data",
+    catalogueSection: "reading-data",
+    ticket: "OJD-2819",
   },
   [SEARCH]: {
     name: SEARCH,
