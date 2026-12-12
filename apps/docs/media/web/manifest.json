@@ -50,7 +50,8 @@
       "account-profile and delete-account-blockers retaken on 2026-12-08 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only account-profile,delete-account-blockers, because Add interest became a dashed button and the Member of help line now says a private organization is listed only while it is switched on; that line shows beside the Delete Account dialog. Served from the branch against a fresh clone of the kept capture database (openjii_docs_capture), migrated, with the same invented profile values on the seed account (Seed User) and Canopy Lab switched on under Member of. Reviewed at full size: the dialog lists the same two seeded organizations and the same 0/42 seeded items as before, and the only identity in either frame is the seed account, with no credentials or dev overlays. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp.",
       "account-profile retaken on 2026-12-08 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only account-profile, because Add interest now uses the shared Button's chip size: a dashed pill the height of the interest chips beside it. Served from a copy of the branch on spare ports against a fresh clone of the kept capture database (openjii_docs_capture), migrated, with the same invented profile values on the seed account (Seed User) and Canopy Lab switched on under Member of. delete-account-blockers was not retaken: the interests row sits above the frame behind the dialog, so the button is not visible in it. Reviewed at full size: the only identity in the frame is the seed account, with no credentials or dev overlays. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp.",
       "account-profile and delete-account-blockers retaken on 2026-12-08 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only account-profile,delete-account-blockers, because the Member of description now reads “Organizations you belong to. Choose which public ones your researcher profile shows once profiles are available.” and is in both frames (behind the dialog in delete-account-blockers). Served from a copy of the branch on spare ports against a fresh clone of the kept capture database (openjii_docs_capture), migrated, with the same invented profile values on the seed account (Seed User) and Canopy Lab switched on under Member of. Reviewed at full size: the only identity in either frame is the seed account, with no credentials or dev overlays. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp.",
-      "account-profile retaken on 2026-12-10 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only account-profile, because the affiliation in the frame named a real university; it now reads Akosombo Institute of Crop Physiology, an invented institute. Served from a copy of the branch on spare ports against a fresh clone of the kept capture database (openjii_docs_capture), migrated, with the same invented position, country, interests, example.org links and bio on the seed account (Seed User), and Canopy Lab switched on under Member of. Reviewed at full size: the only identity in the frame is the seed account, with no credentials or dev overlays. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp."
+      "account-profile retaken on 2026-12-10 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only account-profile, because the affiliation in the frame named a real university; it now reads Akosombo Institute of Crop Physiology, an invented institute. Served from a copy of the branch on spare ports against a fresh clone of the kept capture database (openjii_docs_capture), migrated, with the same invented position, country, interests, example.org links and bio on the seed account (Seed User), and Canopy Lab switched on under Member of. Reviewed at full size: the only identity in the frame is the seed account, with no credentials or dev overlays. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp.",
+      "Account security captures from 2026-12-12 use the local seed account, the Research Notebook test app, a virtual passkey named Field laptop and a synthetic example.org address. The shots show the Linux Ctrl K shortcut. The WebM shows registration and renaming, with its first frame as the poster."
     ]
   },
   "assets": [
@@ -434,8 +435,8 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 43058,
-      "sha256": "00abe71c2ab65b81218d9757eccb53093b50ef8390a2742f97cac698a53e6f3f",
+      "bytes": 44404,
+      "sha256": "a1a37aefd1a6f5870b9070f2a7e172d883edbe68878ac81cd744ae15e7220e78",
       "disposition": "published",
       "scope": "Security tab listing one registered, named passkey"
     },
@@ -445,10 +446,32 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 45160,
-      "sha256": "b5ece5a7ffc97aa2ac2b992b941068f53a0ec48fbd49069e36e2dfcabe6b1d89",
+      "bytes": 44990,
+      "sha256": "c0b3bf52971d97133b6b0c8d6d192fd353c1da3b01fc03c438a29baa0de079b9",
       "disposition": "published",
       "scope": "The first step of changing the account's email address: the new address typed, before any code is sent"
+    },
+    {
+      "path": "/img/guide/web/account-security/connected-apps.webp",
+      "slug": "connected-apps",
+      "kind": "screenshot",
+      "frame": "desktop",
+      "dimensions": "1920x1200",
+      "bytes": 49368,
+      "sha256": "084d091086873c2d0682481ebb47e9a9931a4b8398079b0fa44d4a8d1dbf9afd",
+      "disposition": "published",
+      "scope": "Connected apps on the Security tab with an app's permissions and connection date"
+    },
+    {
+      "path": "/img/guide/web/account-security/connected-apps-disconnect.webp",
+      "slug": "connected-apps-disconnect",
+      "kind": "screenshot",
+      "frame": "desktop",
+      "dimensions": "1920x1200",
+      "bytes": 45552,
+      "sha256": "d88cfb9273db59c1114fe5fe3305e3631cfcb214dde62a2c68e767a000a108ea",
+      "disposition": "published",
+      "scope": "Confirmation before disconnecting an app from your account"
     },
     {
       "path": "/img/guide/web/account-security/api-keys-table.webp",
@@ -478,8 +501,8 @@
       "kind": "recording",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 456830,
-      "sha256": "d2ddd1d2591e4037bb3f1766a30291e57fa4cbe5e1bd90543cf384fed4e32feb",
+      "bytes": 460026,
+      "sha256": "394110948fdcb86e551db0a58e809915571d1a8f4a51187255eaf22f295f9e29",
       "disposition": "published",
       "scope": "Registering a passkey with a platform authenticator, then naming it"
     },
@@ -489,8 +512,8 @@
       "kind": "poster",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 52068,
-      "sha256": "84b920a37cb79964d734931606b8d67a2306f3f0daaf6d2b19f11e02dd0c4bba",
+      "bytes": 51832,
+      "sha256": "47b41a9566e35a98957f7bb3eb31c2f2f7b92025896c2ae1bfe4394c6da0abb1",
       "disposition": "published",
       "scope": "First frame of passkey-flows.webm"
     },

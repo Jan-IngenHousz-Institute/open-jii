@@ -1,6 +1,6 @@
 ---
 title: "Account security & API keys"
-description: "Use remembered sign-in methods, passkeys, and personal API keys to access openJII securely."
+description: "Manage sign-in methods, passkeys, connected apps and personal API keys."
 ---
 
 {/* verified: code@2c97b5591 2026-10-05 */}
@@ -149,6 +149,25 @@ On the login page, choose **Sign in with a passkey**, or start typing in the
 email field and pick your passkey from the browser's autofill suggestion.
 
 ![A named passkey listed on the Security tab, marked device-bound.](/img/guide/web/account-security/passkeys-table.webp)
+
+## Connected apps
+
+Open **Account → Security** and scroll past **Passkeys** to **Connected apps**.
+Each app or assistant you've approved appears with the date you connected it
+and the permissions you granted. If two apps have the same name and date, use
+the identifier next to the name to tell them apart.
+
+![Research Notebook under Connected apps, with its connection date and permissions.](/img/guide/web/account-security/connected-apps.webp)
+
+To stop an app from accessing your account, select **Disconnect** next to it.
+Check the name and date in the dialog, then select **Disconnect** again.
+Select **Cancel** to keep the connection.
+
+![The Disconnect app dialog names Research Notebook and explains when its access ends.](/img/guide/web/account-security/connected-apps-disconnect.webp)
+
+The app disappears from the list. It can no longer renew its access, but an
+existing access token can still work for up to 15 minutes. To reconnect, start
+the connection from the app and approve its request again.
 
 ## App notifications
 

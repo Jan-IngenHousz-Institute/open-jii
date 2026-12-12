@@ -269,6 +269,30 @@ type LinkedAccount = NonNullable<ReturnType<typeof useLinkedAccounts>["data"]>[n
 type AccountInfo = NonNullable<ReturnType<typeof useAccountInfo>["data"]>;
 type Passkey = NonNullable<ReturnType<typeof usePasskeys>["data"]>[number];
 
+interface OAuthApproval {
+  id: string;
+  clientId: string;
+  userId: string;
+  scopes: string[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+let oauthApprovalSeq = 0;
+
+export function createOAuthApproval(overrides: Partial<OAuthApproval> = {}): OAuthApproval {
+  const sequence = ++oauthApprovalSeq;
+  return {
+    id: `approval-${sequence}`,
+    clientId: `app-${sequence}`,
+    userId: "user-1",
+    scopes: ["openid", "openjii:read"],
+    createdAt: new Date(2026, 6, 1, 12),
+    updatedAt: new Date(2026, 6, 2, 12),
+    ...overrides,
+  };
+}
+
 let linkedAccountSeq = 0;
 
 /** An `accounts` row as `listAccounts` answers it: `id` is the row id, `accountId` the provider's. */

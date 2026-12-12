@@ -64,17 +64,22 @@ async function typeInto(target: Locator, text: string): Promise<void> {
 export const SEED_WORKBOOK = "[Seed] Wheat Phenotyping Workbook";
 export const ORG_OWNED_WORKBOOK = "Chamber QC Scratchpad";
 
-/**
- * A capture that can contain a credential has to fail rather than publish one.
- * The one-time API-key dialog is the only surface in this manifest that ever
- * renders a secret, and a stale screenshot of it would leak a working key.
- */
-/**
- * Passkeys and API keys accumulate across runs, so a rerun would publish a list
- * of duplicates. Clearing first makes the capture idempotent and leaves the
- * local account no more populated than it started.
- */
-async function removeExistingRows(page: Page): Promise<void> {
+async function clearPasskeys(page: Page): Promise<void> {
+  const empty = page.getByText("You have no passkeys yet.", { exact: true });
+  const remove = page.getByRole("button", { name: /^Delete / });
+  const dialog = page.getByRole("alertdialog", { name: "Delete passkey?" });
+  const timeout = 10_000;
+  await empty.or(remove.first()).waitFor({ timeout });
+  for (let remaining = await remove.count(); remaining > 0; remaining--) {
+    await remove.first().click({ timeout });
+    await dialog.getByRole("button", { name: "Delete", exact: true }).click({ timeout });
+    await dialog.waitFor({ state: "detached", timeout });
+    await remove.nth(remaining - 1).waitFor({ state: "detached", timeout });
+  }
+  await empty.waitFor({ timeout });
+}
+
+async function removeExistingApiKeys(page: Page): Promise<void> {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const remove = page.getByRole("button", { name: /^(delete|remove|revoke)/i }).first();
     if (!(await remove.isVisible().catch(() => false))) return;
@@ -98,6 +103,7 @@ async function dismissToasts(page: Page): Promise<void> {
   }
 }
 
+/** A stale capture of the one-time API-key dialog would leak a working key. */
 async function assertNoSecretVisible(page: Page): Promise<void> {
   const body = (await page.locator("body").innerText()).toLowerCase();
   for (const marker of ["copy this key now", "will not be shown again", "ojii_", "sk_"]) {
@@ -105,6 +111,44 @@ async function assertNoSecretVisible(page: Page): Promise<void> {
       throw new Error(`Refusing to capture: a one-time secret is still on screen (${marker})`);
     }
   }
+}
+
+async function registerAndNamePasskey(page: Page): Promise<void> {
+  await activate(page, /^create passkey$/i);
+  await page.getByRole("button", { name: /^rename /i }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename passkey" });
+  await settle(page);
+  await typeInto(dialog.getByRole("textbox", { name: "Passkey name" }), "Field laptop");
+  await settle(page);
+  await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.getByRole("button", { name: "Rename Field laptop" }).waitFor();
+  await settle(page);
+}
+
+async function showConnectedApps(page: Page, confirm = false): Promise<void> {
+  const account = page.url();
+  const callback = new URL("/oauth-fixture-callback", account).href;
+  await page.route(`${callback}**`, (route) => route.fulfill({ body: "App callback" }));
+
+  await withOAuthApp(callback, async (clientId) => {
+    const request = authorization(clientId, callback, "openid offline_access openjii:read");
+    await page.goto(request.url);
+    await page.getByRole("heading", { name: `Connect ${appName}` }).waitFor();
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL(`${callback}?**`);
+
+    await page.goto(account);
+    await page.getByRole("tab", { name: "Security" }).click();
+    const button = page.getByRole("button", {
+      name: /Disconnect .*Research Notebook.*connected on/,
+    });
+    await button.scrollIntoViewIfNeeded();
+    if (confirm) {
+      await button.click();
+      await page.getByRole("alertdialog", { name: "Disconnect app?" }).waitFor();
+    }
+    await assertNoSecretVisible(page);
+  });
 }
 
 const privacyCaptureEmail = process.env.E2E_PRIVACY_CAPTURE_EMAIL;
@@ -668,22 +712,8 @@ export const SHOTS: readonly Shot[] = [
     route: "/platform/account/security",
     webauthn: true,
     async prepare(page) {
-      await removeExistingRows(page);
-      await activate(page, /create passkey|add passkey/i);
-      await settle(page, 3500);
-      // Registration lands as "Unnamed passkey"; the row's edit control is what
-      // gives it the name a reader would recognise.
-      const edit = page.getByRole("button", { name: /rename|edit/i }).last();
-      if (await edit.isVisible().catch(() => false)) {
-        await edit.click();
-        await settle(page, 900);
-        await page.getByRole("textbox").last().fill("Field laptop");
-        await page
-          .getByRole("button", { name: /^rename$/i })
-          .last()
-          .click();
-        await settle(page, 2500);
-      }
+      await clearPasskeys(page);
+      await registerAndNamePasskey(page);
     },
     scope: "Passkeys listed on the Security tab after one has been registered",
   },
@@ -705,12 +735,28 @@ export const SHOTS: readonly Shot[] = [
     scope: "The first step of changing the account's email address, before any code is sent",
   },
   {
+    slug: "connected-apps",
+    publish: "img/guide/web/account-security/connected-apps.webp",
+    frame: "desktop",
+    route: "/platform/account",
+    prepare: showConnectedApps,
+    scope: "Connected apps on the Security tab with an app's permissions and connection date",
+  },
+  {
+    slug: "connected-apps-disconnect",
+    publish: "img/guide/web/account-security/connected-apps-disconnect.webp",
+    frame: "desktop",
+    route: "/platform/account",
+    prepare: (page) => showConnectedApps(page, true),
+    scope: "Confirmation before disconnecting an app from your account",
+  },
+  {
     slug: "api-keys-table",
     publish: "img/guide/web/account-security/api-keys-table.webp",
     frame: "desktop",
     route: "/platform/account/api-keys",
     async prepare(page) {
-      await removeExistingRows(page);
+      await removeExistingApiKeys(page);
       await activate(page, /create api key/i);
       await settle(page, 1400);
       const name = page.getByRole("textbox").first();
@@ -765,25 +811,8 @@ export const SHOTS: readonly Shot[] = [
     frame: "desktop",
     route: "/platform/account/security",
     webauthn: true,
-    async prepare(page) {
-      await removeExistingRows(page);
-    },
-    async perform(page) {
-      await activate(page, /create passkey|add passkey/i);
-      await settle(page, 3500);
-      const edit = page.getByRole("button", { name: /rename|edit/i }).last();
-      if (await edit.isVisible().catch(() => false)) {
-        await edit.click();
-        await settle(page, 1000);
-        await typeInto(page.getByRole("textbox").last(), "Field laptop");
-        await settle(page, 800);
-        await page
-          .getByRole("button", { name: /^rename$/i })
-          .last()
-          .click();
-      }
-      await settle(page, 2500);
-    },
+    prepare: clearPasskeys,
+    perform: registerAndNamePasskey,
     tailSeconds: 2,
     scope: "Registering a passkey with a platform authenticator, then naming it",
   },

@@ -280,6 +280,20 @@
     "added": "Added",
     "onlyWayIn": "This is your only way to sign in. Add another passkey or connect GitHub or ORCID first."
   },
+  "connectedApps": {
+    "title": "Connected apps",
+    "loading": "Loading connected apps",
+    "empty": "No apps are connected to your account.",
+    "connectedOn": "Connected on {{date}}",
+    "permissionsUnavailable": "Permission details are unavailable.",
+    "loadError": "Could not load your connected apps.",
+    "disconnect": "Disconnect",
+    "disconnectNamed": "Disconnect {{name}}, connected on {{date}}",
+    "disconnectTitle": "Disconnect app?",
+    "disconnectConfirm": "You connected <app/> on {{date}}. This app will lose access to your account within 15 minutes. It will need to ask to connect again.",
+    "disconnecting": "Disconnecting…",
+    "disconnectError": "Could not disconnect the app. Please try again."
+  },
   "signInMethods": {
     "title": "How you sign in",
     "description": "Ways to prove it's you when signing in to openJII.",
