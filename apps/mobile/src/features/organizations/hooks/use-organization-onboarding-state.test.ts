@@ -1,28 +1,19 @@
-// @vitest-environment jsdom
-import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, waitFor } from "@testing-library/react";
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { orpc } from "~/shared/api/orpc";
+import { deferred } from "~/shared/testing/deferred";
+import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
 import { useOrganizationOnboardingState } from "./use-organization-onboarding-state";
 
-const { mockUseOrganizationDirectory } = vi.hoisted(() => ({
-  mockUseOrganizationDirectory: vi.fn(),
-}));
+const listOrganizations = vi.hoisted(() => vi.fn());
 
-vi.mock("~/features/organizations/hooks/use-organization-directory", () => ({
-  useOrganizationDirectory: (args: unknown) => mockUseOrganizationDirectory(args),
-}));
-
-interface DirectoryArgs {
-  scope?: "related" | "all";
-  enabled?: boolean;
-}
-
-interface DirectoryResult {
-  organizations?: unknown[];
-  isLoading?: boolean;
-  error?: unknown;
-  isPaused?: boolean;
-}
+vi.mock("~/shared/api/orpc", async () => {
+  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  return { orpc: createTanstackQueryUtils({ organizations: { listOrganizations } }) };
+});
 
 function entry(id: string, membershipStatus: "none" | "pending_request" | "member") {
   return {
@@ -40,129 +31,94 @@ function entry(id: string, membershipStatus: "none" | "pending_request" | "membe
   };
 }
 
-/** Answers each of the hook's two queries by the scope it asked for. */
-function directoryReturns(byScope: { related?: DirectoryResult; all?: DirectoryResult }) {
-  mockUseOrganizationDirectory.mockImplementation((args: DirectoryArgs) => {
-    const result = (args.scope === "related" ? byScope.related : byScope.all) ?? {};
-    return {
-      organizations: result.organizations,
-      isLoading: result.isLoading ?? false,
-      error: result.error ?? null,
-      isPaused: result.isPaused ?? false,
-    };
-  });
-}
+let client: QueryClient;
 
-function argsFor(scope: "related" | "all"): DirectoryArgs | undefined {
-  return mockUseOrganizationDirectory.mock.calls
-    .map(([args]) => args as DirectoryArgs)
-    .find((args) => args.scope === scope);
+function wrapper({ children }: { children: React.ReactNode }) {
+  return React.createElement(QueryClientProvider, { client }, children);
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  listOrganizations.mockReset();
+  client = new QueryClient({
+    defaultOptions: { queries: { ...queryDefaultOptions.queries, retryDelay: 0 } },
+  });
+});
+
+afterEach(() => {
+  client.clear();
+  onlineManager.setOnline(true);
 });
 
 describe("useOrganizationOnboardingState", () => {
-  it("answers member from the related query without fetching the whole directory", () => {
-    directoryReturns({ related: { organizations: [entry("a", "member")] } });
-
-    const { result } = renderHook(() => useOrganizationOnboardingState());
-
-    expect(result.current.state).toEqual({ kind: "member" });
-    // The wide query is still constructed, but disabled, so it issues no request.
-    expect(argsFor("all")?.enabled).toBe(false);
-  });
-
-  it("has no state at all until the related query answers", () => {
-    directoryReturns({ related: { isLoading: true } });
-
-    const { result } = renderHook(() => useOrganizationOnboardingState());
+  it("waits for related memberships and skips the wide directory for a member", async () => {
+    const related = deferred<unknown>();
+    listOrganizations.mockReturnValueOnce(related.promise);
+    const { result } = renderHook(useOrganizationOnboardingState, { wrapper });
 
     expect(result.current.state).toBeUndefined();
     expect(result.current.isLoading).toBe(true);
-    expect(argsFor("all")?.enabled).toBe(false);
+    expect(listOrganizations.mock.calls[0]?.[0]).toEqual({ scope: "related", search: undefined });
+    related.resolve({ organizations: [entry("a", "member")] });
+
+    await waitFor(() => expect(result.current.state).toEqual({ kind: "member" }));
+    expect(result.current.isLoading).toBe(false);
+    expect(listOrganizations).toHaveBeenCalledOnce();
   });
 
-  it("enables the wide query only once related came back empty", () => {
-    directoryReturns({ related: { organizations: [] }, all: { isLoading: true } });
+  it("looks for a pending request in the unfiltered directory only after related answers", async () => {
+    const directory = deferred<unknown>();
+    listOrganizations
+      .mockResolvedValueOnce({ organizations: [] })
+      .mockReturnValueOnce(directory.promise);
+    const { result } = renderHook(useOrganizationOnboardingState, { wrapper });
 
-    renderHook(() => useOrganizationOnboardingState());
+    await waitFor(() => expect(listOrganizations).toHaveBeenCalledTimes(2));
+    expect(listOrganizations.mock.calls[1]?.[0]).toEqual({ scope: "all", search: undefined });
+    expect(result.current.state).toBeUndefined();
+    expect(result.current.isLoading).toBe(true);
 
-    expect(argsFor("all")?.enabled).toBe(true);
-  });
-
-  it("derives pending from the wide directory, which is the only place it shows", () => {
     const pending = entry("b", "pending_request");
-    directoryReturns({
-      related: { organizations: [] },
-      all: { organizations: [entry("a", "none"), pending] },
+    directory.resolve({ organizations: [entry("a", "none"), pending] });
+    await waitFor(() =>
+      expect(result.current.state).toEqual({ kind: "pending", organization: pending }),
+    );
+  });
+
+  it("uses the cached browse response, ignoring search results, while the directory refreshes", async () => {
+    const directory = orpc.organizations.listOrganizations;
+    client.setQueryData(directory.queryKey({ input: { scope: "all" } }), { organizations: [] });
+    client.setQueryData(directory.queryKey({ input: { scope: "all", search: "a" } }), {
+      organizations: [entry("a", "pending_request")],
+    });
+    listOrganizations
+      .mockResolvedValueOnce({ organizations: [] })
+      .mockReturnValueOnce(deferred<unknown>().promise);
+    const { result } = renderHook(useOrganizationOnboardingState, { wrapper });
+
+    await waitFor(() => expect(result.current.state).toEqual({ kind: "none" }));
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  describe.each(["related", "all"])("when the %s request fails", (scope) => {
+    beforeEach(() => {
+      if (scope === "all") listOrganizations.mockResolvedValueOnce({ organizations: [] });
+      listOrganizations.mockRejectedValue(new Error("network"));
     });
 
-    const { result } = renderHook(() => useOrganizationOnboardingState());
-
-    expect(result.current.state).toEqual({ kind: "pending", organization: pending });
-  });
-
-  it("derives none when the wide directory holds nothing for this user", () => {
-    directoryReturns({
-      related: { organizations: [] },
-      all: { organizations: [entry("a", "none")] },
+    it("stops loading and leaves the membership unknown", async () => {
+      const { result } = renderHook(useOrganizationOnboardingState, { wrapper });
+      await waitFor(() => expect(result.current.error).toEqual(new Error("network")));
+      expect(result.current.state).toBeUndefined();
+      expect(result.current.isLoading).toBe(false);
     });
 
-    const { result } = renderHook(() => useOrganizationOnboardingState());
-
-    expect(result.current.state).toEqual({ kind: "none" });
-  });
-
-  it("stays undecided while the wide query is still in flight", () => {
-    directoryReturns({ related: { organizations: [] }, all: { isLoading: true } });
-
-    const { result } = renderHook(() => useOrganizationOnboardingState());
-
-    expect(result.current.state).toBeUndefined();
-  });
-
-  it("stops loading and surfaces the error when the related query fails", () => {
-    const failure = new Error("offline");
-    directoryReturns({ related: { error: failure } });
-
-    const { result } = renderHook(() => useOrganizationOnboardingState());
-
-    expect(result.current.state).toBeUndefined();
-    expect(result.current.isLoading).toBe(false);
-    expect(result.current.error).toBe(failure);
-  });
-
-  it("stops loading when the wide query fails after an empty related result", () => {
-    const failure = new Error("offline");
-    directoryReturns({ related: { organizations: [] }, all: { error: failure } });
-
-    const { result } = renderHook(() => useOrganizationOnboardingState());
-
-    expect(result.current.state).toBeUndefined();
-    expect(result.current.isLoading).toBe(false);
-    expect(result.current.error).toBe(failure);
-  });
-
-  it("reports paused from either query", () => {
-    directoryReturns({ related: { organizations: [] }, all: { isPaused: true } });
-
-    const { result } = renderHook(() => useOrganizationOnboardingState());
-
-    expect(result.current.isPaused).toBe(true);
-    expect(result.current.isLoading).toBe(false);
-  });
-
-  it("ignores the disabled wide query's flags while related says member", () => {
-    directoryReturns({
-      related: { organizations: [entry("a", "member")] },
-      all: { isLoading: true },
+    it("reports a paused retry while offline", async () => {
+      onlineManager.setOnline(false);
+      const { result } = renderHook(useOrganizationOnboardingState, { wrapper });
+      await waitFor(() => expect(result.current.isPaused).toBe(true));
+      expect(result.current.state).toBeUndefined();
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.error).toBeNull();
     });
-
-    const { result } = renderHook(() => useOrganizationOnboardingState());
-
-    expect(result.current.state).toEqual({ kind: "member" });
-    expect(result.current.isLoading).toBe(false);
   });
 });
