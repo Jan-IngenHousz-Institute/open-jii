@@ -4,6 +4,7 @@ import {
   experimentDirectoryQuery,
   organizationDirectoryQuery,
 } from "~/shared/api/directory-queries";
+import { lists } from "~/shared/api/list-queries";
 import { orpc } from "~/shared/api/orpc";
 import { configureAuthRefresh, orpcFetch } from "~/shared/api/orpc-fetch";
 import { deferred } from "~/shared/testing/deferred";
@@ -94,6 +95,40 @@ describe("orpcFetch", () => {
       { principal: "a" },
     ];
     expect(cache.getQueryData(key)).toEqual(data);
+  });
+
+  it("keeps the saved experiment array and measurement protocols on their original keys", async () => {
+    const cache = new QueryClient();
+    const saved = lists.experiments.listExperiments.queryOptions({ input: { scope: "related" } });
+    expect(saved.queryKey).toEqual([
+      ["experiments", "listExperiments"],
+      { input: { scope: "related" }, type: "query" },
+    ]);
+    const data = [{ id: "saved" }];
+    mockFetch
+      .mockResolvedValueOnce(Response.json({ view: "experiment", data }))
+      .mockResolvedValueOnce(Response.json({ view: "protocol", data: [] }));
+    await cache.fetchQuery(saved);
+    expect(cache.getQueryData(saved.queryKey)).toEqual(data);
+    await cache.fetchQuery(lists.protocols.listProtocols.queryOptions({ input: {} }));
+    expect(
+      mockFetch.mock.calls.map(([r]) => {
+        const url = new URL((r as Request).url);
+        return [url.pathname, Object.fromEntries(url.searchParams)];
+      }),
+    ).toEqual([
+      ["/api/v1/search", { view: "experiment", scope: "related" }],
+      ["/api/v1/search", { view: "protocol" }],
+    ]);
+  });
+
+  it("loads measurement protocols on a server that requires a keyword", async () => {
+    mockFetch
+      .mockResolvedValueOnce(new Response(null, { status: 400 }))
+      .mockResolvedValueOnce(Response.json([]));
+    await expect(lists.protocols.listProtocols.call({})).resolves.toEqual([]);
+    const request = mockFetch.mock.calls[1][0] as Request;
+    expect(new URL(request.url).pathname).toBe("/api/v1/protocols");
   });
 
   it.each([

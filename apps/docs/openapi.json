@@ -1880,6 +1880,8 @@
       },
       "get": {
         "operationId": "experiments.listExperiments",
+        "description": "Use GET /api/v1/search?view=experiment with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "filter",
@@ -17753,6 +17755,8 @@
     "/api/v1/devices": {
       "get": {
         "operationId": "iot.listIotDevices",
+        "description": "Use GET /api/v1/search?view=device with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",
@@ -30435,6 +30439,8 @@
     "/api/v1/macros": {
       "get": {
         "operationId": "macros.listMacros",
+        "description": "Use GET /api/v1/search?view=macro with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",
@@ -33220,6 +33226,8 @@
     "/api/v1/organizations": {
       "get": {
         "operationId": "organizations.listOrganizations",
+        "description": "Use GET /api/v1/search?view=organization with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",
@@ -35084,6 +35092,8 @@
     "/api/v1/protocols": {
       "get": {
         "operationId": "protocols.listProtocols",
+        "description": "Use GET /api/v1/search?view=protocol with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",
@@ -40983,6 +40993,8 @@
     "/api/v1/workbooks": {
       "get": {
         "operationId": "workbooks.listWorkbooks",
+        "description": "Use GET /api/v1/search?view=workbook with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "deprecated": true,
         "parameters": [
           {
             "name": "search",

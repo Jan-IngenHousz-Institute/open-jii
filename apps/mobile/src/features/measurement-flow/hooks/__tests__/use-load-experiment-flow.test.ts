@@ -21,11 +21,15 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   return { ...actual, useQuery: (opts: unknown) => useQueryMock(opts) };
 });
 
-vi.mock("~/shared/api/orpc", () => ({
-  orpc: {
+vi.mock("~/shared/api/list-queries", () => ({
+  lists: {
     experiments: {
       listExperiments: { queryOptions: (o: object) => ({ __kind: "list", ...o }) },
     },
+  },
+}));
+vi.mock("~/shared/api/orpc", () => ({
+  orpc: {
     workbooks: {
       getWorkbookVersion: { queryOptions: (o: object) => ({ __kind: "version", ...o }) },
     },
