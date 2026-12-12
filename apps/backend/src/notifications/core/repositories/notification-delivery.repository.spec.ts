@@ -76,12 +76,6 @@ describe("NotificationDeliveryRepository", () => {
     return { notification, delivery };
   }
 
-  const setDelivery = (id: string, values: Partial<typeof notificationDeliveries.$inferInsert>) =>
-    testApp.database
-      .update(notificationDeliveries)
-      .set(values)
-      .where(eq(notificationDeliveries.id, id));
-
   const rowById = async (id: string) => {
     const [row] = await testApp.database
       .select()
@@ -196,18 +190,29 @@ describe("NotificationDeliveryRepository", () => {
       expect(await rowById(claim.id)).toMatchObject({ status: "sent", claimedAt: null });
     });
 
-    it("writes nothing when the row has been reclaimed since", async () => {
+    async function reclaimDelivery() {
       await seedDelivery();
       const first = await repository.claimDue(LEASE_MS);
       assertSuccess(first);
-      const stale = claimedRow(first.value);
+      const { id, claimedAt } = claimedRow(first.value);
 
-      // The lease hands the row to another task, which is what a stalled sender wakes
-      // up to find; its claim stamp is no longer the one on the row.
-      await setDelivery(stale.id, { claimedAt: new Date(Date.now() - 6 * MINUTE) });
+      // Backdate both copies of the lease so consecutive claims cannot share a millisecond.
+      const stale = { id, claimedAt: new Date(claimedAt.getTime() - LEASE_MS - MINUTE) };
+      await testApp.database
+        .update(notificationDeliveries)
+        .set({ claimedAt: stale.claimedAt })
+        .where(eq(notificationDeliveries.id, id));
+
       const second = await repository.claimDue(LEASE_MS);
       assertSuccess(second);
       const held = claimedRow(second.value);
+      expect(held.id).toBe(stale.id);
+      expect(held.claimedAt.getTime()).toBeGreaterThan(stale.claimedAt.getTime());
+      return { stale, held };
+    }
+
+    it("writes nothing when the row has been reclaimed since", async () => {
+      const { stale, held } = await reclaimDelivery();
       assertSuccess(await repository.markSent(held, new Date()));
 
       const late = await repository.markRetry(stale, {
@@ -223,17 +228,7 @@ describe("NotificationDeliveryRepository", () => {
     });
 
     it("writes nothing from a stale claim while the replacement is still sending", async () => {
-      await seedDelivery();
-      const first = await repository.claimDue(LEASE_MS);
-      assertSuccess(first);
-      const stale = claimedRow(first.value);
-
-      // Handed on by the lease and still in flight: the replacement has not recorded
-      // an outcome yet, so the row is `sending` under somebody else's claim.
-      await setDelivery(stale.id, { claimedAt: new Date(Date.now() - 6 * MINUTE) });
-      const second = await repository.claimDue(LEASE_MS);
-      assertSuccess(second);
-      const held = claimedRow(second.value);
+      const { stale, held } = await reclaimDelivery();
 
       const sent = await repository.markSent(stale, new Date());
       const retried = await repository.markRetry(stale, {
