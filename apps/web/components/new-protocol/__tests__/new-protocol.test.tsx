@@ -1,34 +1,11 @@
 import { createMacro, createProtocol } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, userEvent, fireEvent, waitFor, act } from "@/test/test-utils";
+import { render, screen, userEvent, fireEvent, waitFor } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
 import { NewProtocolForm } from "../new-protocol";
-
-vi.mock("@/hooks/useDebounce", () => ({
-  useDebounce: (value: string) => [value, true],
-}));
-
-interface DropdownPropsCaptured {
-  availableMacros: { id: string; name: string }[];
-  value: string;
-  placeholder: string;
-  loading: boolean;
-  searchValue: string;
-  onSearchChange: (v: string) => void;
-  onAddMacro: (id: string) => void;
-  isAddingMacro: boolean;
-}
-let lastDropdownProps: DropdownPropsCaptured | null = null;
-
-vi.mock("../../macro-search-with-dropdown", () => ({
-  MacroSearchWithDropdown: (props: DropdownPropsCaptured) => {
-    lastDropdownProps = props;
-    return <div data-testid="macro-search-dropdown" />;
-  },
-}));
 
 // Global mock only provides toast - this component also needs useBreakpoint/useIsMobile
 vi.mock("@repo/ui/hooks/use-toast", () => ({
@@ -88,10 +65,12 @@ vi.mock("~/hooks/iot/useIotBrowserSupport", () => ({
   }),
 }));
 
+const macroPicker = () =>
+  screen.getByRole("combobox", { name: "protocolSettings.addCompatibleMacro" });
+
 describe("NewProtocolForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    lastDropdownProps = null;
 
     server.mount(contract.macros.listMacros, {
       body: [
@@ -128,7 +107,7 @@ describe("NewProtocolForm", () => {
       render(<NewProtocolForm />);
 
       expect(screen.getByText("newProtocol.compatibleMacros")).toBeInTheDocument();
-      expect(screen.getByTestId("macro-search-dropdown")).toBeInTheDocument();
+      expect(macroPicker()).toBeInTheDocument();
     });
 
     it("should show next and back buttons on step 1", () => {
@@ -145,48 +124,15 @@ describe("NewProtocolForm", () => {
       expect(backButton).toBeDisabled();
     });
 
-    it("should pass available macros to the dropdown", async () => {
+    it("shows all available macros, then excludes the selected one", async () => {
       render(<NewProtocolForm />);
-
-      await waitFor(() => {
-        expect(lastDropdownProps).not.toBeNull();
-        const ids = lastDropdownProps?.availableMacros.map((m) => m.id);
-        expect(ids).toContain("macro-1");
-        expect(ids).toContain("macro-2");
-      });
-    });
-
-    it("should add a macro when onAddMacro is called", async () => {
-      render(<NewProtocolForm />);
-
-      await waitFor(() => {
-        expect(lastDropdownProps?.availableMacros.map((m) => m.id)).toContain("macro-1");
-      });
-
-      act(() => {
-        lastDropdownProps?.onAddMacro("macro-1");
-      });
-
-      await waitFor(() => {
-        expect(screen.getByText("SPAD Macro")).toBeInTheDocument();
-      });
-    });
-
-    it("should filter out already-selected macros from available list", async () => {
-      render(<NewProtocolForm />);
-
-      await waitFor(() => {
-        expect(lastDropdownProps?.availableMacros.map((m) => m.id)).toContain("macro-1");
-      });
-
-      act(() => {
-        lastDropdownProps?.onAddMacro("macro-1");
-      });
-
-      await waitFor(() => {
-        expect(lastDropdownProps?.availableMacros.map((m) => m.id)).not.toContain("macro-1");
-        expect(lastDropdownProps?.availableMacros.map((m) => m.id)).toContain("macro-2");
-      });
+      await userEvent.click(macroPicker());
+      const options = await screen.findAllByRole("option");
+      expect(options.map((row) => row.dataset.value)).toEqual(["macro-1", "macro-2"]);
+      await userEvent.click(options[0]);
+      expect(screen.getByText("SPAD Macro")).toBeInTheDocument();
+      await userEvent.click(macroPicker());
+      expect(await screen.findByRole("option")).toHaveAttribute("data-value", "macro-2");
     });
   });
 
@@ -330,13 +276,8 @@ describe("NewProtocolForm", () => {
       const user = userEvent.setup();
       const { router } = render(<NewProtocolForm />);
 
-      await waitFor(() => {
-        expect(lastDropdownProps?.availableMacros.map((m) => m.id)).toContain("macro-1");
-      });
-
-      act(() => {
-        lastDropdownProps?.onAddMacro("macro-1");
-      });
+      await user.click(macroPicker());
+      await user.click(await screen.findByRole("option", { name: /SPAD Macro/ }));
 
       const nameInput = screen.getByRole("textbox", { name: /newProtocol\.name/i });
       fireEvent.change(nameInput, { target: { value: "Test Protocol" } });

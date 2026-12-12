@@ -1,16 +1,11 @@
 "use client";
 
 import { SettingsCard } from "@/components/shared/settings-card";
-import { useDebounce } from "@/hooks/useDebounce";
-import { orpc } from "@/lib/orpc";
 import { SENSOR_FAMILY_OPTIONS } from "@/util/sensor-family";
-import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useMemo, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
 import type { MacroListEntry } from "@repo/api/domains/macro/macro.schema";
-import { listItems } from "@repo/api/shared/listing";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@repo/ui/components/form";
@@ -24,8 +19,8 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 
-import { MacroSearchWithDropdown } from "../macro-search-with-dropdown";
 import { OrganizationPicker } from "../organizations/organization-picker";
+import { MacroSearchDropdown } from "../resource-search-dropdown";
 import type { NewProtocolFormValues } from "./new-protocol-form-values";
 
 interface NewProtocolDetailsCardProps {
@@ -42,38 +37,6 @@ export function NewProtocolDetailsCard({
   onRemoveMacro,
 }: NewProtocolDetailsCardProps) {
   const { t } = useTranslation();
-
-  // Macro search
-  const [macroSearch, setMacroSearch] = useState("");
-  const [debouncedMacroSearch, isDebounced] = useDebounce(macroSearch, 300);
-  const { data: macroResponse } = useQuery(
-    orpc.macros.listMacros.queryOptions({
-      input: { search: debouncedMacroSearch || undefined, fields: "summary" },
-    }),
-  );
-
-  // Narrowed to the array shape: no `page` is sent here, so the response is always
-  // the bare list. Deletable once this caller migrates to the envelope.
-  const macroData = macroResponse ? listItems(macroResponse) : undefined;
-  const macroList = macroData;
-
-  const selectedMacroIds = useMemo(
-    () => new Set(selectedMacros.map((m) => m.id)),
-    [selectedMacros],
-  );
-
-  const availableMacros: MacroListEntry[] = useMemo(
-    () => (macroList ?? []).filter((m) => !selectedMacroIds.has(m.id)),
-    [macroList, selectedMacroIds],
-  );
-
-  const handleAddMacro = (macroId: string) => {
-    const macro = macroList?.find((m) => m.id === macroId);
-    if (macro) {
-      onAddMacro(macro);
-      setMacroSearch("");
-    }
-  };
 
   return (
     <SettingsCard
@@ -213,15 +176,10 @@ export function NewProtocolDetailsCard({
             ))}
           </div>
         )}
-        <MacroSearchWithDropdown
-          availableMacros={availableMacros}
-          value=""
+        <MacroSearchDropdown
+          excludeIds={selectedMacros.map((m) => m.id)}
           placeholder={t("protocolSettings.addCompatibleMacro")}
-          loading={!isDebounced}
-          searchValue={macroSearch}
-          onSearchChange={setMacroSearch}
-          onAddMacro={handleAddMacro}
-          isAddingMacro={false}
+          onSelect={onAddMacro}
         />
       </div>
     </SettingsCard>

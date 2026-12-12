@@ -1,5 +1,6 @@
 import { orpc } from "@/lib/orpc";
 import { createSearchResult } from "@/test/factories";
+import { arrayParam } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +19,56 @@ function mockSession(userId: string | undefined, isPending = false) {
 
 describe("useGlobalSearch", () => {
   afterEach(() => mockSession(undefined));
+
+  it("sends type filters and explicit name ordering and resets to all types by relevance", async () => {
+    mockSession("user-a");
+    const request = server.mount(contract.search.globalSearch, { body: { results: [] } });
+    const { rerender } = renderHook(
+      ({ filtered }) =>
+        useGlobalSearch(
+          "  soil  ",
+          12,
+          filtered
+            ? {
+                types: ["experiment", "workbook"],
+                excludeTypes: ["workbook"],
+                sort: [{ field: "name", direction: "desc" }],
+              }
+            : { types: [], excludeTypes: [], sort: [] },
+        ),
+      { initialProps: { filtered: true } },
+    );
+    await waitFor(() => expect(request.callCount).toBe(1));
+    expect(arrayParam(request.url, "types")).toEqual(["experiment", "workbook"]);
+    expect(arrayParam(request.url, "excludeTypes")).toEqual(["workbook"]);
+    expect(request.calls[0].query).toMatchObject({
+      query: "soil",
+      limit: "12",
+      "sort[0][field]": "name",
+      "sort[0][direction]": "desc",
+    });
+    rerender({ filtered: false });
+    await waitFor(() => expect(request.callCount).toBe(2));
+    expect(request.calls[1].query).toEqual({ query: "soil", limit: "12" });
+  });
+
+  it("drops previous results as soon as the search excludes their type", async () => {
+    mockSession("user-a");
+    const row = createSearchResult({ type: "workbook" });
+    server.mount(contract.search.globalSearch, { body: { results: [row] } });
+    const { result, rerender } = renderHook(
+      (exclude: boolean) =>
+        useGlobalSearch("soil", 20, exclude ? { excludeTypes: ["workbook"] } : {}),
+      { initialProps: false },
+    );
+    await waitFor(() => expect(result.current.results).toEqual([row]));
+    server.mount(contract.search.globalSearch, { body: { results: [] } });
+    rerender(true);
+
+    expect(result.current.results).toEqual([]);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.results).toEqual([]);
+  });
 
   it("scopes cached results to the signed-in principal", async () => {
     mockSession("user-a");

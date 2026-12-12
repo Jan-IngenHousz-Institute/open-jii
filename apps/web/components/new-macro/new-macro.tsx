@@ -3,14 +3,13 @@
 import { DocsHelpLink } from "@/components/docs-help-link";
 import { useAddCompatibleProtocol } from "@/hooks/macro/useAddCompatibleProtocol/useAddCompatibleProtocol";
 import { useMacroCreate } from "@/hooks/macro/useMacroCreate/useMacroCreate";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useLocale } from "@/hooks/useLocale";
 import { encodeBase64 } from "@/util/base64";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useGetUserProfile } from "~/hooks/profile/useGetUserProfile/useGetUserProfile";
 
@@ -37,11 +36,10 @@ import {
 } from "@repo/ui/components/select";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
-import { useProtocolSearch } from "../../hooks/protocol/useProtocolSearch/useProtocolSearch";
 import MacroCodeEditor from "../macro-code-editor";
 import { getMacroCodeTemplate } from "../macro-code-template";
 import { OrganizationPicker } from "../organizations/organization-picker";
-import { ProtocolSearchWithDropdown } from "../protocol-search-with-dropdown";
+import { ProtocolSearchDropdown } from "../resource-search-dropdown";
 import { NewMacroDetailsCard } from "./new-macro-details-card";
 
 export function NewMacroForm() {
@@ -55,11 +53,6 @@ export function NewMacroForm() {
 
   // Selected protocols (local state before macro creation)
   const [selectedProtocols, setSelectedProtocols] = useState<ProtocolListItem[]>([]);
-
-  // Protocol search
-  const [protocolSearch, setProtocolSearch] = useState("");
-  const [debouncedProtocolSearch, isDebounced] = useDebounce(protocolSearch, 300);
-  const { protocols: protocolList } = useProtocolSearch(debouncedProtocolSearch || undefined);
 
   const addProtocolsMutationRef = useRef<ReturnType<typeof useAddCompatibleProtocol>>(null);
 
@@ -131,26 +124,6 @@ export function NewMacroForm() {
       organizationId: data.organizationId,
     });
   }
-
-  const selectedProtocolIds = useMemo(
-    () => new Set(selectedProtocols.map((p) => p.id)),
-    [selectedProtocols],
-  );
-
-  const availableProtocols: ProtocolListItem[] = useMemo(
-    () => (protocolList ?? []).filter((p) => !selectedProtocolIds.has(p.id)),
-    [protocolList, selectedProtocolIds],
-  );
-
-  const handleAddProtocol = (protocolId: string) => {
-    const protocol = protocolList?.find((p) => p.id === protocolId);
-    if (protocol) {
-      setSelectedProtocols((prev) =>
-        [...prev, protocol].sort((a, b) => a.name.localeCompare(b.name)),
-      );
-      setProtocolSearch("");
-    }
-  };
 
   const handleRemoveProtocol = (protocolId: string) => {
     setSelectedProtocols((prev) => prev.filter((p) => p.id !== protocolId));
@@ -231,15 +204,14 @@ export function NewMacroForm() {
 
             {/* Compatible Protocols */}
             <div className="space-y-2">
-              <ProtocolSearchWithDropdown
-                availableProtocols={availableProtocols}
-                value=""
+              <ProtocolSearchDropdown
+                excludeIds={selectedProtocols.map((p) => p.id)}
                 placeholder={t("newMacro.compatibleProtocols")}
-                loading={!isDebounced}
-                searchValue={protocolSearch}
-                onSearchChange={setProtocolSearch}
-                onAddProtocol={handleAddProtocol}
-                isAddingProtocol={false}
+                onSelect={(protocol) =>
+                  setSelectedProtocols((prev) =>
+                    [...prev, protocol].sort((a, b) => a.name.localeCompare(b.name)),
+                  )
+                }
               />
 
               {selectedProtocols.length > 0 && (

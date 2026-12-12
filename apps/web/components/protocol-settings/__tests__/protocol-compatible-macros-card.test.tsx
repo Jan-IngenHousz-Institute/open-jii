@@ -7,30 +7,6 @@ import { contract } from "@repo/api/contract";
 
 import { ProtocolCompatibleMacrosCard } from "../protocol-compatible-macros-card";
 
-vi.mock("@/hooks/useDebounce", () => ({
-  useDebounce: (value: string, _delay: number) => [value, true],
-}));
-
-// Capture props passed to MacroSearchWithDropdown
-interface DropdownPropsCaptured {
-  availableMacros: { id: string; name: string }[];
-  value: string;
-  placeholder: string;
-  loading: boolean;
-  searchValue: string;
-  onSearchChange: (v: string) => void;
-  onAddMacro: (id: string) => void | Promise<void>;
-  isAddingMacro: boolean;
-}
-let lastDropdownProps: DropdownPropsCaptured | null = null;
-
-vi.mock("../../macro-search-with-dropdown", () => ({
-  MacroSearchWithDropdown: (props: DropdownPropsCaptured) => {
-    lastDropdownProps = props;
-    return <div data-testid="macro-dropdown" />;
-  },
-}));
-
 const PROTO_ID = "00000000-0000-0000-0000-000000000001";
 const MACRO_ID_1 = "00000000-0000-0000-0000-000000000010";
 const MACRO_ID_2 = "00000000-0000-0000-0000-000000000020";
@@ -65,7 +41,6 @@ const defaultCompatibleMacros = [
 describe("<ProtocolCompatibleMacrosCard />", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    lastDropdownProps = null;
 
     server.mount(contract.protocols.listCompatibleMacros, {
       body: defaultCompatibleMacros,
@@ -198,16 +173,12 @@ describe("<ProtocolCompatibleMacrosCard />", () => {
     expect(removeSpy.params).toMatchObject({ id: PROTO_ID, macroId: MACRO_ID_2 });
   });
 
-  it("should pass correct props to MacroSearchWithDropdown (filters out already-linked macros)", async () => {
+  it("offers only unlinked macros", async () => {
     render(<ProtocolCompatibleMacrosCard protocolId={PROTO_ID} />);
-
-    await waitFor(() => {
-      expect(lastDropdownProps).not.toBeNull();
-      const availableIds = lastDropdownProps?.availableMacros.map((m) => m.id);
-      expect(availableIds).toContain(MACRO_ID_3);
-      expect(availableIds).not.toContain(MACRO_ID_1);
-      expect(availableIds).not.toContain(MACRO_ID_2);
-    });
+    await screen.findByText("Temperature Plot");
+    await userEvent.click(screen.getByRole("combobox"));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((item) => item.dataset.value)).toEqual([MACRO_ID_3]);
   });
 
   it("should render card title and description", async () => {
@@ -219,41 +190,25 @@ describe("<ProtocolCompatibleMacrosCard />", () => {
     expect(screen.getByText("protocolSettings.compatibleMacrosDescription")).toBeInTheDocument();
   });
 
-  it("should call add mutation when a macro is added via the dropdown", async () => {
-    const addSpy = server.mount(contract.protocols.addCompatibleMacros, { body: [] });
+  it("adds the chosen macro once and disables options until it finishes", async () => {
+    let finish!: () => void;
+    const unblock = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const spy = server.mount(contract.protocols.addCompatibleMacros, { body: [], unblock });
 
     render(<ProtocolCompatibleMacrosCard protocolId={PROTO_ID} />);
-
-    await waitFor(() => {
-      expect(lastDropdownProps).not.toBeNull();
-    });
-
-    await lastDropdownProps?.onAddMacro(MACRO_ID_3);
-
-    await waitFor(() => {
-      expect(addSpy.callCount).toBe(1);
-    });
-    expect(addSpy.body).toMatchObject({
-      macroIds: [MACRO_ID_3],
-    });
-    expect(addSpy.params).toMatchObject({ id: PROTO_ID });
-  });
-
-  it("should pass isAdding state to MacroSearchWithDropdown", async () => {
-    server.mount(contract.protocols.addCompatibleMacros, { body: [], delay: 999_999 });
-
-    render(<ProtocolCompatibleMacrosCard protocolId={PROTO_ID} />);
-
-    await waitFor(() => {
-      expect(lastDropdownProps).not.toBeNull();
-    });
-
-    // Trigger the add without awaiting so it stays pending
-    void lastDropdownProps?.onAddMacro(MACRO_ID_3);
-
-    await waitFor(() => {
-      expect(lastDropdownProps?.isAddingMacro).toBe(true);
-    });
+    await screen.findByText("Temperature Plot");
+    await userEvent.click(screen.getByRole("combobox"));
+    const option = await screen.findByRole("option", { name: /Statistical Summary/ });
+    await userEvent.click(option);
+    await waitFor(() => expect(option).toHaveAttribute("aria-disabled", "true"));
+    await userEvent.click(option);
+    expect(spy.callCount).toBe(1);
+    expect(spy.params).toEqual({ id: PROTO_ID });
+    expect(spy.body).toEqual({ macroIds: [MACRO_ID_3] });
+    finish();
+    await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
   });
 
   it("should disable remove buttons while removal is pending", async () => {
@@ -318,7 +273,9 @@ describe("<ProtocolCompatibleMacrosCard />", () => {
       render(<ProtocolCompatibleMacrosCard protocolId={PROTO_ID} embedded />);
 
       await waitFor(() => {
-        expect(screen.getByTestId("macro-dropdown")).toBeInTheDocument();
+        expect(
+          screen.getByRole("combobox", { name: "protocolSettings.addCompatibleMacro" }),
+        ).toBeInTheDocument();
       });
     });
   });
