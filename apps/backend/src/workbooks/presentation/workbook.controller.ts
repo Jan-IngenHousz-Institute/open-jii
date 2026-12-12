@@ -4,7 +4,8 @@ import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { workbookContract } from "@repo/api/domains/workbook/workbook.contract";
-import { DEFAULT_PAGE_SIZE, resolveListScope } from "@repo/api/shared/listing";
+import type { WorkbookFilterQuery } from "@repo/api/domains/workbook/workbook.schema";
+import { resolveListScope } from "@repo/api/shared/listing";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -12,8 +13,8 @@ import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { isSuccess } from "../../common/utils/fp-utils";
+import { listResponse } from "../../common/utils/list-response";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
-import { toPage } from "../../common/utils/pagination";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { CreateWorkbookUseCase } from "../application/use-cases/create-workbook/create-workbook";
 import { DeleteWorkbookUseCase } from "../application/use-cases/delete-workbook/delete-workbook";
@@ -59,43 +60,11 @@ export class WorkbookController {
     });
   }
 
-  // One listing, two shapes: `page` presence is the only thing that switches it from a
-  // bare array to the paged envelope, so a caller that sends no page is untouched.
   @Implement(workbookContract.listWorkbooks)
   listWorkbooks(@Session() session: UserSession) {
-    return implement(workbookContract.listWorkbooks).handler(async ({ input }) => {
-      const filter = {
-        search: input.search,
-        scope: resolveListScope(input),
-        userId: session.user.id,
-        sort: input.sort,
-        visibilities: input.visibility,
-      };
-
-      if (input.page !== undefined) {
-        const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
-        const paged = await this.listWorkbooksUseCase.executePaginated(
-          input.page,
-          pageSize,
-          filter,
-        );
-        if (paged.isSuccess()) {
-          return {
-            ...toPage(paged.value, input.page, pageSize, formatDatesList),
-            activityAvailable: paged.value.activityAvailable,
-          };
-        }
-        return throwOrpcFailure(paged, this.logger);
-      }
-
-      const result = await this.listWorkbooksUseCase.execute(filter);
-
-      if (result.isSuccess()) {
-        return formatDatesList(result.value);
-      }
-
-      return throwOrpcFailure(result, this.logger);
-    });
+    return implement(workbookContract.listWorkbooks).handler(({ input }) =>
+      listWorkbooks(this.listWorkbooksUseCase, session.user.id, input, this.logger),
+    );
   }
 
   @CanAccess({ resource: "workbook", action: "read" })
@@ -205,4 +174,25 @@ export class WorkbookController {
       return throwOrpcFailure(result, this.logger);
     });
   }
+}
+
+export function listWorkbooks(
+  list: ListWorkbooksUseCase,
+  userId: string,
+  input: WorkbookFilterQuery,
+  logger: Logger,
+) {
+  const filter = {
+    userId,
+    search: input.search,
+    scope: resolveListScope(input),
+    sort: input.sort,
+    visibilities: input.visibility,
+  };
+  return listResponse(
+    input,
+    logger,
+    () => list.execute(filter),
+    (page, size) => list.executePaginated(page, size, filter),
+  );
 }

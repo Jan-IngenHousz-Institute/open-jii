@@ -5,6 +5,7 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { organizationContract } from "@repo/api/domains/organization/organization.contract";
+import type { OrganizationDirectoryQuery } from "@repo/api/domains/organization/organization.schema";
 
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
@@ -46,20 +47,9 @@ export class OrganizationController {
    */
   @Implement(organizationContract.listOrganizations)
   listOrganizations(@Session() session: UserSession) {
-    return implement(organizationContract.listOrganizations).handler(async ({ input }) => {
-      const result = await this.listOrganizationsUseCase.execute(session.user.id, {
-        search: input.search,
-        scope: input.scope,
-        sort: input.sort,
-        types: input.type,
-      });
-
-      if (result.isSuccess()) {
-        return result.value;
-      }
-
-      return throwOrpcFailure(result, this.logger);
-    });
+    return implement(organizationContract.listOrganizations).handler(({ input }) =>
+      listOrganizations(this.listOrganizationsUseCase, session.user.id, input, this.logger),
+    );
   }
 
   @Implement(organizationContract.listMyOrganizations)
@@ -210,4 +200,19 @@ export class OrganizationController {
       return throwOrpcFailure(result, this.logger);
     });
   }
+}
+
+export async function listOrganizations(
+  list: ListOrganizationsUseCase,
+  userId: string,
+  input: OrganizationDirectoryQuery,
+  logger: Logger,
+) {
+  const result = await list.execute(userId, {
+    search: input.search,
+    scope: input.scope,
+    sort: input.sort,
+    types: input.type,
+  });
+  return result.isSuccess() ? result.value : throwOrpcFailure(result, logger);
 }

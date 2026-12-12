@@ -4,6 +4,7 @@ import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { iotContract } from "@repo/api/domains/iot/iot.contract";
+import type { IotDeviceFilterQuery } from "@repo/api/domains/iot/iot.schema";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -56,17 +57,9 @@ export class IotDeviceController {
 
   @Implement(iotContract.listIotDevices)
   listIotDevices(@Session() session: UserSession) {
-    return implement(iotContract.listIotDevices).handler(async ({ input }) => {
-      const result = await this.listIotDevicesUseCase.execute(session.user.id, input);
-
-      if (result.isSuccess()) {
-        return Array.isArray(result.value)
-          ? formatDatesList(result.value)
-          : { ...result.value, items: formatDatesList(result.value.items) };
-      }
-
-      return throwOrpcFailure(result, this.logger, "listIotDevices");
-    });
+    return implement(iotContract.listIotDevices).handler(({ input }) =>
+      listIotDevices(this.listIotDevicesUseCase, session.user.id, input, this.logger),
+    );
   }
 
   // Declared before the {deviceId} routes: the static "monitoring" segment
@@ -338,4 +331,17 @@ export class IotDeviceController {
       return throwOrpcFailure(result, this.logger, "reinstateIotDevice");
     });
   }
+}
+
+export async function listIotDevices(
+  list: ListIotDevicesUseCase,
+  userId: string,
+  input: IotDeviceFilterQuery,
+  logger: Logger,
+) {
+  const result = await list.execute(userId, input);
+  if (result.isFailure()) return throwOrpcFailure(result, logger, "listIotDevices");
+  return Array.isArray(result.value)
+    ? formatDatesList(result.value)
+    : { ...result.value, items: formatDatesList(result.value.items) };
 }
