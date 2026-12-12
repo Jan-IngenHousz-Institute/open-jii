@@ -1,12 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 
-import type { SearchResult, SearchResultType } from "@repo/api/domains/search/search.schema";
-import { sql } from "@repo/database";
+import type {
+  GlobalSearchQuery,
+  SearchResult,
+  SearchResultType,
+} from "@repo/api/domains/search/search.schema";
+import { experimentDashboards, experimentVisualizations, sql } from "@repo/database";
 import type { DatabaseInstance, SQL, SQLWrapper } from "@repo/database";
 
 import { tryCatch } from "../../../common/utils/fp-utils";
-import { ExperimentDashboardRepository } from "../../../experiments/core/repositories/experiment-dashboard.repository";
-import { ExperimentVisualizationRepository } from "../../../experiments/core/repositories/experiment-visualization.repository";
+import { experimentChildListing } from "../../../experiments/core/repositories/experiment-search-scope";
 import { ExperimentRepository } from "../../../experiments/core/repositories/experiment.repository";
 import {
   IotCalibrationDefinitionRepository,
@@ -17,6 +20,8 @@ import { MacroRepository } from "../../../macros/core/repositories/macro.reposit
 import { OrganizationRepository } from "../../../organizations/core/repositories/organization.repository";
 import { ProtocolRepository } from "../../../protocols/core/repositories/protocol.repository";
 import { WorkbookRepository } from "../../../workbooks/core/repositories/workbook.repository";
+
+export type SearchScope = Pick<GlobalSearchQuery, "types" | "excludeTypes">;
 
 type RankedResult = SearchResult & { score: number };
 
@@ -30,7 +35,8 @@ type Candidate = RankedResult & {
 
 interface SearchBranch {
   type: SearchResultType;
-  query: SQLWrapper;
+  build: () => { limit(size: number): SQLWrapper };
+  display?: SQL;
   meta?: SQL;
   parent?: SQL;
   calibrationFields?: SQL;
@@ -49,81 +55,83 @@ export class GlobalSearchRepository {
     private readonly calibrationDefinitionRepository: IotCalibrationDefinitionRepository,
     private readonly organizationRepository: OrganizationRepository,
     private readonly deviceRepository: IotDeviceRepository,
-    private readonly dashboardRepository: ExperimentDashboardRepository,
-    private readonly visualizationRepository: ExperimentVisualizationRepository,
   ) {}
 
-  async search(userId: string, query: string, limit: number, includeCalibrations: boolean) {
+  async search(
+    userId: string,
+    query: string,
+    limit: number,
+    includeCalibrations: boolean,
+    { types, excludeTypes }: SearchScope = {},
+  ) {
     return tryCatch(async () => {
+      const filter = { userId, search: query };
       const branches: SearchBranch[] = [
-        {
-          type: "experiment",
-          query: this.experimentRepository.listing({ userId, search: query }).rows.limit(limit),
-        },
+        { type: "experiment", build: () => this.experimentRepository.listing(filter).rows },
         {
           type: "protocol",
-          query: this.protocolRepository.listing({ userId, search: query }, {}).rows.limit(limit),
+          build: () => this.protocolRepository.listing(filter, {}).rows,
           meta: sql`family`,
         },
         {
           type: "macro",
-          query: this.macroRepository.listing({ search: query, userId }, {}).rows.limit(limit),
+          build: () => this.macroRepository.listing(filter, {}).rows,
           meta: sql`language`,
         },
+        { type: "workbook", build: () => this.workbookRepository.listing(filter).rows },
         {
-          type: "workbook",
-          query: this.workbookRepository.listing({ search: query, userId }).rows.limit(limit),
+          type: "calibration_definition",
+          build: () => this.calibrationDefinitionRepository.listing(userId, filter),
+          meta: sql`family`,
+          calibrationFields: sql`jsonb_build_object(
+            'captureProcedure', capture_procedure, 'outputSchema', output_schema
+          )`,
         },
-        ...(includeCalibrations
-          ? [
-              {
-                type: "calibration_definition" as const,
-                query: this.calibrationDefinitionRepository.searchQuery(query, userId, limit),
-                meta: sql`family`,
-                calibrationFields: sql`jsonb_build_object(
-                  'captureProcedure', capture_procedure, 'outputSchema', output_schema
-                )`,
-              },
-            ]
-          : []),
         {
           type: "organization",
-          query: this.organizationRepository.searchDirectoryQuery(userId, query, limit),
+          build: () => this.organizationRepository.directoryListing(userId, filter, {}),
           meta: sql`candidate.type`,
         },
         {
           type: "dashboard",
-          query: this.dashboardRepository.searchQuery(query, userId, limit),
+          build: () => experimentChildListing(this.database, experimentDashboards, filter),
           parent: experimentParent,
         },
         {
           type: "visualization",
-          query: this.visualizationRepository.searchQuery(query, userId, limit),
+          build: () => experimentChildListing(this.database, experimentVisualizations, filter),
           parent: experimentParent,
         },
         {
           type: "device",
-          query: this.deviceRepository.searchQuery(query, userId, limit),
+          build: () => this.deviceRepository.listing(filter).rows,
+          display: sql`coalesce(name,serial_number) as title, case when name is not null then serial_number end as subtitle`,
           meta: sql`device_type`,
         },
       ];
+      const selected = branches.filter(
+        ({ type }) =>
+          (type !== "calibration_definition" || includeCalibrations) &&
+          (!types || types.includes(type)) &&
+          !excludeTypes?.includes(type),
+      );
+      if (!selected.length) return [];
 
-      // The inner queries each apply their own access rule and limit before the union.
       const statement = sql.join(
-        branches.map(
-          ({ type, query: branchQuery, meta, parent, calibrationFields }, index) => sql`
-            select ${type}::text as type, id, name as title, description as subtitle,
+        selected.map(
+          ({ type, build, display, meta, parent, calibrationFields }, index) => sql`
+            select ${type}::text as type, id, ${display ?? sql`name as title, description as subtitle`},
                    ${meta ?? sql`null`}::text as meta, ${parent ?? sql`null`}::jsonb as parent,
                    score, ${index}::int as branch_order,
                    ${calibrationFields ?? sql`null`}::jsonb as calibration_fields
-            from (${branchQuery}) as candidate
+            from (${build().limit(limit)}) as candidate
           `,
         ),
         sql` union all `,
       );
       const rows = await this.database.execute<Candidate>(statement);
 
-      // The standalone calibration search validates every candidate before the global limit.
+      // Calibration fields must pass the same checks as the list before the global cutoff.
       for (const { meta, calibration_fields } of rows) {
         if (calibration_fields) {
           validateRawCalibrationSearchFields({ family: meta, ...calibration_fields });

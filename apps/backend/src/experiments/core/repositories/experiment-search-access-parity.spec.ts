@@ -11,9 +11,8 @@ import {
 
 import { AuthorizationService } from "../../../authorization/authorization.service";
 import { assertSuccess } from "../../../common/utils/fp-utils";
+import { GlobalSearchRepository } from "../../../search/core/repositories/global-search.repository";
 import { TestHarness } from "../../../test/test-harness";
-import { ExperimentDashboardRepository } from "./experiment-dashboard.repository";
-import { ExperimentVisualizationRepository } from "./experiment-visualization.repository";
 
 describe("experiment child search access parity", () => {
   const testApp = TestHarness.App;
@@ -200,14 +199,13 @@ describe("experiment child search access parity", () => {
     }
 
     const authz = testApp.module.get(AuthorizationService);
-    const dashboards = testApp.module.get(ExperimentDashboardRepository);
-    const visualizations = testApp.module.get(ExperimentVisualizationRepository);
+    const repository = testApp.module.get(GlobalSearchRepository);
     const accessReasons = new Set<string>();
     for (const [userKind, userId] of Object.entries(userIds)) {
-      const dashboardResult = await dashboards.search(token, userId, 32);
-      const visualizationResult = await visualizations.search(token, userId, 32);
-      assertSuccess(dashboardResult);
-      assertSuccess(visualizationResult);
+      const matches = await repository.search(userId, token, 32, false, {
+        types: ["dashboard", "visualization"],
+      });
+      assertSuccess(matches);
       for (const fixture of fixtures) {
         const decision = await authz.can(userId, {
           resourceType: "experiment",
@@ -216,12 +214,9 @@ describe("experiment child search access parity", () => {
         });
         accessReasons.add(decision.reason);
         const expected = decision.allow && fixture.kind !== "archived";
-        for (const [kind, rows, id] of [
-          ["dashboard", dashboardResult.value, fixture.dashboard.id],
-          ["visualization", visualizationResult.value, fixture.visualization.id],
-        ] as const) {
+        for (const kind of ["dashboard", "visualization"] as const) {
           expect(
-            rows.some((row) => row.id === id),
+            matches.value.some((row) => row.type === kind && row.id === fixture[kind].id),
             `${userKind} / ${fixture.kind} / ${kind}`,
           ).toBe(expected);
         }
@@ -237,5 +232,142 @@ describe("experiment child search access parity", () => {
         "forbidden",
       ]),
     );
+  });
+
+  describe.each(["dashboard", "visualization"] as const)("%s search", (type) => {
+    let testUserId: string;
+    let anotherUserId: string;
+    let testExperimentId: string;
+
+    beforeEach(async () => {
+      testUserId = await testApp.createTestUser();
+      anotherUserId = await testApp.createTestUser();
+      const { experiment } = await testApp.createExperiment({
+        name: "Test Experiment",
+        userId: testUserId,
+      });
+      testExperimentId = experiment.id;
+    });
+
+    function search(term: string, userId: string, limit: number) {
+      return testApp.module
+        .get(GlobalSearchRepository)
+        .search(userId, term, limit, false, { types: [type] });
+    }
+
+    async function insertSearchRow(
+      experimentId: string,
+      name: string,
+      description: string | null = null,
+    ) {
+      const row = { experimentId, name, description, createdBy: testUserId };
+      const db = testApp.database;
+      const [saved] =
+        type === "dashboard"
+          ? await db
+              .insert(experimentDashboards)
+              .values(row)
+              .returning({ id: experimentDashboards.id })
+          : await db
+              .insert(experimentVisualizations)
+              .values({
+                ...row,
+                chartFamily: "basic",
+                chartType: "bar",
+                config: {},
+                dataConfig: {},
+              })
+              .returning({ id: experimentVisualizations.id });
+      return saved;
+    }
+
+    it("matches the title and returns the experiment, subtitle and score without the vector", async () => {
+      const name = `Canopy ${crypto.randomUUID().replaceAll("-", "")}`;
+      const row = await insertSearchRow(testExperimentId, name, "Subtitle only");
+      const result = await search(name, testUserId, 20);
+      assertSuccess(result);
+      expect(result.value).toHaveLength(1);
+      const { score, ...entry } = result.value[0];
+      expect(score).toBeGreaterThan(0);
+      expect(entry).toEqual({
+        id: row.id,
+        type,
+        title: name,
+        subtitle: "Subtitle only",
+        meta: null,
+        parent: { type: "experiment", id: testExperimentId, title: "Test Experiment" },
+      });
+      const descriptionOnly = await search("Subtitle only", testUserId, 20);
+      assertSuccess(descriptionOnly);
+      expect(descriptionOnly.value.map((entry) => entry.id)).not.toContain(row.id);
+    });
+
+    it("hides a private experiment from an outsider until a read grant exists", async () => {
+      const name = `Private ${crypto.randomUUID().replaceAll("-", "")}`;
+      const row = await insertSearchRow(testExperimentId, name);
+      const hidden = await search(name, anotherUserId, 20);
+      assertSuccess(hidden);
+      expect(hidden.value).toEqual([]);
+      await testApp.addResourceGrant({
+        resourceType: "experiment",
+        resourceId: testExperimentId,
+        granteeType: "user",
+        granteeId: anotherUserId,
+        role: "viewer",
+      });
+      const visible = await search(name, anotherUserId, 20);
+      assertSuccess(visible);
+      expect(visible.value.map((entry) => entry.id)).toEqual([row.id]);
+    });
+
+    it("hides archived experiments even from an experiment admin", async () => {
+      const name = `Archived ${crypto.randomUUID().replaceAll("-", "")}`;
+      await insertSearchRow(testExperimentId, name);
+      await testApp.database
+        .update(experiments)
+        .set({ status: "archived" })
+        .where(eq(experiments.id, testExperimentId));
+      await testApp.addResourceGrant({
+        resourceType: "experiment",
+        resourceId: testExperimentId,
+        granteeType: "user",
+        granteeId: anotherUserId,
+        role: "admin",
+      });
+      for (const userId of [testUserId, anotherUserId]) {
+        const result = await search(name, userId, 20);
+        assertSuccess(result);
+        expect(result.value).toEqual([]);
+      }
+    });
+
+    it("returns only the public row when public and private experiments share a title", async () => {
+      const name = `Shared ${crypto.randomUUID().replaceAll("-", "")}`;
+      const { experiment } = await testApp.createExperiment({
+        name: `Public ${crypto.randomUUID()}`,
+        userId: testUserId,
+        visibility: "public",
+      });
+      await insertSearchRow(testExperimentId, name);
+      const publicRow = await insertSearchRow(experiment.id, name);
+      const result = await search(name, anotherUserId, 20);
+      assertSuccess(result);
+      expect(result.value.map((entry) => entry.id)).toEqual([publicRow.id]);
+    });
+
+    it("orders equal matches by the experiment relationship and then id, respecting the limit", async () => {
+      const name = `Ranking ${crypto.randomUUID().replaceAll("-", "")}`;
+      const { experiment } = await testApp.createExperiment({
+        name: `Public ${crypto.randomUUID()}`,
+        userId: anotherUserId,
+        visibility: "public",
+      });
+      await insertSearchRow(experiment.id, name);
+      const owned = await insertSearchRow(testExperimentId, name);
+      const ownedSecond = await insertSearchRow(testExperimentId, name);
+      const result = await search(name, testUserId, 2);
+      assertSuccess(result);
+      expect(result.value.map((entry) => entry.id)).toEqual([owned.id, ownedSecond.id].sort());
+    });
   });
 });
