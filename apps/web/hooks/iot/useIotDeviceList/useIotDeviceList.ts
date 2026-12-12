@@ -1,4 +1,4 @@
-import { pageInput } from "@/hooks/resource-list-queries";
+import { listQueries, pageInput } from "@/hooks/resource-list-queries";
 import { useResourceList } from "@/hooks/useResourceList";
 import { orpc } from "@/lib/orpc";
 
@@ -16,7 +16,7 @@ export function useIotDeviceList() {
     searchKey: "q",
     filters: DEVICE_LIST_FILTERS,
     sort: zIotDeviceSort,
-    query: (view) => orpc.iot.listIotDevices.queryOptions({ input: pageInput(view) }),
+    query: (view) => listQueries(orpc).iot.listIotDevices.queryOptions({ input: pageInput(view) }),
   });
   const statusCounts = zIotDevicePaginatedList.shape.statusCounts.safeParse(
     list.data && "statusCounts" in list.data ? list.data.statusCounts : undefined,

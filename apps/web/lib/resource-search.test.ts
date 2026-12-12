@@ -1,36 +1,46 @@
+import { listQueryKeys } from "@/hooks/list-query-keys";
+import {
+  experimentsListQuery,
+  listQueries,
+  organizationsListQuery,
+} from "@/hooks/resource-list-queries";
 import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
+import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import { QueryClient, dehydrate, hydrate } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { orpcClient } from "./orpc";
+import { orpc, orpcClient } from "./orpc";
 import { createOrpcClientWithCookie } from "./server-orpc";
 
 describe("resource search over HTTP", () => {
   const search = "  maize  ";
+  const lists = listQueries(orpc);
   const views = [
-    ["experiment", orpcClient.experiments.listExperiments],
-    ["protocol", orpcClient.protocols.listProtocols],
-    ["macro", orpcClient.macros.listMacros],
-    ["workbook", orpcClient.workbooks.listWorkbooks],
-    ["device", orpcClient.iot.listIotDevices],
-    ["organization", orpcClient.organizations.listOrganizations],
+    ["experiment", lists.experiments.listExperiments.call],
+    ["protocol", lists.protocols.listProtocols.call],
+    ["macro", lists.macros.listMacros.call],
+    ["workbook", lists.workbooks.listWorkbooks.call],
+    ["device", lists.iot.listIotDevices.call],
+    ["organization", lists.organizations.listOrganizations.call],
   ] as const;
 
   it.each(views)(
     "routes the %s list through search and unwraps its own rows",
     async (view, list) => {
       const data = view === "organization" ? { organizations: [] } : [];
+      const requests: Record<string, string>[] = [];
       server.use(
         http.get(`${API_URL}/api/v1/search`, ({ request }) => {
-          expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
-            view,
-            query: "maize",
-          });
+          requests.push(Object.fromEntries(new URL(request.url).searchParams));
           return HttpResponse.json({ view, data });
         }),
       );
-      expect(await list({ search })).toEqual(data);
+      for (const input of [{}, { search }, { search: "   " }]) {
+        expect(await list(input)).toEqual(data);
+      }
+      expect(requests).toEqual([{ view }, { view, query: "maize" }, { view }]);
     },
   );
 
@@ -59,24 +69,50 @@ describe("resource search over HTTP", () => {
         return HttpResponse.json({ view: "experiment", data: page });
       }),
     );
-    expect(
-      await client.experiments.listExperiments({
-        search,
-        page: 4,
-        pageSize: 10,
-        scope: "related",
-        sort: [{ field: "name", direction: "asc" }],
-      }),
-    ).toEqual(page);
+    const input = {
+      search,
+      page: 4,
+      pageSize: 10,
+      scope: "related" as const,
+      sort: [{ field: "name" as const, direction: "asc" as const }],
+    };
+    const serverCache = new QueryClient();
+    await serverCache.fetchQuery(experimentsListQuery(createTanstackQueryUtils(client), input));
+    const browser = new QueryClient();
+    hydrate(browser, dehydrate(serverCache));
+    const query = experimentsListQuery(orpc, input);
+    const key = orpc.experiments.listExperiments.queryKey({ input });
+    expect(query.queryKey).toEqual(key);
+    expect(browser.getQueryData(key)).toEqual(page);
+    await browser.invalidateQueries({ queryKey: listQueryKeys.experiments()[0] });
+    expect(browser.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
-  it("browses without a term and rejects the wrong search view", async () => {
+  it("isolates each account's directory and keeps membership invalidation", async () => {
+    const cache = new QueryClient();
+    const first = organizationsListQuery(orpc, "first", { scope: "all" });
+    const second = organizationsListQuery(orpc, "second", { scope: "all" });
+    const data = { organizations: [] };
     server.use(
-      http.get(`${API_URL}/api/v1/workbooks`, () => HttpResponse.json([])),
+      http.get(`${API_URL}/api/v1/search`, () => HttpResponse.json({ view: "organization", data })),
+    );
+    await cache.fetchQuery(first);
+    expect(cache.getQueryData(first.queryKey)).toEqual(data);
+    expect(cache.getQueryData(second.queryKey)).toBeUndefined();
+    await cache.invalidateQueries({ queryKey: orpc.organizations.listOrganizations.key() });
+    expect(cache.getQueryState(first.queryKey)?.isInvalidated).toBe(true);
+  });
+
+  it("leaves other list consumers on their original route and rejects a mismatched view", async () => {
+    server.use(
+      http.get(`${API_URL}/api/v1/workbooks`, ({ request }) => {
+        expect(new URL(request.url).searchParams.get("search")).toBe("maize");
+        return HttpResponse.json([]);
+      }),
       http.get(`${API_URL}/api/v1/search`, () => HttpResponse.json({ view: "device", data: [] })),
     );
-    expect(await orpcClient.workbooks.listWorkbooks({ search: "  " })).toEqual([]);
-    await expect(orpcClient.workbooks.listWorkbooks({ search })).rejects.toThrow(
+    expect(await orpcClient.workbooks.listWorkbooks({ search: "maize" })).toEqual([]);
+    await expect(lists.workbooks.listWorkbooks.call({})).rejects.toThrow(
       "Unexpected resource search response",
     );
   });

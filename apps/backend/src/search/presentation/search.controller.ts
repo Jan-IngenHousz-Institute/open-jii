@@ -23,7 +23,7 @@ import { GlobalSearchUseCase } from "../application/use-cases/global-search/glob
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
 
-function listInput<T extends { query: string; view: string }>({
+function listInput<T extends { query?: string; view: string }>({
   query,
   view: _view,
   ...filters

@@ -41,6 +41,13 @@ describe("resource search views", () => {
     );
   });
 
+  it.each([undefined, "", "   "])("treats %j as browsing only for list views", (query) => {
+    expect(zSearchInput.parse({ view: "experiment", query, page: 2 }).query).toBeUndefined();
+    expect(zSearchInput.safeParse({ query }).success).toBe(false);
+    expect(zSearchInput.safeParse({ view: "global", query }).success).toBe(false);
+    expect(zSearchToolInput.safeParse({ query }).success).toBe(false);
+  });
+
   it("uses the same global options for the palette and the agent tool", () => {
     const input = {
       query: "leaf",
@@ -64,7 +71,7 @@ describe("resource search views", () => {
     { view: "organization", page: 1 },
     { view: "device", visibility: "public" },
     { view: "organization", query: "a".repeat(201) },
-    { view: "workbook", query: "  " },
+    { view: "global", query: "  " },
     {
       view: "protocol",
       sort: [

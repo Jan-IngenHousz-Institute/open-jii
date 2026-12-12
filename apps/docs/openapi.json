@@ -36529,7 +36529,7 @@
     "/api/v1/search": {
       "get": {
         "operationId": "search.globalSearch",
-        "description": "Omit view for ranked matches across types. A list view returns full rows with its own filters and sorting. Only global results use limit, types and excludeTypes.",
+        "description": "Set view to browse a list with its own filters and sorting. An omitted or blank query returns the unsearched list. Omit view or use global for ranked matches across types, which require a nonblank query. Only global results use limit, types and excludeTypes.",
         "parameters": [
           {
             "name": "view",
@@ -36800,7 +36800,7 @@
           {
             "name": "query",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "anyOf": [
                 {
@@ -36811,12 +36811,15 @@
                 },
                 {
                   "type": "string",
-                  "minLength": 1
+                  "description": "Search term for experiment name"
+                },
+                {
+                  "type": "string"
                 },
                 {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
+                  "maxLength": 200,
+                  "description": "Name, description, location or type; also member and team names, for organizations you belong to"
                 }
               ]
             },

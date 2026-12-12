@@ -29,8 +29,14 @@ vi.mock("~/shared/api/orpc", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   return {
     orpc: createTanstackQueryUtils({
-      experiments: { listExperiments },
-      organizations: { listOrganizations },
+      experiments: { listExperiments: vi.fn<() => Promise<unknown>>() },
+      organizations: { listOrganizations: vi.fn<() => Promise<unknown>>() },
+      search: {
+        globalSearch: async ({ view, ...input }: { view: string; query?: string }) => {
+          const load = view === "experiment" ? listExperiments : listOrganizations;
+          return { view, data: (await load(input)) as unknown };
+        },
+      },
     }),
   };
 });
@@ -108,7 +114,7 @@ describe("DiscoverScreen", () => {
     });
     expect(listExperiments.mock.calls[0]?.[0]).toEqual({
       scope: "all",
-      search: undefined,
+      query: undefined,
       page: 1,
       pageSize: 20,
     });
@@ -139,7 +145,7 @@ describe("DiscoverScreen", () => {
       pathname: "/organizations/[id]",
       params: { id: second.id },
     });
-    expect(listOrganizations.mock.calls[0]?.[0]).toEqual({ scope: "all", search: undefined });
+    expect(listOrganizations.mock.calls[0]?.[0]).toEqual({ scope: "all", query: undefined });
     expect(listExperiments).not.toHaveBeenCalled();
   });
 
@@ -162,7 +168,7 @@ describe("DiscoverScreen", () => {
     await advance(1);
     expect(listExperiments.mock.calls[1]?.[0]).toEqual({
       scope: "all",
-      search: "canopy",
+      query: "canopy",
       page: 1,
       pageSize: 20,
     });
@@ -173,13 +179,13 @@ describe("DiscoverScreen", () => {
     expect(screen.queryByText("37")).toBeNull();
     expect(screen.queryByText(experiment.name)).toBeNull();
     expect(screen.getByDisplayValue("  canopy  ")).toBeTruthy();
-    expect(listOrganizations.mock.calls[0]?.[0]).toEqual({ scope: "all", search: "canopy" });
+    expect(listOrganizations.mock.calls[0]?.[0]).toEqual({ scope: "all", query: "canopy" });
     await advance(1);
     expect(screen.getByText("1")).toBeTruthy();
 
     fireEvent.press(screen.getByLabelText(discover.search.clear));
     await advance(250);
-    expect(listOrganizations.mock.calls[1]?.[0]).toEqual({ scope: "all", search: undefined });
+    expect(listOrganizations.mock.calls[1]?.[0]).toEqual({ scope: "all", query: undefined });
     expect(listExperiments).toHaveBeenCalledTimes(2);
   });
 

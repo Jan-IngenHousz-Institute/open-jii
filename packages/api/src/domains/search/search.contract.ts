@@ -13,6 +13,7 @@ import {
 } from "../organization/organization.schema.ts";
 import { zProtocolFilterQuery, zProtocolListResponse } from "../protocol/protocol.schema.ts";
 import { zWorkbookFilterQuery, zWorkbookListResponse } from "../workbook/workbook.schema.ts";
+import { listTerm } from "./resource-search.ts";
 import { zGlobalSearchQuery, zGlobalSearchResponse } from "./search.schema.ts";
 
 // A list view applies its own filters and ordering to the entire visible set.
@@ -25,7 +26,7 @@ function listView<
   const view = z.literal(name);
   const { search, ...fields } = filters.shape;
   return {
-    input: z.strictObject({ ...fields, view, query: search.unwrap().trim().min(1) }),
+    input: z.strictObject({ ...fields, view, query: search.transform(listTerm) }),
     output: z.object({ view, data }),
   };
 }
@@ -54,7 +55,7 @@ export const searchContract = {
       path: "/api/v1/search",
       successStatus: 200,
       description:
-        "Omit view for ranked matches across types. A list view returns full rows with its own filters and sorting. Only global results use limit, types and excludeTypes.",
+        "Set view to browse a list with its own filters and sorting. An omitted or blank query returns the unsearched list. Omit view or use global for ranked matches across types, which require a nonblank query. Only global results use limit, types and excludeTypes.",
     })
     .input(zSearchInput)
     .output(

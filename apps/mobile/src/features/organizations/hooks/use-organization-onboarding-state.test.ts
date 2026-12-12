@@ -12,7 +12,17 @@ const listOrganizations = vi.hoisted(() => vi.fn());
 
 vi.mock("~/shared/api/orpc", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  return { orpc: createTanstackQueryUtils({ organizations: { listOrganizations } }) };
+  return {
+    orpc: createTanstackQueryUtils({
+      organizations: { listOrganizations: vi.fn<() => Promise<unknown>>() },
+      search: {
+        globalSearch: async ({ view, ...input }: { view: string; query?: string }) => ({
+          view,
+          data: (await listOrganizations(input)) as unknown,
+        }),
+      },
+    }),
+  };
 });
 
 function entry(id: string, membershipStatus: "none" | "pending_request" | "member") {
@@ -57,7 +67,7 @@ describe("useOrganizationOnboardingState", () => {
 
     expect(result.current.state).toBeUndefined();
     expect(result.current.isLoading).toBe(true);
-    expect(listOrganizations.mock.calls[0]?.[0]).toEqual({ scope: "related", search: undefined });
+    expect(listOrganizations.mock.calls[0]?.[0]).toEqual({ scope: "related", query: undefined });
     related.resolve({ organizations: [entry("a", "member")] });
 
     await waitFor(() => expect(result.current.state).toEqual({ kind: "member" }));
@@ -73,7 +83,7 @@ describe("useOrganizationOnboardingState", () => {
     const { result } = renderHook(useOrganizationOnboardingState, { wrapper });
 
     await waitFor(() => expect(listOrganizations).toHaveBeenCalledTimes(2));
-    expect(listOrganizations.mock.calls[1]?.[0]).toEqual({ scope: "all", search: undefined });
+    expect(listOrganizations.mock.calls[1]?.[0]).toEqual({ scope: "all", query: undefined });
     expect(result.current.state).toBeUndefined();
     expect(result.current.isLoading).toBe(true);
 

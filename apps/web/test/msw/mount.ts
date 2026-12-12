@@ -158,8 +158,8 @@ export function createMount(server: SetupServer): MountFn {
         query[k] = v;
       });
 
-      if (scoped && query.query) {
-        query.search = query.query;
+      if (scoped) {
+        if (query.query) query.search = query.query;
         delete query.query;
         delete query.view;
       }

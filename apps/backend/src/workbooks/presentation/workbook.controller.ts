@@ -5,7 +5,6 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { workbookContract } from "@repo/api/domains/workbook/workbook.contract";
 import type { WorkbookFilterQuery } from "@repo/api/domains/workbook/workbook.schema";
-import { resolveListScope } from "@repo/api/shared/listing";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -13,7 +12,7 @@ import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { isSuccess } from "../../common/utils/fp-utils";
-import { listResponse } from "../../common/utils/list-response";
+import { listFilters, listResponse } from "../../common/utils/list-response";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { CreateWorkbookUseCase } from "../application/use-cases/create-workbook/create-workbook";
@@ -182,11 +181,5 @@ export function listWorkbooks(
   input: WorkbookFilterQuery,
   logger: Logger,
 ) {
-  return listResponse(input, logger, list, {
-    userId,
-    search: input.search,
-    scope: resolveListScope(input),
-    sort: input.sort,
-    visibilities: input.visibility,
-  });
+  return listResponse(input, logger, list, listFilters(userId, input));
 }

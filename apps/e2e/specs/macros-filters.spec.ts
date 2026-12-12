@@ -1,22 +1,13 @@
 import { expect, test } from "../fixtures.ts";
-import { dismissCookieBanner, expectSearchSurvivesReopen, locale } from "../helpers.ts";
-
-const macroListUrl = /\/api\/v1\/macros(?:\?|$)/;
-
-function arrayParam(url: string, key: string): string[] {
-  const params = new URL(url).searchParams;
-  return [...params.keys()]
-    .filter((name) => name.startsWith(`${key}[`))
-    .map((name) => params.get(name) ?? "");
-}
+import {
+  waitForListBrowse,
+  dismissCookieBanner,
+  expectSearchSurvivesReopen,
+  locale,
+} from "../helpers.ts";
 
 test("a shared filtered link opens the filtered list and clears back to all", async ({ page }) => {
-  const filtered = page.waitForResponse(
-    (response) =>
-      macroListUrl.test(response.url()) &&
-      arrayParam(response.url(), "language").join() === "r" &&
-      arrayParam(response.url(), "visibility").join() === "public",
-  );
+  const filtered = waitForListBrowse(page, "macro", { language: "r", visibility: "public" });
 
   await page.goto(`/${locale}/platform/macros?language=r&visibility=public`);
   await dismissCookieBanner(page);
@@ -27,12 +18,7 @@ test("a shared filtered link opens the filtered list and clears back to all", as
   await expect(page.getByRole("link", { name: "[Seed] ANOVA Analysis" })).toBeVisible();
   await expect(page.getByRole("link", { name: "[Seed] Phi2 Quantum Yield" })).toHaveCount(0);
 
-  const cleared = page.waitForResponse(
-    (response) =>
-      macroListUrl.test(response.url()) &&
-      arrayParam(response.url(), "language").length === 0 &&
-      arrayParam(response.url(), "visibility").length === 0,
-  );
+  const cleared = waitForListBrowse(page, "macro", { language: null, visibility: null });
   await page.getByRole("button", { name: "Clear filters" }).click();
   await cleared;
 

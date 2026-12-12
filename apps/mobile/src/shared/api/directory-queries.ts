@@ -1,10 +1,14 @@
+import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { keepPreviousData } from "@tanstack/react-query";
 import type { InfiniteData } from "@tanstack/react-query";
 import { orpc } from "~/shared/api/orpc";
 
 import type { ExperimentListResponse } from "@repo/api/domains/experiment/experiment.schema";
+import { resourceLists } from "@repo/api/domains/search/resource-search";
 import { DEFAULT_PAGE_SIZE, isPaginatedList, listItems } from "@repo/api/shared/listing";
 import type { ResourceScope } from "@repo/api/shared/listing";
+
+const lists = createTanstackQueryUtils(resourceLists(orpc.search.globalSearch.call));
 
 const directoryOptions = {
   // Discover shows failures inline and Home hides its card on an unknown membership.
@@ -22,7 +26,7 @@ function experimentResults({ pages }: InfiniteData<ExperimentListResponse>) {
 }
 
 export function experimentDirectoryQuery(search?: string) {
-  return orpc.experiments.listExperiments.infiniteOptions({
+  return lists.experiments.listExperiments.infiniteOptions({
     ...directoryOptions,
     input: (page: number) => ({ scope: "all" as const, search, page, pageSize: DEFAULT_PAGE_SIZE }),
     initialPageParam: 1,
@@ -43,7 +47,7 @@ export function organizationDirectoryQuery({
   search?: string;
   enabled?: boolean;
 }) {
-  return orpc.organizations.listOrganizations.queryOptions({
+  return lists.organizations.listOrganizations.queryOptions({
     ...directoryOptions,
     input: { scope, search },
     enabled,
