@@ -18,6 +18,13 @@ const permissions = [
 
 test.use({ timezoneId: "UTC" });
 
+async function openSecurity(page: Page) {
+  await page.goto(`/${locale}/platform`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Seed User/ }).click();
+  await page.getByRole("menuitem", { name: "Account" }).click();
+  await page.getByRole("tab", { name: "Security" }).click();
+}
+
 async function approve(
   page: Page,
   name: string,
@@ -80,8 +87,7 @@ test("lists approved apps and disconnects one until the researcher approves it a
           redirectUri,
           authorization(fieldClientId, redirectUri, readScope, fieldResource),
         );
-        await page.goto(`/${locale}/platform/account`);
-        await page.getByRole("tab", { name: "Security" }).click();
+        await openSecurity(page);
         const card = page.getByRole("region", { name: "Connected apps" });
         const disconnectName = /Disconnect .*Research Notebook.*connected on/;
         const disconnect = card.getByRole("button", { name: disconnectName });
@@ -133,7 +139,7 @@ test("lists approved apps and disconnects one until the researcher approves it a
         expect(await refresh.json()).toMatchObject({ error: "invalid_grant" });
 
         await approve(page, appName, redirectUri, authorization(clientId, redirectUri, fullScope));
-        await page.goto(`/${locale}/platform/account/security`);
+        await openSecurity(page);
         await expect(appRow.getByText(`Connected on ${day}`)).toBeVisible();
         await expect(fieldDisconnect).toBeVisible();
       },
