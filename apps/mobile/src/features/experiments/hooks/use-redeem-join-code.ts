@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner-native";
+import { lists } from "~/shared/api/list-queries";
 import { orpc } from "~/shared/api/orpc";
 import { useTranslation } from "~/shared/i18n";
 
@@ -26,7 +27,7 @@ export function useRedeemJoinCode(experimentName: string) {
       onSettled: () =>
         Promise.all([
           queryClient.invalidateQueries({
-            queryKey: orpc.experiments.listExperiments.key(),
+            queryKey: lists.experiments.listExperiments.key(),
           }),
           queryClient.invalidateQueries({
             queryKey: orpc.experiments.getExperimentAccess.key(),

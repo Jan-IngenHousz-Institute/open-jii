@@ -16,8 +16,8 @@ it("saves an undo queued during autosave instead of adopting a concurrent server
     body: { ...workbook, cells: [collapsedCell] },
     unblock: unblock.promise,
   });
-  server.mount(contract.protocols.listProtocols, { body: [] });
-  server.mount(contract.macros.listMacros, { body: [] });
+  server.mount("protocol", { body: [] });
+  server.mount("macro", { body: [] });
   const queryClient = createTestQueryClient();
   const { rerender } = render(
     <WorkbookDraftEditor id={workbook.id} initialCells={[cell]} canEdit name={workbook.name} />,
@@ -58,8 +58,8 @@ it("adopts the concurrent server copy after the in-flight save fails and the edi
     status: 503,
     unblock: unblock.promise,
   });
-  server.mount(contract.protocols.listProtocols, { body: [] });
-  server.mount(contract.macros.listMacros, { body: [] });
+  server.mount("protocol", { body: [] });
+  server.mount("macro", { body: [] });
   const queryClient = createTestQueryClient();
   const { rerender } = render(
     <WorkbookDraftEditor id={workbook.id} initialCells={[cell]} canEdit name={workbook.name} />,

@@ -78,7 +78,7 @@ describe("DeviceOverviewCards", () => {
     });
     server.mount(contract.iot.getDeviceFirmwareHistory, { body: { versions: [] } });
     server.mount(contract.iot.listDeviceObservedExperiments, { body: { experiments: [] } });
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
     server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [] } });
     server.mount(contract.iot.getActiveDeviceCalibration, { body: null });
   });
@@ -179,7 +179,7 @@ describe("DeviceOverviewCards", () => {
         ],
       },
     });
-    server.mount(contract.experiments.listExperiments, {
+    server.mount("experiment", {
       body: [createExperiment({ id: MINE, name: "Greenhouse pilot" })],
     });
 

@@ -28,7 +28,7 @@ describe("generateMetadata", () => {
 describe("DeviceGroupMonitoringPage", () => {
   it("renders the live group health surface", async () => {
     vi.mocked(useParams).mockReturnValue({ groupId: GROUP_ID });
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
     server.mount(contract.iot.getIotDeviceGroupMonitoring, {
       body: {
         members: [],

@@ -2,33 +2,26 @@ import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
-import type { WorkbookPaginatedList } from "@repo/api/domains/workbook/workbook.schema";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { assertSuccess, success, failure, AppError } from "../../common/utils/fp-utils";
 import { TestHarness } from "../../test/test-harness";
-import type { SuperTestResponse } from "../../test/test-harness";
 import { CreateWorkbookUseCase } from "../application/use-cases/create-workbook/create-workbook";
 import { DeleteWorkbookUseCase } from "../application/use-cases/delete-workbook/delete-workbook";
 import { GetWorkbookVersionUseCase } from "../application/use-cases/get-workbook-version/get-workbook-version";
 import { GetWorkbookUseCase } from "../application/use-cases/get-workbook/get-workbook";
 import { ListWorkbookVersionsUseCase } from "../application/use-cases/list-workbook-versions/list-workbook-versions";
-import { ListWorkbooksUseCase } from "../application/use-cases/list-workbooks/list-workbooks";
 import { PublishIfDriftedUseCase } from "../application/use-cases/publish-if-drifted/publish-if-drifted";
 import { UpdateWorkbookUseCase } from "../application/use-cases/update-workbook/update-workbook";
 import type { WorkbookVersionDto } from "../core/models/workbook-version.model";
 import type { WorkbookDto } from "../core/models/workbook.model";
 import { WorkbookVersionRepository } from "../core/repositories/workbook-version.repository";
 
-// Inferred from the contract's output schema, so any drift in the envelope fails here.
-type WorkbookPage = WorkbookPaginatedList;
-
 describe("WorkbookController", () => {
   const testApp = TestHarness.App;
   let testUserId: string;
   let createWorkbookUseCase: CreateWorkbookUseCase;
   let getWorkbookUseCase: GetWorkbookUseCase;
-  let listWorkbooksUseCase: ListWorkbooksUseCase;
   let updateWorkbookUseCase: UpdateWorkbookUseCase;
   let deleteWorkbookUseCase: DeleteWorkbookUseCase;
   let listWorkbookVersionsUseCase: ListWorkbookVersionsUseCase;
@@ -44,7 +37,6 @@ describe("WorkbookController", () => {
 
     createWorkbookUseCase = testApp.module.get(CreateWorkbookUseCase);
     getWorkbookUseCase = testApp.module.get(GetWorkbookUseCase);
-    listWorkbooksUseCase = testApp.module.get(ListWorkbooksUseCase);
     updateWorkbookUseCase = testApp.module.get(UpdateWorkbookUseCase);
     deleteWorkbookUseCase = testApp.module.get(DeleteWorkbookUseCase);
     listWorkbookVersionsUseCase = testApp.module.get(ListWorkbookVersionsUseCase);
@@ -153,220 +145,6 @@ describe("WorkbookController", () => {
       const id = faker.string.uuid();
       const path = testApp.resolveOrpcPath(contract.workbooks.getWorkbook, { id });
       await testApp.get(path).withAuth(testUserId).expect(StatusCodes.NOT_FOUND);
-    });
-  });
-
-  describe("listWorkbooks", () => {
-    it("should return a list of workbooks", async () => {
-      const mocks = [mockWorkbook(), mockWorkbook({ name: "Second Workbook" })];
-      vi.spyOn(listWorkbooksUseCase, "execute").mockResolvedValue(success(mocks));
-
-      const response = await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(response.body).toHaveLength(2);
-    });
-
-    it("maps the deprecated filter=my alias to scope=related", async () => {
-      const executeSpy = vi.spyOn(listWorkbooksUseCase, "execute").mockResolvedValue(success([]));
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query({ search: "test", filter: "my" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(executeSpy).toHaveBeenCalledWith({
-        search: "test",
-        scope: "related",
-        userId: testUserId,
-      });
-    });
-
-    it("lets an explicit scope win over the deprecated filter alias", async () => {
-      const executeSpy = vi.spyOn(listWorkbooksUseCase, "execute").mockResolvedValue(success([]));
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query({ filter: "my", scope: "all" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(executeSpy).toHaveBeenCalledWith({
-        search: undefined,
-        scope: "all",
-        userId: testUserId,
-      });
-    });
-
-    it("passes explicit sorting to the list use case", async () => {
-      const executeSpy = vi.spyOn(listWorkbooksUseCase, "execute").mockResolvedValue(success([]));
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query({
-          "sort[0][field]": "usedBy",
-          "sort[0][direction]": "desc",
-          "sort[1][field]": "name",
-          "sort[1][direction]": "asc",
-        })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(executeSpy).toHaveBeenCalledWith({
-        search: undefined,
-        scope: "all",
-        userId: testUserId,
-        sort: [
-          { field: "usedBy", direction: "desc" },
-          { field: "name", direction: "asc" },
-        ],
-      });
-    });
-
-    it("passes the indexed visibility array the web client sends", async () => {
-      const executeSpy = vi
-        .spyOn(listWorkbooksUseCase, "executePaginated")
-        .mockResolvedValue(success({ items: [], totalCount: 0, activityAvailable: false }));
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query("visibility[0]=private&visibility[1]=public&page=1")
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(executeSpy).toHaveBeenCalledWith(
-        1,
-        expect.any(Number),
-        expect.objectContaining({ visibilities: ["private", "public"] }),
-      );
-    });
-
-    it("accepts a single visibility value", async () => {
-      const executeSpy = vi.spyOn(listWorkbooksUseCase, "execute").mockResolvedValue(success([]));
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query({ visibility: "public" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(executeSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ visibilities: ["public"] }),
-      );
-    });
-
-    it("rejects an unknown visibility", async () => {
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query({ visibility: "hidden" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.BAD_REQUEST);
-    });
-  });
-
-  describe("listWorkbooks paginated", () => {
-    it("returns the page envelope with totals", async () => {
-      for (const name of ["Alpha", "Bravo", "Charlie"]) {
-        await testApp.createWorkbook({ name, createdBy: testUserId, visibility: "public" });
-      }
-
-      const response: SuperTestResponse<WorkbookPage> = await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query({ page: 1, pageSize: 2 })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(response.body.items).toHaveLength(2);
-      expect(response.body.page).toBe(1);
-      expect(response.body.pageSize).toBe(2);
-      expect(response.body.totalPages).toBe(2);
-      expect(response.body.totalCount).toBe(3);
-    });
-
-    it("returns a bare array when no page is sent, not a defaulted envelope", async () => {
-      await testApp.createWorkbook({
-        name: "Solo",
-        createdBy: testUserId,
-        visibility: "public",
-      });
-
-      const response: SuperTestResponse<unknown> = await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(Array.isArray(response.body)).toBe(true);
-      expect(response.body).toHaveLength(1);
-    });
-
-    it("defaults pageSize once a page is requested without one", async () => {
-      await testApp.createWorkbook({
-        name: "Solo",
-        createdBy: testUserId,
-        visibility: "public",
-      });
-
-      const response: SuperTestResponse<WorkbookPage> = await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query({ page: 1 })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(response.body.page).toBe(1);
-      expect(response.body.pageSize).toBe(20);
-      expect(response.body.totalCount).toBe(1);
-    });
-
-    it("returns an empty page with real totals past the end", async () => {
-      await testApp.createWorkbook({
-        name: "Only one",
-        createdBy: testUserId,
-        visibility: "public",
-      });
-
-      const response: SuperTestResponse<WorkbookPage> = await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query({ page: 5, pageSize: 10 })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(response.body.items).toEqual([]);
-      expect(response.body.totalCount).toBe(1);
-      expect(response.body.totalPages).toBe(1);
-    });
-
-    it("rejects a page below one", async () => {
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query({ page: 0 })
-        .withAuth(testUserId)
-        .expect(StatusCodes.BAD_REQUEST);
-    });
-
-    it("returns 500 when the paginated use case fails", async () => {
-      vi.spyOn(listWorkbooksUseCase, "executePaginated").mockResolvedValue(
-        failure(AppError.internal("Database error")),
-      );
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .query({ page: 1 })
-        .withAuth(testUserId)
-        .expect(StatusCodes.INTERNAL_SERVER_ERROR);
-    });
-
-    it("should return 500 when use case fails", async () => {
-      vi.spyOn(listWorkbooksUseCase, "execute").mockResolvedValue(
-        failure(AppError.internal("Database error")),
-      );
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.workbooks.listWorkbooks))
-        .withAuth(testUserId)
-        .expect(StatusCodes.INTERNAL_SERVER_ERROR);
     });
   });
 

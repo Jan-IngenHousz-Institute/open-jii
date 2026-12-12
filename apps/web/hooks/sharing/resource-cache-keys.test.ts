@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { describe, expect, it } from "vitest";
 
 import { allResourceCacheFamilies, resourceCacheKeys } from "./resource-cache-keys";
@@ -9,7 +9,7 @@ describe("resource cache keys", () => {
       const keys = resourceCacheKeys("device", "dev-1");
 
       expect(keys).toContainEqual(orpc.iot.getIotDevice.queryKey({ input: { deviceId: "dev-1" } }));
-      expect(keys).toContainEqual(orpc.iot.listIotDevices.key());
+      expect(keys).toContainEqual(lists.iot.listIotDevices.key());
     });
 
     it("names the calibration definition's own detail and the definition list", () => {
@@ -24,7 +24,7 @@ describe("resource cache keys", () => {
     it("does not refresh a peer resource's caches", () => {
       const keys = resourceCacheKeys("calibration_definition", "def-1");
 
-      expect(keys).not.toContainEqual(orpc.iot.listIotDevices.key());
+      expect(keys).not.toContainEqual(lists.iot.listIotDevices.key());
     });
   });
 

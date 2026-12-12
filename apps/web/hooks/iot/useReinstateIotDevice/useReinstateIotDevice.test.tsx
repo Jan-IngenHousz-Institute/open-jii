@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { createIotDevice } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
@@ -41,7 +41,7 @@ describe("useReinstateIotDevice", () => {
       expect(result.current.isSuccess).toBe(true);
     });
 
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: orpc.iot.listIotDevices.key() });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: lists.iot.listIotDevices.key() });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: orpc.iot.getIotDevice.key() });
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: orpc.iot.listIotDeviceGroupMembers.key(),

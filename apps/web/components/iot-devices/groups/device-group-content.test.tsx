@@ -29,7 +29,7 @@ function mountGroup(overrides = {}, members = [createDeviceGroupMember()]) {
     body: createDeviceGroupDetail({ id: GROUP_ID, name: "Greenhouse A", ...overrides }),
   });
   server.mount(contract.iot.listIotDeviceGroupMembers, { body: members });
-  server.mount(contract.iot.listIotDevices, { body: [] });
+  server.mount("device", { body: [] });
 }
 
 describe("DeviceGroupContent", () => {

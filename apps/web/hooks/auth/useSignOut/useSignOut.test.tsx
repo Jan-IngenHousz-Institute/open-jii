@@ -11,7 +11,7 @@ import {
   granteeOrganizationsQueryKey,
 } from "@/hooks/sharing/sharing-query-keys";
 import { invitationsQueryKey } from "@/hooks/user-invitation/useUserInvitations/useUserInvitations";
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import {
   createAccountInfo,
   createExperimentAccess,
@@ -175,11 +175,11 @@ describe("useSignOut", () => {
       orpc.experiments.getExperiment.queryKey({ input: { id: "exp-1" } }),
     ];
     const listKeys = [
-      orpc.macros.listMacros.key(),
-      orpc.protocols.listProtocols.key(),
-      orpc.workbooks.listWorkbooks.key(),
-      orpc.iot.listIotDevices.key(),
-      orpc.experiments.listExperiments.key(),
+      lists.macros.listMacros.key(),
+      lists.protocols.listProtocols.key(),
+      lists.workbooks.listWorkbooks.key(),
+      lists.iot.listIotDevices.key(),
+      lists.experiments.listExperiments.key(),
     ];
     for (const key of [...detailKeys, ...listKeys]) {
       queryClient.setQueryData(key, { secret: "user-a only" });

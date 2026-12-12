@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 type UseCancelMyOrganizationJoinRequestOptions = Pick<
@@ -17,7 +17,7 @@ export const useCancelMyOrganizationJoinRequest = (
       ...options,
       onSettled: async (...args) => {
         await queryClient.invalidateQueries({
-          queryKey: orpc.organizations.listOrganizations.key(),
+          queryKey: lists.organizations.listOrganizations.key(),
         });
         await queryClient.invalidateQueries({
           queryKey: orpc.organizations.getOrganization.key(),

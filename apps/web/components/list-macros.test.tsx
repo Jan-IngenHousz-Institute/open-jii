@@ -6,7 +6,6 @@ import * as nav from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getMacroLanguageLabel } from "~/util/macro-language";
 
-import { contract } from "@repo/api/contract";
 import { zMacroLanguage } from "@repo/api/domains/macro/macro.schema";
 
 import { ListMacros } from "./list-macros";
@@ -32,7 +31,7 @@ describe("ListMacros", () => {
 
   it("offers language and visibility filters, without a language dropdown, my/all toggle or create link", async () => {
     const user = userEvent.setup();
-    server.mount(contract.macros.listMacros, { body: listEnvelope([]) });
+    server.mount("macro", { body: listEnvelope([]) });
     render(<ListMacros />);
 
     expect(screen.queryByRole("combobox")).toBeNull();
@@ -48,7 +47,7 @@ describe("ListMacros", () => {
   });
 
   it("renders macros as rows linking to their detail pages", async () => {
-    server.mount(contract.macros.listMacros, {
+    server.mount("macro", {
       body: listEnvelope([createMacro({ id: "1", name: "M1" })]),
     });
     render(<ListMacros />);
@@ -61,7 +60,7 @@ describe("ListMacros", () => {
     const user = userEvent.setup();
     const replace = vi.spyOn(window.history, "replaceState");
     replace.mockClear();
-    const spy = server.mount(contract.macros.listMacros, { body: listEnvelope([]) });
+    const spy = server.mount("macro", { body: listEnvelope([]) });
     render(<ListMacros />);
 
     const languages = await openFilter(user, "macros.columns.language");
@@ -79,7 +78,7 @@ describe("ListMacros", () => {
     const user = userEvent.setup();
     const replace = vi.spyOn(window.history, "replaceState");
     replace.mockClear();
-    const spy = server.mount(contract.macros.listMacros, { body: listEnvelope([]) });
+    const spy = server.mount("macro", { body: listEnvelope([]) });
     render(<ListMacros />);
 
     const visibilities = await openFilter(user, "macros.visibility");
@@ -98,7 +97,7 @@ describe("ListMacros", () => {
     ["language=r", "macros.noFilterMatches"],
   ])("shows this resource's empty message for '%s'", async (qs, message) => {
     openOnUrl("/platform/macros", qs);
-    server.mount(contract.macros.listMacros, { body: listEnvelope([]) });
+    server.mount("macro", { body: listEnvelope([]) });
     render(<ListMacros />);
 
     expect(await screen.findByText(message)).toBeInTheDocument();
@@ -106,7 +105,7 @@ describe("ListMacros", () => {
 
   it("shows this resource's message when a search matches nothing", async () => {
     const user = userEvent.setup();
-    server.mount(contract.macros.listMacros, { body: listEnvelope([]) });
+    server.mount("macro", { body: listEnvelope([]) });
     render(<ListMacros />);
 
     await user.type(screen.getByPlaceholderText("macros.searchPlaceholder"), "missing");

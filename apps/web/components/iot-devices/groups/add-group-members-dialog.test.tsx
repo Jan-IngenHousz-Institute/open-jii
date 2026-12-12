@@ -19,7 +19,7 @@ describe("AddGroupMembersDialog", () => {
     const mine = createIotDevice({ createdBy: "user-1", name: "Mine", deviceType: "minipar" });
     const alreadyMember = createIotDevice({ createdBy: "user-1", name: "Member" });
     const foreign = createIotDevice({ createdBy: "user-2", name: "Foreign" });
-    server.mount(contract.iot.listIotDevices, { body: [mine, alreadyMember, foreign] });
+    server.mount("device", { body: [mine, alreadyMember, foreign] });
 
     render(
       <AddGroupMembersDialog
@@ -39,7 +39,7 @@ describe("AddGroupMembersDialog", () => {
   it("submits the selection as one batch", async () => {
     const user = userEvent.setup();
     const mine = createIotDevice({ createdBy: "user-1", name: "Mine" });
-    server.mount(contract.iot.listIotDevices, { body: [mine] });
+    server.mount("device", { body: [mine] });
     server.mount(contract.iot.listIotDeviceGroupMembers, { body: [] });
     server.mount(contract.iot.getIotDeviceGroup, { status: 404 });
     server.mount(contract.iot.listIotDeviceGroups, { body: [] });
@@ -60,7 +60,7 @@ describe("AddGroupMembersDialog", () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     const mine = createIotDevice({ createdBy: "user-1", name: "Mine" });
-    server.mount(contract.iot.listIotDevices, { body: [mine] });
+    server.mount("device", { body: [mine] });
     server.mount(contract.iot.listIotDeviceGroupMembers, { body: [] });
     server.mount(contract.iot.getIotDeviceGroup, { status: 404 });
     server.mount(contract.iot.listIotDeviceGroups, { body: [] });
@@ -81,7 +81,7 @@ describe("AddGroupMembersDialog", () => {
   it("closes on cancel", async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
-    server.mount(contract.iot.listIotDevices, { body: [] });
+    server.mount("device", { body: [] });
 
     render(
       <AddGroupMembersDialog groupId={GROUP_ID} memberIds={[]} open onOpenChange={onOpenChange} />,
@@ -94,7 +94,7 @@ describe("AddGroupMembersDialog", () => {
 
   it("says so when every device is already a member", async () => {
     const mine = createIotDevice({ createdBy: "user-1" });
-    server.mount(contract.iot.listIotDevices, { body: [mine] });
+    server.mount("device", { body: [mine] });
 
     render(
       <AddGroupMembersDialog

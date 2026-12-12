@@ -6,9 +6,7 @@ import {
   zCreateExperimentBody,
   zExperiment,
   zExperimentAccess,
-  zExperimentFilterQuery,
   zExperimentIdPathParam,
-  zExperimentListResponse,
   zHomeExperiments,
   zHomeExperimentsQuery,
   zUpdateExperimentBody,
@@ -19,17 +17,6 @@ export const experimentContract = {
     .route({ method: "POST", path: "/api/v1/experiments", successStatus: 201 })
     .input(zCreateExperimentBody)
     .output(zExperiment),
-  listExperiments: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/experiments",
-      successStatus: 200,
-      deprecated: true,
-      description:
-        "Use GET /api/v1/search?view=experiment with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
-    })
-    .input(zExperimentFilterQuery)
-    .output(zExperimentListResponse),
   listHomeExperiments: oc
     .route({ method: "GET", path: "/api/v1/experiments/home", successStatus: 200 })
     .input(zHomeExperimentsQuery)

@@ -30,7 +30,7 @@ describe("DeviceGroupOnboardingPage", () => {
     vi.mocked(useParams).mockReturnValue({ groupId: GROUP_ID });
     server.mount(contract.iot.getIotDeviceGroup, { status: 404 });
     server.mount(contract.iot.listIotDeviceGroupMembers, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
 
     render(<DeviceGroupOnboardingPage />);
 

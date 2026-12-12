@@ -72,7 +72,7 @@ describe("the owning organization a create form submits", () => {
     });
     // The experiment wizard's linked-workbook step queries workbooks; keep it off the
     // unhandled-request path so a slow bypass can never bleed into the submit.
-    server.mount(contract.workbooks.listWorkbooks, { body: [] });
+    server.mount("workbook", { body: [] });
   });
 
   describe("experiment", () => {
@@ -168,7 +168,7 @@ describe("the owning organization a create form submits", () => {
   describe("protocol", () => {
     it("submits the selected organization", async () => {
       const user = userEvent.setup();
-      server.mount(contract.macros.listMacros, { body: [] });
+      server.mount("macro", { body: [] });
       const createSpy = server.mount(contract.protocols.createProtocol, {
         body: createProtocol({ id: "00000000-0000-0000-0000-0000000000d1" }),
       });
@@ -202,7 +202,7 @@ describe("the owning organization a create form submits", () => {
   describe("macro", () => {
     it("submits the selected organization", async () => {
       const user = userEvent.setup();
-      server.mount(contract.protocols.listProtocols, { body: [] });
+      server.mount("protocol", { body: [] });
       const createSpy = server.mount(contract.macros.createMacro, {
         body: { id: "00000000-0000-0000-0000-0000000000c1" },
       });
@@ -225,7 +225,7 @@ describe("the owning organization a create form submits", () => {
   describe("workbook", () => {
     it("submits the selected organization", async () => {
       const user = userEvent.setup();
-      server.mount(contract.workbooks.listWorkbooks, { body: [] });
+      server.mount("workbook", { body: [] });
       const createSpy = server.mount(contract.workbooks.createWorkbook, {
         body: createWorkbook({ id: "00000000-0000-0000-0000-0000000000b1" }),
       });
@@ -298,7 +298,7 @@ describe("the owning organization a wizard review step shows", () => {
     } as ReturnType<typeof useSession>);
     server.mount(contract.organizations.listMyOrganizations, { body: [PERSONAL, LAB] });
     // The review step renders the linked-workbook section, which queries workbooks.
-    server.mount(contract.workbooks.listWorkbooks, { body: [] });
+    server.mount("workbook", { body: [] });
   });
 
   it("names the chosen organization on the experiment review", async () => {
@@ -333,7 +333,7 @@ describe("the owning organization a wizard review step shows", () => {
 
   it("names the chosen organization on the protocol review", async () => {
     const user = userEvent.setup();
-    server.mount(contract.macros.listMacros, { body: [] });
+    server.mount("macro", { body: [] });
     render(<NewProtocolForm />);
 
     const nameInput = await screen.findByRole("textbox", { name: /newProtocol\.name/i });

@@ -8,7 +8,7 @@ import { DevicesOverviewContent } from "./devices-overview-content";
 
 describe("DevicesOverviewContent", () => {
   it("puts devices and groups on one surface, with no section tabs", async () => {
-    server.mount(contract.iot.listIotDevices, { body: [] });
+    server.mount("device", { body: [] });
     server.mount(contract.iot.listIotDeviceGroups, { body: [] });
 
     render(<DevicesOverviewContent />);
@@ -20,7 +20,7 @@ describe("DevicesOverviewContent", () => {
   });
 
   it("does not add a second divider directly below the platform header", async () => {
-    server.mount(contract.iot.listIotDevices, { body: [] });
+    server.mount("device", { body: [] });
     server.mount(contract.iot.listIotDeviceGroups, { body: [] });
 
     const { container } = render(<DevicesOverviewContent />);

@@ -14,7 +14,7 @@ import { NewExperimentForm } from "../new-experiment";
 
 beforeEach(() => {
   vi.mocked(useRouter().push).mockClear();
-  server.mount(contract.workbooks.listWorkbooks, {
+  server.mount("workbook", {
     body: [createWorkbook({ id: "wb-1", name: "Field Study Workbook" })],
   });
   server.mount(contract.organizations.listMyOrganizations, { body: [] });

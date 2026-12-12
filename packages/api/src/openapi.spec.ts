@@ -70,7 +70,7 @@ describe("OpenAPI rolling-window schema", () => {
 });
 
 describe("OpenAPI resource search", () => {
-  it("uses the same response shapes for browsing and searching each listing", async () => {
+  it("publishes list responses only through search and keeps collection writes", async () => {
     const { paths } = await generateOpenApiDocument();
     const response = (name: string) => paths?.["/api/v1/" + name]?.get?.responses["200"];
     const search = JSON.stringify(response("search"));
@@ -84,7 +84,8 @@ describe("OpenAPI resource search", () => {
     ] as const) {
       const ref = "#/components/schemas/" + name;
       expect(search).toContain(ref);
-      expect(JSON.stringify(response(view))).toContain(ref);
+      expect(paths?.["/api/v1/" + view]?.get).toBeUndefined();
+      if (view !== "organizations") expect(paths?.["/api/v1/" + view]?.post).toBeDefined();
     }
     expect(paths?.["/api/v1/search"]?.get?.parameters).toEqual(
       expect.arrayContaining([

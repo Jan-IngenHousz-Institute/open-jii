@@ -24,7 +24,7 @@ const defaultProps = {
 function mountDefaults() {
   server.mount(contract.workbooks.getWorkbook, { body: workbook });
   server.mount(contract.workbooks.listWorkbookVersions, { body: [v2, v1] });
-  server.mount(contract.workbooks.listWorkbooks, { body: [workbook, otherWorkbook] });
+  server.mount("workbook", { body: [workbook, otherWorkbook] });
   // The upgrade review dialog fetches the pinned version to diff against live.
   server.mount(contract.workbooks.getWorkbookVersion, {
     body: {
@@ -66,7 +66,7 @@ describe("LinkedWorkbookCard", () => {
       },
     });
     server.mount(contract.workbooks.listWorkbookVersions, { body: [v2, v1] });
-    server.mount(contract.workbooks.listWorkbooks, { body: [workbook, otherWorkbook] });
+    server.mount("workbook", { body: [workbook, otherWorkbook] });
 
     render(<LinkedWorkbookCard {...defaultProps} />);
 
@@ -102,7 +102,7 @@ describe("LinkedWorkbookCard", () => {
   it("hides upgrade banner when pinned version is latest", async () => {
     server.mount(contract.workbooks.getWorkbook, { body: workbook });
     server.mount(contract.workbooks.listWorkbookVersions, { body: [v1] });
-    server.mount(contract.workbooks.listWorkbooks, { body: [workbook] });
+    server.mount("workbook", { body: [workbook] });
 
     render(<LinkedWorkbookCard {...defaultProps} />);
     await waitFor(() => expect(screen.getByText("v1")).toBeInTheDocument());
@@ -113,7 +113,7 @@ describe("LinkedWorkbookCard", () => {
   it("shows the drift banner when isUpgradable is true without a newer published version", async () => {
     server.mount(contract.workbooks.getWorkbook, { body: { ...workbook, isUpgradable: true } });
     server.mount(contract.workbooks.listWorkbookVersions, { body: [v1] });
-    server.mount(contract.workbooks.listWorkbooks, { body: [workbook] });
+    server.mount("workbook", { body: [workbook] });
 
     render(<LinkedWorkbookCard {...defaultProps} />);
     await waitFor(() =>
@@ -125,7 +125,7 @@ describe("LinkedWorkbookCard", () => {
   it("hides the banner when isUpgradable is false and pinned is latest (offered once)", async () => {
     server.mount(contract.workbooks.getWorkbook, { body: { ...workbook, isUpgradable: false } });
     server.mount(contract.workbooks.listWorkbookVersions, { body: [v1] });
-    server.mount(contract.workbooks.listWorkbooks, { body: [workbook] });
+    server.mount("workbook", { body: [workbook] });
 
     render(<LinkedWorkbookCard {...defaultProps} />);
     await waitFor(() => expect(screen.getByText("v1")).toBeInTheDocument());

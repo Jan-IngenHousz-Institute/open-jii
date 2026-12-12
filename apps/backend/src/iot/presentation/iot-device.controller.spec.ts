@@ -311,19 +311,20 @@ describe("IotDeviceController", () => {
     });
   });
 
-  describe("listIotDevices", () => {
+  describe("device search view", () => {
     it("lists the user's devices (200)", async () => {
       const { searchVector: _searchVector, ...device } = await testApp.createIotDevice({
         createdBy: userId,
       });
 
-      const response: SuperTestResponse<IotDeviceList> = await testApp
-        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+      const response: SuperTestResponse<{ data: IotDeviceList }> = await testApp
+        .get(testApp.resolveOrpcPath(contract.search.globalSearch))
+        .query({ view: "device" })
         .withAuth(userId)
         .expect(StatusCodes.OK);
 
-      expect(Array.isArray(response.body)).toBe(true);
-      expect(response.body).toEqual([
+      expect(Array.isArray(response.body.data)).toBe(true);
+      expect(response.body.data).toEqual([
         {
           ...device,
           createdAt: device.createdAt.toISOString(),
@@ -347,11 +348,12 @@ describe("IotDeviceController", () => {
         deviceType: "multispeq",
         name: "MSQ-2 revoked",
       });
-      const response: SuperTestResponse<IotDevicePaginatedList> = await testApp
-        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+      const response: SuperTestResponse<{ data: IotDevicePaginatedList }> = await testApp
+        .get(testApp.resolveOrpcPath(contract.search.globalSearch))
+        .query({ view: "device" })
         .query({
           page: 1,
-          search: "MSQ-2",
+          query: "MSQ-2",
           family: "multispeq",
           status: ["onboarded", "provisioned"],
           "sort[0][field]": "name",
@@ -359,20 +361,21 @@ describe("IotDeviceController", () => {
         })
         .withAuth(userId)
         .expect(StatusCodes.OK);
-      expect(response.body).toMatchObject({
+      expect(response.body.data).toMatchObject({
         page: 1,
         pageSize: 20,
         totalPages: 1,
         totalCount: 1,
         statusCounts: { registered: 0, provisioned: 1, onboarded: 0, revoked: 1, retired: 0 },
       });
-      expect(response.body.items).toHaveLength(1);
-      expect(response.body.items[0].createdAt).toEqual(expect.any(String));
+      expect(response.body.data.items).toHaveLength(1);
+      expect(response.body.data.items[0].createdAt).toEqual(expect.any(String));
     });
 
     it("returns 401 when unauthenticated", async () => {
       await testApp
-        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .get(testApp.resolveOrpcPath(contract.search.globalSearch))
+        .query({ view: "device" })
         .withoutAuth()
         .expect(StatusCodes.UNAUTHORIZED);
     });
@@ -383,7 +386,8 @@ describe("IotDeviceController", () => {
       );
 
       await testApp
-        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .get(testApp.resolveOrpcPath(contract.search.globalSearch))
+        .query({ view: "device" })
         .withAuth(userId)
         .expect(StatusCodes.INTERNAL_SERVER_ERROR);
     });

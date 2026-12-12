@@ -4,7 +4,6 @@ import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { contract } from "@repo/api/contract";
 import type { OrganizationDirectoryEntry } from "@repo/api/domains/organization/organization.schema";
 import { useSession } from "@repo/auth/client";
 
@@ -20,7 +19,7 @@ function mockSession(user: { id: string } | null) {
 }
 
 function mountDirectory(organizations: OrganizationDirectoryEntry[]) {
-  return server.mount(contract.organizations.listOrganizations, { body: { organizations } });
+  return server.mount("organization", { body: { organizations } });
 }
 
 function rowFor(name: string): HTMLElement {

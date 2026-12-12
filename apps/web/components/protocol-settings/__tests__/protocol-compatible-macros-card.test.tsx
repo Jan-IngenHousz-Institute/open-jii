@@ -47,7 +47,7 @@ describe("<ProtocolCompatibleMacrosCard />", () => {
     });
     server.mount(contract.protocols.addCompatibleMacros, { body: [] });
     server.mount(contract.protocols.removeCompatibleMacro, {});
-    server.mount(contract.macros.listMacros, {
+    server.mount("macro", {
       body: [
         createMacro({ id: MACRO_ID_1, name: "Temperature Plot", language: "python" }),
         createMacro({ id: MACRO_ID_2, name: "Humidity Analysis", language: "r" }),

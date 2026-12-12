@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists } from "@/lib/orpc";
 import { createWorkbook } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act, createTestQueryClient } from "@/test/test-utils";
@@ -77,7 +77,7 @@ describe("useWorkbookCreate", () => {
 
     await waitFor(() => {
       expect(invalidateSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ queryKey: orpc.workbooks.listWorkbooks.key() }),
+        expect.objectContaining({ queryKey: lists.workbooks.listWorkbooks.key() }),
       );
     });
   });

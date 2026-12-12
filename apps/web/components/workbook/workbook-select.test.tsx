@@ -4,8 +4,6 @@ import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, it, expect, vi } from "vitest";
 
-import { contract } from "@repo/api/contract";
-
 import { WorkbookSelect } from "./workbook-select";
 
 const alpha = createWorkbook({ name: "Alpha Workbook" });
@@ -19,7 +17,7 @@ const labels = {
 
 /** Mount the list endpoint, answering each request from its `search` query param. */
 function mountList(respond: (search: string | undefined) => unknown[]) {
-  return server.mount(contract.workbooks.listWorkbooks, {
+  return server.mount("workbook", {
     body: (call: SpyCall) => respond(call.query.search),
   });
 }
@@ -158,7 +156,7 @@ describe("WorkbookSelect", () => {
     // Stands in for the workbook being deleted elsewhere: the unfiltered list stops
     // returning it, which is authoritative in a way a narrowed list is not.
     let deleted = false;
-    server.mount(contract.workbooks.listWorkbooks, {
+    server.mount("workbook", {
       body: (call: SpyCall) => {
         if (call.query.search) return [beta];
         return deleted ? [beta] : [alpha, beta];
@@ -186,7 +184,7 @@ describe("WorkbookSelect", () => {
     const unblock = new Promise((resolve) => {
       release = () => resolve(undefined);
     });
-    server.mount(contract.workbooks.listWorkbooks, { body: [], unblock });
+    server.mount("workbook", { body: [], unblock });
     render(<WorkbookSelect onChange={vi.fn()} {...labels} />);
 
     await user.click(screen.getByRole("combobox"));
@@ -200,7 +198,7 @@ describe("WorkbookSelect", () => {
 
   it("shows an error instead of the empty text when the list request fails", async () => {
     const user = userEvent.setup();
-    server.mount(contract.workbooks.listWorkbooks, { status: 500 });
+    server.mount("workbook", { status: 500 });
     render(<WorkbookSelect onChange={vi.fn()} noneLabel="None" {...labels} />);
 
     await user.click(screen.getByRole("combobox"));
@@ -223,7 +221,7 @@ describe("WorkbookSelect", () => {
 
     // Mounted after the successful load: the most recent handler wins, so only
     // the search request fails.
-    server.mount(contract.workbooks.listWorkbooks, { status: 500 });
+    server.mount("workbook", { status: 500 });
     await user.type(screen.getByPlaceholderText("Search workbooks..."), "beta");
 
     await waitFor(() =>

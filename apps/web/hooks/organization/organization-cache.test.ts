@@ -1,5 +1,5 @@
 import { withPrincipal } from "@/hooks/principal-query-key";
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { renderHook } from "@/test/test-utils";
 import type { QueryKey } from "@tanstack/react-query";
 import { QueryClient, useQuery } from "@tanstack/react-query";
@@ -70,7 +70,7 @@ describe("organizationMembershipFamilies", () => {
       orpc.organizations.listOrganizationJoinRequests.key(),
       orpc.organizations.listMyOrganizations.key(),
       orpc.organizations.getOrganization.key(),
-      orpc.organizations.listOrganizations.key(),
+      lists.organizations.listOrganizations.key(),
     ]) {
       expect(invalidates(families, key), JSON.stringify(key)).toBe(true);
     }
@@ -130,12 +130,12 @@ it.each(["leave", "remove team member", "delete team"])(
   async (change) => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
     const input = { search: "leaf", page: 1 };
-    const open: QueryKey = orpc.experiments.listExperiments.queryKey({ input });
+    const open: QueryKey = lists.experiments.listExperiments.queryKey({ input });
     const cached: QueryKey[] = [
-      orpc.protocols.listProtocols.queryKey({ input }),
-      orpc.macros.listMacros.queryKey({ input }),
-      orpc.workbooks.listWorkbooks.queryKey({ input }),
-      orpc.iot.listIotDevices.queryKey({ input }),
+      lists.protocols.listProtocols.queryKey({ input }),
+      lists.macros.listMacros.queryKey({ input }),
+      lists.workbooks.listWorkbooks.queryKey({ input }),
+      lists.iot.listIotDevices.queryKey({ input }),
       withPrincipal(orpc.search.globalSearch.queryKey({ input: { query: "leaf" } }), "me"),
     ];
     for (const key of [open, ...cached]) queryClient.setQueryData(key, ["private"]);

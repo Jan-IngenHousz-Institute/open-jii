@@ -3,8 +3,6 @@ import { server } from "@/test/msw/server";
 import { render, screen, userEvent } from "@/test/test-utils";
 import { describe, it, expect, vi } from "vitest";
 
-import { contract } from "@repo/api/contract";
-
 import { MeasurementPanel } from "../measurement-panel";
 
 const protocols = [
@@ -15,7 +13,7 @@ const protocols = [
 
 describe("MeasurementPanel", () => {
   it("lists protocols, selects the requested id and clears search", async () => {
-    server.mount(contract.protocols.listProtocols, { body: protocols });
+    server.mount("protocol", { body: protocols });
     const onChange = vi.fn();
     render(<MeasurementPanel onChange={onChange} />);
     expect(screen.getByText("experiments.measurementPanelTitle")).toBeInTheDocument();
@@ -44,7 +42,7 @@ describe("MeasurementPanel", () => {
   });
 
   it("shows an empty state once the server returns no protocols", async () => {
-    server.mount(contract.protocols.listProtocols, { body: [] });
+    server.mount("protocol", { body: [] });
     render(<MeasurementPanel onChange={vi.fn()} />);
     await userEvent.click(screen.getByRole("combobox"));
     await screen.findByText("experiments.noProtocolsAvailable");

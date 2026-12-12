@@ -58,7 +58,7 @@ describe("NewMacroForm", () => {
     server.mount(contract.users.getUserProfile, {
       body: createUserProfile({ firstName: "Ada", lastName: "Lovelace" }),
     });
-    server.mount(contract.protocols.listProtocols, { body: [] });
+    server.mount("protocol", { body: [] });
   });
 
   it("renders form structure", async () => {
