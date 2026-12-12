@@ -26,6 +26,15 @@ import {
 import { Button } from "@repo/ui/components/button";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
+type SessionState = "checking" | "unavailable" | "ready";
+
+function isTemporaryFailure(error: Error | { status: number } | null) {
+  return (
+    error instanceof TypeError ||
+    (error !== null && "status" in error && error.status >= 500 && error.status < 600)
+  );
+}
+
 async function requestDisconnect(id: string) {
   try {
     const { error } = await authClient.oauth2.deleteConsent({ id });
@@ -45,6 +54,9 @@ async function requestDisconnect(id: string) {
 function DisconnectAppDialog({
   name,
   date,
+  sessionState,
+  refetchSession,
+  showTrigger,
   pending,
   failed,
   clearFailure,
@@ -54,6 +66,9 @@ function DisconnectAppDialog({
 }: {
   name: string;
   date: string;
+  sessionState: SessionState;
+  refetchSession: () => Promise<void>;
+  showTrigger: boolean;
   pending: boolean;
   failed: boolean;
   clearFailure: () => void;
@@ -91,22 +106,24 @@ function DisconnectAppDialog({
         setOpen(next);
       }}
     >
-      <AlertDialogTrigger asChild>
-        <Button
-          ref={(button) => {
-            trigger.current = button;
-            setTrigger(button);
-          }}
-          variant="outline"
-          size="sm"
-          className="w-full max-sm:h-10 sm:w-auto"
-          aria-label={pendingInRow ? undefined : label}
-          disabled={pendingInRow}
-        >
-          {pendingInRow ? t("connectedApps.disconnecting") : t("connectedApps.disconnect")}
-        </Button>
-      </AlertDialogTrigger>
-      {!open && error}
+      {showTrigger && (
+        <AlertDialogTrigger asChild>
+          <Button
+            ref={(button) => {
+              trigger.current = button;
+              setTrigger(button);
+            }}
+            variant="outline"
+            size="sm"
+            className="w-full max-sm:h-10 sm:w-auto"
+            aria-label={pendingInRow ? undefined : label}
+            disabled={pendingInRow}
+          >
+            {pendingInRow ? t("connectedApps.disconnecting") : t("connectedApps.disconnect")}
+          </Button>
+        </AlertDialogTrigger>
+      )}
+      {showTrigger && !open && error}
       <AlertDialogContent
         className="wrap-anywhere"
         onCloseAutoFocus={(event) => {
@@ -119,28 +136,49 @@ function DisconnectAppDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{t("connectedApps.disconnectTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
-            <Trans
-              t={t}
-              i18nKey="connectedApps.disconnectConfirm"
-              values={{ date }}
-              components={{ app: <bdi className="text-foreground font-medium">{name}</bdi> }}
-            />
+            {sessionState === "checking" ? (
+              t("connectedApps.loading")
+            ) : sessionState === "unavailable" ? (
+              <span role="alert">{t("connectedApps.loadError")}</span>
+            ) : (
+              <Trans
+                t={t}
+                i18nKey="connectedApps.disconnectConfirm"
+                values={{ date }}
+                components={{ app: <bdi className="text-foreground font-medium">{name}</bdi> }}
+              />
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {error}
+        {sessionState === "ready" && error}
         <AlertDialogFooter>
           <AlertDialogCancel ref={cancel} disabled={pending}>
             {t("passkeys.cancel")}
           </AlertDialogCancel>
-          <Button
-            variant="destructive"
-            className="hover:bg-destructive hover:underline"
-            onClick={() => void onDisconnect()}
-            disabled={pending}
-          >
-            {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            {pending ? t("connectedApps.disconnecting") : t("connectedApps.disconnect")}
-          </Button>
+          {sessionState === "unavailable" && !pending ? (
+            <Button
+              variant="outline"
+              onClick={() => {
+                cancel.current?.focus();
+                void refetchSession();
+              }}
+            >
+              {t("passkeys.retry")}
+            </Button>
+          ) : (
+            <Button
+              variant="destructive"
+              className="hover:bg-destructive hover:underline aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              aria-disabled={pending || sessionState !== "ready"}
+              onClick={() => {
+                if (sessionState === "ready") void onDisconnect();
+              }}
+              disabled={pending}
+            >
+              {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
+              {pending ? t("connectedApps.disconnecting") : t("connectedApps.disconnect")}
+            </Button>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -149,7 +187,8 @@ function DisconnectAppDialog({
 
 export function ConnectedAppsCard() {
   const session = useSession();
-  const userId = session.error ? undefined : session.data?.user.id;
+  const userId =
+    session.error && !isTemporaryFailure(session.error) ? undefined : session.data?.user.id;
   const queryClient = useQueryClient();
   useEffect(() => {
     clearConnectedAppsCache(queryClient, userId);
@@ -159,7 +198,13 @@ export function ConnectedAppsCard() {
     <ConnectedAppsAccountCard
       key={userId}
       userId={userId}
-      checkingSession={session.isPending || session.isRefetching}
+      sessionState={
+        session.isPending || session.isRefetching
+          ? "checking"
+          : session.error
+            ? "unavailable"
+            : "ready"
+      }
       refetchSession={session.refetch}
     />
   );
@@ -167,11 +212,11 @@ export function ConnectedAppsCard() {
 
 function ConnectedAppsAccountCard({
   userId,
-  checkingSession,
+  sessionState,
   refetchSession,
 }: {
   userId?: string;
-  checkingSession: boolean;
+  sessionState: SessionState;
   refetchSession: () => Promise<void>;
 }) {
   const { t } = useTranslation(["account", "common", "notifications"]);
@@ -186,7 +231,7 @@ function ConnectedAppsAccountCard({
   const options = connectedAppsOptions(userId ?? "");
   const apps = useQuery({
     ...options,
-    enabled: Boolean(userId) && !checkingSession,
+    enabled: Boolean(userId) && sessionState === "ready",
   });
 
   useEffect(() => {
@@ -219,6 +264,11 @@ function ConnectedAppsAccountCard({
     }
   }
 
+  // Radix portals the dialog outside its row. Omit private row content during session checks
+  // without unmounting the dialog, but drop both on an ownership or authorization failure.
+  const showList = Boolean(userId) && sessionState === "ready" && apps.isSuccess;
+  const keepDialogs =
+    Boolean(userId) && (apps.isSuccess || (apps.isRefetchError && isTemporaryFailure(apps.error)));
   const counts = new Map<string, number>();
   const entries = apps.data?.map((app) => {
     const name = app.name ?? t("notifications:unnamedApp");
@@ -239,13 +289,14 @@ function ConnectedAppsAccountCard({
       }
       data-testid="connected-apps-card"
     >
-      {checkingSession || (apps.isPending && Boolean(userId)) ? (
+      {sessionState === "checking" ||
+      (sessionState === "ready" && apps.isPending && Boolean(userId)) ? (
         <div className="space-y-2" role="status">
           <span className="sr-only">{t("connectedApps.loading")}</span>
           <Skeleton className="h-14 w-full" />
           <Skeleton className="h-14 w-full" />
         </div>
-      ) : !userId || apps.isError ? (
+      ) : !userId || sessionState === "unavailable" || apps.isError ? (
         <div className="text-muted-foreground flex flex-col items-center gap-3 py-8 text-sm">
           <CircleAlert className="text-destructive size-8" aria-hidden />
           <p role="alert">{t("connectedApps.loadError")}</p>
@@ -253,7 +304,9 @@ function ConnectedAppsAccountCard({
             variant="outline"
             size="sm"
             disabled={apps.isFetching}
-            onClick={() => void (userId ? apps.refetch() : refetchSession())}
+            onClick={() =>
+              void (userId && sessionState === "ready" ? apps.refetch() : refetchSession())
+            }
           >
             {t("passkeys.retry")}
           </Button>
@@ -263,8 +316,9 @@ function ConnectedAppsAccountCard({
           <Plug className="size-8 opacity-50" aria-hidden />
           <p>{t("connectedApps.empty")}</p>
         </div>
-      ) : (
-        <ul role="list" className="divide-y rounded-lg border">
+      ) : null}
+      {keepDialogs && entries?.length ? (
+        <ul role="list" className="divide-y rounded-lg border" hidden={!showList}>
           {entries.map((app, index, rows) => {
             const { date } = app;
             const name = counts.get(app.label) === 1 ? app.name : `${app.name} (${app.clientId})`;
@@ -274,37 +328,44 @@ function ConnectedAppsAccountCard({
                 key={app.id}
                 className="grid grid-cols-1 items-start gap-y-3 px-3 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-2 sm:px-4"
               >
-                <div className="bg-muted text-muted-foreground row-span-2 hidden size-10 items-center justify-center rounded-lg sm:flex">
-                  <Plug className="size-5" aria-hidden />
-                </div>
-                <div className="wrap-anywhere">
-                  <p className="text-sm font-semibold">
-                    <bdi>{name}</bdi>
-                  </p>
-                  <p className="text-muted-foreground mt-0.5 text-xs">
-                    {t("connectedApps.connectedOn", { date })}
-                  </p>
-                </div>
-                <div className="sm:col-start-2">
-                  {permissionKeys.length ? (
-                    <ul className="text-muted-foreground list-disc space-y-0.5 pl-4 text-sm">
-                      {permissionKeys.map((key) => (
-                        <li key={key}>{t(`common:${key}`)}</li>
-                      ))}
-                    </ul>
-                  ) : app.scopes.length === 1 && app.scopes.includes("openid") ? (
-                    <p className="text-muted-foreground text-sm">
-                      {t("common:auth.consent.signIn")}
-                    </p>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">
-                      {t("connectedApps.permissionsUnavailable")}
-                    </p>
-                  )}
-                </div>
+                {showList && (
+                  <>
+                    <div className="bg-muted text-muted-foreground row-span-2 hidden size-10 items-center justify-center rounded-lg sm:flex">
+                      <Plug className="size-5" aria-hidden />
+                    </div>
+                    <div className="wrap-anywhere">
+                      <p className="text-sm font-semibold">
+                        <bdi>{name}</bdi>
+                      </p>
+                      <p className="text-muted-foreground mt-0.5 text-xs">
+                        {t("connectedApps.connectedOn", { date })}
+                      </p>
+                    </div>
+                    <div className="sm:col-start-2">
+                      {permissionKeys.length ? (
+                        <ul className="text-muted-foreground list-disc space-y-0.5 pl-4 text-sm">
+                          {permissionKeys.map((key) => (
+                            <li key={key}>{t(`common:${key}`)}</li>
+                          ))}
+                        </ul>
+                      ) : app.scopes.length === 1 && app.scopes.includes("openid") ? (
+                        <p className="text-muted-foreground text-sm">
+                          {t("common:auth.consent.signIn")}
+                        </p>
+                      ) : (
+                        <p className="text-muted-foreground text-sm">
+                          {t("connectedApps.permissionsUnavailable")}
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
                 <div className="space-y-2 sm:col-start-3 sm:row-start-1 sm:max-w-48">
                   <DisconnectAppDialog
                     name={name}
+                    sessionState={sessionState}
+                    refetchSession={refetchSession}
+                    showTrigger={showList}
                     date={date}
                     failed={failedId === app.id}
                     clearFailure={() => setFailedId(undefined)}
@@ -326,7 +387,7 @@ function ConnectedAppsAccountCard({
             );
           })}
         </ul>
-      )}
+      ) : null}
     </SettingsCard>
   );
 }

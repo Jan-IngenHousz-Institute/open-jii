@@ -268,6 +268,40 @@ it("reports a failed disconnect and keeps the app", async () => {
   expect(screen.getByText(notebook)).toBeVisible();
 });
 
+it("keeps the confirmation actionable if both disconnect and the follow-up read fail", async () => {
+  mountApps([createOAuthApproval(), notebook]);
+  const user = userEvent.setup();
+  showCard();
+  const dialog = await openDisconnect(user);
+  const failure = () => new HttpResponse(null, { status: 500 });
+  server.use(http.post(disconnectUrl, failure), http.get(approvalsUrl, failure));
+  await user.click(dialog.getByRole("button", { name: "Disconnect" }));
+
+  expect(await dialog.findByRole("alert")).toHaveTextContent(
+    "Could not disconnect the app. Please try again.",
+  );
+  expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  expect(dialog.getByText(notebook)).toBeVisible();
+  server.use(http.post(disconnectUrl, () => new HttpResponse(null, { status: 200 })));
+  await user.click(dialog.getByRole("button", { name: "Disconnect" }));
+  expect(await screen.findByText(empty)).toBeVisible();
+});
+
+it("drops the confirmation if reconciliation returns another account's approvals", async () => {
+  mountApps([createOAuthApproval(), notebook]);
+  const user = userEvent.setup();
+  showCard();
+  const dialog = await openDisconnect(user);
+  server.use(http.post(disconnectUrl, () => new HttpResponse(null, { status: 500 })));
+  mountApps([createOAuthApproval({ userId: "another-user" }), fieldApp]);
+  await user.click(dialog.getByRole("button", { name: "Disconnect" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your connected apps.");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  expect(screen.queryByText(fieldApp)).not.toBeInTheDocument();
+});
+
 it("rejects a repeated page instead of looping or displaying a partial list", async () => {
   const page = Array.from({ length: 100 }, (_, index) => ({
     ...createOAuthApproval({ id: String(index).padStart(3, "0") }),
@@ -410,6 +444,87 @@ it("sends one removal for two activations before the button can rerender", async
   expect(submitted).toHaveBeenCalledOnce();
 });
 
+it("keeps keyboard focus and blocks disconnect until a visibility recheck confirms the account", async () => {
+  const recheck = Promise.withResolvers<Response>();
+  const submitted = vi.fn();
+  mountApps([createOAuthApproval(), notebook]);
+  const user = userEvent.setup();
+  showCard();
+  const dialog = await openDisconnect(user);
+  const confirm = dialog.getByRole("button", { name: "Disconnect" });
+  await user.tab();
+  expect(confirm).toHaveFocus();
+
+  server.use(
+    http.get(`${authUrl}/get-session`, () => recheck.promise),
+    http.post(disconnectUrl, submitted),
+  );
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(await dialog.findByText("Loading connected apps")).toBeVisible();
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  expect(confirm).toHaveFocus();
+  expect(confirm).toHaveAttribute("aria-disabled", "true");
+  await user.keyboard("{Enter}");
+  expect(submitted).not.toHaveBeenCalled();
+
+  recheck.resolve(HttpResponse.json(createSession()));
+  expect(await dialog.findByText(notebook)).toBeVisible();
+  expect(confirm).toHaveFocus();
+  expect(confirm).not.toHaveAttribute("aria-disabled", "true");
+  await user.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: disconnectLabel(notebook) })).toHaveFocus(),
+  );
+});
+
+it.each([
+  ["a network error", () => HttpResponse.error()],
+  ["a service outage", () => new HttpResponse(null, { status: 503 })],
+] as const)(
+  "hides account details after %s and lets the user retry the session check",
+  async (_, fail) => {
+    const approval = createOAuthApproval();
+    mountApps([approval, notebook]);
+    const user = userEvent.setup();
+    const session = renderHook(() => useSession());
+    showCard();
+    const dialog = await openDisconnect(user);
+    const cancel = dialog.getByRole("button", { name: "Cancel" });
+    server.use(http.get(`${authUrl}/get-session`, fail));
+    await act(() => session.result.current.refetch());
+
+    expect(cancel).toHaveFocus();
+    expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+    expect(dialog.getByRole("alert")).toHaveTextContent("Could not load your connected apps.");
+    server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
+    await user.click(dialog.getByRole("button", { name: "Try again" }));
+    expect(await dialog.findByText(notebook)).toBeVisible();
+    expect(cancel).toHaveFocus();
+
+    expect(dialog.getByRole("button", { name: "Disconnect" })).toBeEnabled();
+  },
+);
+
+it.each([
+  ["sign-out", () => HttpResponse.json(null)],
+  ["a refused session check", () => new HttpResponse(null, { status: 403 })],
+] as const)("drops the dialog and cached approvals on %s", async (_, reply) => {
+  const approval = createOAuthApproval();
+  mountApps([approval, notebook]);
+  const user = userEvent.setup();
+  const session = renderHook(() => useSession());
+  const { queryClient } = showCard();
+  await openDisconnect(user);
+
+  server.use(http.get(`${authUrl}/get-session`, reply));
+  await act(() => session.result.current.refetch());
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  expect(queryClient.getQueryState(connectedAppsKey(approval.userId))).toBeUndefined();
+});
+
 it("keeps an in-flight disconnect unavailable across a same-account session recheck", async () => {
   const approval = createOAuthApproval();
   const removal = Promise.withResolvers<Response>();
@@ -434,16 +549,16 @@ it("keeps an in-flight disconnect unavailable across a same-account session rech
   act(() => {
     void session.result.current.refetch();
   });
-  expect(await screen.findByText("Loading connected apps")).toBeVisible();
-  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(await dialog.findByText("Loading connected apps")).toBeVisible();
+  expect(dialog.getByRole("button", { name: "Disconnecting…" })).toBeDisabled();
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
 
   recheck.resolve(HttpResponse.json(createSession()));
-  const action = await screen.findByRole("button", { name: "Disconnecting…" });
-  expect(screen.getByText(notebook)).toBeVisible();
+  expect(await dialog.findByText(notebook)).toBeVisible();
+  const action = dialog.getByRole("button", { name: "Disconnecting…" });
   expect(action).toBeDisabled();
   await user.click(action);
-  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("alertdialog")).toBeVisible();
   expect(submitted).toHaveBeenCalledOnce();
 
   removal.resolve(new HttpResponse(null, { status: 200 }));
@@ -487,8 +602,9 @@ it("drops the old account's pending disconnect and its late failure when the acc
   act(() => {
     void session.result.current.refetch();
   });
-  expect(await screen.findByText("Loading connected apps")).toBeVisible();
-  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(await dialog.findByText("Loading connected apps")).toBeVisible();
+  expect(dialog.getByRole("button", { name: "Disconnecting…" })).toBeDisabled();
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
   mountApps([bobApproval, fieldApp]);
   recheck.resolve(HttpResponse.json(bob));
 
