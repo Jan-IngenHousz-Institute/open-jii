@@ -107,6 +107,18 @@ async function assertNoSecretVisible(page: Page): Promise<void> {
   }
 }
 
+async function registerAndNamePasskey(page: Page): Promise<void> {
+  await activate(page, /^create passkey$/i);
+  await page.getByRole("button", { name: /^rename /i }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename passkey" });
+  await settle(page);
+  await typeInto(dialog.getByRole("textbox", { name: "Passkey name" }), "Field laptop");
+  await settle(page);
+  await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.getByRole("button", { name: "Rename Field laptop" }).waitFor();
+  await settle(page);
+}
+
 async function showConnectedApps(page: Page, confirm = false): Promise<void> {
   const account = page.url();
   const callback = new URL("/oauth-fixture-callback", account).href;
@@ -695,21 +707,7 @@ export const SHOTS: readonly Shot[] = [
     webauthn: true,
     async prepare(page) {
       await removeExistingRows(page);
-      await activate(page, /create passkey|add passkey/i);
-      await settle(page, 3500);
-      // Registration lands as "Unnamed passkey"; the row's edit control is what
-      // gives it the name a reader would recognise.
-      const edit = page.getByRole("button", { name: /rename|edit/i }).last();
-      if (await edit.isVisible().catch(() => false)) {
-        await edit.click();
-        await settle(page, 900);
-        await page.getByRole("textbox").last().fill("Field laptop");
-        await page
-          .getByRole("button", { name: /^rename$/i })
-          .last()
-          .click();
-        await settle(page, 2500);
-      }
+      await registerAndNamePasskey(page);
     },
     scope: "Passkeys listed on the Security tab after one has been registered",
   },
@@ -810,22 +808,7 @@ export const SHOTS: readonly Shot[] = [
     async prepare(page) {
       await removeExistingRows(page);
     },
-    async perform(page) {
-      await activate(page, /create passkey|add passkey/i);
-      await settle(page, 3500);
-      const edit = page.getByRole("button", { name: /rename|edit/i }).last();
-      if (await edit.isVisible().catch(() => false)) {
-        await edit.click();
-        await settle(page, 1000);
-        await typeInto(page.getByRole("textbox").last(), "Field laptop");
-        await settle(page, 800);
-        await page
-          .getByRole("button", { name: /^rename$/i })
-          .last()
-          .click();
-      }
-      await settle(page, 2500);
-    },
+    perform: registerAndNamePasskey,
     tailSeconds: 2,
     scope: "Registering a passkey with a platform authenticator, then naming it",
   },
