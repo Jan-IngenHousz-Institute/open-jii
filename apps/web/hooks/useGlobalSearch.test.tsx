@@ -1,8 +1,10 @@
+import { resetOrganizationResources } from "@/hooks/organization/organization-cache";
 import { orpc } from "@/lib/orpc";
 import { createSearchResult } from "@/test/factories";
 import { arrayParam } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
+import { onlineManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -68,6 +70,33 @@ describe("useGlobalSearch", () => {
     expect(result.current.results).toEqual([]);
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.results).toEqual([]);
+  });
+
+  it("keeps revoked results hidden when the palette reopens offline", async () => {
+    mockSession("user-a");
+    const row = createSearchResult({ type: "workbook" });
+    server.mount(contract.search.globalSearch, { body: { results: [row] } });
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryDefaults(orpc.search.globalSearch.key(), { gcTime: Infinity });
+    const { result, rerender, unmount } = renderHook((term: string) => useGlobalSearch(term), {
+      initialProps: "soil",
+      queryClient,
+    });
+    await waitFor(() => expect(result.current.results).toEqual([row]));
+
+    // Closing the palette clears its term, but leaves its observer mounted.
+    rerender("");
+    await waitFor(() => expect(result.current.enabled).toBe(false));
+    await resetOrganizationResources(queryClient);
+    onlineManager.setOnline(false);
+    try {
+      rerender("soil");
+      await waitFor(() => expect(result.current.isPaused).toBe(true));
+      expect(result.current.results).toEqual([]);
+    } finally {
+      unmount();
+      onlineManager.setOnline(true);
+    }
   });
 
   it("scopes cached results to the signed-in principal", async () => {
