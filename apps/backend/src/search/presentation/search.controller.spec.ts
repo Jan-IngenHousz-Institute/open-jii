@@ -106,11 +106,14 @@ describe("SearchController", () => {
       await testApp.createWorkbook({ name, createdBy: userId });
       await testApp.createProtocol({ name, createdBy: userId });
       await testApp.createIotDevice({ name, createdBy: userId });
-      await testApp.createOrganization(name, { visibility: "public" });
+      const organizationId = await testApp.createOrganization(name, { visibility: "public" });
+      await testApp.addOrganizationMember(organizationId, userId, "member");
 
       for (const [view, procedure, options] of [
+        ["experiment", contract.experiments.listExperiments, {}],
         ["experiment", contract.experiments.listExperiments, { page: 1, scope: "all" }],
         ["protocol", contract.protocols.listProtocols, {}],
+        ["protocol", contract.protocols.listProtocols, { page: 1 }],
         ["macro", contract.macros.listMacros, { fields: "summary" }],
         ["workbook", contract.workbooks.listWorkbooks, {}],
         ["device", contract.iot.listIotDevices, {}],
@@ -118,6 +121,7 @@ describe("SearchController", () => {
         ["workbook", contract.workbooks.listWorkbooks, { page: 1 }],
         ["device", contract.iot.listIotDevices, { page: 1 }],
         ["organization", contract.organizations.listOrganizations, {}],
+        ["organization", contract.organizations.listOrganizations, { scope: "related" }],
       ] as const) {
         const expected = await testApp
           .get(testApp.resolveOrpcPath(procedure))
@@ -129,6 +133,15 @@ describe("SearchController", () => {
           .expect(StatusCodes.OK);
         expect(response.body).toEqual({ view, data: expected.body as unknown });
         expect(response.text).toContain(name);
+        if (view === "organization") {
+          expect(response.body).toMatchObject({
+            data: {
+              organizations: [
+                expect.objectContaining({ id: organizationId, membershipStatus: "member" }),
+              ],
+            },
+          });
+        }
         if (view === "macro") expect(response.text).not.toContain('"code":');
       }
     },

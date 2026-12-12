@@ -25,6 +25,8 @@ const { listExperiments, listOrganizations, params, push, setOptions, openSheet 
   }),
 );
 
+const account = vi.hoisted(() => ({ id: "reader-a" }));
+vi.mock("~/features/auth/hooks/use-session", () => ({ useSession: () => ({ user: account }) }));
 vi.mock("~/shared/api/orpc", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   return {
@@ -77,6 +79,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  account.id = "reader-a";
   client = new QueryClient({
     defaultOptions: { queries: { ...queryDefaultOptions.queries, retryDelay: 0 } },
   });
@@ -239,6 +242,27 @@ describe("DiscoverScreen", () => {
       key: orpc.organizations.listOrganizations.key(),
     },
   ])("$tab", ({ tab, labels, procedure, row, empty, key }) => {
+    it("hides private rows immediately when the account changes without a manual logout", async () => {
+      const view = renderDiscover(tab);
+      expect(await screen.findByText(row.name)).toBeTruthy();
+      const pending = deferred<void>();
+      procedure.mockImplementation(async () => {
+        await pending.promise;
+        throw new Error("network");
+      });
+      account.id = "reader-b";
+      view.rerender(
+        <QueryClientProvider client={client}>
+          <DiscoverScreen />
+        </QueryClientProvider>,
+      );
+      expect(screen.queryByText(row.name)).toBeNull();
+      expect(screen.getByText(labels.loading)).toBeTruthy();
+      pending.resolve();
+      expect(await screen.findByText(labels.loadFailed)).toBeTruthy();
+      expect(screen.queryByText(row.name)).toBeNull();
+    });
+
     it("keeps prior rows while searching and distinguishes an empty directory from no matches", async () => {
       renderDiscover(tab);
       expect(await screen.findByText(row.name)).toBeTruthy();

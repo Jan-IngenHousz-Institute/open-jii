@@ -22,6 +22,9 @@ function protocolSearch(url: string) {
   const { pathname, searchParams } = new URL(url);
   return pathname === "/api/v1/search" && searchParams.get("view") === "protocol";
 }
+function protocolRequest(url: string) {
+  return protocolSearch(url) || new URL(url).pathname === "/api/v1/protocols";
+}
 const rowName = "[Seed] Ambient Light & Temperature";
 const partialTerm = "Ambient Light";
 const excludedName = "[Seed] Soil Moisture Probe";
@@ -122,14 +125,14 @@ test.beforeEach(({ page }) => {
   page.on("request", (request) => {
     if (request.headers().rsc) {
       entries.push({ event: "rsc-request", url: request.url(), at: Date.now() });
-    } else if (protocolSearch(request.url())) {
+    } else if (protocolRequest(request.url())) {
       entries.push({ event: "api-request", url: request.url(), at: Date.now() });
     }
   });
   page.on("response", (response) => {
     if (response.request().headers().rsc) {
       entries.push({ event: "rsc-response", url: response.url(), at: Date.now() });
-    } else if (protocolSearch(response.url())) {
+    } else if (protocolRequest(response.url())) {
       entries.push({ event: "api-response", url: response.url(), at: Date.now() });
     }
   });
@@ -357,12 +360,17 @@ test("a shift-click adds a second sort column encoded in the URL", async ({ page
   await checkpoint(page, "secondary-sort");
 });
 
-test("typing then following a row before 300 ms preserves the source entry", async ({ page }) => {
+test("following a row during debounce preserves the last edit across Back and Forward", async ({
+  page,
+}) => {
   const search = await openList(page);
   const row = page.getByRole("link", { name: rowName }).first();
   const destination = await row.getAttribute("href");
   const historyLength = await page.evaluate(() => history.length);
   await freeze(page);
+  await search.fill("Ambient");
+  await page.clock.runFor(250);
+  await checkpoint(page, "earlier-term-still-pending");
   await search.fill(partialTerm);
   expect(new URL(page.url()).searchParams.has("q")).toBe(false);
   await checkpoint(page, "draft-pending");
@@ -388,51 +396,6 @@ test("typing then following a row before 300 ms preserves the source entry", asy
     { timeout: 20_000 },
   );
   await checkpoint(page, "forward");
-});
-
-test("a later edit during the search debounce supersedes the earlier pending term before departure", async ({
-  page,
-}) => {
-  // This exercises debounce cancellation, not a network race: nothing is held or intercepted,
-  // so it holds the same way whether the writer ever issues a request for the shallow edit or not.
-  const search = await openList(page);
-  const row = page.getByRole("link", { name: rowName }).first();
-  const destination = await row.getAttribute("href");
-  await freeze(page);
-  await search.fill("Ambient");
-  await page.clock.runFor(250);
-  await checkpoint(page, "earlier-term-still-pending");
-  await search.fill(partialTerm);
-  await checkpoint(page, "later-term-pending");
-  await row.click({ force: true });
-  await page.clock.runFor(400);
-  await page.clock.resume();
-  await expect(page).toHaveURL(
-    (url) => url.pathname === destination && !url.searchParams.has("q"),
-    { timeout: 20_000 },
-  );
-  await checkpoint(page, "departed");
-  await page.goBack();
-  await expect(page).toHaveURL(
-    (url) => url.pathname === listPath && url.searchParams.get("q") === partialTerm,
-  );
-  await expect(search).toHaveValue(partialTerm);
-});
-
-test("reloading after the search commits restores the entire term", async ({ page }) => {
-  const search = await openList(page);
-  await freeze(page);
-  await search.fill(partialTerm);
-  expect(new URL(page.url()).searchParams.has("q")).toBe(false);
-  await page.clock.runFor(300);
-  await expect(page).toHaveURL((url) => url.searchParams.get("q") === partialTerm);
-  await checkpoint(page, "committed");
-  await page.reload();
-  await page.clock.resume();
-  await expect(page).toHaveURL((url) => url.searchParams.get("q") === partialTerm);
-  await expect(search).toHaveValue(partialTerm);
-  await expect(page.getByRole("link", { name: rowName }).first()).toBeVisible();
-  await checkpoint(page, "reloaded");
 });
 
 test("search survives reload and a shared link", async ({ page }) => {

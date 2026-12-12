@@ -1,16 +1,12 @@
 import type { ContractRouterClient } from "@orpc/contract";
 
 import type { contract } from "../../contract.ts";
+import { listTerm } from "../../shared/listing.ts";
 
 type Client = ContractRouterClient<typeof contract>;
 type Search = Client["search"]["globalSearch"];
 type Request = Extract<Parameters<Search>[0], { view: string }>;
 type Reply = Awaited<ReturnType<Search>>;
-
-export function listTerm(search?: string) {
-  const term = search?.trim();
-  return term === "" ? undefined : term;
-}
 
 /** Keep list procedure names and inputs as cache keys. Only the unwrapped list goes into the cache. */
 export function resourceLists(call: Search): {

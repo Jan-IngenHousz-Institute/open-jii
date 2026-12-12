@@ -24,11 +24,7 @@ export interface ResourceListView<S extends ListFilterShape, T extends ListSortI
 /** The data a query's options produce: what `select` returns, else what `queryFn` resolves to. */
 type QueryData<Q> = Q extends { select: (data: never) => infer Selected }
   ? Selected
-  : Q extends { queryFn?: infer Fn }
-    ? Fn extends (...args: never[]) => infer Result
-      ? Awaited<Result>
-      : never
-    : never;
+  : QueryFnData<Q>;
 
 /** What a query's `queryFn` resolves to, before any `select`. */
 type QueryFnData<Q> = Q extends { queryFn?: infer Fn }

@@ -2,16 +2,7 @@ import { withPrincipal } from "@/hooks/principal-query-key";
 import { orpc } from "@/lib/orpc";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
-/**
- * The organization screens read through two idioms at once: Nest endpoints via
- * oRPC (the directory, profiles, rosters, teams) and Better Auth directly for the
- * models whose state machines the plugin owns (invitations). Every Better Auth
- * write therefore has to invalidate the oRPC queries it moved, or a screen keeps
- * rendering the roster it had before the write landed.
- *
- * The families are listed per kind of write rather than as one blanket set, so a
- * team rename does not re-fetch the directory.
- */
+// Better Auth writes must invalidate the affected oRPC reads as well.
 
 /**
  * Better Auth reads sit under the `["auth", …]` namespace `useSignOut` clears, and
@@ -102,6 +93,8 @@ export function organizationTeamGranteeFamilies(): QueryKey[] {
 
 export function organizationTeamFamilies(): QueryKey[] {
   return [
+    // The directory also matches organizations by team name.
+    orpc.organizations.listOrganizations.key(),
     orpc.organizations.listOrganizationTeams.key(),
     orpc.search.globalSearch.key(),
     ...organizationTeamGranteeFamilies(),

@@ -10,24 +10,7 @@ import {
   zOrganizationSort,
   zOrganizationType,
 } from "@repo/api/domains/organization/organization.schema";
-import type {
-  OrganizationDirectory,
-  OrganizationType,
-  OrganizationVisibility,
-} from "@repo/api/domains/organization/organization.schema";
-
-/** One organization row, whichever slice of the listing produced it. */
-export interface OrganizationListItem {
-  id: string;
-  name: string;
-  description: string | null;
-  type: OrganizationType | null;
-  memberCount: number;
-  resourceCount: number;
-  visibility: OrganizationVisibility;
-  /** Labels the resource count. Derived once here, so `pending_request` is excluded in one place. */
-  isMember: boolean;
-}
+import type { OrganizationDirectory } from "@repo/api/domains/organization/organization.schema";
 
 const ORGANIZATION_LIST_FILTERS = { type: zOrganizationType };
 
@@ -61,20 +44,7 @@ export function useOrganizationsList() {
         previousQuery?: { meta?: Record<string, unknown> },
       ) => (previousQuery?.meta?.principal === principal ? previous : undefined),
       enabled: !isSessionPending,
-      select: (data: OrganizationDirectory): OrganizationListItem[] =>
-        data.organizations.map((organization) => ({
-          id: organization.id,
-          name: organization.name,
-          description: organization.description,
-          type: organization.type,
-          memberCount: organization.memberCount,
-          resourceCount: organization.resourceCount,
-          // Read from the row, not assumed: the directory carries the caller's own private
-          // organizations, so hardcoding "public" here would strip their badge.
-          visibility: organization.visibility,
-          // `pending_request` is not membership.
-          isMember: organization.membershipStatus === "member",
-        })),
+      select: (data: OrganizationDirectory) => data.organizations,
     }),
   });
 }

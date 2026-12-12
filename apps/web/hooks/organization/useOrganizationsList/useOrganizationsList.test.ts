@@ -26,33 +26,14 @@ describe("useOrganizationsList", () => {
   });
   afterEach(() => mockSession(null));
 
-  it("maps each row's type, including none, and membership", async () => {
-    server.mount(contract.organizations.listOrganizations, {
-      body: {
-        organizations: [
-          createOrganizationDirectoryEntry({
-            id: "typed",
-            type: "non_profit",
-            membershipStatus: "member",
-          }),
-          createOrganizationDirectoryEntry({
-            id: "untyped",
-            type: null,
-            membershipStatus: "pending_request",
-          }),
-        ],
-      },
-    });
-
+  it("keeps the directory entries, including untyped organizations and pending requests", async () => {
+    const organizations = [
+      createOrganizationDirectoryEntry({ type: "non_profit", membershipStatus: "member" }),
+      createOrganizationDirectoryEntry({ type: null, membershipStatus: "pending_request" }),
+    ];
+    server.mount(contract.organizations.listOrganizations, { body: { organizations } });
     const { result } = renderHook(() => useOrganizationsList());
-
-    await waitFor(() => expect(result.current.data?.items).toHaveLength(2));
-    expect(
-      result.current.data?.items.map(({ id, type, isMember }) => ({ id, type, isMember })),
-    ).toEqual([
-      { id: "typed", type: "non_profit", isMember: true },
-      { id: "untyped", type: null, isMember: false },
-    ]);
+    await waitFor(() => expect(result.current.data?.items).toEqual(organizations));
   });
 
   it("pages the whole directory 20 rows at a time", async () => {

@@ -2,7 +2,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react
 import { renderHook, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { orpc } from "~/shared/api/orpc";
+import { organizationDirectoryQuery } from "~/shared/api/directory-queries";
 import { deferred } from "~/shared/testing/deferred";
 import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
@@ -10,6 +10,9 @@ import { useOrganizationOnboardingState } from "./use-organization-onboarding-st
 
 const listOrganizations = vi.hoisted(() => vi.fn());
 
+vi.mock("~/features/auth/hooks/use-session", () => ({
+  useSession: () => ({ user: { id: "reader-a" } }),
+}));
 vi.mock("~/shared/api/orpc", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   return {
@@ -95,9 +98,8 @@ describe("useOrganizationOnboardingState", () => {
   });
 
   it("uses the cached browse response, ignoring search results, while the directory refreshes", async () => {
-    const directory = orpc.organizations.listOrganizations;
-    client.setQueryData(directory.queryKey({ input: { scope: "all" } }), { organizations: [] });
-    client.setQueryData(directory.queryKey({ input: { scope: "all", search: "a" } }), {
+    client.setQueryData(organizationDirectoryQuery("reader-a").queryKey, { organizations: [] });
+    client.setQueryData(organizationDirectoryQuery("reader-a", { search: "a" }).queryKey, {
       organizations: [entry("a", "pending_request")],
     });
     listOrganizations

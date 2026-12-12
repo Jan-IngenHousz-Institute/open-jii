@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { useSession } from "~/features/auth/hooks/use-session";
 import { deriveOnboardingState } from "~/features/organizations/domain/membership";
 import { organizationDirectoryQuery } from "~/shared/api/directory-queries";
 
 export function useOrganizationOnboardingState() {
-  const related = useQuery(organizationDirectoryQuery({ scope: "related" }));
+  const { user } = useSession();
+  const related = useQuery(organizationDirectoryQuery(user?.id, { scope: "related" }));
 
   const hasRelated = related.data !== undefined;
   const isMember = related.data?.rows.some((o) => o.membershipStatus === "member") ?? false;
@@ -13,7 +15,7 @@ export function useOrganizationOnboardingState() {
   // Only the unfiltered directory can, which is why the wide fetch exists at
   // all; it waits until the cheap query has ruled membership out.
   const directoryEnabled = hasRelated && !isMember;
-  const directory = useQuery(organizationDirectoryQuery({ enabled: directoryEnabled }));
+  const directory = useQuery(organizationDirectoryQuery(user?.id, { enabled: directoryEnabled }));
 
   const state = useMemo(() => {
     if (isMember) return { kind: "member" } as const;

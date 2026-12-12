@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { KeyRound } from "lucide-react-native";
 import React from "react";
+import { useSession } from "~/features/auth/hooks/use-session";
 import { DiscoverExperimentRow } from "~/features/discover/components/discover-experiment-row";
 import { useJoinCodeEntrySheet } from "~/features/experiments/hooks/use-join-code-entry-sheet";
 import { experimentDirectoryQuery } from "~/shared/api/directory-queries";
@@ -20,7 +21,8 @@ function openExperiment(id: string) {
 export function ExperimentsSection(props: DiscoverSectionProps) {
   const { t } = useTranslation("discover");
   const { open, sheet } = useJoinCodeEntrySheet();
-  const query = useInfiniteQuery(experimentDirectoryQuery(props.search));
+  const { user } = useSession();
+  const query = useInfiniteQuery(experimentDirectoryQuery(user?.id, props.search));
 
   return (
     <DiscoverResults

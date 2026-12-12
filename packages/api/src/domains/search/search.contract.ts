@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { listTerm } from "../../shared/listing.ts";
 import {
   zExperimentFilterQuery,
   zExperimentListResponse,
@@ -13,7 +14,6 @@ import {
 } from "../organization/organization.schema.ts";
 import { zProtocolFilterQuery, zProtocolListResponse } from "../protocol/protocol.schema.ts";
 import { zWorkbookFilterQuery, zWorkbookListResponse } from "../workbook/workbook.schema.ts";
-import { listTerm } from "./resource-search.ts";
 import { zGlobalSearchQuery, zGlobalSearchResponse } from "./search.schema.ts";
 
 // A list view applies its own filters and ordering to the entire visible set.

@@ -72,7 +72,7 @@ describe("orpcFetch", () => {
       return Promise.resolve(Response.json({ view: "experiment", data }));
     });
     const cache = new QueryClient();
-    const query = experimentDirectoryQuery("leaf");
+    const query = experimentDirectoryQuery("a", "leaf");
     const result = await cache.fetchInfiniteQuery(query);
     expect(result.pages).toEqual([data]);
     await cache.invalidateQueries({ queryKey: orpc.experiments.listExperiments.key() });
@@ -88,9 +88,78 @@ describe("orpcFetch", () => {
       return Promise.resolve(Response.json({ view: "organization", data }));
     });
     const cache = new QueryClient();
-    await cache.fetchQuery(organizationDirectoryQuery({}));
-    const key = orpc.organizations.listOrganizations.queryKey({ input: { scope: "all" } });
+    await cache.fetchQuery(organizationDirectoryQuery("a"));
+    const key = [
+      ...orpc.organizations.listOrganizations.queryKey({ input: { scope: "all" } }),
+      { principal: "a" },
+    ];
     expect(cache.getQueryData(key)).toEqual(data);
+  });
+
+  it.each([
+    { search: undefined, failure: new Response(null, { status: 400 }) },
+    { search: "leaf", failure: Response.json({ results: [] }) },
+    { search: "x".repeat(201), failure: new Response(null, { status: 400 }) },
+  ])("opens Discover on an older API for search $search", async ({ search, failure }) => {
+    const data = { items: [], page: 1, totalPages: 1, totalCount: 0 };
+    mockFetch
+      .mockResolvedValueOnce(failure)
+      .mockImplementationOnce((request: Request, init: RequestInit) => {
+        const url = new URL(request.url);
+        expect(url.pathname).toBe("/api/v1/experiments");
+        expect(url.searchParams.get("search")).toBe(search ?? null);
+        expect(url.searchParams.get("page")).toBe("1");
+        expect(new Headers(init.headers).get("Cookie")).toBe(SESSION);
+        return Promise.resolve(Response.json(data));
+      });
+    const result = await new QueryClient().fetchInfiniteQuery(
+      experimentDirectoryQuery("a", search),
+    );
+    expect(result.pages).toEqual([data]);
+  });
+
+  it("checks Home membership on the original route when the API requires a keyword", async () => {
+    const data = { organizations: [{ membershipStatus: "member" }] };
+    mockFetch
+      .mockResolvedValueOnce(new Response(null, { status: 400 }))
+      .mockImplementationOnce((request: Request) => {
+        const url = new URL(request.url);
+        expect(url.pathname).toBe("/api/v1/organizations");
+        expect(Object.fromEntries(url.searchParams)).toEqual({ scope: "related" });
+        return Promise.resolve(Response.json(data));
+      });
+    expect(
+      await new QueryClient().fetchQuery(organizationDirectoryQuery("a", { scope: "related" })),
+    ).toEqual(data);
+  });
+
+  it.each([400, 403, 500])("does not retry a rejected keyword search (%i)", async (status) => {
+    mockFetch.mockResolvedValueOnce(new Response(null, { status }));
+    await expect(
+      new QueryClient().fetchQuery(organizationDirectoryQuery("a", { search: "leaf" })),
+    ).rejects.toMatchObject({ status });
+    expect(mockFetch).toHaveBeenCalledOnce();
+  });
+
+  it("keeps Home membership private after a terminal 401 while the next account loads", async () => {
+    const cache = new QueryClient();
+    const related = (id: string) => organizationDirectoryQuery(id, { scope: "related" });
+    const data = { organizations: [{ membershipStatus: "member" }] };
+    const pending = deferred<Response>();
+    mockFetch
+      .mockResolvedValueOnce(Response.json({ view: "organization", data }))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockReturnValueOnce(pending.promise);
+    await cache.fetchQuery(related("a"));
+    await expect(cache.fetchQuery(related("a"))).rejects.toMatchObject({ status: 401 });
+    expect(mockSignOut).toHaveBeenCalledOnce();
+    mockGetCookie.mockResolvedValue(NEW_SESSION);
+    const next = cache.fetchQuery(related("b"));
+    expect(cache.getQueryData(related("a").queryKey)).toEqual(data);
+    expect(cache.getQueryData(related("b").queryKey)).toBeUndefined();
+    pending.resolve(Response.json({ view: "organization", data: { organizations: [] } }));
+    expect(await next).toEqual({ organizations: [] });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 
   it("passes through a 200 response without touching auth", async () => {
