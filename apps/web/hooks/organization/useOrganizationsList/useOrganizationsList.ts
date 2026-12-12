@@ -1,8 +1,8 @@
 "use client";
 
 import { usePrincipal } from "@/components/auth/principal-context";
-import { organizationsListQuery } from "@/hooks/organization/useOrganizations/organizations-list-query";
 import { ANONYMOUS_PRINCIPAL } from "@/hooks/principal-query-key";
+import { organizationsListQuery, listInput } from "@/hooks/resource-list-queries";
 import { useResourceList } from "@/hooks/useResourceList";
 import { orpc } from "@/lib/orpc";
 
@@ -51,12 +51,7 @@ export function useOrganizationsList() {
     sort: zOrganizationSort,
     searchKey: "q",
     query: (view) => ({
-      ...organizationsListQuery(orpc, userId, {
-        search: view.search,
-        scope: "all",
-        sort: view.sort,
-        types: view.filters.type,
-      }),
+      ...organizationsListQuery(orpc, userId, { ...listInput(view), scope: "all" }),
       meta: { principal },
       // A new search term is a new cache key, and without this the list would fall back
       // to its pending state, unmounting every row, including a join dialog the reader

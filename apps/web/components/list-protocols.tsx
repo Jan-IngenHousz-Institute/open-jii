@@ -1,9 +1,13 @@
 "use client";
 
-import { Cpu, Eye } from "lucide-react";
+import { overviewProps } from "@/components/resource-list/overview-props";
+import { Cpu } from "lucide-react";
 import { getProtocolColumns } from "~/components/overview-table/protocol-columns";
 import { ResourceList } from "~/components/resource-list/resource-list";
-import { resourceListFilter } from "~/components/resource-list/resource-list-filter";
+import {
+  resourceListFilter,
+  visibilityFilter,
+} from "~/components/resource-list/resource-list-filter";
 import { useProtocols } from "~/hooks/protocol/useProtocols/useProtocols";
 import { useLocale } from "~/hooks/useLocale";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
@@ -24,26 +28,15 @@ export function ListProtocols() {
           icon: Cpu,
           optionLabel: getSensorFamilyLabel,
         }),
-        resourceListFilter(list, "visibility", {
-          label: t("protocols.visibility"),
-          icon: Eye,
-          optionLabel: (value) => t(`protocols.${value}`),
-        }),
+        visibilityFilter(list, "protocols", t),
       ]}
-      searchInput={{
-        placeholder: t("protocols.searchProtocols"),
-        clearLabel: t("protocols.clearSearch"),
-        loadingLabel: t("protocols.loadingProtocols"),
-      }}
-      columns={getProtocolColumns(t, locale)}
-      getRowKey={(protocol) => protocol.id}
-      getRowHref={(protocol) => `/${locale}/platform/protocols/${protocol.id}`}
-      errorMessage={t("errors.failedToLoadProtocol")}
-      emptyMessages={{
-        filtered: t("protocols.noFilterMatches"),
-        searched: t("protocols.noMatches"),
+      {...overviewProps("protocols", locale, t, {
         empty: t("protocols.noProtocols"),
-      }}
+        placeholder: t("protocols.searchProtocols"),
+        loadingLabel: t("protocols.loadingProtocols"),
+        errorMessage: t("errors.failedToLoadProtocol"),
+      })}
+      columns={getProtocolColumns(t, locale)}
     />
   );
 }

@@ -1,39 +1,22 @@
 import { ListProtocols } from "@/components/list-protocols";
-import { ResourceMetricsSummary } from "@/components/metrics/resource-metrics-summary";
-import { PageContainer } from "@/components/page-container";
-import { PrefetchedQueries } from "@/components/server-prefetch/prefetched-queries";
-import { protocolsListQuery } from "@/hooks/protocol/useProtocols/protocols-list-query";
-import type { Metadata } from "next";
+import type { ResourcePageProps } from "@/components/resource-list/resource-list-page";
+import {
+  ResourceListPage,
+  resourcePageMetadata,
+} from "@/components/resource-list/resource-list-page";
+import { protocolsListQuery } from "@/hooks/resource-list-queries";
 
-import initTranslations from "@repo/i18n/server";
+export const generateMetadata = resourcePageMetadata("protocols.title");
 
-interface ProtocolPageProps {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string; sort?: string; family?: string; visibility?: string }>;
-}
-
-export async function generateMetadata({
-  params,
-}: Pick<ProtocolPageProps, "params">): Promise<Metadata> {
-  const { locale } = await params;
-  const { t } = await initTranslations({ locale, namespaces: ["common"] });
-
-  return { title: t("protocols.title") };
-}
-
-export default async function ProtocolPage({ searchParams }: ProtocolPageProps) {
-  // Only the default view is fetched ahead; other views use the client's parsing.
-  const { q, sort, family, visibility } = await searchParams;
-  const isDefaultView = !q && !sort && !family && !visibility;
-
+export default async function ProtocolPage({ searchParams }: ResourcePageProps) {
   return (
-    <PageContainer width="fluid" className="space-y-6">
-      <ResourceMetricsSummary kind="protocol" />
-      <PrefetchedQueries
-        queries={(utils) => (isDefaultView ? [protocolsListQuery(utils, { page: 1 })] : [])}
-      >
-        <ListProtocols />
-      </PrefetchedQueries>
-    </PageContainer>
+    <ResourceListPage
+      kind="protocol"
+      params={await searchParams}
+      filter="family"
+      query={protocolsListQuery}
+    >
+      <ListProtocols />
+    </ResourceListPage>
   );
 }

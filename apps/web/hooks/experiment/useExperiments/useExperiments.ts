@@ -1,3 +1,4 @@
+import { experimentsListQuery, pageInput } from "@/hooks/resource-list-queries";
 import { orpc } from "@/lib/orpc";
 
 import {
@@ -7,7 +8,6 @@ import {
 } from "@repo/api/domains/experiment/experiment.schema";
 
 import { useResourceList } from "../../useResourceList";
-import { experimentsListQuery } from "./experiments-list-query";
 
 const EXPERIMENT_LIST_FILTERS = {
   // Archived rows have their own page, so the main list never offers that status.
@@ -25,15 +25,7 @@ export function useExperiments({ archived = false }: { archived?: boolean } = {}
     searchKey: "q",
     filters: EXPERIMENT_LIST_FILTERS,
     sort: zExperimentSort,
-    query: (view) =>
-      experimentsListQuery(orpc, {
-        archived,
-        statuses: view.filters.status,
-        visibilities: view.filters.visibility,
-        search: view.search,
-        page: view.page,
-        sort: view.sort,
-      }),
+    query: (view) => experimentsListQuery(orpc, { archived, ...pageInput(view) }),
   });
 
   if (!archived) return list;

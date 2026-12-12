@@ -1,10 +1,10 @@
+import { protocolsListQuery, pageInput } from "@/hooks/resource-list-queries";
 import { orpc } from "@/lib/orpc";
 
 import { zProtocolFamily, zProtocolSort } from "@repo/api/domains/protocol/protocol.schema";
 import { zVisibility } from "@repo/api/domains/visibility/visibility.schema";
 
 import { useResourceList } from "../../useResourceList";
-import { protocolsListQuery } from "./protocols-list-query";
 
 const PROTOCOL_LIST_FILTERS = { family: zProtocolFamily, visibility: zVisibility };
 
@@ -14,13 +14,6 @@ export function useProtocols() {
     searchKey: "q",
     filters: PROTOCOL_LIST_FILTERS,
     sort: zProtocolSort,
-    query: (view) =>
-      protocolsListQuery(orpc, {
-        search: view.search,
-        page: view.page,
-        sort: view.sort,
-        families: view.filters.family,
-        visibilities: view.filters.visibility,
-      }),
+    query: (view) => protocolsListQuery(orpc, pageInput(view)),
   });
 }
