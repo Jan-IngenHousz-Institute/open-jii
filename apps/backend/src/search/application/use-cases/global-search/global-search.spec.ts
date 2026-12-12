@@ -1076,8 +1076,8 @@ async function standaloneSearch(
     visualizations,
     devices,
   ] = await Promise.all([
-    module.get(ExperimentRepository).findAll(userId, undefined, undefined, search, limit),
-    module.get(ProtocolRepository).findAll(search, undefined, userId, limit),
+    module.get(ExperimentRepository).findAll({ userId, search }, limit),
+    module.get(ProtocolRepository).findAll({ userId, search }, limit),
     module.get(MacroRepository).findAll(filter, limit),
     module.get(WorkbookRepository).findAll(filter, limit),
     includeCalibrations

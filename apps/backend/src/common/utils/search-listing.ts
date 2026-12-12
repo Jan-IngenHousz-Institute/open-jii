@@ -104,6 +104,16 @@ export function profileMatch(
   return sql`(${profile.activated} = true and ${isNull(profile.deletedAt)} and ${ilike(name, `%${escapeLike(term)}%`)})`;
 }
 
+export interface CreatorFields {
+  firstName: string | null;
+  lastName: string | null;
+}
+
+/** Keep the same anonymized display name on full rows and pages. */
+export function withCreatorName<Row extends CreatorFields>({ firstName, lastName, ...row }: Row) {
+  return { ...row, createdByName: firstName && lastName ? `${firstName} ${lastName}` : undefined };
+}
+
 export function creatorOrTagMatch(term: string, tag: SQL) {
   return sql`(${profileMatch(term)} or ${ilike(tag, `%${escapeLike(term)}%`)})`;
 }
