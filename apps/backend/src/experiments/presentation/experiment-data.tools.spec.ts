@@ -6,6 +6,7 @@ import { McpCaller } from "../../mcp/mcp-caller";
 import { TestHarness } from "../../test/test-harness";
 import { ExperimentDataSourceService } from "../application/services/experiment-data-source.service";
 import { GetExperimentDataUseCase } from "../application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
+import { GetExperimentTableColumnsUseCase } from "../application/use-cases/experiment-data/get-experiment-table-columns";
 import { GetExperimentTablesUseCase } from "../application/use-cases/experiment-data/get-experiment-tables";
 import { ExperimentDataTools } from "./experiment-data.tools";
 
@@ -26,19 +27,7 @@ describe("ExperimentDataTools", () => {
     vi.spyOn(app.module.get(ExperimentDataSourceService), "sourceFor").mockResolvedValue(
       "warehouse",
     );
-    vi.spyOn(app.module.get(GetExperimentTablesUseCase), "execute").mockResolvedValue(
-      success([
-        {
-          identifier: tableName,
-          displayName: "Raw data",
-          tableType: "static",
-          totalRows: 102,
-          latestRowAt: null,
-          schemaRevision: null,
-          defaultSortColumn: "timestamp",
-        },
-      ]),
-    );
+    mockTables([tableName]);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -46,6 +35,64 @@ describe("ExperimentDataTools", () => {
   });
   afterAll(async () => {
     await app.teardown();
+  });
+
+  function mockTables(names: string[]) {
+    vi.spyOn(app.module.get(GetExperimentTablesUseCase), "execute").mockResolvedValue(
+      success(
+        names.map((identifier) => ({
+          identifier,
+          displayName: "Raw data",
+          tableType: "static" as const,
+          totalRows: 102,
+          latestRowAt: null,
+          schemaRevision: null,
+          defaultSortColumn: "timestamp",
+        })),
+      ),
+    );
+  }
+
+  it("looks up at most three schemas at once and keeps the original table order", async () => {
+    vi.useFakeTimers();
+    const names = ["first", "second", "third", "fourth", "fifth"];
+    mockTables(names);
+    const columns = vi
+      .spyOn(app.module.get(GetExperimentTableColumnsUseCase), "execute")
+      .mockImplementation(async (_id, _user, { tableName }) => {
+        await new Promise((resolve) => setTimeout(resolve, tableName === "first" ? 2_000 : 1_000));
+        return success({
+          columns: [{ name: tableName, type_name: "STRING", type_text: "STRING" }],
+        });
+      });
+
+    const promise = app.module.get(ExperimentDataTools).listExperimentTables({ id }, context);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(columns).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(2_001);
+    const { tables } = await promise;
+    expect(tables.map(({ identifier }) => identifier)).toEqual(names);
+    expect(tables.map(({ columns }) => columns[0].name)).toEqual(names);
+  });
+
+  it("stops scheduling schemas after one 30-second deadline and tells callers to retry listing", async () => {
+    vi.useFakeTimers();
+    mockTables(Array.from({ length: 7 }, (_, index) => `table_${index}`));
+    const columns = vi
+      .spyOn(app.module.get(GetExperimentTableColumnsUseCase), "execute")
+      .mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 16_000));
+        return success({ columns: [] });
+      });
+
+    const promise = app.module.get(ExperimentDataTools).listExperimentTables({ id }, context);
+    const refusal = expect(promise).rejects.toThrow(
+      /^Listing tables timed out\. Retry list_experiment_tables with the same experiment ID\.$/,
+    );
+    await vi.advanceTimersByTimeAsync(30_000);
+    await refusal;
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(columns).toHaveBeenCalledTimes(6);
   });
 
   it("applies one 30-second budget to the listing and the read, aborting a stalled query", async () => {
