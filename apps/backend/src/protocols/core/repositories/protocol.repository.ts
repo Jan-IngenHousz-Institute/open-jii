@@ -1,12 +1,6 @@
 import { Injectable, Inject } from "@nestjs/common";
 
-import type {
-  ProtocolFamily,
-  ProtocolFilter,
-  ProtocolSort,
-} from "@repo/api/domains/protocol/protocol.schema";
-import type { Visibility } from "@repo/api/domains/visibility/visibility.schema";
-import type { ResourceScope } from "@repo/api/shared/listing";
+import type { ProtocolFamily, ProtocolSort } from "@repo/api/domains/protocol/protocol.schema";
 import {
   and,
   asc,
@@ -48,9 +42,10 @@ import {
   creatorOrTagMatch,
   rankedSearch,
   readPage,
+  withCreatorName,
   resourceColumns,
 } from "../../../common/utils/search-listing";
-import type { ListingFilter } from "../../../common/utils/search-listing";
+import type { CreatorFields, ListingFilter } from "../../../common/utils/search-listing";
 import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/resource-staffing";
 import { CreateProtocolDto, UpdateProtocolDto, ProtocolDto } from "../models/protocol.model";
 
@@ -70,22 +65,14 @@ export type RecentlyOpenedProtocolRow = Pick<
   callerRole: ResourceRoleName | null;
 };
 
-function toProtocolRow(result: {
-  protocols: unknown;
-  firstName: string | null;
-  lastName: string | null;
-  score: number;
-}): ProtocolSearchRow {
-  const augmentedResult = result.protocols as ProtocolSearchRow;
-  const { firstName, lastName } = result;
-  augmentedResult.createdByName = firstName && lastName ? `${firstName} ${lastName}` : undefined;
-  augmentedResult.score = result.score;
-  return augmentedResult;
+function toProtocolRow<Row extends CreatorFields & { protocols: unknown }>(row: Row) {
+  const { protocols: item, ...fields } = withCreatorName(row);
+  return { ...(item as ProtocolDto), ...fields };
 }
 
-export interface ProtocolListFilter {
+export interface ProtocolListFilter extends ListingFilter {
   families?: ProtocolFamily[];
-  visibilities?: Visibility[];
+  sort?: ProtocolSort;
 }
 
 @Injectable()
@@ -131,7 +118,7 @@ export class ProtocolRepository {
   }
 
   listing<T extends Record<string, SQL>>(
-    filter: ProtocolListFilter & ListingFilter & { sort?: ProtocolSort },
+    filter: ProtocolListFilter,
     extra: T,
     activityTotals?: ReadonlyMap<string, number>,
   ) {
@@ -191,21 +178,12 @@ export class ProtocolRepository {
   }
 
   async findAll(
-    search?: ProtocolFilter,
-    scope?: ResourceScope,
-    userId?: string,
+    filter: ProtocolListFilter = {},
     limit?: number,
-    organizationId?: string,
-    sort?: ProtocolSort,
-    filter?: ProtocolListFilter,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<ProtocolSearchRow[]>> {
     return tryCatch(async () => {
-      const { rows } = this.listing(
-        { search, scope, userId, organizationId, sort, ...filter },
-        {},
-        activityTotals,
-      );
+      const { rows } = this.listing(filter, {}, activityTotals);
       return (await (limit === undefined ? rows : rows.limit(limit))).map(toProtocolRow);
     });
   }
@@ -263,28 +241,17 @@ export class ProtocolRepository {
   async findPage(
     page: number,
     pageSize: number,
-    search?: ProtocolFilter,
-    scope?: ResourceScope,
-    userId?: string,
-    organizationId?: string,
-    sort?: ProtocolSort,
-    filter?: ProtocolListFilter,
+    filter: ProtocolListFilter = {},
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<{ items: PaginatedProtocolRow[]; totalCount: number }>> {
     return tryCatch(async () => {
       const listing = this.listing(
-        { search, scope, userId, organizationId, sort, ...filter },
-        { compatibleMacroCount: this.macroCountSql(userId) },
+        filter,
+        { compatibleMacroCount: this.macroCountSql(filter.userId) },
         activityTotals,
       );
       const { items, totalCount } = await readPage(listing, page, pageSize);
-      return {
-        items: items.map((item) => ({
-          ...toProtocolRow(item),
-          compatibleMacroCount: item.compatibleMacroCount,
-        })),
-        totalCount,
-      };
+      return { items: items.map(toProtocolRow), totalCount };
     });
   }
 

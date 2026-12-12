@@ -46,9 +46,10 @@ import {
   profileMatch,
   rankedSearch,
   readPage,
+  withCreatorName,
   resourceColumns,
 } from "../../../common/utils/search-listing";
-import type { ListingFilter } from "../../../common/utils/search-listing";
+import type { CreatorFields, ListingFilter } from "../../../common/utils/search-listing";
 import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/resource-staffing";
 import {
   CreateWorkbookDto,
@@ -111,21 +112,9 @@ function cellTypeCountsSql() {
   )`;
 }
 
-function toWorkbookRow(result: {
-  workbooks: unknown;
-  firstName: string | null;
-  lastName: string | null;
-  experimentCount: number;
-  cellTypeCounts: WorkbookListItemDto["cellTypeCounts"];
-  score: number;
-}): WorkbookSearchRow {
-  const augmented = result.workbooks as WorkbookSearchRow;
-  const { firstName, lastName } = result;
-  augmented.createdByName = firstName && lastName ? `${firstName} ${lastName}` : undefined;
-  augmented.experimentCount = result.experimentCount;
-  augmented.cellTypeCounts = result.cellTypeCounts;
-  augmented.score = result.score;
-  return augmented;
+function toWorkbookRow<Row extends CreatorFields & { workbooks: unknown }>(row: Row) {
+  const { workbooks: item, ...fields } = withCreatorName(row);
+  return { ...(item as WorkbookListItemDto), ...fields };
 }
 
 @Injectable()

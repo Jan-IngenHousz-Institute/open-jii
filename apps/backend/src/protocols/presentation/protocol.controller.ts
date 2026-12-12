@@ -365,12 +365,12 @@ export function listProtocols(
   input: ProtocolFilterQuery,
   logger: Logger,
 ) {
-  const filter = { families: input.family, visibilities: input.visibility };
-  const args = [input.search, resolveListScope(input), userId, input.sort, filter] as const;
-  return listResponse(
-    input,
-    logger,
-    () => list.execute(...args),
-    (page, size) => list.executePaginated(page, size, ...args),
-  );
+  return listResponse(input, logger, list, {
+    userId,
+    search: input.search,
+    scope: resolveListScope(input),
+    sort: input.sort,
+    visibilities: input.visibility,
+    families: input.family,
+  });
 }

@@ -590,7 +590,7 @@ describe("ExecuteProjectTransferUseCase", () => {
       // The stranger's protocol was not linked into any experiment created for
       // the importer.
       const experimentRepo = testApp.module.get(ExperimentRepository);
-      const importerExperiments = await experimentRepo.findAll(testUserId);
+      const importerExperiments = await experimentRepo.findAll({ userId: testUserId });
       assertSuccess(importerExperiments);
       expect(importerExperiments.value.some((e) => e.workbookId === strangerProtocol.id)).toBe(
         false,

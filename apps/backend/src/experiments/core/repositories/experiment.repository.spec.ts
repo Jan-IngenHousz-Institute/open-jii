@@ -117,35 +117,9 @@ describe("ExperimentRepository", () => {
       }
       const sort = [{ field: "name", direction: "asc" }] as const;
 
-      const all = await repository.findAll(
-        testUserId,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        [...sort],
-      );
-      const first = await repository.findPage(
-        testUserId,
-        1,
-        2,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        [...sort],
-      );
-      const second = await repository.findPage(
-        testUserId,
-        2,
-        2,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        [...sort],
-      );
+      const all = await repository.findAll({ userId: testUserId, sort: [...sort] });
+      const first = await repository.findPage(1, 2, { userId: testUserId, sort: [...sort] });
+      const second = await repository.findPage(2, 2, { userId: testUserId, sort: [...sort] });
       assertSuccess(all);
       assertSuccess(first);
       assertSuccess(second);
@@ -163,26 +137,8 @@ describe("ExperimentRepository", () => {
         { field: "status", direction: "asc" },
         { field: "name", direction: "desc" },
       ] as const;
-      const first = await repository.findPage(
-        testUserId,
-        1,
-        2,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        [...sort],
-      );
-      const second = await repository.findPage(
-        testUserId,
-        2,
-        2,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        [...sort],
-      );
+      const first = await repository.findPage(1, 2, { userId: testUserId, sort: [...sort] });
+      const second = await repository.findPage(2, 2, { userId: testUserId, sort: [...sort] });
       assertSuccess(first);
       assertSuccess(second);
 
@@ -197,16 +153,11 @@ describe("ExperimentRepository", () => {
       await testApp.createExperiment({ name: "Alpha Project", userId: testUserId });
       await testApp.createExperiment({ name: "Zeta Project", userId: testUserId });
 
-      const result = await repository.findPage(
-        testUserId,
-        1,
-        20,
-        undefined,
-        undefined,
-        "Project",
-        undefined,
-        [{ field: "name", direction: "desc" }],
-      );
+      const result = await repository.findPage(1, 20, {
+        userId: testUserId,
+        search: "Project",
+        sort: [{ field: "name", direction: "desc" }],
+      });
       assertSuccess(result);
       expect(result.value.items.map((item) => item.name)).toEqual([
         "Zeta Project",
@@ -233,26 +184,8 @@ describe("ExperimentRepository", () => {
           .where(eq(experimentsTable.id, id));
       }
       const sort = [{ field: "status", direction: "asc" }] as const;
-      const first = await repository.findPage(
-        testUserId,
-        1,
-        2,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        [...sort],
-      );
-      const second = await repository.findPage(
-        testUserId,
-        2,
-        2,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        [...sort],
-      );
+      const first = await repository.findPage(1, 2, { userId: testUserId, sort: [...sort] });
+      const second = await repository.findPage(2, 2, { userId: testUserId, sort: [...sort] });
       assertSuccess(first);
       assertSuccess(second);
       const ids = [...first.value.items, ...second.value.items].map((item) => item.id);
@@ -293,15 +226,10 @@ describe("ExperimentRepository", () => {
         ["members", [first.id, second.id]],
         ["updated", [first.id, second.id]],
       ] as const) {
-        const result = await repository.findAll(
-          testUserId,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          [{ field, direction: "asc" }],
-        );
+        const result = await repository.findAll({
+          userId: testUserId,
+          sort: [{ field, direction: "asc" }],
+        });
         assertSuccess(result);
         expect(result.value.map((item) => item.id)).toEqual(expected);
       }
@@ -319,7 +247,7 @@ describe("ExperimentRepository", () => {
       });
 
       // Act
-      const result = await repository.findAll(testUserId);
+      const result = await repository.findAll({ userId: testUserId });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -352,7 +280,7 @@ describe("ExperimentRepository", () => {
       });
 
       // Act: call findAll without passing a status
-      const result = await repository.findAll(userId);
+      const result = await repository.findAll({ userId });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -385,7 +313,7 @@ describe("ExperimentRepository", () => {
       await repository.update(experiment2.id, updateData);
 
       // Act
-      const result = await repository.findAll(testUserId);
+      const result = await repository.findAll({ userId: testUserId });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -424,7 +352,7 @@ describe("ExperimentRepository", () => {
       });
 
       // Act
-      const result = await repository.findAll(mainUserId, "related");
+      const result = await repository.findAll({ userId: mainUserId, scope: "related" });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -450,7 +378,7 @@ describe("ExperimentRepository", () => {
         organizationId: org,
       });
 
-      const result = await repository.findAll(orgMember, "related");
+      const result = await repository.findAll({ userId: orgMember, scope: "related" });
 
       assertSuccess(result);
       expect(result.value.map((e) => e.id)).toEqual([experiment.id]);
@@ -478,7 +406,7 @@ describe("ExperimentRepository", () => {
         role: "viewer",
       });
 
-      const result = await repository.findAll(teammate, "related");
+      const result = await repository.findAll({ userId: teammate, scope: "related" });
 
       assertSuccess(result);
       expect(result.value.map((e) => e.id)).toEqual([experiment.id]);
@@ -504,7 +432,7 @@ describe("ExperimentRepository", () => {
         role: "viewer",
       });
 
-      const result = await repository.findAll(outsider, "related");
+      const result = await repository.findAll({ userId: outsider, scope: "related" });
 
       assertSuccess(result);
       expect(result.value.map((e) => e.id)).toEqual([experiment.id]);
@@ -522,7 +450,7 @@ describe("ExperimentRepository", () => {
         visibility: "public",
       });
 
-      const result = await repository.findAll(mainUserId, "related");
+      const result = await repository.findAll({ userId: mainUserId, scope: "related" });
 
       assertSuccess(result);
       expect(result.value).toHaveLength(0);
@@ -566,7 +494,7 @@ describe("ExperimentRepository", () => {
       await testApp.addExperimentCollaborator(exp3.id, mainUserId);
 
       // Act - with no filter (should return all experiments user is a member of)
-      const result = await repository.findAll(mainUserId);
+      const result = await repository.findAll({ userId: mainUserId });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -616,7 +544,7 @@ describe("ExperimentRepository", () => {
       });
 
       // Act - query without filter as mainUser
-      const result = await repository.findAll(mainUserId);
+      const result = await repository.findAll({ userId: mainUserId });
 
       // Assert - should only see public experiment
       expect(result.isSuccess()).toBe(true);
@@ -648,7 +576,7 @@ describe("ExperimentRepository", () => {
       await testApp.addExperimentCollaborator(privateExp.id, mainUserId);
 
       // Act - query without filter as mainUser
-      const result = await repository.findAll(mainUserId);
+      const result = await repository.findAll({ userId: mainUserId });
 
       // Assert - should see private experiment because user is a member
       expect(result.isSuccess()).toBe(true);
@@ -684,7 +612,7 @@ describe("ExperimentRepository", () => {
       });
 
       // Act - query with member filter as mainUser
-      const result = await repository.findAll(mainUserId, "related");
+      const result = await repository.findAll({ userId: mainUserId, scope: "related" });
 
       // Assert - should see nothing (not a member of any experiments)
       expect(result.isSuccess()).toBe(true);
@@ -715,7 +643,7 @@ describe("ExperimentRepository", () => {
       });
 
       // Act - query without status filter
-      const result = await repository.findAll(mainUserId);
+      const result = await repository.findAll({ userId: mainUserId });
 
       // Assert - should only see active experiment
       expect(result.isSuccess()).toBe(true);
@@ -755,7 +683,7 @@ describe("ExperimentRepository", () => {
       });
 
       // Act - query with active status filter
-      const result = await repository.findAll(mainUserId, undefined, ["active"]);
+      const result = await repository.findAll({ userId: mainUserId, statuses: ["active"] });
 
       // Assert - should only see active experiment
       expect(result.isSuccess()).toBe(true);
@@ -788,7 +716,7 @@ describe("ExperimentRepository", () => {
       });
 
       // Act - query with archived status filter
-      const result = await repository.findAll(mainUserId, undefined, ["archived"]);
+      const result = await repository.findAll({ userId: mainUserId, statuses: ["archived"] });
 
       // Assert - should only see archived experiment
       expect(result.isSuccess()).toBe(true);
@@ -814,7 +742,7 @@ describe("ExperimentRepository", () => {
       });
       await testApp.createExperiment({ name: "Published", userId, status: "published" });
 
-      const result = await repository.findAll(userId, undefined, ["active", "stale"]);
+      const result = await repository.findAll({ userId, statuses: ["active", "stale"] });
 
       assertSuccess(result);
       expect(result.value.map((e) => e.id).sort()).toEqual([active.id, stale.id].sort());
@@ -834,7 +762,7 @@ describe("ExperimentRepository", () => {
       });
       await testApp.createExperiment({ name: "Stale", userId, status: "stale" });
 
-      const result = await repository.findAll(userId, undefined, ["active", "archived"]);
+      const result = await repository.findAll({ userId, statuses: ["active", "archived"] });
 
       assertSuccess(result);
       expect(result.value.map((e) => e.id).sort()).toEqual([active.id, archived.id].sort());
@@ -861,7 +789,9 @@ describe("ExperimentRepository", () => {
         visibility: "public",
       });
 
-      const result = await repository.findAll(userId, undefined, ["active"], undefined, undefined, {
+      const result = await repository.findAll({
+        userId,
+        statuses: ["active"],
         visibilities: ["public"],
       });
 
@@ -879,9 +809,7 @@ describe("ExperimentRepository", () => {
       });
       await testApp.createExperiment({ name: "Archived", userId, status: "archived" });
 
-      const result = await repository.findAll(userId, undefined, [], undefined, undefined, {
-        visibilities: [],
-      });
+      const result = await repository.findAll({ userId, statuses: [], visibilities: [] });
 
       assertSuccess(result);
       expect(result.value.map((e) => e.id)).toEqual([active.id]);
@@ -908,7 +836,7 @@ describe("ExperimentRepository", () => {
       });
 
       // Act - filter by active status
-      const result = await repository.findAll(userId, undefined, ["active"]);
+      const result = await repository.findAll({ userId, statuses: ["active"] });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -952,7 +880,11 @@ describe("ExperimentRepository", () => {
       });
 
       // Act - scope to "related" with "active" status
-      const result = await repository.findAll(mainUserId, "related", ["active"]);
+      const result = await repository.findAll({
+        userId: mainUserId,
+        scope: "related",
+        statuses: ["active"],
+      });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -975,7 +907,7 @@ describe("ExperimentRepository", () => {
       await testApp.createExperiment({ name: "Gamma", userId });
 
       // Act
-      const result = await repository.findAll(userId, undefined, undefined, "Experiment");
+      const result = await repository.findAll({ userId, search: "Experiment" });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -1035,7 +967,11 @@ describe("ExperimentRepository", () => {
       });
 
       // Act
-      const result = await repository.findAll(mainUserId, undefined, ["active"], "Searchable");
+      const result = await repository.findAll({
+        userId: mainUserId,
+        statuses: ["active"],
+        search: "Searchable",
+      });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -1076,7 +1012,7 @@ describe("ExperimentRepository", () => {
         visibility: "public",
       });
 
-      const result = await repository.findAll(testUserId, undefined, undefined, "Photosynthesis");
+      const result = await repository.findAll({ userId: testUserId, search: "Photosynthesis" });
 
       assertSuccess(result);
       const names = result.value.map((e) => e.name);
@@ -1096,16 +1032,11 @@ describe("ExperimentRepository", () => {
         visibility: "public",
       });
 
-      const byDescription = await repository.findAll(
-        testUserId,
-        undefined,
-        undefined,
-        "chlorophyll",
-      );
+      const byDescription = await repository.findAll({ userId: testUserId, search: "chlorophyll" });
       assertSuccess(byDescription);
       expect(byDescription.value.some((e) => e.name === "Bioluminescence")).toBe(true);
 
-      const byTypo = await repository.findAll(testUserId, undefined, undefined, "bioluminecence");
+      const byTypo = await repository.findAll({ userId: testUserId, search: "bioluminecence" });
       assertSuccess(byTypo);
       expect(byTypo.value.some((e) => e.name === "Bioluminescence")).toBe(true);
     });
@@ -1120,7 +1051,7 @@ describe("ExperimentRepository", () => {
       });
       await testApp.addExperimentCollaborator(experiment.id, memberId);
 
-      const result = await repository.findAll(testUserId, undefined, undefined, "Zelkova");
+      const result = await repository.findAll({ userId: testUserId, search: "Zelkova" });
       assertSuccess(result);
       expect(result.value.some((e) => e.name === "Maize field trial")).toBe(true);
     });
@@ -1141,7 +1072,7 @@ describe("ExperimentRepository", () => {
       });
 
       for (const term of ["northridge", "zedland", "quibble", "flergborough", "wombat"]) {
-        const result = await repository.findAll(testUserId, undefined, undefined, term);
+        const result = await repository.findAll({ userId: testUserId, search: term });
         assertSuccess(result);
         expect(result.value.some((candidate) => candidate.name === "Maize field trial")).toBe(true);
       }
@@ -1153,7 +1084,7 @@ describe("ExperimentRepository", () => {
         userId: testUserId,
       });
 
-      const result = await repository.findAll(testUserId, undefined, undefined, "spectr");
+      const result = await repository.findAll({ userId: testUserId, search: "spectr" });
       assertSuccess(result);
       expect(
         result.value.some((experiment) => experiment.name === "Spectral reflectance assay"),
@@ -1166,7 +1097,7 @@ describe("ExperimentRepository", () => {
         userId: testUserId,
       });
 
-      const result = await repository.findAll(testUserId, undefined, undefined, "CASEFOLD");
+      const result = await repository.findAll({ userId: testUserId, search: "CASEFOLD" });
       assertSuccess(result);
       expect(result.value.some((experiment) => experiment.name === "Casefold Canopy Trial")).toBe(
         true,
@@ -1176,7 +1107,7 @@ describe("ExperimentRepository", () => {
     it("does stemming", async () => {
       await testApp.createExperiment({ name: "Running field trials", userId: testUserId });
 
-      const result = await repository.findAll(testUserId, undefined, undefined, "run");
+      const result = await repository.findAll({ userId: testUserId, search: "run" });
       assertSuccess(result);
       expect(result.value.some((experiment) => experiment.name === "Running field trials")).toBe(
         true,
@@ -1186,7 +1117,7 @@ describe("ExperimentRepository", () => {
     it("matches names containing punctuation", async () => {
       await testApp.createExperiment({ name: "Ridge-01 canopy", userId: testUserId });
 
-      const result = await repository.findAll(testUserId, undefined, undefined, "ridge-01");
+      const result = await repository.findAll({ userId: testUserId, search: "ridge-01" });
       assertSuccess(result);
       expect(result.value.some((experiment) => experiment.name === "Ridge-01 canopy")).toBe(true);
     });
@@ -1202,7 +1133,7 @@ describe("ExperimentRepository", () => {
       // Neither the real name nor the "Unknown User" placeholder surfaces the experiment — a
       // deactivated account simply doesn't participate in name search.
       for (const term of ["Casper", "Unknown User"]) {
-        const result = await repository.findAll(testUserId, undefined, undefined, term);
+        const result = await repository.findAll({ userId: testUserId, search: term });
         assertSuccess(result);
         expect(result.value.some((e) => e.name === "Maize field trial")).toBe(false);
       }
@@ -1231,16 +1162,11 @@ describe("ExperimentRepository", () => {
       });
       await testApp.addExperimentCollaborator(experiment.id, deletedMemberId);
 
-      const byCreator = await repository.findAll(
-        testUserId,
-        undefined,
-        undefined,
-        "Deleted Creator",
-      );
+      const byCreator = await repository.findAll({ userId: testUserId, search: "Deleted Creator" });
       assertSuccess(byCreator);
       expect(byCreator.value.some((e) => e.name === "Maize field trial")).toBe(false);
 
-      const byMember = await repository.findAll(testUserId, undefined, undefined, "Deleted Member");
+      const byMember = await repository.findAll({ userId: testUserId, search: "Deleted Member" });
       assertSuccess(byMember);
       expect(byMember.value.some((e) => e.name === "Sorghum field trial")).toBe(false);
     });
@@ -1253,7 +1179,7 @@ describe("ExperimentRepository", () => {
         });
       }
 
-      const result = await repository.findAll(testUserId, undefined, undefined, "limitprobe", 2);
+      const result = await repository.findAll({ userId: testUserId, search: "limitprobe" }, 2);
 
       assertSuccess(result);
       expect(result.value).toHaveLength(2);
@@ -1710,7 +1636,7 @@ describe("ExperimentRepository", () => {
         await testApp.createTestUser({ email: "agree@example.com" }),
       );
 
-      const listed = await repository.findAll(testUserId, "all");
+      const listed = await repository.findAll({ userId: testUserId, scope: "all" });
       const access = await repository.checkAccess(experiment.id, testUserId);
       assertSuccess(listed);
       assertSuccess(access);
@@ -1855,7 +1781,7 @@ describe("ExperimentRepository", () => {
 
     /** What the list row says and what the access read says, for the same caller. */
     async function bothViews(experimentId: string, userId: string) {
-      const listed = await repository.findAll(userId, "all");
+      const listed = await repository.findAll({ userId, scope: "all" });
       assertSuccess(listed);
       const row = listed.value.find((entry) => entry.id === experimentId);
 
@@ -2006,7 +1932,7 @@ describe("ExperimentRepository", () => {
 
         await expectAgreement(experiment.id, callerId, "none");
 
-        const related = await repository.findAll(callerId, "related");
+        const related = await repository.findAll({ userId: callerId, scope: "related" });
         assertSuccess(related);
         const row = related.value.find((entry) => entry.id === experiment.id);
         expect(row?.membershipStatus).toBe("none");
@@ -2134,8 +2060,8 @@ describe("ExperimentRepository", () => {
 
         await seedExperiment();
 
-        const all = await repository.findAll(callerId, "all");
-        const related = await repository.findAll(callerId, "related");
+        const all = await repository.findAll({ userId: callerId, scope: "all" });
+        const related = await repository.findAll({ userId: callerId, scope: "related" });
         assertSuccess(all);
         assertSuccess(related);
 
@@ -2151,7 +2077,7 @@ describe("ExperimentRepository", () => {
         const experiment = await seedExperiment();
         await testApp.addExperimentCollaborator(experiment.id, callerId);
 
-        const page = await repository.findPage(callerId, 1, 20, "all");
+        const page = await repository.findPage(1, 20, { userId: callerId, scope: "all" });
 
         assertSuccess(page);
         const row = page.value.items.find((entry) => entry.id === experiment.id);
@@ -2168,7 +2094,11 @@ describe("ExperimentRepository", () => {
           .set({ status: "archived" })
           .where(eq(experimentsTable.id, experiment.id));
 
-        const listed = await repository.findAll(callerId, "all", ["archived"]);
+        const listed = await repository.findAll({
+          userId: callerId,
+          scope: "all",
+          statuses: ["archived"],
+        });
         const access = await repository.checkAccess(experiment.id, callerId);
         assertSuccess(listed);
         assertSuccess(access);
@@ -2185,7 +2115,11 @@ describe("ExperimentRepository", () => {
           .set({ status: "archived" })
           .where(eq(experimentsTable.id, experiment.id));
 
-        const listed = await repository.findAll(callerId, "all", ["archived"]);
+        const listed = await repository.findAll({
+          userId: callerId,
+          scope: "all",
+          statuses: ["archived"],
+        });
         const access = await repository.checkAccess(experiment.id, callerId);
         assertSuccess(listed);
         assertSuccess(access);

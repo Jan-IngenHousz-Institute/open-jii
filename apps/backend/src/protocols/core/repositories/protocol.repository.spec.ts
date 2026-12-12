@@ -96,7 +96,7 @@ describe("ProtocolRepository", () => {
       await repository.create(protocol2, testUserId);
 
       // Act
-      const result = await repository.findAll();
+      const result = await repository.findAll({});
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -161,7 +161,7 @@ describe("ProtocolRepository", () => {
       await repository.update(protocolFeatured2.id, { sortOrder: 2 });
 
       // Act
-      const result = await repository.findAll();
+      const result = await repository.findAll({});
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -225,7 +225,7 @@ describe("ProtocolRepository", () => {
       await repository.update(protocol3.id, { sortOrder: 30 });
 
       // Act
-      const result = await repository.findAll();
+      const result = await repository.findAll({});
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -273,7 +273,7 @@ describe("ProtocolRepository", () => {
       );
 
       // Act
-      const result = await repository.findAll();
+      const result = await repository.findAll({});
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -308,7 +308,7 @@ describe("ProtocolRepository", () => {
       await repository.create(protocol2, testUserId);
 
       // Act
-      const result = await repository.findAll(uniquePrefix);
+      const result = await repository.findAll({ search: uniquePrefix });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -333,7 +333,7 @@ describe("ProtocolRepository", () => {
       await repository.create(protocol1, testUserId);
 
       // Act
-      const result = await repository.findAll(uniquePrefix.toLowerCase());
+      const result = await repository.findAll({ search: uniquePrefix.toLowerCase() });
 
       // Assert
       expect(result.isSuccess()).toBe(true);
@@ -345,7 +345,7 @@ describe("ProtocolRepository", () => {
 
   describe("findAll search coverage", () => {
     const searchProtocolNames = async (query: string) => {
-      const result = await repository.findAll(query, undefined, undefined, 20);
+      const result = await repository.findAll({ search: query }, 20);
       assertSuccess(result);
       return result.value.map((protocol) => protocol.name);
     };
@@ -452,7 +452,7 @@ describe("ProtocolRepository", () => {
         });
       }
 
-      const result = await repository.findAll("limitprobe", undefined, undefined, 2);
+      const result = await repository.findAll({ search: "limitprobe" }, 2);
 
       assertSuccess(result);
       expect(result.value).toHaveLength(2);
@@ -521,7 +521,7 @@ describe("ProtocolRepository", () => {
       await repository.create(createProtocolDto, activeUserId);
 
       // Act
-      const result = await repository.findAll();
+      const result = await repository.findAll({});
       assertSuccess(result);
 
       const protocol = result.value.find((p) => p.name === "Active Protocol");
@@ -546,7 +546,7 @@ describe("ProtocolRepository", () => {
       await repository.create(createProtocolDto, inactiveUserId);
 
       // Act
-      const result = await repository.findAll();
+      const result = await repository.findAll({});
       assertSuccess(result);
 
       const protocol = result.value.find((p) => p.name === "Hidden Protocol");
@@ -857,7 +857,7 @@ describe("ProtocolRepository — list access scoping", () => {
   });
 
   const listIdsFor = async (userId: string | undefined) => {
-    const result = await repository.findAll(undefined, undefined, userId);
+    const result = await repository.findAll({ userId });
     assertSuccess(result);
     return result.value.map((p) => p.id);
   };
@@ -935,7 +935,7 @@ describe("ProtocolRepository — list access scoping", () => {
       visibility: "public",
     });
 
-    const result = await repository.findAll(undefined, "related", owner);
+    const result = await repository.findAll({ userId: owner, scope: "related" });
     assertSuccess(result);
     const ids = result.value.map((p) => p.id);
 

@@ -97,11 +97,8 @@ export class ListOrganizationResourcesUseCase {
       totals,
     ] = await Promise.all([
       // Archived stay in: every other ownership count includes them, so a group header cannot promise a row the list lacks.
-      this.experimentRepository.findAll(userId, undefined, undefined, undefined, undefined, {
-        organizationId,
-        includeArchived: true,
-      }),
-      this.protocolRepository.findAll(undefined, undefined, userId, undefined, organizationId),
+      this.experimentRepository.findAll({ userId, organizationId, includeArchived: true }),
+      this.protocolRepository.findAll({ userId, organizationId }),
       this.macroRepository.findAll({ userId, organizationId }),
       this.workbookRepository.findAll({ userId, organizationId }),
       this.iotDeviceRepository.listAccessible(userId, { organizationId }),

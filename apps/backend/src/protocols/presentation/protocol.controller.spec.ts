@@ -227,15 +227,12 @@ describe("ProtocolController - read and update endpoints", () => {
       .withAuth(testUserId)
       .expect(StatusCodes.OK);
 
-    expect(executeSpy).toHaveBeenCalledWith(
-      1,
-      expect.any(Number),
-      undefined,
-      "all",
-      testUserId,
-      undefined,
-      { families: ["ambyte", "multispeq"], visibilities: ["private"] },
-    );
+    expect(executeSpy).toHaveBeenCalledWith(1, expect.any(Number), {
+      userId: testUserId,
+      scope: "all",
+      families: ["ambyte", "multispeq"],
+      visibilities: ["private"],
+    });
   });
 
   it("listProtocols filters the unpaged list by a single family and visibility", async () => {

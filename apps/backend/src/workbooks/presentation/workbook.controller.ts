@@ -182,17 +182,11 @@ export function listWorkbooks(
   input: WorkbookFilterQuery,
   logger: Logger,
 ) {
-  const filter = {
+  return listResponse(input, logger, list, {
     userId,
     search: input.search,
     scope: resolveListScope(input),
     sort: input.sort,
     visibilities: input.visibility,
-  };
-  return listResponse(
-    input,
-    logger,
-    () => list.execute(filter),
-    (page, size) => list.executePaginated(page, size, filter),
-  );
+  });
 }

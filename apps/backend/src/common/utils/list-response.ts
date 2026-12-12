@@ -3,28 +3,29 @@ import type { Logger } from "@nestjs/common";
 import { DEFAULT_PAGE_SIZE } from "@repo/api/shared/listing";
 import type { PaginationQuery } from "@repo/api/shared/listing";
 
+import type { ActivityFilter, ActivityListing } from "../../metrics/application/activity-listing";
 import { formatDatesList } from "./date-formatter";
-import type { Result } from "./fp-utils";
 import { throwOrpcFailure } from "./orpc-fp";
 import { toPage } from "./pagination";
 
 /** Unpaged pickers get rows. Overview pages also need totals and activity availability. */
-export async function listResponse<T extends object, U extends object>(
+export async function listResponse<
+  Filter extends ActivityFilter,
+  Row extends { id: string },
+  PageRow extends Row,
+>(
   { page, pageSize = DEFAULT_PAGE_SIZE }: PaginationQuery,
   logger: Logger,
-  all: () => Promise<Result<T[]>>,
-  paged: (
-    page: number,
-    size: number,
-  ) => Promise<Result<{ items: U[]; totalCount: number; activityAvailable: boolean }>>,
+  list: ActivityListing<Filter, Row, PageRow>,
+  filter: NoInfer<Filter>,
 ) {
   if (page === undefined) {
-    const result = await all();
+    const result = await list.execute(filter);
     if (result.isFailure()) return throwOrpcFailure(result, logger);
     return formatDatesList(result.value);
   }
 
-  const result = await paged(page, pageSize);
+  const result = await list.executePaginated(page, pageSize, filter);
   if (result.isFailure()) return throwOrpcFailure(result, logger);
   return {
     ...toPage(result.value, page, pageSize, formatDatesList),

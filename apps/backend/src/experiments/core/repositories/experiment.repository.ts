@@ -5,9 +5,7 @@ import { ExperimentStatus } from "@repo/api/domains/experiment/experiment.schema
 import type {
   ExperimentMembershipStatus,
   ExperimentSort,
-  ExperimentVisibility,
 } from "@repo/api/domains/experiment/experiment.schema";
-import type { ResourceScope } from "@repo/api/shared/listing";
 import {
   asc,
   desc,
@@ -76,10 +74,11 @@ import {
   ExperimentDto,
 } from "../models/experiment.model";
 
-interface ExperimentListOptions {
-  organizationId?: string;
+export interface ExperimentListFilter extends ListingFilter {
+  userId: string;
+  statuses?: ExperimentStatus[];
   includeArchived?: boolean;
-  visibilities?: ExperimentVisibility[];
+  sort?: ExperimentSort;
 }
 
 /**
@@ -341,15 +340,7 @@ export class ExperimentRepository {
     return [profileMatch(term), sql`(${memberMatch} or ${locationMatch})`];
   }
 
-  listing(
-    filter: ListingFilter & {
-      userId: string;
-      statuses?: ExperimentStatus[];
-      includeArchived?: boolean;
-      sort?: ExperimentSort;
-    },
-    activityTotals?: ReadonlyMap<string, number>,
-  ) {
+  listing(filter: ExperimentListFilter, activityTotals?: ReadonlyMap<string, number>) {
     const { userId, statuses, includeArchived, sort } = filter;
     const { scope, tier } = listingScope(this.database, "experiment", filter);
     const search = rankedSearch(experiments, filter.search, tier, (term) =>
@@ -445,24 +436,16 @@ export class ExperimentRepository {
    * `related` scope narrows to personal access paths or authorship without bypassing access checks.
    * Nonempty status and visibility filters match any value within each filter and must both match.
    * Empty arrays apply no restriction; archived rows are hidden unless `statuses` includes
-   * `archived` or `options.includeArchived` is true. `options.organizationId` narrows by owning
+   * `archived` or `filter.includeArchived` is true. `filter.organizationId` narrows by owning
    * organization. Query errors are converted to failure results.
    */
   async findAll(
-    userId: string,
-    scope?: ResourceScope,
-    statuses?: ExperimentStatus[],
-    search?: string,
+    filter: ExperimentListFilter,
     limit?: number,
-    options?: ExperimentListOptions,
-    sort?: ExperimentSort,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<ExperimentSearchRow[]>> {
     return tryCatch(() => {
-      const { rows } = this.listing(
-        { ...options, userId, scope, statuses, search, sort },
-        activityTotals,
-      );
+      const { rows } = this.listing(filter, activityTotals);
       return limit === undefined ? rows : rows.limit(limit);
     });
   }
@@ -473,23 +456,12 @@ export class ExperimentRepository {
    * Access, filters and ordering follow {@link findAll}. Query errors become failure results.
    */
   async findPage(
-    userId: string,
     page: number,
     pageSize: number,
-    scope?: ResourceScope,
-    statuses?: ExperimentStatus[],
-    search?: string,
-    options?: ExperimentListOptions,
-    sort?: ExperimentSort,
+    filter: ExperimentListFilter,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<{ items: ExperimentSearchRow[]; totalCount: number }>> {
-    return tryCatch(() =>
-      readPage(
-        this.listing({ ...options, userId, scope, statuses, search, sort }, activityTotals),
-        page,
-        pageSize,
-      ),
-    );
+    return tryCatch(() => readPage(this.listing(filter, activityTotals), page, pageSize));
   }
 
   /**

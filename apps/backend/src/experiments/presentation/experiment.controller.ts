@@ -179,17 +179,12 @@ export function listExperiments(
   input: ExperimentFilterQuery,
   logger: Logger,
 ) {
-  const args = [
-    resolveListScope(input),
-    input.status,
-    input.search,
-    input.sort,
-    input.visibility,
-  ] as const;
-  return listResponse(
-    input,
-    logger,
-    () => list.execute(userId, ...args),
-    (page, size) => list.executePaginated(userId, page, size, ...args),
-  );
+  return listResponse(input, logger, list, {
+    userId,
+    search: input.search,
+    scope: resolveListScope(input),
+    sort: input.sort,
+    visibilities: input.visibility,
+    statuses: input.status,
+  });
 }

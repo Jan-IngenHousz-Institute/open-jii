@@ -41,6 +41,7 @@ import {
   creatorOrTagMatch,
   rankedSearch,
   readPage,
+  withCreatorName,
   resourceColumns,
 } from "../../../common/utils/search-listing";
 import type { ListingFilter } from "../../../common/utils/search-listing";
@@ -74,24 +75,6 @@ export type RecentlyOpenedMacroRow = Pick<
   openedAt: Date;
   callerRole: ResourceRoleName | null;
 };
-
-function toMacroRow({
-  macros,
-  firstName,
-  lastName,
-  score,
-}: {
-  macros: MacroDto;
-  firstName: string | null;
-  lastName: string | null;
-  score: number;
-}): MacroSearchRow {
-  return {
-    ...macros,
-    score,
-    createdByName: firstName && lastName ? `${firstName} ${lastName}` : undefined,
-  };
-}
 
 @Injectable()
 export class MacroRepository {
@@ -175,7 +158,7 @@ export class MacroRepository {
     const creator = eq(macros.createdBy, profiles.userId);
     const base = this.database
       .select({
-        macros: macroColumns,
+        ...macroColumns,
         firstName: getAnonymizedFirstName(),
         lastName: getAnonymizedLastName(),
         score: search.score,
@@ -209,7 +192,7 @@ export class MacroRepository {
   ): Promise<Result<MacroSearchRow[]>> {
     return tryCatch(async () => {
       const { rows } = this.listing(filter ?? {}, {}, activityTotals);
-      return (await (limit === undefined ? rows : rows.limit(limit))).map(toMacroRow);
+      return (await (limit === undefined ? rows : rows.limit(limit))).map(withCreatorName);
     });
   }
 
@@ -276,13 +259,7 @@ export class MacroRepository {
         activityTotals,
       );
       const { items, totalCount } = await readPage(listing, page, pageSize);
-      return {
-        items: items.map((item) => ({
-          ...toMacroRow(item),
-          compatibleProtocolCount: item.compatibleProtocolCount,
-        })),
-        totalCount,
-      };
+      return { items: items.map(withCreatorName), totalCount };
     });
   }
 

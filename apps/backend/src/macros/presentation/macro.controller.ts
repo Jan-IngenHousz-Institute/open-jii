@@ -208,20 +208,14 @@ export async function listMacros(
   input: MacroFilterQuery,
   logger: Logger,
 ) {
-  const filter = {
+  const result = await listResponse(input, logger, list, {
     userId,
     search: input.search,
-    languages: input.language,
-    visibilities: input.visibility,
     scope: resolveListScope(input),
     sort: input.sort,
-  };
-  const result = await listResponse(
-    input,
-    logger,
-    () => list.execute(filter),
-    (page, size) => list.executePaginated(page, size, filter),
-  );
+    visibilities: input.visibility,
+    languages: input.language,
+  });
   if (input.fields !== "summary") return result;
   const summary = <T extends { code?: string }>({ code: _code, ...row }: T) => row;
   return Array.isArray(result)
