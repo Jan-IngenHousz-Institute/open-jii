@@ -71,8 +71,17 @@ export function ftsMatch(vector: SQLWrapper, name: SQLWrapper, raw: string): SQL
  * Relevance score: `ts_rank` over the weighted vector plus a small trigram-similarity bonus on the
  * name. Callers may add further capped bonuses and should ORDER BY this DESC with a stable tiebreaker.
  */
-export function ftsRank(vector: SQLWrapper, name: SQLWrapper, raw: string): SQL<number> {
-  return sql<number>`(ts_rank(${vector}, ${tsQuery(raw)}) + 0.3 * similarity(${name}, ${raw}))`;
+export function ftsRank(
+  vector: SQLWrapper,
+  name: SQLWrapper,
+  raw: string,
+  serialNumber?: SQLWrapper,
+): SQL<number> {
+  const similarity = sql`similarity(${name}, ${raw})`;
+  const best = serialNumber
+    ? sql`greatest(${similarity}, similarity(${serialNumber}, ${raw}))`
+    : similarity;
+  return sql<number>`(ts_rank(${vector}, ${tsQuery(raw)}) + 0.3 * ${best})`;
 }
 
 /** Score added per relationship tier. Relevance dominates; tier breaks near-ties. */

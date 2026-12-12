@@ -1,8 +1,6 @@
 import { Injectable, Inject } from "@nestjs/common";
 
-import type { Visibility } from "@repo/api/domains/visibility/visibility.schema";
 import type { WorkbookSort } from "@repo/api/domains/workbook/workbook.schema";
-import type { ResourceScope } from "@repo/api/shared/listing";
 import {
   and,
   asc,
@@ -12,13 +10,10 @@ import {
   eq,
   experiments,
   getTableColumns,
-  ilike,
   inArray,
   isNotNull,
-  isNull,
   macros,
   ne,
-  or,
   profiles,
   protocols,
   resourceVisits,
@@ -34,13 +29,7 @@ import {
   sortsByActivity,
 } from "../../../common/utils/activity-sort";
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
-import {
-  crossTableBonus,
-  escapeLike,
-  ftsMatch,
-  ftsRank,
-  searchScore,
-} from "../../../common/utils/fts";
+import { ftsMatch } from "../../../common/utils/fts";
 import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import {
   getAnonymizedFirstName,
@@ -48,11 +37,18 @@ import {
 } from "../../../common/utils/profile-anonymization";
 import {
   accessibleResourceCondition,
-  relatedResourceCondition,
   resourceRoleExpression,
-  resourceTierExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import {
+  listingOrder,
+  listingScope,
+  profileMatch,
+  rankedSearch,
+  readPage,
+  resourceColumns,
+} from "../../../common/utils/search-listing";
+import type { ListingFilter } from "../../../common/utils/search-listing";
 import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/resource-staffing";
 import {
   CreateWorkbookDto,
@@ -61,14 +57,8 @@ import {
   WorkbookListItemDto,
 } from "../models/workbook.model";
 
-export interface WorkbookFilter {
-  search?: string;
-  scope?: ResourceScope;
-  userId?: string;
-  /** Narrow to one owning organization (the org profile's resources showcase). */
-  organizationId?: string;
+export interface WorkbookFilter extends ListingFilter {
   sort?: WorkbookSort;
-  visibilities?: Visibility[];
 }
 
 /** A listing row plus its relevance score, which global search merges on across types. */
@@ -175,15 +165,9 @@ export class WorkbookRepository {
     const child = kind === "protocol" ? protocols : macros;
     const visibleMatch = and(
       ftsMatch(child.searchVector, child.name, search),
-      accessibleResourceCondition({
-        forSearch: !filter.organizationId,
-        database: this.database,
-        resourceType: kind,
-        resourceIdColumn: child.id,
-        organizationIdColumn: child.organizationId,
-        visibilityColumn: child.visibility,
-        userId: filter.userId,
-      }),
+      accessibleResourceCondition(
+        resourceColumns(this.database, kind, filter.userId, !filter.organizationId),
+      ),
     );
 
     // A legacy cell may contain an invalid reference or a stale name. Only a live ID can match.
@@ -214,15 +198,9 @@ export class WorkbookRepository {
           isNotNull(experiments.workbookId),
           filter.organizationId ? eq(experiments.workbookId, workbooks.id) : undefined,
           ne(experiments.status, "archived"),
-          accessibleResourceCondition({
-            forSearch: true,
-            database: this.database,
-            resourceType: "experiment",
-            resourceIdColumn: experiments.id,
-            organizationIdColumn: experiments.organizationId,
-            visibilityColumn: experiments.visibility,
-            userId: filter.userId,
-          }),
+          accessibleResourceCondition(
+            resourceColumns(this.database, "experiment", filter.userId, true),
+          ),
           ftsMatch(experiments.searchVector, experiments.name, search),
         ),
       );
@@ -247,96 +225,21 @@ export class WorkbookRepository {
       .as("linked");
   }
 
-  /**
-   * Shared shape behind the array and paginated listings, so both apply identical
-   * scoping, ranking and ordering and the count matches the rows exactly.
-   */
-  private buildListing(filter: WorkbookFilter = {}, activityTotals?: ReadonlyMap<string, number>) {
-    const conditions: (SQL | undefined)[] = [];
-
-    const { search } = filter;
-    const useGrantSets = !!search && !filter.organizationId;
-    // Creator name matched at query time alongside the name/description vector. Deactivated or
-    // deleted creators are excluded from name matching.
-    const creatorName = sql<string>`(${profiles.firstName} || ' ' || ${profiles.lastName})`;
-    const creatorMatch = (term: string) =>
-      sql`(${profiles.activated} = true AND ${isNull(profiles.deletedAt)} AND ${ilike(creatorName, `%${escapeLike(term)}%`)})`;
-
-    // Unconditional, the `related` view included: a view may narrow what the caller
-    // sees but must never widen it. Authorship is not an access path, so a creator
-    // since removed from the owning org must not get the body back through a listing.
-    const accessScope = accessibleResourceCondition({
-      forSearch: useGrantSets,
-      database: this.database,
-      resourceType: "workbook",
-      resourceIdColumn: workbooks.id,
-      organizationIdColumn: workbooks.organizationId,
-      visibilityColumn: workbooks.visibility,
-      userId: filter.userId,
-    });
-    if (accessScope) {
-      conditions.push(accessScope);
-    }
-
-    // Applied on top of the access scope, never instead of it: an org's page shows
-    // each viewer exactly the rows they could already reach.
-    if (filter.organizationId) {
-      conditions.push(eq(workbooks.organizationId, filter.organizationId));
-    }
-
-    if (filter.visibilities?.length) {
-      conditions.push(inArray(workbooks.visibility, filter.visibilities));
-    }
-
-    if (filter.scope === "related") {
-      // "Mine": authorship plus every path tying the caller to the row personally.
-      // Without a caller nothing resolves, so the scope admits nothing.
-      const related = relatedResourceCondition({
-        database: this.database,
-        resourceType: "workbook",
-        resourceIdColumn: workbooks.id,
-        organizationIdColumn: workbooks.organizationId,
-        userId: filter.userId,
-      });
-      conditions.push(
-        filter.userId ? or(related, eq(workbooks.createdBy, filter.userId)) : sql`false`,
-      );
-    }
-
-    const scope = and(...conditions);
-    const linked = search ? this.linkedMatches(search, filter, scope) : undefined;
-    const relatedMatches =
-      linked && search
+  listing(filter: WorkbookFilter = {}, activityTotals?: ReadonlyMap<string, number>) {
+    const { scope, tier } = listingScope(this.database, "workbook", filter);
+    const linked = filter.search ? this.linkedMatches(filter.search, filter, scope) : undefined;
+    const search = rankedSearch(workbooks, filter.search, tier, (term) =>
+      linked
         ? [
-            creatorMatch(search),
+            profileMatch(term),
             sql`${linked.experiment}`,
             sql`${linked.protocol}`,
             sql`${linked.macro}`,
           ]
-        : [];
-    const where = search
-      ? or(ftsMatch(workbooks.searchVector, workbooks.name, search), ...relatedMatches)
-      : scope;
-    const tier = resourceTierExpression({
-      forSearch: useGrantSets,
-      database: this.database,
-      resourceType: "workbook",
-      resourceIdColumn: workbooks.id,
-      organizationIdColumn: workbooks.organizationId,
-      createdByColumn: workbooks.createdBy,
-      userId: filter.userId,
-    });
-    // Browsing has no search term, so it can skip the linked matches entirely.
-    const score = (
-      search
-        ? searchScore(
-            sql<number>`(${ftsRank(workbooks.searchVector, workbooks.name, search)} + ${crossTableBonus(...relatedMatches)})`,
-            tier,
-          )
-        : sql<number>`0::int`
-    ).as("score");
-
-    // Both orderings end on `id` so paging never drops or repeats a row on ties.
+        : [],
+    );
+    // The grouped query already limits its keys to accessible workbooks.
+    const where = linked ? search.match : scope;
     const authorName = sql<
       string | null
     >`nullif(trim(concat_ws(' ', ${getAnonymizedFirstName()}, ${getAnonymizedLastName()})), '')`;
@@ -347,44 +250,44 @@ export class WorkbookRepository {
       updated: workbooks.updatedAt,
       activity: activityTotalSql,
     };
-    // Sorted columns fall back to the default order, so ties keep a familiar order.
-    const defaultOrder = [desc(tier), asc(workbooks.name), asc(workbooks.id)];
-    const orderBy = filter.sort?.length
-      ? [
-          ...filter.sort.map(
-            ({ field, direction }) =>
-              sql`${direction === "asc" ? asc(sortFields[field]) : desc(sortFields[field])} nulls last`,
-          ),
-          ...defaultOrder,
-        ]
-      : search
-        ? [desc(score), asc(workbooks.id)]
-        : defaultOrder;
-
-    let rows = this.baseQuery(score);
-    if (linked) {
-      rows = rows.innerJoin(linked, eq(linked.id, workbooks.id));
-    }
-    if (sortsByActivity(filter.sort)) {
-      const activity = activityTotalsSource(activityTotals ?? new Map());
-      rows = rows.leftJoin(activity, sql`${workbooks.id} = activity_totals.id`);
-    }
-    return { rows: rows.where(where).orderBy(...orderBy), linked, where };
-  }
-
-  private baseQuery(score: SQL.Aliased<number>) {
-    return this.database
+    const orderBy = listingOrder(
+      workbooks.id,
+      search,
+      filter.sort,
+      sortFields,
+      desc(tier),
+      asc(workbooks.name),
+    );
+    const creator = eq(workbooks.createdBy, profiles.userId);
+    let rows = this.database
       .select({
         workbooks: workbookListColumns,
         firstName: getAnonymizedFirstName(),
         lastName: getAnonymizedLastName(),
         experimentCount: experimentCountSql(),
         cellTypeCounts: cellTypeCountsSql(),
-        score,
+        score: search.score,
       })
       .from(workbooks)
-      .innerJoin(profiles, eq(workbooks.createdBy, profiles.userId))
+      .innerJoin(profiles, creator)
       .$dynamic();
+    if (linked) rows = rows.innerJoin(linked, eq(linked.id, workbooks.id));
+    if (sortsByActivity(filter.sort)) {
+      rows = rows.leftJoin(
+        activityTotalsSource(activityTotals ?? new Map()),
+        sql`${workbooks.id} = activity_totals.id`,
+      );
+    }
+    const count = () => {
+      let total = this.database
+        .select({ count: sql<number>`count(*)::int` })
+        .from(workbooks)
+        .innerJoin(profiles, creator)
+        .$dynamic();
+      if (linked) total = total.innerJoin(linked, eq(linked.id, workbooks.id));
+      return total.where(where);
+    };
+    return { rows: rows.where(where).orderBy(...orderBy), count };
   }
 
   async findAll(
@@ -392,18 +295,10 @@ export class WorkbookRepository {
     limit?: number,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<WorkbookSearchRow[]>> {
-    return tryCatch(async () =>
-      (await this.findAllQuery(filter, limit, activityTotals)).map(toWorkbookRow),
-    );
-  }
-
-  findAllQuery(
-    filter?: WorkbookFilter,
-    limit?: number,
-    activityTotals?: ReadonlyMap<string, number>,
-  ) {
-    const { rows } = this.buildListing(filter, activityTotals);
-    return limit === undefined ? rows : rows.limit(limit);
+    return tryCatch(async () => {
+      const { rows } = this.listing(filter, activityTotals);
+      return (await (limit === undefined ? rows : rows.limit(limit))).map(toWorkbookRow);
+    });
   }
 
   /**
@@ -463,23 +358,12 @@ export class WorkbookRepository {
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<{ items: WorkbookSearchRow[]; totalCount: number }>> {
     return tryCatch(async () => {
-      const { rows, linked, where } = this.buildListing(filter, activityTotals);
-      let total = this.database
-        .select({ count: sql<number>`count(*)::int` })
-        .from(workbooks)
-        .innerJoin(profiles, eq(workbooks.createdBy, profiles.userId))
-        .$dynamic();
-
-      if (linked) {
-        total = total.innerJoin(linked, eq(linked.id, workbooks.id));
-      }
-
-      const [items, [{ count }]] = await Promise.all([
-        rows.limit(pageSize).offset((page - 1) * pageSize),
-        total.where(where),
-      ]);
-
-      return { items: items.map(toWorkbookRow), totalCount: count };
+      const { items, totalCount } = await readPage(
+        this.listing(filter, activityTotals),
+        page,
+        pageSize,
+      );
+      return { items: items.map(toWorkbookRow), totalCount };
     });
   }
 
