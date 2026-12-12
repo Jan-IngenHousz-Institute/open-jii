@@ -1,4 +1,5 @@
 import { withPrincipal } from "@/hooks/principal-query-key";
+import { allResourceCacheFamilies } from "@/hooks/sharing/resource-cache-keys";
 import { orpc } from "@/lib/orpc";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
@@ -101,11 +102,14 @@ export function organizationTeamFamilies(): QueryKey[] {
   ];
 }
 
-/**
- * Sequential rather than concurrent: `invalidateQueries` resolves once the
- * refetches it triggered settle, and awaiting them in order keeps a mutation's
- * `isPending` true until every screen it touched has caught up.
- */
+// Invalidation alone can show revoked rows until the next successful fetch.
+// Reset drops cached rows immediately and refetches only the mounted queries.
+export async function resetOrganizationResources(queryClient: QueryClient) {
+  const keys = [...allResourceCacheFamilies(), orpc.organizations.listOrganizationResources.key()];
+  await Promise.all(keys.map((queryKey) => queryClient.resetQueries({ queryKey })));
+}
+
+/** Keep the mutation pending until the affected screens have refreshed. */
 export async function invalidateFamilies(
   queryClient: QueryClient,
   families: QueryKey[],

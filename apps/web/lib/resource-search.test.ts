@@ -1,8 +1,5 @@
 import { listQueryKeys } from "@/hooks/list-query-keys";
-import {
-  invalidateFamilies,
-  organizationTeamFamilies,
-} from "@/hooks/organization/organization-cache";
+import { useUpdateOrganizationTeam } from "@/hooks/organization/useUpdateOrganizationTeam/useUpdateOrganizationTeam";
 import {
   experimentsListQuery,
   listQueries,
@@ -10,6 +7,7 @@ import {
 } from "@/hooks/resource-list-queries";
 import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
+import { renderHook } from "@/test/test-utils";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { QueryClient, dehydrate, hydrate } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
@@ -103,7 +101,12 @@ describe("resource search over HTTP", () => {
     await cache.fetchQuery(first);
     expect(cache.getQueryData(first.queryKey)).toEqual(data);
     expect(cache.getQueryData(second.queryKey)).toBeUndefined();
-    await invalidateFamilies(cache, organizationTeamFamilies());
+    const protocols = orpc.protocols.listProtocols.queryKey({ input: { search: "leaf" } });
+    cache.setQueryData(protocols, []);
+    const { result } = renderHook(() => useUpdateOrganizationTeam("org"), { queryClient: cache });
+    await result.current.mutateAsync({ teamId: "team", name: "canopy" });
+    expect(cache.getQueryData(protocols)).toEqual([]);
+    expect(cache.getQueryState(protocols)?.isInvalidated).toBe(false);
     expect(cache.getQueryState(first.queryKey)?.isInvalidated).toBe(true);
   });
 
