@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Loader2, Plug } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { RefCallback } from "react";
 import { SettingsCard } from "~/components/shared/settings-card";
 import { clearConnectedAppsCache, connectedAppsOptions } from "~/hooks/auth/connected-apps-query";
@@ -25,7 +25,6 @@ import {
 } from "@repo/ui/components/alert-dialog";
 import { Button } from "@repo/ui/components/button";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/hooks/use-toast";
 
 async function requestDisconnect(id: string) {
   try {
@@ -47,6 +46,8 @@ function DisconnectAppDialog({
   name,
   date,
   pending,
+  failed,
+  clearFailure,
   onDisconnect,
   setTrigger,
   focusAfterRemoval,
@@ -54,7 +55,9 @@ function DisconnectAppDialog({
   name: string;
   date: string;
   pending: boolean;
-  onDisconnect: () => Promise<boolean>;
+  failed: boolean;
+  clearFailure: () => void;
+  onDisconnect: () => Promise<void>;
   setTrigger: RefCallback<HTMLButtonElement>;
   focusAfterRemoval: () => void;
 }) {
@@ -67,27 +70,43 @@ function DisconnectAppDialog({
     date,
   });
 
-  async function disconnect() {
-    if (await onDisconnect()) setOpen(false);
-  }
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (failed && open) cancel.current?.focus();
+  }, [failed, open]);
+
+  const error = failed && (
+    <p role="alert" className="text-foreground flex items-start gap-2 text-sm">
+      <CircleAlert className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden />
+      {t("connectedApps.disconnectError")}
+    </p>
+  );
 
   return (
-    <AlertDialog open={open} onOpenChange={pending ? undefined : setOpen}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (pending) return;
+        clearFailure();
+        setOpen(next);
+      }}
+    >
       <AlertDialogTrigger asChild>
         <Button
           ref={(button) => {
             trigger.current = button;
             setTrigger(button);
           }}
-          variant="ghost"
+          variant="outline"
           size="sm"
-          className="text-destructive"
+          className="w-full max-sm:h-10 sm:w-auto"
           aria-label={pendingInRow ? undefined : label}
           disabled={pendingInRow}
         >
           {pendingInRow ? t("connectedApps.disconnecting") : t("connectedApps.disconnect")}
         </Button>
       </AlertDialogTrigger>
+      {!open && error}
       <AlertDialogContent
         className="wrap-anywhere"
         onCloseAutoFocus={(event) => {
@@ -104,13 +123,21 @@ function DisconnectAppDialog({
               t={t}
               i18nKey="connectedApps.disconnectConfirm"
               values={{ date }}
-              components={{ app: <bdi>{name}</bdi> }}
+              components={{ app: <bdi className="text-foreground font-medium">{name}</bdi> }}
             />
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {error}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>{t("passkeys.cancel")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={() => void disconnect()} disabled={pending}>
+          <AlertDialogCancel ref={cancel} disabled={pending}>
+            {t("passkeys.cancel")}
+          </AlertDialogCancel>
+          <Button
+            variant="destructive"
+            className="hover:bg-destructive hover:underline"
+            onClick={() => void onDisconnect()}
+            disabled={pending}
+          >
             {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
             {pending ? t("connectedApps.disconnecting") : t("connectedApps.disconnect")}
           </Button>
@@ -150,10 +177,12 @@ function ConnectedAppsAccountCard({
   const { t } = useTranslation(["account", "common", "notifications"]);
   const locale = useLocale();
   const queryClient = useQueryClient();
+  const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const triggers = useRef(new Map<string, HTMLButtonElement>());
   const activeRemovals = useRef(new Set<string>());
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [failedId, setFailedId] = useState<string>();
   const options = connectedAppsOptions(userId ?? "");
   const apps = useQuery({
     ...options,
@@ -167,36 +196,44 @@ function ConnectedAppsAccountCard({
 
   async function disconnectApp(id: string) {
     const active = activeRemovals.current;
-    if (active.has(id)) return false;
+    if (active.has(id)) return;
     active.add(id);
+    setFailedId(undefined);
     setPendingIds(new Set(active));
     try {
       if (!navigator.onLine) throw new Error("Offline");
       const gone = await requestDisconnect(id);
-      if (!active.has(id)) return false;
+      if (!active.has(id)) return;
       await queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
-      if (!active.has(id)) return false;
+      if (!active.has(id)) return;
       if (gone) {
         queryClient.setQueryData(options.queryKey, (apps) => apps?.filter((app) => app.id !== id));
       } else if (queryClient.getQueryState(options.queryKey)) {
         const apps = await queryClient.fetchQuery({ ...options, staleTime: 0 });
         if (apps.some((app) => app.id === id)) throw new Error("The app is still connected");
       }
-      return active.has(id);
     } catch {
-      if (active.has(id)) {
-        toast({ description: t("connectedApps.disconnectError"), variant: "destructive" });
-      }
-      return false;
+      if (active.has(id)) setFailedId(id);
     } finally {
       if (active.delete(id)) setPendingIds(new Set(active));
     }
   }
 
+  const counts = new Map<string, number>();
+  const entries = apps.data?.map((app) => {
+    const name = app.name ?? t("notifications:unnamedApp");
+    const date = formatShortDate(app.createdAt, locale);
+    const label = JSON.stringify([name, date]);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+    return { ...app, name, date, label };
+  });
+
   return (
     <SettingsCard
+      role="region"
+      aria-labelledby={headingId}
       title={
-        <h2 ref={heading} tabIndex={-1}>
+        <h2 id={headingId} ref={heading} tabIndex={-1}>
           {t("connectedApps.title")}
         </h2>
       }
@@ -221,59 +258,34 @@ function ConnectedAppsAccountCard({
             {t("passkeys.retry")}
           </Button>
         </div>
-      ) : !apps.data?.length ? (
+      ) : !entries?.length ? (
         <div className="text-muted-foreground flex flex-col items-center gap-2 py-8 text-sm">
           <Plug className="size-8 opacity-50" aria-hidden />
           <p>{t("connectedApps.empty")}</p>
         </div>
       ) : (
         <ul role="list" className="divide-y rounded-lg border">
-          {apps.data.map((app, index, rows) => {
-            const appName = app.name ?? t("notifications:unnamedApp");
-            const date = formatShortDate(app.createdAt, locale);
-            const sharedName = rows.some(
-              (other) =>
-                other.id !== app.id &&
-                (other.name ?? t("notifications:unnamedApp")) === appName &&
-                formatShortDate(other.createdAt, locale) === date,
-            );
-            const name = sharedName ? `${appName} (${app.clientId})` : appName;
+          {entries.map((app, index, rows) => {
+            const { date } = app;
+            const name = counts.get(app.label) === 1 ? app.name : `${app.name} (${app.clientId})`;
             const permissionKeys = getOAuthPermissionKeys(app.scopes);
             return (
               <li
                 key={app.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-3 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-4 sm:px-4"
+                className="grid grid-cols-1 items-start gap-y-3 px-3 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-2 sm:px-4"
               >
                 <div className="bg-muted text-muted-foreground row-span-2 hidden size-10 items-center justify-center rounded-lg sm:flex">
                   <Plug className="size-5" aria-hidden />
                 </div>
                 <div className="wrap-anywhere">
-                  <p className="text-sm font-medium">
+                  <p className="text-sm font-semibold">
                     <bdi>{name}</bdi>
                   </p>
                   <p className="text-muted-foreground mt-0.5 text-xs">
                     {t("connectedApps.connectedOn", { date })}
                   </p>
                 </div>
-                <div>
-                  <DisconnectAppDialog
-                    name={name}
-                    date={date}
-                    pending={pendingIds.has(app.id)}
-                    onDisconnect={() => disconnectApp(app.id)}
-                    setTrigger={(button) => {
-                      if (button) triggers.current.set(app.id, button);
-                      else triggers.current.delete(app.id);
-                    }}
-                    focusAfterRemoval={() => {
-                      const neighbor =
-                        rows.at(index + 1) ?? (index > 0 ? rows.at(index - 1) : undefined);
-                      const target = neighbor ? triggers.current.get(neighbor.id) : undefined;
-                      (target ?? heading.current)?.focus();
-                    }}
-                  />
-                </div>
-                <div className="col-span-2 sm:col-span-1">
+                <div className="sm:col-start-2">
                   {permissionKeys.length ? (
                     <ul className="text-muted-foreground list-disc space-y-0.5 pl-4 text-sm">
                       {permissionKeys.map((key) => (
@@ -289,6 +301,26 @@ function ConnectedAppsAccountCard({
                       {t("connectedApps.permissionsUnavailable")}
                     </p>
                   )}
+                </div>
+                <div className="space-y-2 sm:col-start-3 sm:row-start-1 sm:max-w-48">
+                  <DisconnectAppDialog
+                    name={name}
+                    date={date}
+                    failed={failedId === app.id}
+                    clearFailure={() => setFailedId(undefined)}
+                    pending={pendingIds.has(app.id)}
+                    onDisconnect={() => disconnectApp(app.id)}
+                    setTrigger={(button) => {
+                      if (button) triggers.current.set(app.id, button);
+                      else triggers.current.delete(app.id);
+                    }}
+                    focusAfterRemoval={() => {
+                      const neighbor =
+                        rows.at(index + 1) ?? (index > 0 ? rows.at(index - 1) : undefined);
+                      const target = neighbor ? triggers.current.get(neighbor.id) : undefined;
+                      (target ?? heading.current)?.focus();
+                    }}
+                  />
                 </div>
               </li>
             );

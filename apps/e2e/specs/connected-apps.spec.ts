@@ -82,7 +82,7 @@ test("lists approved apps and disconnects one until the researcher approves it a
         );
         await page.goto(`/${locale}/platform/account`);
         await page.getByRole("tab", { name: "Security" }).click();
-        const card = page.getByTestId("connected-apps-card");
+        const card = page.getByRole("region", { name: "Connected apps" });
         const disconnectName = /Disconnect .*Research Notebook.*connected on/;
         const disconnect = card.getByRole("button", { name: disconnectName });
         const appRow = card.getByRole("listitem").filter({
@@ -104,19 +104,21 @@ test("lists approved apps and disconnects one until the researcher approves it a
         });
         await expect(fieldDisconnect).toBeVisible();
 
-        await disconnect.click();
+        await disconnect.press("Enter");
         const dialog = page.getByRole("alertdialog", { name: "Disconnect app?" });
         await expect(dialog).toHaveAccessibleDescription(
           new RegExp(`You connected ${appName} on ${day}`),
         );
-        await dialog.getByRole("button", { name: "Cancel" }).click();
-        await expect(disconnect).toBeVisible();
+        const cancel = dialog.getByRole("button", { name: "Cancel" });
+        await expect(cancel).toBeFocused();
+        await cancel.press("Enter");
+        await expect(disconnect).toBeFocused();
 
         await disconnect.click();
         await dialog.getByRole("button", { name: "Disconnect" }).click();
         await expect(dialog).toHaveCount(0);
         await expect(disconnect).toHaveCount(0);
-        await expect(fieldDisconnect).toBeVisible();
+        await expect(fieldDisconnect).toBeFocused();
 
         const refresh = await fetch(`${issuer}/oauth2/token`, {
           method: "POST",
@@ -130,9 +132,10 @@ test("lists approved apps and disconnects one until the researcher approves it a
         expect(refresh.status).toBe(400);
         expect(await refresh.json()).toMatchObject({ error: "invalid_grant" });
 
-        await page.goto(authorization(clientId, redirectUri, fullScope).url);
-        await expect(page).toHaveURL(new RegExp(`/${locale}/oauth/consent\\?`));
-        await expect(page.getByRole("heading", { name: `Connect ${appName}` })).toBeVisible();
+        await approve(page, appName, redirectUri, authorization(clientId, redirectUri, fullScope));
+        await page.goto(`/${locale}/platform/account/security`);
+        await expect(appRow.getByText(`Connected on ${day}`)).toBeVisible();
+        await expect(fieldDisconnect).toBeVisible();
       },
       { name: fieldApp, resourceUrl: fieldResource },
     );
@@ -164,7 +167,7 @@ test("wraps the name and read permission at 390 px and never queues an offline d
       await page.goto(`/${locale}/platform/account`);
       await page.getByRole("button", { name: "General", exact: true }).click();
       await page.getByRole("tab", { name: "Security" }).click();
-      const card = page.getByTestId("connected-apps-card");
+      const card = page.getByRole("region", { name: "Connected apps" });
       for (const label of [name, readPermission]) {
         const text = card.getByText(label, { exact: true });
         await expect(text).toBeVisible();
@@ -189,9 +192,10 @@ test("wraps the name and read permission at 390 px and never queues an offline d
       await context.setOffline(true);
       try {
         await confirm.click();
-        await expect(
-          page.getByText("Could not disconnect the app. Please try again.", { exact: true }),
-        ).toBeVisible();
+        await expect(dialog.getByRole("alert")).toHaveText(
+          "Could not disconnect the app. Please try again.",
+        );
+        await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
         await dialog.getByRole("button", { name: "Cancel" }).click();
       } finally {
         await context.setOffline(false);

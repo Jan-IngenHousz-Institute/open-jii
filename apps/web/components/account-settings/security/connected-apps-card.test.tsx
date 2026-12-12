@@ -27,15 +27,12 @@ import notifications from "@repo/i18n/locales/en-US/notifications.json";
 import nlAccount from "@repo/i18n/locales/nl-NL/account.json";
 import nlCommon from "@repo/i18n/locales/nl-NL/common.json";
 import nlNotifications from "@repo/i18n/locales/nl-NL/notifications.json";
-import { Toaster } from "@repo/ui/components/toaster";
-import { useToast } from "@repo/ui/hooks/use-toast";
 
 import type { ConnectedAppsCard as ConnectedAppsCardComponent } from "./connected-apps-card";
 
 vi.unmock("@repo/auth/client");
 vi.unmock("@repo/i18n");
 vi.unmock("@repo/i18n/client");
-vi.unmock("@repo/ui/hooks/use-toast");
 vi.unmock("@/hooks/useLocale");
 
 const i18n = createInstance();
@@ -66,9 +63,6 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  const { result, unmount } = renderHook(() => useToast());
-  act(() => result.current.dismiss());
-  unmount();
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
   const session = renderHook(() => useSession());
   await act(() => session.result.current.refetch());
@@ -80,7 +74,6 @@ function showCard(translations = i18n, queryClient = createTestQueryClient()) {
     ...render(
       <I18nextProvider i18n={translations}>
         <ConnectedAppsCard />
-        <Toaster />
       </I18nextProvider>,
       { queryClient },
     ),
@@ -266,10 +259,27 @@ it("reports a failed disconnect and keeps the app", async () => {
 
   const dialog = await openDisconnect(user);
   await user.click(dialog.getByRole("button", { name: "Disconnect" }));
-  expect(await screen.findByText("Could not disconnect the app. Please try again.")).toBeVisible();
+  expect(await dialog.findByRole("alert")).toHaveTextContent(
+    "Could not disconnect the app. Please try again.",
+  );
+  expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
   expect(dialog.getByRole("button", { name: "Disconnect" })).toBeEnabled();
   await user.click(dialog.getByRole("button", { name: "Cancel" }));
   expect(screen.getByText(notebook)).toBeVisible();
+});
+
+it("rejects a repeated page instead of looping or displaying a partial list", async () => {
+  const page = Array.from({ length: 100 }, (_, index) => ({
+    ...createOAuthApproval({ id: String(index).padStart(3, "0") }),
+    appName: notebook,
+  }));
+  const list = vi.fn(() => HttpResponse.json(page));
+  server.use(http.get(approvalsUrl, list));
+  showCard();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your connected apps.");
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
 });
 
 it("explains an approval for sign-in only", async () => {
