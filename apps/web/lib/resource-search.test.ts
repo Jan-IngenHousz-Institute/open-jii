@@ -1,5 +1,9 @@
 import { listQueryKeys } from "@/hooks/list-query-keys";
 import {
+  invalidateFamilies,
+  organizationTeamFamilies,
+} from "@/hooks/organization/organization-cache";
+import {
   experimentsListQuery,
   listQueries,
   organizationsListQuery,
@@ -88,10 +92,10 @@ describe("resource search over HTTP", () => {
     expect(browser.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
-  it("isolates each account's directory and keeps membership invalidation", async () => {
+  it("isolates directory results by account and refreshes team-name searches after a rename", async () => {
     const cache = new QueryClient();
-    const first = organizationsListQuery(orpc, "first", { scope: "all" });
-    const second = organizationsListQuery(orpc, "second", { scope: "all" });
+    const first = organizationsListQuery(orpc, "first", { scope: "all", search: "leaf team" });
+    const second = organizationsListQuery(orpc, "second", { scope: "all", search: "leaf team" });
     const data = { organizations: [] };
     server.use(
       http.get(`${API_URL}/api/v1/search`, () => HttpResponse.json({ view: "organization", data })),
@@ -99,7 +103,7 @@ describe("resource search over HTTP", () => {
     await cache.fetchQuery(first);
     expect(cache.getQueryData(first.queryKey)).toEqual(data);
     expect(cache.getQueryData(second.queryKey)).toBeUndefined();
-    await cache.invalidateQueries({ queryKey: orpc.organizations.listOrganizations.key() });
+    await invalidateFamilies(cache, organizationTeamFamilies());
     expect(cache.getQueryState(first.queryKey)?.isInvalidated).toBe(true);
   });
 

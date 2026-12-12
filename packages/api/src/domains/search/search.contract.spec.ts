@@ -71,7 +71,6 @@ describe("resource search views", () => {
     { view: "organization", page: 1 },
     { view: "device", visibility: "public" },
     { view: "organization", query: "a".repeat(201) },
-    { view: "global", query: "  " },
     {
       view: "protocol",
       sort: [

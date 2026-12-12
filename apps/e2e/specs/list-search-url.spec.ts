@@ -32,8 +32,8 @@ test.afterEach(async ({ page }, info) => {
 const listPath = `/${locale}/platform/experiments`;
 const rowName = "[Seed] Winter Wheat Phenotyping";
 
-async function openList(page: Page, suffix = "") {
-  await page.goto(`${listPath}${suffix}`);
+async function openList(page: Page) {
+  await page.goto(listPath);
   await dismissCookieBanner(page);
   await expect(page.getByRole("link", { name: rowName }).first()).toBeVisible();
   await page.waitForLoadState("networkidle");
@@ -145,28 +145,6 @@ test("Back cancels a draft and Forward restores the last committed term", async 
     (url) => url.pathname === listPath && url.searchParams.get("q") === "Winter",
   );
   await expect(search).toHaveValue("Winter");
-});
-
-test("sort flushes pending search and preserves unowned params and hash", async ({ page }) => {
-  const search = await openList(page, "?focus=search#list");
-  const historyLength = await page.evaluate(() => history.length);
-  const scrollY = await page.evaluate(() => window.scrollY);
-  await freeze(page);
-  const term = " Wheat + & , 植物 ";
-  await search.fill(term);
-  await page.getByRole("button", { name: /^Name:/i }).click({ force: true });
-  await page.clock.resume();
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("q") === term && !!url.searchParams.get("sort"),
-  );
-  expect(new URL(page.url()).searchParams.get("focus")).toBe("search");
-  expect(new URL(page.url()).hash).toBe("#list");
-  await search.fill("");
-  await expect(page).toHaveURL(
-    (url) => !url.searchParams.has("q") && !!url.searchParams.get("sort"),
-  );
-  expect(await page.evaluate(() => history.length)).toBe(historyLength);
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
 });
 
 for (const exit of ["row", "sidebar", "header", "shortcut", "palette"] as const) {

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import React from "react";
+import { useSession } from "~/features/auth/hooks/use-session";
 import { OrganizationCard } from "~/features/discover/components/organization-card";
 import { organizationDirectoryQuery } from "~/shared/api/directory-queries";
 
@@ -12,7 +13,8 @@ function openOrganization(id: string) {
 }
 
 export function OrganizationsSection(props: DiscoverSectionProps) {
-  const query = useQuery(organizationDirectoryQuery({ search: props.search }));
+  const { user } = useSession();
+  const query = useQuery(organizationDirectoryQuery(user?.id, { search: props.search }));
   return (
     <DiscoverResults
       {...props}

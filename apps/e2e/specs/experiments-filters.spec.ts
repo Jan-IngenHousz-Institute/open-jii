@@ -1,36 +1,31 @@
 import { expect, test } from "../fixtures.ts";
-import {
-  waitForListBrowse,
-  dismissCookieBanner,
-  expectSearchSurvivesReopen,
-  locale,
-} from "../helpers.ts";
+import { dismissCookieBanner, locale } from "../helpers.ts";
+import { testSharedFilters, testSearchAndClear } from "../list-filters.ts";
 
-test("a shared filtered link opens the filtered list and clears back to all", async ({ page }) => {
-  const filtered = waitForListBrowse(page, "experiment", {
-    status: "active",
-    visibility: "public",
-  });
+const filters = { status: "active", visibility: "public" };
 
-  await page.goto(`/${locale}/platform/experiments?status=active&visibility=public`);
-  await dismissCookieBanner(page);
-  await filtered;
+testSharedFilters({
+  view: "experiment",
+  filters,
+  chips: ["Status is Active", "Visibility is Public"],
+  shown: "[Seed] Winter Wheat Phenotyping",
+});
 
-  await expect(page.getByRole("group", { name: "Status is Active" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Visibility is Public" })).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "[Seed] Winter Wheat Phenotyping" }).first(),
-  ).toBeVisible();
+testSearchAndClear({
+  view: "experiment",
+  filters,
+  term: "Wheat",
+  matchingName: "[Seed] Winter Wheat Phenotyping",
+  excludedName: "[Seed] Soil Health Monitoring — Midwest",
+});
 
-  const cleared = waitForListBrowse(page, "experiment", { status: null, visibility: null });
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await cleared;
-
-  await expect(page).toHaveURL(
-    (url) => !url.search.includes("status") && !url.search.includes("visibility"),
-  );
-  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
+testSearchAndClear({
+  view: "experiment",
+  archived: true,
+  filters: { visibility: "public,private" },
+  term: "Lighting",
+  matchingName: "[Seed] Indoor Lighting Calibration",
+  excludedName: "[Seed] Barley Root Imaging",
 });
 
 test("the Filter menu floats over the list, and chips edit and remove values", async ({ page }) => {
@@ -69,86 +64,4 @@ test("the Filter menu floats over the list, and chips edit and remove values", a
   await activeChip.getByRole("button", { name: "Remove Status is Active" }).click();
   await expect(page).toHaveURL((url) => url.searchParams.get("status") === "stale");
   await expect(activeChip).toHaveCount(0);
-});
-
-test("experiments search survives reload and a shared link with filters and sort", async ({
-  page,
-}) => {
-  const sort = JSON.stringify([{ field: "name", direction: "asc" }]);
-  await page.goto(
-    `/${locale}/platform/experiments?status=active&visibility=public&sort=${encodeURIComponent(sort)}`,
-  );
-  await dismissCookieBanner(page);
-
-  await expect(
-    page
-      .getByRole("link", { name: "[Seed] Soil Health Monitoring — Midwest", exact: true })
-      .first(),
-  ).toBeVisible();
-
-  const search = page.getByPlaceholder("Search experiments...", { exact: true });
-  await search.fill("Wheat");
-  await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Wheat");
-  await expect(
-    page.getByRole("link", { name: "[Seed] Soil Health Monitoring — Midwest", exact: true }),
-  ).toHaveCount(0);
-
-  await expectSearchSurvivesReopen(page, {
-    search,
-    term: "Wheat",
-    matchingName: "[Seed] Winter Wheat Phenotyping",
-    excludedName: "[Seed] Soil Health Monitoring — Midwest",
-  });
-
-  await search.clear();
-  await expect(page).toHaveURL((url) => !url.searchParams.has("q"));
-  expect(new URL(page.url()).searchParams.get("sort")).toBe(sort);
-  for (const [key, value] of new URLSearchParams("status=active&visibility=public")) {
-    expect(new URL(page.url()).searchParams.get(key)).toBe(value);
-  }
-  await expect(
-    page
-      .getByRole("link", { name: "[Seed] Soil Health Monitoring — Midwest", exact: true })
-      .first(),
-  ).toBeVisible();
-});
-
-test("experiments-archive search survives reload and a shared link with filters and sort", async ({
-  page,
-}) => {
-  const sort = JSON.stringify([{ field: "name", direction: "asc" }]);
-  await page.goto(
-    `/${locale}/platform/experiments-archive?visibility=public,private&sort=${encodeURIComponent(sort)}`,
-  );
-  await dismissCookieBanner(page);
-
-  await expect(
-    page.getByRole("link", { name: "[Seed] Barley Root Imaging", exact: true }).first(),
-  ).toBeVisible();
-
-  const search = page.getByPlaceholder("Search experiments...", { exact: true });
-  await search.fill("Lighting");
-  await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Lighting");
-  await expect(
-    page.getByRole("link", { name: "[Seed] Barley Root Imaging", exact: true }),
-  ).toHaveCount(0);
-
-  await expectSearchSurvivesReopen(page, {
-    search,
-    term: "Lighting",
-    matchingName: "[Seed] Indoor Lighting Calibration",
-    excludedName: "[Seed] Barley Root Imaging",
-    // The archive table's Name column collapses beside a Private badge, leaving the link zero-wide.
-    visible: "row",
-  });
-
-  await search.clear();
-  await expect(page).toHaveURL((url) => !url.searchParams.has("q"));
-  expect(new URL(page.url()).searchParams.get("sort")).toBe(sort);
-  for (const [key, value] of new URLSearchParams("visibility=public,private")) {
-    expect(new URL(page.url()).searchParams.get(key)).toBe(value);
-  }
-  await expect(
-    page.getByRole("link", { name: "[Seed] Barley Root Imaging", exact: true }).first(),
-  ).toBeVisible();
 });

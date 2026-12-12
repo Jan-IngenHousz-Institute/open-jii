@@ -1,8 +1,10 @@
 import { organizationTypeLabelKey } from "@/components/organizations/organization-labels";
-import type { OrganizationListItem } from "@/hooks/organization/useOrganizationsList/useOrganizationsList";
 import { FolderOpen, Users } from "lucide-react";
 
-import type { OrganizationSort } from "@repo/api/domains/organization/organization.schema";
+import type {
+  OrganizationDirectoryEntry,
+  OrganizationSort,
+} from "@repo/api/domains/organization/organization.schema";
 import { cn } from "@repo/ui/lib/utils";
 
 import type { OverviewTableColumn } from "./overview-table";
@@ -12,7 +14,7 @@ import { resourceNameColumn } from "./resource-columns";
 /** Build localized directory columns, leaving the type cell empty for untyped organizations. */
 export function getOrganizationColumns(
   t: (key: string, options?: Record<string, unknown>) => string,
-): OverviewTableColumn<OrganizationListItem, OrganizationSort[number]["field"]>[] {
+): OverviewTableColumn<OrganizationDirectoryEntry, OrganizationSort[number]["field"]>[] {
   return [
     resourceNameColumn(t("organizations.fields.name")),
     {
@@ -44,9 +46,10 @@ export function getOrganizationColumns(
       sortId: "resources",
       className: "hidden w-56 lg:table-cell",
       cell: (organization) => {
-        const label = organization.isMember
-          ? t("organizations.resourceCount", { count: organization.resourceCount })
-          : t("organizations.visibleResourceCount", { count: organization.resourceCount });
+        const label =
+          organization.membershipStatus === "member"
+            ? t("organizations.resourceCount", { count: organization.resourceCount })
+            : t("organizations.visibleResourceCount", { count: organization.resourceCount });
 
         return (
           <span

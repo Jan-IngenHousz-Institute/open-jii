@@ -50,7 +50,7 @@ export function waitForListBrowse(
       const actual = arrayParam(response.url(), key);
       return value === null
         ? actual.length === 0 && !searchParams.has(key)
-        : actual.length === 1 && actual[0] === value;
+        : actual.join(",") === value;
     });
   });
 }
