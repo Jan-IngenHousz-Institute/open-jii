@@ -5,12 +5,14 @@ import { cookies } from "next/headers";
 import { env } from "~/env";
 
 import { contract } from "@repo/api/contract";
+import { resourceSearch } from "@repo/api/domains/search/resource-search";
 
 /** A client that sends exactly this `Cookie` header, or none when it is empty. */
 export function createOrpcClientWithCookie(
   cookieHeader: string,
 ): ContractRouterClient<typeof contract> {
   const link = new OpenAPILink(contract, {
+    interceptors: [resourceSearch],
     url: env.NEXT_PUBLIC_API_URL,
     headers: () => (cookieHeader ? { cookie: cookieHeader } : {}),
   });

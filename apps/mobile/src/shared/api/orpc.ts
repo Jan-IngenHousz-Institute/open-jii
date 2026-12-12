@@ -5,10 +5,12 @@ import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { getEnvVar } from "~/shared/stores/environment-store";
 
 import { contract } from "@repo/api/contract";
+import { resourceSearch } from "@repo/api/domains/search/resource-search";
 
 import { orpcFetch } from "./orpc-fetch";
 
 const link = new OpenAPILink(contract, {
+  interceptors: [resourceSearch],
   url: () => getEnvVar("BACKEND_URI"),
   fetch: orpcFetch,
 });
