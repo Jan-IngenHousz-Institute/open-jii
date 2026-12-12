@@ -20,6 +20,17 @@ Published navigation is cached for an hour, so allow about an hour and a fresh p
 
 Button labels are localized in Contentful. Edit Label for each supported locale; missing translations use the CMS fallback locale. The link list and URLs are shared across locales, with locale-relative destinations resolved by the website.
 
+## The openJII Lab link
+
+The header and footer share one Contentful Button for [openJII Lab](https://lab.openjii.org), JII's equipment and seed register.
+
+1. Find the Button with **Url** `https://lab.openjii.org`. If none exists, create one with that URL and the internal name `openJII Lab navigation`.
+2. Set **Label** to `openJII Lab` in every locale. Publish the Button if you created or changed it.
+3. On the Footer entry, add that same Button to both **Public header links** and **Menu buttons**. Skip any list that already includes it.
+4. Review the pending changes and publish the Footer.
+
+To use `pnpm cms:lab-navigation` instead, preview the changes with `inspect` and publish them with `apply`. The command stops if an existing Lab button has a missing or different label in any locale. The [devkit README](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/main/tooling/devkit/README.md#the-openjii-lab-link-in-the-public-navigation) covers the commands and how to recover if publication fails.
+
 ## About JII
 
 JII has a short section in the homepage mission content and an external footer link to the institute website. The old `/{locale}/about` route permanently redirects to `/{locale}#about-jii` and no longer appears in the sitemap. The About content type and its entry are no longer in Contentful; `packages/cms/content-archive/pageAbout.json` keeps a copy of both. The removal is permanent; that copy is no guarantee that browsers will forget the permanent redirect if the route is restored.
