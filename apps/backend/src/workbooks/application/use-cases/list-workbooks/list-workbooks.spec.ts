@@ -84,7 +84,7 @@ describe("ListWorkbooksUseCase", () => {
       .set({ workbookId: used.id })
       .where(inArray(experiments.id, [e1.id, e2.id]));
 
-    const result = await useCase.execute();
+    const result = await useCase.execute({ userId });
     assertSuccess(result);
     expect(result.value.find((w) => w.id === used.id)?.experimentCount).toBe(2);
     expect(result.value.find((w) => w.id === unused.id)?.experimentCount).toBe(0);
