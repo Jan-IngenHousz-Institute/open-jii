@@ -101,6 +101,13 @@ describe("SearchController", () => {
     });
   });
 
+  it("requires authentication even when browsing without a keyword", async () => {
+    await testApp
+      .get(testApp.resolveOrpcPath(contract.search.globalSearch))
+      .query({ view: "experiment" })
+      .expect(StatusCodes.UNAUTHORIZED);
+  });
+
   it.each(["experiments", "protocols", "macros", "workbooks", "organizations", "devices"])(
     "does not serve the retired GET /api/v1/%s",
     async (collection) => {

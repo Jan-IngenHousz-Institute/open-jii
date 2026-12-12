@@ -1,12 +1,14 @@
-import { QueryClient } from "@tanstack/react-query";
+import { dehydrate, hydrate, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   experimentDirectoryQuery,
   organizationDirectoryQuery,
 } from "~/shared/api/directory-queries";
 import { lists } from "~/shared/api/list-queries";
+import { orpc } from "~/shared/api/orpc";
 import { configureAuthRefresh, orpcFetch } from "~/shared/api/orpc-fetch";
 import { deferred } from "~/shared/testing/deferred";
+import { shouldPersistQuery } from "~/shared/ui/persist-query-filter";
 
 const mockFetch = vi.fn();
 const mockRefreshSession = vi.fn();
@@ -96,13 +98,44 @@ describe("orpcFetch", () => {
     expect(cache.getQueryData(key)).toEqual(data);
   });
 
-  it("keeps the saved experiment array and measurement protocols on their original keys", async () => {
+  it("reads a previous build's saved experiment and workbook without a network request", () => {
+    const previous = new QueryClient();
+    const rows = [{ id: "saved", workbookId: "w1", workbookVersionId: "v1" }];
+    const version = { id: "v1", cells: [] };
+    const flow = { experimentId: "saved" };
+    const discover = experimentDirectoryQuery("a", "leaf").queryKey;
+    // These keys came from the old contract. An upgrade must read them as stored.
+    previous.setQueryData(
+      [["experiments", "listExperiments"], { input: { scope: "related" }, type: "query" }],
+      rows,
+    );
+    previous.setQueryData(
+      [
+        ["workbooks", "getWorkbookVersion"],
+        { input: { id: "w1", versionId: "v1" }, type: "query" },
+      ],
+      version,
+    );
+    previous.setQueryData(["precache-experiment-data", "saved"], flow);
+    previous.setQueryData(discover, { pages: [rows], pageParams: [1] });
+
+    const snapshot = dehydrate(previous, { shouldDehydrateQuery: shouldPersistQuery });
+    const restored = new QueryClient();
+    hydrate(restored, JSON.parse(JSON.stringify(snapshot)) as unknown);
+    const saved = lists.experiments.listExperiments.queryKey({ input: { scope: "related" } });
+    const workbook = orpc.workbooks.getWorkbookVersion.queryKey({
+      input: { id: "w1", versionId: "v1" },
+    });
+    expect(restored.getQueryData(saved)).toEqual(rows);
+    expect(restored.getQueryData(workbook)).toEqual(version);
+    expect(restored.getQueryData(["precache-experiment-data", "saved"])).toEqual(flow);
+    expect(restored.getQueryData(discover)).toBeUndefined();
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("loads saved experiments and measurement protocols through search", async () => {
     const cache = new QueryClient();
     const saved = lists.experiments.listExperiments.queryOptions({ input: { scope: "related" } });
-    expect(saved.queryKey).toEqual([
-      ["experiments", "listExperiments"],
-      { input: { scope: "related" }, type: "query" },
-    ]);
     const data = [{ id: "saved" }];
     mockFetch
       .mockResolvedValueOnce(Response.json({ view: "experiment", data }))

@@ -36,6 +36,8 @@ const protocols = listView("protocol", zProtocolFilterQuery, zProtocolListRespon
 const macros = listView("macro", zMacroFilterQuery, zMacroListResponse);
 const workbooks = listView("workbook", zWorkbookFilterQuery, zWorkbookListResponse);
 const devices = listView("device", zIotDeviceFilterQuery, zIotDeviceListResponse);
+// The directory pages locally over public organizations and the caller's private ones.
+// Each row includes membershipStatus so the client can show the appropriate join action.
 const organizations = listView("organization", zOrganizationDirectoryQuery, zOrganizationDirectory);
 
 export const zSearchInput = z.discriminatedUnion("view", [
