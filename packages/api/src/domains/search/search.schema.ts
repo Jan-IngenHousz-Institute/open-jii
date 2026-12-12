@@ -1,12 +1,6 @@
 import { z } from "zod";
 
-/** Query params for global cross-entity search. */
-export const zGlobalSearchQuery = z.object({
-  query: z.string().trim().min(1).max(200).describe("Search term"),
-  // The backend overfetches `limit` per entity type and merges by score, so this also bounds the
-  // heaviest query the palette can issue (9 types x limit candidate rows).
-  limit: z.coerce.number().int().min(1).max(32).optional().default(20),
-});
+import { zListSort } from "../../shared/listing.ts";
 
 /** Entity types surfaced by global search (users are intentionally excluded — no profile page). */
 export const zSearchResultType = z.enum([
@@ -20,6 +14,24 @@ export const zSearchResultType = z.enum([
   "dashboard",
   "visualization",
 ]);
+
+export const zSearchTypes = z.array(zSearchResultType).min(1).max(zSearchResultType.options.length);
+const zTypeFilter = z.union([zSearchTypes, zSearchResultType.transform((value) => [value])]);
+
+/** Query params for global cross-entity search. */
+export const zGlobalSearchQuery = z.strictObject({
+  view: z.literal("global").optional(),
+  sort: zListSort(z.enum(["name"]))
+    .max(1)
+    .optional()
+    .describe("Sort by display name across resource kinds. Defaults to relevance."),
+  query: z.string().trim().min(1).max(200).describe("Search term"),
+  types: zTypeFilter.optional().describe("Only search these resource kinds"),
+  excludeTypes: zTypeFilter.optional().describe("Omit these kinds even when included in types"),
+  // The backend overfetches `limit` per entity type and merges by score, so this also bounds the
+  // heaviest query the palette can issue (9 types x limit candidate rows).
+  limit: z.coerce.number().int().min(1).max(32).optional().default(20),
+});
 
 /** A single normalized, ranked search result. */
 export const zSearchResult = z.object({

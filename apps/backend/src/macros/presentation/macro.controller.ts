@@ -5,7 +5,8 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { macroContract } from "@repo/api/domains/macro/macro.contract";
-import { DEFAULT_PAGE_SIZE, resolveListScope } from "@repo/api/shared/listing";
+import type { MacroFilterQuery } from "@repo/api/domains/macro/macro.schema";
+import { resolveListScope } from "@repo/api/shared/listing";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -13,8 +14,8 @@ import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { AppError, isSuccess } from "../../common/utils/fp-utils";
+import { listResponse } from "../../common/utils/list-response";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
-import { toPage } from "../../common/utils/pagination";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { AddCompatibleProtocolsUseCase } from "../application/use-cases/add-compatible-protocols/add-compatible-protocols";
 import { CreateMacroUseCase } from "../application/use-cases/create-macro/create-macro";
@@ -65,42 +66,11 @@ export class MacroController {
     });
   }
 
-  // One listing, two shapes: `page` presence is the only thing that switches it from a
-  // bare array to the paged envelope, so a caller that sends no page is untouched.
   @Implement(macroContract.listMacros)
   listMacros(@Session() session: UserSession) {
-    return implement(macroContract.listMacros).handler(async ({ input }) => {
-      const filter = {
-        search: input.search,
-        languages: input.language,
-        visibilities: input.visibility,
-        scope: resolveListScope(input),
-        userId: session.user.id,
-        sort: input.sort,
-      };
-
-      // A list shows names, not code, and the code made up most of each row.
-      const shape = <T extends { code?: string }>(rows: T[]) =>
-        input.fields === "summary" ? rows.map(({ code: _code, ...row }) => row) : rows;
-
-      if (input.page !== undefined) {
-        const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
-        const paged = await this.listMacrosUseCase.executePaginated(input.page, pageSize, filter);
-        if (paged.isSuccess()) {
-          return {
-            ...toPage(paged.value, input.page, pageSize, (items) => shape(formatDatesList(items))),
-            activityAvailable: paged.value.activityAvailable,
-          };
-        }
-        return throwOrpcFailure(paged, this.logger);
-      }
-
-      const result = await this.listMacrosUseCase.execute(filter);
-      if (result.isSuccess()) {
-        return shape(formatDatesList(result.value));
-      }
-      return throwOrpcFailure(result, this.logger);
-    });
+    return implement(macroContract.listMacros).handler(({ input }) =>
+      listMacros(this.listMacrosUseCase, session.user.id, input, this.logger),
+    );
   }
 
   @CanAccess({ resource: "macro", action: "read" })
@@ -230,4 +200,31 @@ export class MacroController {
       return throwOrpcFailure(result, this.logger);
     });
   }
+}
+
+export async function listMacros(
+  list: ListMacrosUseCase,
+  userId: string,
+  input: MacroFilterQuery,
+  logger: Logger,
+) {
+  const filter = {
+    userId,
+    search: input.search,
+    languages: input.language,
+    visibilities: input.visibility,
+    scope: resolveListScope(input),
+    sort: input.sort,
+  };
+  const result = await listResponse(
+    input,
+    logger,
+    () => list.execute(filter),
+    (page, size) => list.executePaginated(page, size, filter),
+  );
+  if (input.fields !== "summary") return result;
+  const summary = <T extends { code?: string }>({ code: _code, ...row }: T) => row;
+  return Array.isArray(result)
+    ? result.map(summary)
+    : { ...result, items: result.items.map(summary) };
 }

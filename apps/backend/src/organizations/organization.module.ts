@@ -88,6 +88,6 @@ import { OrganizationController } from "./presentation/organization.controller";
   ],
   // Global search composes the directory read, on the same visibility boundary the
   // listing uses.
-  exports: [OrganizationRepository, ListMyOrganizationsUseCase],
+  exports: [ListOrganizationsUseCase, OrganizationRepository, ListMyOrganizationsUseCase],
 })
 export class OrganizationModule {}

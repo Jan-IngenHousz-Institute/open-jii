@@ -5,15 +5,16 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
+import type { ExperimentFilterQuery } from "@repo/api/domains/experiment/experiment.schema";
 import { DEFAULT_HOME_EXPERIMENTS_LIMIT } from "@repo/api/domains/experiment/experiment.schema";
-import { DEFAULT_PAGE_SIZE, resolveListScope } from "@repo/api/shared/listing";
+import { resolveListScope } from "@repo/api/shared/listing";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
-import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
+import { formatDates } from "../../common/utils/date-formatter";
 import { AppError } from "../../common/utils/fp-utils";
+import { listResponse } from "../../common/utils/list-response";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
-import { toPage } from "../../common/utils/pagination";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { CreateExperimentUseCase } from "../application/use-cases/create-experiment/create-experiment";
 import { DeleteExperimentUseCase } from "../application/use-cases/delete-experiment/delete-experiment";
@@ -65,47 +66,11 @@ export class ExperimentController {
     });
   }
 
-  // One listing, two shapes: `page` presence is the only thing that switches it from a
-  // bare array to the paged envelope, so a caller that sends no page is untouched.
   @Implement(experimentContract.listExperiments)
   listExperiments(@Session() session: UserSession) {
-    return implement(experimentContract.listExperiments).handler(async ({ input }) => {
-      const scope = resolveListScope(input);
-
-      if (input.page !== undefined) {
-        const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
-        const paged = await this.listExperimentsUseCase.executePaginated(
-          session.user.id,
-          input.page,
-          pageSize,
-          scope,
-          input.status,
-          input.search,
-          input.sort,
-          input.visibility,
-        );
-        if (paged.isSuccess()) {
-          return {
-            ...toPage(paged.value, input.page, pageSize, formatDatesList),
-            activityAvailable: paged.value.activityAvailable,
-          };
-        }
-        return throwOrpcFailure(paged, this.logger);
-      }
-
-      const result = await this.listExperimentsUseCase.execute(
-        session.user.id,
-        scope,
-        input.status,
-        input.search,
-        input.sort,
-        input.visibility,
-      );
-      if (result.isSuccess()) {
-        return formatDatesList(result.value);
-      }
-      return throwOrpcFailure(result, this.logger);
-    });
+    return implement(experimentContract.listExperiments).handler(({ input }) =>
+      listExperiments(this.listExperimentsUseCase, session.user.id, input, this.logger),
+    );
   }
 
   // Declared ahead of `getExperiment`: routes register in this order, and
@@ -206,4 +171,25 @@ export class ExperimentController {
       return throwOrpcFailure(result, this.logger);
     });
   }
+}
+
+export function listExperiments(
+  list: ListExperimentsUseCase,
+  userId: string,
+  input: ExperimentFilterQuery,
+  logger: Logger,
+) {
+  const args = [
+    resolveListScope(input),
+    input.status,
+    input.search,
+    input.sort,
+    input.visibility,
+  ] as const;
+  return listResponse(
+    input,
+    logger,
+    () => list.execute(userId, ...args),
+    (page, size) => list.executePaginated(userId, page, size, ...args),
+  );
 }
