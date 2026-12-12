@@ -180,9 +180,14 @@ test("clearing a search on page two returns to page one with the same family and
     const current = new URL(page.url());
     expect(current.searchParams.get("page")).toBe("2");
     expect(current.searchParams.get("q")).toBe(token);
+    const trace = traces.get(page) ?? [];
+    const beforeClear = trace.length;
     const browse = waitForListBrowse(page, "protocol", { family: "multispeq" });
     await page.getByPlaceholder("Search protocols...", { exact: true }).clear();
     const request = new URL((await browse).url()).searchParams;
+    expect(trace.slice(beforeClear).filter((entry) => entry.event === "api-request")).toHaveLength(
+      1,
+    );
     expect(request.get("page")).toBe("1");
     expect(request.get("sort[0][field]")).toBe("name");
     expect(request.get("sort[0][direction]")).toBe("asc");

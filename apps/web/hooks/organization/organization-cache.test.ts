@@ -125,7 +125,7 @@ describe("organizationTeamFamilies", () => {
   });
 });
 
-it.each(["leave", "remove member", "delete team"])(
+it.each(["leave", "remove team member", "delete team"])(
   "clears private rows and refreshes the open list after %s",
   async (change) => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
@@ -136,6 +136,7 @@ it.each(["leave", "remove member", "delete team"])(
       orpc.macros.listMacros.queryKey({ input }),
       orpc.workbooks.listWorkbooks.queryKey({ input }),
       orpc.iot.listIotDevices.queryKey({ input }),
+      withPrincipal(orpc.search.globalSearch.queryKey({ input: { query: "leaf" } }), "me"),
     ];
     for (const key of [open, ...cached]) queryClient.setQueryData(key, ["private"]);
     const { result } = renderHook(

@@ -105,6 +105,8 @@ export function organizationTeamFamilies(): QueryKey[] {
 // Invalidation alone can show revoked rows until the next successful fetch.
 // Reset drops cached rows immediately and refetches only the mounted queries.
 export async function resetOrganizationResources(queryClient: QueryClient) {
+  // Membership and team invalidation already refetch an open palette.
+  queryClient.removeQueries({ queryKey: orpc.search.globalSearch.key(), type: "inactive" });
   const keys = [...allResourceCacheFamilies(), orpc.organizations.listOrganizationResources.key()];
   await Promise.all(keys.map((queryKey) => queryClient.resetQueries({ queryKey })));
 }
