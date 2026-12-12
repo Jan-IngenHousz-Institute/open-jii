@@ -28,6 +28,7 @@ import { VariantSchema } from "../../../common/modules/databricks/services/query
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import { ErrorCodes } from "../../../common/utils/error-codes";
 import { Result, success, failure, AppError, tryCatch } from "../../../common/utils/fp-utils";
+import { privateRead } from "../../../common/utils/private-read";
 import { AnnotationMergerService } from "../../application/services/annotation-merger.service";
 import { ContributorAnonymizerService } from "../../application/services/contributor-anonymizer.service";
 import { ExperimentDataSourceService } from "../../application/services/experiment-data-source.service";
@@ -1299,6 +1300,8 @@ export class ExperimentDataRepository {
   }
 
   private executeQuery(shape: TableShape, query: TableQuery): Promise<Result<SchemaData>> {
+    // A caller's deadline must not cancel an identical read for another caller.
+    if (privateRead.getStore()) return this.reads(shape).runQuery(query);
     const key = `${shape.source}:${JSON.stringify(query)}`;
     const running = this.readsInFlight.get(key);
     if (running !== undefined) {
@@ -1448,7 +1451,7 @@ export class ExperimentDataRepository {
         experimentId: read.experimentId,
         tableName: read.tableName,
         source: shape.source,
-        error: result.error.message,
+        errorCode: result.error.code,
       });
       return null;
     }

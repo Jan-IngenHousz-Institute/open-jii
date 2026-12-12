@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { once } from "events";
 import { createServer } from "http";
@@ -5,6 +6,7 @@ import type { Server, ServerResponse } from "http";
 
 import { PAGE_TOO_LARGE_MESSAGE } from "../../../../../experiments/core/models/experiment-data.model";
 import { AppError, assertFailure, assertSuccess } from "../../../../utils/fp-utils";
+import { privateRead } from "../../../../utils/private-read";
 import { ServingStoreConfigService } from "../config/config.service";
 import { ServingStoreClientService } from "./client.service";
 
@@ -214,6 +216,23 @@ describe("ServingStoreClientService", () => {
     expect(client.isStoreFailure(result.error)).toBe(true);
     expect(result.error.message).toBe(PAGE_TOO_LARGE_MESSAGE);
     expect(result.error.statusCode).toBe(400);
+  });
+
+  it("keeps the failed statement out of the driver and application logs during a private read", async () => {
+    answer = {
+      status: 500,
+      body: `Code: 47. DB::Exception: ${STATEMENT}. (UNKNOWN_IDENTIFIER) (version 25.8.33.6)`,
+    };
+    const reported = vi.spyOn(Logger.prototype, "error");
+    const driver = vi.spyOn(console, "error");
+    const result = await privateRead.run({ signal: new AbortController().signal }, () =>
+      client.query(STATEMENT),
+    );
+    assertFailure(result);
+    expect(result.error.code).toBe("SERVING_STORE_QUERY_FAILED");
+    expect(reported).toHaveBeenCalledOnce();
+    expect(reported.mock.calls[0][0]).not.toHaveProperty("error");
+    expect(driver).not.toHaveBeenCalled();
   });
 
   it("answers a failed read without its statement or the values in it", async () => {

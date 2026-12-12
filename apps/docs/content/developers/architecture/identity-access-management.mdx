@@ -118,6 +118,38 @@ app already holds can still call the tools for up to fifteen minutes after
 disconnection, until that token expires. Closing your account stops the tools
 from returning information for your account immediately.
 
+#### Reading experiment data
+
+An approved app can read measurements from any experiment you can open, including
+private experiments shared with you. Each call checks your access again. If the
+Data tab masks contributors, the app sees the same pseudonyms on every page.
+The app and its provider receive the results they request. Disconnecting the app
+cannot recall copies they already hold.
+
+1. Call `list_experiment_tables` with the experiment `id`. Each table has an
+   `identifier`, a display name, its columns and a row count.
+2. Call `read_experiment_rows` with the same `id` and the table's `identifier` as
+   `tableName`. The app receives the newest rows first. To request less data, pass
+   a list of column names in `columns` or narrow the results with `filters`.
+3. Check `totalRows` for the number of matching rows. If `nextPage` is a number,
+   repeat the request with `page` set to that number. Keep the same `pageSize`
+   and filters. A null `nextPage` means there are no more pages.
+
+The default and maximum page size is 100 rows. If the read times out after
+30 seconds, try a smaller `pageSize`. For example, to read ten measurement
+times from the raw data table, send these arguments to `read_experiment_rows`.
+
+```json
+{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "tableName": "raw_data",
+  "columns": ["timestamp"],
+  "pageSize": 10
+}
+```
+
+#### MCP availability
+
 The `external-agent-access` feature flag controls the route and its resource
 metadata. It starts disabled, with its first rollout condition set to the dev
 environment. With the flag off, the route returns 403 and resource discovery returns 404.

@@ -5,6 +5,7 @@ import { AxiosResponse, isAxiosError } from "axios";
 import { getAxiosErrorMessage } from "../../../../utils/axios-error";
 import { ErrorCodes } from "../../../../utils/error-codes";
 import { Result, AppError, tryCatch } from "../../../../utils/fp-utils";
+import { privateRead } from "../../../../utils/private-read";
 import { DatabricksAuthService } from "../auth/auth.service";
 import { DatabricksConfigService } from "../config/config.service";
 import {
@@ -43,8 +44,7 @@ export class DatabricksSqlService {
 
   /**
    * Every way a statement fails other than by its deadline, with the message the caller gets. The
-   * warehouse's text can quote the statement and a network error's names the host, so both stay
-   * in the log.
+   * warehouse can quote the statement, so private reads log only the failure category.
    */
   private static readonly FAILURES = {
     STATEMENT_REFUSED: () =>
@@ -75,7 +75,8 @@ export class DatabricksSqlService {
       msg: "Warehouse statement failed",
       errorCode: ErrorCodes.DATABRICKS_SQL_FAILED,
       operation: "executeSqlQuery",
-      detail,
+      kind,
+      ...(!privateRead.getStore() && { detail }),
     });
     return DatabricksSqlService.FAILURES[kind]();
   }
@@ -99,7 +100,10 @@ export class DatabricksSqlService {
         }
 
         const token = tokenResult.value;
-        this.logger.debug(`Executing SQL query in schema ${schemaName}: ${sqlStatement}`);
+        const read = privateRead.getStore();
+        if (!read) {
+          this.logger.debug(`Executing SQL query in schema ${schemaName}: ${sqlStatement}`);
+        }
 
         const host = this.configService.getHost();
         const statementUrl = `${host}${DatabricksSqlService.SQL_STATEMENTS_ENDPOINT}/`;
@@ -108,7 +112,7 @@ export class DatabricksSqlService {
           warehouse_id: this.configService.getWarehouseId(),
           schema: schemaName,
           catalog: this.configService.getCatalogName(),
-          wait_timeout: DatabricksSqlService.WAIT_TIMEOUT,
+          wait_timeout: read?.signal ? "30s" : DatabricksSqlService.WAIT_TIMEOUT,
           on_wait_timeout: "CANCEL",
           disposition: "INLINE",
           format: "JSON_ARRAY",
@@ -126,6 +130,7 @@ export class DatabricksSqlService {
                 Authorization: `Bearer ${token}`,
                 "Content-Type": "application/json",
               },
+              signal: read?.signal,
               timeout: 60000, // Longer timeout for SQL queries
             },
           );
@@ -146,7 +151,7 @@ export class DatabricksSqlService {
           const isDeadlineCancel = state === "CANCELED" && error === undefined;
           if (isDeadlineCancel) {
             throw AppError.timeout(
-              `The warehouse did not finish within ${DatabricksSqlService.WAIT_TIMEOUT}`,
+              `The warehouse did not finish within ${requestBody.wait_timeout}`,
               "WAREHOUSE_TIMEOUT",
             );
           }
@@ -165,7 +170,7 @@ export class DatabricksSqlService {
           msg: "Failed to execute SQL query",
           errorCode: ErrorCodes.DATABRICKS_SQL_FAILED,
           operation: "executeSqlQuery",
-          error,
+          ...(!privateRead.getStore() && { error }),
         });
         // Preserve AppError instances (e.g. badRequest for invalid column references)
         if (error instanceof AppError) {
@@ -211,6 +216,7 @@ export class DatabricksSqlService {
     try {
       const response: AxiosResponse<ResultChunk> = await this.httpService.axiosRef.get(url, {
         headers: { Authorization: `Bearer ${token}` },
+        signal: privateRead.getStore()?.signal,
         timeout: remainingMs,
       });
       return response.data;

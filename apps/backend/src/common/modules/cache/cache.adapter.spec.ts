@@ -10,6 +10,7 @@ import {
   CACHE_STORE as METRICS_CACHE_STORE,
 } from "../../../metrics/core/ports/cache.port";
 import { TestHarness } from "../../../test/test-harness";
+import { privateRead } from "../../utils/private-read";
 import { CacheAdapter } from "./cache.adapter";
 
 describe("CacheAdapter", () => {
@@ -36,6 +37,16 @@ describe("CacheAdapter", () => {
   });
 
   describe("tryCache", () => {
+    it("keeps a shared load private without giving it one caller's deadline", async () => {
+      const signal = new AbortController().signal;
+      await privateRead.run({ signal }, async () => {
+        const load = vi.fn(() => Promise.resolve(privateRead.getStore()));
+        const context = await cacheAdapter.tryCache("shared-columns", load);
+        expect(context).toEqual({});
+        expect(privateRead.getStore()?.signal).toBe(signal);
+      });
+    });
+
     it("should call fetchFn and cache the result on a cache miss", async () => {
       const fetchFn = vi.fn().mockResolvedValue({ id: "1", name: "Test" });
 

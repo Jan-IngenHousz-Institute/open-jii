@@ -138,6 +138,7 @@ import { ExperimentDataAnnotationsController } from "./presentation/experiment-d
 import { ExperimentDataExportsController } from "./presentation/experiment-data-exports.controller";
 import { ExperimentDataUploadsController } from "./presentation/experiment-data-uploads.controller";
 import { ExperimentDataController } from "./presentation/experiment-data.controller";
+import { ExperimentDataTools } from "./presentation/experiment-data.tools";
 import { ExperimentFlowsController } from "./presentation/experiment-flows.controller";
 import { ExperimentJoinCodeRedemptionController } from "./presentation/experiment-join-code-redemption.controller";
 import { ExperimentJoinCodesController } from "./presentation/experiment-join-codes.controller";
@@ -290,6 +291,7 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
     DeleteExperimentUseCase,
 
     // Experiment data use cases
+    ExperimentDataTools,
     GetExperimentDataUseCase,
     GetExperimentTablesUseCase,
     WatchExperimentTablesUseCase,
