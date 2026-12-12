@@ -79,10 +79,19 @@ test("a committed search cannot undo a newer departure flush", async ({ page }) 
   const search = await openList(page);
   const row = page.getByRole("link", { name: rowName }).first();
   const destination = await row.getAttribute("href");
+  const firstSearch = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === "/api/v1/search" &&
+      url.searchParams.get("view") === "experiment" &&
+      url.searchParams.get("query") === "Winter"
+    );
+  });
   await search.fill("Winter");
   await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Winter");
-  await page.waitForLoadState("networkidle");
-  await expect(row).toBeVisible();
+  expect((await firstSearch).ok()).toBe(true);
+  // The old rows remain visible but inert until the first search has rendered.
+  await row.click({ trial: true });
   // Freezing before the commit stalls Next's own handling of the native write, not the app's.
   await freeze(page);
   await search.fill("Winter Wheat");
