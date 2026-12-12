@@ -1090,7 +1090,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     }
 
     beforeEach(() => {
-      server.mount(contract.iot.listIotDevices, { body: [REGISTERED] });
+      server.mount("device", { body: [REGISTERED] });
       server.mount(contract.iot.createCalibrationRun, {
         status: 201,
         body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),

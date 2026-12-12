@@ -4,15 +4,13 @@ import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-import { contract } from "@repo/api/contract";
-
 import { MacroSearchDropdown, ProtocolSearchDropdown } from "./resource-search-dropdown";
 
 describe.each([
   {
     kind: "Macro",
     Dropdown: MacroSearchDropdown,
-    endpoint: contract.macros.listMacros,
+    endpoint: "macro" as const,
     rows: [
       createMacro({ name: "Temperature", createdByName: "Ada Lovelace" }),
       createMacro({ name: "Humidity", language: "r", createdByName: "Al Turing" }),
@@ -29,7 +27,7 @@ describe.each([
   {
     kind: "Protocol",
     Dropdown: ProtocolSearchDropdown,
-    endpoint: contract.protocols.listProtocols,
+    endpoint: "protocol" as const,
     rows: [
       createProtocol({ name: "Temperature", family: "minipar", createdByName: "Ada Lovelace" }),
       createProtocol({ name: "Humidity", family: "ambyte", createdByName: "Al Turing" }),

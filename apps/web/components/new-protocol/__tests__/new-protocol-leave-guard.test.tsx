@@ -7,13 +7,11 @@ import { act, render, renderHook, screen, userEvent } from "@/test/test-utils";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { contract } from "@repo/api/contract";
-
 import { NewProtocolForm } from "../new-protocol";
 
 beforeEach(() => {
   vi.mocked(useRouter().push).mockClear();
-  server.mount(contract.macros.listMacros, { body: [] });
+  server.mount("macro", { body: [] });
 });
 afterEach(() => sessionStorage.clear());
 

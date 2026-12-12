@@ -24,8 +24,8 @@ beforeEach(() => {
     isPending: false,
   } as ReturnType<typeof useSession>);
   // Pickers fetch lists at mount even when their popovers stay closed.
-  server.mount(contract.protocols.listProtocols, { body: [] });
-  server.mount(contract.macros.listMacros, { body: [] });
+  server.mount("protocol", { body: [] });
+  server.mount("macro", { body: [] });
   // The provenance row lives on this page now, and asks for the version list.
   server.mount(contract.workbooks.listWorkbookVersions, { body: [] });
 });

@@ -54,7 +54,7 @@ describe("<MacroCompatibleProtocolsCard />", () => {
       body: [],
     });
     server.mount(contract.macros.removeCompatibleProtocol, {});
-    server.mount(contract.protocols.listProtocols, {
+    server.mount("protocol", {
       body: mockAllProtocols,
     });
   });

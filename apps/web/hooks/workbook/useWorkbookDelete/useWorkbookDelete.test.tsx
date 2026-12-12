@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { createWorkbookDetail } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act, createTestQueryClient } from "@/test/test-utils";
@@ -69,7 +69,7 @@ describe("useWorkbookDelete", () => {
 
     await waitFor(() => {
       expect(invalidateSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ queryKey: orpc.workbooks.listWorkbooks.key() }),
+        expect.objectContaining({ queryKey: lists.workbooks.listWorkbooks.key() }),
       );
     });
   });

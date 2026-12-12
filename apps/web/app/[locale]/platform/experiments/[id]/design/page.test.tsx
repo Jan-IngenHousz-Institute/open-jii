@@ -116,7 +116,7 @@ const newerVersionSummary = createWorkbookVersionSummary({
 function mountDefaults() {
   server.mount(contract.experiments.getExperiment, { body: activeExperiment });
   server.mount(contract.experiments.getExperimentAccess, { body: accessPayload });
-  server.mount(contract.workbooks.listWorkbooks, { body: [] });
+  server.mount("workbook", { body: [] });
 }
 
 function mountWithWorkbook(overrides?: {
@@ -140,7 +140,7 @@ function mountWithWorkbook(overrides?: {
       ...(overrides?.canUpdateWorkbook === false ? { capabilities: readOnlyCapabilities } : {}),
     }),
   });
-  server.mount(contract.workbooks.listWorkbooks, { body: [] });
+  server.mount("workbook", { body: [] });
   server.mount(contract.workbooks.listWorkbookVersions, {
     body: overrides?.versions ?? [versionSummary],
   });
@@ -178,7 +178,7 @@ describe("ExperimentDesignPage", () => {
   it("displays loading skeleton when experiment is loading", () => {
     server.mount(contract.experiments.getExperiment, { delay: "infinite" });
     server.mount(contract.experiments.getExperimentAccess, { body: accessPayload });
-    server.mount(contract.workbooks.listWorkbooks, { body: [] });
+    server.mount("workbook", { body: [] });
 
     const { container } = render(<ExperimentDesignPage params={defaultProps.params} />);
 
@@ -189,7 +189,7 @@ describe("ExperimentDesignPage", () => {
   it("displays error state when experiment fails to load", async () => {
     server.mount(contract.experiments.getExperiment, { status: 500 });
     server.mount(contract.experiments.getExperimentAccess, { body: accessPayload });
-    server.mount(contract.workbooks.listWorkbooks, { body: [] });
+    server.mount("workbook", { body: [] });
 
     render(<ExperimentDesignPage params={defaultProps.params} />);
 
@@ -207,7 +207,7 @@ describe("ExperimentDesignPage", () => {
         experiment: { id: EXP_ID, status: "archived" },
       }),
     });
-    server.mount(contract.workbooks.listWorkbooks, { body: [] });
+    server.mount("workbook", { body: [] });
 
     render(<ExperimentDesignPage params={defaultProps.params} />);
 
@@ -294,7 +294,7 @@ describe("ExperimentDesignPage", () => {
   it("displays access loading skeleton", () => {
     server.mount(contract.experiments.getExperiment, { body: activeExperiment });
     server.mount(contract.experiments.getExperimentAccess, { delay: "infinite" });
-    server.mount(contract.workbooks.listWorkbooks, { body: [] });
+    server.mount("workbook", { body: [] });
 
     const { container } = render(<ExperimentDesignPage params={defaultProps.params} />);
 
@@ -304,7 +304,7 @@ describe("ExperimentDesignPage", () => {
   it("displays access error state", async () => {
     server.mount(contract.experiments.getExperiment, { body: activeExperiment });
     server.mount(contract.experiments.getExperimentAccess, { status: 500 });
-    server.mount(contract.workbooks.listWorkbooks, { body: [] });
+    server.mount("workbook", { body: [] });
 
     render(<ExperimentDesignPage params={defaultProps.params} />);
 

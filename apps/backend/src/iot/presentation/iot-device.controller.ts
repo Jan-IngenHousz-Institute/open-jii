@@ -4,13 +4,12 @@ import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { iotContract } from "@repo/api/domains/iot/iot.contract";
-import type { IotDeviceFilterQuery } from "@repo/api/domains/iot/iot.schema";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
-import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
+import { formatDates } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { DeviceDataSourceService } from "../application/services/device-data-source.service";
 import { BulkRegisterIotDevicesUseCase } from "../application/use-cases/bulk-register-iot-devices/bulk-register-iot-devices";
@@ -23,7 +22,6 @@ import { GetIotDeviceFirmwareHistoryUseCase } from "../application/use-cases/get
 import { GetIotDeviceUseCase } from "../application/use-cases/get-iot-device/get-iot-device";
 import { GetIotFleetMonitoringUseCase } from "../application/use-cases/get-iot-fleet-monitoring/get-iot-fleet-monitoring";
 import { IssueIotCredentialsUseCase } from "../application/use-cases/issue-iot-credentials/issue-iot-credentials";
-import { ListIotDevicesUseCase } from "../application/use-cases/list-iot-devices/list-iot-devices";
 import { RegisterIotDeviceUseCase } from "../application/use-cases/register-iot-device/register-iot-device";
 import { ReinstateIotDeviceUseCase } from "../application/use-cases/reinstate-iot-device/reinstate-iot-device";
 import { RetireIotDeviceUseCase } from "../application/use-cases/retire-iot-device/retire-iot-device";
@@ -38,7 +36,6 @@ export class IotDeviceController {
     private readonly registerIotDeviceUseCase: RegisterIotDeviceUseCase,
     private readonly bulkRegisterIotDevicesUseCase: BulkRegisterIotDevicesUseCase,
     private readonly ensureMobileDeviceUseCase: EnsureMobileDeviceUseCase,
-    private readonly listIotDevicesUseCase: ListIotDevicesUseCase,
     private readonly getIotDeviceUseCase: GetIotDeviceUseCase,
     private readonly getIotDeviceActivityUseCase: GetIotDeviceActivityUseCase,
     private readonly getDeviceMonitoringUseCase: GetDeviceMonitoringUseCase,
@@ -54,13 +51,6 @@ export class IotDeviceController {
     private readonly authz: AuthorizationService,
     private readonly dataSource: DeviceDataSourceService,
   ) {}
-
-  @Implement(iotContract.listIotDevices)
-  listIotDevices(@Session() session: UserSession) {
-    return implement(iotContract.listIotDevices).handler(({ input }) =>
-      listIotDevices(this.listIotDevicesUseCase, session.user.id, input, this.logger),
-    );
-  }
 
   // Declared before the {deviceId} routes: the static "monitoring" segment
   // must never be read as a device id.
@@ -331,17 +321,4 @@ export class IotDeviceController {
       return throwOrpcFailure(result, this.logger, "reinstateIotDevice");
     });
   }
-}
-
-export async function listIotDevices(
-  list: ListIotDevicesUseCase,
-  userId: string,
-  input: IotDeviceFilterQuery,
-  logger: Logger,
-) {
-  const result = await list.execute(userId, input);
-  if (result.isFailure()) return throwOrpcFailure(result, logger, "listIotDevices");
-  return Array.isArray(result.value)
-    ? formatDatesList(result.value)
-    : { ...result.value, items: formatDatesList(result.value.items) };
 }

@@ -5,7 +5,6 @@ import { act, renderHook, waitFor } from "@/test/test-utils";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { contract } from "@repo/api/contract";
 import { useSession } from "@repo/auth/client";
 
 import { useOrganizationsList } from "./useOrganizationsList";
@@ -31,13 +30,13 @@ describe("useOrganizationsList", () => {
       createOrganizationDirectoryEntry({ type: "non_profit", membershipStatus: "member" }),
       createOrganizationDirectoryEntry({ type: null, membershipStatus: "pending_request" }),
     ];
-    server.mount(contract.organizations.listOrganizations, { body: { organizations } });
+    server.mount("organization", { body: { organizations } });
     const { result } = renderHook(() => useOrganizationsList());
     await waitFor(() => expect(result.current.data?.items).toEqual(organizations));
   });
 
   it("pages the whole directory 20 rows at a time", async () => {
-    server.mount(contract.organizations.listOrganizations, {
+    server.mount("organization", {
       body: {
         organizations: Array.from({ length: 25 }, (_, index) =>
           createOrganizationDirectoryEntry({ id: `org-${index}` }),
@@ -60,7 +59,7 @@ describe("useOrganizationsList", () => {
 
   it("sends the URL's search, types and sort, across the whole directory", async () => {
     openOnUrl("/platform/organizations", `q=lab&type=university,non_profit&sort=${sort}`);
-    const spy = server.mount(contract.organizations.listOrganizations, {
+    const spy = server.mount("organization", {
       body: { organizations: [] },
     });
 
@@ -77,7 +76,7 @@ describe("useOrganizationsList", () => {
 
   it("waits for the session before asking", async () => {
     mockSession(null, true);
-    const spy = server.mount(contract.organizations.listOrganizations, {
+    const spy = server.mount("organization", {
       body: { organizations: [] },
     });
 

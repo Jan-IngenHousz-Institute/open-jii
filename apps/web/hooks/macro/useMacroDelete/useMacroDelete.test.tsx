@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { createMacroDetail } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act, createTestQueryClient } from "@/test/test-utils";
@@ -73,7 +73,7 @@ describe("useMacroDelete", () => {
 
     await waitFor(() => {
       expect(invalidate).toHaveBeenCalledWith({
-        queryKey: orpc.macros.listMacros.key(),
+        queryKey: lists.macros.listMacros.key(),
       });
     });
   });

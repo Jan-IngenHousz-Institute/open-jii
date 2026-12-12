@@ -4,21 +4,21 @@ import type { Visibility } from "@repo/api/domains/visibility/visibility.schema"
 import { DEFAULT_PAGE_SIZE, resolveListScope } from "@repo/api/shared/listing";
 import type { PaginationQuery } from "@repo/api/shared/listing";
 
+import { formatDatesList } from "../../common/utils/date-formatter";
+import { throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { toPage } from "../../common/utils/pagination";
 import type { ActivityFilter, ActivityListing } from "../../metrics/application/activity-listing";
-import { formatDatesList } from "./date-formatter";
-import { throwOrpcFailure } from "./orpc-fp";
-import { toPage } from "./pagination";
 
-/** Both search views and legacy lists use the same scope and visibility rules. */
+/** Use the same access filters for the four activity-backed lists. */
 export function listFilters<Sort>(
   userId: string,
   input: Parameters<typeof resolveListScope>[0] & {
-    search?: string;
+    query?: string;
     sort?: Sort;
     visibility?: Visibility[];
   },
 ) {
-  const { search, sort, visibility } = input;
+  const { query: search, sort, visibility } = input;
   return { userId, search, sort, scope: resolveListScope(input), visibilities: visibility };
 }
 

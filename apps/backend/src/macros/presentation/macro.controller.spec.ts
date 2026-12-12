@@ -4,7 +4,7 @@ import { StatusCodes } from "http-status-codes";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
 import type { MacroProtocolList } from "@repo/api/domains/macro/macro.schema";
-import { eq, macros, protocols, protocolMacros } from "@repo/database";
+import { protocols } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
@@ -16,7 +16,6 @@ import { CreateMacroUseCase } from "../application/use-cases/create-macro/create
 import { DeleteMacroUseCase } from "../application/use-cases/delete-macro/delete-macro";
 import { ExecuteMacroUseCase } from "../application/use-cases/execute-macro/execute-macro";
 import { GetMacroUseCase } from "../application/use-cases/get-macro/get-macro";
-import { ListMacrosUseCase } from "../application/use-cases/list-macros/list-macros";
 import { UpdateMacroUseCase } from "../application/use-cases/update-macro/update-macro";
 import type { MacroDto, CreateMacroDto, UpdateMacroDto } from "../core/models/macro.model";
 import { generateHashedFilename } from "../core/models/macro.model";
@@ -29,7 +28,6 @@ describe("MacroController", () => {
   let createMacroUseCase: CreateMacroUseCase;
   let executeMacroUseCase: ExecuteMacroUseCase;
   let getMacroUseCase: GetMacroUseCase;
-  let listMacrosUseCase: ListMacrosUseCase;
   let updateMacroUseCase: UpdateMacroUseCase;
   let deleteMacroUseCase: DeleteMacroUseCase;
 
@@ -46,7 +44,6 @@ describe("MacroController", () => {
     createMacroUseCase = testApp.module.get(CreateMacroUseCase);
     executeMacroUseCase = testApp.module.get(ExecuteMacroUseCase);
     getMacroUseCase = testApp.module.get(GetMacroUseCase);
-    listMacrosUseCase = testApp.module.get(ListMacrosUseCase);
     updateMacroUseCase = testApp.module.get(UpdateMacroUseCase);
     deleteMacroUseCase = testApp.module.get(DeleteMacroUseCase);
     // Authorization is enforced by the @CanAccess route guard against the real
@@ -254,297 +251,6 @@ describe("MacroController", () => {
       // Act & Assert
       await testApp
         .get(testApp.resolveOrpcPath(contract.macros.getMacro, { id: faker.string.uuid() }))
-        .expect(StatusCodes.UNAUTHORIZED);
-    });
-  });
-
-  it("keeps the default array order without counts and includes counts only for pages", async () => {
-    const alpha = await testApp.createMacro({ name: "Alpha", createdBy: testUserId });
-    const zulu = await testApp.createMacro({ name: "Zulu", createdBy: testUserId });
-    await testApp.database.update(macros).set({ sortOrder: 1 }).where(eq(macros.id, zulu.id));
-    const compatible = await testApp.createProtocol({ name: "Compatible", createdBy: testUserId });
-    await testApp.database.insert(protocolMacros).values({
-      macroId: zulu.id,
-      protocolId: compatible.id,
-    });
-    const path = testApp.resolveOrpcPath(contract.macros.listMacros);
-
-    const array: SuperTestResponse<{ id: string }[]> = await testApp
-      .get(path)
-      .withAuth(testUserId)
-      .expect(StatusCodes.OK);
-
-    expect(array.body.map((item) => item.id)).toEqual([zulu.id, alpha.id]);
-    for (const item of array.body) {
-      expect(item).not.toHaveProperty("compatibleProtocolCount");
-    }
-
-    const page: SuperTestResponse<{ items: { id: string; compatibleProtocolCount: number }[] }> =
-      await testApp
-        .get(path)
-        .query({ page: 1, fields: "summary" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-    expect(page.body.items.map((item) => [item.id, item.compatibleProtocolCount])).toEqual([
-      [zulu.id, 1],
-      [alpha.id, 0],
-    ]);
-  });
-
-  describe("listMacros paginated", () => {
-    it("returns the page envelope when a page is requested", async () => {
-      const response = await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .query({ page: 1, pageSize: 10 })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(response.body).toMatchObject({ page: 1, pageSize: 10, items: [] });
-    });
-
-    it("passes an explicit sort from the query string to the use case", async () => {
-      const spy = vi.spyOn(listMacrosUseCase, "executePaginated");
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .query({
-          page: 1,
-          "sort[0][field]": "protocols",
-          "sort[0][direction]": "desc",
-          "sort[1][field]": "name",
-          "sort[1][direction]": "asc",
-        })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(spy).toHaveBeenCalledWith(
-        1,
-        expect.any(Number),
-        expect.objectContaining({
-          sort: [
-            { field: "protocols", direction: "desc" },
-            { field: "name", direction: "asc" },
-          ],
-        }),
-      );
-    });
-
-    it("passes the indexed language and visibility arrays the web client sends", async () => {
-      const spy = vi
-        .spyOn(listMacrosUseCase, "executePaginated")
-        .mockResolvedValue(success({ items: [], totalCount: 0, activityAvailable: false }));
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .query("language[0]=r&language[1]=javascript&visibility[0]=private&page=1")
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(spy).toHaveBeenCalledWith(
-        1,
-        expect.any(Number),
-        expect.objectContaining({
-          languages: ["r", "javascript"],
-          visibilities: ["private"],
-        }),
-      );
-    });
-
-    it("rejects a sort field outside the allowlist", async () => {
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .query({ page: 1, "sort[0][field]": "invalid", "sort[0][direction]": "asc" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.BAD_REQUEST);
-    });
-
-    it("returns 500 when the paginated use case fails", async () => {
-      vi.spyOn(listMacrosUseCase, "executePaginated").mockResolvedValue(
-        failure(AppError.internal("Database error")),
-      );
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .query({ page: 1 })
-        .withAuth(testUserId)
-        .expect(StatusCodes.INTERNAL_SERVER_ERROR);
-    });
-  });
-
-  describe("listMacros", () => {
-    it("should successfully list macros", async () => {
-      // Arrange
-
-      const macroIds = [faker.string.uuid(), faker.string.uuid()];
-      const mockMacros: MacroDto[] = [
-        {
-          id: macroIds[0],
-          name: "Test Macro 1",
-          filename: generateHashedFilename(macroIds[0]),
-          description: "Test Description 1",
-          language: "python",
-          code: "dGVzdCBjb2RlIDE=", // base64 encoded "test code 1"
-          sortOrder: null,
-          forkedFrom: null,
-          organizationId: null,
-          visibility: "public",
-          createdBy: testUserId,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdByName: "Test User",
-        },
-        {
-          id: macroIds[1],
-          name: "Test Macro 2",
-          filename: generateHashedFilename(macroIds[1]),
-          description: "Test Description 2",
-          language: "javascript",
-          code: "dGVzdCBjb2RlIDI=", // base64 encoded "test code 2"
-          sortOrder: null,
-          forkedFrom: null,
-          organizationId: null,
-          visibility: "public",
-          createdBy: testUserId,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdByName: "Test User",
-        },
-      ];
-
-      vi.spyOn(listMacrosUseCase, "execute").mockResolvedValue(success(mockMacros));
-
-      // Act
-      const response = await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      // Assert
-      expect(response.body).toHaveLength(2);
-      expect((response.body as Record<string, unknown>[])[0]).toMatchObject({
-        name: "Test Macro 1",
-        language: "python",
-      });
-      expect((response.body as Record<string, unknown>[])[1]).toMatchObject({
-        name: "Test Macro 2",
-        language: "javascript",
-      });
-    });
-
-    it("leaves each macro's code out of a summary list, and keeps it otherwise", async () => {
-      const id = faker.string.uuid();
-      const macro: MacroDto = {
-        id,
-        name: "Summary Macro",
-        filename: generateHashedFilename(id),
-        description: null,
-        language: "python",
-        code: "c3VtbWFyeSBjb2Rl",
-        sortOrder: null,
-        forkedFrom: null,
-        organizationId: null,
-        visibility: "public",
-        createdBy: testUserId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdByName: "Test User",
-      };
-      vi.spyOn(listMacrosUseCase, "execute").mockResolvedValue(success([macro]));
-
-      const summary = await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .query({ fields: "summary" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-      const full = await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      expect(JSON.stringify(summary.body)).toContain("Summary Macro");
-      expect(JSON.stringify(summary.body)).not.toContain("c3VtbWFyeSBjb2Rl");
-      expect(JSON.stringify(full.body)).toContain("c3VtbWFyeSBjb2Rl");
-    });
-
-    it("should handle query parameters", async () => {
-      // Arrange
-      vi.spyOn(listMacrosUseCase, "execute").mockResolvedValue(success([]));
-
-      // Act
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .query({ search: "test", language: "python" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      // Assert
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(listMacrosUseCase.execute).toHaveBeenCalledWith({
-        search: "test",
-        languages: ["python"],
-        scope: "all",
-        userId: testUserId,
-      });
-    });
-
-    it("filters the unpaged list by a single language and visibility", async () => {
-      const r = await testApp.createMacro({
-        name: "Filtered r",
-        language: "r",
-        createdBy: testUserId,
-        visibility: "private",
-      });
-      const python = await testApp.createMacro({
-        name: "Filtered python",
-        language: "python",
-        createdBy: testUserId,
-        visibility: "private",
-      });
-
-      const response: SuperTestResponse<{ id: string }[]> = await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .query({ language: "r", visibility: "private" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-      const ids = response.body.map((macro) => macro.id);
-      expect(ids).toContain(r.id);
-      expect(ids).not.toContain(python.id);
-    });
-
-    it("rejects an unknown language and an unknown visibility", async () => {
-      const path = testApp.resolveOrpcPath(contract.macros.listMacros);
-
-      await testApp
-        .get(path)
-        .query({ language: "java" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.BAD_REQUEST);
-      await testApp
-        .get(path)
-        .query({ visibility: "hidden" })
-        .withAuth(testUserId)
-        .expect(StatusCodes.BAD_REQUEST);
-    });
-
-    it("should handle use case failure", async () => {
-      // Arrange
-      vi.spyOn(listMacrosUseCase, "execute").mockResolvedValue(
-        failure(AppError.internal("Database error")),
-      );
-
-      // Act & Assert
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
-        .withAuth(testUserId)
-        .expect(StatusCodes.INTERNAL_SERVER_ERROR);
-    });
-
-    it("should require authentication", async () => {
-      // Act & Assert
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
         .expect(StatusCodes.UNAUTHORIZED);
     });
   });
@@ -884,10 +590,6 @@ describe("MacroController", () => {
 
       await testApp
         .get(testApp.resolveOrpcPath(contract.macros.getMacro, { id: macroId }))
-        .expect(StatusCodes.UNAUTHORIZED);
-
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.macros.listMacros))
         .expect(StatusCodes.UNAUTHORIZED);
 
       await testApp

@@ -67,7 +67,7 @@ const fresh = createExperiment({ id: "22222222-2222-4222-8222-222222222222", nam
 describe("DeviceOnboardingPanel", () => {
   it("puts bound and selectable experiments in one list with one grammar", async () => {
     server.mount(contract.iot.listDeviceExperiments, { body: [boundExperiment] });
-    server.mount(contract.experiments.listExperiments, { body: [fresh] });
+    server.mount("experiment", { body: [fresh] });
 
     render(<DeviceOnboardingPanel device={device} />);
 
@@ -79,7 +79,7 @@ describe("DeviceOnboardingPanel", () => {
 
   it("shows the rail as a preview before anything is issued", async () => {
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [fresh] });
+    server.mount("experiment", { body: [fresh] });
 
     render(<DeviceOnboardingPanel device={device} />);
 
@@ -93,7 +93,7 @@ describe("DeviceOnboardingPanel", () => {
   it("previews a selected experiment before issuing, marked as new", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [fresh] });
+    server.mount("experiment", { body: [fresh] });
 
     render(<DeviceOnboardingPanel device={device} />);
 
@@ -105,7 +105,7 @@ describe("DeviceOnboardingPanel", () => {
 
   it("says why Onboard is disabled, right under the button", async () => {
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [fresh] });
+    server.mount("experiment", { body: [fresh] });
 
     render(<DeviceOnboardingPanel device={device} />);
 
@@ -118,7 +118,7 @@ describe("DeviceOnboardingPanel", () => {
   it("onboards the selection and resolves the rail in place", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [fresh] });
+    server.mount("experiment", { body: [fresh] });
     const spy = server.mount(contract.iot.onboardDevice, { body: config });
 
     render(<DeviceOnboardingPanel device={device} />);
@@ -139,7 +139,7 @@ describe("DeviceOnboardingPanel", () => {
   it("re-issues without a selection, which Onboard cannot do", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.listDeviceExperiments, { body: [boundExperiment] });
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
     const spy = server.mount(contract.iot.onboardDevice, { body: config });
 
     render(<DeviceOnboardingPanel device={device} />);
@@ -155,7 +155,7 @@ describe("DeviceOnboardingPanel", () => {
     const user = userEvent.setup();
     const second = createExperiment({ id: "33333333-3333-4333-8333-333333333333", name: "Second" });
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [fresh, second] });
+    server.mount("experiment", { body: [fresh, second] });
     server.mount(contract.iot.onboardDevice, { body: config });
 
     render(<DeviceOnboardingPanel device={device} />);
@@ -180,7 +180,7 @@ describe("DeviceOnboardingPanel", () => {
   it("sends includeWorkbook: false when the toggle is off", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [fresh] });
+    server.mount("experiment", { body: [fresh] });
     const spy = server.mount(contract.iot.onboardDevice, { body: config });
 
     render(<DeviceOnboardingPanel device={device} />);
@@ -196,7 +196,7 @@ describe("DeviceOnboardingPanel", () => {
   it("gates delivery on required answers and names the missing field in the rail", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [fresh] });
+    server.mount("experiment", { body: [fresh] });
     server.mount(contract.iot.onboardDevice, { body: configWithQuestion });
 
     render(<DeviceOnboardingPanel device={device} />);
@@ -221,7 +221,7 @@ describe("DeviceOnboardingPanel", () => {
 
   it("blocks onboarding for a device with no credentials and links to the fix", async () => {
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [fresh] });
+    server.mount("experiment", { body: [fresh] });
 
     render(<DeviceOnboardingPanel device={createIotDevice({ status: "registered" })} />);
 
@@ -237,7 +237,7 @@ describe("DeviceOnboardingPanel", () => {
 
   it("tells a retired device it cannot be onboarded, with no certificate to go and fix", async () => {
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [fresh] });
+    server.mount("experiment", { body: [fresh] });
 
     render(<DeviceOnboardingPanel device={createIotDevice({ status: "retired" })} />);
 
@@ -253,7 +253,7 @@ describe("DeviceOnboardingPanel", () => {
 
   it("surfaces a failed experiment list with a retry rather than an empty one", async () => {
     server.mount(contract.iot.listDeviceExperiments, { status: 500 });
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
 
     render(<DeviceOnboardingPanel device={device} />);
 
@@ -263,7 +263,7 @@ describe("DeviceOnboardingPanel", () => {
 
   it("keeps the experiment list loading while related experiments are pending", async () => {
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [], delay: "infinite" });
+    server.mount("experiment", { body: [], delay: "infinite" });
 
     const { container } = render(<DeviceOnboardingPanel device={device} />);
 
@@ -275,7 +275,7 @@ describe("DeviceOnboardingPanel", () => {
 
   it("says so when the viewer belongs to no experiments", async () => {
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
 
     render(<DeviceOnboardingPanel device={device} />);
 
@@ -291,7 +291,7 @@ describe("DeviceOnboardingPanel", () => {
       }),
     );
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: many });
+    server.mount("experiment", { body: many });
 
     render(<DeviceOnboardingPanel device={device} />);
 
@@ -308,7 +308,7 @@ describe("DeviceOnboardingPanel", () => {
   it("toasts a failed removal and closes the confirm either way", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.listDeviceExperiments, { body: [boundExperiment] });
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
     server.mount(contract.experiments.removeExperimentDevice, {
       status: 500,
       body: { message: "boom" },
@@ -339,7 +339,7 @@ describe("DeviceOnboardingPanel", () => {
   it("removes a bound experiment through the row menu, after a confirm", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.listDeviceExperiments, { body: [boundExperiment] });
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
     const spy = server.mount(contract.experiments.removeExperimentDevice, {
       status: 204,
       body: undefined,

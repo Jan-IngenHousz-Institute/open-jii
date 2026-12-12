@@ -4,8 +4,6 @@ import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { afterEach, describe, it, expect, vi } from "vitest";
 
-import { contract } from "@repo/api/contract";
-
 import { ListExperiments } from "../list-experiments";
 
 const helpLink = () => document.querySelector('a[href*="/guide/get-started/quick-start"]');
@@ -26,7 +24,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("ListExperiments", () => {
   it("has no create, archive, transfer links or my/all toggle", () => {
-    server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
+    server.mount("experiment", { body: listEnvelope([]) });
 
     render(<ListExperiments />);
 
@@ -38,7 +36,7 @@ describe("ListExperiments", () => {
 
   it("focuses the search when the link asks for it", () => {
     openOnUrl("/platform/experiments", "focus=search");
-    server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
+    server.mount("experiment", { body: listEnvelope([]) });
 
     render(<ListExperiments />);
 
@@ -46,7 +44,7 @@ describe("ListExperiments", () => {
   });
 
   it("leaves focus alone on a plain visit", () => {
-    server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
+    server.mount("experiment", { body: listEnvelope([]) });
 
     render(<ListExperiments />);
 
@@ -54,7 +52,7 @@ describe("ListExperiments", () => {
   });
 
   it("links rows to their detail pages", async () => {
-    server.mount(contract.experiments.listExperiments, {
+    server.mount("experiment", {
       body: listEnvelope([createExperiment({ id: "1", name: "Exp 1" })]),
     });
 
@@ -65,7 +63,7 @@ describe("ListExperiments", () => {
   });
 
   it("offers status and visibility filters with their value labels", async () => {
-    server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
+    server.mount("experiment", { body: listEnvelope([]) });
     render(<ListExperiments />);
 
     const user = userEvent.setup();
@@ -85,7 +83,7 @@ describe("ListExperiments", () => {
     const replace = vi.spyOn(window.history, "replaceState");
     replace.mockClear();
     replace.mockClear();
-    const spy = server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
+    const spy = server.mount("experiment", { body: listEnvelope([]) });
     render(<ListExperiments />);
 
     const { user, values } = await openFilterRow("filters.status");
@@ -103,7 +101,7 @@ describe("ListExperiments", () => {
   });
 
   it("shows the empty message and help link", async () => {
-    server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
+    server.mount("experiment", { body: listEnvelope([]) });
 
     render(<ListExperiments />);
 
@@ -112,7 +110,7 @@ describe("ListExperiments", () => {
   });
 
   it("shows the search message", async () => {
-    server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
+    server.mount("experiment", { body: listEnvelope([]) });
 
     render(<ListExperiments />);
     await userEvent
@@ -124,7 +122,7 @@ describe("ListExperiments", () => {
 
   it("shows the filtered message", async () => {
     openOnUrl("/platform/experiments", "visibility=private");
-    server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
+    server.mount("experiment", { body: listEnvelope([]) });
 
     render(<ListExperiments />);
 
@@ -133,7 +131,7 @@ describe("ListExperiments", () => {
 
   describe("archived", () => {
     it("offers only the visibility filter", async () => {
-      server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
+      server.mount("experiment", { body: listEnvelope([]) });
       render(<ListExperiments archived />);
 
       const user = userEvent.setup();
@@ -144,7 +142,7 @@ describe("ListExperiments", () => {
     });
 
     it("links rows to the archive detail page", async () => {
-      server.mount(contract.experiments.listExperiments, {
+      server.mount("experiment", {
         body: listEnvelope([createExperiment({ id: "1", name: "Old Exp" })]),
       });
 
@@ -155,7 +153,7 @@ describe("ListExperiments", () => {
     });
 
     it("shows the empty message without a help link", async () => {
-      server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
+      server.mount("experiment", { body: listEnvelope([]) });
 
       render(<ListExperiments archived />);
 

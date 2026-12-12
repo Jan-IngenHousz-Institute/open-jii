@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists } from "@/lib/orpc";
 import { createProtocol } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
@@ -180,7 +180,7 @@ describe("useProtocolCreate", () => {
 
     await waitFor(() => {
       expect(invalidate).toHaveBeenCalledWith({
-        queryKey: orpc.protocols.listProtocols.key(),
+        queryKey: lists.protocols.listProtocols.key(),
       });
     });
   });

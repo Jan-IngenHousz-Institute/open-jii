@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { createSession } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen } from "@/test/test-utils";
@@ -65,12 +65,12 @@ describe.each([
     section: "experiments",
     route: experiments,
     filter: { status: "active" },
-    key: orpc.experiments.listExperiments.queryKey({ input: { page: 1 } }),
+    key: lists.experiments.listExperiments.queryKey({ input: { page: 1 } }),
   },
   {
     section: "experiments-archive",
     route: archive,
-    key: orpc.experiments.listExperiments.queryKey({
+    key: lists.experiments.listExperiments.queryKey({
       input: { page: 1, status: ["archived"], scope: "related" },
     }),
   },
@@ -78,18 +78,18 @@ describe.each([
     section: "macros",
     route: macros,
     filter: { language: "r" },
-    key: orpc.macros.listMacros.queryKey({ input: { page: 1, fields: "summary" } }),
+    key: lists.macros.listMacros.queryKey({ input: { page: 1, fields: "summary" } }),
   },
   {
     section: "protocols",
     route: protocols,
     filter: { family: "multispeq" },
-    key: orpc.protocols.listProtocols.queryKey({ input: { page: 1 } }),
+    key: lists.protocols.listProtocols.queryKey({ input: { page: 1 } }),
   },
   {
     section: "workbooks",
     route: workbooks,
-    key: orpc.workbooks.listWorkbooks.queryKey({ input: { page: 1 } }),
+    key: lists.workbooks.listWorkbooks.queryKey({ input: { page: 1 } }),
   },
 ])("$section page", ({ section, route, filter, key }) => {
   const renderPage = async (view: Record<string, string | undefined> = {}) =>
@@ -127,7 +127,7 @@ describe("shared list prefetch", () => {
 
   it.each([{ q: "" }, { page: "1" }])("treats %o as the default view", async (view) => {
     await renderPage(view);
-    expect(keys).toEqual([orpc.experiments.listExperiments.queryKey({ input: { page: 1 } })]);
+    expect(keys).toEqual([lists.experiments.listExperiments.queryKey({ input: { page: 1 } })]);
   });
 
   it.each([
@@ -145,12 +145,12 @@ describe("shared list prefetch", () => {
 
 it("prefetches exactly the unpaged fleet and groups on the devices page", async () => {
   expect(await devicesMetadata({ params })).toEqual({ title: "iot.devices.title" });
-  server.mount(contract.iot.listIotDevices, { body: [] });
+  server.mount("device", { body: [] });
   server.mount(contract.iot.listIotDeviceGroups, { body: [] });
   render(<DevicesPage />);
   expect(screen.getByTestId("devices")).toBeInTheDocument();
   expect(keys).toEqual([
-    orpc.iot.listIotDevices.queryKey({ input: {} }),
+    lists.iot.listIotDevices.queryKey({ input: {} }),
     orpc.iot.listIotDeviceGroups.queryKey(),
   ]);
 });
@@ -168,7 +168,7 @@ describe("organization directory", () => {
     expect(screen.getByTestId("organizations")).toBeInTheDocument();
     expect(keys).toEqual([
       [
-        ...orpc.organizations.listOrganizations.queryKey({ input: { scope: "all" } }),
+        ...lists.organizations.listOrganizations.queryKey({ input: { scope: "all" } }),
         { principal: "user-ana" },
       ],
     ]);

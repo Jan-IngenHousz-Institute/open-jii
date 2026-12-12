@@ -1,5 +1,5 @@
 import { listQueryKeys } from "@/hooks/list-query-keys";
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import type { QueryKey } from "@tanstack/react-query";
 
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
@@ -18,7 +18,7 @@ const RESOURCE_CACHE_FAMILIES: Record<SharingResourceType, () => QueryKey[]> = {
   macro: () => [orpc.macros.getMacro.key(), ...listQueryKeys.macros()],
   protocol: () => [orpc.protocols.getProtocol.key(), ...listQueryKeys.protocols()],
   workbook: () => [orpc.workbooks.getWorkbook.key(), ...listQueryKeys.workbooks()],
-  device: () => [orpc.iot.getIotDevice.key(), orpc.iot.listIotDevices.key()],
+  device: () => [orpc.iot.getIotDevice.key(), lists.iot.listIotDevices.key()],
   device_group: () => [orpc.iot.getIotDeviceGroup.key(), orpc.iot.listIotDeviceGroups.key()],
   calibration_definition: () => [
     orpc.iot.getCalibrationDefinition.key(),
@@ -63,7 +63,7 @@ export function resourceCacheKeys(
     case "device":
       return [
         orpc.iot.getIotDevice.queryKey({ input: { deviceId: resourceId } }),
-        orpc.iot.listIotDevices.key(),
+        lists.iot.listIotDevices.key(),
       ];
     case "device_group":
       return [

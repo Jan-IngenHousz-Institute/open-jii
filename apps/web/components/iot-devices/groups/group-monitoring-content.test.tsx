@@ -33,7 +33,7 @@ type MonitoringBody = Pick<IotDeviceGroupMonitoring, "members"> &
   Partial<Omit<IotDeviceGroupMonitoring, "members">>;
 
 function mountMonitoring(body: MonitoringBody) {
-  server.mount(contract.experiments.listExperiments, { body: [] });
+  server.mount("experiment", { body: [] });
   return server.mount(contract.iot.getIotDeviceGroupMonitoring, {
     body: ({ query, url }: SpyCall): IotDeviceGroupMonitoring => {
       const params = new URL(url).searchParams;
@@ -389,7 +389,7 @@ describe("GroupMonitoringContent", () => {
 
   it("offers a retry that refetches after a failure", async () => {
     const user = userEvent.setup();
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
     const monitoring = server.mount(contract.iot.getIotDeviceGroupMonitoring, {
       status: 500,
     });

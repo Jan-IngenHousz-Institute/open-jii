@@ -23,7 +23,7 @@ describe("MacroPicker", () => {
   it("opens the popover and shows macro list", async () => {
     const user = userEvent.setup();
     const macros = [createMacro({ id: "m1", name: "Data Processor", language: "python" })];
-    server.mount(contract.macros.listMacros, { body: macros });
+    server.mount("macro", { body: macros });
 
     renderPicker();
 
@@ -38,7 +38,7 @@ describe("MacroPicker", () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     const macros = [createMacro({ id: "m1", name: "NDVI Calculator", language: "python" })];
-    server.mount(contract.macros.listMacros, { body: macros });
+    server.mount("macro", { body: macros });
 
     renderPicker(onSelect);
 
@@ -65,7 +65,7 @@ describe("MacroPicker", () => {
 
   it("shows create form when user clicks 'Create new macro'", async () => {
     const user = userEvent.setup();
-    server.mount(contract.macros.listMacros, { body: [] });
+    server.mount("macro", { body: [] });
 
     renderPicker();
 
@@ -90,7 +90,7 @@ describe("MacroPicker", () => {
     const onSelect = vi.fn();
     const newMacro = createMacro({ id: "new-m1", name: "New Macro", language: "python" });
 
-    server.mount(contract.macros.listMacros, { body: [] });
+    server.mount("macro", { body: [] });
     server.mount(contract.macros.createMacro, { body: newMacro, status: 201 });
 
     renderPicker(onSelect);
@@ -124,7 +124,7 @@ describe("MacroPicker", () => {
 
   it("navigates back from create form to search", async () => {
     const user = userEvent.setup();
-    server.mount(contract.macros.listMacros, { body: [] });
+    server.mount("macro", { body: [] });
 
     renderPicker();
 
@@ -151,7 +151,7 @@ describe("MacroPicker", () => {
     const inFlight = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const spy = server.mount(contract.macros.listMacros, { status: 500, unblock: inFlight });
+    const spy = server.mount("macro", { status: 500, unblock: inFlight });
 
     renderPicker();
     await user.click(screen.getByRole("button", { name: /add macro/i }));
@@ -168,7 +168,7 @@ describe("MacroPicker", () => {
 
   it("credits each macro's author through the translated line, and only when named", async () => {
     const user = userEvent.setup();
-    server.mount(contract.macros.listMacros, {
+    server.mount("macro", {
       body: [
         createMacro({ id: "a1", name: "Named", createdByName: "Ada Lovelace" }),
         createMacro({ id: "a2", name: "Nameless", createdByName: undefined }),
@@ -185,7 +185,7 @@ describe("MacroPicker", () => {
 
   it("trims surrounding whitespace from the search query", async () => {
     const user = userEvent.setup();
-    const spy = server.mount(contract.macros.listMacros, { body: [] });
+    const spy = server.mount("macro", { body: [] });
 
     renderPicker();
     await user.click(screen.getByRole("button", { name: /add macro/i }));

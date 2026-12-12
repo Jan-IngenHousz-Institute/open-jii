@@ -38,7 +38,7 @@ describe("DeviceGroupPage", () => {
     server.mount(contract.iot.listIotDeviceGroupMembers, {
       body: [createDeviceGroupMember({ name: "Gateway One" })],
     });
-    server.mount(contract.iot.listIotDevices, { body: [] });
+    server.mount("device", { body: [] });
 
     render(<DeviceGroupPage />);
 

@@ -13,7 +13,7 @@ import { QueryClient, dehydrate, hydrate } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { orpc, orpcClient } from "./orpc";
+import { orpc } from "./orpc";
 import { createOrpcClientWithCookie } from "./server-orpc";
 
 describe("resource search over HTTP", () => {
@@ -83,7 +83,7 @@ describe("resource search over HTTP", () => {
     const browser = new QueryClient();
     hydrate(browser, dehydrate(serverCache));
     const query = experimentsListQuery(orpc, input);
-    const key = orpc.experiments.listExperiments.queryKey({ input });
+    const key = [["experiments", "listExperiments"], { type: "query", input }];
     expect(query.queryKey).toEqual(key);
     expect(browser.getQueryData(key)).toEqual(page);
     await browser.invalidateQueries({ queryKey: listQueryKeys.experiments()[0] });
@@ -101,7 +101,7 @@ describe("resource search over HTTP", () => {
     await cache.fetchQuery(first);
     expect(cache.getQueryData(first.queryKey)).toEqual(data);
     expect(cache.getQueryData(second.queryKey)).toBeUndefined();
-    const protocols = orpc.protocols.listProtocols.queryKey({ input: { search: "leaf" } });
+    const protocols = lists.protocols.listProtocols.queryKey({ input: { search: "leaf" } });
     cache.setQueryData(protocols, []);
     const { result } = renderHook(() => useUpdateOrganizationTeam("org"), { queryClient: cache });
     await result.current.mutateAsync({ teamId: "team", name: "canopy" });
@@ -110,15 +110,10 @@ describe("resource search over HTTP", () => {
     expect(cache.getQueryState(first.queryKey)?.isInvalidated).toBe(true);
   });
 
-  it("leaves other list consumers on their original route and rejects a mismatched view", async () => {
+  it("rejects a mismatched view", async () => {
     server.use(
-      http.get(`${API_URL}/api/v1/workbooks`, ({ request }) => {
-        expect(new URL(request.url).searchParams.get("search")).toBe("maize");
-        return HttpResponse.json([]);
-      }),
       http.get(`${API_URL}/api/v1/search`, () => HttpResponse.json({ view: "device", data: [] })),
     );
-    expect(await orpcClient.workbooks.listWorkbooks({ search: "maize" })).toEqual([]);
     await expect(lists.workbooks.listWorkbooks.call({})).rejects.toThrow(
       "Unexpected resource search response",
     );

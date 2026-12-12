@@ -4,8 +4,6 @@ import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { contract } from "@repo/api/contract";
-
 import { AnalysisPanel } from "../analysis-panel";
 
 const mockMacros = [
@@ -31,7 +29,7 @@ const mockMacros = [
 
 describe("<AnalysisPanel />", () => {
   beforeEach(() => {
-    server.mount(contract.macros.listMacros, {
+    server.mount("macro", {
       body: ({ query }: SpyCall) => {
         return query.search
           ? mockMacros.filter((m) => m.name.toLowerCase().includes(query.search.toLowerCase()))

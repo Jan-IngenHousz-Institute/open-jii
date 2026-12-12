@@ -5,7 +5,6 @@ import {
   organizationDirectoryQuery,
 } from "~/shared/api/directory-queries";
 import { lists } from "~/shared/api/list-queries";
-import { orpc } from "~/shared/api/orpc";
 import { configureAuthRefresh, orpcFetch } from "~/shared/api/orpc-fetch";
 import { deferred } from "~/shared/testing/deferred";
 
@@ -76,7 +75,7 @@ describe("orpcFetch", () => {
     const query = experimentDirectoryQuery("a", "leaf");
     const result = await cache.fetchInfiniteQuery(query);
     expect(result.pages).toEqual([data]);
-    await cache.invalidateQueries({ queryKey: orpc.experiments.listExperiments.key() });
+    await cache.invalidateQueries({ queryKey: lists.experiments.listExperiments.key() });
     expect(cache.getQueryState(query.queryKey)?.isInvalidated).toBe(true);
   });
 
@@ -91,7 +90,7 @@ describe("orpcFetch", () => {
     const cache = new QueryClient();
     await cache.fetchQuery(organizationDirectoryQuery("a"));
     const key = [
-      ...orpc.organizations.listOrganizations.queryKey({ input: { scope: "all" } }),
+      ...lists.organizations.listOrganizations.queryKey({ input: { scope: "all" } }),
       { principal: "a" },
     ];
     expect(cache.getQueryData(key)).toEqual(data);
@@ -122,59 +121,16 @@ describe("orpcFetch", () => {
     ]);
   });
 
-  it("loads measurement protocols on a server that requires a keyword", async () => {
-    mockFetch
-      .mockResolvedValueOnce(new Response(null, { status: 400 }))
-      .mockResolvedValueOnce(Response.json([]));
-    await expect(lists.protocols.listProtocols.call({})).resolves.toEqual([]);
-    const request = mockFetch.mock.calls[1][0] as Request;
-    expect(new URL(request.url).pathname).toBe("/api/v1/protocols");
-  });
-
-  it.each([
-    { search: undefined, failure: new Response(null, { status: 400 }) },
-    { search: "leaf", failure: Response.json({ results: [] }) },
-    { search: "x".repeat(201), failure: new Response(null, { status: 400 }) },
-  ])("opens Discover on an older API for search $search", async ({ search, failure }) => {
-    const data = { items: [], page: 1, totalPages: 1, totalCount: 0 };
-    mockFetch
-      .mockResolvedValueOnce(failure)
-      .mockImplementationOnce((request: Request, init: RequestInit) => {
-        const url = new URL(request.url);
-        expect(url.pathname).toBe("/api/v1/experiments");
-        expect(url.searchParams.get("search")).toBe(search ?? null);
-        expect(url.searchParams.get("page")).toBe("1");
-        expect(new Headers(init.headers).get("Cookie")).toBe(SESSION);
-        return Promise.resolve(Response.json(data));
-      });
-    const result = await new QueryClient().fetchInfiniteQuery(
-      experimentDirectoryQuery("a", search),
-    );
-    expect(result.pages).toEqual([data]);
-  });
-
-  it("checks Home membership on the original route when the API requires a keyword", async () => {
-    const data = { organizations: [{ membershipStatus: "member" }] };
-    mockFetch
-      .mockResolvedValueOnce(new Response(null, { status: 400 }))
-      .mockImplementationOnce((request: Request) => {
-        const url = new URL(request.url);
-        expect(url.pathname).toBe("/api/v1/organizations");
-        expect(Object.fromEntries(url.searchParams)).toEqual({ scope: "related" });
-        return Promise.resolve(Response.json(data));
-      });
-    expect(
-      await new QueryClient().fetchQuery(organizationDirectoryQuery("a", { scope: "related" })),
-    ).toEqual(data);
-  });
-
-  it.each([400, 403, 500])("does not retry a rejected keyword search (%i)", async (status) => {
-    mockFetch.mockResolvedValueOnce(new Response(null, { status }));
-    await expect(
-      new QueryClient().fetchQuery(organizationDirectoryQuery("a", { search: "leaf" })),
-    ).rejects.toMatchObject({ status });
-    expect(mockFetch).toHaveBeenCalledOnce();
-  });
+  it.each([400, 403, 500])(
+    "does not retry a failed browse on retired routes (%i)",
+    async (status) => {
+      mockFetch.mockResolvedValueOnce(new Response(null, { status }));
+      await expect(
+        new QueryClient().fetchQuery(organizationDirectoryQuery("a")),
+      ).rejects.toMatchObject({ status });
+      expect(mockFetch).toHaveBeenCalledOnce();
+    },
+  );
 
   it("keeps Home membership private after a terminal 401 while the next account loads", async () => {
     const cache = new QueryClient();

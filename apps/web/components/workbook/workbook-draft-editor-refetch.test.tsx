@@ -20,8 +20,8 @@ function setupWorkbook(cell: WorkbookCell) {
   const workbookId = workbook.id;
   let stored = workbook;
   const detail = server.mount(contract.workbooks.getWorkbook, { body: () => stored });
-  server.mount(contract.protocols.listProtocols, { body: [] });
-  server.mount(contract.macros.listMacros, { body: [] });
+  server.mount("protocol", { body: [] });
+  server.mount("macro", { body: [] });
   const queryClient = createTestQueryClient();
   const queryKey = orpc.workbooks.getWorkbook.queryKey({ input: { id: workbookId } });
 

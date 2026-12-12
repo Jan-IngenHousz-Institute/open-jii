@@ -2,8 +2,12 @@ import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
 import type { GlobalSearchResponse } from "@repo/api/domains/search/search.schema";
+import { eq, protocols, macros, protocolMacros } from "@repo/database";
 
+import { AppError, failure } from "../../common/utils/fp-utils";
+import { ListMacrosUseCase } from "../../macros/application/use-cases/list-macros/list-macros";
 import { TestHarness } from "../../test/test-harness";
+import { ListWorkbooksUseCase } from "../../workbooks/application/use-cases/list-workbooks/list-workbooks";
 
 describe("SearchController", () => {
   const testApp = TestHarness.App;
@@ -97,8 +101,16 @@ describe("SearchController", () => {
     });
   });
 
+  it.each(["experiments", "protocols", "macros", "workbooks", "organizations", "devices"])(
+    "does not serve the retired GET /api/v1/%s",
+    async (collection) => {
+      const response = await testApp.get("/api/v1/" + collection).withAuth(userId);
+      expect([StatusCodes.NOT_FOUND, StatusCodes.METHOD_NOT_ALLOWED]).toContain(response.status);
+    },
+  );
+
   it.each([undefined, "Greencanopy"])(
-    "matches list rows and metadata for query %j",
+    "serves complete rows and pages for query %j",
     async (query) => {
       const name = "Greencanopy";
       await testApp.createExperiment({ name, userId, status: "active" });
@@ -108,46 +120,179 @@ describe("SearchController", () => {
       await testApp.createIotDevice({ name, createdBy: userId });
       const organizationId = await testApp.createOrganization(name, { visibility: "public" });
       await testApp.addOrganizationMember(organizationId, userId, "member");
-
-      for (const [view, procedure, options] of [
-        ["experiment", contract.experiments.listExperiments, {}],
-        ["experiment", contract.experiments.listExperiments, { page: 1, scope: "all" }],
-        ["protocol", contract.protocols.listProtocols, {}],
-        ["protocol", contract.protocols.listProtocols, { page: 1 }],
-        ["macro", contract.macros.listMacros, { fields: "summary" }],
-        ["workbook", contract.workbooks.listWorkbooks, {}],
-        ["device", contract.iot.listIotDevices, {}],
-        ["macro", contract.macros.listMacros, { fields: "summary", page: 1 }],
-        ["workbook", contract.workbooks.listWorkbooks, { page: 1 }],
-        ["device", contract.iot.listIotDevices, { page: 1 }],
-        ["organization", contract.organizations.listOrganizations, {}],
-        ["organization", contract.organizations.listOrganizations, { scope: "related" }],
-      ] as const) {
-        const expected = await testApp
-          .get(testApp.resolveOrpcPath(procedure))
-          .withAuth(userId)
-          .query({ search: query, ...options })
+      for (const view of ["experiment", "macro", "workbook", "protocol", "device"]) {
+        const params = { query, view, ...(view === "macro" ? { fields: "summary" } : {}) };
+        const picker = await search().query(params).expect(StatusCodes.OK);
+        const page = await search()
+          .query({ ...params, page: 1 })
           .expect(StatusCodes.OK);
-        const response = await search()
-          .query({ query, view, ...options })
-          .expect(StatusCodes.OK);
-        expect(response.body).toEqual({ view, data: expected.body as unknown });
-        expect(response.text).toContain(name);
-        if (view === "organization") {
-          expect(response.body).toMatchObject({
-            data: {
-              organizations: [
-                expect.objectContaining({ id: organizationId, membershipStatus: "member" }),
-              ],
-            },
-          });
+        expect(picker.body).toMatchObject({ view, data: [{ name }] });
+        expect(page.body).toMatchObject({
+          view,
+          data: { items: [{ name }], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 },
+        });
+        if (view === "macro") {
+          expect(picker.text).not.toContain('"code":');
+          expect(page.text).not.toContain('"code":');
+          const full = await search().query({ query, view }).expect(StatusCodes.OK);
+          expect(full.body).toHaveProperty("data.0.code");
         }
-        if (view === "macro") expect(response.text).not.toContain('"code":');
       }
+      const directory = await search()
+        .query({ view: "organization", query, scope: "related" })
+        .expect(StatusCodes.OK);
+      expect(directory.body).toMatchObject({
+        view: "organization",
+        data: { organizations: [{ id: organizationId, membershipStatus: "member" }] },
+      });
+    },
+  );
+
+  it("filters experiments by membership, multiple statuses and visibility", async () => {
+    for (const status of ["active", "stale", "published"] as const) {
+      await testApp.createExperiment({ name: status, userId, status });
+    }
+    await testApp.createExperiment({
+      name: "unrelated",
+      status: "active",
+      visibility: "public",
+      userId: await testApp.createTestUser(),
+    });
+    const result = await search()
+      .query(
+        "view=experiment&filter=member&status[0]=active&status[1]=stale&visibility[0]=private&visibility[1]=public&sort[0][field]=name&sort[0][direction]=asc",
+      )
+      .expect(StatusCodes.OK);
+    expect(result.body).toMatchObject({ data: [{ name: "active" }, { name: "stale" }] });
+  });
+
+  it("honours single and indexed protocol and macro filters", async () => {
+    await testApp.createProtocol({
+      name: "A",
+      family: "ambyte",
+      createdBy: userId,
+      visibility: "private",
+    });
+    await testApp.createProtocol({
+      name: "B",
+      family: "multispeq",
+      createdBy: userId,
+      visibility: "private",
+    });
+    await testApp.createMacro({
+      name: "C",
+      language: "r",
+      createdBy: userId,
+      visibility: "private",
+    });
+    await testApp.createMacro({
+      name: "D",
+      language: "javascript",
+      createdBy: userId,
+      visibility: "private",
+    });
+    for (const [view, field, first, second, name] of [
+      ["protocol", "family", "ambyte", "multispeq", "A"],
+      ["macro", "language", "r", "javascript", "C"],
+    ]) {
+      const picker = await search()
+        .query({ view, [field]: first, visibility: "private" })
+        .expect(StatusCodes.OK);
+      expect(picker.body).toMatchObject({ data: [{ name }] });
+      const page = await search()
+        .query(
+          `view=${view}&${field}[0]=${first}&${field}[1]=${second}&visibility[0]=private&page=1`,
+        )
+        .expect(StatusCodes.OK);
+      expect(page.body).toMatchObject({ data: { totalCount: 2 } });
+    }
+  });
+
+  it("keeps picker order and adds compatibility counts only on pages", async () => {
+    const alpha = await testApp.createProtocol({ name: "Alpha", createdBy: userId });
+    const zulu = await testApp.createProtocol({ name: "Zulu", createdBy: userId });
+    const first = await testApp.createMacro({ name: "Alpha", createdBy: userId });
+    const last = await testApp.createMacro({ name: "Zulu", createdBy: userId });
+    await testApp.database.update(protocols).set({ sortOrder: 1 }).where(eq(protocols.id, zulu.id));
+    await testApp.database.update(macros).set({ sortOrder: 1 }).where(eq(macros.id, last.id));
+    await testApp.database.insert(protocolMacros).values({ macroId: last.id, protocolId: zulu.id });
+    for (const [view, ids, count] of [
+      ["protocol", [zulu.id, alpha.id], "compatibleMacroCount"],
+      ["macro", [last.id, first.id], "compatibleProtocolCount"],
+    ] as const) {
+      const picker = await search().query({ view }).expect(StatusCodes.OK);
+      expect(picker.body).toMatchObject({ data: ids.map((id) => ({ id })) });
+      expect(picker.text).not.toContain(count);
+      const page = await search()
+        .query({ view, page: 1, fields: view === "macro" ? "summary" : undefined })
+        .expect(StatusCodes.OK);
+      expect(page.body).toMatchObject({
+        data: {
+          items: [
+            { id: ids[0], [count]: 1 },
+            { id: ids[1], [count]: 0 },
+          ],
+        },
+      });
+    }
+  });
+
+  it("applies the ordered macro sort criteria before paging", async () => {
+    const list = vi.spyOn(testApp.module.get(ListMacrosUseCase), "executePaginated");
+    await search()
+      .query(
+        "view=macro&page=1&sort[0][field]=protocols&sort[0][direction]=desc&sort[1][field]=name&sort[1][direction]=asc",
+      )
+      .expect(StatusCodes.OK);
+    expect(list).toHaveBeenCalledWith(
+      1,
+      20,
+      expect.objectContaining({
+        sort: [
+          { field: "protocols", direction: "desc" },
+          { field: "name", direction: "asc" },
+        ],
+      }),
+    );
+  });
+
+  it("honours explicit workbook scope over the alias and retains totals past the end", async () => {
+    await testApp.createWorkbook({
+      name: "open",
+      visibility: "public",
+      createdBy: await testApp.createTestUser(),
+    });
+    const mine = await search()
+      .query({ view: "workbook", filter: "my", visibility: "public" })
+      .expect(StatusCodes.OK);
+    expect(mine.body).toEqual({ view: "workbook", data: [] });
+    const page = await search()
+      .query(
+        "view=workbook&filter=my&scope=all&visibility[0]=private&visibility[1]=public&page=5&pageSize=10&sort[0][field]=usedBy&sort[0][direction]=desc",
+      )
+      .expect(StatusCodes.OK);
+    expect(page.body).toMatchObject({
+      data: { items: [], totalCount: 1, totalPages: 1, page: 5, pageSize: 10 },
+    });
+  });
+
+  it.each(["execute", "executePaginated"] as const)(
+    "returns 500 on a failed list %s",
+    async (method) => {
+      vi.spyOn(testApp.module.get(ListWorkbooksUseCase), method).mockResolvedValue(
+        failure(AppError.internal("db unavailable")),
+      );
+      await search()
+        .query({ view: "workbook", page: method === "execute" ? undefined : 1 })
+        .expect(StatusCodes.INTERNAL_SERVER_ERROR);
     },
   );
 
   it.each([
+    "view=workbook&page=0",
+    "view=workbook&visibility=hidden",
+    "view=macro&language=unknown",
+    "view=protocol&family=mobile",
     "view=macro&status=active",
     "view=experiment&sort[0][field]=language&sort[0][direction]=asc",
     "view=protocol&limit=1",

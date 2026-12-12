@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 /**
@@ -15,8 +15,8 @@ export const useAddCompatibleProtocol = (macroId: string) => {
           queryClient.invalidateQueries({
             queryKey: orpc.macros.listCompatibleProtocols.queryKey({ input: { id: macroId } }),
           }),
-          queryClient.invalidateQueries({ queryKey: orpc.protocols.listProtocols.key() }),
-          queryClient.invalidateQueries({ queryKey: orpc.macros.listMacros.key() }),
+          queryClient.invalidateQueries({ queryKey: lists.protocols.listProtocols.key() }),
+          queryClient.invalidateQueries({ queryKey: lists.macros.listMacros.key() }),
         ]);
       },
     }),

@@ -5,8 +5,6 @@ import {
   zGranteeTeamsPathParams,
   zMyOrganizationList,
   zOrganizationDeletionBlockers,
-  zOrganizationDirectory,
-  zOrganizationDirectoryQuery,
   zOrganizationIdPathParam,
   zOrganizationMembers,
   zOrganizationProfile,
@@ -32,26 +30,6 @@ import {
  * which needs them as the default target of the resource create pickers.
  */
 export const organizationContract = {
-  /**
-   * The directory: non-personal organizations the caller may see — every public one,
-   * plus the private ones they belong to. `membershipStatus` per row is what the join
-   * CTA keys off.
-   *
-   * Unpaged, and every matching row comes back: this is the only listing of
-   * organizations there is, so "all" has to mean all. The payload is therefore
-   * unbounded in the number of organizations — an accepted trade.
-   */
-  listOrganizations: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/organizations",
-      successStatus: 200,
-      deprecated: true,
-      description:
-        "Use GET /api/v1/search?view=organization with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
-    })
-    .input(zOrganizationDirectoryQuery)
-    .output(zOrganizationDirectory),
   /**
    * Organizations the caller belongs to, personal workspace included and flagged.
    * Declared on the users domain path because it is a fact about the caller.

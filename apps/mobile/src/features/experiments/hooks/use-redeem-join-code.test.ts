@@ -13,8 +13,8 @@ const { mockRedeemJoinCode, mockToastError, mockToastSuccess } = vi.hoisted(() =
 
 vi.mock("~/shared/api/orpc", () => ({
   orpc: {
+    search: { globalSearch: { call: vi.fn() } },
     experiments: {
-      listExperiments: { key: () => ["experiments", "list"] },
       getExperimentAccess: { key: () => ["experiments", "access"] },
       resolveJoinCode: { key: () => ["experiments", "join-code"] },
       redeemJoinCode: {
@@ -53,7 +53,7 @@ function invalidatedKeys() {
 }
 
 const ALL_THREE = [
-  ["experiments", "list"],
+  [["experiments", "listExperiments"], {}],
   ["experiments", "access"],
   ["experiments", "join-code"],
 ];

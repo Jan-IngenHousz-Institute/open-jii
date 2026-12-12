@@ -20,7 +20,7 @@ beforeEach(() => openOnUrl("/platform/devices", ""));
 
 describe("IotDevicesTableView", () => {
   it("keeps a Filter menu with search and route-wide registration actions out of the toolbar", async () => {
-    const spy = server.mount(contract.iot.listIotDevices, {
+    const spy = server.mount("device", {
       body: devicePage([createIotDevice({ name: "Alpha" })]),
     });
     render(<IotDevicesTableView />);
@@ -32,7 +32,7 @@ describe("IotDevicesTableView", () => {
   });
 
   it("opens bulk registration from the header event", async () => {
-    server.mount(contract.iot.listIotDevices, {
+    server.mount("device", {
       body: devicePage([createIotDevice({ name: "Alpha" })]),
     });
     server.mount(contract.iot.listIotDeviceGroups, { body: [] });
@@ -46,7 +46,7 @@ describe("IotDevicesTableView", () => {
 
   it("requests the next page and renders the server's order without re-sorting it", async () => {
     const user = userEvent.setup();
-    const spy = server.mount(contract.iot.listIotDevices, {
+    const spy = server.mount("device", {
       body: (call: SpyCall) =>
         devicePage(
           [createIotDevice({ name: call.query.page === "2" ? "Page two" : "Page one" })],
@@ -63,7 +63,7 @@ describe("IotDevicesTableView", () => {
   });
 
   it("disables both pagination buttons for a one-page result", async () => {
-    server.mount(contract.iot.listIotDevices, {
+    server.mount("device", {
       body: devicePage([createIotDevice({ name: "Alpha" })]),
     });
     render(<IotDevicesTableView />);
@@ -74,7 +74,7 @@ describe("IotDevicesTableView", () => {
 
   it("makes stale rows and pagination inert while the next page loads", async () => {
     const user = userEvent.setup();
-    server.mount(contract.iot.listIotDevices, {
+    server.mount("device", {
       body: devicePage([createIotDevice({ name: "Page one" })], 1, 2),
     });
     render(<IotDevicesTableView />);
@@ -83,7 +83,7 @@ describe("IotDevicesTableView", () => {
     const unblock = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const spy = server.mount(contract.iot.listIotDevices, {
+    const spy = server.mount("device", {
       body: devicePage([createIotDevice({ name: "Page two" })], 2, 2),
       unblock,
     });
@@ -111,7 +111,7 @@ describe("IotDevicesTableView", () => {
 
   it("keeps the existing responsive table and room for the search placeholder", async () => {
     const longName = "A very long field deployment sensor name that must not consume the table";
-    server.mount(contract.iot.listIotDevices, {
+    server.mount("device", {
       body: devicePage([createIotDevice({ name: longName, serialNumber: "SERIAL-1" })]),
     });
     render(<IotDevicesTableView />);
@@ -134,13 +134,13 @@ describe("IotDevicesTableView", () => {
   it("keeps search, filters and chips on load errors and retries the current view", async () => {
     openOnUrl("/platform/devices", "q=Alpha&status=registered");
     const user = userEvent.setup();
-    server.mount(contract.iot.listIotDevices, { status: 401 });
+    server.mount("device", { status: 401 });
     render(<IotDevicesTableView />);
     expect(await screen.findByText("iot.devices.loadError")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("iot.devices.searchPlaceholder")).toHaveValue("Alpha");
     expect(screen.getByRole("button", { name: /common.filter/ })).toBeVisible();
     expect(screen.getByRole("button", { name: "common.removeFilterValue" })).toBeVisible();
-    const spy = server.mount(contract.iot.listIotDevices, {
+    const spy = server.mount("device", {
       body: devicePage([createIotDevice({ name: "Alpha" })]),
     });
     await user.click(screen.getByRole("button", { name: "errors.tryAgain" }));
@@ -151,7 +151,7 @@ describe("IotDevicesTableView", () => {
   });
 
   it("shows the registry empty state and still opens bulk registration", async () => {
-    server.mount(contract.iot.listIotDevices, { body: devicePage([]) });
+    server.mount("device", { body: devicePage([]) });
     server.mount(contract.iot.listIotDeviceGroups, { body: [] });
     render(<IotDevicesTableView />);
     await screen.findByText("iot.devices.empty.title");
@@ -162,7 +162,7 @@ describe("IotDevicesTableView", () => {
   });
 
   it("searches on the server and distinguishes no matches from an empty registry", async () => {
-    server.mount(contract.iot.listIotDevices, {
+    server.mount("device", {
       body: (call: SpyCall) =>
         devicePage(call.query.search ? [] : [createIotDevice({ name: "Alpha" })]),
     });
@@ -178,7 +178,7 @@ describe("IotDevicesTableView", () => {
 
   it("shows server status counts, multi-selects values and adds removable chips", async () => {
     const user = userEvent.setup();
-    const spy = server.mount(contract.iot.listIotDevices, {
+    const spy = server.mount("device", {
       body: devicePage([createIotDevice({ name: "Alpha" })]),
     });
     render(<IotDevicesTableView />);
@@ -197,7 +197,7 @@ describe("IotDevicesTableView", () => {
 
   it("offers all families without counts", async () => {
     const user = userEvent.setup();
-    const spy = server.mount(contract.iot.listIotDevices, {
+    const spy = server.mount("device", {
       body: devicePage([createIotDevice({ name: "Alpha" })]),
     });
     render(<IotDevicesTableView />);
@@ -212,7 +212,7 @@ describe("IotDevicesTableView", () => {
     "sorts %s both ways and resets sorting",
     async (column) => {
       const user = userEvent.setup();
-      const spy = server.mount(contract.iot.listIotDevices, {
+      const spy = server.mount("device", {
         body: devicePage([createIotDevice({ name: "Alpha" })]),
       });
       render(<IotDevicesTableView />);

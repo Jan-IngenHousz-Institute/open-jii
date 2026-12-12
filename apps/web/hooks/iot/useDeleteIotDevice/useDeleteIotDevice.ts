@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface DeleteIotDeviceProps {
@@ -11,7 +11,7 @@ export const useDeleteIotDevice = (props: DeleteIotDeviceProps = {}) => {
   return useMutation(
     orpc.iot.deleteIotDevice.mutationOptions({
       onSettled: async () => {
-        await queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDevices.key() });
+        await queryClient.invalidateQueries({ queryKey: lists.iot.listIotDevices.key() });
         await queryClient.invalidateQueries({ queryKey: orpc.iot.getIotDevice.key() });
         // Deleting a device cascades its experiment bindings away.
         await queryClient.invalidateQueries({

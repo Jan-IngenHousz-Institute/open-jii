@@ -25,7 +25,7 @@ describe("ProtocolPicker", () => {
     const protocols = [
       createProtocol({ id: "p1", name: "Photosynthesis v2", family: "multispeq" }),
     ];
-    server.mount(contract.protocols.listProtocols, { body: protocols });
+    server.mount("protocol", { body: protocols });
 
     renderPicker();
 
@@ -43,7 +43,7 @@ describe("ProtocolPicker", () => {
       createProtocol({ id: "p1", name: "Leaf Absorbance", sortOrder: 0 }),
       createProtocol({ id: "p2", name: "SPAD Measurement", family: "minipar", sortOrder: null }),
     ];
-    server.mount(contract.protocols.listProtocols, { body: protocols });
+    server.mount("protocol", { body: protocols });
 
     renderPicker(onSelect);
 
@@ -77,7 +77,7 @@ describe("ProtocolPicker", () => {
 
   it("shows 'Create new protocol' button that opens create form", async () => {
     const user = userEvent.setup();
-    server.mount(contract.protocols.listProtocols, { body: [] });
+    server.mount("protocol", { body: [] });
 
     renderPicker();
 
@@ -102,7 +102,7 @@ describe("ProtocolPicker", () => {
     const onSelect = vi.fn();
     const newProtocol = createProtocol({ id: "new-p1", name: "New Protocol" });
 
-    server.mount(contract.protocols.listProtocols, { body: [] });
+    server.mount("protocol", { body: [] });
     server.mount(contract.protocols.createProtocol, { body: newProtocol, status: 201 });
 
     renderPicker(onSelect);
@@ -136,7 +136,7 @@ describe("ProtocolPicker", () => {
 
   it("shows Back button to return to search from create form", async () => {
     const user = userEvent.setup();
-    server.mount(contract.protocols.listProtocols, { body: [] });
+    server.mount("protocol", { body: [] });
 
     renderPicker();
 
@@ -164,7 +164,7 @@ describe("ProtocolPicker", () => {
     const errorResponse = new Promise<void>((resolve) => {
       releaseError = resolve;
     });
-    const spy = server.mount(contract.protocols.listProtocols, {
+    const spy = server.mount("protocol", {
       status: 500,
       unblock: errorResponse,
     });
@@ -186,7 +186,7 @@ describe("ProtocolPicker", () => {
 
   it("credits each protocol's author through the translated line, and only when named", async () => {
     const user = userEvent.setup();
-    server.mount(contract.protocols.listProtocols, {
+    server.mount("protocol", {
       body: [
         createProtocol({ id: "a1", name: "Named", createdByName: "Ada Lovelace" }),
         createProtocol({ id: "a2", name: "Nameless", createdByName: undefined }),
@@ -203,7 +203,7 @@ describe("ProtocolPicker", () => {
 
   it("trims surrounding whitespace from the search query", async () => {
     const user = userEvent.setup();
-    const spy = server.mount(contract.protocols.listProtocols, { body: [] });
+    const spy = server.mount("protocol", { body: [] });
 
     renderPicker();
     await user.click(screen.getByRole("button", { name: /add protocol/i }));

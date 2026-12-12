@@ -17,7 +17,6 @@ vi.mock("~/shared/api/orpc", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   return {
     orpc: createTanstackQueryUtils({
-      organizations: { listOrganizations: vi.fn<() => Promise<unknown>>() },
       search: {
         globalSearch: async ({ view, ...input }: { view: string; query?: string }) => ({
           view,

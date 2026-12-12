@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner-native";
+import { lists } from "~/shared/api/list-queries";
 import { orpc } from "~/shared/api/orpc";
 import { useTranslation } from "~/shared/i18n";
 
@@ -18,7 +19,7 @@ export function useCancelMyJoinRequest() {
       onSettled: () =>
         Promise.all([
           queryClient.invalidateQueries({
-            queryKey: orpc.organizations.listOrganizations.key(),
+            queryKey: lists.organizations.listOrganizations.key(),
           }),
           queryClient.invalidateQueries({
             queryKey: orpc.organizations.getOrganization.key(),
