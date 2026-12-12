@@ -413,11 +413,15 @@ pnpm cms:lab-navigation apply --footer-id <id> --footer-version <n> --environmen
 ```
 
 `inspect` refuses a footer that is unpublished, archived or has unpublished edits, because publishing
-it would also publish someone else's draft. It reuses a published button that already points at Lab
-and refuses when more than one does. `apply` writes only when the footer is still at the version you
-reviewed and the named environment is the configured one. It creates and publishes the button if
-needed, appends it to the lists that lack it and publishes the footer. A second run changes nothing.
-Every write lands in `.claude/contentful-writes.log`.
+it would also publish someone else's draft. It reuses a published button pointing at Lab only if
+it has no pending edits and its label is `openJII Lab` in every configured locale. If a label is
+missing or different, ask the content owner to correct it and republish the button. If more than
+one button points at Lab, resolve the duplicate in Contentful first.
+
+`apply` writes only when the footer is still at the version you reviewed and the named environment
+matches the configured one. It creates and publishes the button if needed, appends it to the lists
+that lack it and publishes the footer. A second run changes nothing. Every write lands in
+`.claude/contentful-writes.log`.
 
 If `apply` stops partway through, check the entries in the same Contentful environment.
 

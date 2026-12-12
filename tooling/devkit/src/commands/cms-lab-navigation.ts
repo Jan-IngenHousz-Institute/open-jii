@@ -125,7 +125,8 @@ export class LabNavigation {
       );
     }
 
-    const locale = defaultLocaleOf(await this.client.getLocales());
+    const locales = await this.client.getLocales();
+    const locale = defaultLocaleOf(locales);
     const found = await this.client.listEntries("componentButton", {
       "fields.url": labUrl,
       limit: "10",
@@ -137,10 +138,20 @@ export class LabNavigation {
       );
     }
     const existing = buttons.at(0);
-    if (existing && !isCleanlyPublished(existing)) {
-      throw new Error(
-        `Button ${existing.sys.id} points at ${labUrl} but has unpublished edits or is not published; resolve it in Contentful first`,
-      );
+    if (existing) {
+      if (!isCleanlyPublished(existing)) {
+        throw new Error(
+          `Button ${existing.sys.id} points at ${labUrl} but has unpublished edits or is not published; resolve it in Contentful first`,
+        );
+      }
+      const invalidLabels = locales
+        .filter(({ code }) => valueOf(existing, "label", code) !== labLabel)
+        .map(({ code }) => code);
+      if (invalidLabels.length > 0) {
+        throw new Error(
+          `Button ${existing.sys.id} must be labelled "${labLabel}" for ${invalidLabels.join(", ")}. Ask the content owner to correct the labels and republish the button in Contentful.`,
+        );
+      }
     }
 
     const navigation = valueOf(footer, "navigationButtons", locale);

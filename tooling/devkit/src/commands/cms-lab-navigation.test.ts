@@ -266,6 +266,28 @@ describe("apply", () => {
     ]);
   });
 
+  it.each([
+    {
+      code: "en-US",
+      label: { ...buttonFields(locales).label, "en-US": "Equipment" },
+      menu: [link("lab1")],
+    },
+    { code: "de-DE", label: { ...buttonFields(locales).label, "de-DE": "Geräte" }, menu: [] },
+    { code: "nl-NL", label: { "en-US": labLabel, "de-DE": labLabel }, menu: [] },
+  ])(
+    "refuses to reuse a Lab button without the expected $code label",
+    async ({ code, label, menu }) => {
+      const { fake, navigation } = setup();
+      fake.seed("lab1", "componentButton", { ...buttonFields(locales), label });
+      fake.footer([link("lab1")], menu);
+
+      const reason = `Button lab1 must be labelled "${labLabel}" for ${code}`;
+      await expect(navigation.inspect("footer1")).rejects.toThrow(reason);
+      await expect(navigation.apply("footer1", 3, "master")).rejects.toThrow(reason);
+      expect(fake.writes()).toEqual([]);
+    },
+  );
+
   it("writes nothing when the Lab button is already in both lists", async () => {
     const { fake, navigation } = setup();
     fake.labButton();
