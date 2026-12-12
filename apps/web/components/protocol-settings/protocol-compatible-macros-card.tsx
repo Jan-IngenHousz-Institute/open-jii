@@ -3,16 +3,11 @@
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { SettingsCard } from "@/components/shared/settings-card";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useLocale } from "@/hooks/useLocale";
-import { orpc } from "@/lib/orpc";
 import { getMacroLanguageBadgeTone, getMacroLanguageLabel } from "@/util/macro-language";
-import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, FileCode2, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import type { MacroListEntry } from "@repo/api/domains/macro/macro.schema";
-import { listItems } from "@repo/api/shared/listing";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { Card } from "@repo/ui/components/card";
@@ -20,7 +15,7 @@ import { Card } from "@repo/ui/components/card";
 import { useAddCompatibleMacro } from "../../hooks/protocol/useAddCompatibleMacro/useAddCompatibleMacro";
 import { useProtocolCompatibleMacros } from "../../hooks/protocol/useProtocolCompatibleMacros/useProtocolCompatibleMacros";
 import { useRemoveCompatibleMacro } from "../../hooks/protocol/useRemoveCompatibleMacro/useRemoveCompatibleMacro";
-import { MacroSearchWithDropdown } from "../macro-search-with-dropdown";
+import { MacroSearchDropdown } from "../resource-search-dropdown";
 
 interface ProtocolCompatibleMacrosCardProps {
   protocolId: string;
@@ -40,39 +35,6 @@ export function ProtocolCompatibleMacrosCard({
   const { mutateAsync: addMacros, isPending: isAdding } = useAddCompatibleMacro(protocolId);
   const { mutateAsync: removeMacro, isPending: isRemoving } = useRemoveCompatibleMacro(protocolId);
 
-  // Macro search for the add dropdown
-  const [macroSearch, setMacroSearch] = useState("");
-  const [debouncedMacroSearch, isDebounced] = useDebounce(macroSearch, 300);
-  const { data: macroResponse } = useQuery(
-    orpc.macros.listMacros.queryOptions({
-      input: { search: debouncedMacroSearch || undefined, fields: "summary" },
-    }),
-  );
-
-  // Narrowed to the array shape: no `page` is sent here, so the response is always
-  // the bare list. Deletable once this caller migrates to the envelope.
-  const macroData = macroResponse ? listItems(macroResponse) : undefined;
-  const macroList = macroData;
-
-  const compatibleMacroIds = useMemo(
-    () => new Set(compatibleMacros.map((entry) => entry.macro.id)),
-    [compatibleMacros],
-  );
-
-  // Filter out already-linked macros from the search dropdown
-  const availableMacros: MacroListEntry[] = useMemo(
-    () => (macroList ?? []).filter((m) => !compatibleMacroIds.has(m.id)),
-    [macroList, compatibleMacroIds],
-  );
-
-  const handleAddMacro = async (macroId: string) => {
-    await addMacros({
-      id: protocolId,
-      macroIds: [macroId],
-    });
-    setMacroSearch("");
-  };
-
   const handleRemoveMacro = async (macroId: string) => {
     await removeMacro({
       id: protocolId,
@@ -83,15 +45,13 @@ export function ProtocolCompatibleMacrosCard({
   const content = (
     <>
       {/* Add macro dropdown */}
-      <MacroSearchWithDropdown
-        availableMacros={availableMacros}
-        value=""
+      <MacroSearchDropdown
+        excludeIds={compatibleMacros.map(({ macro }) => macro.id)}
         placeholder={t("protocolSettings.addCompatibleMacro")}
-        loading={!isDebounced}
-        searchValue={macroSearch}
-        onSearchChange={setMacroSearch}
-        onAddMacro={handleAddMacro}
-        isAddingMacro={isAdding}
+        onSelect={async ({ id }) => {
+          await addMacros({ id: protocolId, macroIds: [id] });
+        }}
+        isAdding={isAdding}
       />
 
       {/* List of currently linked macros */}
