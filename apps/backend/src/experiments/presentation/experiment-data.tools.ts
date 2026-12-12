@@ -31,6 +31,7 @@ import { GetExperimentTableColumnsUseCase } from "../application/use-cases/exper
 import { GetExperimentTablesUseCase } from "../application/use-cases/experiment-data/get-experiment-tables";
 
 const READ_TIMEOUT_MS = 30_000;
+const COLUMN_BATCH_SIZE = 3;
 type CallerContext = Pick<McpContext, "authInfo" | "signal">;
 
 function valueOf<T>(result: Result<T>) {
@@ -58,11 +59,16 @@ export class ExperimentDataTools {
     { id }: z.infer<typeof zListExperimentTablesToolInput>,
     context: CallerContext,
   ) {
-    return this.read(context, async (signal) => {
+    return this.read(context, "tables", async (signal) => {
       const { tables, columnsFor } = await this.listing(id, context, signal);
       const listed: z.infer<typeof zListExperimentTablesToolOutput>["tables"] = [];
-      for (const table of tables) {
-        listed.push({ ...table, columns: await columnsFor(table.identifier) });
+      // Each cold schema lookup can issue its own warehouse query.
+      for (let start = 0; start < tables.length; start += COLUMN_BATCH_SIZE) {
+        const batch = tables.slice(start, start + COLUMN_BATCH_SIZE);
+        const resolved = await Promise.all(
+          batch.map(async (table) => ({ ...table, columns: await columnsFor(table.identifier) })),
+        );
+        listed.push(...resolved);
       }
       return zListExperimentTablesToolOutput.parse({ tables: listed });
     });
@@ -79,7 +85,7 @@ export class ExperimentDataTools {
     context: CallerContext,
   ) {
     const { id, tableName, columns, filters, page, pageSize } = input;
-    return this.read(context, async (signal) => {
+    return this.read(context, "rows", async (signal) => {
       const { tables, columnsFor, userId, source } = await this.listing(id, context, signal);
       const table = tables.find(({ identifier }) => identifier === tableName);
       if (!table) throw AppError.notFound();
@@ -146,7 +152,11 @@ export class ExperimentDataTools {
     return { tables, columnsFor, userId: user.id, source };
   }
 
-  private async read<T>(context: CallerContext, run: (signal: AbortSignal) => Promise<T>) {
+  private async read<T>(
+    context: CallerContext,
+    operation: "tables" | "rows",
+    run: (signal: AbortSignal) => Promise<T>,
+  ) {
     const deadline = new AbortController();
     const signal = AbortSignal.any([deadline.signal, context.signal]);
     const timer = setTimeout(() => deadline.abort(), READ_TIMEOUT_MS);
@@ -160,7 +170,9 @@ export class ExperimentDataTools {
     } catch (error) {
       if (signal.aborted || (error instanceof AppError && error.statusCode === 504)) {
         throw new GatewayTimeoutException(
-          "The read timed out. Ask for fewer rows with a smaller pageSize.",
+          operation === "tables"
+            ? "Listing tables timed out. Retry list_experiment_tables with the same experiment ID."
+            : "The read timed out. Ask for fewer rows with a smaller pageSize.",
         );
       }
       if (error instanceof UnauthorizedException) throw error;

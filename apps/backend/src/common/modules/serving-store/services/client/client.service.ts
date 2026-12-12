@@ -1,5 +1,5 @@
 import { ClickHouseError, ClickHouseLogLevel, createClient } from "@clickhouse/client";
-import type { ClickHouseClient } from "@clickhouse/client";
+import type { ClickHouseClient, Logger as ClickHouseLogger, LogParams } from "@clickhouse/client";
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import { z } from "zod";
 
@@ -18,6 +18,23 @@ export interface StoreResult {
 }
 
 const zRow = z.array(z.unknown());
+
+// Socket callbacks can outlive a read. Never forward driver args or errors, which can quote SQL.
+class StoreDriverLogger implements ClickHouseLogger {
+  private readonly logger = new Logger(StoreDriverLogger.name);
+
+  trace = () => undefined;
+  debug = () => undefined;
+  info = () => undefined;
+
+  warn({ module, message }: LogParams) {
+    if (!privateRead.getStore()) this.logger.warn({ module, msg: message });
+  }
+
+  error({ module, message }: LogParams) {
+    if (!privateRead.getStore()) this.logger.error({ module, msg: message });
+  }
+}
 
 @Injectable()
 export class ServingStoreClientService implements OnModuleDestroy {
@@ -92,8 +109,7 @@ export class ServingStoreClientService implements OnModuleDestroy {
             username: config.username,
             password: config.password,
             database: "store",
-            // Driver errors can quote SQL. Log failures through failureCode only.
-            log: { level: ClickHouseLogLevel.OFF },
+            log: { level: ClickHouseLogLevel.WARN, LoggerClass: StoreDriverLogger },
             request_timeout: ServingStoreClientService.REQUEST_TIMEOUT_MS,
             clickhouse_settings: {
               // It would also quote the integers inside a payload's JSON, which the warehouse
