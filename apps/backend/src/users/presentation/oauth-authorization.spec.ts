@@ -976,14 +976,22 @@ describe("app connection notices", () => {
       };
 
       await approveWith("openid");
+      const initial = await appNotices();
+      expect(initial).toMatchObject([
+        { recipientId: owner.userId, type: "app_connected", params: { grantedScopes: "openid" } },
+      ]);
       const worker = testApp.module.get(NotificationOutboxWorker);
       expect(await worker.drain()).toMatchObject({ sent: 1 });
-      await approveWith(grantedScopes);
 
-      expect(await appNotices()).toMatchObject([
-        { type: "app_connected", params: { grantedScopes: "openid" } },
-        { type: "app_connected", params: { grantedScopes, addedScopes: addedScope } },
-      ]);
+      await approveWith(grantedScopes);
+      const notices = await appNotices();
+      expect(notices).toHaveLength(2);
+      expect(notices).toContainEqual(initial[0]);
+      expect(notices.find(({ params }) => params.addedScopes === addedScope)).toMatchObject({
+        recipientId: owner.userId,
+        type: "app_connected",
+        params: { grantedScopes },
+      });
       expect(await worker.drain()).toMatchObject({ sent: 1 });
       expect(received).toHaveLength(2);
       expect(received[1].to).toBe(owner.email);
