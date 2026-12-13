@@ -31,4 +31,11 @@ probe()
   .catch(() => {
     process.exitCode = 1;
   })
-  .finally(() => server.kill("SIGTERM"));
+  .finally(() => {
+    if (server.exitCode !== null || server.signalCode !== null) return;
+    // The local health request leaves a database pool open after Nitro stops.
+    const timer = setTimeout(() => server.kill("SIGKILL"), 10000);
+    timer.unref();
+    server.once("exit", () => clearTimeout(timer));
+    server.kill("SIGTERM");
+  });

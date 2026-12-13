@@ -329,6 +329,32 @@ assert.match(labNeeded, /affected_apps\), 'lab'/);
 assert.equal(buildJob.with.lab, "${{ needs.detect.outputs.lab_needed == 'true' }}");
 assert.ok(buildJob.with.migrations.includes("needs.detect.outputs.lab_needed == 'true'"));
 
+const labRoot = path.join(repoRoot, "apps/lab");
+const labDockerfile = await readFile(path.join(labRoot, "Dockerfile"), "utf8");
+const labJobs = /^RUN node scripts\/build-cli\.mjs (.+)$/m.exec(labDockerfile)?.[1].split(" ");
+for (const job of [
+  "migrate",
+  "bootstrap",
+  "sync",
+  "notifications",
+  "privacy",
+  "restore-acceptance",
+]) {
+  assert.ok(labJobs?.includes(job), `Lab image does not package ${job}`);
+  await readFile(path.join(labRoot, "scripts", `${job}.ts`));
+}
+const labRelease = await readFile(path.join(labRoot, ".releaserc.js"), "utf8");
+assert.ok(labRelease.includes('tagFormat: "lab-v${version}"'));
+const stampLab = stepByName(workflowSteps(releaseBuild, "image"), "Stamp the pinned Lab commit");
+const productionChecks = load(
+  await readFile(path.join(repoRoot, ".github/workflows/production-checks.yml"), "utf8"),
+);
+assert.ok(
+  workflowSteps(productionChecks, "lab").some(
+    (step) => step.with?.dockerfile === "apps/lab/Dockerfile",
+  ),
+);
+
 const selectImages = stepByName(
   workflowSteps(releaseBuild, "select"),
   "Select the images to build",
@@ -357,6 +383,40 @@ for (const target of ["dev", "prod"]) {
     );
     assert.equal(images[0].dockerfile, "apps/lab/Dockerfile");
     assert.equal(images[0].context, ".");
+    for (const file of [
+      "apps/lab/scripts/build-version.mjs",
+      `infrastructure/env/${target}/seeds-gate.json`,
+    ]) {
+      await mkdir(path.dirname(path.join(temp, file)), { recursive: true });
+      await writeFile(path.join(temp, file), await readFile(path.join(repoRoot, file)));
+    }
+    const fixture = runBash(
+      `
+      git init -q
+      git -c user.name=fixture -c user.email=user@example.test -c commit.gpgsign=false commit --allow-empty -qm release
+      for tag in web-v9.0.0 v9.9.9 lab-v1.2.3-beta; do git -c tag.gpgsign=false tag "$tag"; done
+      if [[ "$STAGE" == prod ]]; then git -c tag.gpgsign=false tag lab-v1.2.3; fi
+      git rev-parse HEAD
+    `,
+      { cwd: temp, env: { STAGE: target } },
+    );
+    assert.equal(fixture.status, 0, fixture.stderr);
+    const sha = fixture.stdout.trim();
+    const stamp = runBash(stampLab.run, {
+      cwd: temp,
+      env: {
+        STAGE: target,
+        SHA: sha,
+        GITHUB_OUTPUT: output,
+        BUILD_VERSION: "",
+        BUILD_REVISION: "",
+      },
+    });
+    assert.equal(stamp.status, 0, stamp.stderr);
+    const args = await readFile(output, "utf8");
+    assert.ok(args.includes(`BUILD_REVISION=${sha}\n`));
+    const version = target === "prod" ? "lab-v1.2.3" : `commit-${sha.slice(0, 12)}`;
+    assert.ok(args.includes(`BUILD_VERSION=${version}\n`));
   } finally {
     await rm(temp, { force: true, recursive: true });
   }
