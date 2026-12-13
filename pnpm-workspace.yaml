@@ -73,7 +73,7 @@ catalog:
   postcss: 8.5.13
   "@types/node": 26.6.12
   nodemailer: 10.2.1
-  posthog-js: 1.422.5
+  posthog-js: 1.458.9
   posthog-node: 5.51.4
   next: 16.4.5
 

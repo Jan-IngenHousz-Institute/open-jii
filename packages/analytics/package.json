@@ -29,7 +29,7 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
-    "posthog-js": "^1.422.5",
+    "posthog-js": "^1.458.9",
     "posthog-node": "^5.51.4"
   },
   "peerDependenciesMeta": {

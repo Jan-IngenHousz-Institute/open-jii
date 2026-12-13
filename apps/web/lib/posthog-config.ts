@@ -1,4 +1,4 @@
-import type { BeforeSendFn } from "posthog-js";
+import type { CaptureResult } from "posthog-js";
 
 import {
   FEATURE_FLAGS,
@@ -23,7 +23,7 @@ const service: PostHogService = "web";
 export const isDeployedBuild = env.NEXT_PUBLIC_ENVIRONMENT !== "local";
 
 // One PostHog project serves dev and prod, so every event names the environment it came from.
-export const tagEnvironment: BeforeSendFn = (event) =>
+export const tagEnvironment = (event: CaptureResult | null) =>
   event === null
     ? null
     : {
