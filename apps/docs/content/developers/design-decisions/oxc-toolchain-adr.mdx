@@ -58,8 +58,12 @@ For Tailwind 4, map each app to its own stylesheet in the formatter overrides. S
 `tooling/tailwind/ui.css`, which imports only Tailwind and the shared theme. Without those
 stylesheets, project utilities sort as unknown classes. Sort `class` and `className` attributes
 and leave calls to `cn`, `cva` and `clsx` alone. The isolated rewrite changed 745 files. All
-2,549 changed attributes kept the same classes and duplicate counts. Git blame can skip the
-rewrite using `.git-blame-ignore-revs`.
+2,549 changed attributes kept the same classes and duplicate counts.
+
+Land the formatter switch and rewrite in their own pull request. The repository squashes
+pull requests, so the branch commit ID will not exist on a fresh checkout of `main`.
+Once merged, add the full squash commit ID from `main` to `.git-blame-ignore-revs` in a
+one-line follow-up. This keeps the linter and application fixes visible in blame.
 
 On the same machine with Node 26, after building workspace packages and bypassing the Turbo
 cache, wall times were as follows. Each column represents one run.
