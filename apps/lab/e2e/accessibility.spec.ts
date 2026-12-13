@@ -348,39 +348,55 @@ test("closing the shortcut palette with no opener focuses the page content", asy
   await expect(page.locator("#equipment-content")).toBeFocused();
 });
 
-test("input boundaries have 3:1 non-text contrast in both themes", async ({ page }) => {
-  await signIn(page, "member");
-  for (const theme of ["light", "dark"]) {
+async function expectFieldContrast(field: Locator) {
+  await expect(field).toBeVisible();
+  const contrast = await field.evaluate((element) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 3;
+    canvas.height = 1;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("No canvas");
+    const style = getComputedStyle(element);
+    const backgrounds: string[] = [];
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+      backgrounds.unshift(getComputedStyle(parent).backgroundColor);
+    }
+    for (const color of backgrounds) {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 3, 1);
+    }
+    context.fillStyle = style.backgroundColor;
+    context.fillRect(1, 0, 1, 1);
+    context.fillStyle = style.borderTopColor;
+    context.fillRect(2, 0, 1, 1);
+    const luminance = (x: number) => {
+      const [r, g, b] = context.getImageData(x, 0, 1, 1).data;
+      const linear = (channel: number) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    };
+    const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    return Math.min(ratio(luminance(0), luminance(2)), ratio(luminance(1), luminance(2)));
+  });
+  expect(contrast, field.toString()).toBeGreaterThanOrEqual(3);
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`input boundaries have 3:1 non-text contrast in ${theme} mode`, async ({ page }) => {
+    await signIn(page, "member");
     await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
     await page.goto(`${origin}/assets`);
     await expect(page.locator("html")).toHaveClass(new RegExp(theme));
-    const contrast = await page.getByLabel("Search tag or serial").evaluate((element) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 3;
-      canvas.height = 1;
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("No canvas");
-      const style = getComputedStyle(element);
-      context.fillStyle = getComputedStyle(document.body).backgroundColor;
-      context.fillRect(0, 0, 3, 1);
-      context.fillStyle = style.backgroundColor;
-      context.fillRect(1, 0, 1, 1);
-      context.fillStyle = style.borderTopColor;
-      context.fillRect(2, 0, 1, 1);
-      const luminance = (x: number) => {
-        const [r, g, b] = context.getImageData(x, 0, 1, 1).data;
-        const linear = (channel: number) => {
-          const value = channel / 255;
-          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        };
-        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-      };
-      const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      return Math.min(ratio(luminance(0), luminance(2)), ratio(luminance(1), luminance(2)));
-    });
-    expect(contrast, `${theme} input boundary`).toBeGreaterThanOrEqual(3);
-  }
-});
+    await expectFieldContrast(page.getByLabel("Search tag or serial"));
+    await expectFieldContrast(page.getByRole("checkbox", { name: "Needs attention" }));
+    await expectFieldContrast(page.getByRole("combobox", { name: "Type", exact: true }));
+    await page.goto(`${origin}/account`);
+    await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+    await expectFieldContrast(page.getByLabel("Note for the reviewer, optional"));
+  });
+}
 
 test.beforeEach(async ({ context }) => {
   await context.route("**/*", (route) =>
