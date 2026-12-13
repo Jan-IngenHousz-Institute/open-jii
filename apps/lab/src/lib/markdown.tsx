@@ -1,3 +1,4 @@
+import type { Root } from "hast";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -13,10 +14,23 @@ export function Markdown({ children, className = "" }: { children: string; class
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[
+          () => (tree: Root) => {
+            let index = 0;
+            function numberTables(nodes: typeof tree.children) {
+              for (const node of nodes) {
+                if (node.type !== "element") continue;
+                if (node.tagName === "table") node.properties.ariaLabel = `Table ${++index}`;
+                else numberTables(node.children);
+              }
+            }
+            numberTables(tree.children);
+          },
+        ]}
         skipHtml
         components={{
-          table: ({ children }) => (
-            <ScrollRegion label="Table">
+          table: ({ children, "aria-label": label }) => (
+            <ScrollRegion label={label ?? "Table"}>
               <table>{children}</table>
             </ScrollRegion>
           ),

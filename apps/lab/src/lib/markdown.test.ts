@@ -26,10 +26,12 @@ describe("repository Markdown", () => {
   it("renders GFM tables within a scrolling container", () => {
     const html = renderToStaticMarkup(
       jsx(Markdown, {
-        children: "| Cookie | Lifetime |\n| --- | --- |\n| session | 7 days |",
+        children:
+          "| Cookie | Lifetime |\n| --- | --- |\n| session | 7 days |\n\n| Cookie | Lifetime |\n| --- | --- |\n| local | 1 day |",
       }),
     );
-    expect(html).toContain('<section aria-label="Table" tabindex="0"');
+    expect(html).toContain('<section aria-label="Table 1" tabindex="0"');
+    expect(html).toContain('<section aria-label="Table 2" tabindex="0"');
     expect(html).toContain("<td>7 days</td>");
   });
   it("does not execute raw HTML or javascript links", () => {
