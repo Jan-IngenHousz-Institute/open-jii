@@ -45,6 +45,8 @@ def binding_keys(selected):
 
 def command_arguments(selected):
     operation = selected.get("operation", "erase")
+    if operation == "replay" or (operation == "retention" and selected["execute"]):
+        validate_binding(selected)
     if operation == "erase":
         command = [operation, selected["caseId"], selected["operatorId"]]
     elif operation == "retention":
@@ -158,13 +160,17 @@ def validate_request(request):
     fields = {"operation", "operatorId", target}
     if operation == "replay":
         fields.update(binding_keys(request))
-        require(type(request["schemaVersion"]) is int and request["schemaVersion"] == 1)
-        require(
-            re.fullmatch(OBJECT_VERSION, request["objectVersion"])
-            and request["objectVersion"] != "null"
-        )
-        require(re.fullmatch(MANIFEST_DIGEST, request["manifestDigest"]))
+        validate_binding(request)
     require(set(request) == fields)
+
+
+def validate_binding(request):
+    require(type(request["schemaVersion"]) is int and request["schemaVersion"] == 1)
+    require(
+        re.fullmatch(OBJECT_VERSION, request["objectVersion"])
+        and request["objectVersion"] != "null"
+    )
+    require(re.fullmatch(MANIFEST_DIGEST, request["manifestDigest"]))
 
 
 def bind_preview(preview, binding, run, now):

@@ -2,17 +2,17 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
-// Layer 5 owns the CloudFront function template.
 function templateSource() {
-  return readFileSync("infra/prod/equipment-canonical.js.tftpl", "utf8");
+  return readFileSync("../../infrastructure/modules/lab/canonical.js.tftpl", "utf8");
 }
 
-function invoke(request: object, allowed = false) {
+function invoke(request: object, dev = false) {
   const source = templateSource()
-    .replace(/\$\{canonical_host\}/, JSON.stringify("lab.openjii.org"))
-    .replace(/%\{ if !allow_search_indexing \}([\s\S]*?)%\{ endif \}/g, (_match, header) =>
-      allowed ? "" : header,
-    );
+    .replace(
+      /\$\{canonical_host\}/,
+      JSON.stringify(dev ? "lab.dev.openjii.org" : "lab.openjii.org"),
+    )
+    .replace(/%\{ if dev \}([\s\S]*?)%\{ endif \}/g, (_match, header) => (dev ? header : ""));
   return runInNewContext(`${source}\nhandler(event)`, {
     event: {
       request,
@@ -21,23 +21,23 @@ function invoke(request: object, allowed = false) {
   });
 }
 
-describe.skip("Lab canonical CloudFront function", () => {
-  it("leaves no template directive other than the indexing header", () => {
+describe("Lab canonical CloudFront function", () => {
+  it("leaves no template directive other than dev cookie filtering", () => {
     const template = templateSource();
-    expect(template.match(/%\{[^}]*\}/g)).toEqual(["%{ if !allow_search_indexing }", "%{ endif }"]);
+    expect(template.match(/%\{[^}]*\}/g)).toEqual(["%{ if dev }", "%{ endif }"]);
     expect(template).not.toContain("equipment.openjii.org");
   });
-  it.each([false, true])("sets redirect indexing policy when allowed=%s", (allowed) => {
+  it.each([false, true])("sets redirect indexing policy when dev=%s", (dev) => {
     const response = invoke(
       {
         uri: "/",
         headers: { host: { value: "default.cloudfront.net" } },
         querystring: {},
       },
-      allowed,
+      dev,
     );
     expect(response.headers["x-robots-tag"]?.value).toBe(
-      allowed ? undefined : "noindex, nofollow, noarchive, nosnippet, noimageindex",
+      "noindex, nofollow, noarchive, nosnippet, noimageindex",
     );
   });
   it("permanently redirects the default host preserving encoded paths and repeated query values", () => {
@@ -86,7 +86,7 @@ describe.skip("Lab canonical CloudFront function", () => {
   });
 });
 
-it.skip.each(["attacker.invalid", "other.cloudfront.net", "equipment.openjii.org"])(
+it.each(["attacker.invalid", "other.cloudfront.net", "equipment.openjii.org"])(
   "Lab edge refuses unrecognized host %s before origin fetch",
   (host) => {
     const response = invoke({
@@ -99,7 +99,7 @@ it.skip.each(["attacker.invalid", "other.cloudfront.net", "equipment.openjii.org
     expect(response.headers.location).toBeUndefined();
   },
 );
-it.skip("default-host requests terminate in a 308 before they can reach the TLS origin", () => {
+it("default-host requests terminate in a 308 before they can reach the TLS origin", () => {
   const request = {
     method: "POST",
     uri: "/_server/test",

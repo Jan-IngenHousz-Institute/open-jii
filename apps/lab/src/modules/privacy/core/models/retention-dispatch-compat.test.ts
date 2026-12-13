@@ -3,8 +3,7 @@ import { expect, it } from "vitest";
 
 import { parseRetentionCommand } from "./retention.ts";
 
-// Layer 5 owns the Python privacy dispatcher.
-it.skip("keeps dispatcher input guards aligned with the fixed CLI contract", () => {
+it("keeps dispatcher input guards aligned with the fixed CLI contract", () => {
   const id = "10000000-0000-4000-8000-000000000001";
   const digest = "a".repeat(64);
   const cases: string[][] = [];
@@ -45,30 +44,29 @@ it.skip("keeps dispatcher input guards aligned with the fixed CLI contract", () 
   const actual = spawnSync(
     "python3",
     [
+      "-B",
       "-c",
       `
-import json, os, sys
-from unittest.mock import patch
-sys.path.insert(0, 'infra/scripts')
-import privacy_task as p
+import json, sys
+sys.path.insert(0, "../../.github/lab")
+from privacy_task import command_arguments, validate_request
 results=[]
 for args in json.load(sys.stdin):
     operation=args[0]
     execute=args[-1]=='--execute'
-    env={'GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_REPOSITORY':p.REPO,'GITHUB_REPOSITORY_ID':'1434277797',
-         'GITHUB_REF':'refs/heads/main','GITHUB_SHA':'a'*40,'GITHUB_RUN_ID':'200','GITHUB_RUN_ATTEMPT':'1',
-         'GITHUB_ACTOR':'synthetic-operator','PRIVACY_OPERATION':operation,'PRIVACY_EXECUTE':str(execute).lower(),
-         'PRIVACY_SOURCE_SHA':'a'*40,'PRIVACY_IMAGE_DIGEST':'sha256:'+'b'*64,
-         'PRIVACY_DRY_RUN_ID':'100','PRIVACY_DRY_RUN_ATTEMPT':'1'}
+    request=dict(operation=operation,operatorId=args[2 if operation=='retention' else 4])
     if operation=='retention':
-        env.update(PRIVACY_DECISION_SET_ID=args[1],PRIVACY_OPERATOR_ID=args[2])
-        if execute: env.update(PRIVACY_SCHEMA_VERSION=args[3],PRIVACY_OBJECT_VERSION=args[4],PRIVACY_MANIFEST_DIGEST=args[5])
+        request.update(decisionSetId=args[1])
     else:
-        env.update(PRIVACY_MANIFEST_ID=args[1],PRIVACY_OPERATOR_ID=args[4],PRIVACY_SCHEMA_VERSION='1',
-                   PRIVACY_OBJECT_VERSION=args[2],PRIVACY_MANIFEST_DIGEST=args[3])
-    with patch.dict(os.environ,env,clear=True), patch.object(p,'reviewed_source'):
-        try: p.inputs(); results.append(True)
-        except p.Refusal: results.append(False)
+        request.update(manifestId=args[1],schemaVersion=1,objectVersion=args[2],manifestDigest=args[3])
+    selected=dict(request,execute=execute)
+    if execute and operation=='retention':
+        selected.update(schemaVersion=int(args[3]),objectVersion=args[4],manifestDigest=args[5])
+    try:
+        validate_request(request)
+        results.append(command_arguments(selected)==args)
+    except ValueError:
+        results.append(False)
 print(json.dumps(results))
 `,
     ],

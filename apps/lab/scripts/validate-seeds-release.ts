@@ -6,7 +6,8 @@ if (import.meta.main) {
   try {
     const gate = parseSeedGateSetting(
       readFileSync(
-        process.argv[2] ?? new URL("../infra/prod/seeds-gate.json", import.meta.url),
+        process.argv[2] ??
+          new URL("../../../infrastructure/env/prod/seeds-gate.json", import.meta.url),
         "utf8",
       ),
     );

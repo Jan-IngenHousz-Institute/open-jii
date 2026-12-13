@@ -62,10 +62,11 @@ function pipelineCounts(result: string, execute: boolean) {
   const projected = spawnSync(
     "python3",
     [
+      "-B",
       "-c",
       `
 import json, sys
-sys.path.insert(0, "infra/scripts")
+sys.path.insert(0, "../../.github/lab")
 from privacy_task import result_counts
 value = json.load(sys.stdin)
 print(json.dumps(result_counts([{"message": json.dumps(value)}], {"caseId": value["caseId"], "execute": ${execute ? "True" : "False"}})))
@@ -239,8 +240,7 @@ it("proves dry run, owner execution, preserved audit evidence and repeat refusal
   expect(await owner.select().from(s.events)).toEqual(events);
 });
 
-// Layer 5 owns the Python privacy dispatcher and its output projection.
-it.skip("projects only reviewed CLI counts to the deployment pipeline", () => {
+it("projects only reviewed CLI counts to the deployment pipeline", () => {
   expect(pipelineCounts(previewOutput, false)).toMatchObject({
     seedActors: 1,
     seedTextRows: 2,

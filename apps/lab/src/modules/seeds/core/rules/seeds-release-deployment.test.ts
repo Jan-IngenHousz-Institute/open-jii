@@ -42,12 +42,13 @@ it("refuses invalid CLI input without logging it", () => {
   }
 });
 
-// Layer 5 owns the reviewed Seeds gate file.
-it.skip("validates the checked-in approved gate independently of the environment", () => {
-  expect(JSON.parse(readFileSync("infra/prod/seeds-gate.json", "utf8"))).toEqual({
-    mode: "approved",
-    organizationId: "1beb5413-3b39-4d16-81b9-87ea686dfb45",
-  });
+it("validates the checked-in approved gate independently of the environment", () => {
+  expect(JSON.parse(readFileSync("../../infrastructure/env/prod/seeds-gate.json", "utf8"))).toEqual(
+    {
+      mode: "approved",
+      organizationId: "1beb5413-3b39-4d16-81b9-87ea686dfb45",
+    },
+  );
   expect(
     execFileSync(process.execPath, ["scripts/validate-seeds-release.ts"], {
       encoding: "utf8",
