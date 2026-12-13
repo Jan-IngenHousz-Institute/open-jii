@@ -59,10 +59,13 @@ export class AnalyticsClient {
 	private listeners = new Set<() => void>();
 	private channel?: BroadcastChannel;
 
-	constructor(
-		public key: string,
-		private loader: LoadSDK = loadSDK,
-	) {}
+	key: string;
+	private loader: LoadSDK;
+
+	constructor(key: string, loader: LoadSDK = loadSDK) {
+		this.key = key;
+		this.loader = loader;
+	}
 	setKey(key: string) {
 		if (key.trim() === this.key) return;
 		this.stop();
