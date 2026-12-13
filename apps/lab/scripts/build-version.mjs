@@ -17,7 +17,7 @@ export function buildInformation() {
   const revision = process.env.BUILD_REVISION || git("rev-parse", "HEAD") || "unknown";
   const tag = git("tag", "--points-at", "HEAD", "--sort=-version:refname")
     .split("\n")
-    .find((value) => /^v\d+\.\d+\.\d+$/.test(value));
+    .find((value) => /^lab-v\d+\.\d+\.\d+$/.test(value));
   const version =
     process.env.BUILD_VERSION ||
     tag ||

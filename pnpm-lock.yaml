@@ -853,6 +853,9 @@ importers:
       '@axe-core/playwright':
         specifier: ^4.14.0
         version: 4.14.1(playwright-core@1.66.0)
+      '@open-jii/release-tools':
+        specifier: workspace:*
+        version: link:../../tooling/release
       '@playwright/test':
         specifier: ^1.66.0
         version: 1.66.0
