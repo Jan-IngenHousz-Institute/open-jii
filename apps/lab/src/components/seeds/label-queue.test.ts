@@ -10,7 +10,10 @@ import { SeedLabelQueueProvider, useSeedLabelQueue } from "./label-queue.tsx";
 vi.mock("../../modules/seeds/presentation/seeds-labels.functions.ts", () => ({
   getSeedLabelPacketIds: vi.fn(),
 }));
-vi.mock("@tanstack/react-router", () => ({ Link: () => null }));
+vi.mock("@tanstack/react-router", async (load) => ({
+  ...(await load<typeof import("@tanstack/react-router")>()),
+  Link: () => null,
+}));
 let root: Root, host: HTMLDivElement, queue: ReturnType<typeof useSeedLabelQueue>;
 const ids = Array.from(
   { length: 251 },

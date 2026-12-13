@@ -24,7 +24,8 @@ vi.mock("../../modules/seeds/presentation/seeds-query.ts", () => ({
   seedPageRead: (read: () => Promise<unknown>) => read(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@tanstack/react-router", () => ({
+vi.mock("@tanstack/react-router", async (load) => ({
+  ...(await load<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: { children: React.ReactNode }) => h("a", null, children),
 }));
 vi.mock("../../modules/seeds/presentation/seeds-harvest.functions.ts", () => ({
