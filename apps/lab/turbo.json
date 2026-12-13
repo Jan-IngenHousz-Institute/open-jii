@@ -1,0 +1,16 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "outputs": [".output/**"],
+      "env": ["NODE_ENV", "BUILD_VERSION", "BUILD_REVISION"]
+    },
+    "test": {
+      "env": ["CI", "COVERAGE", "TEST_DATABASE_URL", "BUILT_SERVER_ORIGIN"]
+    },
+    "test:coverage": {
+      "env": ["CI", "COVERAGE", "TEST_DATABASE_URL", "BUILT_SERVER_ORIGIN"]
+    }
+  }
+}
