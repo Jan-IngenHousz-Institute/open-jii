@@ -417,6 +417,9 @@ dispatch access. Verify reviewers and branch restrictions against the environmen
 settings before enabling anything. Each job assumes the target account's
 `GithubActionsDeployAccess` through OIDC using `AWS_ROLE_ARN`. The restrictions
 below describe the workflows. Only security adds a read-only session policy.
+The deployment and all three operations share one queue per environment.
+`queue: max` keeps a new run from replacing the pending job. Check that the
+preview is still within its 24-hour window when execution reaches the queue head.
 
 | Workflow | Who starts it and who approves | Boundary |
 | --- | --- | --- |
@@ -534,8 +537,9 @@ standard Python and AWS CLI. Application code and its build remain Node and pnpm
 The `deploy_workflow_guard` job in `.github/workflows/pr.yml` runs the docs guard,
 Ruff 0.17.6 lint and format checks and `python3 -B -m unittest discover -s .github/lab`.
 The 11 dispatch tests also cover both ECR digest references and two claim cases.
-Local actionlint 1.7.12 reported only three existing `queue: max` diagnostics in
-`deploy.yml`, `dev-release.yml` and `production-release.yml`. Filtering just that
+Local actionlint 1.7.12 reports `queue: max` in the four Lab workflows and
+the three existing uses in `deploy.yml`, `dev-release.yml` and
+`production-release.yml`. Filtering just that
 diagnostic left all changed workflows clean. ShellCheck and Pyflakes were disabled
 for that check.
 

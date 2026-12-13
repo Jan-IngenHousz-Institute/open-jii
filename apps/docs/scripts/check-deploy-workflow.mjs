@@ -302,6 +302,18 @@ assert.equal(
 );
 assert.equal(buildJob.with?.web, "${{ needs.detect.outputs.frontend_needed == 'true' }}");
 const labDeploy = orchestratorJobs["deploy-lab"];
+for (const [file, job] of [
+  ["deploy-lab", "deploy"],
+  ["lab-privacy", "run"],
+  ["lab-restore", "run"],
+  ["lab-security", "check"],
+]) {
+  const workflow = load(await readFile(path.join(repoRoot, ".github/workflows", `${file}.yml`), "utf8"));
+  const concurrency = workflow.jobs[job].concurrency;
+  assert.match(concurrency.group, /^lab-\$\{\{ inputs\.environment/);
+  assert.equal(concurrency["cancel-in-progress"], false);
+  assert.equal(concurrency.queue, "max", `${file} must preserve pending Lab operations`);
+}
 assert.equal(labDeploy.uses, "./.github/workflows/deploy-lab.yml");
 assert.equal(labDeploy.with.ref, "${{ needs.detect.outputs.deploy_sha }}");
 assert.ok(labDeploy.if.includes("needs.approval-gate.result == 'success'"));
