@@ -65,16 +65,7 @@ export function authRateLimit(db: Database) {
 			"/openjii-return": { window: 60, max: 120 },
 			"/connect/openjii/*": { window: 60, max: 10 },
 		},
-		// Do not set storage:"database": the pinned Drizzle adapter's
-		// incrementOne is vulnerable to concurrent stale predicate checks
-		// (GHSA-44jh-23m7-hpcf). consume must use a single atomic upsert.
 		customStorage: {
-			async get() {
-				throw new Error("Atomic rate-limit consume required");
-			},
-			async set() {
-				throw new Error("Atomic rate-limit consume required");
-			},
 			async consume(key: string, rule: { window: number; max: number }) {
 				const hashedKey = createHash("sha256").update(key).digest("hex");
 				const now = sql`statement_timestamp()`;

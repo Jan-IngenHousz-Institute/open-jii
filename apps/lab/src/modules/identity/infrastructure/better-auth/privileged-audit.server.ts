@@ -74,12 +74,11 @@ export function auditedAdmin(
 	// Better Auth also removes expired bans when issuing an OAuth session. That
 	// system action must retain evidence even though no admin endpoint runs.
 	const initialise = plugin.init;
-	plugin.init = () => {
-		const result = initialise();
+	plugin.init = (authContext) => {
+		const result = initialise(authContext);
 		const hooks = result.options.databaseHooks.session.create;
 		const nativeBefore = hooks.before;
 		hooks.before = async (session, context) => {
-			if (!context) return nativeBefore(session, context);
 			const work = async (tx: Transaction) => {
 				const [before] = await tx
 					.select()

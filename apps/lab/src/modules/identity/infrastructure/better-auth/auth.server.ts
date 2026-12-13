@@ -245,7 +245,7 @@ export function createAuth(
 								!z.email().safeParse(result.user.email).success
 							)
 								return null;
-							const id = String(result.user.id);
+							const id = String(result.data.id);
 							if (!/^[1-9][0-9]*$/.test(id)) return null;
 							if (
 								(await isClosedProviderIdentity(db, "github", id)) ||
@@ -255,7 +255,7 @@ export function createAuth(
 							const context = claims.getStore();
 							if (!context) return null;
 							context.githubId = id;
-							return { ...result, user: { ...result.user, id } };
+							return result;
 						},
 					},
 				}

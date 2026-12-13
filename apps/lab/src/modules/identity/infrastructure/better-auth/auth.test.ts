@@ -902,3 +902,62 @@ it("observes membership in the five-minute recheck for administrators without en
 		(await auth.api.listUsers({ headers, query: {} })).total,
 	).toBeGreaterThan(0);
 });
+
+it("resolves the exact openJII subject stored by Better Auth 1.6.23 without creating another account", async () => {
+	profile = {
+		sub: "Existing-OpenJII-0007",
+		email: "existing-openjii@example.invalid",
+		name: "Returning member",
+		email_verified: true,
+		orgs: ["institute"],
+		registered: true,
+	};
+	const userId = "existing-openjii-user";
+	const account = {
+		id: "existing-openjii-account",
+		providerId: "openjii",
+		accountId: profile.sub,
+		userId,
+	};
+	await store.db.insert(s.user).values({
+		id: userId,
+		name: profile.name,
+		email: profile.email,
+		emailVerified: true,
+		openjiiUserId: profile.sub,
+		admittedOrgId: "institute",
+		registered: true,
+		accessStatus: "approved",
+	});
+	await store.db.insert(s.account).values(account);
+	const before = await store.db.$count(s.account);
+	const { auth, cookie } = await login("institute");
+	const current = await auth.api.getSession({ headers: new Headers({ cookie }) });
+	expect(current?.user).toMatchObject({ id: userId, accessStatus: "approved" });
+	expect(await store.db.$count(s.account)).toBe(before);
+	expect(await store.db.select().from(s.account).where(eq(s.account.userId, userId)))
+		.toMatchObject([account]);
+});
+
+it("keeps claims server-owned and sessions host-only on the production origin", async () => {
+	const auth = createAuth({
+		...baseEnv,
+		...openjiiEnv(),
+		BETTER_AUTH_URL: "https://lab.openjii.org",
+	}, store.db);
+	expect(auth.options.account?.accountLinking?.enabled).toBe(false);
+	expect(auth.options.emailAndPassword?.enabled).toBe(false);
+	for (const field of Object.values({
+		...auth.options.user?.additionalFields,
+		...auth.options.session?.additionalFields,
+	})) expect(field.input).toBe(false);
+	const cookie = (await auth.$context).authCookies.sessionToken;
+	expect(cookie.name).toBe("__Secure-jii-assets.session_token");
+	expect(cookie.attributes).toMatchObject({
+		httpOnly: true,
+		secure: true,
+		sameSite: "lax",
+		path: "/",
+	});
+	expect(cookie.attributes.domain).toBeUndefined();
+});

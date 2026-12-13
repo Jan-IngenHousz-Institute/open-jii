@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import * as schema from "../../../../db/schema.ts";
@@ -147,4 +148,40 @@ it("keeps sixty distinct unbracketed IPv6 viewers out of a shared fallback bucke
 	} finally {
 		log.mockRestore();
 	}
+});
+
+it("rejects the next sign-in, return and connect request in a separate Node process", async () => {
+	const limits = {
+		"sign-in/social": 60,
+		"sign-in/openjii": 60,
+		"openjii-return": 120,
+		"connect/openjii/prepare": 10,
+	};
+	const auth = createAuth(environment, store.db);
+	for (const [path, limit] of Object.entries(limits)) {
+		const statuses = await Promise.all(Array.from({ length: limit }, async () => {
+			const response = await auth.handler(new Request(
+				`${environment.BETTER_AUTH_URL}/api/auth/${path}`,
+				{
+					method: path === "openjii-return" ? "GET" : "POST",
+					headers: request("192.0.2.40").headers,
+					body: path === "openjii-return" ? undefined : "{}",
+				},
+			));
+			return response.status;
+		}));
+		expect(statuses).not.toContain(429);
+	}
+	const url = new URL(process.env.TEST_DATABASE_URL ??
+		"postgres://jii_assets:local-assets-only@localhost:5433/jii_assets");
+	url.pathname = `/${store.name}`;
+	const result = execFileSync(process.execPath, [
+		"src/testing/auth-rate-limit-process.ts",
+		...Object.keys(limits),
+	], {
+		env: { ...environment, PATH: process.env.PATH, DATABASE_URL: url.href },
+		encoding: "utf8",
+		timeout: 15_000,
+	});
+	expect(result.trim().split("\n")).toEqual(Object.keys(limits).map(() => "429"));
 });

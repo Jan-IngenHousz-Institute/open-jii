@@ -564,3 +564,38 @@ it("keeps native GitHub callbacks on the same intentionally connected Lab accoun
 		)?.user.id,
 	).toBe(current.user.id);
 });
+
+it("resolves the decimal GitHub subject stored by Better Auth 1.6.23 without creating another account", async () => {
+	profile.id = 91000217;
+	const email = "existing-github@example.invalid";
+	emails = [{ email, primary: true, verified: true }];
+	const userId = "existing-github-user";
+	const account = {
+		id: "existing-github-account",
+		providerId: "github",
+		accountId: "91000217",
+		userId,
+	};
+	await store.db.insert(s.user).values({
+		id: userId,
+		email,
+		emailVerified: true,
+		name: profile.name,
+		image: profile.avatar_url,
+		accessStatus: "approved",
+	});
+	await store.db.insert(s.account).values({
+		...account,
+		accessToken: "fixture-old-token",
+		refreshToken: "fixture-old-refresh",
+		accessTokenExpiresAt: new Date(0),
+		scope: "",
+	});
+	const before = await store.db.$count(s.account);
+	const { auth, cookie } = await login();
+	const current = await auth.api.getSession({ headers: new Headers({ cookie }) });
+	expect(current?.user).toMatchObject({ id: userId, accessStatus: "approved" });
+	expect(await store.db.$count(s.account)).toBe(before);
+	expect(await store.db.select().from(s.account).where(eq(s.account.userId, userId)))
+		.toMatchObject([account]);
+});
