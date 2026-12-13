@@ -2,6 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
   - "tooling/*"
+  - "!tooling/oxlint"
   # Lambda bundles, so their dependencies come from the catalog. Each zip is built with
   # `pnpm run bundle` in its directory and committed for tofu.
   - "infrastructure/modules/grafana/cost-publisher/lambda"
