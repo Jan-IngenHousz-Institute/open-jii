@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 
+import { SidebarEdgePeek, SidebarInset, SidebarProvider } from "@repo/ui/components/sidebar";
+
 import type { getSession } from "../modules/identity/presentation/auth.functions.ts";
 import { AnalyticsIdentity } from "./analytics-consent.tsx";
 import Header from "./Header.tsx";
 import { CommandPalette } from "./navigation/command-palette.tsx";
 import { NavigationSidebar } from "./navigation/navigation-sidebar.tsx";
 import { ShortcutShell } from "./shortcuts.tsx";
-import { SidebarEdgePeek, SidebarInset, SidebarProvider } from "./ui/sidebar.tsx";
 export function AuthenticatedLayout({
   session,
   telemetry,

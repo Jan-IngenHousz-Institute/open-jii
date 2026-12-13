@@ -15,9 +15,9 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
+import { SidebarProvider } from "@repo/ui/components/sidebar";
 import { ThemeProvider, ThemeToggle } from "@repo/ui/components/theme";
 
-import { SidebarProvider } from "../ui/sidebar.tsx";
 import { ThemeMenuItems } from "./nav-user.tsx";
 import { navigationForRole, pageTitle } from "./navigation-config.ts";
 import { NavigationSidebar } from "./navigation-sidebar.tsx";

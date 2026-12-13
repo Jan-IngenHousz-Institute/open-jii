@@ -9,10 +9,10 @@ import {
   BreadcrumbSeparator,
 } from "@repo/ui/components/breadcrumb";
 import { Separator } from "@repo/ui/components/separator";
+import { SidebarTrigger } from "@repo/ui/components/sidebar";
 
 import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
 import { sectionForPath } from "./navigation/navigation-config.ts";
-import { SidebarTrigger } from "./ui/sidebar.tsx";
 
 export default function Header({
   equipmentEnabled = true,
