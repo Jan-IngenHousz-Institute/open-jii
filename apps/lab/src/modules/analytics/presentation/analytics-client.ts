@@ -223,6 +223,9 @@ export class AnalyticsClient {
       const accepted = this.consent === "accepted";
       sdk.opt_out_capturing();
       sdk.reset(true);
+      // PostHog retains an opt-out timestamp after reset for cross-tab replay.
+      // Recording is disabled and Lab broadcasts consent changes itself.
+      document.cookie = `${CONSENT_COOKIE}_out_at=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
       persistConsent(accepted);
       void sdk.shutdown();
     }
