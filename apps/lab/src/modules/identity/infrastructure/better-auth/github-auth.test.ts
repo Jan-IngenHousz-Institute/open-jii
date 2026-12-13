@@ -40,45 +40,48 @@ beforeEach(() => {
 });
 beforeAll(async () => {
   store = await testDatabase(5, true);
-  fixture = createServer(async (request, response) => {
-    response.setHeader("Content-Type", "application/json");
-    if (request.url === "/login/oauth/access_token") {
-      let body = "";
-      for await (const chunk of request) body += chunk;
-      const form = new URLSearchParams(body);
-      verifier = form.get("code_verifier") ?? "";
-      if (
-        form.get("client_id") !== environment.AUTH_GITHUB_CLIENT_ID ||
-        form.get("client_secret") !== environment.AUTH_GITHUB_CLIENT_SECRET ||
-        form.get("redirect_uri") !== `${origin}/api/auth/callback/github`
-      ) {
-        response.statusCode = 400;
-        response.end(JSON.stringify({ error: "invalid_client" }));
-        return;
+  fixture = createServer((request, response) => {
+    async function respond() {
+      response.setHeader("Content-Type", "application/json");
+      if (request.url === "/login/oauth/access_token") {
+        let body = "";
+        for await (const chunk of request) body += chunk;
+        const form = new URLSearchParams(body);
+        verifier = form.get("code_verifier") ?? "";
+        if (
+          form.get("client_id") !== environment.AUTH_GITHUB_CLIENT_ID ||
+          form.get("client_secret") !== environment.AUTH_GITHUB_CLIENT_SECRET ||
+          form.get("redirect_uri") !== `${origin}/api/auth/callback/github`
+        ) {
+          response.statusCode = 400;
+          response.end(JSON.stringify({ error: "invalid_client" }));
+          return;
+        }
+        response.end(
+          JSON.stringify({
+            access_token: "fixture-github-token",
+            token_type: "bearer",
+            scope: "",
+            expires_in: 28800,
+            refresh_token: "fixture-refresh-token",
+          }),
+        );
+      } else if (
+        request.headers.authorization === "Bearer fixture-github-token" &&
+        request.url === "/user"
+      )
+        response.end(JSON.stringify(profile));
+      else if (
+        request.headers.authorization === "Bearer fixture-github-token" &&
+        request.url === "/user/emails"
+      )
+        response.end(JSON.stringify(emails));
+      else {
+        response.statusCode = 404;
+        response.end("{}");
       }
-      response.end(
-        JSON.stringify({
-          access_token: "fixture-github-token",
-          token_type: "bearer",
-          scope: "",
-          expires_in: 28800,
-          refresh_token: "fixture-refresh-token",
-        }),
-      );
-    } else if (
-      request.headers.authorization === "Bearer fixture-github-token" &&
-      request.url === "/user"
-    )
-      response.end(JSON.stringify(profile));
-    else if (
-      request.headers.authorization === "Bearer fixture-github-token" &&
-      request.url === "/user/emails"
-    )
-      response.end(JSON.stringify(emails));
-    else {
-      response.statusCode = 404;
-      response.end("{}");
     }
+    void respond().catch(() => response.destroy());
   });
   fixture.listen(0, "127.0.0.1");
   await once(fixture, "listening");

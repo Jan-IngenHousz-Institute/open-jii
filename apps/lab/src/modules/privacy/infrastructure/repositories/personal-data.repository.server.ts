@@ -375,7 +375,13 @@ export async function exportPersonalData(db: Database, userId: string, limits = 
       people: scope.people,
       requests,
       proposals: scope.proposals.map(
-        ({ requesterUserId, decidedBy, decisionReason, cancelReason, ...row }) => ({
+        ({
+          requesterUserId: _requester,
+          decidedBy,
+          decisionReason: _decision,
+          cancelReason: _cancel,
+          ...row
+        }) => ({
           ...row,
           decidedByMe: decidedBy === userId,
         }),
@@ -412,11 +418,13 @@ export async function exportPersonalData(db: Database, userId: string, limits = 
         })),
       proposalThreadAccess:
         "Other authors' message bodies and team notes are omitted. Request the full thread through the reviewed-access route at /legal/privacy.",
-      allocationsHeld: scope.allocations.map(({ createdBy, purpose, notes, ...row }) => ({
-        ...row,
-        createdByMe: createdBy === userId,
-      })),
-      projects: scope.projects.map(({ notes, name, ...row }) => row),
+      allocationsHeld: scope.allocations.map(
+        ({ createdBy, purpose: _purpose, notes: _notes, ...row }) => ({
+          ...row,
+          createdByMe: createdBy === userId,
+        }),
+      ),
+      projects: scope.projects.map(({ notes: _notes, name: _name, ...row }) => row),
       notificationPreferences: await readRows(
         tx
           .select({
@@ -441,7 +449,7 @@ export async function exportPersonalData(db: Database, userId: string, limits = 
                 const requestId = "requestId" in r.message ? r.message.requestId : null;
                 const request = requests.find((request) => request.id === requestId);
                 if (!request) return null;
-                const { notes, ...snapshot } = request;
+                const { notes: _notes, ...snapshot } = request;
                 return snapshot;
               })()
             : null,

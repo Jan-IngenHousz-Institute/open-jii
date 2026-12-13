@@ -6,7 +6,7 @@ export const SECURITY_EXPIRES = "2027-04-30T23:59:59Z";
 
 export function securityText(environment: Record<string, string | undefined>) {
   const { data, content } = parseMarkdown(source);
-  const contact = content.match(/\]\((mailto:[^)]+)\)/)?.[1];
+  const contact = /\]\((mailto:[^)]+)\)/.exec(content)?.[1];
   if (!contact) throw new Error("The disclosure policy needs a security contact");
   const configured = new URL(environment.BETTER_AUTH_URL || "https://lab.openjii.org");
   // HTTP origins are used only for local development. Published canonicals use HTTPS.

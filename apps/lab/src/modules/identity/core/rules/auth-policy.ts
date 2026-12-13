@@ -45,6 +45,7 @@ export function safeReturnTo(value: unknown): string {
     typeof value !== "string" ||
     !value.startsWith("/") ||
     value.startsWith("//") ||
+    // oxlint-disable-next-line no-control-regex -- reject control bytes before browser URL normalization.
     /[\\\u0000-\u0020\u007f]/.test(value)
   )
     return "/";

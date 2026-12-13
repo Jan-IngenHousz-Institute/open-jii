@@ -17,8 +17,8 @@ export function parseSeedScan(
       if (url.search || url.hash || url.username || url.password) return null;
       const legacy = origin === labOrigins.prod && url.origin === "https://equipment.openjii.org";
       if (url.protocol !== "https:" || url.port || (url.origin !== origin && !legacy)) return null;
-      const seed = url.pathname.match(/^\/l\/([^/]+)$/);
-      const instrument = url.pathname.match(/^\/assets\/([^/]+)$/);
+      const seed = /^\/l\/([^/]+)$/.exec(url.pathname);
+      const instrument = /^\/assets\/([^/]+)$/.exec(url.pathname);
       if (seed) {
         candidate = decodeURIComponent(seed[1]).toUpperCase();
         kind = "seed";

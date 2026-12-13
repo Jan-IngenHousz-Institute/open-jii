@@ -29,7 +29,7 @@ export function parseSeedImport(text: string) {
     return failed("Use a UTF-8 CSV file of at most 256 KiB");
   // Comments are permitted only before the header; a code beginning # is data.
   const source = text.replace(/^\uFEFF/, "");
-  const comment = source.match(/^(?:#[^\r\n]*(?:\r?\n|$))*/)?.[0] ?? "";
+  const comment = /^(?:#[^\r\n]*(?:\r?\n|$))*/.exec(source)?.[0] ?? "";
   const offset = (comment.match(/\n/g) ?? []).length;
   let records: { record: string[]; info: { lines: number } }[];
   try {

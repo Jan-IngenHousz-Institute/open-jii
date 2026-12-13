@@ -160,15 +160,18 @@ beforeAll(async () => {
     })
     .returning();
   typeId = type.id;
-  webhook = createServer(async (req, res) => {
-    let body = "";
-    for await (const chunk of req) body += chunk;
-    received.push({ channel: req.url ?? "", body: JSON.parse(body) });
-    if (failures > 0) {
-      failures--;
-      res.statusCode = 503;
+  webhook = createServer((req, res) => {
+    async function respond() {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      received.push({ channel: req.url ?? "", body: JSON.parse(body) });
+      if (failures > 0) {
+        failures--;
+        res.statusCode = 503;
+      }
+      res.end("{}");
     }
-    res.end("{}");
+    void respond().catch(() => res.destroy());
   });
   webhook.listen(0, "127.0.0.1");
   await once(webhook, "listening");

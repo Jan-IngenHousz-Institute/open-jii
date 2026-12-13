@@ -17,8 +17,9 @@ export function startAuthRetention(db: Database) {
       running = false;
     }
   };
-  clean();
-  const timer = setInterval(clean, 24 * 60 * 60 * 1000);
+  const schedule = () => void clean();
+  schedule();
+  const timer = setInterval(schedule, 24 * 60 * 60 * 1000);
   timer.unref();
   return () => clearInterval(timer);
 }

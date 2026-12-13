@@ -105,7 +105,7 @@ export async function ensureWarehouseReady(
     }
     if (!token || token.trim() !== token || /[\r\n]/.test(token))
       throw new WarehouseReadinessError("invalid_response");
-    const warehouse = connection.path.match(/^\/sql\/1\.0\/warehouses\/([a-f0-9]+)$/i)?.[1];
+    const warehouse = /^\/sql\/1\.0\/warehouses\/([a-f0-9]+)$/i.exec(connection.path)?.[1];
     if (!warehouse) throw new WarehouseReadinessError("invalid_response");
     let value = await request(
       "POST",
