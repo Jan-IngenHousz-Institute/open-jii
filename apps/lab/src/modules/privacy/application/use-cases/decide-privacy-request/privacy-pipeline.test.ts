@@ -24,9 +24,8 @@ async function cli(
 	);
 	url.pathname = `/${store.name}`;
 	const child = spawn(
-		"bun",
+		process.execPath,
 		[
-			"--no-env-file",
 			"scripts/privacy.ts",
 			"erase",
 			id,

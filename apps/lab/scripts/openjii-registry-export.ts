@@ -27,8 +27,10 @@ const resourcesSchema = z.object({
 type Get = (path: string) => Promise<unknown>;
 class RegistryExportError extends Error {}
 class RegistryReadError extends RegistryExportError {
-	constructor(readonly status: number | null) {
+	readonly status: number | null;
+	constructor(status: number | null) {
 		super("Registry GET failed");
+		this.status = status;
 	}
 }
 
@@ -257,7 +259,7 @@ async function main() {
 		!/^\.local\/[a-zA-Z0-9_-]+\.csv$/.test(values.output)
 	)
 		throw new RegistryExportError(
-			"Usage: bun --no-env-file scripts/openjii-registry-export.ts --environment prod|dev --key-env VARIABLE --org-id UUID --output .local/inventory.csv",
+			"Usage: node scripts/openjii-registry-export.ts --environment prod|dev --key-env VARIABLE --org-id UUID --output .local/inventory.csv",
 		);
 	const key = process.env[values["key-env"]];
 	if (!key)

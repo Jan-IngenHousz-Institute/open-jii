@@ -71,7 +71,7 @@ async function startServer(setting: string) {
 		.poll(
 			async () => {
 				if (server?.exitCode !== null)
-					throw new Error("Compiled server exited; run bun run build first");
+					throw new Error("Compiled server exited; run pnpm run build first");
 				try {
 					return (await fetch(`${origin}/api/health`)).status;
 				} catch {

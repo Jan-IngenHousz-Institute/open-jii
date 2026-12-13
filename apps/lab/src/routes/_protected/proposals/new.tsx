@@ -68,7 +68,7 @@ function NewProposal() {
 						session.user.role?.split(",").includes("admin") && (
 							<div className="space-y-3">
 								<p>
-									Run the reference bootstrap (<code>bun run db:bootstrap</code>
+									Run the reference bootstrap (<code>pnpm run db:bootstrap</code>
 									) to create missing kit parameter rows, then review the
 									parameters in Kit rules.
 								</p>

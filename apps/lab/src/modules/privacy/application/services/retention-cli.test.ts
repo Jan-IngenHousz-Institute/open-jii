@@ -47,8 +47,8 @@ function cli(args: string[]) {
 	return new Promise<{ code: number | null; stdout: string; stderr: string }>(
 		(resolve, reject) => {
 			const child = spawn(
-				"bun",
-				["--no-env-file", "scripts/privacy.ts", ...args],
+				process.execPath,
+				["scripts/privacy.ts", ...args],
 				{
 					env: {
 						PATH: process.env.PATH,

@@ -31,7 +31,7 @@ function databaseUrl(name: string) {
 }
 
 function cli(env: Record<string, string>) {
-	return spawnSync("bun", ["scripts/seed.ts"], {
+	return spawnSync(process.execPath, ["scripts/seed.ts"], {
 		env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env },
 		encoding: "utf8",
 		timeout: 60_000,

@@ -262,7 +262,7 @@ test.beforeAll(async () => {
 		.poll(
 			async () => {
 				if (server?.exitCode !== null)
-					throw new Error("Production server exited; run bun run build first");
+					throw new Error("Production server exited; run pnpm run build first");
 				try {
 					return (await fetch(`${origin}/api/health`)).status;
 				} catch {

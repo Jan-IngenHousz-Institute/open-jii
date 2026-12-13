@@ -30,8 +30,8 @@ it("validates the checked-in approved gate, refusing invalid CLI input without l
 		const path = join(folder, "gate.json");
 		writeFileSync(path, '{"mode":"unknown","privateValue":"must-not-log"}');
 		const result = spawnSync(
-			"bun",
-			["--no-env-file", "scripts/validate-seeds-release.ts", path],
+			process.execPath,
+			["scripts/validate-seeds-release.ts", path],
 			{ encoding: "utf8" },
 		);
 		expect(result.status).toBe(1);
@@ -44,8 +44,8 @@ it("validates the checked-in approved gate, refusing invalid CLI input without l
 		});
 		expect(
 			execFileSync(
-				"bun",
-				["--no-env-file", "scripts/validate-seeds-release.ts"],
+				process.execPath,
+				["scripts/validate-seeds-release.ts"],
 				{
 					encoding: "utf8",
 					env: {

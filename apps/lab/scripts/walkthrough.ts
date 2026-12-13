@@ -1,5 +1,6 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { once } from "node:events";
 import {
 	copyFile,
@@ -9,6 +10,7 @@ import {
 	readFile,
 	writeFile,
 } from "node:fs/promises";
+import { text } from "node:stream/consumers";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -30,18 +32,21 @@ const localEnv = Object.fromEntries(
 		process.env[key] ? [[key, process.env[key]]] : [],
 	),
 );
-const engine = Bun.which("podman") ?? Bun.which("docker");
-const ffmpeg = Bun.which("ffmpeg");
-const ffprobe = Bun.which("ffprobe");
+function available(name: string) {
+	return spawnSync(name, ["--version"], { env: localEnv, stdio: "ignore" }).error ? undefined : name;
+}
+const engine = available("podman") ?? available("docker");
+const ffmpeg = available("ffmpeg");
+const ffprobe = available("ffprobe");
 async function command(
 	args: string[],
 	env: Record<string, string | undefined> = localEnv,
 ) {
-	const result = Bun.spawn(args, { env, stdout: "pipe", stderr: "pipe" });
+	const result = spawn(args[0], args.slice(1), { env, stdio: ["ignore", "pipe", "pipe"] });
 	const [out, err, code] = await Promise.all([
-		new Response(result.stdout).text(),
-		new Response(result.stderr).text(),
-		result.exited,
+		text(result.stdout),
+		text(result.stderr),
+		once(result, "close").then(([status]) => status),
 	]);
 	if (code !== 0) {
 		await writeFile(join(work, "command-error.log"), err, { mode: 0o600 });
@@ -104,7 +109,7 @@ async function main() {
 		console.info(
 			"Building the local production artifact with isolated settings",
 		);
-		await command(["bun", "--no-env-file", "run", "build"]);
+		await command(["pnpm", "run", "build"]);
 		await command(
 			[
 				engine,
@@ -148,7 +153,7 @@ async function main() {
 				ready = true;
 				break;
 			} catch {
-				await Bun.sleep(500);
+				await sleep(500);
 			}
 		}
 		if (!ready) throw new Error("Disposable Postgres was not ready");
@@ -188,7 +193,7 @@ async function main() {
 			} catch {
 				/* The isolated server is still starting. */
 			}
-			await Bun.sleep(250);
+			await sleep(250);
 		}
 		if (!healthy)
 			throw new Error("Local production server failed health check");

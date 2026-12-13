@@ -37,8 +37,10 @@ export type AdministrationCheck =
 	| { status: "refused"; reason: AdministrationRefusal; message: string };
 
 export class AdministrationRefusedError extends Error {
-	constructor(readonly reason: AdministrationRefusal) {
+	readonly reason: AdministrationRefusal;
+	constructor(reason: AdministrationRefusal) {
 		super(administrationMessages[reason]);
+		this.reason = reason;
 	}
 }
 

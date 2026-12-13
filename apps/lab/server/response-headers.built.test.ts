@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { beforeAll, describe, expect, it } from "vitest";
 
 // Run after build, against a separately started Node server:
-// BUILT_SERVER_ORIGIN=http://127.0.0.1:3115 bun run test server/response-headers.built.test.ts
+// BUILT_SERVER_ORIGIN=http://127.0.0.1:3115 pnpm run test server/response-headers.built.test.ts
 describe.skipIf(!process.env.BUILT_SERVER_ORIGIN)(
 	"built response headers",
 	() => {

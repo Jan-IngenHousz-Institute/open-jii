@@ -8,13 +8,15 @@ type Failure =
 	| "invalid_response"
 	| "statement_failed";
 export class WarehouseReadinessError extends Error {
-	constructor(
-		public readonly code: Failure,
-		public readonly cancellationFailed = false,
-	) {
+	readonly code: Failure;
+	readonly cancellationFailed: boolean;
+
+	constructor(code: Failure, cancellationFailed = false) {
 		super(
 			`Warehouse readiness ${code}${cancellationFailed ? "; cancellation failed" : ""}`,
 		);
+		this.code = code;
+		this.cancellationFailed = cancellationFailed;
 		this.name = "WarehouseReadinessError";
 	}
 }

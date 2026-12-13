@@ -26,7 +26,7 @@ const config = defineConfig(({ command }) => ({
 	plugins: [
 		devtools(),
 		tailwindcss(),
-		tanstackStart(),
+		tanstackStart({ router: { addExtensions: true } }),
 		...(command === "build"
 			? [
 					nitro({

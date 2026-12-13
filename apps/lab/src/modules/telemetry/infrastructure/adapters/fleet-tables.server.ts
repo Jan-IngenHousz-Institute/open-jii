@@ -40,17 +40,19 @@ const refreshSchema = metadata.extend({
 });
 export type FleetRefresh = z.infer<typeof refreshSchema>;
 export class TelemetrySourceError extends Error {
+	readonly code: "stale" | "missing" | "mixed" | "invalid" | "oversized";
+	readonly refresh?: FleetRefresh;
+	readonly staleMinutes?: number;
+
 	constructor(
-		public readonly code:
-			| "stale"
-			| "missing"
-			| "mixed"
-			| "invalid"
-			| "oversized",
-		public readonly refresh?: FleetRefresh,
-		public readonly staleMinutes?: number,
+		code: TelemetrySourceError["code"],
+		refresh?: FleetRefresh,
+		staleMinutes?: number,
 	) {
 		super(`Fleet source ${code}; recorded activity is retained`);
+		this.code = code;
+		this.refresh = refresh;
+		this.staleMinutes = staleMinutes;
 		this.name = "TelemetrySourceError";
 	}
 }

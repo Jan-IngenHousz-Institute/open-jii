@@ -37,7 +37,7 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 const run = async (...args: string[]) => {
-	process.argv = ["bun", "scripts/sync.ts", ...args];
+	process.argv = [process.execPath, "scripts/sync.ts", ...args];
 	await import("../../../../scripts/sync.ts");
 };
 it.each([

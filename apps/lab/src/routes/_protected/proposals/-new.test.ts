@@ -54,7 +54,7 @@ it("explains missing setup and links only administrators to kit rules", () => {
 		expect(html.includes("reference bootstrap")).toBe(
 			role.split(",").includes("admin"),
 		);
-		expect(html.includes("bun run db:bootstrap")).toBe(
+		expect(html.includes("pnpm run db:bootstrap")).toBe(
 			role.split(",").includes("admin"),
 		);
 		expect(html).not.toContain("Wizard should not open");

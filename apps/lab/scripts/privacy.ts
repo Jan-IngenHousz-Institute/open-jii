@@ -5,7 +5,7 @@ import {
 	retentionUuid,
 } from "../src/modules/privacy/core/models/retention.ts";
 
-// Defence in depth after Bun startup, before database service imports. The main-
+// Defence in depth after Node startup, before database service imports. The main-
 // only OIDC role and reviewed command-override-only dispatcher are the boundary.
 // Platform AWS_/ECS_ metadata is expected; loader and credential overrides are not.
 const deniedEnvironment = new Set([
@@ -81,7 +81,7 @@ try {
 	else selected = { kind: "retention", command: parseRetentionCommand(args) };
 } catch {
 	console.error(
-		"Usage in a minimal owner environment: bun --no-env-file scripts/privacy.ts cleanup | erase <case-id> <operator-id> [--execute] | retention <set-id> <operator-id> [1 <object-version> <digest> --execute] | replay <manifest-id> <object-version> <digest> <operator-id> [--execute]. Deletion defaults to a dry run.",
+		"Usage in a minimal owner environment: node scripts/privacy.ts cleanup | erase <case-id> <operator-id> [--execute] | retention <set-id> <operator-id> [1 <object-version> <digest> --execute] | replay <manifest-id> <object-version> <digest> <operator-id> [--execute]. Deletion defaults to a dry run.",
 	);
 	process.exit(1);
 }

@@ -1,5 +1,6 @@
 /** Offline recovery acceptance; shipped as a CLI only, never an HTTP endpoint. */
 import { type ChildProcess, spawn } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
 import { once } from "node:events";
 import { eq, sql } from "drizzle-orm";
 import type postgres from "postgres";
@@ -88,8 +89,10 @@ export const restoreFailureReasons = {
 
 type RestoreFailureCode = keyof typeof restoreFailureReasons;
 export class RestoreAcceptanceFailure extends Error {
-	constructor(readonly code: RestoreFailureCode) {
+	readonly code: RestoreFailureCode;
+	constructor(code: RestoreFailureCode) {
 		super(restoreFailureReasons[code]);
+		this.code = code;
 	}
 }
 
@@ -181,7 +184,7 @@ export async function acceptRestore() {
 				} catch {
 					/* Server may still be starting. */
 				}
-				await Bun.sleep(1000);
+				await sleep(1000);
 			}
 			if (!healthy)
 				throw new Error("Restored application did not become healthy");
