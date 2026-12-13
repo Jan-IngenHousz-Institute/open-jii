@@ -7,3 +7,10 @@ export const hostedFixture = {
 	OPENJII_SESSION_COOKIE: "__Secure-better-auth.prod.session_token",
 	OPENJII_ADMIN_ORG_ID: "1beb5413-3b39-4d16-81b9-87ea686dfb45",
 };
+
+export function hostedProcessArgs(
+	entryPoint = ".output/server/index.mjs",
+	guard = "./scripts/loopback-openjii.mjs",
+) {
+	return ["--import", guard, entryPoint];
+}

@@ -85,6 +85,10 @@ try {
 	);
 	process.exit(1);
 }
+const { configuredAuthProviders } = await import(
+	"../src/modules/identity/core/rules/auth-config.server.ts"
+);
+configuredAuthProviders(process.env);
 const { database } = await import("../src/db/client.server.ts");
 const { runApprovedErasure, runOwnerRetentionCommand } = await import(
 	"../src/modules/privacy/application/services/privacy-owner.server.ts"

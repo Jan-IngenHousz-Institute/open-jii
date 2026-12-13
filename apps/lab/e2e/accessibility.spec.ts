@@ -28,7 +28,7 @@ import {
 	startOpenjiiMembership,
 } from "../src/testing/openjii-membership.ts";
 import { inspectIncompleteContrast } from "./contrast.ts";
-import { hostedFixture } from "../scripts/hosted-fixture.ts";
+import { hostedFixture, hostedProcessArgs } from "../scripts/hosted-fixture.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let server: ChildProcess | undefined;
@@ -236,7 +236,7 @@ test.beforeAll(async () => {
 			"postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
 	);
 	databaseUrl.pathname = `/${store.name}`;
-	server = spawn("node", ["--import", "./e2e/loopback-openjii.mjs", ".output/server/index.mjs"], {
+	server = spawn("node", hostedProcessArgs(), {
 		env: {
 			PATH: process.env.PATH,
 			HOME: process.env.HOME,

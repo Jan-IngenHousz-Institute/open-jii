@@ -25,7 +25,7 @@ import {
 	publicMediaDirectory,
 	viewport,
 } from "./walkthrough/media.ts";
-import { hostedFixture } from "./hosted-fixture.ts";
+import { hostedFixture, hostedProcessArgs } from "./hosted-fixture.ts";
 
 const work = resolve(".local/walkthrough");
 const localEnv = Object.fromEntries(
@@ -162,7 +162,7 @@ async function main() {
 		const cookies = await seedWalkthrough(databaseUrl, secret);
 		const port = await freePort();
 		const origin = `http://127.0.0.1:${port}`;
-		runtime = spawn("node", [".output/server/index.mjs"], {
+		runtime = spawn("node", hostedProcessArgs(), {
 			env: {
 				...localEnv,
 				NODE_ENV: "production",

@@ -12,7 +12,7 @@ import { seedWrite } from "../src/modules/seeds/application/services/seed-store.
 import { registerGenotype } from "../src/modules/seeds/application/use-cases/register-genotype/register-genotype.server.ts";
 import { registerLot } from "../src/modules/seeds/application/use-cases/register-lot/register-lot.server.ts";
 import { testDatabase } from "../src/testing/database.ts";
-import { hostedFixture } from "../scripts/hosted-fixture.ts";
+import { hostedFixture, hostedProcessArgs } from "../scripts/hosted-fixture.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let server: ChildProcess | undefined;
@@ -49,7 +49,7 @@ async function startServer(setting: string) {
 			"postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
 	);
 	url.pathname = `/${store.name}`;
-	server = spawn("node", [".output/server/index.mjs"], {
+	server = spawn("node", hostedProcessArgs(), {
 		env: {
 			PATH: process.env.PATH,
 			HOME: process.env.HOME,

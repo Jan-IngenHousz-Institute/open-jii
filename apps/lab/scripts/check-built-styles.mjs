@@ -4,7 +4,7 @@ import { access } from "node:fs/promises";
 import { createServer } from "node:net";
 import { resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { hostedFixture } from "./hosted-fixture.ts";
+import { hostedFixture, hostedProcessArgs } from "./hosted-fixture.ts";
 
 // Render the actual production entry with build-only, nonfunctional credentials.
 // No real provider or database is needed to render the public login page.
@@ -13,7 +13,10 @@ await new Promise((done) => probe.listen(0, "127.0.0.1", done));
 const { port } = probe.address();
 await new Promise((done) => probe.close(done));
 const origin = `http://127.0.0.1:${port}`;
-const child = spawn(process.execPath, [".output/server/index.mjs"], {
+const child = spawn(process.execPath, hostedProcessArgs(
+	".output/server/index.mjs",
+	new URL("./loopback-openjii.mjs", import.meta.url).href,
+), {
 	env: {
 		PATH: process.env.PATH,
 		NODE_ENV: "production",

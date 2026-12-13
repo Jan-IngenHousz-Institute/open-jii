@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { hostedFixture, hostedProcessArgs } from "../../../../../../scripts/hosted-fixture.ts";
 import * as s from "../../../../../db/schema.ts";
 import { testDatabase } from "../../../../../testing/database.ts";
 import { submitPrivacyRequest } from "../submit-privacy-request/submit-privacy-request.server.ts";
@@ -26,7 +27,7 @@ async function cli(
 	const child = spawn(
 		process.execPath,
 		[
-			"scripts/privacy.ts",
+			...hostedProcessArgs("scripts/privacy.ts"),
 			"erase",
 			id,
 			admin,
@@ -37,6 +38,8 @@ async function cli(
 				PATH: process.env.PATH,
 				DATABASE_URL: url.href,
 				NODE_ENV: "production",
+				...hostedFixture,
+				AUTH_PROVIDERS: "openjii",
 				...extraEnv,
 			},
 		},
