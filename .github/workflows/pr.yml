@@ -103,13 +103,14 @@ jobs:
             def shards($pkg; $n): [range(1; $n + 1) as $i | {name: "test-\($pkg)-\($i)", label: "Test (\($pkg) \($i)/\($n))", task: "test", filters: [$pkg], shard: "\($i)/\($n)"}];
             def alone($pkg; $label): [{name: "test-\($label)", label: "Test (\($label))", task: "test", filters: [$pkg], shard: ""}];
             . as $apps
-            | ["web", "backend", "mobile", "@repo/ui"] as $own
+            | ["web", "backend", "mobile", "@repo/ui", "lab"] as $own
             | [$apps[] | select(IN($own[]) | not)] as $rest
             | [{name: "build", label: "Build", task: "build", filters: $apps, shard: ""},
                {name: "types", label: "Type Check", task: "types", filters: $apps, shard: ""},
                {name: "lint", label: "Lint", task: "lint", filters: $apps, shard: ""}]
               + (if affected("web") then shards("web"; 2) else [] end)
               + (if affected("backend") then shards("backend"; 2) else [] end)
+              + (if affected("lab") then alone("lab"; "lab") else [] end)
               + (if affected("mobile") then alone("mobile"; "mobile") else [] end)
               + (if affected("@repo/ui") then alone("@repo/ui"; "ui") else [] end)
               + (if ($rest | length) > 0 then [{name: "test-rest", label: "Test (other packages)", task: "test", filters: $rest, shard: ""}] else [] end)
@@ -553,6 +554,25 @@ jobs:
         with:
           affected_apps: ${{ toJSON(matrix.filters) }}
 
+      # Lab fixtures alter one cluster-wide role, so each Lab job owns its Postgres instance.
+      - name: Start Lab test database and production server
+        if: matrix.name == 'test-lab'
+        shell: bash
+        env:
+          TEST_DATABASE_URL: postgres://jii_assets:local-assets-only@localhost:5433/jii_assets
+          BUILT_SERVER_ORIGIN: http://127.0.0.1:3115
+        run: |
+          pnpm turbo run build --filter=lab
+          cd apps/lab
+          docker compose -p lab-ci up -d --wait postgres
+          export DATABASE_URL="$TEST_DATABASE_URL"
+          node scripts/migrate.ts
+          node --import ./e2e/ci-server.mjs .output/server/index.mjs >"$RUNNER_TEMP/lab-server.log" 2>&1 &
+          echo "LAB_SERVER_PID=$!" >> "$GITHUB_ENV"
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail "$BUILT_SERVER_ORIGIN/api/health"
+          echo "TEST_DATABASE_URL=$TEST_DATABASE_URL" >> "$GITHUB_ENV"
+          echo "BUILT_SERVER_ORIGIN=$BUILT_SERVER_ORIGIN" >> "$GITHUB_ENV"
+
       - name: Test Packages
         if: matrix.task == 'test'
         uses: ./.github/actions/test-packages
@@ -562,6 +582,13 @@ jobs:
           codecov-token: ${{ secrets.CODECOV_TOKEN }}
           macro-sb-test-key: ${{ secrets.MACRO_SB_TEST_KEY }}
           skip-coverage: ${{ github.actor == 'dependabot[bot]' }}
+
+      - name: Stop Lab test server and database
+        if: always() && matrix.name == 'test-lab'
+        working-directory: apps/lab
+        run: |
+          if [ -n "${LAB_SERVER_PID:-}" ]; then kill "$LAB_SERVER_PID" || true; fi
+          docker compose -p lab-ci down -v
 
       - name: Save coverage artifacts for main branch upload
         if: matrix.task == 'test'
