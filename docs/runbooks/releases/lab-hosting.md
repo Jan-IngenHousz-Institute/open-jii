@@ -364,38 +364,53 @@ source is still frozen. Keep a tested maintenance control covering both origins
 through DNS propagation. If there is no such control, treat the start of this
 step as permission to accept writes and the end of simple rollback.
 
-1. Verify `lab_notifications` and `lab_telemetry` remain false in the plan.
-   Both default to false even at `live`. Keep them off until gate 11.
-   Do not rely on the traffic freeze to stop workers.
-2. Coordinate the cross-account CloudFront alias transfer with the source
-   operator. Confirm the old distribution can release the exact name and reclaim
-   it on backout. Arrange any required ownership proof in advance. Stop if
-   the alias is still held when the new distribution needs it. Keep the old
-   distribution and zone available for rollback.
-3. **First apply, planned outage.** Commit `lab_stage` set to `handoff` and
-   dispatch an infrastructure-only prod release (`deploy_app=none`). From
-   `imported` the only DNS removal is the Lab parent NS set. The candidate
-   stays running privately. Neither the old child nor its records are deleted.
-   Lab builds and rollouts are skipped even on a full release. Freeze all
-   other DNS changes. Inspect the parent zone and query every authoritative
-   parent server directly for NS, A and AAAA at `lab.openjii.org`. Require
-   the change to be in sync and all three sets absent. Fresh clients have no
-   address. Cached referrals may still reach the old zone for at least the
-   3,600 second delegation TTL. Negative answers can also be cached. Record
-   both TTLs, the start of the gap and the agreed abort time.
-4. **Second apply, publish addresses.** Only after confirming the gap, obtain
-   the owner's approval for a separate `live` commit and a fresh prod release
-   with `deploy_app=lab` and infrastructure enabled. Expect the new CloudFront
-   alias and parent A and AAAA records. The plan reads the parent zone and
-   refuses `live` while an NS set remains. It also refuses a direct return to
-   `imported` while either address exists. Never reuse a plan after an external
-   DNS edit. If any apply fails, inspect the actual record sets and distribution
-   aliases before choosing a recovery step below.
-5. Check authoritative answers and multiple recursive resolvers, TLS, canonical
-   redirects, a printed `/l/` link, login rendering and the rollout's health
-   evidence. Allow the release probe through maintenance. It must see the
-   new image's exact version and SHA. Wait out cached delegation answers.
-6. Obtain the owner's explicit go-ahead for authoritative writes. Open only
+1. Before interrupting DNS, prepare two reviewed commits on separate
+   `release/*` branches from the same verified candidate. The first sets
+   `lab_stage` to `handoff` and the second sets it to `live`. Keep
+   `lab_notifications` and `lab_telemetry` false in both. Record the SHAs,
+   prepare the rollback refs, verify the existing running image and certificate,
+   and have approvers and both DNS operators available. Start each PROD Release
+   Workflow from the corresponding branch, leaving `ref` blank.
+2. Agree on a stop time. Budget **10 to 30 minutes between applies** for
+   planning, review, CloudFront deployment and DNS publication. This is a
+   scheduling estimate, not a measured duration or a maximum. Replace it with
+   rehearsal timings. The gap lasts from NS withdrawal until the new records
+   are published. A resolver that caches a negative answer near the end can
+   extend that gap by the lesser of the parent SOA record TTL and its MINIMUM
+   field. Verify both on the authoritative parent before starting. With the
+   Route 53 defaults, allow another 900 seconds, or roughly **10 to 45 minutes**
+   of disruption. Slow approvals, retries and distribution propagation can
+   extend it further. Schedule maintenance through cached referrals too.
+3. Arrange the cross-account CloudFront alias release and ownership proof
+   with the source operator. Verify the source can reclaim the name on
+   rollback. Keep its distribution and zone available. Freeze other DNS
+   changes. Have the first plan reviewed before releasing the old alias.
+   Coordinate its release as close to the switch as possible. Stop if the
+   new distribution cannot claim the name.
+4. **First apply, withdraw delegation.** Run the `handoff` branch with
+   `deploy_app=none` and infrastructure enabled. From `imported` the only
+   DNS removal is the Lab parent NS set. The candidate stays running privately.
+   Require the change to be in sync. Query every authoritative parent server
+   directly for NS, A and AAAA at `lab.openjii.org` and confirm all three
+   sets are absent. Record the time. Fresh clients can see a name resolution
+   error. Cached referrals may reach the old zone for up to the 3,600 second
+   delegation TTL. Some users may see maintenance or a failed connection.
+5. **Second apply, publish addresses.** As soon as the gap is confirmed,
+   run the prepared `live` branch with `deploy_app=none` and infrastructure
+   enabled. Approve a fresh plan for the new CloudFront alias and parent A
+   and AAAA records. The plan reads the parent and refuses publication while
+   an NS set remains. It also refuses a direct return to `imported` while
+   either address exists. Do not reuse a plan after an external DNS edit.
+   On failure or expiry of the agreed window, inspect the actual record sets
+   and distribution aliases and follow the recovery steps below.
+6. Verify authoritative answers, multiple recursive resolvers, TLS, redirects,
+   a printed `/l/` link and login rendering on the already running candidate.
+   Now roll Lab from the reviewed `live` branch with `deploy_app=lab` and
+   infrastructure disabled. Its build and scan take place after publication.
+   Allow the rollout probe through maintenance. Verify the new version, SHA
+   and database health. Wait out cached referrals. Keep main aligned with
+   the approved stage before resuming routine releases.
+7. Obtain the owner's explicit go-ahead for authoritative writes. Open only
    the new service. Verify both sign-in paths, admin boundaries, inventory,
    history and an approved audited write. Record the first write and monitor
    alarms, auth failures, target health and the platform alongside Lab.
