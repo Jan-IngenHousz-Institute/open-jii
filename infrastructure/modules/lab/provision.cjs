@@ -64,8 +64,8 @@ async function provision(postgres, connection, platform, owner) {
       );
     }
     await lab`revoke create on schema public from public`;
-    if (runtime && runtime.rolconnlimit !== 24) {
-      await lab`alter role equipment_runtime connection limit 24`;
+    if (runtime && runtime.rolconnlimit !== 30) {
+      await lab`alter role equipment_runtime connection limit 30`;
     }
     const [extension] = await lab`select trusted from pg_available_extension_versions
       where name = 'btree_gist' and version = (select default_version from pg_available_extensions

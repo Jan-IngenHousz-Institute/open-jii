@@ -118,7 +118,7 @@ try {
     where rolname in ('instrument_tracking','equipment_runtime')`;
   assert.deepEqual(Object.fromEntries(limits.map((r) => [r.rolname, r.rolconnlimit])), {
     instrument_tracking: 10,
-    equipment_runtime: 24,
+    equipment_runtime: 30,
   });
   const snapshot = () => root`select r.oid, rolname, rolpassword, rolconnlimit, datacl, datdba from pg_authid r
     cross join pg_database where datname in ('instrument_tracking','openjii_dev_db')

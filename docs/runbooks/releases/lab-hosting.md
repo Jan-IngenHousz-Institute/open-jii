@@ -193,9 +193,10 @@ Keep plan and state access restricted.
    schema are revoked. Rerunning the provisioner preserves passwords.
    The owner has a 10-connection limit for one offline pool. When starting
    from zero, the job runs the same provisioner again after migration 0006
-   creates the runtime role. The owner sets its limit to 24 before traffic.
-   This covers two overlapping web tasks with up to 10 pooled connections
-   and one sync connection each, plus two spare slots. Review these limits
+   creates the runtime role. The owner sets its limit to 30 before traffic.
+   Each web task can use 10 pooled connections, one outbox client and one
+   telemetry sync client. Two overlapping tasks can use 24 connections,
+   leaving six spare under the runtime limit. Review these limits
    before scaling the service. They cap named logins, not all connections a
    role creator could open. A new role created by the owner would cause the
    next provisioning check to fail for unexpected membership.
@@ -249,6 +250,26 @@ for every required platform principal. After provisioning, confirm both Lab
 logins are denied fresh platform sessions. Existing sessions can survive an ACL
 change. Restore the recorded ACL if a required client fails and suspend prod
 preparation until the owner approves a corrected grant list.
+
+### Check the shared connection allowance
+
+At a maximum of 1 ACU, the [Aurora PostgreSQL default connection limits](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.setting-capacity.html)
+are 189 on serverless platform versions 1 and 2, 193 on version 3 and
+194 on version 4. Budget against **189** until the operator verifies the
+writer. The Aurora module does not set `max_connections`.
+
+Lab's two role limits total 40. The platform backend uses a shared pool of
+one per task (`packages/database/src/postgres/database.ts` and
+`apps/backend/src/common/database/database.module.ts`). Both environment
+roots allow three backend tasks. At the ECS module's 200% deployment maximum,
+allow six simultaneous backend pools. Those 46 connections leave **143**
+of 189 before reserved slots, maintenance, migrations and other clients.
+This is a budget, not a measurement of free slots or CPU headroom.
+
+Before enabling Lab, have the database operator run `SHOW max_connections`
+on the writer, check reserved slots and compare observed peak usage by
+application and role with this budget. Stop if the remaining capacity cannot
+cover the rollout. Recheck after scaling or a parameter change.
 
 ## Prepare production
 

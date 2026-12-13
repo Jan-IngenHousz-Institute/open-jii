@@ -46,7 +46,8 @@ The default leaves platform connection permissions unchanged. Removing public
 connection rights on the platform database needs a separate review of every login.
 The owner must approve and complete that restriction before production preparation.
 We recommend it for dev too. The Lab owner is limited to 10 connections and
-the runtime login to 24. These limits apply per role.
+the runtime login to 30. A rolling deployment can use 24 runtime connections
+across two tasks, leaving six spare. These limits apply per role.
 Lab revokes public connection and temporary-table privileges on its own database.
 
 The shared writer saves a second cluster in each environment. Both apps compete for
