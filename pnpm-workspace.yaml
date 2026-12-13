@@ -32,6 +32,7 @@ allowBuilds:
   tree-sitter-json: false
 
 overrides:
+  "@tailwindcss/typography>postcss-selector-parser": 6.1.5
   # The plugin family peers on core with a caret, so one newer plugin would add a second core.
   "@better-auth/core": 1.7.30
   "@better-auth/oauth-provider": 1.7.30
