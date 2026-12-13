@@ -2,7 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 
-import { eventValue } from "../modules/equipment/presentation/proposal-event.ts";
+import {
+  eventValue,
+  returnDateExtension,
+} from "../modules/equipment/presentation/proposal-event.ts";
 import type { ProposalDetail } from "../modules/equipment/presentation/proposals-query.ts";
 import { sendProposalMessage } from "../modules/equipment/presentation/proposals.functions.ts";
 import { invalidateProposalReads } from "./proposal-review.tsx";
@@ -27,7 +30,7 @@ function eventText(event: ProposalDetail["history"][number]) {
     case "proposal_closed":
       return `Proposal closed. Returned: ${Array.isArray(p.returned) ? p.returned.map(eventValue).join(", ") || "none" : "none"}. Damaged: ${Array.isArray(p.damaged) ? p.damaged.map(eventValue).join(", ") || "none" : "none"}. Lost: ${Array.isArray(p.lost) ? p.lost.map(eventValue).join(", ") || "none" : "none"}.`;
     case "allocation_extended":
-      return `Return date extended from ${eventValue(p.before)} to ${eventValue(p.after)}: ${eventValue(p.reason)}`;
+      return returnDateExtension(p.before, p.after, p.reason);
     case "status_changed":
       return p.status === "lost" ? `Unit marked lost: ${eventValue(p.reason)}` : null;
     case "allocated":
