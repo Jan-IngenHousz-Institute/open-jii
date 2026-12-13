@@ -23,8 +23,8 @@ jobs:
     name: Detect Changes
     runs-on: ubuntu-latest
     outputs:
-      affected_apps: ${{ steps.force.outputs.affected_apps || steps.detect.outputs.affected_apps }}
-      has_affected_apps: ${{ steps.force.outputs.has_affected_apps || steps.detect.outputs.has_affected_apps }}
+      affected_apps: ${{ steps.detect.outputs.affected_apps }}
+      has_affected_apps: ${{ steps.detect.outputs.has_affected_apps }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,7 +37,6 @@ jobs:
         uses: ./.github/actions/detect-affected-packages
 
       - name: Override Affected Packages
-        id: force
         if: inputs.deploy_all == true
         run: |
           echo "Force releasing all applications..."
