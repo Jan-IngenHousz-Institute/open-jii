@@ -13,9 +13,11 @@ export async function recordJourneys(
 		await context.clearCookies();
 		await context.addCookies([
 			{
-				name: "jii-assets.session_token",
+				name: "__Secure-jii-assets.session_token",
 				value: cookies[role],
-				url: origin,
+				domain: "127.0.0.1",
+				path: "/",
+				secure: true,
 				httpOnly: true,
 				sameSite: "Lax",
 			},

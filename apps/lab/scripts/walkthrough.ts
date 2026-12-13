@@ -25,6 +25,7 @@ import {
 	publicMediaDirectory,
 	viewport,
 } from "./walkthrough/media.ts";
+import { hostedFixture } from "./hosted-fixture.ts";
 
 const work = resolve(".local/walkthrough");
 const localEnv = Object.fromEntries(
@@ -168,7 +169,7 @@ async function main() {
 				HOST: "127.0.0.1",
 				PORT: String(port),
 				DATABASE_URL: databaseUrl,
-				BETTER_AUTH_URL: origin,
+				...hostedFixture,
 				BETTER_AUTH_SECRET: secret,
 				AUTH_PROVIDERS: "github",
 				AUTH_GITHUB_CLIENT_ID: "offline-walkthrough",

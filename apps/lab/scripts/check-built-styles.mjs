@@ -4,6 +4,7 @@ import { access } from "node:fs/promises";
 import { createServer } from "node:net";
 import { resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { hostedFixture } from "./hosted-fixture.ts";
 
 // Render the actual production entry with build-only, nonfunctional credentials.
 // No real provider or database is needed to render the public login page.
@@ -19,7 +20,7 @@ const child = spawn(process.execPath, [".output/server/index.mjs"], {
 		HOST: "127.0.0.1",
 		PORT: String(port),
 		DATABASE_URL: "postgres://build:build@127.0.0.1:1/build",
-		BETTER_AUTH_URL: origin,
+		...hostedFixture,
 		BETTER_AUTH_SECRET: "build-check-only-never-a-runtime-secret",
 		AUTH_PROVIDERS: "github",
 		AUTH_GITHUB_CLIENT_ID: "build-check-only",

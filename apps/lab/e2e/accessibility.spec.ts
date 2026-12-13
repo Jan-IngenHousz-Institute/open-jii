@@ -28,6 +28,7 @@ import {
 	startOpenjiiMembership,
 } from "../src/testing/openjii-membership.ts";
 import { inspectIncompleteContrast } from "./contrast.ts";
+import { hostedFixture } from "../scripts/hosted-fixture.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let server: ChildProcess | undefined;
@@ -69,7 +70,7 @@ async function startLocalOpenjii() {
 		{ stdio: "ignore" },
 	);
 	openjii = await startOpenjiiMembership({
-		cookieName: "__Secure-better-auth.prod.session_token",
+		cookieName: hostedFixture.OPENJII_SESSION_COOKIE,
 		tls: {
 			key: await readFile(key, "utf8"),
 			cert: await readFile(cert, "utf8"),
@@ -235,7 +236,7 @@ test.beforeAll(async () => {
 			"postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
 	);
 	databaseUrl.pathname = `/${store.name}`;
-	server = spawn("node", [".output/server/index.mjs"], {
+	server = spawn("node", ["--import", "./e2e/loopback-openjii.mjs", ".output/server/index.mjs"], {
 		env: {
 			PATH: process.env.PATH,
 			HOME: process.env.HOME,
@@ -243,12 +244,12 @@ test.beforeAll(async () => {
 			HOST: "127.0.0.1",
 			PORT: String(port),
 			DATABASE_URL: databaseUrl.href,
-			BETTER_AUTH_URL: origin,
+			...hostedFixture,
 			BETTER_AUTH_SECRET: secret,
 			AUTH_PROVIDERS: "github,openjii",
 			AUTH_GITHUB_CLIENT_ID: "a11y-local-fixture",
 			AUTH_GITHUB_CLIENT_SECRET: "a11y-local-fixture",
-			...openjii.environment,
+			OPENJII_FIXTURE_URL: openjii.environment.OPENJII_AUTH_URL,
 			NODE_EXTRA_CA_CERTS: openjiiCertificate,
 			TELEMETRY_SOURCE: "disabled",
 			SEEDS_PILOT: JSON.stringify({
@@ -297,9 +298,11 @@ async function signIn(page: Page, role?: string, withOpenjii = true) {
 		if (!value) throw new Error(`Unknown fixture role: ${role}`);
 		await page.context().addCookies([
 			{
-				name: "jii-assets.session_token",
+				name: "__Secure-jii-assets.session_token",
 				value,
-				url: origin,
+				domain: "127.0.0.1",
+				path: "/",
+				secure: true,
 				httpOnly: true,
 				sameSite: "Lax",
 			},
@@ -421,8 +424,8 @@ test("native auth trusts only the configured canonical origin even with forged f
 		const response = await request.post(endpoint, {
 			headers: {
 				Origin: untrusted,
-				Cookie: "jii-assets.session_token=origin-check-fixture",
-				"X-Forwarded-Host": new URL(origin).host,
+				Cookie: "__Secure-jii-assets.session_token=origin-check-fixture",
+				"X-Forwarded-Host": new URL(hostedFixture.BETTER_AUTH_URL).host,
 				"X-Forwarded-Proto": "https",
 			},
 			data: {},
@@ -431,8 +434,8 @@ test("native auth trusts only the configured canonical origin even with forged f
 	}
 	const response = await request.post(endpoint, {
 		headers: {
-			Origin: origin,
-			Cookie: "jii-assets.session_token=origin-check-fixture",
+			Origin: hostedFixture.BETTER_AUTH_URL,
+			Cookie: "__Secure-jii-assets.session_token=origin-check-fixture",
 		},
 		data: {},
 	});

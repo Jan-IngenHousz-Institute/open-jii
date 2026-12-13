@@ -12,6 +12,7 @@ import { seedWrite } from "../src/modules/seeds/application/services/seed-store.
 import { registerGenotype } from "../src/modules/seeds/application/use-cases/register-genotype/register-genotype.server.ts";
 import { registerLot } from "../src/modules/seeds/application/use-cases/register-lot/register-lot.server.ts";
 import { testDatabase } from "../src/testing/database.ts";
+import { hostedFixture } from "../scripts/hosted-fixture.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let server: ChildProcess | undefined;
@@ -56,7 +57,7 @@ async function startServer(setting: string) {
 			HOST: "127.0.0.1",
 			PORT: new URL(origin).port,
 			DATABASE_URL: url.href,
-			BETTER_AUTH_URL: origin,
+			...hostedFixture,
 			BETTER_AUTH_SECRET: secret,
 			AUTH_PROVIDERS: "github",
 			AUTH_GITHUB_CLIENT_ID: "seed-gate-local-fixture",
@@ -200,9 +201,11 @@ test("closing Seeds refuses direct pages and RPC reads/writes while retaining st
 	page.on("pageerror", (error) => pageErrors.push(error.message));
 	await page.context().addCookies([
 		{
-			name: "jii-assets.session_token",
+			name: "__Secure-jii-assets.session_token",
 			value: cookie,
-			url: origin,
+			domain: "127.0.0.1",
+			path: "/",
+			secure: true,
 			httpOnly: true,
 			sameSite: "Lax",
 		},
@@ -272,7 +275,7 @@ test("closing Seeds refuses direct pages and RPC reads/writes while retaining st
 	const headers = {
 		"x-tsr-serverFn": "true",
 		accept: "application/json",
-		origin,
+		origin: hostedFixture.BETTER_AUTH_URL,
 	};
 	const read = await page.request.get(readRequest.url(), { headers });
 	expect(await read.text()).toContain("Seeds are unavailable");

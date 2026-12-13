@@ -40,15 +40,14 @@ COPY --from=builder /app/apps/lab/.output ./.output
 COPY --from=builder /app/apps/lab/.local/cli ./scripts
 COPY --from=builder /app/apps/lab/drizzle ./drizzle
 COPY --from=builder /app/apps/lab/package.json ./package.json
-COPY --from=builder /app/apps/lab/scripts/check-built-styles.mjs ./scripts/
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DB_TLS_CA_FILE=/app/certs/eu-central-1-bundle.pem
 ARG BUILD_VERSION=dev
 ARG BUILD_REVISION=unknown
 LABEL org.opencontainers.image.version=$BUILD_VERSION org.opencontainers.image.revision=$BUILD_REVISION
 USER node
-RUN node scripts/migrate.mjs --check && node scripts/bootstrap.mjs --check \
+RUN --mount=type=bind,from=builder,source=/app/apps/lab/scripts,target=/checks node scripts/migrate.mjs --check && node scripts/bootstrap.mjs --check \
     && node -e 'for (const base of [".", ".output/server"]) { const load = require("node:module").createRequire(require("node:path").resolve(base,"package.json")); load("@databricks/sql"); load("@databricks/sql/native/kernel"); require("node:module").createRequire(load.resolve("@databricks/sql"))("lz4-napi") }' \
-    && node scripts/check-built-styles.mjs
+    && node /checks/check-built-styles.mjs
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD node -e "fetch('http://127.0.0.1:3000/api/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 ENTRYPOINT ["/sbin/tini", "--"]
