@@ -46,9 +46,11 @@ locals {
     Condition = { StringEquals = { "aws:SourceAccount" = var.platform.account } }
   }] })
   offline = merge(local.db, local.identity, { DB_USER = "instrument_tracking", DB_SECRET_ARN = local.owner })
+  # Offline jobs validate the hosted settings but cannot receive OAuth secrets.
+  restricted = merge(local.offline, { AUTH_PROVIDERS = "openjii" })
   jobs = {
     migrate = {
-      environment = local.offline
+      environment = local.restricted
       secrets     = { DB_RUNTIME_PASSWORD = "${local.runtime}:password::" }
     }
     bootstrap = {
@@ -56,7 +58,7 @@ locals {
       secrets     = local.access
     }
     privacy = {
-      environment = merge(local.offline, local.manifest_env)
+      environment = merge(local.restricted, local.manifest_env)
       secrets     = {}
     }
   }

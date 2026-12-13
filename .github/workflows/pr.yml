@@ -454,10 +454,15 @@ jobs:
         with:
           node-version: "26"
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
       - name: Check the deploy workflows
         shell: bash
         run: |
           pnpm --filter docs check-deploy-workflow
+          uvx ruff@0.17.6 check .github/lab
+          uvx ruff@0.17.6 format --check .github/lab
           python3 -B -m unittest discover -s .github/lab
 
   checks:

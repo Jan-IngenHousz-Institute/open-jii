@@ -51,9 +51,13 @@ variables {
 run "dev" {
   command = plan
   assert {
-    condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID", "AUTH_PROVIDERS"] :
+    condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID"] :
     alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k] && !contains(keys(job.environment), "NODE_ENV") && job.environment.LAB_ENVIRONMENT == var.environment])])
     error_message = "All Lab jobs must carry the same hosted identity as the service."
+  }
+  assert {
+    condition     = local.jobs.privacy.environment.AUTH_PROVIDERS == "openjii" && local.jobs.migrate.environment.AUTH_PROVIDERS == "openjii" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == local.web.AUTH_PROVIDERS && (!local.prod || contains(keys(local.jobs.bootstrap.secrets), "AUTH_GITHUB_CLIENT_SECRET"))
+    error_message = "Bootstrap needs every selected credential. Privacy and migrations must validate without OAuth secrets."
   }
   assert {
     condition     = local.web.AUTH_PROVIDERS == "openjii" && local.web.OPENJII_ADMIN_ORG_ID == "2ec3531a-d938-408b-ab77-6cd47ad86e59" && local.web.OPENJII_SESSION_COOKIE == "__Secure-better-auth.dev.session_token" && local.web.BETTER_AUTH_URL == "https://lab.dev.openjii.org"
@@ -98,9 +102,13 @@ run "prod_prepare" {
     }
   }
   assert {
-    condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID", "AUTH_PROVIDERS"] :
+    condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID"] :
     alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k] && !contains(keys(job.environment), "NODE_ENV") && job.environment.LAB_ENVIRONMENT == var.environment])])
     error_message = "All Lab jobs must carry the same hosted identity as the service."
+  }
+  assert {
+    condition     = local.jobs.privacy.environment.AUTH_PROVIDERS == "openjii" && local.jobs.migrate.environment.AUTH_PROVIDERS == "openjii" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == local.web.AUTH_PROVIDERS && (!local.prod || contains(keys(local.jobs.bootstrap.secrets), "AUTH_GITHUB_CLIENT_SECRET"))
+    error_message = "Bootstrap needs every selected credential. Privacy and migrations must validate without OAuth secrets."
   }
   assert {
     condition     = length(aws_route53_record.lab) == 0 && length(aws_cloudfront_distribution.app.aliases) == 0 && local.web.NOTIFICATIONS_DELIVERY == "disabled" && local.web.SYNC_INTERVAL_MINUTES == "0"
@@ -139,9 +147,13 @@ run "prod_live" {
     }
   }
   assert {
-    condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID", "AUTH_PROVIDERS"] :
+    condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID"] :
     alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k] && !contains(keys(job.environment), "NODE_ENV") && job.environment.LAB_ENVIRONMENT == var.environment])])
     error_message = "All Lab jobs must carry the same hosted identity as the service."
+  }
+  assert {
+    condition     = local.jobs.privacy.environment.AUTH_PROVIDERS == "openjii" && local.jobs.migrate.environment.AUTH_PROVIDERS == "openjii" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == local.web.AUTH_PROVIDERS && (!local.prod || contains(keys(local.jobs.bootstrap.secrets), "AUTH_GITHUB_CLIENT_SECRET"))
+    error_message = "Bootstrap needs every selected credential. Privacy and migrations must validate without OAuth secrets."
   }
   assert {
     condition     = length(aws_route53_record.lab) == 2 && local.web.NOTIFICATIONS_DELIVERY == "enabled" && local.web.SYNC_INTERVAL_MINUTES == "180" && contains(keys(local.web_secrets), "DATABRICKS_HOST") && !contains(keys(local.jobs.bootstrap.secrets), "DATABRICKS_HOST")
