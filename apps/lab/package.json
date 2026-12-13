@@ -68,6 +68,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.66.0",
+    "@repo/ui": "workspace:*",
     "@tailwindcss/typography": "^0.5.16",
     "@tanstack/devtools-vite": "0.8.5",
     "@tanstack/intent": "^0.5.6",
@@ -84,8 +85,7 @@
     "playwright": "^1.66.0",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:testing",
-    "@repo/ui": "workspace:*"
+    "vitest": "catalog:testing"
   },
   "intent": {
     "skills": [

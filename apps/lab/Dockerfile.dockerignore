@@ -4,7 +4,6 @@
 !pnpm-workspace.yaml
 !turbo.json
 !patches/**
-!tooling/eslint/package.json
 !tooling/tailwind/package.json
 !tooling/typescript-config/package.json
 !tooling/typescript-config/base.json
