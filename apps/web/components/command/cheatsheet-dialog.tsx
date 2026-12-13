@@ -1,6 +1,6 @@
 "use client";
 
-import { Kbd, KbdSequence, useModifierKey } from "@/components/command/kbd";
+import { KbdSequence, useModifierKey } from "@/components/command/kbd";
 import { CHEATSHEET_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { useShortcutHint } from "@/components/shortcuts/use-shortcut-hint";
 import { useShortcuts } from "@/components/shortcuts/use-shortcuts";
@@ -9,6 +9,7 @@ import * as React from "react";
 
 import { useTranslation } from "@repo/i18n";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
+import { Kbd } from "@repo/ui/components/kbd";
 
 import { buildSections } from "./cheatsheet-sections";
 

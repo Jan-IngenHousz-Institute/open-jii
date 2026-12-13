@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { Dialog, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
+import { Kbd } from "@repo/ui/components/kbd";
 
 import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
 import { LabDialogContent } from "./dialog-focus.tsx";
@@ -69,9 +70,7 @@ export function ShortcutShell({ children }: { children: ReactNode }) {
               {registrations.map((registration) => (
                 <div key={registration.id} className="flex justify-between gap-4 text-sm">
                   <span>{registration.options.meta?.name ?? "Page action"}</span>
-                  <kbd className="rounded border bg-muted px-2 py-1 text-xs">
-                    {formatForDisplay(registration.hotkey)}
-                  </kbd>
+                  <Kbd variant="outlined">{formatForDisplay(registration.hotkey)}</Kbd>
                 </div>
               ))}
             </div>

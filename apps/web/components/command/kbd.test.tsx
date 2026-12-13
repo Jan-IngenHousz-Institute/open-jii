@@ -2,15 +2,7 @@ import { render, screen } from "@/test/test-utils";
 import { renderToString } from "react-dom/server";
 import { describe, it, expect, vi } from "vitest";
 
-import { CommandKHint, Kbd, KbdSequence } from "./kbd";
-
-describe("Kbd", () => {
-  it("renders its children inside a <kbd>", () => {
-    render(<Kbd>⌘</Kbd>);
-    const el = screen.getByText("⌘");
-    expect(el.tagName).toBe("KBD");
-  });
-});
+import { CommandKHint, KbdSequence } from "./kbd";
 
 describe("KbdSequence", () => {
   it("renders one Kbd per key", () => {

@@ -1,28 +1,10 @@
 "use client";
 
 import { modifierLabel } from "@/lib/platform";
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
+import { Kbd } from "@repo/ui/components/kbd";
 import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 import { cn } from "@repo/ui/lib/utils";
-
-interface KbdProps extends ComponentPropsWithoutRef<"kbd"> {
-  children: ReactNode;
-}
-
-export function Kbd({ className, children, ...rest }: KbdProps) {
-  return (
-    <kbd
-      className={cn(
-        "bg-muted text-muted-foreground inline-flex h-[18px] min-w-[18px] items-center justify-center rounded px-1 font-mono text-[11px] font-medium",
-        className,
-      )}
-      {...rest}
-    >
-      {children}
-    </kbd>
-  );
-}
 
 interface KbdSequenceProps {
   keys: string[];

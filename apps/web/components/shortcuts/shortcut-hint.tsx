@@ -1,6 +1,6 @@
 "use client";
 
-import { Kbd } from "@/components/command/kbd";
+import { Kbd } from "@repo/ui/components/kbd";
 
 import { useShortcutHint } from "./use-shortcut-hint";
 
