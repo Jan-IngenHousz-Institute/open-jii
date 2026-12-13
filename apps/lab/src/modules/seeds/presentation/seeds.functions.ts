@@ -4,6 +4,7 @@ import {
 	getRequestHeaders,
 	setResponseHeader,
 } from "@tanstack/react-start/server";
+import { hostedLabelOrigin } from "../../../common/http/label-origin.ts";
 import { database } from "../../../db/client.server.ts";
 import { requireTerms } from "../../identity/infrastructure/repositories/terms.repository.server.ts";
 import {
@@ -12,7 +13,6 @@ import {
 } from "../../identity/presentation/auth.functions.ts";
 import { seedAuthorization } from "../application/services/seed-authorization.server.ts";
 import { getCollectionRecord } from "../application/use-cases/get-collection-record/get-collection-record.server.ts";
-import { seedLabelOrigin } from "../core/rules/label.ts";
 import { seedGate } from "../core/rules/seeds-release-setting.server.ts";
 import { seedOrganizationGrant } from "../infrastructure/adapters/openjii-seed-membership.server.ts";
 
@@ -66,7 +66,7 @@ export const getSeedCollection = createServerFn({ method: "GET" }).handler(
 		});
 		return {
 			name: row.name,
-			labelOrigin: seedLabelOrigin(process.env.LAB_ENVIRONMENT),
+			labelOrigin: hostedLabelOrigin(process.env),
 			defaultLowGrams: row.defaultLowGrams,
 			defaultLowSeeds: row.defaultLowSeeds,
 			// Cache partition only: stable per member/collection, never authorization.

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { hostedLabelOrigin } from "../../../common/http/label-origin.ts";
 import { database } from "../../../db/client.server.ts";
 import {
 	ensureAdmin,
@@ -39,6 +40,7 @@ export const importCsv = createServerFn({ method: "POST" })
 export const labelOrigin = createServerFn({ method: "GET" }).handler(
 	async () => {
 		await ensureSession();
+		if (process.env.LAB_ENVIRONMENT) return hostedLabelOrigin(process.env);
 		return z.url().parse(process.env.BETTER_AUTH_URL);
 	},
 );

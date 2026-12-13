@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseSeedScan } from "./scan.ts";
+import { parseSeedScan, seedScanError } from "./scan.ts";
 
 it("resolves seed labels and existing instrument labels to internal targets", () => {
 	for (const value of [
@@ -51,6 +51,8 @@ it("keeps dev labels separate from production and legacy instrument URLs", () =>
 		expect(parseSeedScan(dev + path, dev)).toEqual(parseSeedScan(path, prod));
 		expect(parseSeedScan(dev + path, prod)).toBeNull();
 		expect(parseSeedScan(prod + path, dev)).toBeNull();
+		expect(seedScanError(prod + path, dev)).toBe("This label belongs to the production Lab.");
+		expect(seedScanError(dev + path, prod)).toBe("This label belongs to the dev Lab.");
 		expect(parseSeedScan("https://equipment.openjii.org" + path, dev)).toBeNull();
 	}
 });

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
-import { parseSeedScan } from "../../../modules/seeds/core/rules/scan.ts";
+import { parseSeedScan, seedScanError } from "../../../modules/seeds/core/rules/scan.ts";
 export const Route = createFileRoute("/_protected/seeds/scan")({
 	component: Scan,
 });
@@ -31,9 +31,7 @@ function Scan() {
 		(value: string) => {
 			const target = parseSeedScan(value, labelOrigin);
 			if (!target) {
-				setError(
-					"Enter a seed label code (S followed by eight characters), its QR URL, or an instrument tag.",
-				);
+				setError(seedScanError(value, labelOrigin));
 				return false;
 			}
 			scanning.current = false;

@@ -1,4 +1,5 @@
 import { asc, eq, inArray } from "drizzle-orm";
+import { hostedLabelOrigin } from "../../../../../common/http/label-origin.ts";
 import type { Transaction } from "../../../../../common/transaction.server.ts";
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
@@ -10,7 +11,7 @@ import {
 } from "../../../core/models/label.ts";
 import type { SeedScope } from "../../../core/models/seed-access.ts";
 import { SeedError } from "../../../core/models/seed-error.ts";
-import { seedLabelOrigin, seedLabelUrl } from "../../../core/rules/label.ts";
+import { seedLabelUrl } from "../../../core/rules/label.ts";
 import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
 import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 import { seedRead } from "../../services/seed-store.server.ts";
@@ -72,7 +73,7 @@ async function readLabels(
 		);
 	if (selected && rows.length !== selected.length)
 		throw new SeedError("Seed record was not found");
-	const origin = seedLabelOrigin(process.env.LAB_ENVIRONMENT);
+	const origin = hostedLabelOrigin(process.env);
 	const labels: SeedLabel[] = rows.map((row) => ({
 		...row,
 		scanText: seedLabelUrl(row.labelCode, origin),

@@ -1,17 +1,11 @@
+import type { LabOrigin } from "../../../../common/http/label-origin.ts";
 import {
 	SEED_LABEL_LIMIT,
 	seedLabelCode,
 	seedLabelPacketIds,
 } from "../models/label.ts";
 
-export function seedLabelOrigin(stage: string | undefined) {
-	if (stage === "dev") return "https://lab.dev.openjii.org";
-	if (!stage || stage === "prod") return "https://lab.openjii.org";
-	throw new Error("Unknown Lab environment for seed labels");
-}
-export type SeedLabelOrigin = ReturnType<typeof seedLabelOrigin>;
-
-export function seedLabelUrl(code: string, origin: SeedLabelOrigin) {
+export function seedLabelUrl(code: string, origin: LabOrigin) {
 	return `${origin}/l/${seedLabelCode.parse(code)}`;
 }
 

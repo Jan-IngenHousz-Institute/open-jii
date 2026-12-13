@@ -1,9 +1,9 @@
+import { type LabOrigin, labOrigins } from "../../../../common/http/label-origin.ts";
 import { seedLabelCode } from "../models/label.ts";
-import type { SeedLabelOrigin } from "./label.ts";
 
 export function parseSeedScan(
 	value: string,
-	origin: SeedLabelOrigin,
+	origin: LabOrigin,
 ): { kind: "seed"; code: string } | { kind: "instrument"; tag: string } | null {
 	const text = value.trim();
 	if (text.length > 2048) return null;
@@ -14,7 +14,7 @@ export function parseSeedScan(
 			if (text.startsWith("//")) return null;
 			const url = new URL(text, origin);
 			if (url.search || url.hash || url.username || url.password) return null;
-			const legacy = origin === "https://lab.openjii.org" &&
+			const legacy = origin === labOrigins.prod &&
 				url.origin === "https://equipment.openjii.org";
 			if (url.protocol !== "https:" || url.port || (url.origin !== origin && !legacy))
 				return null;
@@ -36,4 +36,22 @@ export function parseSeedScan(
 	if (kind !== "seed" && /^[A-Z]{2,8}-\d+$/.test(candidate))
 		return { kind: "instrument", tag: candidate };
 	return null;
+}
+
+export function seedScanError(value: string, origin: LabOrigin) {
+	const text = value.trim();
+	const invalid = "Enter a seed label code (S followed by eight characters), its QR URL, or an instrument tag.";
+	if (text.length > 2048) return invalid;
+	let supplied: string;
+	try {
+		supplied = new URL(text).origin;
+	} catch {
+		return invalid;
+	}
+	if (origin === labOrigins.dev &&
+		(supplied === labOrigins.prod || supplied === "https://equipment.openjii.org"))
+		return "This label belongs to the production Lab.";
+	if (origin === labOrigins.prod && supplied === labOrigins.dev)
+		return "This label belongs to the dev Lab.";
+	return invalid;
 }

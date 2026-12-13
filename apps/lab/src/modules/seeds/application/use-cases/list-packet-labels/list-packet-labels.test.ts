@@ -188,6 +188,7 @@ it("refuses an oversized lot selection as a whole instead of truncating labels",
 
 it("prints the dev origin for the same permanent packet code in dev", async () => {
 	vi.stubEnv("LAB_ENVIRONMENT", "dev");
+	vi.stubEnv("BETTER_AUTH_URL", "https://lab.dev.openjii.org");
 	try {
 		const [label] = await listPacketLabels(store.db, authorize, {
 			kind: "lot",

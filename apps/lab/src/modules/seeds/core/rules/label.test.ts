@@ -1,12 +1,19 @@
 import { expect, it } from "vitest";
+import { hostedLabelOrigin } from "../../../../common/http/label-origin.ts";
 import { seedLabelCode, seedLabelSource } from "../models/label.ts";
-import { addSeedLabelPackets, seedLabelOrigin, seedLabelUrl } from "./label.ts";
+import { addSeedLabelPackets, seedLabelUrl } from "./label.ts";
 
 it("encodes only the permanent opaque Crockford code at the canonical Lab host", () => {
-	for (const stage of ["prod", undefined, ""])
-		expect(seedLabelUrl("S0123ABYZ", seedLabelOrigin(stage))).toBe("https://lab.openjii.org/l/S0123ABYZ");
-	expect(seedLabelUrl("S0123ABYZ", seedLabelOrigin("dev"))).toBe("https://lab.dev.openjii.org/l/S0123ABYZ");
-	expect(() => seedLabelOrigin("other")).toThrow();
+	expect(seedLabelUrl("S0123ABYZ", hostedLabelOrigin({}))).toBe("https://lab.openjii.org/l/S0123ABYZ");
+	for (const [stage, url] of [
+		["dev", "https://lab.dev.openjii.org"],
+		["prod", "https://lab.openjii.org"],
+	]) {
+		const env = { LAB_ENVIRONMENT: stage, BETTER_AUTH_URL: url };
+		expect(seedLabelUrl("S0123ABYZ", hostedLabelOrigin(env))).toBe(url + "/l/S0123ABYZ");
+		expect(() => hostedLabelOrigin({ ...env, BETTER_AUTH_URL: "https://other.invalid" })).toThrow();
+	}
+	expect(() => hostedLabelOrigin({ LAB_ENVIRONMENT: "other" })).toThrow();
 	for (const code of [
 		"L-000001",
 		"S0123ABIY",

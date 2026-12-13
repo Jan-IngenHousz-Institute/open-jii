@@ -1849,6 +1849,12 @@ for (const width of [320, 1280]) {
 		);
 		await page
 			.getByLabel("Label code or QR URL", { exact: true })
+			.fill("https://lab.dev.openjii.org/l/S01234567");
+		await page.getByRole("button", { name: "Open label", exact: true }).click();
+		await expect(page.getByRole("alert")).toHaveText("This label belongs to the dev Lab.");
+		await expect(page).toHaveURL(`${origin}/seeds/scan`);
+		await page
+			.getByLabel("Label code or QR URL", { exact: true })
 			.fill("AMB-0001");
 		await page.getByRole("button", { name: "Open label", exact: true }).click();
 		await expect(page).toHaveURL(`${origin}/assets/AMB-0001`);
