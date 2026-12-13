@@ -11,7 +11,7 @@
     "dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main.js",
-    "lint": "eslint \"{src,apps,libs,test,scripts}/**/*.ts\" --fix",
+    "lint": "cd ../.. && oxlint apps/backend/src apps/backend/scripts apps/backend/test",
     "mcp:check": "node scripts/mcp-e2e.mts",
     "test": "trap 'pnpm run test:teardown' EXIT; pnpm run test:setup && vitest run ${VITEST_SHARD:+--shard=$VITEST_SHARD}",
     "test:watch": "pnpm run test:setup && vitest --watch",

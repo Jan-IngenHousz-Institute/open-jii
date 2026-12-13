@@ -9,7 +9,7 @@
     "build:opennext": "pnpm dlx @opennextjs/aws@4.1.7 build",
     "clean": "git clean -xdf .cache .next .turbo node_modules .open-next",
     "start": "next start",
-    "lint": "next typegen && eslint",
+    "lint": "cd ../.. && oxlint apps/web",
     "check-types": "next typegen && tsc --noEmit",
     "test": "vitest ${VITEST_SHARD:+--shard=$VITEST_SHARD}",
     "test:run": "vitest run",

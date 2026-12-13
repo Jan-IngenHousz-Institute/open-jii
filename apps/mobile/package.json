@@ -23,7 +23,7 @@
     "build:production": "dotenv -- pnpm dlx eas-cli build -p android --profile production --local",
     "build:submit": "pnpm dlx eas-cli build -p android --profile production --clear-cache --non-interactive --auto-submit",
     "prebuild:check": "expo prebuild --platform android --no-install",
-    "lint": "eslint 'src/**/*' --fix",
+    "lint": "cd ../.. && oxlint apps/mobile/src",
     "check-types": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

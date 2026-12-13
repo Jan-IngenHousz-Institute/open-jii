@@ -136,7 +136,7 @@
     "dev": "docker compose up -d mailcatcher && (tsc --watch & email dev --dir src/emails -p 3001)",
     "export": "email export",
     "format": "cd ../.. && oxfmt --check \"packages/transactional/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
-    "lint": "eslint",
+    "lint": "cd ../.. && oxlint packages/transactional",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {

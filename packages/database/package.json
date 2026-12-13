@@ -18,7 +18,7 @@
     "check-types": "tsc --noEmit -p tsconfig.json",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc --watch & pnpm db:studio",
-    "lint": "eslint",
+    "lint": "cd ../.. && oxlint packages/database",
     "env:default": "dotenv -e .env.default --",
     "env:test": "dotenv -e .env.test --",
     "db:seed": "pnpm env:default tsx scripts/seed.ts",

@@ -15,7 +15,7 @@
     "invoke:js": "curl -sS -XPOST http://localhost:9002/2015-03-31/functions/function/invocations -d @test/event.json | jq .",
     "invoke:r": "curl -sS -XPOST http://localhost:9003/2015-03-31/functions/function/invocations -d @test/event.json | jq .",
     "format": "cd ../.. && oxfmt --check \"apps/macro-sandbox/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
-    "lint": "eslint",
+    "lint": "cd ../.. && oxlint apps/macro-sandbox",
     "env:test": "dotenv -e .env -e .env.test --",
     "test:up": "pnpm env:test docker compose up --build -d --wait",
     "test:down": "pnpm env:test docker compose down",

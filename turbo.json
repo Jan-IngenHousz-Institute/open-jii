@@ -33,6 +33,12 @@
     },
     "lint": {
       "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/oxlint.config.mts",
+        "$TURBO_ROOT$/tooling/oxlint/**",
+        "$TURBO_ROOT$/.gitignore"
+      ],
       "env": ["DATABASE_URL", "DB_HOST", "DB_PORT", "DB_NAME", "DB_CREDENTIALS"]
     },
     "check-types": {

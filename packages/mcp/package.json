@@ -17,7 +17,7 @@
     "build": "tsc --build --verbose",
     "check-types": "tsc --noEmit",
     "format": "cd ../.. && oxfmt --check \"packages/mcp/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
-    "lint": "eslint",
+    "lint": "cd ../.. && oxlint packages/mcp",
     "render:catalogue": "node src/print-tool-catalogue.ts",
     "test": "vitest",
     "test:coverage": "vitest run --coverage"

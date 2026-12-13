@@ -25,7 +25,7 @@
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc --build tsconfig.build.json --watch",
     "format": "cd ../.. && oxfmt --check \"packages/iot/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
-    "lint": "eslint",
+    "lint": "cd ../.. && oxlint packages/iot",
     "check-types": "tsc --noEmit",
     "test": "vitest",
     "test:ui": "vitest --ui",

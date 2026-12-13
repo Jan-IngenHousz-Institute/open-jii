@@ -27,7 +27,7 @@
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc --watch",
     "format": "cd ../.. && oxfmt --check \"packages/cms/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
-    "lint": "eslint",
+    "lint": "cd ../.. && oxlint packages/cms",
     "check-types": "tsc --noEmit",
     "codegen": "graphql-codegen -r dotenv/config --config src/codegen.ts",
     "codegen:watch": "graphql-codegen --watch -r dotenv/config --config src/codegen.ts"

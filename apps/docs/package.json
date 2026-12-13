@@ -14,7 +14,7 @@
     "check-types": "tsc --noEmit",
     "clean": "git clean -xdf .cache .next .source .turbo out node_modules",
     "dev": "next dev -p 3010",
-    "lint": "eslint",
+    "lint": "cd ../.. && oxlint apps/docs",
     "postinstall": "fumadocs-mdx",
     "serve": "node scripts/serve-static-export.mjs",
     "start": "next start -p 3010",

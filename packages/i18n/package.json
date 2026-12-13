@@ -25,7 +25,7 @@
   "scripts": {
     "clean": "rm -rf dist",
     "check-types": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "cd ../.. && oxlint packages/i18n",
     "dev": "tsc --watch"
   },
   "dependencies": {

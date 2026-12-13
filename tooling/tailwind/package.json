@@ -11,7 +11,7 @@
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",
     "format": "cd ../.. && oxfmt --check \"tooling/tailwind/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
-    "lint": "eslint",
+    "lint": "cd ../.. && oxlint tooling/tailwind",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
