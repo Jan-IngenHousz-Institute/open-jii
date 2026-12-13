@@ -3,7 +3,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { seedDemo } from "../src/db/demo-seed.server.ts";
 import * as s from "../src/db/schema.ts";
@@ -1057,6 +1057,18 @@ for (const theme of ["light", "dark"]) {
 	}
 }
 
+// A replay through Playwright's HTTP client needs the public origin for CSRF.
+async function submitBeforeAbort(route: Route) {
+	const response = await route.fetch({
+		headers: {
+			...await route.request().allHeaders(),
+			origin: hostedFixture.BETTER_AUTH_URL,
+		},
+		maxRedirects: 0,
+	});
+	expect(response.status()).toBe(200);
+}
+
 test("keyboard seed storage setup, move, uncertain replay and history retention", async ({
 	page,
 }, testInfo) => {
@@ -1119,7 +1131,7 @@ test("keyboard seed storage setup, move, uncertain replay and history retention"
 						route.request().method() === "POST" &&
 						route.request().url().startsWith(origin)
 					) {
-						await route.fetch();
+						await submitBeforeAbort(route);
 						lost = true;
 						await route.abort();
 					} else await route.fallback();
@@ -1247,7 +1259,7 @@ test("keyboard wraps locked stock controls and retries the exact uncertain recei
 			route.request().method() === "POST" &&
 			route.request().url().startsWith(origin)
 		) {
-			await route.fetch();
+			await submitBeforeAbort(route);
 			lost = true;
 			await route.abort();
 		} else await route.fallback();

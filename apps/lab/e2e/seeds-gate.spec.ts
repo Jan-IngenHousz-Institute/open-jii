@@ -276,6 +276,7 @@ test("closing Seeds refuses direct pages and RPC reads/writes while retaining st
 		"x-tsr-serverFn": "true",
 		accept: "application/json",
 		origin: hostedFixture.BETTER_AUTH_URL,
+		cookie: `__Secure-jii-assets.session_token=${cookie}`,
 	};
 	const read = await page.request.get(readRequest.url(), { headers });
 	expect(await read.text()).toContain("Seeds are unavailable");
