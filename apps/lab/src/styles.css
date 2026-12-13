@@ -44,7 +44,7 @@
 }
 @layer utilities {
   /* Field edges need 3:1 contrast. Changing --input would also change dark fills and buttons. */
-  .border-input:where(input, textarea, [role="checkbox"], [role="combobox"]) {
+  .border-input:where(input, textarea, select, [role="checkbox"], [role="combobox"]) {
     border-color: var(--muted-foreground);
   }
 }

@@ -395,6 +395,9 @@ for (const theme of ["light", "dark"]) {
     await page.goto(`${origin}/account`);
     await expect(page.locator("html")).toHaveClass(new RegExp(theme));
     await expectFieldContrast(page.getByLabel("Note for the reviewer, optional"));
+    await page.goto(`${origin}/seeds/lots/L-A11Y`);
+    await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+    await expectFieldContrast(page.getByRole("combobox", { name: "Lifecycle", exact: true }));
   });
 }
 
