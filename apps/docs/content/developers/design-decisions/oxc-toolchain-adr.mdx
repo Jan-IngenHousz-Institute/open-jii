@@ -49,6 +49,23 @@ fixtures. The PR workflow runs the same check.
 | Unused disable directives                                                             | Keep                          | Warn on stale directives. All 140 remaining original exceptions still apply, including 16 web and four UI theme exceptions.                                                                                                                                                                          |
 | Formatting inside lint                                                                | Drop                          | `pnpm format:check` checks formatting once. The Turbo environment rule was already disabled.                                                                                                                                                                                                         |
 
+### Plain JavaScript coverage
+
+The old preset left these checks to the compiler for TypeScript files and kept them active for
+JavaScript. The shared rule list now omits them for plain JavaScript too. No package currently
+selects a non-config `.js` file for lint. Before adding one, restore these 18 checks for JavaScript
+or provide equivalent type checking.
+
+- Assignment and scope checks were `no-class-assign`, `no-const-assign`, `no-func-assign`,
+  `no-import-assign`, `no-redeclare`, `no-undef` and `no-with`.
+- Class and object checks were `constructor-super`, `getter-return`, `no-dupe-class-members`,
+  `no-dupe-keys`, `no-setter-return` and `no-this-before-super`.
+- The other checks were `no-dupe-args`, `no-new-native-nonconstructor`, `no-obj-calls`,
+  `no-unreachable` and `no-unsafe-negation`.
+
+React hook checks now target TypeScript and TSX. Extend them to JavaScript and JSX if those
+files enter the React apps' lint scope.
+
 ## Formatting and measurements
 
 Use 100 columns, double quotes, trailing commas, semicolons and LF. Separate third-party,
