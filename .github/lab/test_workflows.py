@@ -13,6 +13,7 @@ import security
 
 verify_health = deploy.verify
 read_import = deploy.import_evidence
+image_version = deploy.image_version
 
 
 class LabTests(unittest.TestCase):
@@ -168,6 +169,28 @@ class LabTests(unittest.TestCase):
             self.assertRaises(ValueError),
         ):
             read()
+
+    def test_image_identity_matches_stable_lab_tags_or_the_pinned_commit(self):
+        sha = os.environ["RELEASE_SHA"]
+        with (
+            patch("deploy.subprocess.run"),
+            patch("deploy.subprocess.check_output") as inspect,
+        ):
+            labels = {"org.opencontainers.image.revision": sha}
+            for version in (
+                "lab-v1.2.3",
+                f"commit-{sha[:12]}",
+                "web-v1.2.3",
+                "v1.2.3",
+                "lab-v1.2.3-beta",
+            ):
+                labels["org.opencontainers.image.version"] = version
+                inspect.return_value = json.dumps(labels)
+                if version.startswith("commit-") or version == "lab-v1.2.3":
+                    self.assertEqual(image_version("image", sha), version)
+                else:
+                    with self.assertRaises(ValueError):
+                        image_version("image", sha)
 
     def test_health_must_match_both_identifiers(self):
         with patch("deploy.http.client.HTTPSConnection") as conn:

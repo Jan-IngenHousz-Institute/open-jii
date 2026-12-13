@@ -82,6 +82,9 @@ it("restores only missing snapshots once and keeps retention and replay on the o
       role: "admin",
     });
     const copies = reconcile(inventory, read);
+    await expect(recoverMissing(store.db, "unknown-admin", copies)).rejects.toThrow(
+      "administrator",
+    );
     expect(await recoverMissing(store.db, operatorId, copies)).toBe(1);
     expect(await recoverMissing(store.db, operatorId, copies)).toBe(0);
     const refuse = async () => {
@@ -98,6 +101,25 @@ it("restores only missing snapshots once and keeps retention and replay on the o
       );
       expect(result).toMatchObject({ ...expected, retained: 1 });
     }
+    const execution = await runOwnerRetentionCommand(
+      store.db,
+      { operation: "replay", manifestId: id, expected, operatorId, execute: true },
+      refuse,
+    );
+    expect(execution).toMatchObject({ ...expected, retained: 1, execute: true });
+    await expect(
+      runOwnerRetentionCommand(
+        store.db,
+        {
+          operation: "replay",
+          manifestId: id,
+          expected: { ...expected, objectVersion: "copy" },
+          operatorId,
+          execute: true,
+        },
+        refuse,
+      ),
+    ).rejects.toThrow("binding");
   } finally {
     await store.dispose();
   }

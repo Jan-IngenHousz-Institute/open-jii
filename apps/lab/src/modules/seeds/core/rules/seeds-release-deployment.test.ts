@@ -60,6 +60,20 @@ it("validates the checked-in approved gate independently of the environment", ()
   ).toContain("mode=approved");
 });
 
+it("reads the closed dev gate even if the caller supplies an approved setting", () => {
+  const approved = readFileSync("../../infrastructure/env/prod/seeds-gate.json", "utf8");
+  expect(
+    execFileSync(
+      process.execPath,
+      ["scripts/validate-seeds-release.ts", "../../infrastructure/env/dev/seeds-gate.json"],
+      {
+        encoding: "utf8",
+        env: { ...process.env, SEEDS_PILOT: approved },
+      },
+    ),
+  ).toContain("mode=closed");
+});
+
 it("accepts approved Equipment access without an individual pilot list", () => {
   const value = {
     mode: "approved",

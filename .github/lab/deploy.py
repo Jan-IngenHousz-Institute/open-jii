@@ -66,8 +66,7 @@ def image_version(image, sha):
     version = labels["org.opencontainers.image.version"]
     require(labels["org.opencontainers.image.revision"] == sha)
     require(
-        version == f"commit-{sha[:12]}"
-        or re.fullmatch(r"(?:lab-)?v\d+\.\d+\.\d+", version)
+        version == f"commit-{sha[:12]}" or re.fullmatch(r"lab-v\d+\.\d+\.\d+", version)
     )
     return version
 
