@@ -1,9 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
 
-import { Separator } from "@repo/ui/components/separator";
-
-import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
-import { sectionForPath } from "./navigation/navigation-config.ts";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -11,7 +7,11 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "./ui/breadcrumb.tsx";
+} from "@repo/ui/components/breadcrumb";
+import { Separator } from "@repo/ui/components/separator";
+
+import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
+import { sectionForPath } from "./navigation/navigation-config.ts";
 import { SidebarTrigger } from "./ui/sidebar.tsx";
 
 export default function Header({
