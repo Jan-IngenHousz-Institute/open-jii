@@ -11,10 +11,19 @@ export async function continueWithOpenjii(redirect: string, returning = false, s
       state,
     }),
   });
-  const result = await response.json().catch(() => null);
-  if (!response.ok || typeof result?.url !== "string")
+  const result: unknown = await response.json().catch(() => null);
+  if (
+    !response.ok ||
+    !result ||
+    typeof result !== "object" ||
+    !("url" in result) ||
+    typeof result.url !== "string"
+  )
     throw new Error(
-      typeof result?.message === "string"
+      result &&
+        typeof result === "object" &&
+        "message" in result &&
+        typeof result.message === "string"
         ? result.message
         : "openJII sign-in could not be completed. Please try again.",
     );

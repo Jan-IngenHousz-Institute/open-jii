@@ -471,6 +471,13 @@ it("rejects a missing revocation token even when an unsupported subject is suppl
   await signIn(target);
   const sessions = await store.db.select().from(s.session).where(eq(s.session.userId, target));
   const start = await events();
+  // An array containing a real identifier must never be coerced to its string key.
+  for (const response of [
+    await http("/admin/revoke-user-session", { sessionToken: [sessions[0].token] }),
+    await http("/admin/revoke-user-sessions", { userId: [target] }),
+  ]) {
+    expect([400, 404]).toContain(response.status);
+  }
   const body = { sessionToken: "missing-token", userId: target };
   expect((await http("/admin/revoke-user-session", body)).status).toBe(404);
   await expect(auth.api.revokeUserSession({ headers, body })).rejects.toThrow(

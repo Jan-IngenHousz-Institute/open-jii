@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { admittedProfile, bootstrapRole, requireRole, safeReturnTo } from "./auth-policy.ts";
+import {
+  admittedProfile,
+  bootstrapRole,
+  isAdministrator,
+  requireApproved,
+  requireRole,
+  safeReturnTo,
+} from "./auth-policy.ts";
 
 const profile = {
   sub: "openjii-123",
@@ -10,6 +17,11 @@ const profile = {
   registered: false,
 };
 describe("openJII admission", () => {
+  it("does not grant access from malformed session claims", () => {
+    expect(isAdministrator(["admin"])).toBe(false);
+    expect(isAdministrator("user,admin")).toBe(true);
+    expect(() => requireApproved(["approved"])).toThrow("approval");
+  });
   it("gates on the configured organization only", () => {
     expect(admittedProfile(profile, "institute").sub).toBe(profile.sub);
     expect(

@@ -46,6 +46,10 @@ function snapshot(user: typeof s.user.$inferSelect) {
   };
 }
 
+function isMethod(value: unknown): value is (...args: never[]) => unknown {
+  return typeof value === "function";
+}
+
 /** Keep Better Auth's validation, permissions and writes, but bind every adapter
  * operation in an administrative command to the same audit transaction. Both
  * HTTP dispatch and direct auth.api calls invoke these plugin endpoints. */
@@ -54,8 +58,8 @@ export function auditedAdmin(db: Database, environment: Record<string, string | 
   const adapterDatabase = new Proxy(db, {
     get(target, key) {
       const scoped = transactions.getStore() ?? target;
-      const value = Reflect.get(scoped, key);
-      return typeof value === "function" ? value.bind(scoped) : value;
+      const value: unknown = Reflect.get(scoped, key);
+      return isMethod(value) ? value.bind(scoped) : value;
     },
   });
   const plugin = admin({
@@ -170,16 +174,15 @@ export function auditedAdmin(db: Database, environment: Record<string, string | 
           context.context.session = { user: actor, session };
           const body = context.body as Record<string, unknown>;
           const [selectedSession] =
-            endpoint.path === "/admin/revoke-user-session"
-              ? await tx
-                  .select()
-                  .from(s.session)
-                  .where(eq(s.session.token, String(body.sessionToken)))
+            endpoint.path === "/admin/revoke-user-session" && typeof body.sessionToken === "string"
+              ? await tx.select().from(s.session).where(eq(s.session.token, body.sessionToken))
               : [];
           const userId =
             endpoint.path === "/admin/revoke-user-session"
               ? selectedSession?.userId
-              : String(body.userId ?? "");
+              : typeof body.userId === "string"
+                ? body.userId
+                : undefined;
           if (!userId)
             throw new APIError("NOT_FOUND", {
               message: "Account or session not found",

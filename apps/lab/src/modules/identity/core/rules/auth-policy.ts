@@ -28,8 +28,8 @@ export function bootstrapRole(email: string, emails: string, providerEmailVerifi
     ? "admin"
     : "user";
 }
-export function isAdministrator(role: string | null | undefined) {
-  return !!role?.split(",").includes("admin");
+export function isAdministrator(role: unknown) {
+  return typeof role === "string" && role.split(",").includes("admin");
 }
 // The saved admin role grants administration only with a live membership proof.
 export function withoutAdministration(role: string | null | undefined) {
@@ -63,6 +63,6 @@ export function loginDestination(value: unknown): string {
 }
 
 export const accessStatuses = ["pending", "approved", "rejected", "revoked"] as const;
-export function requireApproved(status: string | null | undefined) {
+export function requireApproved(status: unknown) {
   if (status !== "approved") throw new Error("Register access requires approval");
 }
