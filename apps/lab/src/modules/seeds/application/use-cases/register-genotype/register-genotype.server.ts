@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
 import { createSeedGenotypeSchema } from "../../../core/models/registration.ts";
@@ -17,7 +19,7 @@ export async function registerGenotype(
   return seedWrite(db, authorize, async (tx, scope) => {
     const payloadHash = registrationPayloadHash(data);
     const prior = await priorCommand(tx, scope, data.requestId, "genotype_create", payloadHash);
-    if (prior) return { id: String(prior.id), code: String(prior.code) };
+    if (prior) return z.object({ id: z.string(), code: z.string() }).parse(prior);
     const { requestId: _, ...fields } = data;
     const record = await createSeedGenotypeRecord(tx, scope, fields);
     const result = { id: record.id, code: record.code };

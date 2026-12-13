@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
@@ -25,12 +26,9 @@ export async function registerLot(
     const payloadHash = registrationPayloadHash(data);
     const prior = await priorCommand(tx, scope, data.requestId, "lot_create", payloadHash);
     if (prior)
-      return {
-        id: String(prior.id),
-        code: String(prior.code),
-        packetId: String(prior.packetId),
-        packetCode: String(prior.packetCode),
-      };
+      return z
+        .object({ id: z.string(), code: z.string(), packetId: z.string(), packetCode: z.string() })
+        .parse(prior);
     if (data.genotypeId) {
       const [genotype] = await tx
         .select({ id: s.seedGenotypes.id })

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 
+import { eventValue } from "../modules/equipment/presentation/proposal-event.ts";
 import type { ProposalDetail } from "../modules/equipment/presentation/proposals-query.ts";
 import { sendProposalMessage } from "../modules/equipment/presentation/proposals.functions.ts";
 import { invalidateProposalReads } from "./proposal-review.tsx";
@@ -18,25 +19,25 @@ function eventText(event: ProposalDetail["history"][number]) {
   if (typeof p.summary === "string") return p.summary;
   switch (event.kind) {
     case "proposal_line_added":
-      return `Team added ${p.quantity} ${p.itemName} for ${p.siteName}: ${p.note}`;
+      return `Team added ${eventValue(p.quantity)} ${eventValue(p.itemName)} for ${eventValue(p.siteName)}: ${eventValue(p.note)}`;
     case "proposal_approved":
       return p.withChanges ? "Approved with changes" : "Approved as requested";
     case "proposal_cancelled":
-      return `${p.cancelRest ? "Undelivered items cancelled. Checked-out units still need to come back" : "Proposal cancelled"}: ${p.reason}`;
+      return `${p.cancelRest ? "Undelivered items cancelled. Checked-out units still need to come back" : "Proposal cancelled"}: ${eventValue(p.reason)}`;
     case "proposal_closed":
-      return `Proposal closed. Returned: ${Array.isArray(p.returned) ? p.returned.join(", ") || "none" : "none"}. Damaged: ${Array.isArray(p.damaged) ? p.damaged.join(", ") || "none" : "none"}. Lost: ${Array.isArray(p.lost) ? p.lost.join(", ") || "none" : "none"}.`;
+      return `Proposal closed. Returned: ${Array.isArray(p.returned) ? p.returned.map(eventValue).join(", ") || "none" : "none"}. Damaged: ${Array.isArray(p.damaged) ? p.damaged.map(eventValue).join(", ") || "none" : "none"}. Lost: ${Array.isArray(p.lost) ? p.lost.map(eventValue).join(", ") || "none" : "none"}.`;
     case "allocation_extended":
-      return `Return date extended from ${p.before} to ${p.after}: ${p.reason}`;
+      return `Return date extended from ${eventValue(p.before)} to ${eventValue(p.after)}: ${eventValue(p.reason)}`;
     case "status_changed":
-      return p.status === "lost" ? `Unit marked lost: ${p.reason}` : null;
+      return p.status === "lost" ? `Unit marked lost: ${eventValue(p.reason)}` : null;
     case "allocated":
       return "Unit checked out";
     case "returned":
-      return `Unit returned, ${p.condition}${p.notes ? `: ${p.notes}` : ""}`;
+      return `Unit returned, ${eventValue(p.condition)}${p.notes ? `: ${eventValue(p.notes)}` : ""}`;
     case "proposal_consumables_handed_over":
-      return `Handed over ${p.quantity} ${p.itemName}`;
+      return `Handed over ${eventValue(p.quantity)} ${eventValue(p.itemName)}`;
     case "proposal_message_posted":
-      return p.extensionDate ? `Extension requested to ${p.extensionDate}` : null;
+      return p.extensionDate ? `Extension requested to ${eventValue(p.extensionDate)}` : null;
     default:
       return (
         (
@@ -124,7 +125,7 @@ export function ProposalConversation({ data, own }: { data: ProposalDetail; own:
                           {entry.event.payload.changes.map((change) => (
                             <li key={JSON.stringify(change)} className="break-words">
                               {typeof change === "object" && change && !Array.isArray(change)
-                                ? `${change.field}: ${JSON.stringify(change.before)} → ${JSON.stringify(change.after)}`
+                                ? `${eventValue(change.field)}: ${JSON.stringify(change.before)} → ${JSON.stringify(change.after)}`
                                 : ""}
                             </li>
                           ))}
@@ -136,7 +137,7 @@ export function ProposalConversation({ data, own }: { data: ProposalDetail; own:
                           {entry.event.payload.lines.map((line) => (
                             <li key={JSON.stringify(line)}>
                               {typeof line === "object" && line && !Array.isArray(line)
-                                ? `${line.itemName}: ${line.requested} requested → ${line.approved} approved${line.note ? ` · ${line.note}` : ""}`
+                                ? `${eventValue(line.itemName)}: ${eventValue(line.requested)} requested → ${eventValue(line.approved)} approved${line.note ? ` · ${eventValue(line.note)}` : ""}`
                                 : ""}
                             </li>
                           ))}
