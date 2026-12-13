@@ -3,7 +3,7 @@ provider "aws" {
   region = "us-east-1"
 }
 
-# lab.auto.tfvars.json proposes 2 ACUs. Owner approval is required before the first prod apply.
+# Keep 1 ACU until the owner approves raising the ceiling for the import rehearsal.
 variable "aurora_max_capacity" {
   type        = number
   default     = 1

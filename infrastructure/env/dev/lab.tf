@@ -21,7 +21,17 @@ variable "lab_privacy_uploader_arn" {
   description = "Approved human manifest upload role in this account."
 }
 
+variable "lab_stage" {
+  type    = string
+  default = "off"
+  validation {
+    condition     = contains(["off", "live"], var.lab_stage)
+    error_message = "Use off or live for dev."
+  }
+}
+
 module "lab" {
+  count = var.lab_stage == "off" ? 0 : 1
   development = {
     notification_delivery = "disabled"
     telemetry_source      = "disabled"

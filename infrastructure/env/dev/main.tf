@@ -2810,11 +2810,10 @@ module "ecr_replication" {
   source = "../../modules/ecr-replication"
 
   dr_region = "eu-west-1"
-  repository_names = [
+  repository_names = concat([
     module.backend_ecr.repository_name,
     module.migration_runner_ecr.repository_name,
-    module.lab.repository,
-  ]
+  ], module.lab[*].repository)
 }
 
 module "migration_runner_ecs" {
