@@ -1,0 +1,84 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "semi": true,
+  "singleQuote": false,
+  "jsxSingleQuote": false,
+  "trailingComma": "all",
+  "endOfLine": "lf",
+  "sortPackageJson": false,
+  "sortImports": {
+    "customGroups": [
+      {
+        "groupName": "source",
+        "elementNamePattern": ["src/**"]
+      },
+      {
+        "groupName": "repo",
+        "elementNamePattern": ["@repo/**", "**/@repo/**"]
+      },
+      {
+        "groupName": "relative",
+        "elementNamePattern": ["./**", "../**", "/**", ".", ".."]
+      }
+    ],
+    "groups": ["unknown", "source", "repo", "relative"],
+    "newlinesBetween": true,
+    "sortSideEffects": false
+  },
+  "sortTailwindcss": {},
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "**/drizzle/meta/*.json",
+    "packages/database/postgres/migrations/meta/*.json",
+    "**/node-jiti/**",
+    "**/graphify-out/**",
+    "apps/docs/.source/**",
+    "apps/docs/openapi.json",
+    "apps/data/tests/fixtures/chart-results.json",
+    "infrastructure/modules/*/*/lambda/lib/**",
+    "**/next-env.d.ts"
+  ],
+  "overrides": [
+    {
+      "files": ["packages/ui/**"],
+      "options": {
+        "sortTailwindcss": {
+          "stylesheet": "tooling/tailwind/ui.css"
+        }
+      }
+    },
+    {
+      "files": ["apps/web/**"],
+      "options": {
+        "sortTailwindcss": {
+          "stylesheet": "apps/web/app/globals.css"
+        }
+      }
+    },
+    {
+      "files": ["apps/status/**"],
+      "options": {
+        "sortTailwindcss": {
+          "stylesheet": "apps/status/app/globals.css"
+        }
+      }
+    },
+    {
+      "files": ["apps/docs/**"],
+      "options": {
+        "sortTailwindcss": {
+          "stylesheet": "apps/docs/app/global.css"
+        }
+      }
+    },
+    {
+      "files": ["apps/mobile/**"],
+      "options": {
+        "sortTailwindcss": {
+          "stylesheet": "apps/mobile/global.css"
+        }
+      }
+    }
+  ]
+}

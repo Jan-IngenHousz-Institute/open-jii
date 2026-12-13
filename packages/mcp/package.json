@@ -16,7 +16,7 @@
   "scripts": {
     "build": "tsc --build --verbose",
     "check-types": "tsc --noEmit",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
+    "format": "cd ../.. && oxfmt --check \"packages/mcp/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
     "lint": "eslint",
     "render:catalogue": "node src/print-tool-catalogue.ts",
     "test": "vitest",

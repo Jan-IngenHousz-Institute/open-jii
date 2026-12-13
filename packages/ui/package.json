@@ -26,10 +26,10 @@
   "license": "MIT",
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
+    "format": "cd ../.. && oxfmt --check \"packages/ui/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
     "lint": "eslint --config eslint.theme.config.js src",
     "check-types": "tsc --noEmit --emitDeclarationOnly false",
-    "ui-add": "pnpm dlx shadcn@latest add && prettier src --write --list-different",
+    "ui-add": "pnpm dlx shadcn@latest add && cd ../.. && oxfmt --write packages/ui/src",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:watch": "vitest --watch",

@@ -69,7 +69,7 @@
     "build": "tsc --build --verbose",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc --watch",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
+    "format": "cd ../.. && oxfmt --check \"packages/auth/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
     "lint": "eslint",
     "test": "vitest",
     "test:coverage": "vitest run --coverage",

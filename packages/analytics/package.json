@@ -17,7 +17,7 @@
     "build": "tsc --build tsconfig.build.json --verbose",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc --build tsconfig.build.json --watch",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
+    "format": "cd ../.. && oxfmt --check \"packages/analytics/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
     "lint": "eslint",
     "check-types": "tsc --noEmit",
     "test": "vitest run",

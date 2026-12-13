@@ -26,7 +26,7 @@
     "build": "tsc --build --verbose",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc --watch",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
+    "format": "cd ../.. && oxfmt --check \"packages/cms/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
     "lint": "eslint",
     "check-types": "tsc --noEmit",
     "codegen": "graphql-codegen -r dotenv/config --config src/codegen.ts",

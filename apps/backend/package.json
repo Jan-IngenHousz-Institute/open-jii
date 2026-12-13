@@ -6,7 +6,7 @@
     "build": "nest build",
     "check-types": "tsc --noEmit -p tsconfig.json --incremental false",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "format": "cd ../.. && oxfmt --write \"apps/backend/{src,test}/**/*.ts\"",
     "start": "nest start",
     "dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",

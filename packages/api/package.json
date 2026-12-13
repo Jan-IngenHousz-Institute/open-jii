@@ -30,7 +30,7 @@
     "build": "tsc --build --verbose && node scripts/write-contract-routes.js",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "node scripts/dev.js",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
+    "format": "cd ../.. && oxfmt --check \"packages/api/**/*.{ts,tsx,js,md,mdx,css,yaml,yml,json}\"",
     "lint": "eslint",
     "check-types": "tsc --noEmit",
     "generate:openapi": "tsx src/openapi.ts",
