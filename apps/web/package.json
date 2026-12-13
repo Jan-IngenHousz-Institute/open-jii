@@ -50,7 +50,7 @@
     "@repo/i18n": "workspace:*",
     "@repo/iot": "workspace:*",
     "@repo/ui": "workspace:*",
-    "@tanstack/react-hotkeys": "0.10.0",
+    "@tanstack/react-hotkeys": "0.37.0",
     "@tanstack/react-query": "catalog:react-query",
     "@tanstack/react-table": "^9.3.1",
     "@uiw/react-codemirror": "^4.25.9",

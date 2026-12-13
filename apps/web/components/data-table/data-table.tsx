@@ -232,7 +232,7 @@ export function DataTable({
       table.nextPage();
       showShortcutHint({ keys: ["→"], label: t("shortcuts.nextPage", { ns: "navigation" }) });
     },
-    { preventDefault: false, stopPropagation: false },
+    { ignoreInputs: false, preventDefault: false, stopPropagation: false },
   );
 
   useHotkey(
@@ -245,7 +245,7 @@ export function DataTable({
       table.previousPage();
       showShortcutHint({ keys: ["←"], label: t("shortcuts.previousPage", { ns: "navigation" }) });
     },
-    { preventDefault: false, stopPropagation: false },
+    { ignoreInputs: false, preventDefault: false, stopPropagation: false },
   );
 
   return (

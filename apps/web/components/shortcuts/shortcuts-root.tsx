@@ -3,7 +3,7 @@
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
 import { modifierLabel } from "@/lib/platform";
 import { useHotkey } from "@tanstack/react-hotkeys";
-import type { Hotkey } from "@tanstack/react-hotkeys";
+import type { HotkeyChord } from "@tanstack/react-hotkeys";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 
@@ -23,7 +23,7 @@ import { useRequestCreate } from "./use-request-create";
 import { showShortcutHint } from "./use-shortcut-hint";
 import { useShortcuts } from "./use-shortcuts";
 
-const GUARD_OPTS = { preventDefault: false, stopPropagation: false } as const;
+const GUARD_OPTS = { ignoreInputs: false, preventDefault: false, stopPropagation: false } as const;
 
 export function ShortcutsRoot({ locale }: { locale: string }) {
   const router = useDepartureRouter();
@@ -49,7 +49,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
         .filter(isKeyedShortcut)
         .flatMap(({ scope, keys, labelKey, target }) =>
           scope === "goTo" && target
-            ? [{ key: keys[1] as Hotkey, label: t(labelKey), target }]
+            ? [{ key: keys[1] as HotkeyChord, label: t(labelKey), target }]
             : [],
         ),
     [shortcuts, t],
@@ -112,7 +112,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   }, [openSheet, focusSearch, previousPage, nextPage, hint]);
 
   useHotkey(
-    commandPalette.keys.join("+") as Hotkey,
+    commandPalette.keys.join("+") as HotkeyChord,
     () => {
       window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
       hint(commandPalette);
@@ -121,7 +121,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   );
 
   useHotkey(
-    toggleSidebarKey.keys.join("+") as Hotkey,
+    toggleSidebarKey.keys.join("+") as HotkeyChord,
     () => {
       toggleSidebar();
       hint(toggleSidebarKey);
@@ -139,7 +139,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   );
 
   useHotkey(
-    create.keys[0] as Hotkey,
+    create.keys[0] as HotkeyChord,
     (event) => {
       if (blockedByFocus(event) || pathname.endsWith("/new")) return;
       const section = shortcutCreateSection(pathname);
@@ -152,7 +152,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   );
 
   useHotkey(
-    focusFilters.keys[0] as Hotkey,
+    focusFilters.keys[0] as HotkeyChord,
     (event) => {
       if (blockedByFocus(event) || !runListShortcut("f")) return;
       event.preventDefault();
@@ -162,7 +162,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   );
 
   useHotkey(
-    clearFilters.keys[0] as Hotkey,
+    clearFilters.keys[0] as HotkeyChord,
     (event) => {
       if (blockedByFocus(event) || !runListShortcut("x")) return;
       event.preventDefault();

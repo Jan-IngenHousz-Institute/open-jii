@@ -1,9 +1,9 @@
-import type { Hotkey } from "@tanstack/react-hotkeys";
+import type { HotkeyChord } from "@tanstack/react-hotkeys";
 
 import type { ShortcutTarget } from "./shortcut-catalogue";
 
 export interface GoToShortcut {
-  key: Hotkey;
+  key: HotkeyChord;
   label: string;
   target: ShortcutTarget;
 }

@@ -1,13 +1,13 @@
 "use client";
 
-import { useHotkeySequence } from "@tanstack/react-hotkeys";
+import { useHotkey } from "@tanstack/react-hotkeys";
 
 import { goPrefixBlocked } from "./go-prefix";
 import type { GoToShortcut } from "./go-to-shortcut";
 import { blockedByFocus } from "./keyboard-shortcut-target";
 
 const G_MODE_TIMEOUT_MS = 1500;
-const GUARD_OPTS = { preventDefault: false, stopPropagation: false } as const;
+const GUARD_OPTS = { ignoreInputs: false, preventDefault: false, stopPropagation: false } as const;
 
 export function GoToSequence({
   shortcut,
@@ -16,7 +16,7 @@ export function GoToSequence({
   shortcut: GoToShortcut;
   onNavigate: (shortcut: GoToShortcut) => void;
 }) {
-  useHotkeySequence(
+  useHotkey(
     ["G", shortcut.key],
     (event) => {
       if (blockedByFocus(event) || goPrefixBlocked()) return;

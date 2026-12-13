@@ -74,6 +74,39 @@ describe("DataTable", () => {
     expect(screen.queryByTitle("dataTable.next")).not.toBeInTheDocument();
   });
 
+  it("pages with arrows on a focused tab but leaves them to a text input", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <div role="tablist">
+          <button role="tab" aria-selected="true">
+            Results
+          </button>
+        </div>
+        <input aria-label="Search" />
+        <DataTable columns={COLUMNS} rows={ROWS} pagination={{ mode: "client", pageSize: 1 }} />
+      </>,
+    );
+
+    const tab = screen.getByRole("tab");
+    const input = screen.getByRole("textbox");
+    await user.click(input);
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByText("0.71")).toBeInTheDocument();
+
+    await user.click(tab);
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByText("0.68")).toBeInTheDocument();
+
+    await user.click(input);
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByText("0.68")).toBeInTheDocument();
+
+    await user.click(tab);
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByText("0.71")).toBeInTheDocument();
+  });
+
   it("hands page changes back to the caller", async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();

@@ -15,8 +15,7 @@ const EDITABLE_ROLES = new Set([
 const OVERLAY_SELECTOR =
   "[role='dialog'], [role='alertdialog'], [data-radix-popper-content-wrapper], [data-shortcuts-blocked]";
 
-// True when focus is in a field/widget that should swallow the key, including
-// ARIA widgets (e.g. radix Select) that TanStack's tag-only ignoreInputs misses.
+// The app lets tabs and toolbars share arrow keys with table paging.
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   // Dialogs, popovers and open pickers own the keyboard unless they opt out, as the cheatsheet does.

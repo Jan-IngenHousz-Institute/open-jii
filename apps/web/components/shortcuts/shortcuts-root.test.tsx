@@ -304,6 +304,19 @@ describe("ShortcutsRoot", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it("checks focus at the physical G prefix on a Cyrillic layout", () => {
+    const { router } = renderShortcuts(<input aria-label="Search" />);
+    const prefix = { key: "п", code: "KeyG" };
+    const destination = { key: "у", code: "KeyE" };
+    fireEvent.keyDown(screen.getByRole("textbox"), prefix);
+    fireEvent.keyDown(document.body, destination);
+    expect(router.push).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, prefix);
+    fireEvent.keyDown(document.body, destination);
+    expect(router.push).toHaveBeenCalledWith("/en-US/platform/experiments");
+  });
+
   it("keeps the cheatsheet open on G and closes it once G E navigates", async () => {
     const { router } = renderShortcuts(<CheatsheetDialog />);
     key("?", { shiftKey: true });
