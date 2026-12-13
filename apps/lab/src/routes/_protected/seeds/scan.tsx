@@ -18,6 +18,7 @@ declare global {
 }
 function Scan() {
 	const navigate = Route.useNavigate();
+	const { labelOrigin } = Route.useRouteContext().seedCollection;
 	const [camera, setCamera] = useState(false);
 	const [ready, setReady] = useState(false);
 	useEffect(() => {
@@ -28,7 +29,7 @@ function Scan() {
 	const scanning = useRef(false);
 	const open = useCallback(
 		(value: string) => {
-			const target = parseSeedScan(value);
+			const target = parseSeedScan(value, labelOrigin);
 			if (!target) {
 				setError(
 					"Enter a seed label code (S followed by eight characters), its QR URL, or an instrument tag.",
@@ -42,7 +43,7 @@ function Scan() {
 			else void navigate({ to: "/assets/$tag", params: { tag: target.tag } });
 			return true;
 		},
-		[navigate],
+		[navigate, labelOrigin],
 	);
 	const form = useForm({
 		defaultValues: { tag: "" },

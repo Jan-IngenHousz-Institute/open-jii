@@ -1,9 +1,12 @@
 import { expect, it } from "vitest";
 import { seedLabelCode, seedLabelSource } from "../models/label.ts";
-import { addSeedLabelPackets, seedLabelUrl } from "./label.ts";
+import { addSeedLabelPackets, seedLabelOrigin, seedLabelUrl } from "./label.ts";
 
 it("encodes only the permanent opaque Crockford code at the canonical Lab host", () => {
-	expect(seedLabelUrl("S0123ABYZ")).toBe("https://lab.openjii.org/l/S0123ABYZ");
+	for (const stage of ["prod", undefined, ""])
+		expect(seedLabelUrl("S0123ABYZ", seedLabelOrigin(stage))).toBe("https://lab.openjii.org/l/S0123ABYZ");
+	expect(seedLabelUrl("S0123ABYZ", seedLabelOrigin("dev"))).toBe("https://lab.dev.openjii.org/l/S0123ABYZ");
+	expect(() => seedLabelOrigin("other")).toThrow();
 	for (const code of [
 		"L-000001",
 		"S0123ABIY",

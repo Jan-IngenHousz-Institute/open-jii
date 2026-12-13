@@ -1,6 +1,9 @@
 import { seedLabelCode } from "../models/label.ts";
+import type { SeedLabelOrigin } from "./label.ts";
+
 export function parseSeedScan(
 	value: string,
+	origin: SeedLabelOrigin,
 ): { kind: "seed"; code: string } | { kind: "instrument"; tag: string } | null {
 	const text = value.trim();
 	if (text.length > 2048) return null;
@@ -9,13 +12,11 @@ export function parseSeedScan(
 	if (text.startsWith("/") || text.includes(":")) {
 		try {
 			if (text.startsWith("//")) return null;
-			const url = new URL(text, "https://lab.openjii.org");
+			const url = new URL(text, origin);
 			if (url.search || url.hash || url.username || url.password) return null;
-			if (
-				url.protocol !== "https:" ||
-				url.port ||
-				!["lab.openjii.org", "equipment.openjii.org"].includes(url.hostname)
-			)
+			const legacy = origin === "https://lab.openjii.org" &&
+				url.origin === "https://equipment.openjii.org";
+			if (url.protocol !== "https:" || url.port || (url.origin !== origin && !legacy))
 				return null;
 			const seed = url.pathname.match(/^\/l\/([^/]+)$/);
 			const instrument = url.pathname.match(/^\/assets\/([^/]+)$/);

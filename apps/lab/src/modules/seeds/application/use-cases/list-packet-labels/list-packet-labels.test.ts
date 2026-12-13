@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import * as s from "../../../../../db/schema.ts";
 import { testDatabase } from "../../../../../testing/database.ts";
 import { seedAuthorization } from "../../services/seed-authorization.server.ts";
@@ -184,4 +184,17 @@ it("refuses an oversized lot selection as a whole instead of truncating labels",
 	await expect(
 		listPacketLabels(store.db, authorize, { kind: "lot", id: lot.id }),
 	).rejects.toThrow("250");
+});
+
+it("prints the dev origin for the same permanent packet code in dev", async () => {
+	vi.stubEnv("LAB_ENVIRONMENT", "dev");
+	try {
+		const [label] = await listPacketLabels(store.db, authorize, {
+			kind: "lot",
+			id: first.id,
+		});
+		expect(label.scanText).toBe(`https://lab.dev.openjii.org/l/${label.labelCode}`);
+	} finally {
+		vi.unstubAllEnvs();
+	}
 });

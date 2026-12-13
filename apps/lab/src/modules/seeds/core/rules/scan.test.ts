@@ -8,14 +8,14 @@ it("resolves seed labels and existing instrument labels to internal targets", ()
 		"https://lab.openjii.org/l/S0123ABYZ",
 		"https://equipment.openjii.org/l/S0123ABYZ",
 	])
-		expect(parseSeedScan(value)).toEqual({ kind: "seed", code: "S0123ABYZ" });
+		expect(parseSeedScan(value, "https://lab.openjii.org")).toEqual({ kind: "seed", code: "S0123ABYZ" });
 	for (const value of [
 		"amb-0001",
 		"https://equipment.openjii.org/assets/AMB-0001",
 		"https://lab.openjii.org/assets/AMB-0001",
 		"/assets/AMB-0001",
 	])
-		expect(parseSeedScan(value)).toEqual({
+		expect(parseSeedScan(value, "https://lab.openjii.org")).toEqual({
 			kind: "instrument",
 			tag: "AMB-0001",
 		});
@@ -41,5 +41,16 @@ it("refuses unsafe or malformed URLs without navigating to supplied hosts", () =
 		"",
 		"https://equipment.openjii.org/assets/AMB-0001/extra",
 	])
-		expect(parseSeedScan(value)).toBeNull();
+		expect(parseSeedScan(value, "https://lab.openjii.org")).toBeNull();
+});
+
+it("keeps dev labels separate from production and legacy instrument URLs", () => {
+	const dev = "https://lab.dev.openjii.org";
+	const prod = "https://lab.openjii.org";
+	for (const path of ["/l/S0123ABYZ", "/assets/AMB-0001"]) {
+		expect(parseSeedScan(dev + path, dev)).toEqual(parseSeedScan(path, prod));
+		expect(parseSeedScan(dev + path, prod)).toBeNull();
+		expect(parseSeedScan(prod + path, dev)).toBeNull();
+		expect(parseSeedScan("https://equipment.openjii.org" + path, dev)).toBeNull();
+	}
 });
