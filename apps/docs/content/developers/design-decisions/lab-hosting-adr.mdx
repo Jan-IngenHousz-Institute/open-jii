@@ -1,0 +1,53 @@
+---
+title: "Host Lab in each platform environment"
+description: "Which resources Lab shares with openJII, where access overlaps and how the migration keeps the production address."
+---
+
+# Host Lab in each platform environment
+
+Accepted on 13 December 2026. Activation requires a separate approval.
+
+The institute runs one release train per environment. Lab joins it as a separate
+Fargate service. The [release workflow](/developers/contributing/release-workflows)
+uses the same stage setting as OpenTofu. Both environments start off.
+
+## Separate sessions and private origins
+
+Dev uses `lab.dev.openjii.org` and the openJII dev session. A dev administrator needs
+live membership in JII-testing. Production keeps `lab.openjii.org`, GitHub and
+openJII. Its administrator check uses the production organization. Each stage checks
+the application URL, API endpoint, login page, cookie name and organization together.
+The [session contract](/developers/design-decisions/first-party-session-contract-adr)
+still applies when hosting changes.
+
+Keep a dedicated private load balancer in each environment. The platform load balancer
+writes access logs and Lab's OAuth callback URLs carry codes and state, so sharing it
+would put those in logs. CloudFront uses a private VPC origin. Lab disables request
+sampling and access logs. Its firewall logs only counted and blocked requests for
+14 days and redacts the query, cookies, authorization and referrer.
+
+## A separate database on the platform writer
+
+Each Aurora PostgreSQL cluster hosts one Lab database. The platform migration
+runner provisions it and creates the owner. Lab migrations create the restricted
+runtime login and install `btree_gist`. The web service receives only the runtime
+database credential. No Lab container receives the platform master secret.
+
+**The platform can reach Lab data.** The platform backend still holds the cluster
+master credential. Database permissions cannot isolate Lab from that administrator.
+The default leaves platform connection permissions unchanged. Removing public
+connection rights on the platform database needs a separate review of every login.
+Lab revokes public connection and temporary-table privileges on its own database.
+
+The shared writer saves a second cluster in each environment. Both apps compete for
+capacity. The initial ceiling stays at 1 ACU. Live production notifications poll every
+15 seconds and prevent pausing. Dev disables delivery and telemetry, closes idle
+connections and uses `/api/live` for probes. Daily authentication cleanup can wake it.
+
+Use the platform recovery policy, with three days of native recovery in dev and six
+in prod. For a Lab-only recovery, restore the cluster privately, export only the Lab
+database and verify that copy in isolation. Keep the platform on its original writer.
+
+The old account stays frozen after cutover, with idle compute at zero until the owner
+reviews it. The [hosting runbook](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/main/docs/runbooks/releases/lab-hosting.md)
+records the approval and rollback points.

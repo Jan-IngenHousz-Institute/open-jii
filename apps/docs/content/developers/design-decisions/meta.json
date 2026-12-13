@@ -15,6 +15,7 @@
     "data-ingestion-adr",
     "first-party-session-contract-adr",
     "lab-monorepo-adr",
+    "lab-hosting-adr",
     "serving-store-parity-adr",
     "proposal-template",
     "adr-template"

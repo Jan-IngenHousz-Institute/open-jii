@@ -12,6 +12,7 @@ In particular, the accepted 2025 data ADRs describe per-experiment schemas and d
 ## Current ADRs
 
 - [Use Oxlint and Oxfmt across the workspace](/developers/design-decisions/oxc-toolchain-adr) records which checks apply to each package, how to verify them and where effects still need tests.
+- [Host Lab in each platform environment](/developers/design-decisions/lab-hosting-adr) records how Lab shares Aurora, where access overlaps and why Lab needs its own load balancer.
 - [First-party apps reuse the openJII session](/developers/design-decisions/first-party-session-contract-adr) records why openJII Lab signs in with the openJII session rather than an OIDC provider, and what that asks of every application under `openjii.org`.
 - [Keep Lab as a separate app in the monorepo](/developers/design-decisions/lab-monorepo-adr) explains which tooling Lab shares with the platform and why it owns its database and sessions.
 - [Consolidate experiment data in centrum](/developers/design-decisions/centrum-data-architecture-adr) — replaces per-experiment schemas, pipelines, and provisioning with central experiment-keyed tables and views.

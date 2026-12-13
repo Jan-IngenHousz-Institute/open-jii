@@ -1,0 +1,513 @@
+# Move Lab into the platform accounts
+
+The owner approves each numbered gate below. The operator records the approver, time,
+commit, expected changes, abort deadline and result privately. Keep account data,
+auth callbacks, manifests, credentials and database exports out of GitHub. This is a
+public repository, including its workflow logs and artifacts.
+
+**The last simple rollback is before the first authoritative write in the new account.**
+A real login, privacy action, notification or telemetry sync can cross that line.
+Keep public traffic closed and workers paused until the owner accepts the copy.
+
+## What merging does, before anyone enables anything
+
+This inventory comes from source and mocked providers. There was no live plan or
+state inspection. Compare it with the first real plan. **Stop the apply for any
+unlisted resource, unexpected replacement or permission change.** Reconcile drift
+with the owner before approving a new plan.
+
+Both `infrastructure/env/<env>/lab.auto.tfvars.json` files set `lab_stage` to
+`off` and `aurora_max_capacity` to 1. OpenTofu and the pinned release checkout
+read the same file. Change it in a reviewed commit. Do not override the stage at
+apply time. The release skips Lab builds and deployments even on `deploy_all` or an
+explicit `lab` request while off. No Lab ECR lookup or push is needed.
+
+| Root | Expected change with committed defaults |
+| --- | --- |
+| `env/dev` | Zero Lab resources. The replication list and Aurora limits stay unchanged. |
+| `env/prod` | Zero Lab resources. Move `module.lab_subdomain_delegation` to index `[0]` in state. Keep the four existing NS values and the 3,600 second TTL. |
+| `foundation/dev` and `foundation/prod` | One new `lab-operations` inline policy per account on `GithubActionsDeployAccess`. No role replacement, trust change, loss of platform access or change to other roles. |
+| DR | No change. |
+
+**Gate 1. Approve the foundation policy.** Merging can start the DEV Release Workflow
+on main. The change to `modules/iam-oidc` selects the foundation job. The PROD
+Release Workflow runs when dispatched from main or a reviewed release branch with
+infrastructure enabled. The pipeline plans first. A reviewer of `foundation-dev`
+or `foundation-prod` approves before `foundation-apply.yml` applies the saved
+plan with the foundation identity. Merge alone does not grant access. Apply the
+foundation changes in advance of enabling Lab, since the environment plan can run
+before the foundation apply.
+
+In `infrastructure/modules/iam-oidc/lab.tf`, substitute the target account ID,
+its region and `dev` or `prod` for the three placeholders below. The asterisks
+only match Lab alarm suffixes and privacy task stream IDs.
+
+| Actions added | Resource pattern |
+| --- | --- |
+| `cloudwatch:PutMetricAlarm`, `cloudwatch:DescribeAlarms`, `cloudwatch:DeleteAlarms`, `cloudwatch:ListTagsForResource`, `cloudwatch:TagResource`, `cloudwatch:UntagResource` | `arn:aws:cloudwatch:<region>:<account>:alarm:jii-instrument-tracking-<env>-*` |
+| `ecr:DescribeImageScanFindings`, `ecr:DescribeImages` | `arn:aws:ecr:<region>:<account>:repository/jii-instrument-tracking-<env>` |
+| `logs:GetLogEvents` | `arn:aws:logs:<region>:<account>:log-group:/ecs/lab-<env>:log-stream:privacy/privacy/*` |
+
+Ship the dev web link and return allowlist with or before the first dev Lab release.
+The dev link can lead to an unavailable host until then. Local returns remain on
+`http://localhost:3100`. Prod still links and returns to `https://lab.openjii.org`.
+Nothing redirects production to the candidate before cutover.
+
+## First enabled dev plan
+
+**Gate 2. Approve dev preparation and its cost.** Review gates 2 and 3 together
+before approving the same plan. Change dev to `prepare`, keep
+1 ACU and review the DEV infrastructure plan. A manual infrastructure-only run
+uses `deploy_app=none` with `deploy_infrastructure` on. The dev infrastructure
+apply waits for `approval-gate`. The module mock counted 67 managed entries,
+including three local random values. Each bare name below denotes one entry.
+
+| Group | Expected managed entries in `module.lab[0]` |
+| --- | --- |
+| Certificates and DNS | 2 `aws_acm_certificate`, 2 `aws_acm_certificate_validation`, 3 `aws_route53_record` |
+| Edge | `aws_cloudfront_cache_policy`, `aws_cloudfront_distribution`, `aws_cloudfront_function`, `aws_cloudfront_vpc_origin` |
+| Logs and firewall | 2 `aws_cloudwatch_log_group`, `aws_cloudwatch_metric_alarm`, `aws_wafv2_web_acl`, `aws_wafv2_web_acl_logging_configuration` |
+| Images | `aws_ecr_repository`, `aws_ecr_repository_policy`, `aws_ecr_lifecycle_policy` |
+| Compute | `aws_ecs_cluster`, `aws_ecs_cluster_capacity_providers`, `aws_ecs_service`, 5 `aws_ecs_task_definition` |
+| Permissions | 5 `aws_iam_role`, 7 `aws_iam_role_policy`, 2 `aws_iam_role_policy_attachment` |
+| Origin | `aws_lb`, `aws_lb_listener`, `aws_lb_target_group` |
+| Manifest storage | `aws_kms_key`, `aws_s3_bucket`, `aws_s3_bucket_ownership_controls`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_server_side_encryption_configuration`, `aws_s3_bucket_versioning` |
+| Credentials and config | 4 `aws_secretsmanager_secret`, 3 `aws_secretsmanager_secret_version`, 3 `random_password`, `aws_ssm_parameter` |
+| Network | `aws_security_group`, `aws_security_group_rule`, 2 `aws_vpc_security_group_egress_rule`, `aws_vpc_security_group_ingress_rule` |
+
+Outside that count the existing ECR replication configuration gains the Lab repository
+filter. The service starts at desired count zero. Until migration succeeds and the
+release starts a task, there is no healthy target or crash loop. The unhealthy-host
+alarm treats missing data as non-breaching.
+
+**Gate 3. Approve the change to the existing platform runner role in each account.**
+One of the seven policies above, `lab-owner-injection`, appears on the migration
+runner execution role at `prepare`. It adds only `secretsmanager:GetSecretValue`
+on the exact ARN returned for `jii/instrument-tracking/<env>/owner`, including the
+Secrets Manager suffix. No wildcard, runtime, signing or external secret is added.
+The role already injects the platform master into platform migrations. The fixed
+provisioning revision receives the master and Lab owner. Every Lab image runs
+without the master.
+
+### Idle cost and capacity
+
+Keep a dedicated private load balancer in each environment. The platform load balancer
+writes access logs and Lab's OAuth callback URLs carry codes and state, so sharing it
+would put those in logs. Keep access and connection logs, CDN logs and request
+sampling off. Check the 14-day WAF destination retains only COUNT and BLOCK with
+query, Cookie, Authorization and Referer redacted.
+
+These are budgeting estimates using assumed list rates, without a pricing API lookup.
+For 730 hours, one 0.5 vCPU, 1 GiB task at $0.027/hour and the ALB at $0.027/hour
+each cost about $20. Allow roughly $12 more for the WAF ACL and four rules, four
+secrets, one KMS key and an alarm. Dev totals about $51/month running or $32/month
+prepared. Both are zero for new Lab hosting while off. Exclude usage charges, logs,
+shared capacity, storage and tax. Prod also has three external secrets beyond dev.
+Use the platform cost report. There is no separate Lab budget.
+
+Both clusters have a zero floor and 1,800 second pause timer. Lab closes idle
+connections after 60 seconds. The first request after a pause can wait for the writer
+to wake. Its connect timeout is 60 seconds. The ALB idle timeout and CloudFront
+origin response timeout are both 90 seconds. Continuous probes use `/api/live`.
+Use `/api/health` once per rollout for database and build identity. Scheduling it
+would keep the writer awake.
+
+Dev has `notification_delivery = "disabled"` and `telemetry_source = "disabled"`
+in `env/dev/lab.tf`. No Databricks secret, read or grant exists for dev Lab.
+The sync interval is zero. Never dispatch sync in dev. The disabled CLI exits 1.
+For a controlled delivery test set `notification_delivery` to `"enabled"`, use only
+synthetic destinations and revert it after the test. The SES adapter stays disabled.
+The web process starts auth cleanup at boot and daily. It can briefly wake the
+cluster. The rest of the platform can also prevent pausing.
+
+## Provision and rehearse
+
+**Gate 4. Approve access, secrets and the rehearsal.** Select an existing human
+upload role in the destination account for `lab_privacy_uploader_arn`. Keep it
+separate from the deploy role. Leave uploads closed until reviewed. Use synthetic
+dev records only. Use the approved secret-entry procedure to populate the external
+containers below, outside OpenTofu. Never reuse signing or database credentials.
+The generated owner, runtime and signing material is sensitive in platform state.
+Keep plan and state access restricted.
+
+| Under `jii/instrument-tracking/<env>/` | Required contents |
+| --- | --- |
+| `access` | JSON keys `BOOTSTRAP_ADMIN_EMAILS`, `OPENJII_REQUIRED_ORG_ID` and `OPEN_ACCESS` as strings. Restrict the initial admin list. Confirm the preapproval rule separately. Use a fresh 32-byte hex `NOTIFICATIONS_ENCRYPTION_KEY` here only for dev delivery tests. |
+| `github` in prod | `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET`, `AUTH_GITHUB_ALLOWED_IDS`, `AUTH_GITHUB_BOOTSTRAP_ADMIN_IDS`. Verify the callback in the GitHub App. Preserve reviewed admission lists. |
+| `notification-encryption-key` in prod | Transfer the existing 32-byte hex key privately so old encrypted destinations still decrypt. Prove a safe round trip before delivery. |
+| `databricks` in prod | After approval, set `host`, `http_path`, `client_id` and `client_secret` for the reviewed read-only principal. No credential lookup while disabled. |
+
+1. Confirm ECR exists. Explicitly dispatch `deploy_app=lab` at `prepare`, with
+   infrastructure off once applied. The job builds and scans the two images, pins
+   digests and runs the platform provisioner, then the unchanged Lab migrations.
+   It leaves the service stopped. Confirm the owner and runtime can log in separately.
+2. The provisioner takes an advisory lock, checks ownership and rejects a foreign
+   runtime role. The `instrument_tracking` login owns its database, has `CREATEROLE`
+   and lacks `CREATEDB` and superuser. PostgreSQL 16 restricts its role administration.
+   Migration 0000 installs trusted `btree_gist`. Migration 0006 creates
+   `equipment_runtime`, grants DML and future-table defaults and restricts events
+   to SELECT and INSERT. Public CONNECT and TEMP on Lab and CREATE on its public
+   schema are revoked. Rerunning the provisioner preserves passwords.
+3. Switch dev to `live` in a reviewed release. Confirm bootstrap runs before the
+   service starts. Check sign-in, a printed synthetic seed label on the dev host
+   when Seeds is approved, custody and history, privacy preview and rollback.
+   The committed dev Seeds gate is closed. Keep real data and real channels out.
+4. Check `LAB_ENVIRONMENT`, `BETTER_AUTH_URL`, `OPENJII_AUTH_URL`,
+   `OPENJII_LOGIN_URL`, `OPENJII_SESSION_COOKIE` and `OPENJII_ADMIN_ORG_ID`
+   against `infrastructure/modules/lab/main.tf`. A hosted URL requires the
+   environment and the image's `NODE_ENV=production`. Never override it. The
+   web service runs the notification worker and scheduler with its own tuple
+   and providers. Bootstrap shares those providers. Verify the hosted settings
+   before database work in bootstrap, privacy and notifications. Offline migration
+   and privacy select `openjii` without GitHub secrets. The privacy task's
+   injected secret list must be empty. It reads the Lab owner credential with
+   its task role.
+5. Require a live JII-testing membership for dev admin. A prod-only user must
+   fail this check. Prod checks the production organization. Dev labels and login
+   callbacks stay on `lab.dev.openjii.org`. Test that the edge drops production
+   cookies on dev. Keep the retired `equipment.openjii.org` host out of the
+   handoff. Each platform account uses its
+   own `openjii-auth-secrets-<env>`
+   container for `AUTH_SECRET`. Confirm independent generation by provenance
+   without printing either value.
+
+### Separate platform connection decision
+
+**Gate 5. Only the owner can approve this optional ACL change, per database.**
+The default path leaves the platform database untouched. Its public CONNECT can
+still allow a Lab login to open a session. Review platform schema, table and
+function grants as well. **The platform can reach Lab data** because its backend
+still holds the cluster master. This remains true after changing CONNECT.
+
+From an approved private SQL session as the platform database owner, run
+`psql -X -f infrastructure/modules/lab/platform-access.sql` against the intended
+platform database. The script lists every login, simulates revoking public CONNECT
+in a transaction and rolls back. Check the database name, save the existing ACL
+privately and reconcile service accounts, humans, rotation and monitoring.
+`loses_connect` identifies logins that would need an explicit GRANT CONNECT to
+retain access. It cannot flag a role that retains access through superuser or
+`rds_superuser` membership. Review those separately.
+
+Grant only reviewed platform logins, never the Lab owner or runtime. Repeat preview.
+After the owner's explicit yes, pass `-v approved_database=openjii_dev_db` or
+`-v approved_database=openjii_prod_db` to that same command. Check fresh sessions
+for every required platform principal and both denied Lab logins. Existing sessions
+can survive an ACL change. Restore the recorded ACL if a required client fails.
+
+## Prepare production
+
+**Gate 6. The owner approves prod ceiling 1 to 2 before `prepare`.** Make the
+one-line change `"aurora_max_capacity": 2` in
+`infrastructure/env/prod/lab.auto.tfvars.json`. Keep dev at 1. Review and apply
+that change alone while Lab is off. Check writer health and capacity after the
+apply. Check sizing against the source at freeze time. The target starts with
+1 ACU for the entire platform. Schema creation and the import rehearsal already
+compete for it. Even at 2 the applications can saturate the shared writer.
+
+A higher ceiling allows more spend. At an assumed Frankfurt list rate of
+$0.15 per ACU-hour, the extra unit costs $0.15 per hour actually used, up to
+$109.50 per writer over 730 hours. Confirm that pricing assumption before approval.
+With live notifications on, polling every 15 seconds keeps production awake,
+even with zero visitors. At 0.5 ACU continuously that is 365 ACU-hours a month,
+about $55 total minimum active compute at this rate. Only the difference from
+platform usage is additional. Watch capacity, connections, latency and errors for
+both apps. Stop the import for saturation or a platform regression.
+
+**Gate 7. Approve prod preparation, the runner grant, secret custody and DNS
+validation.** Apply the same controls as gates 2 to 5 in the prod account, including
+a separate decision on platform CONNECT. Confirm the approvals on the actual
+GitHub environments before relying on them. A prod release needs `prod-approval`
+before building and a further review of the infrastructure plan before apply.
+
+1. Save the delegation and child zone records privately. Check TTLs, CAA, DNSSEC,
+   unrelated records, existing printed links and the current CloudFront alias
+   holder. Arrange access to both sides of the handoff and a maintenance window
+   covering the longest cached answer. Stop if anything would be stranded.
+2. Set `lab_stage` to `prepare`. Dispatch a prod infrastructure-only release.
+   Keep the existing NS delegation. The parent validation CNAME cannot answer
+   while the child is authoritative. Have its operator mirror the exact ACM
+   validation CNAME into the child as soon as issued. Verify public resolution and
+   certificate issuance in eu-central-1 and us-east-1. Retain the parent CNAME
+   for renewal. No prod Lab A or AAAA alias should appear yet.
+3. Populate the approved production secrets. Use `deploy_app=lab` with infrastructure
+   off against the prepared commit to create the empty destination schema.
+   Verify the service stays at zero. Rehearse the full copy and restore on
+   disposable, private production-side targets. Use synthetic data until approved
+   for protected copies. Measure the maintenance window and rollback deadline.
+4. Before copying any real data, require an integrated build with the Lab release
+   config, version matcher, infra tests and restore login fixture passing. Prove
+   the privacy manifest version mapping described below with retention and replay.
+   **Stop if the app still assumes source and destination object versions match.**
+
+## Freeze and verify the copy
+
+**Gate 8. Approve downtime, the data transfer and the recovery point.** Agree on
+the point in time, operators, private transfer channel, expiry of temporary data
+and the owner who can reopen writes. Block new traffic to the old service,
+including login, and pause releases, privacy processing, scheduled sync,
+notification delivery and all other writers. Drain tasks and transactions.
+Keep the old database accessible only to the transfer operator. Record the last
+committed events and queued deliveries. Verify no new writes, take a recovery
+point and prove it is restorable before proceeding.
+
+1. Work privately with TLS and encrypted temporary storage. Export only
+   `instrument_tracking` using matching PostgreSQL tools. Compare schema and
+   migration journal hashes against the destination. Stop on drift. Resolve it
+   first on an isolated copy using reviewed migrations. Never copy cluster roles,
+   ownership, ACLs, master material or platform tables.
+2. Use a reviewed `pg_dump --format=custom --data-only --no-owner --no-acl`
+   archive. Inspect the restore list. Exclude the Drizzle journal already applied
+   at destination and any other prepopulated rows accounted for in rehearsal.
+   Load into the prepared database as the Lab owner in the rehearsed dependency
+   order with `pg_restore --exit-on-error --single-transaction --no-owner --no-acl`.
+   Keep constraints and audit protections enabled. Stop for conflicts or trigger
+   side effects. Preserve event history and the privacy ledger verbatim.
+3. Compare row counts, ordered checksums by stable key, sequence positions,
+   constraints, indexes, events, custody, pending notifications and privacy
+   decisions. Verify runtime grants and rejected event updates. Check the last
+   committed markers. Invalidate old sessions under the approved sign-in procedure
+   and require fresh login. Keep workers disabled and record any intentional
+   differences privately.
+4. Inventory every referenced manifest by key, source version, schema, decision
+   and digest. Use the approved human upload role for
+   `jii-instrument-tracking-prod-privacy-manifests-<account>` under `manifests/`.
+   Send the explicit SSE-KMS algorithm and destination key ARN. Preserve bytes.
+   Use the restricted reader to verify each new version and digest. Keep bucket
+   keys off and versioning on. No expiry rule applies.
+5. Copying produces new version IDs. Preserve a restricted, reviewed binding
+   from each original key, version and digest to its destination counterpart.
+   Require a one-to-one match for every referenced version. Test the app's
+   reconciliation and replay on an isolated copy. Never substitute the latest
+   version or edit historical ledger rows. Unresolved versions block cutover.
+
+**Gate 9. Approve the verified import and candidate start.** Keep public access
+closed. Move to `imported` and dispatch `deploy_app=lab` with infrastructure on.
+Wait for the scans. Before approving the saved plan, bind the verified copy to
+this exact build in SSM SecureString `/lab/prod/import`. Use JSON with
+`verified` set to boolean true, `sha` set to the full release commit and `image`
+set to the complete Lab ECR URI ending in `@sha256:<digest>`. Attach the
+checksums, recovery point and sign-off to the private change record. Never set
+this marker on a failed or partial copy.
+
+The first prod start from zero checks that binding. The release runs provisioning,
+migration and bootstrap. It starts a private probe with the candidate image,
+checks liveness, database health, version, revision and login, then updates the
+service. Verify the running digest and `/lab/prod/released`. The old NS delegation
+remains. Workers stay disabled. Bootstrap and routine auth cleanup may change
+this candidate, which can still be discarded. Run the isolated drill below.
+Recheck the transfer evidence and review every intervening commit before live.
+
+## Transfer the address and reopen
+
+**Gate 10. Approve the hostname transfer and the write boundary.** Confirm the
+source is still frozen. Keep a tested maintenance control covering both origins
+through DNS propagation. If there is no such control, treat the start of this
+step as permission to accept writes and the end of simple rollback.
+
+1. For a quiet cutover, set `lab_notifications` to false explicitly in the prod
+   stage file. Leave `lab_telemetry` false. The default enables delivery as soon
+   as a live revision starts. Do not rely on the traffic freeze to stop workers.
+2. Coordinate the cross-account CloudFront alias transfer with the source
+   operator. Confirm the old distribution can release the exact name and reclaim
+   it on backout. Arrange any required ownership proof in advance. Stop if
+   the alias is still held when the new distribution needs it. Keep the old
+   distribution and zone available for rollback.
+3. Set `lab_stage` to `live` and dispatch the prod Lab release with infrastructure
+   enabled. Review the removal of just the delegation in the parent and creation
+   of both address aliases to the new distribution. NS delegation and address
+   aliases cannot serve the same name together. Check the change sequence and
+   stop on conflict. Never approve unrelated deletions. See
+   `infrastructure/env/prod/lab-dns.tf` and `modules/lab/edge.tf`.
+4. Check authoritative answers and multiple recursive resolvers, TLS, canonical
+   redirects, a printed `/l/` link, login rendering and the rollout's health
+   evidence. Allow the release probe through maintenance. It must see the
+   new image's exact version and SHA. Wait out cached delegation answers.
+5. Obtain the owner's explicit go-ahead for authoritative writes. Open only
+   the new service. Verify both sign-in paths, admin boundaries, inventory,
+   history and an approved audited write. Record the first write and monitor
+   alarms, auth failures, target health and the platform alongside Lab.
+
+**Gate 11. Approve each outbound channel.** Confirm the original delivery queue
+was drained or reconciled and the old workers remain stopped. Verify the
+notification key and SES identity for `notifications@mail.openjii.org` with
+a controlled recipient. Set `lab_notifications` true and roll out. Check for
+duplicate deliveries and remember that polling prevents pausing.
+
+For telemetry, require a separate read-only grant review in `open_jii_prod` for
+the required `jii_data_platform.fleet` views. Verify the principal, warehouse
+and allowed scope privately. Populate the prod secret before setting
+`lab_telemetry` true. The release runs a 90-day sync followed by a two-day sync
+before updating the service. Check coverage and freshness, then confirm the
+180-minute interval. Disable the switch and roll back the worker configuration
+on errors. Dev has no scheduled sync.
+
+### Rollback and credential changes
+
+- Failed provisioning, migration or bootstrap stops before the service update.
+  If service rollout or verification fails, the job attempts to restore the prior
+  task revision and count. Verify both in ECS. Database changes, outbound effects,
+  DNS, IAM and secret versions persist. Check schema compatibility before
+  redeploying a previous app revision. Never use `off` to undo preparation.
+- Before any new authoritative write, freeze the candidate, stop its tasks and
+  workers, reverse the reviewed alias handoff and restore the saved delegation.
+  Verify old TLS, DNS and database consistency before reopening only the source.
+  After the first write, freeze both sides, preserve both recovery points and
+  reconcile changes, privacy operations and deliveries. The owner approves a
+  single authoritative copy before traffic resumes. DNS alone cannot roll back data.
+- For a prod sign-in incident, obtain approval to set `production.github_only`
+  to true in `infrastructure/env/prod/lab.tf` and redeploy. Only the selected
+  `AUTH_PROVIDERS` changes for web and bootstrap. Keep every `OPENJII_*` value,
+  including the admin organization, and the hosted tuple. Verify a known GitHub
+  admin before changing access. Revert after the openJII check passes.
+- For an approved runtime password rotation, schedule a short maintenance window.
+  Change only `lab_runtime_generation` to a fresh persistent value in the target
+  stage file. Inspect the plan for the runtime password, secret version and
+  consuming revision. Keep owner and signing credentials unchanged. Release Lab
+  with infrastructure on. New connections may fail between secret promotion and
+  `migrate.ts` setting the matching SCRAM verifier. Check fresh runtime login,
+  new task generation and health. On interruption keep traffic closed and rerun
+  the same release to complete the pair. Do not roll back one half alone.
+  The platform master rotation and provisioner do not rotate this password.
+
+## Operating the service
+
+Use the approved workflow from `main`. Manual callers need repository workflow
+dispatch access. Verify reviewers and branch restrictions against the environment
+settings before enabling anything. Each job assumes the target account's
+`GithubActionsDeployAccess` through OIDC using `AWS_ROLE_ARN`. The restrictions
+below describe the workflows. Only security adds a read-only session policy.
+
+| Workflow | Who starts it and who approves | Boundary |
+| --- | --- | --- |
+| `lab-privacy.yml` | Operator, live only. Each run passes through `dev` or a separate `prod-approval` reviewer, then the target environment. | Cannot execute without a matching, unexpired preview. |
+| `lab-restore.yml` | Operator, imported or live. Same dev or prod approval and target environment as privacy. | Cannot restore the platform cluster. It tests a prepared private copy. |
+| `lab-security.yml` | Operator in live dev or prod, or daily at 05:23 UTC in live prod. Target environment only, no extra `prod-approval`. | Cannot update workloads or read application secrets. |
+
+Security compares the running digest with the released image, checks the target
+alarm and ECR findings and rescans the digest with Trivy. For drift or a scan
+failure, hold releases and review the restricted evidence before remediation.
+It never calls the database health endpoint.
+
+### Privacy requests
+
+1. Get approval for the specific operation and operator. Use an opaque request
+   UUID and a private SSM SecureString at `/lab/<env>/privacy/<uuid>/request`.
+   Include only `operatorId`, `operation` and the required fields. Use `caseId`
+   for `erase`, `decisionSetId` for `retention`, or `manifestId`, `schemaVersion`
+   (integer 1), `objectVersion` and `manifestDigest` (64 lowercase hex characters)
+   for `replay`. All target IDs are UUIDs.
+2. Dispatch `preview` with environment and request UUID. Review the private
+   `/preview` counts, binding and object version with the owner. Retention
+   discovers the immutable manifest reference during preview. Do not put
+   personal information, the private operator ID or object metadata in run inputs.
+3. After approval, the same actor dispatches `execute` in a new run within 24
+   hours at the same workflow commit, request and released revision. Check the
+   private `/execute` receipt. If `/claimed` exists without a receipt, check
+   the task result and ledger privately. Reconcile any effects before seeking
+   approval for a new request. Never retry a claimed execution blindly.
+
+### Recover only Lab
+
+Use the platform cluster recovery window, three days in dev and six in prod.
+There is no Lab-specific 30-day window, locked copy or vault lock. Check the
+earliest and latest restorable points before agreeing to a target. The owner
+approves access, cost, recovery point and any later promotion separately.
+
+1. An authorized platform database operator restores the shared cluster to a
+   temporary encrypted private cluster at the agreed time. Keep that full copy
+   inaccessible to Lab, CI and application traffic. Record elapsed time and
+   the last consistent event. Export only `instrument_tracking` using the
+   protected copy procedure above. Keep the platform on the original writer.
+2. Load Lab into a separate private, encrypted Aurora PostgreSQL drill cluster
+   in eu-central-1. Name both cluster and writer
+   `jii-instrument-tracking-drill-<id>` where the ID is two groups of digits
+   separated by a hyphen. Tag both `LabDrill=<id>`. Use a distinct database
+   security group that allows only the drill task and approved restoration
+   operator. Use fresh credentials throughout. Never forward a live secret.
+3. Store the temporary Lab owner password as a plain string inside the tagged
+   secret `jii/instrument-tracking/<env>/drill/<id>`. Create a temporary tagged
+   execution role for image pull and injection of only this secret. Review
+   permission to pass that exact role. Tag the task security group the same
+   way. Check it has no ingress and allows egress only to the drill database
+   and necessary HTTPS endpoints. Review these policies and routes manually.
+   The script checks identifiers and tags, which cannot prove isolation.
+4. Save `executionRole` (ARN) and `taskSecurityGroup` (ID) as JSON in SSM
+   SecureString `/lab/<env>/drill/<id>/request`. Dispatch Lab restore with
+   environment and ID. It needs a running released revision. During an outage
+   with no such revision, keep the restored copy offline for a separately
+   approved isolated acceptance using the last verified digest.
+5. The task has no task role. It binds the test server to loopback but retains
+   the hosted `BETTER_AUTH_URL`, full identity tuple and provider selection
+   from the deployed web task. The image supplies `NODE_ENV=production`.
+   Signing material and any GitHub login fixture are disposable. No live OAuth,
+   delivery or telemetry credentials enter the drill. Verify login rendering,
+   health, custody, history, constraints and the drill's audited write. The
+   script records `/accepted` privately and deregisters the task revision.
+6. Measure data loss and time to recovery. Before any real recovery, freeze Lab
+   writes and use a clean copy without drill writes. Reconcile all later
+   erasures, retention decisions and manifest versions in private isolation.
+   The live privacy workflow targets the live service. Never point it at the
+   drill. Verify replay, grants, checksums and runtime login before the owner
+   approves replacing only Lab data. Preserve the current Lab recovery point
+   for backout. After evidence review, clean up only the temporary recovery
+   resources under the agreed retention policy.
+
+## What to review in this layer
+
+Counts cover the hosting branch before the app layers join it.
+
+| Kind | Added or changed |
+| --- | --- |
+| OpenTofu | 12 new `.tf` files (two environment entries, seven Lab module files, one foundation policy, two test fixtures), three existing `.tf` files changed, two stage JSON files and two Seeds gates. |
+| Workflows | Four new workflows (Lab deploy and the three operations above), seven existing workflows changed and one edited OpenNext composite action. |
+| Python | Five standard-library helpers and one test file under `.github/lab/`. |
+| JavaScript | A provisioning script and integration test in `infrastructure/modules/lab`, the candidate probe in `.github/lab` and one edge template. The existing docs workflow guard changed. |
+| Shell and SQL | Two Bash test runners, a Compose fixture and one optional platform access SQL script. |
+| Tests | Three OpenTofu test files with six module and three root cases, a PostgreSQL 16 integration test, 12 Python cases, two edited auth test files and the extended release guard. |
+
+Of the previous Python deployment scripts, one survives
+as adapted logic in `privacy_task.py`. Four new helpers share the runner's
+standard Python and AWS CLI. Application code and its build remain Node and pnpm.
+
+| Helper | Reason for keeping this work together in Python |
+| --- | --- |
+| `runner.py` | Parses CLI JSON and checks ECS task identity, exits and cancellation once for all four workflows, without exposing raw output. |
+| `deploy.py` | Uses the same client across digest checks, sequential tasks and exception handling that restores the prior revision and count. |
+| `privacy_task.py` | Retains the old strict JSON parser, bounded counts and immutable decision binding in one tested implementation. |
+| `restore.py` | Cross-checks nested cluster, role, network and secret records before registration and guarantees a cleanup attempt. |
+| `security.py` | Compares every running task digest with the same release record and checks alarm and scan responses without an app checkout build. |
+
+The `deploy_workflow_guard` job in `.github/workflows/pr.yml` runs the docs guard,
+Ruff 0.17.6 lint and format checks and `python3 -B -m unittest discover -s .github/lab`.
+The 11 dispatch tests now have a twelfth case for both ECR digest references.
+Local actionlint 1.7.12 reported only three existing `queue: max` diagnostics in
+`deploy.yml`, `dev-release.yml` and `production-release.yml`. Filtering just that
+diagnostic left all changed workflows clean. ShellCheck and Pyflakes were disabled
+for that check.
+
+For local review use the pinned OpenTofu version, backend-free initialization and
+mock providers. Run `tofu test` inside `infrastructure/modules/lab` and run
+`bash infrastructure/modules/lab/tests/roots.sh` from the repository root.
+No cloud credentials are needed. From the root with Node 26, Docker Compose,
+OpenSSL, `pg_isready`, `psql` and Lab dependencies installed, run
+`bash infrastructure/modules/lab/tests/provision.sh`. Before integration set
+`LAB_SOURCE` to the absolute path of the read-only checkout's `apps/lab`.
+Otherwise the test uses this checkout's `apps/lab`. Compose assigns a free
+loopback port, printed on startup. The exit trap takes down only its
+`labport-5-<pid>` project. It checks the unmodified migrations, trusted extension,
+SCRAM login, role isolation, ACL preview and repeat provisioning.
+
+## Leave the old account dormant
+
+**Gate 12. The owner accepts the new service and freezes account `243111812735`
+until a later review.** Confirm all reads, writes, privacy processing, DNS and
+approved outbound work use the new account. Keep old releases, access, schedules,
+workers and integrations frozen. Record the retained data, audit evidence,
+recovery limits, access custodians and ongoing storage and fixed charges privately.
+
+Set old services to zero desired tasks and verify no one-off work remains. Read
+the source sizing at freeze time. Obtain explicit approval for
+the old writer's zero floor and auto-pause after checking engine support. Stop
+all connection sources and verify zero idle compute after the pause interval.
+If it cannot pause, record the remaining cost and escalate before declaring
+dormancy. Leave the account frozen at zero idle compute for the owner's review.
