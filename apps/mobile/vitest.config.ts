@@ -8,8 +8,8 @@ import { coverageEnabled } from "@repo/vitest-config/coverage";
 import { react, reactNative, rnSetupFile } from "@repo/vitest-config/mobile";
 
 const srcAlias = {
-  "~": resolve(__dirname, "src"),
-  "~/": resolve(__dirname, "src") + "/",
+  "~": resolve(import.meta.dirname, "src"),
+  "~/": resolve(import.meta.dirname, "src") + "/",
 };
 
 export default defineConfig({
@@ -51,7 +51,7 @@ export default defineConfig({
     },
     // CI runners OOM-kill vitest workers under full-monorepo parallel load
     // ("Worker exited unexpectedly", three occurrences across PRs 1967/1968).
-    ...(process.env.CI ? { maxWorkers: 2, minWorkers: 1 } : {}),
+    ...(process.env.CI ? { maxWorkers: 2 } : {}),
     projects: [
       {
         plugins: [react(), reactNative()],

@@ -7,10 +7,10 @@ import { uiConfig } from "@repo/vitest-config/ui";
 const aliasConfig = defineConfig({
   resolve: {
     alias: {
-      "@": resolve(__dirname, "."),
-      "@/": resolve(__dirname, ".") + "/",
-      "~": resolve(__dirname, "."),
-      "~/": resolve(__dirname, ".") + "/",
+      "@": resolve(import.meta.dirname, "."),
+      "@/": resolve(import.meta.dirname, ".") + "/",
+      "~": resolve(import.meta.dirname, "."),
+      "~/": resolve(import.meta.dirname, ".") + "/",
     },
   },
 });

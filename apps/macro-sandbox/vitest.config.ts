@@ -10,9 +10,6 @@ export default mergeConfig(
       testTimeout: 60_000,
       hookTimeout: 120_000,
       pool: "forks",
-      poolOptions: {
-        forks: { singleFork: true },
-      },
       fileParallelism: false,
       sequence: { concurrent: false },
       coverage: { enabled: false },

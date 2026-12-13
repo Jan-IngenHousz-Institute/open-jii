@@ -7,8 +7,8 @@ export default defineConfig({
   resolve: {
     alias: {
       // Provide a fallback so running a single web test from repo root still resolves '@'
-      "@": resolve(__dirname, "apps/web"),
-      "@/": resolve(__dirname, "apps/web") + "/",
+      "@": resolve(import.meta.dirname, "apps/web"),
+      "@/": resolve(import.meta.dirname, "apps/web") + "/",
     },
   },
   ...sharedConfig,
@@ -41,10 +41,10 @@ export default defineConfig({
         },
         resolve: {
           alias: {
-            "@": resolve(__dirname, "apps/web"),
-            "@/": resolve(__dirname, "apps/web") + "/",
-            "~": resolve(__dirname, "apps/web"),
-            "~/": resolve(__dirname, "apps/web") + "/",
+            "@": resolve(import.meta.dirname, "apps/web"),
+            "@/": resolve(import.meta.dirname, "apps/web") + "/",
+            "~": resolve(import.meta.dirname, "apps/web"),
+            "~/": resolve(import.meta.dirname, "apps/web") + "/",
           },
         },
       },
@@ -63,8 +63,8 @@ export default defineConfig({
         },
         resolve: {
           alias: {
-            "~": resolve(__dirname, "apps/mobile/src"),
-            "~/": resolve(__dirname, "apps/mobile/src") + "/",
+            "~": resolve(import.meta.dirname, "apps/mobile/src"),
+            "~/": resolve(import.meta.dirname, "apps/mobile/src") + "/",
           },
         },
       },

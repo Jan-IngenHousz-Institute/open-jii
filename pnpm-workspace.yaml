@@ -97,10 +97,10 @@ catalogs:
     "@tanstack/query-async-storage-persister": 5.95.2
     "@tanstack/react-query-persist-client": 5.95.2
   testing:
-    vitest: 4.1.12
+    vitest: 5.1.2
     jsdom: 26.1.0
-    "@vitest/coverage-v8": 4.1.12
-    "@vitest/ui": 4.1.12
+    "@vitest/coverage-v8": 5.1.2
+    "@vitest/ui": 5.1.2
     "@testing-library/react": 16.3.2
     "@testing-library/jest-dom": 6.9.1
     "@testing-library/user-event": 14.6.1

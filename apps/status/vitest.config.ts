@@ -10,7 +10,7 @@ export default mergeConfig(
   uiConfig,
   defineConfig({
     resolve: {
-      alias: { "~": resolve(__dirname, ".") },
+      alias: { "~": resolve(import.meta.dirname, ".") },
     },
     test: {
       setupFiles: ["./vitest.setup.ts"],
