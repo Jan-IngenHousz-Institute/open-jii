@@ -92,13 +92,11 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/express": "^5.0.6",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:testing",
-    "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:testing"
   }

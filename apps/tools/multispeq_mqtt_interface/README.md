@@ -164,14 +164,9 @@ Check logs for detailed error messages.
 ## Development
 
 ```bash
-# Lint code
-pnpm lint
-
-# Format code
-pnpm format
-
-# Build for production
-pnpm build
+# Run repository checks from the workspace root
+pnpm -w lint
+pnpm -w format:check
 ```
 
 ## Related Documentation

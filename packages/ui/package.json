@@ -68,7 +68,6 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
-    "@repo/eslint-config": "workspace:*",
     "@repo/tailwind-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
@@ -82,9 +81,7 @@
     "@types/react-dom": "catalog:react19",
     "@types/react-plotly.js": "^2.6.4",
     "@vitest/coverage-v8": "catalog:testing",
-    "eslint": "catalog:",
     "jsdom": "catalog:testing",
-    "prettier": "catalog:",
     "react": "catalog:react19",
     "react-dom": "catalog:react19",
     "typescript": "catalog:",

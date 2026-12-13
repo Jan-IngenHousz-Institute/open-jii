@@ -49,12 +49,10 @@
     }
   },
   "devDependencies": {
-    "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:testing",
-    "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:testing"
   }

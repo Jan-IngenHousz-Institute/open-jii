@@ -1,5 +1,5 @@
 name: "Lint Packages"
-description: "Lints affected packages"
+description: "Check Oxlint rules and lint affected packages"
 
 inputs:
   affected_apps:
@@ -9,21 +9,14 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Lint Code
+    - name: Verify workspace lint rules
       shell: bash
+      run: pnpm lint:rules
+
+    - name: Lint affected packages
+      shell: bash
+      env:
+        AFFECTED_APPS: ${{ inputs.affected_apps }}
       run: |
-        echo "🔎 Linting affected packages"
-
-        AFFECTED_APPS='${{ inputs.affected_apps }}'
-
-        # Parse apps into array to construct command
-        APPS=($(echo $AFFECTED_APPS | jq -r '.[]'))
-
-        # Lint command string
-        LINT_CMD="pnpm turbo run lint"
-        for APP in "${APPS[@]}"; do
-          LINT_CMD="$LINT_CMD --filter=$APP"
-        done
-
-        echo "Running: $LINT_CMD"
-        eval "$LINT_CMD"
+        mapfile -t filters < <(jq -r '.[] | "--filter=" + .' <<< "$AFFECTED_APPS")
+        pnpm turbo run lint --concurrency 4 "${filters[@]}"

@@ -150,7 +150,7 @@ The paginated `scope: "all"` listing of experiments: everything the caller can r
 
 ### Boundaries
 
-Feature folders (`features/<f>/`) expose their `hooks/`, `stores/`, `services/`, `utils/` and types; `screens/` and `components/` are private to the feature. `shared/` may never import from `features/` — except `shared/composition/`, the sanctioned wiring layer (and test files, which wire features the way composition does). Enforced by `no-restricted-imports` blocks in `eslint.config.mjs`; the legacy lists there only shrink.
+Feature folders (`features/<f>/`) expose their `hooks/`, `stores/`, `services/`, `utils/` and types; `screens/` and `components/` are private to the feature. `shared/` may never import from `features/` — except `shared/composition/`, the sanctioned wiring layer (and test files, which wire features the way composition does). Oxlint applies `no-restricted-imports` to each feature directory discovered by the root `oxlint.config.mts`.
 
 ### Domain modules
 

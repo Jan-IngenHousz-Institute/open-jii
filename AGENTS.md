@@ -27,7 +27,7 @@ verify them against the code.
 | `packages/cms`                                                    | Contentful client and generated types.                              |
 | `packages/i18n` · `packages/analytics` · `packages/transactional` | Translations · logging and product analytics · transactional email. |
 
-`tooling/*` holds shared eslint, tailwind, tsconfig and vitest config, plus release scripting and
+`tooling/*` holds the Oxlint theme plugin, Tailwind, tsconfig and vitest config, plus release scripting and
 the devkit (`tooling/devkit/README.md`: the local commands that need a credential).
 `infrastructure/` is OpenTofu — change it only when that is explicitly the task.
 
@@ -43,7 +43,7 @@ The platform UI is auth-gated, so a real check needs Postgres and the backend, n
   `curl -H @.claude/session.header`; the cookie never prints unless you pass `--print`.
 - `pnpm dev:fb` — runs backend and web together.
 - `pnpm e2e` — the browser end-to-end suite, against an already-running stack.
-- `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm format:check` — validation.
+- `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm format:check` — validation. Run `pnpm lint:rules` after changing `oxlint.config.mts` or the theme plugin.
 - `pnpm --filter <pkg> exec vitest run <path inside the package>` runs one test file. Coverage
   runs only under `CI` or `COVERAGE=1`, so a single file does not trip the thresholds. In a fresh
   worktree run `pnpm build:packages` first, because a direct vitest call skips Turbo's builds.

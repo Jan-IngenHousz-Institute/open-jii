@@ -36,9 +36,10 @@ Common commands from the repository root:
 pnpm dev                 # run workspace development tasks
 pnpm dev:fb              # backend + web only
 pnpm build               # build all workspaces
-pnpm lint                # lint workspaces
+pnpm lint                # run type-aware Oxlint and the Python checks
+pnpm lint:rules          # test lint rules and exceptions
 pnpm test                # run workspace tests
-pnpm format:check        # verify repository formatting
+pnpm format:check        # check formatting with Oxfmt
 ```
 
 Use a workspace filter for a faster feedback loop:

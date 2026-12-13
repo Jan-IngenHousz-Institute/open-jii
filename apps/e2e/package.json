@@ -21,11 +21,9 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.51.1",
-    "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
     "tsx": "^4.21.0",
     "typescript": "catalog:",
     "vitest": "catalog:testing"

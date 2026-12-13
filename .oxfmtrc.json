@@ -28,6 +28,7 @@
   },
   "sortTailwindcss": {},
   "ignorePatterns": [
+    "**/node_modules/**",
     "pnpm-lock.yaml",
     "**/drizzle/meta/*.json",
     "packages/database/postgres/migrations/meta/*.json",

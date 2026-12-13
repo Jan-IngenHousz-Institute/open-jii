@@ -74,7 +74,7 @@ A pnpm + Turborepo workspace.
 | `packages/transactional` | Transactional email templates (React Email)                                          |
 | `packages/analytics`     | PostHog analytics and feature flags (client + server)                                |
 
-Infrastructure lives in `infrastructure/` (AWS, managed with [OpenTofu](https://opentofu.org)), and shared configs (ESLint, TypeScript, Tailwind, Vitest, release tooling) in `tooling/`.
+Infrastructure lives in `infrastructure/` (AWS, managed with [OpenTofu](https://opentofu.org)), and shared TypeScript, Tailwind, Vitest and release configuration in `tooling/`. Oxlint and Oxfmt read `oxlint.config.mts` and `.oxfmtrc.json` at the repository root.
 
 ## Tech stack
 
@@ -115,10 +115,10 @@ pnpm db:migrate   # Apply pending migrations (non-destructive)
 pnpm db:studio    # Browse the database with Drizzle Studio
 pnpm --filter database db:seed   # Seed the local DB with development data (needed to see data in the platform)
 
-pnpm lint         # Check code style
+pnpm lint         # Run type-aware Oxlint and the Python checks
 pnpm typecheck    # Type-check all packages
 pnpm test         # Run tests
-pnpm format       # Format with Prettier
+pnpm format       # Format with Oxfmt
 pnpm build        # Build all apps and packages
 
 pnpm clean:workspaces   # Wipe node_modules/.turbo across the workspace, then `pnpm install` (fixes broken/stale deps)

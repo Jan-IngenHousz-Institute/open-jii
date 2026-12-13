@@ -47,12 +47,10 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:testing",
-    "eslint": "catalog:",
     "tsx": "^4.21.0",
     "typescript": "catalog:",
     "vitest": "catalog:testing"

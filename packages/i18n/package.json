@@ -36,9 +36,7 @@
     "react-i18next": "^16.6.6"
   },
   "devDependencies": {
-    "@repo/eslint-config": "workspace:*",
     "@types/react": "catalog:react19",
-    "eslint": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {

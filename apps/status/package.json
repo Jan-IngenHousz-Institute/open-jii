@@ -26,7 +26,6 @@
   },
   "devDependencies": {
     "@open-jii/release-tools": "workspace:*",
-    "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@tailwindcss/postcss": "catalog:",
@@ -37,7 +36,6 @@
     "@types/react": "catalog:react19",
     "@types/react-dom": "catalog:react19",
     "@vitest/coverage-v8": "catalog:testing",
-    "eslint": "catalog:",
     "jsdom": "catalog:testing",
     "postcss": "catalog:",
     "tailwindcss": "catalog:",

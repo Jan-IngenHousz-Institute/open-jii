@@ -47,8 +47,10 @@ Local development commands that need a credential (a dev session, Linear access)
    pnpm lint
    pnpm typecheck
    pnpm test
-   pnpm format
+   pnpm format:check
    ```
+
+   Oxlint runs type-aware rules after Turbo builds workspace dependencies. Run `pnpm lint:rules` when you change the root lint config or the theme plugin. To apply fixes, use `pnpm lint:fix` and then `pnpm format` for Oxfmt.
 
 4. Commit using **Conventional Commits** — releases are automated with semantic-release, so commit messages matter:
 

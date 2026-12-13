@@ -1,9 +1,7 @@
 {
-  "eslint.workingDirectories": [
-    {
-      "mode": "auto"
-    }
-  ],
+  "[javascript][javascriptreact][typescript][typescriptreact][json][jsonc][markdown][mdx][css][yaml]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  },
   "chat.agent.enabled": true,
   "jest.runMode": "on-demand"
 }

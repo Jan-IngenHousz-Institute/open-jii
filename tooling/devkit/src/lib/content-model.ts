@@ -233,7 +233,7 @@ function pad(indent: number): string {
   return " ".repeat(indent);
 }
 
-// Mirrors prettier on JSON: objects always expanded, arrays of scalars inline while they fit.
+// Expand objects and keep scalar arrays inline while they fit.
 function render(value: unknown, indent: number, column: number, trailing: number): string {
   if (Array.isArray(value)) return renderArray(value, indent, column, trailing);
   if (typeof value === "object" && value !== null) return renderObject(value, indent);

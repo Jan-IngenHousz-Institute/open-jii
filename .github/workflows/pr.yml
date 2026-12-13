@@ -152,7 +152,8 @@ jobs:
           fi
 
   format_check:
-    name: Prettier Format Check
+    needs: detect
+    name: Oxfmt Format Check
     runs-on: ubuntu-latest
     env:
       DO_NOT_TRACK: 1
@@ -168,9 +169,13 @@ jobs:
         with:
           node-version: "26"
 
-      - name: Prettier Check
+      - name: Oxfmt Check
         shell: bash
         run: pnpm format:check
+
+      - name: Verify lint rules when no workspace check runs
+        if: needs.detect.outputs.has_test_apps != 'true'
+        run: pnpm lint:rules
 
   # These lambda zips are committed so terraform can plan from a fresh checkout,
   # so their build runs only on whoever last touched them. This job is that build.
