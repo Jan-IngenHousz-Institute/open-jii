@@ -24,6 +24,7 @@ export function Mermaid({ chart }: MermaidProps) {
   // into the SVG it emits, so the first paint has to wait and every light/dark switch
   // has to re-render rather than restyle.
   const [mounted, setMounted] = useState(false);
+  // oxlint-disable-next-line react/set-state-in-effect -- Wait for the mounted theme before Mermaid embeds its colors in the SVG.
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
