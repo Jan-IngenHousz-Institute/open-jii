@@ -68,6 +68,10 @@ The deployment role still controls application releases and writes machine
 receipts under `/lab/<env>/results/`. Treat those as reports to check against
 private task and database evidence. They cannot authorize a change on their own.
 
+Before enabling Lab operations, the owner confirms at gate 1 that both dev
+and prod have deployment branch rules and that privacy execution and restore
+require an independent reviewer. Keep dev limited to synthetic data.
+
 Ship the dev web link and return allowlist with or before the first dev Lab release.
 The dev link can lead to an unavailable host until then. Local returns remain on
 `http://localhost:3100`. Prod still links and returns to `https://lab.openjii.org`.
@@ -79,7 +83,18 @@ Nothing redirects production to the candidate before cutover.
 before approving the same plan. Change dev to `prepare`, keep
 1 ACU and review the DEV infrastructure plan. A manual infrastructure-only run
 uses `deploy_app=none` with `deploy_infrastructure` on. The dev infrastructure
-apply waits for `approval-gate`. The module mock counted 67 managed entries,
+apply waits for `approval-gate`.
+
+**Preparation is one-way for protected resources.** Returning to `off` requests
+destruction. The distribution, external secrets, WAF log group, manifest bucket
+and key have `prevent_destroy`. Expect subsequent plans to stop. For a pause
+keep the infrastructure and set service capacity to zero with workers stopped.
+Returning to `off` requires a separate owner-approved retirement change that
+accounts for each protected resource, preserves any required data and keys,
+and explicitly transfers management or reviews protection and deletion changes.
+The release deletion allowlist alone cannot override `prevent_destroy`.
+
+The module mock counted 67 managed entries,
 including three local random values. Each bare name below denotes one entry.
 
 | Group | Expected managed entries in `module.lab[0]` |
@@ -122,7 +137,10 @@ For 730 hours, one 0.5 vCPU, 1 GiB task at $0.027/hour and the ALB at $0.027/hou
 each cost about $20. Allow roughly $12 more for the WAF ACL and four rules, four
 secrets, one KMS key and an alarm. Dev totals about $51/month running or $32/month
 prepared. Both are zero for new Lab hosting while off. Exclude usage charges, logs,
-shared capacity, storage and tax. Prod also has three external secrets beyond dev.
+shared capacity, storage and tax. Specifically, Container Insights charges
+for cluster metrics, CloudWatch ingestion for application and WAF logs, NAT
+data for image pulls, ECR replica storage in DR and WAF requests (assume
+$0.60 per million) are outside this figure. Prod also has three external secrets beyond dev.
 Use the platform cost report. There is no separate Lab budget.
 
 Both clusters have a zero floor and 1,800 second pause timer. Lab closes idle
@@ -439,9 +457,13 @@ preview is still within its 24-hour window when execution reaches the queue head
 
 | Workflow | Who starts it and who approves | Boundary |
 | --- | --- | --- |
-| `lab-privacy.yml` | Operator, live only. Each run passes through `dev` or a separate `prod-approval` reviewer, then the target environment. | Cannot execute without a matching, unexpired preview. |
-| `lab-restore.yml` | Operator, imported or live. Same dev or prod approval and target environment as privacy. | Cannot restore the platform cluster. It tests a prepared private copy. |
+| `lab-privacy.yml` | Operator, live only. The target check uses `dev` or `prod-approval`, then the job enters `dev` or `prod`. | Cannot execute without the private request, matching preview and human claim. |
+| `lab-restore.yml` | Operator, imported or live. Same target check and environment as privacy. | Cannot restore the platform cluster. It tests a prepared private copy. |
 | `lab-security.yml` | Operator in live dev or prod, or daily at 05:23 UTC in live prod. Target environment only, no extra `prod-approval`. | Cannot update workloads or read application secrets. |
+
+The privacy workflow checks the human-written private request, a matching
+preview less than 24 hours old and an operator claim tied to the exact run.
+Restore needs the private drill request and matching tagged resources.
 
 Security compares the running digest with the released image, checks the target
 alarm and ECR findings and rescans the digest with Trivy. For drift or a scan
@@ -531,7 +553,7 @@ Counts cover the hosting branch before the app layers join it.
 
 | Kind | Added or changed |
 | --- | --- |
-| OpenTofu | 12 new `.tf` files (two environment entries, seven Lab module files, one foundation policy, two test fixtures), three existing `.tf` files changed, two stage JSON files and two Seeds gates. |
+| OpenTofu | 12 new `.tf` files (two environment entries, seven Lab module files, one foundation policy, two test fixtures), five existing `.tf` files changed, two stage JSON files and two Seeds gates. |
 | Workflows | Four new workflows (Lab deploy and the three operations above), seven existing workflows changed and one edited OpenNext composite action. |
 | Python | Five standard-library helpers and one test file under `.github/lab/`. |
 | JavaScript | A provisioning script and integration test in `infrastructure/modules/lab`, the candidate probe in `.github/lab` and one edge template. The existing docs workflow guard changed. |
@@ -552,7 +574,7 @@ standard Python and AWS CLI. Application code and its build remain Node and pnpm
 
 The `deploy_workflow_guard` job in `.github/workflows/pr.yml` runs the docs guard,
 Ruff 0.17.6 lint and format checks and `python3 -B -m unittest discover -s .github/lab`.
-The 11 dispatch tests also cover both ECR digest references and two claim cases.
+The original 11 dispatch tests are joined by one digest test and two claim tests.
 Local actionlint 1.7.12 reports `queue: max` in the four Lab workflows and
 the three existing uses in `deploy.yml`, `dev-release.yml` and
 `production-release.yml`. Filtering just that
