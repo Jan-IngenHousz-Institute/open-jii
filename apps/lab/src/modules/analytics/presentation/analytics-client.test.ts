@@ -9,7 +9,6 @@ import { AnalyticsClient, type AnalyticsSDK } from "./analytics-client.ts";
 const fixtureId = "c7e4c657-7071-4a89-b33c-ce63cd96c668";
 let disconnect: (() => void) | undefined;
 beforeEach(() => {
-  // biome-ignore lint/suspicious/noDocumentCookie: fixture reset uses the same browser API as the app.
   document.cookie = `${CONSENT_COOKIE}=; Max-Age=0; Path=/`;
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -59,7 +58,6 @@ it("does not load, write consent or analytics storage, or capture before opt-in"
 });
 
 it("an unset token disables consent choices and the SDK even with an old acceptance", async () => {
-  // biome-ignore lint/suspicious/noDocumentCookie: emulate a returning visitor's saved choice.
   document.cookie = consentCookie(true, false);
   const { client, loader } = setup("");
   client.choose(false);

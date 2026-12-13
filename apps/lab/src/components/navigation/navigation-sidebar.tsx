@@ -55,7 +55,6 @@ export function NavigationSidebar({
   const navigation = navigationForRole(user.role);
   const [searchHint, setSearchHint] = useState("⌘ K");
   useEffect(() => setSearchHint(formatForDisplay("Mod+K")), []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: route changes also close the mobile sheet after shortcut or browser navigation
   useEffect(() => {
     if (isMobile) setOpenMobile(false);
   }, [isMobile, href, setOpenMobile]);

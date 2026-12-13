@@ -163,7 +163,6 @@ const SidebarProvider = React.forwardRef<
         }
         writeStoredSidebar({ collapsed: !openState });
         // Mirror to the cookie for back-compat with any SSR readers; cheap.
-        // biome-ignore lint/suspicious/noDocumentCookie: non-sensitive sidebar preference, matching the copied openJII primitive
         document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
       },
       [setOpenProp, open],
@@ -351,7 +350,6 @@ const Sidebar = React.forwardRef<
               : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
           )}
         />
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer peek also has a keyboard trigger */}
         <div
           onMouseLeave={() => {
             if (isPeeking) setPeeking(false);
@@ -526,8 +524,6 @@ const SidebarRail = React.forwardRef<HTMLDivElement, SidebarRailProps>(
     );
 
     return (
-      // biome-ignore lint/a11y/useAriaPropsSupportedByRole: separator/button roles and their ARIA attributes are selected together
-      // biome-ignore lint/a11y/noStaticElementInteractions: both dynamic roles are focusable and have keyboard handlers
       <div
         ref={ref}
         data-sidebar="rail"
@@ -630,7 +626,6 @@ const SidebarEdgePeek = React.forwardRef<HTMLDivElement, React.ComponentProps<"d
     if (open || isMobile) return null;
 
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: pointer-only peek enhancement; header button supports keyboard reopening
       <div
         ref={ref}
         aria-hidden="true"

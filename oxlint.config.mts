@@ -31,6 +31,9 @@ export default defineConfig({
     "apps/docs/.source/**",
     "apps/e2e/playwright-report/**",
     "apps/e2e/test-results/**",
+    "apps/lab/src/routeTree.gen.ts",
+    "apps/lab/playwright-report/**",
+    "apps/lab/test-results/**",
     "packages/api/scripts/**",
     "packages/cms/**/__generated/**",
     "packages/database/scripts/**",
@@ -220,7 +223,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/{web,status,docs,mobile}/**/*.{ts,tsx}"],
+      files: ["apps/{web,status,docs,mobile,lab}/**/*.{ts,tsx}"],
       rules: {
         "react/rules-of-hooks": "error",
         "react/exhaustive-deps": "warn",
@@ -260,7 +263,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/{web,status}/**/*.tsx", "packages/ui/src/**/*.tsx"],
+      files: ["apps/{web,status,lab}/**/*.tsx", "packages/ui/src/**/*.tsx"],
       rules: {
         "theme/tokens": "error",
       },

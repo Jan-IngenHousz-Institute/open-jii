@@ -32,7 +32,6 @@ async function loadSDK(key: string, config: Partial<PostHogConfig>, allowed: () 
 }
 
 function persistConsent(accepted: boolean) {
-  // biome-ignore lint/suspicious/noDocumentCookie: withdrawal must update consent synchronously, including browsers without Cookie Store.
   document.cookie = consentCookie(accepted, location.protocol === "https:");
 }
 

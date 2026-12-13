@@ -14,7 +14,6 @@ export function ScrollRegion({
   return (
     <section
       aria-label={label}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users focus overflowing content to scroll it with arrow keys.
       tabIndex={0}
       className={cn("min-w-0 overflow-auto", className)}
     >

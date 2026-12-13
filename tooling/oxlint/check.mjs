@@ -159,7 +159,7 @@ try {
     "no-non-null-assertion",
     "no-misused-promises",
   ]);
-  for (const dir of ["apps/web", "apps/status", "packages/ui/src"]) {
+  for (const dir of ["apps/web", "apps/status", "apps/lab", "packages/ui/src"]) {
     fixture(dir + "/theme.tsx", theme, ["tokens", "tokens", "tokens"]);
   }
   fixture("packages/ui/src/scoped.tsx", "export const value: any = 1; Promise.resolve();");
@@ -178,6 +178,7 @@ try {
     "apps/docs",
     "apps/status",
     "apps/mobile/src",
+    "apps/lab",
     "packages/ui/src",
   ]) {
     fixture(dir + "/effects.tsx", effects, ["set-state-in-effect", "no-deriving-state-in-effects"]);

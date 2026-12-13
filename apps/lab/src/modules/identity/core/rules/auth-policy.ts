@@ -45,7 +45,6 @@ export function safeReturnTo(value: unknown): string {
     typeof value !== "string" ||
     !value.startsWith("/") ||
     value.startsWith("//") ||
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: Reject control bytes before browser URL normalization.
     /[\\\u0000-\u0020\u007f]/.test(value)
   )
     return "/";

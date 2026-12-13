@@ -24,7 +24,6 @@ let root: Root;
 let host: HTMLDivElement;
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  // biome-ignore lint/suspicious/noDocumentCookie: fixture reset uses the same browser API as the app.
   document.cookie = `${CONSENT_COOKIE}=; Max-Age=0; Path=/`;
   host = document.createElement("div");
   document.body.append(host);

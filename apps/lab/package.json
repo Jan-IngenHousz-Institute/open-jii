@@ -10,7 +10,7 @@
     "generate-routes": "node --env-file-if-exists=.env scripts/generate-routes.mjs",
     "build": "vite build && node scripts/check-route-generation.mjs",
     "preview": "vite preview",
-    "lint": "oxlint .",
+    "lint": "cd ../.. && oxlint apps/lab",
     "test": "vitest run",
     "db:up": "podman compose up -d",
     "db:generate": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs generate",
