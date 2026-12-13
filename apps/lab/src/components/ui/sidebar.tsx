@@ -7,6 +7,13 @@ import * as React from "react";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Separator } from "@repo/ui/components/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@repo/ui/components/sheet";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import {
   Tooltip,
@@ -17,7 +24,6 @@ import {
 
 import { useIsMobile } from "../../hooks/use-mobile.tsx";
 import { cn } from "../../lib/utils.ts";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./sheet.tsx";
 
 const SIDEBAR_STORAGE_KEY = "openjii.sidebar";
 

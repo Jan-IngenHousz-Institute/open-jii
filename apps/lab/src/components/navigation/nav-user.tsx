@@ -3,8 +3,6 @@ import { useTheme } from "next-themes";
 import { useState, useSyncExternalStore } from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@repo/ui/components/avatar";
-
-import { authClient } from "../../modules/identity/presentation/auth-client.ts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +12,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "../ui/dropdown-menu.tsx";
+} from "@repo/ui/components/dropdown-menu";
+
+import { authClient } from "../../modules/identity/presentation/auth-client.ts";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar.tsx";
 
 const subscribeToNothing = () => () => undefined;
