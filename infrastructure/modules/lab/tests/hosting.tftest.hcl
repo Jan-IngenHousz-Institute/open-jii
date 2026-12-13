@@ -56,7 +56,7 @@ run "dev" {
     error_message = "All Lab jobs must carry the same hosted identity as the service."
   }
   assert {
-    condition     = local.jobs.privacy.environment.AUTH_PROVIDERS == "openjii" && local.jobs.migrate.environment.AUTH_PROVIDERS == "openjii" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == local.web.AUTH_PROVIDERS && (!local.prod || contains(keys(local.jobs.bootstrap.secrets), "AUTH_GITHUB_CLIENT_SECRET"))
+    condition     = length(local.jobs.privacy.secrets) == 0 && length(jsondecode(aws_ecs_task_definition.job["privacy"].container_definitions)[0].secrets) == 0 && local.jobs.privacy.environment.AUTH_PROVIDERS == "openjii" && local.jobs.migrate.environment.AUTH_PROVIDERS == "openjii" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == local.web.AUTH_PROVIDERS && (!local.prod || contains(keys(local.jobs.bootstrap.secrets), "AUTH_GITHUB_CLIENT_SECRET"))
     error_message = "Bootstrap needs every selected credential. Privacy and migrations must validate without OAuth secrets."
   }
   assert {
@@ -107,7 +107,7 @@ run "prod_prepare" {
     error_message = "All Lab jobs must carry the same hosted identity as the service."
   }
   assert {
-    condition     = local.jobs.privacy.environment.AUTH_PROVIDERS == "openjii" && local.jobs.migrate.environment.AUTH_PROVIDERS == "openjii" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == local.web.AUTH_PROVIDERS && (!local.prod || contains(keys(local.jobs.bootstrap.secrets), "AUTH_GITHUB_CLIENT_SECRET"))
+    condition     = length(local.jobs.privacy.secrets) == 0 && length(jsondecode(aws_ecs_task_definition.job["privacy"].container_definitions)[0].secrets) == 0 && local.jobs.privacy.environment.AUTH_PROVIDERS == "openjii" && local.jobs.migrate.environment.AUTH_PROVIDERS == "openjii" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == local.web.AUTH_PROVIDERS && (!local.prod || contains(keys(local.jobs.bootstrap.secrets), "AUTH_GITHUB_CLIENT_SECRET"))
     error_message = "Bootstrap needs every selected credential. Privacy and migrations must validate without OAuth secrets."
   }
   assert {
@@ -152,7 +152,7 @@ run "prod_live" {
     error_message = "All Lab jobs must carry the same hosted identity as the service."
   }
   assert {
-    condition     = local.jobs.privacy.environment.AUTH_PROVIDERS == "openjii" && local.jobs.migrate.environment.AUTH_PROVIDERS == "openjii" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == local.web.AUTH_PROVIDERS && (!local.prod || contains(keys(local.jobs.bootstrap.secrets), "AUTH_GITHUB_CLIENT_SECRET"))
+    condition     = length(local.jobs.privacy.secrets) == 0 && length(jsondecode(aws_ecs_task_definition.job["privacy"].container_definitions)[0].secrets) == 0 && local.jobs.privacy.environment.AUTH_PROVIDERS == "openjii" && local.jobs.migrate.environment.AUTH_PROVIDERS == "openjii" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == local.web.AUTH_PROVIDERS && (!local.prod || contains(keys(local.jobs.bootstrap.secrets), "AUTH_GITHUB_CLIENT_SECRET"))
     error_message = "Bootstrap needs every selected credential. Privacy and migrations must validate without OAuth secrets."
   }
   assert {
@@ -167,4 +167,30 @@ run "refuse_premature_cutover" {
     production  = { domain_active = true }
   }
   expect_failures = [var.production]
+}
+
+
+run "github_only_backout" {
+  command = plan
+  variables {
+    environment = "prod"
+    production  = { github_only = true }
+    platform = {
+      account     = "123456789012"
+      region      = "eu-central-1"
+      domain      = "openjii.org"
+      zone_id     = "mock"
+      vpc_id      = "vpc-mock"
+      subnets     = ["subnet-a", "subnet-b"]
+      alb_sg      = "sg-alb"
+      db_sg       = "sg-db"
+      db_host     = "localhost"
+      db_name     = "openjii_prod_db"
+      deploy_role = "arn:aws:iam::123456789012:role/GithubActionsDeployAccess"
+    }
+  }
+  assert {
+    condition     = local.web.AUTH_PROVIDERS == "github" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == "github" && local.web.OPENJII_AUTH_URL == "https://api.openjii.org/api/v1/auth" && local.web.OPENJII_LOGIN_URL == "https://openjii.org/login" && local.web.OPENJII_ADMIN_ORG_ID == "1beb5413-3b39-4d16-81b9-87ea686dfb45" && local.web.OPENJII_SESSION_COOKIE == "__Secure-better-auth.prod.session_token" && length(local.jobs.privacy.secrets) == 0
+    error_message = "GitHub-only backout must preserve the production org, URLs and cookie without injecting privacy credentials."
+  }
 }
