@@ -67,10 +67,12 @@ export function RecentMeasurementsScreen() {
     setExpandedRuns((prev) => ({ ...prev, [runKey]: !prev[runKey] }));
   }, []);
 
-  // Expansion is per-filter-view: switching tabs resets it instead of letting
-  // keys accumulate across deletes and day rollovers for the whole session.
-  // oxlint-disable-next-line react/set-state-in-effect -- Reset expansion on filter changes without remounting the deferred list.
-  useEffect(() => setExpandedRuns({}), [filter]);
+  // Keep the deferred list mounted, but never carry an open run into another tab.
+  const [previousFilter, setPreviousFilter] = useState(filter);
+  if (filter !== previousFilter) {
+    setPreviousFilter(filter);
+    setExpandedRuns({});
+  }
 
   // [perf] Defer the first heavy list commit (50 gesture-handler + reanimated
   // swipeables cost ~200 ms on the JS thread paho acks PUBACKs on) until the
