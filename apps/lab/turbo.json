@@ -7,10 +7,10 @@
       "env": ["NODE_ENV", "BUILD_VERSION", "BUILD_REVISION"]
     },
     "test": {
-      "env": ["CI", "COVERAGE", "TEST_DATABASE_URL", "BUILT_SERVER_ORIGIN"]
+      "env": ["CI", "COVERAGE", "TEST_DATABASE_URL", "BUILT_SERVER_ORIGIN", "ALLOW_SEARCH_INDEXING"]
     },
     "test:coverage": {
-      "env": ["CI", "COVERAGE", "TEST_DATABASE_URL", "BUILT_SERVER_ORIGIN"]
+      "env": ["CI", "COVERAGE", "TEST_DATABASE_URL", "BUILT_SERVER_ORIGIN", "ALLOW_SEARCH_INDEXING"]
     }
   }
 }

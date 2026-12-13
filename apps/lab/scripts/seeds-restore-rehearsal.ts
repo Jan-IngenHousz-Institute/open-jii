@@ -17,16 +17,6 @@ import type { SeedLotAttention } from "../src/modules/seeds/core/models/status.t
 import { parseSeedGateSetting } from "../src/modules/seeds/core/rules/seeds-release-setting.server.ts";
 import { deriveSeedLotStock } from "../src/modules/seeds/core/rules/status.ts";
 
-const target = z
-	.object({ account_id: z.string().regex(/^\d{12}$/) })
-	.parse(
-		JSON.parse(
-			readFileSync(
-				new URL("../infra/deployment-target.json", import.meta.url),
-				"utf8",
-			),
-		),
-	);
 const region = "eu-central-1";
 type Environment = Record<string, string | undefined>;
 export type AwsRead = (
@@ -81,6 +71,16 @@ export async function verifySeedRehearsalTarget(
 		throw new Error("Refusing rehearsal outside an isolated drill environment");
 	if (parseSeedGateSetting(env.SEEDS_PILOT ?? "").mode !== "closed")
 		throw new Error("Seeds must be closed for rehearsal");
+	const target = z
+		.object({ account_id: z.string().regex(/^\d{12}$/) })
+		.parse(
+			JSON.parse(
+				readFileSync(
+					new URL("../infra/deployment-target.json", import.meta.url),
+					"utf8",
+				),
+			),
+		);
 	const identity = z
 		.object({ Account: z.string() })
 		.parse(await readAws("sts", "get-caller-identity", []));
