@@ -12,8 +12,9 @@ description: "Why openJII Lab signs in with the openJII session instead of an OI
 
 ## Context
 
-openJII Lab, JII's instrument register, needs openJII sign-in. It is served at
-`lab.openjii.org` from its own AWS account, not the openJII platform's.
+openJII Lab, JII's instrument register, needs openJII sign-in. At the time of this decision,
+`lab.openjii.org` ran in its own AWS account. The [Lab monorepo decision](/developers/design-decisions/lab-monorepo-adr)
+moves hosting into the platform accounts and keeps this session contract.
 
 openJII sets its session cookie on `.openjii.org` (`.dev.openjii.org` on dev). So
 whenever a signed-in person opens openJII Lab, their browser already sends openJII Lab

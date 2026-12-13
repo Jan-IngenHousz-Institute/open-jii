@@ -5,16 +5,16 @@ loopback port, migrates an empty database and inserts synthetic records. It
 starts the built Node server in production mode on another random loopback port.
 It never accepts a target origin, database URL, provider account or session file.
 
-Prerequisites are Bun, Node 24, Podman or Docker, ffmpeg with `libx264` or
+Prerequisites are Node 26, pnpm, Podman or Docker, ffmpeg with `libx264` or
 `libopenh264` and `libvpx-vp9`, ffprobe, and Playwright Chromium. Install the
-repository dependencies with `bun install --frozen-lockfile`, then the browser
-with `bunx --no-install playwright install chromium` if it is not already present.
+repository dependencies with `pnpm install --frozen-lockfile`, then the browser
+with `pnpm --filter lab exec playwright install chromium` if it is not already present.
 Use a clean worktree without `.env` files. The recorder refuses them without
 reading their contents and gives subprocesses only its local settings.
 
 ```sh
-bun run walkthrough:record
-bun run walkthrough:record --publish
+pnpm --filter lab walkthrough:record
+pnpm --filter lab walkthrough:record --publish
 ```
 
 The first command writes review files under ignored `.local/walkthrough/published`.

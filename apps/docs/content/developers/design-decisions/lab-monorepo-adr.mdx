@@ -1,0 +1,46 @@
+---
+title: "ADR: Keep Lab as a separate app in the monorepo"
+description: "Which tools Lab shares with the platform and how it owns its data, migrations and access rules."
+---
+
+# ADR: Keep Lab as a separate app in the monorepo
+
+**Date:** 2026-12-13
+
+**Status:** Accepted
+
+## Context
+
+Lab tracks instruments, loans and seed collections. A researcher can have an
+openJII session and still need approval to borrow equipment. Lab also records
+who changed custody, which units belong to a kit and which reservations overlap.
+Those rules depend on transactions and constraints in the Lab database.
+
+Maintaining a separate repository duplicated package management, UI components
+and release tooling. Moving the register into the platform web app would also
+require replacing its TanStack Start routes, server functions and access checks.
+
+## Decision
+
+Keep Lab in `apps/lab` as a separate TanStack Start service. It shares the
+workspace lockfile, Node 26, pnpm and Turbo with the other apps. Vite builds the
+client and Nitro server. The same image runs one-off jobs for migrations,
+bootstrap, notifications, telemetry and privacy operations.
+
+Use the platform Aurora cluster in each environment with a dedicated Lab database
+and separate owner and runtime roles. Lab owns its Drizzle schema and migration
+history. Apply its migrations and run its reference bootstrap before rolling out
+the service. Platform database setup and seeding do not initialize Lab.
+
+## Consequences
+
+- Keep the [first-party session contract](/developers/design-decisions/first-party-session-contract-adr).
+  Lab verifies the selected upstream session and issues a host-only Lab session.
+  It enforces its own membership, terms and administration rules.
+- Dev uses `lab.dev.openjii.org` and the openJII dev session. Production uses
+  `lab.openjii.org` and supports GitHub and openJII. Each environment checks the
+  configured host, cookie, identity endpoints and admin organization together.
+- A change to Lab storage needs its own migration and recovery plan. The
+  application role cannot perform owner-only maintenance.
+- Each concurrent Lab test suite needs a separate PostgreSQL cluster. Fixtures
+  change a cluster-wide role even when each test has a different database.
