@@ -447,24 +447,50 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Read the OpenTofu version
+        id: hosting
+        run: echo "tofu=$(tr -d '[:space:]' < .opentofu-version)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js and pnpm
         uses: ./.github/actions/setup-nodejs-pnpm
         with:
           node-version: "26"
 
+      - name: Check the deploy workflows
+        run: pnpm --filter docs check-deploy-workflow
+
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - name: Check the deploy workflows
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ steps.hosting.outputs.tofu }}
+          tofu_wrapper: false
+      - name: Verify Lab hosting without credentials
         shell: bash
+        env:
+          AWS_EC2_METADATA_DISABLED: "true"
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          pnpm --filter docs check-deploy-workflow
+          if [[ -n "$BASE" ]] && git diff --quiet "$BASE" HEAD -- \
+              .opentofu-version .github/lab/ .github/workflows/ \
+              infrastructure/modules/{lab,ecs,iam-oidc}/ infrastructure/env/{dev,prod}/; then
+            exit 0
+          fi
           node --test infrastructure/modules/lab/tests/canonical.test.mjs
           uvx ruff@0.17.6 check .github/lab
           uvx ruff@0.17.6 format --check .github/lab
           python3 -B -m unittest discover -s .github/lab
+          export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/lab-tofu"
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          for module in infrastructure/modules/{lab,iam-oidc}; do
+            tofu -chdir="$module" init -backend=false -input=false
+            tofu -chdir="$module" test
+          done
+          bash infrastructure/modules/lab/tests/roots.sh
 
   checks:
     name: ${{ matrix.label }}
