@@ -28,7 +28,7 @@
     "fumadocs-openapi": "^11.2.2",
     "fumadocs-ui": "^16.11.5",
     "js-yaml": "^4.3.2",
-    "lucide-react": "^0.507.0",
+    "lucide-react": "^1.91.0",
     "mermaid": "^12.2.0",
     "next": "catalog:",
     "next-themes": "^0.4.6",

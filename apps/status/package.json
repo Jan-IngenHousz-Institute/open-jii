@@ -17,7 +17,7 @@
     "@repo/monitoring": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-query": "catalog:react-query",
-    "lucide-react": "^0.507.0",
+    "lucide-react": "^1.91.0",
     "next": "catalog:",
     "next-themes": "^0.4.6",
     "react": "catalog:react19",
