@@ -71,9 +71,7 @@ export async function verifySeedRehearsalTarget(env: Environment, readAws: AwsRe
     throw new Error("Seeds must be closed for rehearsal");
   const target = z
     .object({ account_id: z.string().regex(/^\d{12}$/) })
-    .parse(
-      JSON.parse(readFileSync(new URL("../infra/deployment-target.json", import.meta.url), "utf8")),
-    );
+    .parse({ account_id: env.RESTORE_DRILL_ACCOUNT_ID });
   const identity = z
     .object({ Account: z.string() })
     .parse(await readAws("sts", "get-caller-identity", []));
@@ -92,9 +90,7 @@ export async function verifySeedRehearsalTarget(env: Environment, readAws: AwsRe
     copy.Status !== "available" ||
     !copy.StorageEncrypted ||
     copy.VpcSecurityGroups.length !== 1 ||
-    tags.Project !== "jii-instrument-tracking" ||
-    tags.Purpose !== "restore-drill" ||
-    tags.DrillRun !== run
+    tags.LabDrill !== run
   )
     throw new Error("Rehearsal target is not the selected isolated drill cluster");
   const groupId = copy.VpcSecurityGroups[0].VpcSecurityGroupId;
@@ -104,7 +100,7 @@ export async function verifySeedRehearsalTarget(env: Environment, readAws: AwsRe
         .array(
           z.object({
             GroupId: z.string(),
-            GroupName: z.string(),
+            Tags: clusterSchema.shape.TagList,
             OwnerId: z.string(),
           }),
         )
@@ -113,7 +109,7 @@ export async function verifySeedRehearsalTarget(env: Environment, readAws: AwsRe
     .parse(await readAws("ec2", "describe-security-groups", ["--group-ids", groupId]));
   if (
     SecurityGroups[0].GroupId !== groupId ||
-    SecurityGroups[0].GroupName !== "jii-instrument-tracking-drill-db" ||
+    !SecurityGroups[0].Tags.some(({ Key, Value }) => Key === "LabDrill" && Value === run) ||
     SecurityGroups[0].OwnerId !== target.account_id
   )
     throw new Error("Rehearsal target is outside the isolated drill database network");

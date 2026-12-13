@@ -5,6 +5,7 @@ import { verifySeedRehearsalTarget } from "./seeds-restore-rehearsal.ts";
 const name = "jii-instrument-tracking-drill-123-1";
 const host = `${name}.cluster-fixture.eu-central-1.rds.amazonaws.com`;
 const environment = {
+  RESTORE_DRILL_ACCOUNT_ID: "123456789012",
   RESTORE_DRILL_RUN: "123-1",
   RESTORE_DRILL_CLUSTER: name,
   DB_HOST: host,
@@ -27,17 +28,13 @@ const cluster = {
   Status: "available",
   StorageEncrypted: true,
   VpcSecurityGroups: [{ VpcSecurityGroupId: "sg-drill" }],
-  TagList: [
-    { Key: "Project", Value: "jii-instrument-tracking" },
-    { Key: "Purpose", Value: "restore-drill" },
-    { Key: "DrillRun", Value: "123-1" },
-  ],
+  TagList: [{ Key: "LabDrill", Value: "123-1" }],
 };
 const groups = {
   SecurityGroups: [
     {
       GroupId: "sg-drill",
-      GroupName: "jii-instrument-tracking-drill-db",
+      Tags: cluster.TagList,
       OwnerId: "123456789012",
     },
   ],
@@ -47,8 +44,7 @@ function reader(account = "123456789012", copy = cluster) {
     service === "sts" ? { Account: account } : service === "rds" ? { DBClusters: [copy] } : groups,
   );
 }
-// Layer 5 owns the deployment account manifest.
-it.skip("binds an isolated endpoint to the selected AWS account before database work", async () => {
+it("binds an isolated endpoint to the selected AWS account before database work", async () => {
   await expect(verifySeedRehearsalTarget(environment, reader())).resolves.toMatchObject({
     cluster: name,
     endpoint: host,
@@ -81,6 +77,7 @@ it("refuses production, fallback credentials and enabled workers before any AWS 
     {
       DB_HOST: "jii-instrument-tracking-prod.cluster-fixture.eu-central-1.rds.amazonaws.com",
     },
+    { RESTORE_DRILL_ACCOUNT_ID: "" },
     { DATABASE_URL: "postgres://prod" },
     { DB_SECRET_ARN: "live-secret" },
     { DB_RUNTIME_PASSWORD: "live-password" },

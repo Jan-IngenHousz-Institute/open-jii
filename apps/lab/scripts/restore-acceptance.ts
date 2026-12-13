@@ -13,6 +13,7 @@ import * as s from "../src/db/schema.ts";
 import { executeWorkflow } from "../src/modules/equipment/application/services/register-workflow.server.ts";
 import { readRegister } from "../src/modules/equipment/application/use-cases/read-register/read-register.server.ts";
 import { readTimeline } from "../src/modules/equipment/application/use-cases/read-unit-timeline/read-unit-timeline.server.ts";
+import { configuredAuthProviders } from "../src/modules/identity/core/rules/auth-config.server.ts";
 
 export function assertDrillEnvironment(env: Record<string, string | undefined>) {
   const run = env.RESTORE_DRILL_RUN ?? "";
@@ -37,11 +38,22 @@ export function assertDrillEnvironment(env: Record<string, string | undefined>) 
   return run;
 }
 
-export function assertLoginRendering(html: string, policy: string | null) {
+export function assertLoginRendering(
+  html: string,
+  policy: string | null,
+  providers: ReturnType<typeof configuredAuthProviders>,
+) {
+  const buttons = [...html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gi)].map((match) =>
+    match[1].replace(/<[^>]*>/g, ""),
+  );
   const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
   const scripts = [...html.matchAll(/<script([^>]*)>/g)];
   if (
-    !html.includes("GitHub") ||
+    !providers.length ||
+    providers.some(
+      (provider) =>
+        !buttons.some((text) => text.trim().endsWith(provider === "github" ? "GitHub" : "openJII")),
+    ) ||
     !nonce ||
     !scripts.length ||
     scripts.some((script) => !script[1].includes(`nonce="${nonce}"`))
@@ -140,6 +152,7 @@ export async function acceptRestore() {
   let stage: RestoreFailureCode = "environment";
   try {
     const run = assertDrillEnvironment(process.env);
+    const providers = configuredAuthProviders(process.env);
     stage = "database-connection";
     const { db, client } = database();
     let server: ChildProcess | undefined;
@@ -180,7 +193,11 @@ export async function acceptRestore() {
       stage = "login-render";
       const login = await fetch("http://127.0.0.1:3000/login");
       if (!login.ok) throw new Error("Restored login did not render");
-      assertLoginRendering(await login.text(), login.headers.get("content-security-policy"));
+      assertLoginRendering(
+        await login.text(),
+        login.headers.get("content-security-policy"),
+        providers,
+      );
       console.info(`RESTORE_DRILL appHealthy ${new Date().toISOString()}`);
       await acceptRestoredData(db, client, run);
       console.info(`RESTORE_DRILL acceptance ${new Date().toISOString()}`);

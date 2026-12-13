@@ -56,15 +56,19 @@ it("reaps an SSR child even when graceful shutdown leaves its DB pool alive", as
 
 it("accepts the nonce-protected login and rejects missing or mismatched script nonces", () => {
   const html =
-    'GitHub<script nonce="fixture-nonce">window.fixture=true</script><script nonce="fixture-nonce" src="/_build/app-hash.js"></script>';
+    '<button>Continue with GitHub</button><script nonce="fixture-nonce">window.fixture=true</script><script nonce="fixture-nonce" src="/_build/app-hash.js"></script>';
   const policy = "default-src 'self'; script-src 'self' 'nonce-fixture-nonce'";
-  expect(() => assertLoginRendering(html, policy)).not.toThrow();
-  expect(() => assertLoginRendering(html, null)).toThrow("nonce CSP");
-  expect(() => assertLoginRendering(html.replace('nonce="fixture-nonce"', ""), policy)).toThrow(
-    "nonce CSP",
-  );
+  expect(() => assertLoginRendering(html, policy, ["github"])).not.toThrow();
+  const dev = html.replace("GitHub", "openJII");
+  expect(() => assertLoginRendering(dev, policy, ["openjii"])).not.toThrow();
+  expect(() => assertLoginRendering(dev, policy, ["github", "openjii"])).toThrow();
+  expect(() => assertLoginRendering(dev + html, policy, ["github", "openjii"])).not.toThrow();
+  expect(() => assertLoginRendering(html, null, ["github"])).toThrow("nonce CSP");
   expect(() =>
-    assertLoginRendering(html, policy.replace("nonce-fixture-nonce", "nonce-wrong")),
+    assertLoginRendering(html.replace('nonce="fixture-nonce"', ""), policy, ["github"]),
+  ).toThrow("nonce CSP");
+  expect(() =>
+    assertLoginRendering(html, policy.replace("nonce-fixture-nonce", "nonce-wrong"), ["github"]),
   ).toThrow("nonce CSP");
 });
 
