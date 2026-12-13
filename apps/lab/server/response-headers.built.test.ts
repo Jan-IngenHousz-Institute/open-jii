@@ -67,19 +67,23 @@ describe.skipIf(!process.env.BUILT_SERVER_ORIGIN)(
 			}
 		});
 
-		it("bounds auth bodies without rejecting normal JSON before the auth handler", async () => {
+		it.each(["social", "oauth2"])("bounds sign-in bodies before routing %s", async (path) => {
 			const url = new URL(
-				"/api/auth/sign-in/oauth2",
+				`/api/auth/sign-in/${path}`,
 				process.env.BUILT_SERVER_ORIGIN,
 			);
 			const ordinary = await fetch(url, {
 				method: "POST",
 				headers: { "Content-Type": "application/json", Origin: url.origin },
-				body: JSON.stringify({ providerId: "unknown-fixture-provider" }),
+				body: JSON.stringify(path === "social"
+					? { provider: "unknown-fixture-provider" }
+					: { providerId: "unknown-fixture-provider" }),
 			});
-			// Better Auth rejects the unknown provider, rather than the body reader
-			// failing on Nitro's FastRequest wrapper before auth can see the JSON.
-			expect(ordinary.status).toBe(400);
+			// Only the registered route parses JSON and returns a provider error.
+			expect(ordinary.status).toBe(404);
+			if (path === "social")
+				expect(await ordinary.json()).toMatchObject({ code: "PROVIDER_NOT_FOUND" });
+			else expect(await ordinary.text()).toBe("");
 			const oversized = await fetch(url, {
 				method: "POST",
 				body: "x".repeat(65537),
