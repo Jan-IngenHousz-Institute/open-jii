@@ -243,7 +243,7 @@ test.beforeAll(async () => {
         userIds: ["a11y-admin", "a11y-member"],
       }),
     },
-    stdio: "ignore",
+    stdio: process.env.CI ? "inherit" : "ignore",
   });
   await expect
     .poll(

@@ -2,6 +2,9 @@ name: "Test Packages"
 description: "Tests affected packages"
 
 inputs:
+  check-name:
+    description: "Test matrix entry selecting any suite-specific setup"
+    required: false
   affected_apps:
     description: "JSON array of affected app names"
     required: true
@@ -23,7 +26,41 @@ inputs:
 runs:
   using: "composite"
   steps:
+    # Lab fixtures alter a cluster-wide role. Each matrix runner owns its Postgres instance.
+    - name: Build Lab and start PostgreSQL
+      if: inputs.check-name == 'test-lab' || inputs.check-name == 'test-lab-a11y'
+      shell: bash
+      run: |
+        pnpm turbo run build --filter=lab
+        cd apps/lab
+        docker compose -p lab-ci up -d --wait postgres
+        echo "TEST_DATABASE_URL=postgres://jii_assets:local-assets-only@localhost:5433/jii_assets" >> "$GITHUB_ENV"
+
+    - name: Start Lab server for built response tests
+      if: inputs.check-name == 'test-lab'
+      shell: bash
+      working-directory: apps/lab
+      env:
+        BUILT_SERVER_ORIGIN: http://127.0.0.1:3115
+      run: |
+        export DATABASE_URL="$TEST_DATABASE_URL"
+        node scripts/migrate.ts
+        node --import ./e2e/ci-server.mjs .output/server/index.mjs >"$RUNNER_TEMP/lab-server.log" 2>&1 &
+        echo "LAB_SERVER_PID=$!" >> "$GITHUB_ENV"
+        curl --retry 20 --retry-connrefused --retry-delay 1 --fail "$BUILT_SERVER_ORIGIN/api/health"
+        echo "BUILT_SERVER_ORIGIN=$BUILT_SERVER_ORIGIN" >> "$GITHUB_ENV"
+
+    - name: Run Lab accessibility tests
+      if: inputs.check-name == 'test-lab-a11y'
+      shell: bash
+      env:
+        PLAYWRIGHT_HTML_OPEN: never
+      run: |
+        pnpm --filter lab test:a11y --reporter=list,html >"$RUNNER_TEMP/lab-server.log" 2>&1
+        tail -n 5 "$RUNNER_TEMP/lab-server.log"
+
     - name: Run Tests
+      if: inputs.check-name != 'test-lab-a11y'
       id: run-tests
       shell: bash
       env:
@@ -128,3 +165,17 @@ runs:
         override_branch: ${{ github.head_ref }}
         override_commit: ${{ github.event.pull_request.head.sha }}
         override_pr: ${{ github.event.number }}
+
+    - name: Show Lab server log on failure
+      if: failure() && (inputs.check-name == 'test-lab' || inputs.check-name == 'test-lab-a11y')
+      shell: bash
+      run: |
+        if [ -f "$RUNNER_TEMP/lab-server.log" ]; then cat "$RUNNER_TEMP/lab-server.log"; fi
+
+    - name: Stop Lab test server and database
+      if: always() && (inputs.check-name == 'test-lab' || inputs.check-name == 'test-lab-a11y')
+      shell: bash
+      working-directory: apps/lab
+      run: |
+        if [ -n "${LAB_SERVER_PID:-}" ]; then kill "$LAB_SERVER_PID" || true; fi
+        docker compose -p lab-ci down -v

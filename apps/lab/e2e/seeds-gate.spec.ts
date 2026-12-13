@@ -67,7 +67,7 @@ async function startServer(setting: string) {
       NOTIFICATIONS_DELIVERY: "disabled",
       SEEDS_PILOT: setting,
     },
-    stdio: "ignore",
+    stdio: process.env.CI ? "inherit" : "ignore",
   });
   await expect
     .poll(
