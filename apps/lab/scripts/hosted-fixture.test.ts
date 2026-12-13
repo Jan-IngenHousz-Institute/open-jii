@@ -48,18 +48,13 @@ it("blocks upstream fetches when a hosted probe has no local provider", () => {
 it("runs production cleanup and notification delivery without OAuth credentials", async () => {
   const store = await testDatabase();
   try {
-    const url = new URL(
-      process.env.TEST_DATABASE_URL ??
-        "postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
-    );
-    url.pathname = "/" + store.name;
     for (const command of [["privacy", "cleanup"], ["notifications"]]) {
       const [name, ...args] = command;
       const result = spawnSync(
         process.execPath,
         [...hostedProcessArgs(`scripts/${name}.ts`), ...args],
         {
-          env: { ...hostedJobFixture, DATABASE_URL: url.href },
+          env: { ...hostedJobFixture, DATABASE_URL: store.ownerUrl },
           encoding: "utf8",
         },
       );

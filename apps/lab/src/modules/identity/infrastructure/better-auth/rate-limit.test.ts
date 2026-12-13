@@ -158,11 +158,6 @@ it("rejects the next sign-in, return and connect request in a separate Node proc
     );
     expect(statuses).not.toContain(429);
   }
-  const url = new URL(
-    process.env.TEST_DATABASE_URL ??
-      "postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
-  );
-  url.pathname = `/${store.name}`;
   const result = execFileSync(
     process.execPath,
     [
@@ -170,7 +165,7 @@ it("rejects the next sign-in, return and connect request in a separate Node proc
       ...Object.keys(limits),
     ],
     {
-      env: { ...environment, PATH: process.env.PATH, DATABASE_URL: url.href },
+      env: { ...environment, PATH: process.env.PATH, DATABASE_URL: store.ownerUrl },
       encoding: "utf8",
       timeout: 60_000,
     },

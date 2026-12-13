@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: jii_assets
       POSTGRES_PASSWORD: local-assets-only
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - asset_postgres:/var/lib/postgresql/data
     healthcheck:

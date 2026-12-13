@@ -20,11 +20,6 @@ async function cli(
   execute = false,
   extraEnv: Record<string, string> = {},
 ) {
-  const url = new URL(
-    process.env.TEST_DATABASE_URL ??
-      "postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
-  );
-  url.pathname = `/${store.name}`;
   const child = spawn(
     process.execPath,
     [
@@ -37,7 +32,7 @@ async function cli(
     {
       env: {
         PATH: process.env.PATH,
-        DATABASE_URL: url.href,
+        DATABASE_URL: store.ownerUrl,
         ...hostedJobFixture,
         ...extraEnv,
       },

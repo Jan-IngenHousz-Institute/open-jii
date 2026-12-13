@@ -5,13 +5,8 @@ import { createDatabase } from "./client.server.ts";
 
 it("releases idle service and worker connections and reconnects on the next query", async () => {
   const store = await testDatabase();
-  const url = new URL(
-    process.env.TEST_DATABASE_URL ??
-      "postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
-  );
-  url.pathname = `/${store.name}`;
   vi.stubEnv("DB_IDLE_TIMEOUT_SECONDS", "1");
-  const runtime = createDatabase(url.href);
+  const runtime = createDatabase(store.ownerUrl);
   const worker = runtime.createSyncClient();
   try {
     const clients = [runtime.client, worker];

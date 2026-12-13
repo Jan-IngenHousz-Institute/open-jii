@@ -3,6 +3,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 
+import { localDatabaseUrl } from "../../local-database.ts";
 import { provisionRuntimePassword } from "../db/runtime-role.server.ts";
 import * as schema from "../db/schema.ts";
 export async function testDatabase(
@@ -10,9 +11,7 @@ export async function testDatabase(
   runtime = false,
   migrationsFolder = "./drizzle",
 ) {
-  const url =
-    process.env.TEST_DATABASE_URL ??
-    "postgres://jii_assets:local-assets-only@localhost:5433/jii_assets";
+  const url = process.env.TEST_DATABASE_URL ?? localDatabaseUrl;
   const hostname = new URL(url).hostname;
   if (
     !["localhost", "127.0.0.1", "[::1]"].includes(hostname) &&
@@ -29,6 +28,7 @@ export async function testDatabase(
   }
   const testUrl = new URL(url);
   testUrl.pathname = `/${name}`;
+  const ownerUrl = testUrl.href;
   let client = postgres(testUrl.toString(), {
     max: maxConnections,
     onnotice: () => {},
@@ -72,6 +72,7 @@ export async function testDatabase(
     inspect,
     admin,
     name,
+    ownerUrl,
     dispose,
     createSyncClient: () => postgres(testUrl.toString(), { max: 1, onnotice: () => {} }),
   };

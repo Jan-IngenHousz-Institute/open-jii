@@ -22,7 +22,7 @@ Generate a private random `BETTER_AUTH_SECRET` of at least 32 characters. Keep `
 - For GitHub, set the GitHub App client ID and secret. Register `http://localhost:3100/api/auth/callback/github` and grant read access to email addresses.
 - For a local openJII instance, uncomment the API URL, login URL and cookie name in the example and supply its admin organization UUID. No OAuth client is needed for openJII. See [the environment contract](AGENTS.md#environment-contract).
 
-Use a dedicated local PostgreSQL 16 database. The Lab Compose file binds port 5433 by default. If that port is in use, choose a free port for a separate Compose project and update `DATABASE_URL`. Keep the platform database separate.
+Use a dedicated local PostgreSQL 16 database. The Lab Compose file binds port 5434 by default. If that port is in use, choose a free port for a separate Compose project and update `DATABASE_URL`. Keep the platform database separate.
 
 ```sh
 pnpm --filter lab db:up

@@ -45,11 +45,6 @@ async function stopServer() {
 async function startServer(setting: string) {
   // Drain the old local task before asserting that the new policy is effective.
   await stopServer();
-  const url = new URL(
-    process.env.TEST_DATABASE_URL ??
-      "postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
-  );
-  url.pathname = `/${store.name}`;
   server = spawn("node", hostedProcessArgs(), {
     env: {
       PATH: process.env.PATH,
@@ -57,7 +52,7 @@ async function startServer(setting: string) {
       NODE_ENV: "production",
       HOST: "127.0.0.1",
       PORT: new URL(origin).port,
-      DATABASE_URL: url.href,
+      DATABASE_URL: store.ownerUrl,
       ...hostedFixture,
       BETTER_AUTH_SECRET: secret,
       AUTH_PROVIDERS: "github",

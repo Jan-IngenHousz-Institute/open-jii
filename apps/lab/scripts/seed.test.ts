@@ -22,15 +22,6 @@ function output() {
   return { info: vi.fn(), error: vi.fn() };
 }
 
-function databaseUrl(name: string) {
-  const url = new URL(
-    process.env.TEST_DATABASE_URL ??
-      "postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
-  );
-  url.pathname = `/${name}`;
-  return url.href;
-}
-
 function cli(env: Record<string, string>) {
   return spawnSync(process.execPath, ["scripts/seed.ts"], {
     env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env },
@@ -77,7 +68,7 @@ it("still throws an unexpected failure with its stack", async () => {
 });
 
 it("prints the bootstrap-first refusal as one stderr line from the real CLI", () => {
-  const result = cli({ DATABASE_URL: databaseUrl(bootstrapped.name) });
+  const result = cli({ DATABASE_URL: bootstrapped.ownerUrl });
   expect(result.status).toBe(1);
   expect(result.stderr).toBe(`${refusal}\n`);
   expect(result.stdout).toBe("");

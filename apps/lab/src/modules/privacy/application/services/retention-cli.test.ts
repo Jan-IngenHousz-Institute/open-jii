@@ -37,16 +37,11 @@ const sources = ids.map((id, index) =>
   }),
 );
 function cli(args: string[]) {
-  const url = new URL(
-    process.env.TEST_DATABASE_URL ??
-      "postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
-  );
-  url.pathname = `/${store.name}`;
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     const child = spawn(process.execPath, ["scripts/privacy.ts", ...args], {
       env: {
         PATH: process.env.PATH,
-        DATABASE_URL: url.toString(),
+        DATABASE_URL: store.ownerUrl,
         DB_SSL: "false",
       },
     });

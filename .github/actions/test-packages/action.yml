@@ -34,7 +34,7 @@ runs:
         pnpm turbo run build --filter=lab
         cd apps/lab
         docker compose -p lab-ci up -d --wait postgres
-        echo "TEST_DATABASE_URL=postgres://jii_assets:local-assets-only@localhost:5433/jii_assets" >> "$GITHUB_ENV"
+        echo "TEST_DATABASE_URL=postgres://jii_assets:local-assets-only@localhost:5434/jii_assets" >> "$GITHUB_ENV"
 
     - name: Start Lab server for built response tests
       if: inputs.check-name == 'test-lab'

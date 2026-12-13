@@ -217,11 +217,6 @@ test.beforeAll(async () => {
     socket.close((error) => (error ? reject(error) : resolve())),
   );
   origin = `http://127.0.0.1:${port}`;
-  const databaseUrl = new URL(
-    process.env.TEST_DATABASE_URL ??
-      "postgres://jii_assets:local-assets-only@localhost:5433/jii_assets",
-  );
-  databaseUrl.pathname = `/${store.name}`;
   server = spawn("node", hostedProcessArgs(), {
     env: {
       PATH: process.env.PATH,
@@ -229,7 +224,7 @@ test.beforeAll(async () => {
       NODE_ENV: "production",
       HOST: "127.0.0.1",
       PORT: String(port),
-      DATABASE_URL: databaseUrl.href,
+      DATABASE_URL: store.ownerUrl,
       ...hostedFixture,
       BETTER_AUTH_SECRET: secret,
       AUTH_PROVIDERS: "github,openjii",
