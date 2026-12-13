@@ -19,6 +19,7 @@ export function BranchNode({ node }: BranchNodeProps) {
   useEffect(() => {
     // Re-run only when a different branch becomes active; everything else is
     // read from the stores inside evaluateAndRoute.
+    // oxlint-disable-next-line react/set-state-in-effect -- Routing mutates the active branch and must run after commit.
     setRoutingError(evaluateAndRoute(node));
     // oxlint-disable-next-line react/exhaustive-deps
   }, [node.id]);

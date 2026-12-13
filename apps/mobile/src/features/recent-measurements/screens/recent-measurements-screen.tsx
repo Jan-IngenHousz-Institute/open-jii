@@ -69,6 +69,7 @@ export function RecentMeasurementsScreen() {
 
   // Expansion is per-filter-view: switching tabs resets it instead of letting
   // keys accumulate across deletes and day rollovers for the whole session.
+  // oxlint-disable-next-line react/set-state-in-effect -- Reset expansion on filter changes without remounting the deferred list.
   useEffect(() => setExpandedRuns({}), [filter]);
 
   // [perf] Defer the first heavy list commit (50 gesture-handler + reanimated

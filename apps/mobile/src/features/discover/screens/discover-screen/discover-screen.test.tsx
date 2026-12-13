@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
 import { Text, View } from "react-native";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DiscoverScreen } from "./discover-screen";
 
@@ -51,6 +51,13 @@ vi.mock("~/shared/i18n", () => ({
       })[key] ?? key,
   }),
 }));
+
+function reportStatus(status: { count: number; isFetching: boolean }) {
+  const section = experimentsProps.at(-1);
+  assert.isDefined(section, "Expected the experiments section to render");
+  assert(typeof section.onStatusChange === "function", "Expected a status callback");
+  section.onStatusChange(status);
+}
 
 function typeSearch(value: string) {
   fireEvent.changeText(screen.getByPlaceholderText("Search experiments and organizations"), value);
@@ -223,7 +230,7 @@ describe("DiscoverScreen", () => {
       render(<DiscoverScreen />);
 
       act(() => {
-        (experimentsProps.at(-1)?.onStatusChange as (s: unknown) => void)({
+        reportStatus({
           count: 14,
           isFetching: false,
         });
@@ -235,7 +242,7 @@ describe("DiscoverScreen", () => {
     it("resets on a tab switch rather than carrying the other tab's number over", () => {
       render(<DiscoverScreen />);
       act(() => {
-        (experimentsProps.at(-1)?.onStatusChange as (s: unknown) => void)({
+        reportStatus({
           count: 14,
           isFetching: false,
         });
@@ -252,7 +259,7 @@ describe("DiscoverScreen", () => {
       typeSearch("canopy");
 
       act(() => {
-        (experimentsProps.at(-1)?.onStatusChange as (s: unknown) => void)({
+        reportStatus({
           count: 3,
           isFetching: true,
         });
@@ -265,7 +272,7 @@ describe("DiscoverScreen", () => {
       render(<DiscoverScreen />);
 
       act(() => {
-        (experimentsProps.at(-1)?.onStatusChange as (s: unknown) => void)({
+        reportStatus({
           count: 3,
           isFetching: true,
         });

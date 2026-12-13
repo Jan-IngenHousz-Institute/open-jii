@@ -17,6 +17,7 @@ export function useSession() {
   // Re-check cache when Better Auth finishes loading but has no session
   useEffect(() => {
     if (!isPending && !betterAuthSession) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Refresh SecureStore only after Better Auth finishes without a session.
       setCachedSession(getCachedSession());
     }
   }, [isPending, betterAuthSession]);

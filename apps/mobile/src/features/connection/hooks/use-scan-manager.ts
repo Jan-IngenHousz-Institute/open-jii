@@ -24,7 +24,7 @@ export function useScanner() {
     onSuccess: (result) => {
       // Scan replies embed the battery level; patch the battery cache so
       // consumers stay fresh without re-firing the battery command.
-      const pct = (result as { device_battery?: unknown } | undefined)?.device_battery;
+      const pct = result && "device_battery" in result ? result.device_battery : undefined;
       const device = client.getQueryData<Device[]>(connectionKeys.connectedDevices)?.[0];
       if (typeof pct === "number" && device) {
         client.setQueryData(connectionKeys.battery(device.id), pct);

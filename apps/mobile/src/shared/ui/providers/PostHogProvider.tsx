@@ -22,6 +22,7 @@ export function PostHogProvider({ children }: { children: ReactNode }) {
 
     try {
       client.current = getPostHogClient();
+      // oxlint-disable-next-line react/set-state-in-effect -- Client initialization must wait for environment hydration and can fail.
       setIsReady(true);
     } catch (err) {
       // A misconfigured build must not crash the app, but a failed init must
