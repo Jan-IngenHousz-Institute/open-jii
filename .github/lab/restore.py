@@ -133,7 +133,7 @@ def restore(lab):
     try:
         lab.run(definition, "drill", security_group=group)
         save(
-            f"{base}/accepted",
+            f"{lab.path}/results/drill/{run}/accepted",
             {"release": release, "completed": int(time.time())},
             private=True,
         )

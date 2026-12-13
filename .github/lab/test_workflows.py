@@ -155,6 +155,41 @@ class LabTests(unittest.TestCase):
         ):
             lab.run("arn", "privacy")
 
+    def test_only_the_claimed_run_can_use_the_human_approved_preview(self):
+        path = "/lab/prod/privacy/request"
+        item = {
+            "Name": f"{path}/claimed",
+            "Type": "SecureString",
+            "Value": json.dumps({"run": "10", "preview": {"run": "9"}}),
+        }
+        with (
+            patch("privacy_task.aws", return_value={"Parameters": [item]}) as read,
+            patch("privacy_task.save") as save,
+        ):
+            self.assertEqual(privacy_task.approved_preview(path, "10"), {"run": "9"})
+            with self.assertRaises(ValueError):
+                privacy_task.approved_preview(path, "11")
+            with (
+                patch.dict(os.environ, GITHUB_RUN_ATTEMPT="2"),
+                self.assertRaises(ValueError),
+            ):
+                privacy_task.approved_preview(path, "10")
+            read.assert_called_with(
+                "ssm", "get-parameters", Names=[item["Name"]], WithDecryption=True
+            )
+            save.assert_not_called()
+
+    def test_missing_claim_times_out_without_execution(self):
+        with (
+            patch(
+                "privacy_task.aws",
+                return_value={"Parameters": [], "InvalidParameters": ["p/claimed"]},
+            ),
+            patch("privacy_task.time.sleep"),
+            self.assertRaises(TimeoutError),
+        ):
+            privacy_task.approved_preview("p", "10")
+
     def test_expired_reused_or_changed_preview(self):
         binding = {
             "request": {"operation": "erase"},

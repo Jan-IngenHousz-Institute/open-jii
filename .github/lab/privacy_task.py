@@ -174,10 +174,28 @@ def bind_preview(preview, binding, run, now):
     return {k: v for k, v in preview["result"].items() if k != "counts"}
 
 
+def approved_preview(path, run):
+    require(os.environ["GITHUB_RUN_ATTEMPT"] == "1")
+    print("Waiting up to five minutes for the operator's private claim.", flush=True)
+    name = f"{path}/claimed"
+    for _ in range(30):
+        response = aws("ssm", "get-parameters", Names=[name], WithDecryption=True)
+        if response["Parameters"]:
+            (item,) = response["Parameters"]
+            require(item["Name"] == name and item["Type"] == "SecureString")
+            claim = strict_json(item["Value"])
+            require(claim["run"] == run)
+            return claim["preview"]
+        require(response["InvalidParameters"] == [name])
+        time.sleep(10)
+    raise TimeoutError()
+
+
 def privacy(lab):
     request_id = os.environ["REQUEST"]
     require(re.fullmatch(UUID, request_id) and lab.stage == "live")
     path = f"{lab.path}/privacy/{request_id}"
+    results = f"{lab.path}/results/privacy/{request_id}"
     request = parameter(f"{path}/request", private=True)
     validate_request(request)
     release = lab.current()
@@ -205,10 +223,11 @@ def privacy(lab):
     execute = mode == "execute"
     selected = {**request, "execute": execute}
     if execute:
-        preview = parameter(f"{path}/preview", private=True)
+        preview = approved_preview(path, run)
+        require(parameter(f"{results}/preview", private=True) == preview)
+        require(parameter(f"{path}/request", private=True) == request)
+        require(lab.current() == release)
         selected.update(bind_preview(preview, binding, run, time.time()))
-        # A failed or interrupted execute needs an owner review and a fresh request.
-        save(f"{path}/claimed", {"run": run}, private=True)
 
     task_id = lab.run(arn, "privacy", command_arguments(selected))
     for _ in range(12):
@@ -230,7 +249,7 @@ def privacy(lab):
         "execute": execute,
         "result": result,
     }
-    save(f"{path}/{mode}", evidence, private=True)
+    save(f"{results}/{mode}", evidence, private=True)
     print("Validated the private operation result.")
 
 

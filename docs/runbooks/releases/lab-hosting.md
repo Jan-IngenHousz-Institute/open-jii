@@ -39,14 +39,34 @@ foundation changes in advance of enabling Lab, since the environment plan can ru
 before the foundation apply.
 
 In `infrastructure/modules/iam-oidc/lab.tf`, substitute the target account ID,
-its region and `dev` or `prod` for the three placeholders below. The asterisks
-only match Lab alarm suffixes and privacy task stream IDs.
+its region and `dev` or `prod` for the three placeholders below.
 
 | Actions added | Resource pattern |
 | --- | --- |
 | `cloudwatch:PutMetricAlarm`, `cloudwatch:DescribeAlarms`, `cloudwatch:DeleteAlarms`, `cloudwatch:ListTagsForResource`, `cloudwatch:TagResource`, `cloudwatch:UntagResource` | `arn:aws:cloudwatch:<region>:<account>:alarm:jii-instrument-tracking-<env>-*` |
 | `ecr:DescribeImageScanFindings`, `ecr:DescribeImages` | `arn:aws:ecr:<region>:<account>:repository/jii-instrument-tracking-<env>` |
 | `logs:GetLogEvents` | `arn:aws:logs:<region>:<account>:log-group:/ecs/lab-<env>:log-stream:privacy/privacy/*` |
+
+An explicit Deny overrides the existing broad SSM grants for
+`ssm:PutParameter`, `ssm:DeleteParameter` and `ssm:DeleteParameters` on
+`arn:aws:ssm:<region>:<account>:parameter/lab/<env>/import` and the
+`privacy/*` and `drill/*` subtrees under that same environment prefix.
+It covers the private requests and the one-use claim, including bulk deletion.
+Check the denial is in effect before relying on any evidence.
+
+**Choose the human evidence writer at gate 1.** Record the ARN of an existing
+owner-approved human SSO role in the target account in the private change
+record. The repository does not name one. Stop if none is available. Keep it
+separate from CI, task roles and the manifest uploader. Require permission to
+read the relevant private receipts and create the approved parameters only.
+Use that SSO session in the eu-central-1 Parameter Store console to create each
+SecureString from reviewed JSON. Confirm account, role, name, encryption,
+version 1 and audit event privately. Never overwrite or reuse a claim. A new
+import at the fixed path needs a fresh review and controlled replacement by
+the owner. Keep parameter values out of commands, shell history and GitHub.
+The deployment role still controls application releases and writes machine
+receipts under `/lab/<env>/results/`. Treat those as reports to check against
+private task and database evidence. They cannot authorize a change on their own.
 
 Ship the dev web link and return allowlist with or before the first dev Lab release.
 The dev link can lead to an unavailable host until then. Local returns remain on
@@ -282,7 +302,8 @@ point and prove it is restorable before proceeding.
 
 **Gate 9. Approve the verified import and candidate start.** Keep public access
 closed. Move to `imported` and dispatch `deploy_app=lab` with infrastructure on.
-Wait for the scans. Before approving the saved plan, bind the verified copy to
+Wait for the scans. Before approving the saved plan, the gate 1 human SSO
+role must bind the verified copy to
 this exact build in SSM SecureString `/lab/prod/import`. Use JSON with
 `verified` set to boolean true, `sha` set to the full release commit and `image`
 set to the complete Lab ECR URI ending in `@sha256:<digest>`. Attach the
@@ -410,21 +431,31 @@ It never calls the database health endpoint.
 
 ### Privacy requests
 
-1. Get approval for the specific operation and operator. Use an opaque request
+1. Get approval for the specific operation and operator. Have the gate 1 human
+   SSO role create the request. Use an opaque request
    UUID and a private SSM SecureString at `/lab/<env>/privacy/<uuid>/request`.
    Include only `operatorId`, `operation` and the required fields. Use `caseId`
    for `erase`, `decisionSetId` for `retention`, or `manifestId`, `schemaVersion`
    (integer 1), `objectVersion` and `manifestDigest` (64 lowercase hex characters)
    for `replay`. All target IDs are UUIDs.
-2. Dispatch `preview` with environment and request UUID. Review the private
-   `/preview` counts, binding and object version with the owner. Retention
-   discovers the immutable manifest reference during preview. Do not put
-   personal information, the private operator ID or object metadata in run inputs.
+2. Dispatch `preview` with environment and request UUID. Review
+   `/lab/<env>/results/privacy/<uuid>/preview` against the private task result
+   and ledger with the owner. Verify counts, binding and object version.
+   Retention discovers the immutable manifest reference during preview.
+   Never enter case details, operator ID or object metadata in run inputs.
 3. After approval, the same actor dispatches `execute` in a new run within 24
-   hours at the same workflow commit, request and released revision. Check the
-   private `/execute` receipt. If `/claimed` exists without a receipt, check
-   the task result and ledger privately. Reconcile any effects before seeking
-   approval for a new request. Never retry a claimed execution blindly.
+   hours at the same workflow commit, request and released revision. A merge
+   to main or a changed release requires a fresh UUID and preview. Verify the
+   execution run ID, actor, first attempt and commit in GitHub.
+4. When the job waits for the private claim, the gate 1 human SSO role has five
+   minutes to create `/lab/<env>/privacy/<uuid>/claimed`. Use JSON with `run`
+   set to the execution run ID as a string and `preview` set to the entire
+   verified preview JSON object. The workflow compares the sealed copy with
+   the receipt, rechecks request and deployment and refuses another run or
+   rerun. No claim means no execution.
+5. Inspect `/lab/<env>/results/privacy/<uuid>/execute` privately. If the
+   claim exists without a receipt, check the task result and ledger. Reconcile
+   any effects before seeking approval for a new request. Never retry blindly.
 
 ### Recover only Lab
 
@@ -451,7 +482,8 @@ approves access, cost, recovery point and any later promotion separately.
    way. Check it has no ingress and allows egress only to the drill database
    and necessary HTTPS endpoints. Review these policies and routes manually.
    The script checks identifiers and tags, which cannot prove isolation.
-4. Save `executionRole` (ARN) and `taskSecurityGroup` (ID) as JSON in SSM
+4. Have the gate 1 human SSO role save `executionRole` (ARN) and
+   `taskSecurityGroup` (ID) as JSON in SSM
    SecureString `/lab/<env>/drill/<id>/request`. Dispatch Lab restore with
    environment and ID. It needs a running released revision. During an outage
    with no such revision, keep the restored copy offline for a separately
@@ -462,7 +494,9 @@ approves access, cost, recovery point and any later promotion separately.
    Signing material and any GitHub login fixture are disposable. No live OAuth,
    delivery or telemetry credentials enter the drill. Verify login rendering,
    health, custody, history, constraints and the drill's audited write. The
-   script records `/accepted` privately and deregisters the task revision.
+   script records `/lab/<env>/results/drill/<id>/accepted` privately and
+   deregisters the task revision. The owner checks that receipt against the
+   drill evidence before accepting it.
 6. Measure data loss and time to recovery. Before any real recovery, freeze Lab
    writes and use a clean copy without drill writes. Reconcile all later
    erasures, retention decisions and manifest versions in private isolation.
@@ -483,7 +517,7 @@ Counts cover the hosting branch before the app layers join it.
 | Python | Five standard-library helpers and one test file under `.github/lab/`. |
 | JavaScript | A provisioning script and integration test in `infrastructure/modules/lab`, the candidate probe in `.github/lab` and one edge template. The existing docs workflow guard changed. |
 | Shell and SQL | Two Bash test runners, a Compose fixture and one optional platform access SQL script. |
-| Tests | Three OpenTofu test files with six module and three root cases, a PostgreSQL 16 integration test, 12 Python cases, two edited auth test files and the extended release guard. |
+| Tests | Four OpenTofu test files with six Lab module, one IAM and six root cases, a PostgreSQL 16 integration test, 14 Python cases, two edited auth test files and the extended release guard. |
 
 Of the previous Python deployment scripts, one survives
 as adapted logic in `privacy_task.py`. Four new helpers share the runner's
@@ -499,14 +533,15 @@ standard Python and AWS CLI. Application code and its build remain Node and pnpm
 
 The `deploy_workflow_guard` job in `.github/workflows/pr.yml` runs the docs guard,
 Ruff 0.17.6 lint and format checks and `python3 -B -m unittest discover -s .github/lab`.
-The 11 dispatch tests now have a twelfth case for both ECR digest references.
+The 11 dispatch tests also cover both ECR digest references and two claim cases.
 Local actionlint 1.7.12 reported only three existing `queue: max` diagnostics in
 `deploy.yml`, `dev-release.yml` and `production-release.yml`. Filtering just that
 diagnostic left all changed workflows clean. ShellCheck and Pyflakes were disabled
 for that check.
 
 For local review use the pinned OpenTofu version, backend-free initialization and
-mock providers. Run `tofu test` inside `infrastructure/modules/lab` and run
+mock providers. Run `tofu test` inside `infrastructure/modules/lab` and
+`infrastructure/modules/iam-oidc` and run
 `bash infrastructure/modules/lab/tests/roots.sh` from the repository root.
 No cloud credentials are needed. From the root with Node 26, Docker Compose,
 OpenSSL, `pg_isready`, `psql` and Lab dependencies installed, run

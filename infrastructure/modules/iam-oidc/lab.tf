@@ -7,6 +7,14 @@ resource "aws_iam_role_policy" "lab" {
     Version = "2012-10-17"
     Statement = [
       {
+        Effect = "Deny"
+        Action = ["ssm:PutParameter", "ssm:DeleteParameter", "ssm:DeleteParameters"]
+        Resource = [
+          for path in ["import", "privacy/*", "drill/*"] :
+          "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/lab/${var.environment}/${path}"
+        ]
+      },
+      {
         Effect   = "Allow"
         Action   = ["cloudwatch:PutMetricAlarm", "cloudwatch:DescribeAlarms", "cloudwatch:DeleteAlarms", "cloudwatch:ListTagsForResource", "cloudwatch:TagResource", "cloudwatch:UntagResource"]
         Resource = "arn:aws:cloudwatch:${var.aws_region}:${data.aws_caller_identity.current.account_id}:alarm:jii-instrument-tracking-${var.environment}-*"
