@@ -1,8 +1,16 @@
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
 
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@repo/ui/components/table";
+
 import { seedImportColumns } from "../../modules/seeds/core/models/import.ts";
 import type { SeedImportPreviewRow } from "../../modules/seeds/core/models/import.ts";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table.tsx";
 
 const features = tableFeatures({});
 const helper = createColumnHelper<typeof features, SeedImportPreviewRow>();

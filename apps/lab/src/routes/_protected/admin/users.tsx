@@ -8,6 +8,14 @@ import { z } from "zod";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import {
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Table as UiTable,
+} from "@repo/ui/components/table";
 import { Textarea } from "@repo/ui/components/textarea";
 
 import { Choice } from "../../../components/ui/choice.tsx";
@@ -19,14 +27,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../../components/ui/dialog.tsx";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Table as UiTable,
-} from "../../../components/ui/table.tsx";
 import { reviewAccess } from "../../../modules/identity/presentation/access.functions.ts";
 import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 import { listUsers, manageUser } from "../../../modules/identity/presentation/users.functions.ts";
