@@ -1,5 +1,7 @@
+import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 export default defineConfig({
+  plugins: [viteReact()],
   define: {
     __APP_VERSION__: JSON.stringify("test-version"),
     __APP_REVISION__: JSON.stringify("test-revision"),
