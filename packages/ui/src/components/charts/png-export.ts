@@ -7,8 +7,9 @@ import type {
   RootOrData,
 } from "plotly.js";
 
+import { downloadBlob } from "@repo/ui/lib/download-blob";
+
 import { toast } from "../../hooks/use-toast";
-import { downloadChartImage } from "./download-chart-image";
 import {
   CAPTION_FONT_FAMILY,
   CAPTION_FONT_SIZE,
@@ -112,7 +113,7 @@ export async function downloadBrandedPng(
     width: width ?? undefined,
     height: height ?? undefined,
   });
-  downloadChartImage(blob, `${options.filename || "plot"}.png`);
+  downloadBlob(blob, `${options.filename || "plot"}.png`);
 }
 
 export async function renderBrandedPng(

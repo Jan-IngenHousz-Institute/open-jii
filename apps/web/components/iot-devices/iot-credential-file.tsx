@@ -8,18 +8,10 @@ import type { LucideIcon } from "lucide-react";
 import type { IssueIotCredentialsResponse } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
-
-function triggerDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
+import { downloadBlob } from "@repo/ui/lib/download-blob";
 
 export function downloadText(filename: string, content: string) {
-  triggerDownload(new Blob([content], { type: "application/x-pem-file" }), filename);
+  downloadBlob(new Blob([content], { type: "application/x-pem-file" }), filename);
 }
 
 export function downloadZip(filename: string, files: { filename: string; content: string }[]) {
@@ -27,7 +19,7 @@ export function downloadZip(filename: string, files: { filename: string; content
   for (const file of files) {
     entries[file.filename] = strToU8(file.content);
   }
-  triggerDownload(new Blob([zipSync(entries)], { type: "application/zip" }), filename);
+  downloadBlob(new Blob([zipSync(entries)], { type: "application/zip" }), filename);
 }
 
 /** The device's own files of a credential bundle; root CAs ride alongside. */

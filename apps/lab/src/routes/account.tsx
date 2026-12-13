@@ -5,6 +5,7 @@ import { Button } from "@repo/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
+import { downloadBlob } from "@repo/ui/lib/download-blob";
 
 import { SignInConnections } from "../components/account/sign-in-connections.tsx";
 import { PublicLayout } from "../components/public-layout.tsx";
@@ -84,16 +85,12 @@ function Account() {
               onClick={() =>
                 run(async () => {
                   const value = await downloadPersonalData();
-                  const url = URL.createObjectURL(
+                  downloadBlob(
                     new Blob([JSON.stringify(value, null, 2)], {
                       type: "application/json",
                     }),
+                    "openjii-equipment-my-data.json",
                   );
-                  const anchor = document.createElement("a");
-                  anchor.href = url;
-                  anchor.download = "openjii-equipment-my-data.json";
-                  anchor.click();
-                  URL.revokeObjectURL(url);
                   setMessage("Your download is ready. Store it somewhere private.");
                 })
               }

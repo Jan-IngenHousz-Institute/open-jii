@@ -40,6 +40,7 @@ import {
 } from "@repo/ui/components/tooltip";
 import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 import { useIsMobile, useIsLgTablet, useIsTablet } from "@repo/ui/hooks/use-mobile";
+import { downloadBlob } from "@repo/ui/lib/download-blob";
 import { cn } from "@repo/ui/lib/utils";
 
 interface WorkbookHeaderProps {
@@ -73,15 +74,7 @@ interface WorkbookHeaderProps {
 }
 
 function downloadFile(content: string, filename: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(new Blob([content], { type }), filename);
 }
 
 // Falls back to "untitled" so we never produce a dotfile.

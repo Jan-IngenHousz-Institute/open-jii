@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import { downloadBlob } from "@repo/ui/lib/download-blob";
 
 import { loanDaysPeriod } from "../modules/equipment/core/models/loan-days.ts";
 import { downloadLoanDays } from "../modules/equipment/presentation/loan-days.functions.ts";
@@ -23,15 +24,10 @@ export function LoanDaysExport() {
       }
       try {
         const csv = await downloadLoanDays({ data: period.data });
-        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-        try {
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = `loan-days_${period.data.start}_${period.data.end}_UTC.csv`;
-          link.click();
-        } finally {
-          URL.revokeObjectURL(url);
-        }
+        downloadBlob(
+          new Blob([csv], { type: "text/csv;charset=utf-8" }),
+          `loan-days_${period.data.start}_${period.data.end}_UTC.csv`,
+        );
         setResult(`CSV downloaded for ${period.data.start} through ${period.data.end} (UTC).`);
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Export failed. Please try again.");

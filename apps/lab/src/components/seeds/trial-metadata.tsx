@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@repo/ui/components/dialog";
 import { Label } from "@repo/ui/components/label";
+import { downloadBlob } from "@repo/ui/lib/download-blob";
 
 import {
   METADATA_CONTENT_TYPE,
@@ -95,17 +96,7 @@ function MetadataPicker({
         data: { requestId: crypto.randomUUID(), trialId, fields: selected },
       });
       const bytes = Uint8Array.from(atob(result.data), (character) => character.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: METADATA_CONTENT_TYPE }));
-      try {
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = result.filename;
-        document.body.append(anchor);
-        anchor.click();
-        anchor.remove();
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      downloadBlob(new Blob([bytes], { type: METADATA_CONTENT_TYPE }), result.filename);
       setNotice("Metadata file prepared. Browser delivery is not confirmed; check your downloads.");
     } catch (error) {
       setNotice(

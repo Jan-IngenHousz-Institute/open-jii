@@ -1,4 +1,5 @@
-import { downloadChartImage } from "./download-chart-image";
+import { downloadBlob } from "@repo/ui/lib/download-blob";
+
 import type { FigureNotes } from "./figure-caption";
 
 // The dialog is server-rendered. The Plotly renderer stays behind the chart's client-only boundary.
@@ -43,5 +44,5 @@ export async function downloadChartFigure(
 ): Promise<void> {
   const figure = await source.render(options);
   const filename = name.replaceAll(/[\\/:*?"<>|]/g, "_").trim() || "chart";
-  downloadChartImage(figure, `${filename}.${options.format}`);
+  downloadBlob(figure, `${filename}.${options.format}`);
 }

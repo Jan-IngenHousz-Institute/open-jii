@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import { downloadBlob } from "@repo/ui/lib/download-blob";
 
 import { SEED_FINDER_OVERFLOW, seedFinderInput } from "../../modules/seeds/core/models/finder.ts";
 import type { SeedFinderInput } from "../../modules/seeds/core/models/finder.ts";
@@ -268,15 +269,7 @@ function FinderForm({
             setError("");
             try {
               const csv = await exportSeedLots({ data: filters });
-              const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-              const link = document.createElement("a");
-              try {
-                link.href = url;
-                link.download = "seed-lots.csv";
-                link.click();
-              } finally {
-                URL.revokeObjectURL(url);
-              }
+              downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), "seed-lots.csv");
             } catch {
               setError("The export could not be prepared. Narrow the filters or retry.");
             } finally {

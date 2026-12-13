@@ -54,7 +54,9 @@ it("prepares an authenticated file, cleans its object URL and states preparation
   expect(prepareSeedTrialCsv).toHaveBeenCalledOnce();
   expect(URL.createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
   expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledOnce();
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:test");
+  await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:test"), {
+    timeout: 2000,
+  });
   expect(host.textContent).toContain("Browser delivery is not confirmed");
   expect(host.textContent).toContain("Dates use UTC");
 });

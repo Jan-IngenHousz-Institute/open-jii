@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import { downloadBlob } from "@repo/ui/lib/download-blob";
 
 import { useSeedLabelQueue } from "../../../components/seeds/label-queue.tsx";
 import { PrintedSeedLabel } from "../../../components/seeds/printed-label.tsx";
@@ -58,16 +59,12 @@ function LabelPreview() {
         ? downloadSeedLabelSheet({ data: source })
         : downloadSeedLabelList({ data: source }));
       if (!active.current) return;
-      const url = URL.createObjectURL(
+      downloadBlob(
         new Blob([content], {
           type: kind === "sheet" ? "text/html;charset=utf-8" : "text/csv;charset=utf-8",
         }),
+        kind === "sheet" ? "seed-labels.html" : "seed-labels.csv",
       );
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = kind === "sheet" ? "seed-labels.html" : "seed-labels.csv";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
       setError("Could not download labels. Check your access and retry the preview.");
     } finally {

@@ -8,6 +8,7 @@ import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { Input } from "@repo/ui/components/input";
+import { downloadBlob } from "@repo/ui/lib/download-blob";
 
 import { DataTable } from "../../../components/data-table.tsx";
 import type { DataColumn } from "../../../components/data-table.tsx";
@@ -106,12 +107,10 @@ function Assets() {
             variant="outline"
             onClick={async () => {
               const csv = await downloadCsv({ data: filters });
-              const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = "instrument-register.csv";
-              link.click();
-              URL.revokeObjectURL(url);
+              downloadBlob(
+                new Blob([csv], { type: "text/csv;charset=utf-8" }),
+                "instrument-register.csv",
+              );
             }}
           >
             Export CSV

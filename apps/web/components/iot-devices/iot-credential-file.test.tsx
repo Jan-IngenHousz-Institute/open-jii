@@ -95,7 +95,9 @@ describe("IotCredentialFile", () => {
 
     expect(downloads.at(-1)).toBe("device.cert.pem");
     expect(URL.createObjectURL).toHaveBeenCalled();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock");
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock"), {
+      timeout: 2000,
+    });
   });
 
   it("downloadText saves a single named file", () => {

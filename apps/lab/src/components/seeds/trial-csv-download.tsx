@@ -2,6 +2,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import { downloadBlob } from "@repo/ui/lib/download-blob";
 
 import { prepareSeedTrialCsv } from "../../modules/seeds/presentation/seeds-trial-export.functions.ts";
 export function SeedTrialCsvDownload({ trialId }: { trialId: string }) {
@@ -19,17 +20,7 @@ export function SeedTrialCsvDownload({ trialId }: { trialId: string }) {
         data: { requestId: crypto.randomUUID(), trialId },
       });
       const bytes = Uint8Array.from(atob(result.data), (character) => character.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: "text/csv;charset=utf-8" }));
-      try {
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = result.filename;
-        document.body.append(anchor);
-        anchor.click();
-        anchor.remove();
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      downloadBlob(new Blob([bytes], { type: "text/csv;charset=utf-8" }), result.filename);
       setNotice({
         text: "Trial CSV prepared. Browser delivery is not confirmed; check your downloads.",
         error: false,
