@@ -1854,3 +1854,35 @@ test("Seeds terms guard returns to the requested lot filter while Equipment retu
   await expect(page.getByRole("heading", { name: "Lot L-A11Y", exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Show events" })).toHaveText("Stock changes");
 });
+
+test("equipment shortcuts respect text input and exclusive dialogs", async ({ page }) => {
+  await signIn(page, "member");
+  await page.goto(`${origin}/assets`);
+  const search = page.getByRole("textbox", { name: "Search tag or serial" });
+  await expect(async () => {
+    await page.keyboard.press("/");
+    await expect(search).toBeFocused({ timeout: 500 });
+  }).toPass({ timeout: 10000 });
+  await search.fill("");
+  await search.pressSequentially("gd/?");
+  await expect(search).toHaveValue("gd/?");
+  await expect(page).toHaveURL((url) => url.pathname === "/assets");
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByRole("dialog", { name: "Search equipment" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await search.blur();
+  await page.keyboard.press("?");
+  const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(help).toBeVisible();
+  await page.keyboard.press("g");
+  await page.keyboard.press("d");
+  await expect(page).toHaveURL((url) => url.pathname === "/assets");
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  await search.blur();
+  await page.keyboard.press("g");
+  await page.keyboard.press("d");
+  await expect(page).toHaveURL((url) => url.pathname === "/dashboard");
+});
