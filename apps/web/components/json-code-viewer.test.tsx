@@ -101,8 +101,8 @@ describe("JsonCodeViewer", () => {
       if (!element) return false;
       const text = element.textContent;
       return (
-        typeof element.className === "string" &&
-        element.className.includes("text-muted-foreground text-xs") &&
+        element.classList.contains("text-muted-foreground") &&
+        element.classList.contains("text-xs") &&
         text.includes(`${lineCount}`) &&
         text.includes("lines")
       );
@@ -268,8 +268,8 @@ describe("JsonCodeViewer", () => {
     const statsEl = screen.getByText((_content, element) => {
       if (!element) return false;
       return (
-        typeof element.className === "string" &&
-        element.className.includes("text-muted-foreground text-xs") &&
+        element.classList.contains("text-muted-foreground") &&
+        element.classList.contains("text-xs") &&
         element.textContent.includes(`${expectedSize} B`)
       );
     });
