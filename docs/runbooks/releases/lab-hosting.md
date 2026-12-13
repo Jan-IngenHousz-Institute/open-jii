@@ -357,6 +357,29 @@ point and prove it is restorable before proceeding.
    reconciliation and replay on an isolated copy. Never substitute the latest
    version or edit historical ledger rows. Unresolved versions block cutover.
 
+### Reconcile the frozen manifest inventory
+
+Work in a restricted directory outside the checkout. The owner compares the
+number of distinct decision sets with a fresh count of
+`privacy_owner.retention_sets` on the frozen source. Stop for any missing
+set, including an unexpectedly empty export. Keep the following files together.
+
+| Private file                        | Contents                                                                                                                                                                                                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inventory.json`                    | An object with arrays `source` and `copies`. For each set, export `id`, `schemaVersion`, `objectVersion` and `manifestDigest` from the frozen ledger into `source`. Add `sha256` for the raw bytes read at that exact source version. Keep registration order. |
+| Each entry in `copies`              | Record `key` as `manifests/<id>.json`, `sourceVersion` from the ledger, `destinationVersion` from the upload response and `sha256` of the copied bytes.                                                                                                        |
+| `<id>.json` and `<id>.receipt.json` | Have the restricted reader download the explicit destination version. Save that response body and its separate JSON metadata including `VersionId`. Verify expected bucket owner, key and encryption before accepting either file.                             |
+| `ledger.json`                       | Independently export the destination database's full set of rows as an array with `id`, `schemaVersion`, `objectVersion`, `manifestDigest` and `canonical`. Use the original stored version in this export.                                                    |
+
+From `apps/lab`, run `node scripts/reconcile-manifests.ts "$PRIVATE_DIR"`.
+It works offline and prints only a count on success. Compare that count with
+the source. It checks every key, both versions, byte hash, canonical digest,
+identity and destination ledger row. A failed check blocks gate 9. Sign and
+retain the inventory and receipts privately for recovery. On a subsequent
+restore include sets registered after cutover, using their native version on
+both sides. The live app reads existing snapshots by the original binding.
+Never supply a copied version in place of an existing snapshot's version.
+
 **Gate 9. Approve the verified import and candidate start.** Keep public access
 closed. Move to `imported` and dispatch `deploy_app=lab` with infrastructure on.
 Wait for the scans. Before approving the saved plan, the gate 1 human SSO
@@ -596,6 +619,30 @@ approves access, cost, recovery point and any later promotion separately.
    for backout. After evidence review, clean up only the temporary recovery
    resources under the agreed retention policy.
 
+### Rehearse Seeds and missing manifest snapshots
+
+Use a private operator host with the reviewed checkout. Use the same drill ID,
+tag and isolated cluster as above. Tag its sole database security group
+`LabDrill=<id>` too. Set `RESTORE_DRILL_RUN`, `RESTORE_DRILL_CLUSTER` and
+`RESTORE_DRILL_ACCOUNT_ID` from the owner's approved record independently
+of the current AWS session. Set `DB_HOST` to the cluster endpoint, `DB_NAME`
+and `DB_USER` to `instrument_tracking`, `DB_SSL=true` and `DB_TLS_CA_FILE`
+to the trusted local bundle. Supply only the temporary `DB_PASSWORD`. Set
+`SEEDS_PILOT` to `{"mode":"closed"}`, `SYNC_INTERVAL_MINUTES=0` and
+`TELEMETRY_SOURCE`, `NOTIFICATIONS_DELIVERY` and `NOTIFICATIONS_EMAIL_ADAPTER`
+to `disabled`. Remove alternate database settings and outbound credentials.
+
+From `apps/lab`, run `node scripts/seeds-restore-rehearsal.ts`. It checks
+caller, cluster and network metadata before migrating the isolated copy and
+checking stock and privacy inventory. For a recovery point missing later
+snapshots, set `RESTORE_OPERATOR_ID` to a current independent Lab administrator
+and run `node scripts/reconcile-manifests.ts "$PRIVATE_DIR" --recover-drill`
+only with the owner's approval. This checks the same target and reconstructs
+missing snapshots in one owner transaction. It refuses conflicting rows and
+never executes an erasure. Export the resulting ledger and repeat the offline
+check. Rehearse privacy previews and approved replay in isolation before
+opening any restored copy. Do not copy drill events into the recovery target.
+
 ## What to review in this layer
 
 Counts cover the hosting branch before the app layers join it.
@@ -607,7 +654,7 @@ Counts cover the hosting branch before the app layers join it.
 | Python        | Five standard-library helpers and one test file under `.github/lab/`.                                                                                                                         |
 | JavaScript    | A provisioning script, integration test, edge template and redirect tests in `infrastructure/modules/lab` and the candidate probe in `.github/lab`. The existing docs workflow guard changed. |
 | Shell and SQL | Three Bash test runners, a Compose fixture and one platform access SQL script.                                                                                                                |
-| Tests         | Four OpenTofu test files with six Lab module, one IAM and 11 root cases, a PostgreSQL 16 integration test, 15 Python cases, two edited auth test files and the extended release guard.        |
+| Tests         | Four OpenTofu test files with six Lab module, one IAM and 11 root cases, a PostgreSQL 16 integration test, 16 Python cases, two edited auth test files and the extended release guard.        |
 
 Of the previous Python deployment scripts, one survives
 as adapted logic in `privacy_task.py`. Four new helpers share the runner's
@@ -624,7 +671,11 @@ standard Python and AWS CLI. Application code and its build remain Node and pnpm
 The `deploy_workflow_guard` job in `.github/workflows/pr.yml` runs the docs guard,
 22 redirect and cookie checks (`node --test infrastructure/modules/lab/tests/canonical.test.mjs`),
 Ruff 0.17.6 lint and format checks and `python3 -B -m unittest discover -s .github/lab`.
-The original 11 dispatch tests are joined by digest, import writer and two claim tests.
+The original 11 dispatch tests are joined by image identity, digest, import writer and two claim tests.
+The docs guard runs on every pull request. Hosting changes also run the Lab,
+IAM and root provider mocks. A hosting-only edit does not start the Lab
+application suite. That suite includes the 15 edge, privacy, Seeds and
+restore checks against this checkout and two manifest transfer tests.
 Local actionlint 1.7.12 reports `queue: max` in the four Lab workflows and
 the three existing uses in `deploy.yml`, `dev-release.yml` and
 `production-release.yml`. Filtering just that
@@ -637,9 +688,8 @@ mock providers. Run `tofu test` inside `infrastructure/modules/lab` and
 `bash infrastructure/modules/lab/tests/roots.sh` from the repository root.
 No cloud credentials are needed. From the root with Node 26, Docker Compose,
 OpenSSL, `pg_isready`, `psql` and Lab dependencies installed, run
-`bash infrastructure/modules/lab/tests/provision.sh`. Before integration set
-`LAB_SOURCE` to the absolute path of the read-only checkout's `apps/lab`.
-Otherwise the test uses this checkout's `apps/lab`. Compose assigns a free
+`bash infrastructure/modules/lab/tests/provision.sh`. The test uses this checkout's `apps/lab`.
+For a separate read-only checkout, set `LAB_SOURCE` to its absolute `apps/lab` path. Compose assigns a free
 loopback port, printed on startup. The exit trap takes down only its
 `labport-5-<pid>` project. It checks the unmodified migrations, trusted extension,
 SCRAM login, role isolation, ACL preview and repeat provisioning.
