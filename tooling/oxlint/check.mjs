@@ -94,6 +94,11 @@ try {
     "no-unsafe-call",
     "no-unsafe-return",
   ]);
+  fixture(
+    "apps/lab/src/quantity.ts",
+    "declare const quantity: number | undefined; export const count = quantity || 1;",
+    ["prefer-nullish-coalescing"],
+  );
   const labGuards = `
     import { redirect, notFound } from "@tanstack/react-router";
     declare const option: string | undefined;

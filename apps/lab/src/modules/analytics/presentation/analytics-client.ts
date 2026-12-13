@@ -265,7 +265,7 @@ export class AnalyticsClient {
 let browserClient: AnalyticsClient | undefined;
 export function getAnalytics() {
   if (typeof window === "undefined") return undefined;
-  if (!browserClient) browserClient = new AnalyticsClient("");
+  browserClient ??= new AnalyticsClient("");
   return browserClient;
 }
 export function captureAnalytics<K extends AnalyticsEvent>(

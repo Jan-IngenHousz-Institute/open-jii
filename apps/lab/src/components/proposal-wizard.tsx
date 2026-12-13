@@ -260,33 +260,32 @@ export function ProposalWizard({
       if (submitted.current || (!running.current && JSON.stringify(state) === lastSaved.current))
         return;
       pending.current = structuredClone(state);
-      if (!running.current)
-        running.current = (async () => {
-          try {
-            while (pending.current) {
-              const snapshot = pending.current;
-              pending.current = null;
-              setSaveStatus("Saving…");
-              const saved = await saveDraft({
-                data: { id, version: version.current, state: snapshot },
-              });
-              version.current = saved.version;
-              lastSaved.current = JSON.stringify(snapshot);
-              setSaveStatus("Draft saved");
-              await client.invalidateQueries({
-                queryKey: ["proposals"],
-                refetchType: "none",
-              });
-            }
-          } catch (reason) {
+      running.current ??= (async () => {
+        try {
+          while (pending.current) {
+            const snapshot = pending.current;
             pending.current = null;
-            setSaveStatus("Draft could not be saved");
-            setError(proposalError(reason));
-            throw reason;
-          } finally {
-            running.current = null;
+            setSaveStatus("Saving…");
+            const saved = await saveDraft({
+              data: { id, version: version.current, state: snapshot },
+            });
+            version.current = saved.version;
+            lastSaved.current = JSON.stringify(snapshot);
+            setSaveStatus("Draft saved");
+            await client.invalidateQueries({
+              queryKey: ["proposals"],
+              refetchType: "none",
+            });
           }
-        })();
+        } catch (reason) {
+          pending.current = null;
+          setSaveStatus("Draft could not be saved");
+          setError(proposalError(reason));
+          throw reason;
+        } finally {
+          running.current = null;
+        }
+      })();
       await running.current;
       await onSaved(id);
     },

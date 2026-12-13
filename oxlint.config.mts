@@ -202,7 +202,14 @@ export default defineConfig({
         // Keep guards on empty queries and indexed reads. noUncheckedIndexedAccess found 2,209 errors.
         "typescript/no-unnecessary-condition": "off",
         // An empty string must still select the fallback.
-        "typescript/prefer-nullish-coalescing": "off",
+        "typescript/prefer-nullish-coalescing": [
+          "error",
+          {
+            ignorePrimitives: { string: true, boolean: true },
+            ignoreConditionalTests: true,
+            ignoreMixedLogicalExpressions: true,
+          },
+        ],
         // Router control flow throws typed redirects and not-found results.
         "typescript/only-throw-error": [
           "error",

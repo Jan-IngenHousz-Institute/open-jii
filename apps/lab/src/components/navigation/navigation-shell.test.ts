@@ -218,7 +218,7 @@ it("shows Seeds only when the server has granted access, retaining Equipment lin
     await act(async () => root.render(h(RouterProvider, { router })));
     expect(host.querySelector('a[href="/seeds"]') !== null).toBe(seedsEnabled);
     expect(
-      host.querySelector('a[href="/assets?q=&types=%5B%5D"]') ||
+      host.querySelector('a[href="/assets?q=&types=%5B%5D"]') ??
         [...host.querySelectorAll("a")].find((a) => a.getAttribute("href")?.startsWith("/assets")),
     ).toBeTruthy();
     expect(host.querySelector('a[aria-label="openJII Lab overview"]')).not.toBeNull();
