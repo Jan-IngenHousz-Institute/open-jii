@@ -115,6 +115,7 @@ try {
   );
   fixture("apps/backend/src/service.ts", "export class Service { value = 1; }");
   fixture("apps/backend/src/controller.ts", injection);
+  fixture("apps/backend/src/controller.spec.ts", method);
   fixture(
     "apps/backend/src/warnings.ts",
     "declare function save(n: number): Promise<void>; declare const value: any; save(value);",
