@@ -1,21 +1,15 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
+
 import { utcTime } from "../components/request-dialog.tsx";
-import { Badge } from "../components/ui/badge.tsx";
-import { Button } from "../components/ui/button.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card.tsx";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../components/ui/table.tsx";
 import { assetFilters, statuses } from "../modules/equipment/core/models/workflow.ts";
 import { registerQuery } from "../modules/equipment/presentation/register-query.ts";
 import { requestsQuery } from "../modules/equipment/presentation/requests-query.ts";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table.tsx";
 export function Dashboard({
   telemetry,
 }: {
