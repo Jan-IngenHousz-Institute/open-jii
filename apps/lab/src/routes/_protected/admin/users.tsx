@@ -6,6 +6,14 @@ import { useState } from "react";
 import { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import {
@@ -19,14 +27,6 @@ import {
 import { Textarea } from "@repo/ui/components/textarea";
 
 import { Choice } from "../../../components/ui/choice.tsx";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../../../components/ui/dialog.tsx";
 import { reviewAccess } from "../../../modules/identity/presentation/access.functions.ts";
 import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 import { listUsers, manageUser } from "../../../modules/identity/presentation/users.functions.ts";

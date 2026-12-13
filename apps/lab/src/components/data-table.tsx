@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 
 import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
 import {
   Table,
   TableBody,
@@ -26,8 +27,6 @@ import {
   TableHeader,
   TableRow,
 } from "@repo/ui/components/table";
-
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog.tsx";
 
 const features = tableFeatures({
   columnFilteringFeature,

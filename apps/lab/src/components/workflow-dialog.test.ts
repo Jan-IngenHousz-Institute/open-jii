@@ -20,7 +20,7 @@ vi.mock("../modules/analytics/presentation/tracked-commands.ts", () => ({
 vi.mock("@tanstack/react-hotkeys", () => ({
   HotkeysProvider: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("./ui/dialog.tsx", () => {
+vi.mock("@repo/ui/components/dialog", () => {
   const Container = ({ children }: { children: ReactNode }) => children;
   return {
     Dialog: Container,

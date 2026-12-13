@@ -4,6 +4,14 @@ import { useId, useRef, useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@repo/ui/components/dialog";
 import { Label } from "@repo/ui/components/label";
 
 import {
@@ -20,14 +28,6 @@ import {
   prepareSeedMetadata,
 } from "../../modules/seeds/presentation/seeds-metadata.functions.ts";
 import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "../ui/dialog.tsx";
 
 interface Props {
   trialId: string;

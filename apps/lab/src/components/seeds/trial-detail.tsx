@@ -3,6 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 
 import { seedTrialHarvestsQuery } from "../../modules/seeds/presentation/seeds-harvest-query.ts";
 import {
@@ -12,13 +19,6 @@ import {
 import type { SeedTrialQueryScope } from "../../modules/seeds/presentation/seeds-trials-query.ts";
 import { DataTable } from "../data-table.tsx";
 import type { DataColumn } from "../data-table.tsx";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "../ui/dialog.tsx";
 import { SeedSowingHarvests } from "./harvest-panels.tsx";
 import { SeedSowingObservations } from "./lot-observations.tsx";
 import { CancelSeedSowing, ConfirmSeedSowings, RemoveSeedDraft } from "./sowing-actions.tsx";

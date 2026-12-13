@@ -3,6 +3,13 @@ import { useId, useState } from "react";
 import { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -16,13 +23,6 @@ import {
   createSeedGenotype,
   createSeedLot,
 } from "../../modules/seeds/presentation/seeds-registration.functions.ts";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "../ui/dialog.tsx";
 
 const initialValues = {
   name: "",

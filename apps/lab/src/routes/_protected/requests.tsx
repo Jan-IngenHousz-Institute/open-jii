@@ -6,6 +6,13 @@ import { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 
 import { DataTable } from "../../components/data-table.tsx";
@@ -15,13 +22,6 @@ import { ProposalQueue } from "../../components/proposal-queue.tsx";
 import { RequestActions, RequestBoard, RequestFlowHelp } from "../../components/request-board.tsx";
 import type { RequestRow } from "../../components/request-board.tsx";
 import { Capacity, localInput, RequestDialog, utcTime } from "../../components/request-dialog.tsx";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "../../components/ui/dialog.tsx";
 import { WorkflowDialog } from "../../components/workflow-dialog.tsx";
 import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client.ts";
 import { runTrackedRequest as runRequest } from "../../modules/analytics/presentation/tracked-commands.ts";

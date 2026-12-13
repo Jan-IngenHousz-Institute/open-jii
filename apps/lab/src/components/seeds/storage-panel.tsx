@@ -6,6 +6,14 @@ import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -23,14 +31,6 @@ import {
   moveSeedPacket,
   removeSeedPlace,
 } from "../../modules/seeds/presentation/seeds-storage.functions.ts";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "../ui/dialog.tsx";
 
 type Place = Awaited<ReturnType<typeof getSeedStorage>>["places"][number];
 type PlaceChoice = Pick<Place, "id" | "name" | "kind" | "parentId" | "path">;

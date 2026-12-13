@@ -3,17 +3,17 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
-
-import { DataTable } from "../../../../components/data-table.tsx";
-import type { DataColumn } from "../../../../components/data-table.tsx";
-import { SeedTrialForm } from "../../../../components/seeds/trial-form.tsx";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "../../../../components/ui/dialog.tsx";
+} from "@repo/ui/components/dialog";
+
+import { DataTable } from "../../../../components/data-table.tsx";
+import type { DataColumn } from "../../../../components/data-table.tsx";
+import { SeedTrialForm } from "../../../../components/seeds/trial-form.tsx";
 import { seedTrialsQuery } from "../../../../modules/seeds/presentation/seeds-trials-query.ts";
 export const Route = createFileRoute("/_protected/seeds/trials/")({
   loader: ({ context }) => context.queryClient.fetchQuery(seedTrialsQuery(context.seedQueryScope)),

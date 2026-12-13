@@ -6,13 +6,6 @@ import { z } from "zod";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
-import { Label } from "@repo/ui/components/label";
-import { Textarea } from "@repo/ui/components/textarea";
-
-import { ProposalConversation } from "../../../components/proposal-conversation.tsx";
-import { invalidateProposalReads, ProposalReview } from "../../../components/proposal-review.tsx";
-import { ProposalUnits } from "../../../components/proposal-units.tsx";
-import { proposalError } from "../../../components/proposal-wizard.tsx";
 import {
   Dialog,
   DialogContent,
@@ -20,7 +13,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "../../../components/ui/dialog.tsx";
+} from "@repo/ui/components/dialog";
+import { Label } from "@repo/ui/components/label";
+import { Textarea } from "@repo/ui/components/textarea";
+
+import { ProposalConversation } from "../../../components/proposal-conversation.tsx";
+import { invalidateProposalReads, ProposalReview } from "../../../components/proposal-review.tsx";
+import { ProposalUnits } from "../../../components/proposal-units.tsx";
+import { proposalError } from "../../../components/proposal-wizard.tsx";
 import {
   proposalSettingLabels,
   proposalStatusLabels,

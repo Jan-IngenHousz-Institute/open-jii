@@ -5,6 +5,14 @@ import { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -23,14 +31,6 @@ import { kitRoleLabels, mappingKitRole } from "../modules/equipment/core/rules/k
 import { fixedContinuousGuard } from "../modules/equipment/core/rules/kit-rule-conditions.ts";
 import type { KitAdministration } from "../modules/equipment/presentation/kit-rules-query.ts";
 import { updateKitAdministration } from "../modules/equipment/presentation/kit-rules.functions.ts";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "./ui/dialog.tsx";
 
 const selectClass =
   "h-9 w-full rounded-md border border-muted-foreground bg-background px-3 text-sm";

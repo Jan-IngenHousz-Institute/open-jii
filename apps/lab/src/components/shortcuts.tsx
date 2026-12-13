@@ -10,9 +10,9 @@ import type { ReactNode } from "react";
 
 import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
 
 import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog.tsx";
 
 function Bindings({ show }: { show: () => void }) {
   const navigate = useNavigate();

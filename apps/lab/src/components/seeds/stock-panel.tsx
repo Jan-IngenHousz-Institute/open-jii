@@ -4,6 +4,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -16,14 +24,6 @@ import {
   getSeedStock,
   recordSeedStock,
 } from "../../modules/seeds/presentation/seeds-stock.functions.ts";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "../ui/dialog.tsx";
 
 type Stock = Awaited<ReturnType<typeof getSeedStock>>;
 interface FormValues {

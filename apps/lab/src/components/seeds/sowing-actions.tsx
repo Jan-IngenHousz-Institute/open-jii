@@ -3,6 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 
@@ -12,13 +19,6 @@ import {
   confirmSeedSowings,
   removeSeedSowingDraft,
 } from "../../modules/seeds/presentation/seeds-trials.functions.ts";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "../ui/dialog.tsx";
 import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action.tsx";
 export type SowingDraftRow = SeedTrialDetail["drafts"][number] & {
   identifier: string;

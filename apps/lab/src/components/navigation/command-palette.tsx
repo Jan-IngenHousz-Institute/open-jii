@@ -5,8 +5,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { Boxes, ClipboardList, MapPin, UserRound } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
-import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client.ts";
-import { getGlobalSearch } from "../../modules/equipment/presentation/search.functions.ts";
 import {
   CommandDialog,
   CommandGroup,
@@ -14,8 +12,11 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from "../ui/command.tsx";
-import { DialogDescription, DialogTitle } from "../ui/dialog.tsx";
+} from "@repo/ui/components/command";
+import { DialogDescription, DialogTitle } from "@repo/ui/components/dialog";
+
+import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client.ts";
+import { getGlobalSearch } from "../../modules/equipment/presentation/search.functions.ts";
 import { COMMAND_PALETTE_OPEN_EVENT } from "./command-events.ts";
 import { navigationForRole } from "./navigation-config.ts";
 

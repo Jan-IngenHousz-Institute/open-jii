@@ -5,6 +5,14 @@ import { useId, useState } from "react";
 import { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -15,14 +23,6 @@ import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
 import type { Register } from "../modules/equipment/presentation/register-query.ts";
 import { getCapacity } from "../modules/equipment/presentation/requests.functions.ts";
 import { Choice } from "./ui/choice.tsx";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "./ui/dialog.tsx";
 import { FieldError, fieldAccessibility, submitAccessibleForm } from "./ui/field-error.tsx";
 
 export function utcTime(date: Date) {
