@@ -52,11 +52,14 @@ An explicit Deny overrides the existing broad SSM grants for
 `arn:aws:ssm:<region>:<account>:parameter/lab/<env>/import` and the
 `privacy/*` and `drill/*` subtrees under that same environment prefix.
 It covers the private requests and the one-use claim, including bulk deletion.
-Check the denial is in effect before relying on any evidence.
+Check the denial is in effect. It guards against mistakes.
+Do not treat the denial or the writer check as an independent security boundary.
 
 **Choose the human evidence writer at gate 1.** Record the ARN of an existing
 owner-approved human SSO role in the target account in the private change
-record. The repository does not name one. Stop if none is available. Keep it
+record. The repository does not name one. Stop if none is available. Have the
+owner set the prod environment secret `LAB_IMPORT_WRITER_ROLE_ARN` to the
+exact IAM role ARN, including its path. Keep the human role
 separate from CI, task roles and the manifest uploader. Require permission to
 read the relevant private receipts and create the approved parameters only.
 Use that SSO session in the eu-central-1 Parameter Store console to create each
@@ -343,7 +346,11 @@ set to the complete Lab ECR URI ending in `@sha256:<digest>`. Attach the
 checksums, recovery point and sign-off to the private change record. Never set
 this marker on a failed or partial copy.
 
-The first prod start from zero checks that binding. The release runs provisioning,
+The first prod start from zero compares `LastModifiedUser` to that designated
+role or its assumed-role session in the target account. It checks the parameter
+version and modification time against the value it read. A missing designation,
+different writer or changed parameter stops deployment. Confirm the human
+operator and independent approval in the private record. The release runs provisioning,
 migration and bootstrap. It starts a private probe with the candidate image,
 checks liveness, database health, version, revision and login, then updates the
 service. Verify the running digest and `/lab/prod/released`. The old NS delegation
@@ -579,7 +586,7 @@ Counts cover the hosting branch before the app layers join it.
 | Python | Five standard-library helpers and one test file under `.github/lab/`. |
 | JavaScript | A provisioning script and integration test in `infrastructure/modules/lab`, the candidate probe in `.github/lab` and one edge template. The existing docs workflow guard changed. |
 | Shell and SQL | Three Bash test runners, a Compose fixture and one platform access SQL script. |
-| Tests | Four OpenTofu test files with six Lab module, one IAM and 11 root cases, a PostgreSQL 16 integration test, 14 Python cases, two edited auth test files and the extended release guard. |
+| Tests | Four OpenTofu test files with six Lab module, one IAM and 11 root cases, a PostgreSQL 16 integration test, 15 Python cases, two edited auth test files and the extended release guard. |
 
 Of the previous Python deployment scripts, one survives
 as adapted logic in `privacy_task.py`. Four new helpers share the runner's
@@ -595,7 +602,7 @@ standard Python and AWS CLI. Application code and its build remain Node and pnpm
 
 The `deploy_workflow_guard` job in `.github/workflows/pr.yml` runs the docs guard,
 Ruff 0.17.6 lint and format checks and `python3 -B -m unittest discover -s .github/lab`.
-The original 11 dispatch tests are joined by one digest test and two claim tests.
+The original 11 dispatch tests are joined by digest, import writer and two claim tests.
 Local actionlint 1.7.12 reports `queue: max` in the four Lab workflows and
 the three existing uses in `deploy.yml`, `dev-release.yml` and
 `production-release.yml`. Filtering just that

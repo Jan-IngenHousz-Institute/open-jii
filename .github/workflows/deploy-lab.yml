@@ -56,4 +56,5 @@ jobs:
         env:
           LAB_TARGET: ${{ inputs.environment }}
           RELEASE_SHA: ${{ inputs.ref }}
+          LAB_IMPORT_WRITER_ROLE_ARN: ${{ secrets.LAB_IMPORT_WRITER_ROLE_ARN }}
         run: python3 .github/lab/deploy.py

@@ -12,6 +12,7 @@ import runner
 import security
 
 verify_health = deploy.verify
+read_import = deploy.import_evidence
 
 
 class LabTests(unittest.TestCase):
@@ -35,7 +36,7 @@ class LabTests(unittest.TestCase):
         }
         self.lab.render.side_effect = lambda key, image: key
         self.lab.image.return_value = "pinned"
-        for name in ("update", "verify", "save", "image_version", "parameter"):
+        for name in ("update", "verify", "save", "image_version", "import_evidence"):
             mock = patch.object(deploy, name)
             setattr(self, name, mock.start())
             self.addCleanup(mock.stop)
@@ -114,7 +115,7 @@ class LabTests(unittest.TestCase):
             "image": "stale",
             "sha": os.environ["RELEASE_SHA"],
         }
-        self.parameter.return_value = evidence
+        self.import_evidence.return_value = evidence
         with self.assertRaises(ValueError):
             deploy.deploy(self.lab)
         self.lab.run.assert_not_called()
@@ -123,6 +124,50 @@ class LabTests(unittest.TestCase):
         self.assertEqual(self.save.call_args.args[1]["stage"], "imported")
         self.verify.assert_not_called()
         self.assertEqual(self.lab.run.call_args.args[2][:2], ["node", "-e"])
+
+    def test_import_metadata_must_match_the_value_and_designated_role(self):
+        self.lab.registry = "123456789012.dkr.ecr.eu-central-1.amazonaws.com"
+        self.lab.path = "/lab/prod"
+        role = "arn:aws:iam::123456789012:role/path/mock"
+        session = "arn:aws:sts::123456789012:assumed-role/mock/session"
+        value = {
+            "Name": "/lab/prod/import",
+            "Type": "SecureString",
+            "Version": 1,
+            "LastModifiedDate": 1,
+            "Value": '{"verified":true}',
+        }
+
+        def read(**changes):
+            metadata = {**value, "LastModifiedUser": session, **changes}
+            with patch(
+                "deploy.aws",
+                side_effect=[{"Parameter": value}, {"Parameters": [metadata]}],
+            ):
+                return read_import(self.lab)
+
+        with patch.dict(os.environ, LAB_IMPORT_WRITER_ROLE_ARN=role):
+            self.assertTrue(read()["verified"])
+            self.assertTrue(read(LastModifiedUser=role)["verified"])
+            for changes in (
+                {"Version": 2},
+                {"LastModifiedDate": 2},
+                {
+                    "LastModifiedUser": session.replace(
+                        "mock", "GithubActionsDeployAccess"
+                    )
+                },
+                {"LastModifiedUser": session.replace("mock", "mock-extra")},
+                {"LastModifiedUser": session.replace("123456789012", "000000000000")},
+                {"LastModifiedUser": ""},
+            ):
+                with self.assertRaises(ValueError):
+                    read(**changes)
+        with (
+            patch.dict(os.environ, LAB_IMPORT_WRITER_ROLE_ARN=""),
+            self.assertRaises(ValueError),
+        ):
+            read()
 
     def test_health_must_match_both_identifiers(self):
         with patch("deploy.http.client.HTTPSConnection") as conn:

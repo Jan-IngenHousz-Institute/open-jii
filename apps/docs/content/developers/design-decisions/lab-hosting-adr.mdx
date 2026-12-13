@@ -26,6 +26,13 @@ would put those in logs. CloudFront uses a private VPC origin. Lab disables requ
 sampling and access logs. Its firewall logs only counted and blocked requests for
 14 days and redacts the query, cookies, authorization and referrer.
 
+## Limits of the deployment safeguards
+
+The explicit parameter write denial guards against workflow mistakes.
+The deployment checks the import writer and parameter version. Do not treat
+the denial or the writer check as an independent security boundary. The owner
+still verifies the private evidence independently.
+
 ## A separate database on the platform writer
 
 Each Aurora PostgreSQL cluster hosts one Lab database. The platform migration

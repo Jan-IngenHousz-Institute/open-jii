@@ -9,7 +9,41 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from runner import aws, main, parameter, require, save
+from runner import aws, main, require, save
+
+
+def import_evidence(lab):
+    name = f"{lab.path}/import"
+    account = lab.registry.split(".")[0]
+    role = os.environ.get("LAB_IMPORT_WRITER_ROLE_ARN", "")
+    require(re.fullmatch(r"[0-9]{12}", account))
+    require(re.fullmatch(rf"arn:aws:iam::{account}:role/[\w+=,.@/-]+", role))
+    leaf = role.rsplit("/", 1)[-1]
+    require(leaf and not leaf.startswith("GithubActions"))
+
+    item = aws("ssm", "get-parameter", Name=name, WithDecryption=True)["Parameter"]
+    (metadata,) = aws(
+        "ssm",
+        "describe-parameters",
+        ParameterFilters=[{"Key": "Name", "Option": "Equals", "Values": [name]}],
+    )["Parameters"]
+    require(
+        item["Name"] == metadata["Name"] == name
+        and item["Type"] == metadata["Type"] == "SecureString"
+        and item["Version"] == metadata["Version"]
+        and item["LastModifiedDate"] == metadata["LastModifiedDate"]
+    )
+    writer = metadata["LastModifiedUser"]
+    # SSO sessions identify the role by its account and unique name, without its IAM path.
+    prefix = f"arn:aws:sts::{account}:assumed-role/{leaf}/"
+    require(
+        writer == role
+        or (
+            writer.startswith(prefix)
+            and re.fullmatch(r"[\w+=,.@-]+", writer[len(prefix) :])
+        )
+    )
+    return json.loads(item["Value"])
 
 
 def image_version(image, sha):
@@ -83,7 +117,7 @@ def deploy(lab):
     old = lab.service()
     require(len(old["deployments"]) == 1)
     if lab.target == "prod" and lab.config["imported"] and old["desiredCount"] == 0:
-        evidence = parameter(f"{lab.path}/import", private=True)
+        evidence = import_evidence(lab)
         require(
             evidence["verified"] is True
             and evidence["image"] == image
