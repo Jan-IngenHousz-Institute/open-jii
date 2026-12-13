@@ -3,13 +3,13 @@ import { useId, useState } from "react";
 
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 
 import type { RequestBoard as BoardData } from "../modules/equipment/application/use-cases/read-request-board/read-request-board.server.ts";
 import type { RequestCommand } from "../modules/equipment/core/models/request.ts";
 import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
 import type { Register } from "../modules/equipment/presentation/register-query.ts";
 import { utcTime } from "./request-dialog.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 import {
   Dialog,
   DialogContent,

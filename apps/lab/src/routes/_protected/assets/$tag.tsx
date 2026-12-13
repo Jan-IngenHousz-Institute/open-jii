@@ -6,10 +6,10 @@ import { Fragment, useRef, useState } from "react";
 
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 
 import { Reservations } from "../../../components/reservations.tsx";
 import { DeviceSourceLink } from "../../../components/source-links.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card.tsx";
 import { actionLabels, WorkflowDialog } from "../../../components/workflow-dialog.tsx";
 import type { Workflow } from "../../../modules/equipment/core/models/workflow.ts";
 import {

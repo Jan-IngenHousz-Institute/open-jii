@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
@@ -27,7 +28,6 @@ import {
   saveDraft,
   submitDraft,
 } from "../modules/equipment/presentation/proposals.functions.ts";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 import { Choice } from "./ui/choice.tsx";
 
 type ProposalCatalogue = Omit<Catalogue, "parameters"> & {

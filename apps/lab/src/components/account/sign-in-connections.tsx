@@ -3,10 +3,10 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 
 import { getAccountConnections } from "../../modules/identity/presentation/account-connections.functions.ts";
 import { authClient } from "../../modules/identity/presentation/auth-client.ts";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card.tsx";
 
 interface Preview {
   challenge: string;

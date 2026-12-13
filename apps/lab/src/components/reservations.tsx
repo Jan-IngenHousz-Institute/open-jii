@@ -2,12 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 
 import { runTrackedRequest as runRequest } from "../modules/analytics/presentation/tracked-commands.ts";
 import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
 import type { Register, Unit } from "../modules/equipment/presentation/register-query.ts";
 import { RequestDialog, utcTime } from "./request-dialog.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 import { WorkflowDialog } from "./workflow-dialog.tsx";
 
 export function Reservations({ unit, register }: { unit: Unit; register: Register }) {

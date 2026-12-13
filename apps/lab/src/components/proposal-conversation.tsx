@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -16,7 +17,6 @@ import { sendProposalMessage } from "../modules/equipment/presentation/proposals
 import { invalidateProposalReads } from "./proposal-review.tsx";
 import { proposalError } from "./proposal-wizard.tsx";
 import { utcTime } from "./request-dialog.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 
 function eventText(event: ProposalDetail["history"][number]) {
   const p = event.payload;

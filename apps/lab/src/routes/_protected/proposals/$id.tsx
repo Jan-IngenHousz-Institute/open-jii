@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
 
@@ -12,7 +13,6 @@ import { ProposalConversation } from "../../../components/proposal-conversation.
 import { invalidateProposalReads, ProposalReview } from "../../../components/proposal-review.tsx";
 import { ProposalUnits } from "../../../components/proposal-units.tsx";
 import { proposalError } from "../../../components/proposal-wizard.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card.tsx";
 import {
   Dialog,
   DialogContent,

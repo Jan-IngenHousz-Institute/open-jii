@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
@@ -16,7 +17,6 @@ import { reviewDeploymentProposal } from "../modules/equipment/presentation/prop
 import { registerQuery } from "../modules/equipment/presentation/register-query.ts";
 import { proposalError } from "./proposal-wizard.tsx";
 import { Capacity } from "./request-dialog.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 
 export async function invalidateProposalReads(client: ReturnType<typeof useQueryClient>) {
   await Promise.all(

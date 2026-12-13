@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 
 import { DataTable } from "../../../components/data-table.tsx";
 import type { DataColumn } from "../../../components/data-table.tsx";
@@ -12,7 +13,6 @@ import {
   KitRuleEditor,
 } from "../../../components/kit-rule-editor.tsx";
 import { utcTime } from "../../../components/request-dialog.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card.tsx";
 import {
   kitBasisLabels,
   kitConditionLabels,

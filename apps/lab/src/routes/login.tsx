@@ -2,16 +2,16 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
-
-import { OpenJiiLogo } from "../components/openjii-logo.tsx";
-import { PublicLayout } from "../components/public-layout.tsx";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "../components/ui/card.tsx";
+} from "@repo/ui/components/card";
+
+import { OpenJiiLogo } from "../components/openjii-logo.tsx";
+import { PublicLayout } from "../components/public-layout.tsx";
 import { Markdown } from "../lib/markdown.tsx";
 import { loginCopy } from "../lib/marketing-content.ts";
 import { publicMeta } from "../lib/public-meta.ts";
