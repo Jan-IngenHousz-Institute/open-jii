@@ -1,4 +1,5 @@
-FROM docker.io/library/node:26-alpine AS alpine
+# node:26-alpine
+FROM docker.io/library/node@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS alpine
 ARG APK_REFRESH
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tini
 
