@@ -35,6 +35,10 @@ pnpm --filter lab dev
 
 Visit <http://localhost:3100>. **Open Lab** takes you to the private dashboard or sign-in. Current terms are required for private workflows. Pending, rejected and revoked accounts can see their own request at `/access`. Account rights remain available at `/account`.
 
+## Shared UI
+
+Lab imports components from `@repo/ui/components/*` and the shared theme in `src/styles.css`. Keep `@repo/ui` in `devDependencies`. Vite and Nitro compile its TypeScript source into the browser and server bundles. Moving it to `dependencies` makes `pnpm deploy --prod` copy unused chart, map and editor packages into the runtime image.
+
 ## Check a change
 
 **Give each test run its own disposable PostgreSQL 16 cluster.** Run only one fixture provisioner per cluster. Tests create different databases, but `ALTER ROLE equipment_runtime` changes the same cluster-wide role. Two suites sharing a cluster can fail with `tuple concurrently updated`.
