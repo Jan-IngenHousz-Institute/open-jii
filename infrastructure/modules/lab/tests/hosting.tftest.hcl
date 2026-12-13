@@ -51,6 +51,12 @@ variables {
 run "dev" {
   command = plan
   assert {
+    condition = aws_cloudfront_function.canonical.code == templatefile("canonical.js.tftpl", {
+      canonical_host = jsonencode("lab.dev.openjii.org"), dev = true
+    })
+    error_message = "The dev edge must run the tested cookie filter and dev redirect."
+  }
+  assert {
     condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID"] :
     alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k] && !contains(keys(job.environment), "NODE_ENV") && job.environment.LAB_ENVIRONMENT == var.environment])])
     error_message = "All Lab jobs must carry the same hosted identity as the service."
@@ -158,6 +164,17 @@ run "prod_live" {
   assert {
     condition     = length(aws_route53_record.lab) == 2 && local.web.NOTIFICATIONS_DELIVERY == "enabled" && local.web.SYNC_INTERVAL_MINUTES == "180" && contains(keys(local.web_secrets), "DATABRICKS_HOST") && !contains(keys(local.jobs.bootstrap.secrets), "DATABRICKS_HOST")
     error_message = "Only the live production service may receive worker credentials."
+  }
+  assert {
+    condition = aws_cloudfront_function.canonical.code == templatefile("canonical.js.tftpl", {
+      canonical_host = jsonencode("lab.openjii.org"), dev = false
+      }) && alltrue([for behavior in concat(
+        tolist(aws_cloudfront_distribution.app.default_cache_behavior),
+        tolist(aws_cloudfront_distribution.app.ordered_cache_behavior)
+        ) : anytrue([for fn in behavior.function_association :
+          fn.event_type == "viewer-request" && fn.function_arn == aws_cloudfront_function.canonical.arn
+    ])])
+    error_message = "Run the tested production handler before both app and asset origin requests."
   }
 }
 run "refuse_premature_cutover" {

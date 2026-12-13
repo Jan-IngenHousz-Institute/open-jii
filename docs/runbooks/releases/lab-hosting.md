@@ -605,7 +605,7 @@ Counts cover the hosting branch before the app layers join it.
 | OpenTofu | 12 new `.tf` files (two environment entries, seven Lab module files, one foundation policy, two test fixtures), five existing `.tf` files changed, two stage JSON files and two Seeds gates. |
 | Workflows | Four new workflows (Lab deploy and the three operations above), seven existing workflows changed and one edited OpenNext composite action. |
 | Python | Five standard-library helpers and one test file under `.github/lab/`. |
-| JavaScript | A provisioning script and integration test in `infrastructure/modules/lab`, the candidate probe in `.github/lab` and one edge template. The existing docs workflow guard changed. |
+| JavaScript | A provisioning script, integration test, edge template and redirect tests in `infrastructure/modules/lab` and the candidate probe in `.github/lab`. The existing docs workflow guard changed. |
 | Shell and SQL | Three Bash test runners, a Compose fixture and one platform access SQL script. |
 | Tests | Four OpenTofu test files with six Lab module, one IAM and 11 root cases, a PostgreSQL 16 integration test, 15 Python cases, two edited auth test files and the extended release guard. |
 
@@ -622,6 +622,7 @@ standard Python and AWS CLI. Application code and its build remain Node and pnpm
 | `security.py` | Compares every running task digest with the same release record and checks alarm and scan responses without an app checkout build. |
 
 The `deploy_workflow_guard` job in `.github/workflows/pr.yml` runs the docs guard,
+22 redirect and cookie checks (`node --test infrastructure/modules/lab/tests/canonical.test.mjs`),
 Ruff 0.17.6 lint and format checks and `python3 -B -m unittest discover -s .github/lab`.
 The original 11 dispatch tests are joined by digest, import writer and two claim tests.
 Local actionlint 1.7.12 reports `queue: max` in the four Lab workflows and

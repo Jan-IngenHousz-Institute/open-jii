@@ -461,6 +461,7 @@ jobs:
         shell: bash
         run: |
           pnpm --filter docs check-deploy-workflow
+          node --test infrastructure/modules/lab/tests/canonical.test.mjs
           uvx ruff@0.17.6 check .github/lab
           uvx ruff@0.17.6 format --check .github/lab
           python3 -B -m unittest discover -s .github/lab
