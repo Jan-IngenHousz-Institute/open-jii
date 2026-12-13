@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { databaseConfig } from "./config.ts";
+import { databaseConfig, databaseTimeouts } from "./config.ts";
 
 it("encodes split database credentials and requires verified TLS by default", () => {
 	const result = databaseConfig({
@@ -33,4 +33,11 @@ it("allows managed secret credentials only for split DB settings and keeps full 
 	expect(() => databaseConfig({ ...env, DB_SECRET_ARN: undefined })).toThrow(
 		"DB_PASSWORD or DB_SECRET_ARN",
 	);
+});
+
+it("limits idle connections while allowing a paused database time to resume", () => {
+	expect(databaseTimeouts({})).toEqual({ idle_timeout: 60, connect_timeout: 60 });
+	expect(databaseTimeouts({ DB_IDLE_TIMEOUT_SECONDS: "120" }).idle_timeout).toBe(120);
+	for (const value of ["", "0", "-1", "1.5", "60s", "2147484"])
+		expect(() => databaseTimeouts({ DB_IDLE_TIMEOUT_SECONDS: value })).toThrow("DB_IDLE_TIMEOUT_SECONDS");
 });

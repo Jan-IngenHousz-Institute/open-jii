@@ -7,7 +7,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { z } from "zod";
-import { databaseConfig } from "../src/db/config.ts";
+import { databaseConfig, databaseTimeouts } from "../src/db/config.ts";
 import * as schema from "../src/db/schema.ts";
 import {
 	authoredSeedTables,
@@ -364,6 +364,7 @@ async function main() {
 		);
 		const config = databaseConfig(process.env);
 		client = postgres(config.url, {
+			...databaseTimeouts(process.env),
 			max: 1,
 			ssl: {
 				ca: readFileSync(config.caFile, "utf8"),

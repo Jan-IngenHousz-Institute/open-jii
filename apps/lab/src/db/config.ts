@@ -1,3 +1,12 @@
+export function databaseTimeouts(env: Record<string, string | undefined>) {
+	const raw = env.DB_IDLE_TIMEOUT_SECONDS ?? "60";
+	const seconds = Number(raw);
+	if (!/^[1-9]\d*$/.test(raw) || seconds * 1000 > 2 ** 31 - 1)
+		throw new Error("DB_IDLE_TIMEOUT_SECONDS must be a positive whole number within the Node timer range");
+	// A paused Aurora cluster may need longer than the 30s postgres.js default to resume.
+	return { idle_timeout: seconds, connect_timeout: 60 };
+}
+
 export function databaseConfig(env: Record<string, string | undefined>) {
 	let url = env.DATABASE_URL;
 	const splitConfig = !url;

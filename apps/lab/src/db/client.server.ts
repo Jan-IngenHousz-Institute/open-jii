@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { databaseConfig } from "./config.ts";
+import { databaseConfig, databaseTimeouts } from "./config.ts";
 import * as schema from "./schema.ts";
 import { rdsPassword } from "./secret-password.server.ts";
 export function createDatabase(
@@ -9,20 +9,16 @@ export function createDatabase(
 	ca?: string,
 	password?: () => Promise<string>,
 ) {
-	const client = postgres(url, {
-		max: 10,
+	const options = {
+		...databaseTimeouts(process.env),
 		ssl: ca ? { ca, rejectUnauthorized: true } : false,
 		...(password ? { password } : {}),
-	});
+	};
+	const client = postgres(url, { ...options, max: 10 });
 	return {
 		client,
 		db: drizzle(client, { schema }),
-		createSyncClient: () =>
-			postgres(url, {
-				max: 1,
-				ssl: ca ? { ca, rejectUnauthorized: true } : false,
-				...(password ? { password } : {}),
-			}),
+		createSyncClient: () => postgres(url, { ...options, max: 1 }),
 	};
 }
 let instance: ReturnType<typeof createDatabase> | undefined;
