@@ -25,16 +25,22 @@ Command.displayName = CommandPrimitive.displayName;
 const CommandDialog = ({
   children,
   commandProps,
+  dialogContentProps,
   ...props
 }: React.ComponentProps<typeof Dialog> & {
   /** Props forwarded to the inner <Command> (e.g. `shouldFilter`, controlled `value`). */
   commandProps?: React.ComponentPropsWithoutRef<typeof Command>;
+  dialogContentProps?: Omit<React.ComponentPropsWithoutRef<typeof DialogContent>, "children">;
 }) => {
   return (
     <Dialog {...props}>
       {/* DialogContent's close is positioned against its default p-6, which this
           sets to p-0, so it would land mid-search-row over the typed text. */}
-      <DialogContent showCloseButton={false} className="overflow-hidden p-0">
+      <DialogContent
+        {...dialogContentProps}
+        showCloseButton={false}
+        className={cn("overflow-hidden p-0", dialogContentProps?.className)}
+      >
         {/* One inset for the whole dialog, so the magnifier sits on the item-icon
             rail; icon sizes come from the components' own size-4. cmdk puts a
             plain-block [cmdk-list-sizer] between the list and its children, so a

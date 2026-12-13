@@ -64,6 +64,35 @@ describe("Command", () => {
 
       expect(screen.getByPlaceholderText("Search...")).toBeInTheDocument();
       expect(screen.getByText("Item 1")).toBeInTheDocument();
+      expect(screen.getByRole("dialog")).toHaveClass("overflow-hidden", "p-0");
+      expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    });
+
+    it("keeps the close button out of the search input even with a content override", () => {
+      render(
+        <CommandDialog open dialogContentProps={{ showCloseButton: true }}>
+          <CommandInput />
+        </CommandDialog>,
+      );
+
+      expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    });
+
+    it("forwards the dialog content focus handlers and merges its classes", async () => {
+      const onOpenAutoFocus = vi.fn();
+      const onCloseAutoFocus = vi.fn();
+      const { unmount } = render(
+        <CommandDialog
+          open
+          dialogContentProps={{ onOpenAutoFocus, onCloseAutoFocus, className: "max-w-xl" }}
+        >
+          <CommandInput />
+        </CommandDialog>,
+      );
+      expect(screen.getByRole("dialog")).toHaveClass("overflow-hidden", "p-0", "max-w-xl");
+      expect(onOpenAutoFocus).toHaveBeenCalledOnce();
+      unmount();
+      await vi.waitFor(() => expect(onCloseAutoFocus).toHaveBeenCalledOnce());
     });
 
     it("does not render content when closed", () => {
