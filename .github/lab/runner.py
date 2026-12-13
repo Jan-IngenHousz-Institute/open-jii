@@ -137,7 +137,7 @@ class Lab:
         (image,) = response["images"]
         digest = image["imageId"]["imageDigest"]
         require(re.fullmatch("sha256:[0-9a-f]{64}", digest))
-        return f"{self.registry}/{repo}${digest}"
+        return f"{self.registry}/{repo}@{digest}"
 
     def service(self):
         response = aws(

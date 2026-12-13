@@ -46,6 +46,20 @@ class LabTests(unittest.TestCase):
         self.no_cloud.start()
         self.addCleanup(self.no_cloud.stop)
 
+    def test_ecr_digest_matches_task_image_for_both_repositories(self):
+        lab = object.__new__(runner.Lab)
+        lab.registry = "registry"
+        lab.repo = "jii-instrument-tracking-dev"
+        digest = "sha256:" + "a" * 64
+        response = {"images": [{"imageId": {"imageDigest": digest}}]}
+        with patch("runner.aws", return_value=response):
+            for platform, repo in (
+                (False, lab.repo),
+                (True, "db-migration-runner-ecr"),
+            ):
+                image = lab.image(os.environ["RELEASE_SHA"], platform=platform)
+                self.assertEqual(image, f"registry/{repo}@{digest}")
+
     def test_dev_never_runs_disabled_sync(self):
         deploy.deploy(self.lab)
         self.assertEqual(
