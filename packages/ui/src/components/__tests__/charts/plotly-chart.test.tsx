@@ -918,15 +918,15 @@ describe("PlotlyChart", () => {
       const consoleSpy = vi.spyOn(console, "error");
 
       // Create a Plot component that triggers an error
-      mockPlotComponent = vi.fn((props) => {
+      mockPlotComponent = vi.fn(({ onError }: PlotParams) => {
         React.useEffect(() => {
           setTimeout(() => {
-            if (props.onError) {
+            if (onError) {
               const error = new Error("Rendering error occurred");
-              props.onError(error);
+              onError(error);
             }
           }, 10);
-        }, [props.onError]);
+        }, [onError]);
 
         return <div data-testid="plotly-plot">Plot with error</div>;
       });
@@ -949,15 +949,15 @@ describe("PlotlyChart", () => {
     it("handles WebGL-specific errors and disables WebGL", async () => {
       const consoleSpy = vi.spyOn(console, "error");
 
-      mockPlotComponent = vi.fn((props) => {
+      mockPlotComponent = vi.fn(({ onError }: PlotParams) => {
         React.useEffect(() => {
           setTimeout(() => {
-            if (props.onError) {
+            if (onError) {
               const error = new Error("WebGL context lost - gl-error occurred");
-              props.onError(error);
+              onError(error);
             }
           }, 10);
-        }, [props.onError]);
+        }, [onError]);
 
         return <div data-testid="plotly-plot">WebGL Plot with error</div>;
       });
@@ -985,15 +985,15 @@ describe("PlotlyChart", () => {
     it("handles errors with 'gl-' prefix correctly", async () => {
       const consoleSpy = vi.spyOn(console, "error");
 
-      mockPlotComponent = vi.fn((props) => {
+      mockPlotComponent = vi.fn(({ onError }: PlotParams) => {
         React.useEffect(() => {
           setTimeout(() => {
-            if (props.onError) {
+            if (onError) {
               const error = new Error("gl-texture allocation failed");
-              props.onError(error);
+              onError(error);
             }
           }, 10);
-        }, [props.onError]);
+        }, [onError]);
 
         return <div data-testid="plotly-plot">GL Error Plot</div>;
       });
@@ -1021,15 +1021,15 @@ describe("PlotlyChart", () => {
     it("handles errors with undefined message", async () => {
       const consoleSpy = vi.spyOn(console, "error");
 
-      mockPlotComponent = vi.fn((props) => {
+      mockPlotComponent = vi.fn(({ onError }: PlotParams) => {
         React.useEffect(() => {
           setTimeout(() => {
-            if (props.onError) {
+            if (onError) {
               const error = { name: "CustomError" } as Error;
-              props.onError(error);
+              onError(error);
             }
           }, 10);
-        }, [props.onError]);
+        }, [onError]);
 
         return <div data-testid="plotly-plot">Undefined Error Plot</div>;
       });
