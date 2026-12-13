@@ -456,7 +456,9 @@ jobs:
 
       - name: Check the deploy workflows
         shell: bash
-        run: pnpm --filter docs check-deploy-workflow
+        run: |
+          pnpm --filter docs check-deploy-workflow
+          python3 -B -m unittest discover -s .github/lab
 
   checks:
     name: ${{ matrix.label }}

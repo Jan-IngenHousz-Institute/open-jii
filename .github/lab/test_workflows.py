@@ -1,0 +1,222 @@
+"""Offline release and operations tests. All cloud boundaries are replaced."""
+
+import json
+import os
+import unittest
+from unittest.mock import Mock, call, patch
+
+import deploy
+import privacy_task
+import restore
+import runner
+import security
+
+verify_health = deploy.verify
+
+
+class LabTests(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(
+            os.environ, RELEASE_SHA="a" * 40, GITHUB_RUN_ID="10", GITHUB_RUN_ATTEMPT="1"
+        )
+        env.start()
+        self.addCleanup(env.stop)
+        self.lab = Mock(target="dev", stage="live", path="/lab/dev")
+        self.lab.config = {
+            "active": True,
+            "imported": True,
+            "telemetry": False,
+            "service": "lab-dev",
+        }
+        self.lab.service.return_value = {
+            "desiredCount": 1,
+            "taskDefinition": "old",
+            "deployments": [{}],
+        }
+        self.lab.render.side_effect = lambda key, image: key
+        self.lab.image.return_value = "pinned"
+        for name in ("update", "verify", "save", "image_version", "parameter"):
+            mock = patch.object(deploy, name)
+            setattr(self, name, mock.start())
+            self.addCleanup(mock.stop)
+        self.no_cloud = patch(
+            "runner.subprocess.run",
+            side_effect=AssertionError("unexpected external call"),
+        )
+        self.no_cloud.start()
+        self.addCleanup(self.no_cloud.stop)
+
+    def test_dev_never_runs_disabled_sync(self):
+        deploy.deploy(self.lab)
+        self.assertEqual(
+            self.lab.run.call_args_list,
+            [
+                call("provision", "provision"),
+                call("migrate", "migrate"),
+                call("bootstrap", "bootstrap"),
+            ],
+        )
+        self.update.assert_called_once_with(self.lab, "web", 1)
+        self.verify.assert_called_once()
+
+    def test_prepare_stays_stopped(self):
+        self.lab.stage = "prepare"
+        self.lab.service.return_value["desiredCount"] = 0
+        deploy.deploy(self.lab)
+        self.assertEqual(self.lab.run.call_count, 2)
+        self.update.assert_not_called()
+        self.verify.assert_not_called()
+
+    def test_failed_migration_blocks_rollout(self):
+        self.lab.run.side_effect = [None, RuntimeError()]
+        with self.assertRaises(RuntimeError):
+            deploy.deploy(self.lab)
+        self.update.assert_not_called()
+
+    def test_failed_readiness_rolls_back(self):
+        self.verify.side_effect = ValueError()
+        with self.assertRaises(ValueError):
+            deploy.deploy(self.lab)
+        self.assertEqual(
+            self.update.call_args_list,
+            [call(self.lab, "web", 1), call(self.lab, "old", 1)],
+        )
+        self.save.assert_not_called()
+
+    def test_first_prod_rollout_needs_bound_import(self):
+        self.lab.target = "prod"
+        self.lab.stage = "imported"
+        self.lab.config["active"] = False
+        self.lab.service.return_value["desiredCount"] = 0
+        evidence = {
+            "verified": True,
+            "image": "stale",
+            "sha": os.environ["RELEASE_SHA"],
+        }
+        self.parameter.return_value = evidence
+        with self.assertRaises(ValueError):
+            deploy.deploy(self.lab)
+        self.lab.run.assert_not_called()
+        evidence["image"] = "pinned"
+        deploy.deploy(self.lab)
+        self.verify.assert_not_called()
+        self.assertEqual(self.lab.run.call_args.args[2][:2], ["node", "-e"])
+
+    def test_health_must_match_both_identifiers(self):
+        with patch("deploy.http.client.HTTPSConnection") as conn:
+            response = conn.return_value.getresponse.return_value
+            response.status = 200
+            for key, wrong in (
+                ("revision", "other"),
+                ("version", "other"),
+                ("db", False),
+                ("ok", False),
+            ):
+                data = {
+                    "ok": True,
+                    "db": True,
+                    "version": "v",
+                    "revision": "sha",
+                    key: wrong,
+                }
+                response.read.return_value = json.dumps(data)
+                with self.assertRaises(ValueError):
+                    verify_health("https://lab.dev.openjii.org", "v", "sha")
+
+    def test_task_exit_must_succeed(self):
+        lab = object.__new__(runner.Lab)
+        lab.cluster = "lab"
+        lab.config = {"sg": "group", "subnets": ["private"]}
+        task = {
+            "taskArn": "task",
+            "startedBy": "lab-10-1",
+            "taskDefinitionArn": "arn",
+            "lastStatus": "STOPPED",
+            "containers": [{"name": "privacy", "exitCode": 1}],
+        }
+        with (
+            patch("runner.aws", return_value={"tasks": [task]}),
+            patch("runner.time.sleep"),
+            self.assertRaises(ValueError),
+        ):
+            lab.run("arn", "privacy")
+
+    def test_expired_reused_or_changed_preview(self):
+        binding = {
+            "request": {"operation": "erase"},
+            "actor": "reviewer",
+            "release": "image",
+        }
+        evidence = {
+            "binding": binding,
+            "completed": 100,
+            "execute": False,
+            "result": {},
+            "run": "10",
+        }
+        self.assertEqual(privacy_task.bind_preview(evidence, binding, "11", 101), {})
+        for params in ((binding, "10", 101), (binding, "11", 86500), ({}, "11", 101)):
+            with self.assertRaises(ValueError):
+                privacy_task.bind_preview(evidence, *params)
+
+    def test_private_request_and_projection(self):
+        request = {
+            "operation": "erase",
+            "caseId": "00000000-0000-0000-0000-000000000000",
+            "operatorId": "op",
+        }
+        privacy_task.validate_request(request)
+        with self.assertRaises(ValueError):
+            privacy_task.validate_request({**request, "command": ["arbitrary"]})
+        counts = dict.fromkeys(privacy_task.COUNT_FIELDS, 0)
+        data = {
+            "caseId": request["caseId"],
+            "execute": False,
+            "tombstone": "erased:" + request["caseId"],
+            **counts,
+        }
+        selected = {**request, "execute": False}
+        self.assertEqual(
+            privacy_task.result_projection([{"message": json.dumps(data)}], selected),
+            {"counts": counts},
+        )
+        with self.assertRaises(ValueError):
+            privacy_task.result_projection(
+                [{"message": json.dumps({**data, "extra": True})}], selected
+            )
+
+    def test_restore_refuses_live_or_public(self):
+        with self.assertRaises(ValueError):
+            restore.isolated_cluster(
+                "1-2", {"DBInstanceIdentifier": "live"}, {}, "production"
+            )
+        name = "jii-instrument-tracking-drill-1-2"
+        instance = {
+            "DBInstanceIdentifier": name,
+            "DBClusterIdentifier": name,
+            "PubliclyAccessible": True,
+        }
+        cluster = {"DBClusterIdentifier": name, "Engine": "aurora-postgresql"}
+        with self.assertRaises(ValueError):
+            restore.isolated_cluster("1-2", instance, cluster, "production")
+
+    def test_security_refuses_running_image_drift(self):
+        self.lab.current.return_value = {"image": "repo@expected", "web": "web"}
+        with (
+            patch(
+                "security.aws",
+                side_effect=[
+                    {"taskArns": ["a"]},
+                    {
+                        "tasks": [
+                            {
+                                "taskDefinitionArn": "web",
+                                "containers": [{"imageDigest": "wrong"}],
+                            }
+                        ]
+                    },
+                ],
+            ),
+            self.assertRaises(ValueError),
+        ):
+            security.security(self.lab)

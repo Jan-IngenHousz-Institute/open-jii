@@ -1,0 +1,77 @@
+name: Lab security
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        required: true
+        options: [dev, prod]
+
+permissions:
+  contents: read
+
+jobs:
+  target:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.stage.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: stage
+        env:
+          TARGET: ${{ inputs.environment || 'prod' }}
+        run: |
+          [[ "$TARGET" == dev || "$TARGET" == prod ]]
+          STAGE=$(jq -er .lab_stage "infrastructure/env/$TARGET/lab.auto.tfvars.json")
+          if [[ "$STAGE" == live ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            echo "::error::Lab is not active in this environment"
+            exit 1
+          fi
+  check:
+    needs: target
+    if: needs.target.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'prod' }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: lab-${{ inputs.environment || 'prod' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[
+              {"Effect":"Allow","Action":"ssm:GetParameter","Resource":["arn:aws:ssm:*:*:parameter/lab/*/deployment","arn:aws:ssm:*:*:parameter/lab/*/released"]},
+              {"Effect":"Allow","Action":["ecs:DescribeServices","ecs:DescribeTaskDefinition","ecs:ListTasks","ecs:DescribeTasks","ecr:GetAuthorizationToken","ecr:BatchGetImage","ecr:GetDownloadUrlForLayer","ecr:BatchCheckLayerAvailability","ecr:DescribeImageScanFindings","cloudwatch:DescribeAlarms"],"Resource":"*"}]}
+      - uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783
+      - name: Run Lab security
+        id: operation
+        env:
+          LAB_TARGET: ${{ inputs.environment || 'prod' }}
+        run: python3 .github/lab/security.py
+      - name: Rescan the running digest with current vulnerability data
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.operation.outputs.image }}
+          format: json
+          output: ${{ runner.temp }}/lab-scan.json
+          exit-code: 1
+          severity: CRITICAL,HIGH
+          vuln-type: os,library
+          ignore-unfixed: true
+          trivyignores: .trivyignore.docker-images.yaml

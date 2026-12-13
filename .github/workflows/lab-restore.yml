@@ -1,0 +1,65 @@
+name: Lab restore
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        required: true
+        options: [dev, prod]
+      drill:
+        description: Approved isolated drill ID (digits-digits)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  target:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.stage.outputs.enabled }}
+    environment: ${{ inputs.environment == 'prod' && 'prod-approval' || 'dev' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: stage
+        env:
+          TARGET: ${{ inputs.environment || 'prod' }}
+        run: |
+          [[ "$TARGET" == dev || "$TARGET" == prod ]]
+          STAGE=$(jq -er .lab_stage "infrastructure/env/$TARGET/lab.auto.tfvars.json")
+          if [[ "$STAGE" == live || "$STAGE" == imported ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            echo "::error::Lab is not active in this environment"
+            exit 1
+          fi
+  run:
+    needs: target
+    if: needs.target.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'prod' }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: lab-${{ inputs.environment || 'prod' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      - name: Run Lab restore
+        id: operation
+        env:
+          LAB_TARGET: ${{ inputs.environment || 'prod' }}
+          DRILL: ${{ inputs.drill }}
+        run: python3 .github/lab/restore.py
