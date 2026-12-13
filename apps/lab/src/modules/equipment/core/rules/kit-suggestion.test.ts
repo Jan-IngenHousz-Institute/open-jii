@@ -6,7 +6,8 @@ import {
   kitRuleSchema,
   kitRuleSetSchema,
 } from "../models/kit-rule.ts";
-import { type ProposalAnswers, proposalAnswers } from "../models/proposal.ts";
+import { proposalAnswers } from "../models/proposal.ts";
+import type { ProposalAnswers } from "../models/proposal.ts";
 import { suggestKit } from "./kit-suggestion.ts";
 import { loanDays, loanWindow } from "./proposal-loan.ts";
 

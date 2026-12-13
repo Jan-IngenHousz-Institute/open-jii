@@ -4,10 +4,8 @@ import { randomUUID } from "node:crypto";
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
 import { SeedError } from "../../../core/models/seed-error.ts";
-import {
-  type RecordSeedStockInput,
-  recordSeedStockSchema,
-} from "../../../core/models/stock-command.ts";
+import { recordSeedStockSchema } from "../../../core/models/stock-command.ts";
+import type { RecordSeedStockInput } from "../../../core/models/stock-command.ts";
 import { formatSeedAmount, parseSeedAmount } from "../../../core/rules/seed-amount.ts";
 import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
 import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";

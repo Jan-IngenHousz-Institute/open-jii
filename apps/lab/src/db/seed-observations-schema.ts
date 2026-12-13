@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn,
   bigint,
   check,
   customType,
@@ -9,13 +8,13 @@ import {
   index,
   integer,
   numeric,
-  type PgTableExtraConfigValue,
   pgTable,
   text,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { AnyPgColumn, PgTableExtraConfigValue } from "drizzle-orm/pg-core";
 
 import type {
   ObservationDefinition,

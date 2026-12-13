@@ -1,12 +1,7 @@
 import { z } from "zod";
 
-import {
-  experimentUrl,
-  type ProposalContents,
-  type ProposalDraftState,
-  type ProposalRecord,
-  proposalDraftState,
-} from "../models/proposal.ts";
+import { experimentUrl, proposalDraftState } from "../models/proposal.ts";
+import type { ProposalContents, ProposalDraftState, ProposalRecord } from "../models/proposal.ts";
 import { emptyProposalDraft } from "./proposal-answers.ts";
 export function proposalDraftProjection(state: ProposalDraftState) {
   const a = state.answers;

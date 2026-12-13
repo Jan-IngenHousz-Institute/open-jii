@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import type * as CryptoModule from "node:crypto";
 import { createHash, randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 
@@ -16,7 +17,7 @@ const state = vi.hoisted(() => ({
   ids: [] as `${string}-${string}-${string}-${string}-${string}`[],
 }));
 vi.mock("node:crypto", async (original) => {
-  const crypto = await original<typeof import("node:crypto")>();
+  const crypto = await original<typeof CryptoModule>();
   return {
     ...crypto,
     randomUUID: () => state.ids.shift() ?? crypto.randomUUID(),

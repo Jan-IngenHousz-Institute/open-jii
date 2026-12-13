@@ -1,5 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import type { AnalyticsConsent } from "../modules/analytics/core/models/analytics-consent.ts";
 import { getAnalytics } from "../modules/analytics/presentation/analytics-client.ts";

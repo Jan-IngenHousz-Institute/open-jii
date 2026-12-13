@@ -23,7 +23,7 @@ export const seedImportColumns = [
 ] as const;
 export type SeedImportColumn = (typeof seedImportColumns)[number];
 export type SeedImportCells = Record<SeedImportColumn, string>;
-export type SeedImportFields = {
+export interface SeedImportFields {
   genotypeCode: string | null;
   genotypeName: string | null;
   lotCode: string;
@@ -40,13 +40,13 @@ export type SeedImportFields = {
   room: string | null;
   cabinet: string | null;
   box: string | null;
-};
-export type ParsedSeedImportRow = {
+}
+export interface ParsedSeedImportRow {
   row: number;
   cells: SeedImportCells;
   errors: string[];
   fields: SeedImportFields | null;
-};
+}
 export type SeedImportPreviewRow = Omit<ParsedSeedImportRow, "fields"> & {
   state: "new" | "matching" | "error";
   genotypeId: string | null;
@@ -54,14 +54,14 @@ export type SeedImportPreviewRow = Omit<ParsedSeedImportRow, "fields"> & {
   packetId: string | null;
   placeId: string | null;
 };
-export type SeedImportPreview = {
+export interface SeedImportPreview {
   digest: string;
   previewHash: string;
   errors: string[];
   rows: SeedImportPreviewRow[];
   alreadyImported: boolean;
   importId: string | null;
-};
+}
 export const previewSeedImportSchema = z
   .object({ text: z.string().max(SEED_IMPORT_BYTES) })
   .strict();

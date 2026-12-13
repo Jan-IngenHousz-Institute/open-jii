@@ -14,10 +14,10 @@ import { listLotRecords } from "../use-cases/list-lot-records/list-lot-records.s
 import {
   JII_SEED_ORGANIZATION,
   requireSeedScope,
-  type SeedAuthorization,
   seedAuthorization,
   seedPilotAllows,
 } from "./seed-authorization.server.ts";
+import type { SeedAuthorization } from "./seed-authorization.server.ts";
 import { seedRead, seedWrite } from "./seed-store.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;

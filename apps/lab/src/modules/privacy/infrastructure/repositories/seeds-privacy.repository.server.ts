@@ -68,11 +68,11 @@ export async function redactSeedActors(
   return count;
 }
 
-type SeedTextPlan = {
+interface SeedTextPlan {
   table: string;
   beforeImage: string;
   changes: Record<string, string | string[]>;
-};
+}
 function references(value: unknown, expressions: RegExp[]): boolean {
   if (typeof value === "string") return expressions.some((pattern) => pattern.test(value));
   if (Array.isArray(value)) return value.some((entry) => references(entry, expressions));

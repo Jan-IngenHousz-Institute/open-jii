@@ -4,7 +4,8 @@ import type {
   SeedPacketBalance,
   SeedThresholdDefaults,
 } from "../models/status.ts";
-import { formatSeedAmount, parseSeedAmount, type SeedStockUnit } from "./seed-amount.ts";
+import { formatSeedAmount, parseSeedAmount } from "./seed-amount.ts";
+import type { SeedStockUnit } from "./seed-amount.ts";
 
 export function seedStatusUnit(value: string): SeedStockUnit {
   if (value !== "grams" && value !== "seeds") throw new SeedError("Invalid seed stock unit");

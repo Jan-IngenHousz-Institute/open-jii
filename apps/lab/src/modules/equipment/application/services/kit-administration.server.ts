@@ -1,10 +1,8 @@
 import type { Actor } from "../../../../common/transaction.server.ts";
 import { domainTransaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
-import {
-  type KitAdministrationInput,
-  kitAdministrationInput,
-} from "../../core/models/kit-administration.ts";
+import { kitAdministrationInput } from "../../core/models/kit-administration.ts";
+import type { KitAdministrationInput } from "../../core/models/kit-administration.ts";
 import { readKitAdministrationSnapshot } from "../../infrastructure/repositories/kit-administration.repository.server.ts";
 import { changeKitConsumable } from "../use-cases/change-kit-consumable/change-kit-consumable.server.ts";
 import { changeKitRule } from "../use-cases/change-kit-rule/change-kit-rule.server.ts";

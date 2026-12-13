@@ -7,12 +7,12 @@ import { authClient } from "../../modules/identity/presentation/auth-client.ts";
 import { Button } from "../ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card.tsx";
 
-type Preview = {
+interface Preview {
   challenge: string;
   expiresAt: string;
   name: string;
   email: string;
-};
+}
 export function SignInConnections({ userId, eligible }: { userId: string; eligible: boolean }) {
   const router = useRouter();
   const status = useQuery({

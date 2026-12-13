@@ -1,10 +1,8 @@
 import type { Transaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
 import { assetTypes } from "../../../../db/schema.ts";
-import {
-  type ReferenceTypeConflict,
-  referenceInstrumentTypes,
-} from "../../core/models/reference-types.ts";
+import { referenceInstrumentTypes } from "../../core/models/reference-types.ts";
+import type { ReferenceTypeConflict } from "../../core/models/reference-types.ts";
 export async function referenceTypePreflight(db: Database | Transaction) {
   const existing = await db.select().from(assetTypes);
   const conflicts: ReferenceTypeConflict[] = [];

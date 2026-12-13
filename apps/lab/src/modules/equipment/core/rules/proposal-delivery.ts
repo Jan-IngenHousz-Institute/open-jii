@@ -1,5 +1,5 @@
 /** One projection for the private queue and detail, including kit-only lines. */
-type Line = {
+interface Line {
   id: string;
   siteId: string;
   typeId: string | null;
@@ -10,13 +10,13 @@ type Line = {
   requestedQuantity: number;
   approvedQuantity: number | null;
   handedOverAt: Date | null;
-};
-type Custody = {
+}
+interface Custody {
   assetId: string;
   typeId: string;
   requestId: string | null;
   status: string;
-};
+}
 export function proposalLineDelivery<T extends Line>(lines: T[], custody: Custody[]) {
   const delivered = new Map<string, number>();
   const historical = custody.filter((row) => ["active", "ended"].includes(row.status));

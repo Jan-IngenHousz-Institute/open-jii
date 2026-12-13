@@ -1,12 +1,8 @@
 import { parse } from "csv-parse/sync";
 import { describe, expect, it } from "vitest";
 
-import {
-  type SeedTrialCsvRow,
-  seedTrialCsv,
-  seedTrialCsvColumns,
-  seedTrialCsvLimits,
-} from "./trial-csv.server.ts";
+import { seedTrialCsv, seedTrialCsvColumns, seedTrialCsvLimits } from "./trial-csv.server.ts";
+import type { SeedTrialCsvRow } from "./trial-csv.server.ts";
 
 describe("trial CSV", () => {
   it("writes one fixed header and preserves exact identifiers and multiline quoted cells", () => {

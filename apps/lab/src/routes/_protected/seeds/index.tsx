@@ -2,7 +2,8 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { type DataColumn, DataTable } from "../../../components/data-table.tsx";
+import { DataTable } from "../../../components/data-table.tsx";
+import type { DataColumn } from "../../../components/data-table.tsx";
 import { SeedLotFinder } from "../../../components/seeds/lot-finder.tsx";
 import { SeedRegistrationDialog } from "../../../components/seeds/registration-dialog.tsx";
 import { SeedCollectionDefaultsPanel } from "../../../components/seeds/status-panel.tsx";
@@ -12,10 +13,8 @@ import {
   seedFinderSearch,
 } from "../../../modules/seeds/core/models/finder.ts";
 import { seedFinderQuery } from "../../../modules/seeds/presentation/seeds-finder-query.ts";
-import {
-  type SeedOverview,
-  seedGenotypesQuery,
-} from "../../../modules/seeds/presentation/seeds-query.ts";
+import { seedGenotypesQuery } from "../../../modules/seeds/presentation/seeds-query.ts";
+import type { SeedOverview } from "../../../modules/seeds/presentation/seeds-query.ts";
 export const Route = createFileRoute("/_protected/seeds/")({
   validateSearch: seedFinderSearch,
   loaderDeps: ({ search }) => search,

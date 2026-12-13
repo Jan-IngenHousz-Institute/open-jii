@@ -5,7 +5,8 @@ import { defaultRoles } from "better-auth/plugins/admin/access";
 import { and, eq, gt } from "drizzle-orm";
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { domainTransaction, type Transaction } from "../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../common/transaction.server.ts";
+import type { Transaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
 import * as s from "../../../../db/schema.ts";
 import { isAdministrator } from "../../core/rules/auth-policy.ts";
@@ -236,9 +237,7 @@ export function auditedAdmin(db: Database, environment: Record<string, string | 
         }),
       );
     };
-    // A generic higher-order wrapper cannot express StrictEndpoint's conditional
-    // response overloads. Runtime behavior and endpoint metadata are unchanged.
-    return Object.assign(wrapped, endpoint) as E;
+    return Object.assign(wrapped, endpoint);
   }
   plugin.endpoints.setRole = wrap(plugin.endpoints.setRole, "user_role_set");
   plugin.endpoints.banUser = wrap(plugin.endpoints.banUser, "user_banned");

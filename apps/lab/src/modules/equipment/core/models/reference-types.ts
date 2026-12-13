@@ -65,7 +65,7 @@ export const referenceInstrumentTypes: (typeof assetTypes.$inferInsert)[] = [
     fieldSchema: { size: { type: "text", required: false } },
   },
 ];
-export type ReferenceTypeConflict = {
+export interface ReferenceTypeConflict {
   expectedKey: string;
   expectedPrefix: string;
   existingTypes: {
@@ -75,4 +75,4 @@ export type ReferenceTypeConflict = {
     labelPrefix: string;
   }[];
   notice: string;
-};
+}

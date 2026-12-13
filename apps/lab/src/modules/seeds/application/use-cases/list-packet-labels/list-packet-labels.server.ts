@@ -4,12 +4,8 @@ import { hostedLabelOrigin } from "../../../../../common/http/label-origin.ts";
 import type { Transaction } from "../../../../../common/transaction.server.ts";
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
-import {
-  SEED_LABEL_LIMIT,
-  type SeedLabel,
-  type SeedLabelSource,
-  seedLabelSource,
-} from "../../../core/models/label.ts";
+import { SEED_LABEL_LIMIT, seedLabelSource } from "../../../core/models/label.ts";
+import type { SeedLabel, SeedLabelSource } from "../../../core/models/label.ts";
 import type { SeedScope } from "../../../core/models/seed-access.ts";
 import { SeedError } from "../../../core/models/seed-error.ts";
 import { seedLabelUrl } from "../../../core/rules/label.ts";

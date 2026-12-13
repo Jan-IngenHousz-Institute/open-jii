@@ -12,9 +12,9 @@ import {
 } from "../../../../db/schema.ts";
 import {
   configuredAuthProviders,
-  type LoginProvider,
   providersForDelivery,
 } from "../../core/rules/auth-config.server.ts";
+import type { LoginProvider } from "../../core/rules/auth-config.server.ts";
 
 export function providerIdentityFingerprint(provider: string, subject: string) {
   return createHash("sha256")

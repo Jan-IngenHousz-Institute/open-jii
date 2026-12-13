@@ -1,10 +1,10 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
-import {
-  type SeedHistoryEvent,
-  type SeedHistoryFilter,
-  seedHistoryFilter,
+import { seedHistoryFilter } from "../../modules/seeds/core/models/history.ts";
+import type {
+  SeedHistoryEvent,
+  SeedHistoryFilter,
 } from "../../modules/seeds/core/models/history.ts";
 import { groupSeedHistory } from "../../modules/seeds/core/rules/history.ts";
 import { seedLotHistoryQuery } from "../../modules/seeds/presentation/seeds-history-query.ts";

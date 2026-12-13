@@ -3,10 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState } from "react";
 
-import {
-  type RecordSeedStockInput,
-  recordSeedStockSchema,
-} from "../../modules/seeds/core/models/stock-command.ts";
+import { recordSeedStockSchema } from "../../modules/seeds/core/models/stock-command.ts";
+import type { RecordSeedStockInput } from "../../modules/seeds/core/models/stock-command.ts";
 import { parseSeedAmount } from "../../modules/seeds/core/rules/seed-amount.ts";
 import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
 import {
@@ -27,13 +25,13 @@ import { Label } from "../ui/label.tsx";
 import { Textarea } from "../ui/textarea.tsx";
 
 type Stock = Awaited<ReturnType<typeof getSeedStock>>;
-type FormValues = {
+interface FormValues {
   kind: RecordSeedStockInput["kind"];
   correction: "delta" | "count_reset";
   correctsMovementId: string;
   amount: string;
   reason: string;
-};
+}
 const selectClass =
   "h-9 w-full rounded-md border border-muted-foreground bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring";
 const movementName = (kind: string) =>

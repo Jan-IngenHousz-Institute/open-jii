@@ -1,7 +1,7 @@
 import { configuredAuthProviders, githubIds } from "./auth-config.server.ts";
 import { bootstrapRole } from "./auth-policy.ts";
 
-type Identity = {
+interface Identity {
   retired?: boolean;
   providerId?: string;
   accountId?: string;
@@ -12,7 +12,7 @@ type Identity = {
   // Live JII membership proved for this subject in the creating request.
   // Saved organization ids never stand in for it.
   jiiMember?: boolean;
-};
+}
 
 // Called only for account creation or the explicit, one-time offline upgrade.
 // Returning sign-ins and saved membership decisions never run this policy again.

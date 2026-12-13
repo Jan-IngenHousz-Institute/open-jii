@@ -1,9 +1,9 @@
 import {
   parseRetentionCommand,
-  type RetentionCommand,
   retentionOperator,
   retentionUuid,
 } from "../src/modules/privacy/core/models/retention.ts";
+import type { RetentionCommand } from "../src/modules/privacy/core/models/retention.ts";
 
 // Defence in depth after Node startup, before database service imports. The main-
 // only OIDC role and reviewed command-override-only dispatcher are the boundary.

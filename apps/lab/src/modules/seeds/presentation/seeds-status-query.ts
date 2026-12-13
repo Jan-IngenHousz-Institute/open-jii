@@ -1,7 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import type { SeedStockFilter } from "../core/models/status.ts";
-import { type SeedQueryScope, seedPageRead } from "./seeds-query.ts";
+import { seedPageRead } from "./seeds-query.ts";
+import type { SeedQueryScope } from "./seeds-query.ts";
 import {
   getSeedLotStatus,
   getSeedLotStatuses,

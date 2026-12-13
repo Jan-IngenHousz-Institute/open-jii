@@ -3,7 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 
-import { type DataColumn, DataTable } from "../../components/data-table.tsx";
+import { DataTable } from "../../components/data-table.tsx";
+import type { DataColumn } from "../../components/data-table.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Input } from "../../components/ui/input.tsx";
 import { WorkflowDialog } from "../../components/workflow-dialog.tsx";
@@ -13,13 +14,13 @@ export const Route = createFileRoute("/_protected/locations")({
   loader: ({ context }) => context.queryClient.ensureQueryData(registerQuery),
   component: Locations,
 });
-type LocationRow = {
+interface LocationRow {
   id: string;
   name: string;
   address: string;
   kind: string;
   units: number;
-};
+}
 const columns: DataColumn<LocationRow>[] = [
   { id: "name", label: "Location", value: (row) => row.name },
   { id: "address", label: "Address", value: (row) => row.address },

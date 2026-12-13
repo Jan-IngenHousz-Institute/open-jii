@@ -8,16 +8,14 @@ import { eq } from "drizzle-orm";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 
-import { type Database, database } from "../../../../db/client.server.ts";
+import { database } from "../../../../db/client.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
 import * as schema from "../../../../db/schema.ts";
 import { seedGate } from "../../../seeds/core/rules/seeds-release-setting.server.ts";
 import { initialAccess } from "../../core/rules/access-policy.server.ts";
 import { configuredAuthProviders } from "../../core/rules/auth-config.server.ts";
-import {
-  type admittedProfile,
-  isAdministrator,
-  requireApproved,
-} from "../../core/rules/auth-policy.ts";
+import { isAdministrator, requireApproved } from "../../core/rules/auth-policy.ts";
+import type { admittedProfile } from "../../core/rules/auth-policy.ts";
 import {
   currentIdentity,
   isClosedProviderIdentity,

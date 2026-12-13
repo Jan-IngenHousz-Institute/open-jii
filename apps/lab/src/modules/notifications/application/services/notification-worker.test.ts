@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { once } from "node:events";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { hostedJobFixture } from "../../../../../scripts/hosted-fixture.ts";

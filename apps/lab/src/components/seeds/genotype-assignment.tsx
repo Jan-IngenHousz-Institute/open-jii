@@ -9,7 +9,8 @@ import {
   assignSeedCrossGenotype,
   getSeedCrossGenotypeOptions,
 } from "../../modules/seeds/presentation/seeds-genotype-assignment.functions.ts";
-import { type SeedQueryScope, seedPageRead } from "../../modules/seeds/presentation/seeds-query.ts";
+import { seedPageRead } from "../../modules/seeds/presentation/seeds-query.ts";
+import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
 import { Button } from "../ui/button.tsx";
 import {
   Dialog,
@@ -94,13 +95,13 @@ export function SeedGenotypeAssignment({
 }
 const payloadSchema = assignSeedCrossGenotypeInput.omit({ requestId: true });
 type Payload = z.infer<typeof payloadSchema>;
-type Values = {
+interface Values {
   kind: "existing" | "new";
   genotypeId: string;
   name: string;
   aliases: string;
   sourceReference: string;
-};
+}
 export function SeedGenotypeAssignmentForm({
   lotId,
   genotypes,

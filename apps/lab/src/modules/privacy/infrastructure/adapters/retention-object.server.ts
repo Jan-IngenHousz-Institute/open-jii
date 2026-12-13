@@ -1,22 +1,23 @@
-import { GetObjectCommand, type GetObjectCommandInput, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import type { GetObjectCommandInput } from "@aws-sdk/client-s3";
 import { z } from "zod";
 
 import {
   RETENTION_MAX_BYTES,
-  type RetentionBinding,
   retentionBinding,
   retentionObjectVersion,
   retentionUuid,
 } from "../../core/models/retention.ts";
+import type { RetentionBinding } from "../../core/models/retention.ts";
 import { parseRetentionManifest } from "./retention-manifest.server.ts";
 
-type ManifestResponse = {
+interface ManifestResponse {
   VersionId?: string;
   ContentLength?: number;
   ServerSideEncryption?: string;
   SSEKMSKeyId?: string;
   Body?: AsyncIterable<Uint8Array>;
-};
+}
 export type ManifestTransport = (
   input: GetObjectCommandInput,
   signal: AbortSignal,

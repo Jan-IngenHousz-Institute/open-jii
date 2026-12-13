@@ -1,11 +1,9 @@
-import { type Actor, domainTransaction } from "../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../common/transaction.server.ts";
+import type { Actor } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
 import { requireRole } from "../../../identity/core/rules/auth-policy.ts";
-import {
-  type WorkflowInput,
-  type WorkflowRun,
-  workflowSchema,
-} from "../../core/models/workflow.ts";
+import { workflowSchema } from "../../core/models/workflow.ts";
+import type { WorkflowInput, WorkflowRun } from "../../core/models/workflow.ts";
 import { addUnitNote } from "../use-cases/add-unit-note/add-unit-note.server.ts";
 import { attachOrDetachUnit } from "../use-cases/attach-or-detach-unit/attach-or-detach-unit.server.ts";
 import { changeUnitStatus } from "../use-cases/change-unit-status/change-unit-status.server.ts";

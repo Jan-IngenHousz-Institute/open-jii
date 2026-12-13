@@ -10,6 +10,7 @@ import { fleetScope, fleetStaleMinutes } from "../../core/rules/telemetry-config
 import { dailySql, devicesSql, refreshSql } from "./fleet-sql.ts";
 import { adaptFleetTables } from "./fleet-tables.server.ts";
 import { createTelemetrySource } from "./telemetry-source.server.ts";
+import type * as WarehouseReadinessModule from "./warehouse-readiness.server.ts";
 import { WarehouseReadinessError } from "./warehouse-readiness.server.ts";
 
 const driver = vi.hoisted(() => ({
@@ -24,7 +25,7 @@ const driver = vi.hoisted(() => ({
   cancel: vi.fn(),
 }));
 vi.mock("./warehouse-readiness.server.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./warehouse-readiness.server.ts")>()),
+  ...(await importOriginal<typeof WarehouseReadinessModule>()),
   ensureWarehouseReady: driver.readiness,
 }));
 vi.mock("@databricks/sql", () => ({

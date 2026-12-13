@@ -1,10 +1,8 @@
 import type { Transaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
 import type { OpenjiiOrganizationRole } from "../../core/models/openjii-organization-role.ts";
-import {
-  type AdministrationRefusal,
-  administrationMessages,
-} from "../../core/rules/administration-messages.ts";
+import { administrationMessages } from "../../core/rules/administration-messages.ts";
+import type { AdministrationRefusal } from "../../core/rules/administration-messages.ts";
 import { configuredAuthProviders, openjiiConfig } from "../../core/rules/auth-config.server.ts";
 import {
   checkOpenjiiOrganizationRole,
@@ -76,7 +74,10 @@ function refused(userId: string, reason: AdministrationRefusal) {
   } as const;
 }
 
-type Principal = { user: { id: string }; session: { id: string } };
+interface Principal {
+  user: { id: string };
+  session: { id: string };
+}
 
 // One request's headers carry one cookie set, so repeated gates in the same
 // request share an answer. Nothing is reused across requests.

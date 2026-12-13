@@ -2,6 +2,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
+import type * as ClientModule from "../../../db/client.server.ts";
 import * as s from "../../../db/schema.ts";
 import { testDatabase } from "../../../testing/database.ts";
 import { connectOpenjii, startOpenjiiMembership } from "../../../testing/openjii-membership.ts";
@@ -10,6 +11,7 @@ import { decideAccess } from "../application/use-cases/decide-access/decide-acce
 import { submitAccessRequest } from "../application/use-cases/submit-access-request/submit-access-request.server.ts";
 import { TERMS_VERSION } from "../core/models/terms-version.ts";
 import { takeObservedAdministrationRefusals } from "../infrastructure/better-auth/admin-membership.server.ts";
+import type * as AuthModule from "../infrastructure/better-auth/auth.server.ts";
 import { createAuth } from "../infrastructure/better-auth/auth.server.ts";
 
 // Exercise the real handler and shared auth bodies without the Start compiler/HTTP transport.
@@ -46,11 +48,11 @@ vi.mock("@tanstack/react-start/server", () => ({
   setResponseHeader: vi.fn(),
 }));
 vi.mock("../infrastructure/better-auth/auth.server.ts", async (original) => ({
-  ...(await original<typeof import("../infrastructure/better-auth/auth.server.ts")>()),
+  ...(await original<typeof AuthModule>()),
   auth: runtime.auth,
 }));
 vi.mock("../../../db/client.server.ts", async (original) => ({
-  ...(await original<typeof import("../../../db/client.server.ts")>()),
+  ...(await original<typeof ClientModule>()),
   database: runtime.database,
 }));
 

@@ -4,7 +4,8 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { type DataColumn, DataTable } from "../../../components/data-table.tsx";
+import { DataTable } from "../../../components/data-table.tsx";
+import type { DataColumn } from "../../../components/data-table.tsx";
 import { Badge } from "../../../components/ui/badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
@@ -16,14 +17,12 @@ import {
   assetFilters,
   filterUnits,
   statuses,
-  type Workflow,
 } from "../../../modules/equipment/core/models/workflow.ts";
+import type { Workflow } from "../../../modules/equipment/core/models/workflow.ts";
 import { locationLabel } from "../../../modules/equipment/core/rules/locations.ts";
 import { downloadCsv } from "../../../modules/equipment/presentation/csv.functions.ts";
-import {
-  registerQuery,
-  type Unit,
-} from "../../../modules/equipment/presentation/register-query.ts";
+import { registerQuery } from "../../../modules/equipment/presentation/register-query.ts";
+import type { Unit } from "../../../modules/equipment/presentation/register-query.ts";
 export const Route = createFileRoute("/_protected/assets/")({
   validateSearch: assetFilters,
   loader: ({ context }) => context.queryClient.ensureQueryData(registerQuery),

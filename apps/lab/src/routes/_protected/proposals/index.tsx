@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { type DataColumn, DataTable } from "../../../components/data-table.tsx";
+import { DataTable } from "../../../components/data-table.tsx";
+import type { DataColumn } from "../../../components/data-table.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import {
   proposalSettingLabels,

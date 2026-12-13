@@ -13,7 +13,8 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type ReactNode, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import { Button } from "./ui/button.tsx";
 import { Checkbox } from "./ui/checkbox.tsx";
@@ -31,13 +32,13 @@ const features = tableFeatures({
   sortedRowModel: createSortedRowModel(),
   sortFns: { text: sortFn_text },
 });
-export type DataColumn<T> = {
+export interface DataColumn<T> {
   id: string;
   label: string;
   sortable?: boolean;
   value: (row: T) => string | number;
   render?: (row: T) => ReactNode;
-};
+}
 export function DataTable<T extends { id: string }>({
   data,
   columns: definitions,

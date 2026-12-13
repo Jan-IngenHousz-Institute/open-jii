@@ -7,14 +7,16 @@ import { SeedError } from "../../core/models/seed-error.ts";
 import {
   formatSeedAmount,
   parseSeedAmount,
-  type SeedStockUnit,
   storedSeedAmount,
   storedStockUnit,
 } from "../../core/rules/seed-amount.ts";
+import type { SeedStockUnit } from "../../core/rules/seed-amount.ts";
 import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
-import { assertSeedCommandContext, type SeedCommandContext } from "./seed-command.server.ts";
+import { assertSeedCommandContext } from "./seed-command.server.ts";
+import type { SeedCommandContext } from "./seed-command.server.ts";
 import { seedTransactionState } from "./seed-store.server.ts";
 
+// oxlint-disable-next-line typescript/consistent-type-definitions -- JSON payloads require the implicit index signature of a type alias.
 type StockTarget = {
   id: string;
   packetId: string;
@@ -34,12 +36,12 @@ export type SeedStockMovementInput = StockTarget &
         correctsMovementId: string;
       }
   );
-export type SeedStockMovementResult = {
+export interface SeedStockMovementResult {
   id: string;
   packetId: string;
   before: string | null;
   after: string;
-};
+}
 
 /** No transaction, auth, receipt, or replay boundary is opened here. */
 export async function applyStockMovements(

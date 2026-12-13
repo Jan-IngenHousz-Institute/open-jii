@@ -1,5 +1,6 @@
 import type { Database } from "../../../../../db/client.server.ts";
-import { type SeedFinderInput, seedFinderInput } from "../../../core/models/finder.ts";
+import { seedFinderInput } from "../../../core/models/finder.ts";
+import type { SeedFinderInput } from "../../../core/models/finder.ts";
 import { readLotFinder } from "../../services/finder.server.ts";
 import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 import { seedRead } from "../../services/seed-store.server.ts";

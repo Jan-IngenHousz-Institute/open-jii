@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import * as s from "../../../db/schema.ts";

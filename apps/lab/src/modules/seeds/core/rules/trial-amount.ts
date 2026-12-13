@@ -1,5 +1,6 @@
 import { SeedError } from "../models/seed-error.ts";
-import { formatSeedAmount, parseSeedAmount, type SeedStockUnit } from "./seed-amount.ts";
+import { formatSeedAmount, parseSeedAmount } from "./seed-amount.ts";
+import type { SeedStockUnit } from "./seed-amount.ts";
 
 export function trialStockUnit(value: string): SeedStockUnit {
   if (value !== "grams" && value !== "seeds") throw new SeedError("Check the stock unit");

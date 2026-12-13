@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import type { Transaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";

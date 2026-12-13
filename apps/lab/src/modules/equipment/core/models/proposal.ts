@@ -211,8 +211,8 @@ export const proposalMessageInput = proposalIdentityInput.extend({
 });
 export type ProposalRecord = typeof s.proposals.$inferSelect;
 export type ProposalLine = typeof s.proposalLines.$inferSelect;
-export type ProposalContents = {
+export interface ProposalContents {
   sites: (typeof s.proposalSites.$inferSelect)[];
   lines: (ProposalLine & { siteKey: string; itemKey: string })[];
-};
+}
 export type ReviewProposalData = z.output<typeof reviewProposalInput>;

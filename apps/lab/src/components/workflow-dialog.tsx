@@ -6,16 +6,15 @@ import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
 import { runTrackedWorkflow as runWorkflow } from "../modules/analytics/presentation/tracked-commands.ts";
-import { type Workflow, workflowSchema } from "../modules/equipment/core/models/workflow.ts";
+import { workflowSchema } from "../modules/equipment/core/models/workflow.ts";
+import type { Workflow } from "../modules/equipment/core/models/workflow.ts";
 import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
-import {
-  type FieldValues,
-  type TypeFields,
-  validateTypeFields,
-} from "../modules/equipment/core/rules/type-fields.ts";
+import { validateTypeFields } from "../modules/equipment/core/rules/type-fields.ts";
+import type { FieldValues, TypeFields } from "../modules/equipment/core/rules/type-fields.ts";
 import { canonicalSerial } from "../modules/equipment/core/rules/unit-identity.ts";
 import type { Register } from "../modules/equipment/presentation/register-query.ts";
-import { type PanelChecks, PanelPolarityFields } from "./panel-polarity-fields.tsx";
+import { PanelPolarityFields } from "./panel-polarity-fields.tsx";
+import type { PanelChecks } from "./panel-polarity-fields.tsx";
 import { Button } from "./ui/button.tsx";
 import { Checkbox } from "./ui/checkbox.tsx";
 import { Choice } from "./ui/choice.tsx";
@@ -33,14 +32,14 @@ import { Label } from "./ui/label.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 
 type Action = Workflow["action"];
-type Field = {
+interface Field {
   key: string;
   label: string;
   required?: boolean;
   kind?: "text" | "textarea" | "datetime-local" | "date" | "select" | "checkbox";
   options?: string[];
   choices?: "types" | "people" | "projects" | "locations" | "ambytes" | "typeIds";
-};
+}
 const field = (key: string, label: string, required = false): Field => ({
   key,
   label,

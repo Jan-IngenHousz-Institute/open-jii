@@ -106,12 +106,12 @@ export function configuredAuthProviders(env: Record<string, string | undefined>)
   return providers;
 }
 
-export type OpenjiiConfig = {
+export interface OpenjiiConfig {
   authUrl: string;
   cookieName: string;
   loginUrl: string;
   adminOrgId: string;
-};
+}
 export function openjiiConfig(env: Record<string, string | undefined>): OpenjiiConfig {
   const auth = new URL(env.OPENJII_AUTH_URL ?? "");
   const login = new URL(env.OPENJII_LOGIN_URL ?? "");

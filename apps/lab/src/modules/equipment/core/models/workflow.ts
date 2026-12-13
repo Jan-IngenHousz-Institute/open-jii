@@ -192,9 +192,9 @@ export function filterUnits<
       (!filters.attention || unit.attention.length > 0),
   );
 }
-export type WorkflowRun = {
+export interface WorkflowRun {
   affected: string[];
   warnings?: string[];
   now: Date;
   fulfilledRequest?: { id: string; quantity: number };
-};
+}

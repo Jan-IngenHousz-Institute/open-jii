@@ -4,11 +4,8 @@ import type { Transaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
 import * as s from "../../../../db/schema.ts";
 import type { SeedScope } from "../../core/models/seed-access.ts";
-import {
-  type SeedPacketBalance,
-  type SeedThresholdDefaults,
-  seedLifecycleSchema,
-} from "../../core/models/status.ts";
+import { seedLifecycleSchema } from "../../core/models/status.ts";
+import type { SeedPacketBalance, SeedThresholdDefaults } from "../../core/models/status.ts";
 import { storedStockThreshold } from "../../core/rules/status-threshold.ts";
 import { deriveSeedLotStock } from "../../core/rules/status.ts";
 import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";

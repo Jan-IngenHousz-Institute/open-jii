@@ -1,13 +1,10 @@
 import {
   defaultKitParameters,
   defaultKitRules,
-  type KitNotice,
-  type KitParameters,
-  type KitRule,
-  type KitSuggestion,
   kitParametersSchema,
   kitRuleSetSchema,
 } from "../models/kit-rule.ts";
+import type { KitNotice, KitParameters, KitRule, KitSuggestion } from "../models/kit-rule.ts";
 import type { ProposalAnswers } from "../models/proposal.ts";
 import { proposalAnswers } from "../models/proposal.ts";
 import { loanDays } from "./proposal-loan.ts";

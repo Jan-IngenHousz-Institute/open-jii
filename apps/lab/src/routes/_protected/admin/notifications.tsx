@@ -6,10 +6,10 @@ import { Button } from "../../../components/ui/button.tsx";
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
-import {
-  type Channel,
-  type NotificationEvent,
-  notificationEvents,
+import { notificationEvents } from "../../../modules/notifications/core/models/notification.ts";
+import type {
+  Channel,
+  NotificationEvent,
 } from "../../../modules/notifications/core/models/notification.ts";
 import {
   getNotificationSettings,

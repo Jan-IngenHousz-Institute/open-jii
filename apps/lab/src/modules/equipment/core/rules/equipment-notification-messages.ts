@@ -1,13 +1,13 @@
 import type { NotificationMessage } from "../../../notifications/core/models/notification.ts";
 import { formatMessage } from "../../../notifications/core/rules/notification-messages.ts";
 
-export type OverdueAllocation = {
+export interface OverdueAllocation {
   borrower: string;
   assetTag: string;
   asset: string;
   dueAt: string;
   daysOverdue: number;
-};
+}
 type EquipmentNotificationMessage = Exclude<
   NotificationMessage,
   { event: "openjii_account_connected" } | { event: "access_requested"; reference: string }

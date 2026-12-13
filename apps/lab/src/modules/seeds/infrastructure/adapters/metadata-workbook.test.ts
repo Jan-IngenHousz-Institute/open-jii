@@ -9,13 +9,14 @@ import {
   seedMetadataFields,
 } from "../../core/models/metadata.ts";
 import { orderedMetadataFields } from "../../core/rules/metadata-fields.ts";
-import { type SeedMetadataRow, seedMetadataWorkbook } from "./metadata-workbook.server.ts";
+import { seedMetadataWorkbook } from "./metadata-workbook.server.ts";
+import type { SeedMetadataRow } from "./metadata-workbook.server.ts";
 
 const excelRequire = createRequire(createRequire(import.meta.url).resolve("exceljs/package.json"));
-type Zip = {
+interface Zip {
   files: Record<string, unknown>;
   file(name: string): { async(type: "string"): Promise<string> } | null;
-};
+}
 const row = (plot: string): SeedMetadataRow => ({
   plot_id: plot,
   lot_code: "LOT-001",

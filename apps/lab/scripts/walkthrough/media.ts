@@ -1,7 +1,10 @@
 export const publicMediaDirectory = "public/media/walkthrough";
 export const maxMediaBytes = 4 * 1024 * 1024;
 export const viewport = { width: 1280, height: 800 };
-export type Chapter = { title: string; seconds: number };
+export interface Chapter {
+  title: string;
+  seconds: number;
+}
 
 export function assertRecordingWorkspace(files: string[]) {
   if (

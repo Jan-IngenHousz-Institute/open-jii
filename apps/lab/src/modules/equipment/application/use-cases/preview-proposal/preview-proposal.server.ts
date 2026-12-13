@@ -1,7 +1,8 @@
 import type { Actor } from "../../../../../common/transaction.server.ts";
 import type { Database } from "../../../../../db/client.server.ts";
 import type { ProposalPreview } from "../../../core/models/proposal-preview.ts";
-import { type ProposalDraftState, proposalDraftState } from "../../../core/models/proposal.ts";
+import { proposalDraftState } from "../../../core/models/proposal.ts";
+import type { ProposalDraftState } from "../../../core/models/proposal.ts";
 import {
   requireProposalActor,
   requireProposalProjectSelection,

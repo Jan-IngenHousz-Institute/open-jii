@@ -1,4 +1,5 @@
-import { type Actor, domainTransaction } from "../../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Actor } from "../../../../../common/transaction.server.ts";
 import type { Database } from "../../../../../db/client.server.ts";
 import { writeEvent } from "../../../../equipment/application/services/register-events.server.ts";
 import { dismissOpenDiscoveries } from "../../../infrastructure/repositories/discoveries.repository.server.ts";

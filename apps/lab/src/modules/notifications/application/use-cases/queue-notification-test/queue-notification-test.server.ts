@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 
-import { type Actor, domainTransaction } from "../../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Actor } from "../../../../../common/transaction.server.ts";
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
 import { writeEvent } from "../../../../equipment/application/services/register-events.server.ts";

@@ -1,18 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
-import { SEED_LABEL_LIMIT, type SeedLabelSource } from "../../modules/seeds/core/models/label.ts";
+import { SEED_LABEL_LIMIT } from "../../modules/seeds/core/models/label.ts";
+import type { SeedLabelSource } from "../../modules/seeds/core/models/label.ts";
 import { addSeedLabelPackets } from "../../modules/seeds/core/rules/label.ts";
 import { getSeedLabelPacketIds } from "../../modules/seeds/presentation/seeds-labels.functions.ts";
 import { Button } from "../ui/button.tsx";
 
-type Queue = {
+interface Queue {
   ready: boolean;
   packetIds: string[];
   add: (source: SeedLabelSource) => Promise<void>;
   remove: (id: string) => void;
   clear: () => void;
-};
+}
 const Context = createContext<Queue | null>(null);
 export function SeedLabelQueueProvider({ children }: { children?: ReactNode }) {
   const [packetIds, setPacketIds] = useState<string[]>([]);

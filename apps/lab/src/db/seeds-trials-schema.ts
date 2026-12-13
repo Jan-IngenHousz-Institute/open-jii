@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn,
   check,
   date,
   foreignKey,
@@ -12,6 +11,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { user } from "./schema.ts";
 import { seedCollections, seedCommands, seedPackets } from "./seeds-schema.ts";
@@ -27,11 +27,11 @@ const identity = () => ({
     .default(sql`clock_timestamp()`)
     .notNull(),
 });
-type Scoped = {
+interface Scoped {
   organizationId: AnyPgColumn;
   collectionId: AnyPgColumn;
   id: AnyPgColumn;
-};
+}
 const scope = (t: Scoped, name: string) => [
   unique(`${name}_scope`).on(t.organizationId, t.collectionId, t.id),
   foreignKey({

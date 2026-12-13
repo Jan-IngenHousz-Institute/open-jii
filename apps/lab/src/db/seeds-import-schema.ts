@@ -11,7 +11,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { type JsonObject, user } from "./schema.ts";
+import { user } from "./schema.ts";
+import type { JsonObject } from "./schema.ts";
 import { seedCollections, seedCommands } from "./seeds-schema.ts";
 
 export const seedImports = pgTable(

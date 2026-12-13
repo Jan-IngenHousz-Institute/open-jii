@@ -1,4 +1,5 @@
-import { domainTransaction, type Transaction } from "../../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Transaction } from "../../../../../common/transaction.server.ts";
 import type { Database } from "../../../../../db/client.server.ts";
 import { writeEvent } from "../../../../equipment/application/services/register-events.server.ts";
 import type { Asset } from "../../../../equipment/core/models/unit.ts";
@@ -22,12 +23,12 @@ import {
 } from "../../../infrastructure/repositories/telemetry-reconciliation.repository.server.ts";
 
 const actor = "system:telemetry";
-type Fault = {
+interface Fault {
   code: string;
   present: boolean | undefined;
   severity: "warning" | "fault";
   message: string;
-};
+}
 const newer = (incoming: Date, existing: Date | null) => !existing || incoming > existing;
 function instant(value: string | undefined | null) {
   if (!value) return null;

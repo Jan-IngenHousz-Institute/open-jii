@@ -1,7 +1,8 @@
 import type { Actor } from "../../../../common/transaction.server.ts";
 import { domainTransaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
-import { type ReviewProposalInput, reviewProposalInput } from "../../core/models/proposal.ts";
+import { reviewProposalInput } from "../../core/models/proposal.ts";
+import type { ReviewProposalInput } from "../../core/models/proposal.ts";
 import { requireProposalVersion } from "../../core/rules/proposal-version.ts";
 import { addProposalLine } from "../use-cases/add-proposal-line/add-proposal-line.server.ts";
 import { approveProposal } from "../use-cases/approve-proposal/approve-proposal.server.ts";

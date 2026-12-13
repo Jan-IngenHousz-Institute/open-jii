@@ -1,13 +1,17 @@
 import { eq } from "drizzle-orm";
 
-import { domainTransaction, type Transaction } from "../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../common/transaction.server.ts";
+import type { Transaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
 import * as s from "../../../../db/schema.ts";
 import type { SeedScope } from "../../core/models/seed-access.ts";
 import { SeedError, seedFailure } from "../../core/models/seed-error.ts";
 import type { SeedAuthorization } from "./seed-authorization.server.ts";
 
-type SeedTransactionState = { failed: boolean; commandActive: boolean };
+interface SeedTransactionState {
+  failed: boolean;
+  commandActive: boolean;
+}
 const seedTransactions = new WeakMap<Transaction, SeedTransactionState>();
 export function seedTransactionState(tx: Transaction) {
   const state = seedTransactions.get(tx);

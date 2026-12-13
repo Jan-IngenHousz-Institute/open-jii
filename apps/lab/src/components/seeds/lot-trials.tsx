@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
-import {
-  type SeedTrialQueryScope,
-  seedLotTrialsQuery,
-} from "../../modules/seeds/presentation/seeds-trials-query.ts";
+import { seedLotTrialsQuery } from "../../modules/seeds/presentation/seeds-trials-query.ts";
+import type { SeedTrialQueryScope } from "../../modules/seeds/presentation/seeds-trials-query.ts";
 export function SeedLotTrials({
   lotId,
   queryScope,

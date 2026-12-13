@@ -2,11 +2,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
-import {
-  type CommitSeedImport,
-  commitSeedImportSchema,
-  SEED_IMPORT_FORMAT,
-} from "../../../core/models/import.ts";
+import { commitSeedImportSchema, SEED_IMPORT_FORMAT } from "../../../core/models/import.ts";
+import type { CommitSeedImport } from "../../../core/models/import.ts";
 import type { SeedScope } from "../../../core/models/seed-access.ts";
 import { SeedError } from "../../../core/models/seed-error.ts";
 import { importLotFields } from "../../../core/rules/import-fields.ts";
@@ -14,12 +11,11 @@ import { importHash } from "../../../infrastructure/adapters/import-parser.serve
 import { resolveImportRecords } from "../../services/import.server.ts";
 import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 import { runSeedCommand } from "../../services/seed-command.server.ts";
-import {
-  applyStockMovements,
-  type SeedStockMovementInput,
-} from "../../services/seed-stock.server.ts";
+import { applyStockMovements } from "../../services/seed-stock.server.ts";
+import type { SeedStockMovementInput } from "../../services/seed-stock.server.ts";
 import { seedWrite } from "../../services/seed-store.server.ts";
 
+// oxlint-disable-next-line typescript/consistent-type-definitions -- JSON payloads require the implicit index signature of a type alias.
 type ImportResult = {
   importId: string;
   alreadyImported: boolean;

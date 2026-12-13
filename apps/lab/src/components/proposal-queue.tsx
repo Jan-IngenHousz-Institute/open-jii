@@ -5,11 +5,10 @@ import {
   proposalSettingLabels,
   proposalStatusLabels,
 } from "../modules/equipment/core/models/proposal.ts";
-import {
-  type ProposalQueueRow,
-  proposalQueueQuery,
-} from "../modules/equipment/presentation/proposals-query.ts";
-import { type DataColumn, DataTable } from "./data-table.tsx";
+import { proposalQueueQuery } from "../modules/equipment/presentation/proposals-query.ts";
+import type { ProposalQueueRow } from "../modules/equipment/presentation/proposals-query.ts";
+import { DataTable } from "./data-table.tsx";
+import type { DataColumn } from "./data-table.tsx";
 import { Badge } from "./ui/badge.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 

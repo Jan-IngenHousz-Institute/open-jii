@@ -2,17 +2,18 @@ import { eq } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 
 import type { Transaction } from "../../../../common/transaction.server.ts";
-import { type JsonObject, seedCommands } from "../../../../db/schema.ts";
+import { seedCommands } from "../../../../db/schema.ts";
+import type { JsonObject } from "../../../../db/schema.ts";
 import type { SeedScope } from "../../core/models/seed-access.ts";
 import { SeedError } from "../../core/models/seed-error.ts";
 import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
 import { seedTransactionState } from "./seed-store.server.ts";
 
 const commandBrand = Symbol("seed-command");
-export type SeedCommandContext = {
+export interface SeedCommandContext {
   readonly [commandBrand]: true;
   readonly commandId: string;
-};
+}
 const commands = new WeakMap<
   SeedCommandContext,
   { tx: Transaction; scope: SeedScope; ready: boolean }

@@ -1,11 +1,7 @@
 import { z } from "zod";
 
-import {
-  type ObservationDefinition,
-  type ObservationValue,
-  observationDate,
-  observationDecimalSchema,
-} from "../models/observation.ts";
+import { observationDate, observationDecimalSchema } from "../models/observation.ts";
+import type { ObservationDefinition, ObservationValue } from "../models/observation.ts";
 import { SeedError } from "../models/seed-error.ts";
 import {
   formatObservationDecimal,

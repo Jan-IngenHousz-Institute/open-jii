@@ -6,9 +6,9 @@ import * as s from "../../../../../db/schema.ts";
 import { testDatabase } from "../../../../../testing/database.ts";
 import {
   JII_SEED_ORGANIZATION,
-  type SeedAuthorization,
   seedAuthorization,
 } from "../../services/seed-authorization.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 import { cancelSowing } from "../cancel-sowing/cancel-sowing.server.ts";
 import { createTrial } from "../create-trial/create-trial.server.ts";
 import { previewSowingList } from "../preview-sowing-list/preview-sowing-list.server.ts";

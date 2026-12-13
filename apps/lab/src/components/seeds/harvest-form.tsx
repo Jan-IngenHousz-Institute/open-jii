@@ -12,13 +12,13 @@ import { Input } from "../ui/input.tsx";
 import { Label } from "../ui/label.tsx";
 import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action.tsx";
 
-type Values = {
+interface Values {
   occurredOn: string;
   stockUnit: SeedStockUnit;
   amount: string;
   maternalLotId: string;
   paternalLotId: string;
-};
+}
 export type SeedCreationResult = Awaited<ReturnType<typeof recordSeedHarvest>>;
 export function SeedHarvestForm({
   sourceSowingId,

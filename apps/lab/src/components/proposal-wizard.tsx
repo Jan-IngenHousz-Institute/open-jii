@@ -5,11 +5,8 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 
 import type { ProposalPreview } from "../modules/equipment/core/models/proposal-preview.ts";
-import {
-  experimentUrl,
-  type ProposalDraftState,
-  proposalSettingLabels,
-} from "../modules/equipment/core/models/proposal.ts";
+import { experimentUrl, proposalSettingLabels } from "../modules/equipment/core/models/proposal.ts";
+import type { ProposalDraftState } from "../modules/equipment/core/models/proposal.ts";
 import {
   completeProposalAnswers,
   emptyProposalDraft,

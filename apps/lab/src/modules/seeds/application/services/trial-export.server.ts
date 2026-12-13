@@ -5,10 +5,8 @@ import * as s from "../../../../db/schema.ts";
 import type { SeedScope } from "../../core/models/seed-access.ts";
 import { SeedError } from "../../core/models/seed-error.ts";
 import { formatSeedAmount, parseSeedAmount } from "../../core/rules/seed-amount.ts";
-import {
-  type SeedTrialCsvRow,
-  seedTrialCsvLimits,
-} from "../../infrastructure/adapters/trial-csv.server.ts";
+import { seedTrialCsvLimits } from "../../infrastructure/adapters/trial-csv.server.ts";
+import type { SeedTrialCsvRow } from "../../infrastructure/adapters/trial-csv.server.ts";
 import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
 import { readSeedSowingObservationsInTransaction } from "./sowing-observations.server.ts";
 import { readSeedTrialSnapshot } from "./trial-snapshot.server.ts";

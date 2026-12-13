@@ -1,4 +1,5 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Slot as SlotPrimitive } from "radix-ui";
 import * as React from "react";
@@ -32,7 +33,7 @@ const SIDEBAR_WIDTH_TABLET = "14rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 
-type SidebarContextProps = {
+interface SidebarContextProps {
   state: "expanded" | "collapsed";
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -51,13 +52,13 @@ type SidebarContextProps = {
    */
   peeking: boolean;
   setPeeking: (peeking: boolean) => void;
-};
+}
 
-type StoredSidebarState = {
+interface StoredSidebarState {
   width?: number;
   collapsed?: boolean;
   defaultWidth?: number;
-};
+}
 
 function clampWidth(width: number) {
   return Math.max(SIDEBAR_WIDTH_MIN, Math.min(SIDEBAR_WIDTH_MAX, width));

@@ -2,7 +2,8 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { type DataColumn, DataTable } from "../../../../components/data-table.tsx";
+import { DataTable } from "../../../../components/data-table.tsx";
+import type { DataColumn } from "../../../../components/data-table.tsx";
 import { SeedTrialForm } from "../../../../components/seeds/trial-form.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
 import {

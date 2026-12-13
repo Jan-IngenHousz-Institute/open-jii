@@ -4,14 +4,17 @@ import type { SeedStockUnit } from "../rules/seed-amount.ts";
 
 export type SeedLotAttention = "unknown" | "normal" | "low" | "used_up";
 
-export type SeedThresholdDefaults = {
+export interface SeedThresholdDefaults {
   grams: string | null;
   seeds: string | null;
-};
+}
 
-export type SeedPacketBalance = { stockUnit: string; balance: string | null };
+export interface SeedPacketBalance {
+  stockUnit: string;
+  balance: string | null;
+}
 
-export type SeedLotStockProjection = {
+export interface SeedLotStockProjection {
   unit: SeedStockUnit | null;
   balance: string | null;
   attention: SeedLotAttention;
@@ -19,7 +22,7 @@ export type SeedLotStockProjection = {
   thresholdSource: "lot" | "collection" | "none";
   thresholdEditable: boolean;
   unknownReason: "no_packets" | "mixed_units" | "unknown_balance" | null;
-};
+}
 
 const reason = z.string().trim().min(1, "A reason is required").max(2000);
 

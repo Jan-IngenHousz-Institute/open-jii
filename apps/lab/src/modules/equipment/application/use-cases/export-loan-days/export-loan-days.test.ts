@@ -100,9 +100,9 @@ async function loan(
   return allocation;
 }
 async function rows(input = period) {
-  return parse(await exportLoanDays(store.db, admin, input), {
+  return parse<Record<string, string>>(await exportLoanDays(store.db, admin, input), {
     columns: true,
-  }) as Record<string, string>[];
+  });
 }
 async function audit() {
   return store.db.select().from(s.events).where(eq(s.events.kind, "loan_days_exported"));

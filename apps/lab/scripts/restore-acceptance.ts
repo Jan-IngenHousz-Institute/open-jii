@@ -1,11 +1,13 @@
 import { eq, sql } from "drizzle-orm";
 /** Offline recovery acceptance; shipped as a CLI only, never an HTTP endpoint. */
-import { type ChildProcess, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import type postgres from "postgres";
 
-import { type Database, database } from "../src/db/client.server.ts";
+import { database } from "../src/db/client.server.ts";
+import type { Database } from "../src/db/client.server.ts";
 import * as s from "../src/db/schema.ts";
 import { executeWorkflow } from "../src/modules/equipment/application/services/register-workflow.server.ts";
 import { readRegister } from "../src/modules/equipment/application/use-cases/read-register/read-register.server.ts";

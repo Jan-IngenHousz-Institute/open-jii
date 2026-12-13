@@ -5,7 +5,8 @@ import {
   useHotkeyRegistrations,
 } from "@tanstack/react-hotkeys";
 import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import type { ReactNode } from "react";
 
 import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
 import { Button } from "./ui/button.tsx";

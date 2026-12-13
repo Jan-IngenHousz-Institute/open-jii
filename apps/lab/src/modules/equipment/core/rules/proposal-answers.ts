@@ -1,11 +1,10 @@
 import type { z } from "zod";
 
-import {
-  type ProposalAnswers,
-  type ProposalDraftState,
-  proposalAnswers,
-  proposalDraftState,
-  type proposalInstrument,
+import { proposalAnswers, proposalDraftState } from "../models/proposal.ts";
+import type {
+  ProposalAnswers,
+  ProposalDraftState,
+  proposalInstrument,
 } from "../models/proposal.ts";
 export function emptyProposalDraft(
   instrument?: z.infer<typeof proposalInstrument>,

@@ -5,7 +5,8 @@ import {
   getSeedParentLots,
   getSeedTrialHarvests,
 } from "./seeds-harvest.functions.ts";
-import { type SeedQueryScope, seedPageRead } from "./seeds-query.ts";
+import { seedPageRead } from "./seeds-query.ts";
+import type { SeedQueryScope } from "./seeds-query.ts";
 
 const freshness = { staleTime: 0, gcTime: 0, retry: false } as const;
 export const seedLotGenealogyQuery = (scope: SeedQueryScope, lotId: string) =>

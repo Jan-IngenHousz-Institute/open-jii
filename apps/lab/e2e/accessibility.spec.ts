@@ -1,7 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -1230,7 +1232,7 @@ async function lockedDialogWrap(page: Page, submitName: string) {
   const handled = new Promise<void>((resolve) => {
     finish = resolve;
   });
-  const hold = async (route: import("@playwright/test").Route) => {
+  const hold = async (route: Route) => {
     if (
       !intercepted &&
       route.request().method() === "POST" &&

@@ -37,12 +37,12 @@ const initialValues = {
   agreementSummary: "",
   agreementUrl: "",
 };
-type FieldSpec = {
+interface FieldSpec {
   name: keyof typeof initialValues;
   label: string;
   required?: boolean;
   type?: "text" | "number" | "url" | "textarea" | "genotype" | "unit";
-};
+}
 const genotypeFields: FieldSpec[] = [
   { name: "name", label: "Name", required: true },
   { name: "aliases", label: "Aliases (one per line)", type: "textarea" },

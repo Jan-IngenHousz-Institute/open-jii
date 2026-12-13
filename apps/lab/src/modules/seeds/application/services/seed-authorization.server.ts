@@ -69,10 +69,10 @@ export async function requireSeedScope(
   }) as unknown as SeedScope;
 }
 
-export type SeedAuthorization = {
+export interface SeedAuthorization {
   read: () => Promise<SeedScope>;
   recheck: (tx: Transaction, prior: SeedScope) => Promise<SeedScope>;
-};
+}
 export function seedAuthorization(
   db: Database,
   principal: () => Promise<SeedPrincipal | null>,

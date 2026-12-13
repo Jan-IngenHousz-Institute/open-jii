@@ -4,8 +4,8 @@ import {
   MAX_METADATA_PLOTS,
   MAX_METADATA_TEXT_BYTES,
   MAX_METADATA_WORKBOOK_BYTES,
-  type SeedMetadataField,
 } from "../../core/models/metadata.ts";
+import type { SeedMetadataField } from "../../core/models/metadata.ts";
 import { SeedError } from "../../core/models/seed-error.ts";
 import { orderedMetadataFields } from "../../core/rules/metadata-fields.ts";
 

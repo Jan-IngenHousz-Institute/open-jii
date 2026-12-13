@@ -1,5 +1,6 @@
 import type { Database } from "../../../../../db/client.server.ts";
-import { type SeedStockFilter, seedStockFilterSchema } from "../../../core/models/status.ts";
+import { seedStockFilterSchema } from "../../../core/models/status.ts";
+import type { SeedStockFilter } from "../../../core/models/status.ts";
 import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 import { seedRead } from "../../services/seed-store.server.ts";
 import { readSeedStatuses } from "../../services/status.server.ts";

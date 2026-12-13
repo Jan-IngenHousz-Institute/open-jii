@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement as h } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { prepareSeedTrialCsv } from "../../modules/seeds/presentation/seeds-trial-export.functions.ts";

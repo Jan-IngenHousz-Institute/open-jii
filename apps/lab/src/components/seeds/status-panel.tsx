@@ -4,11 +4,11 @@ import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
 import {
-  type SeedLotAttention,
   seedDefaultThresholdsSchema,
   seedLotLifecycleSchema,
   seedLotThresholdSchema,
 } from "../../modules/seeds/core/models/status.ts";
+import type { SeedLotAttention } from "../../modules/seeds/core/models/status.ts";
 import { parseSeedAmount } from "../../modules/seeds/core/rules/seed-amount.ts";
 import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
 import {
@@ -48,13 +48,17 @@ export function SeedStatusBadges({
     </div>
   );
 }
-type Values = { primary: string; secondary: string; reason: string };
-type Field = {
+interface Values {
+  primary: string;
+  secondary: string;
+  reason: string;
+}
+interface Field {
   name: "primary" | "secondary";
   label: string;
   options?: readonly { value: string; label: string }[];
   inputMode?: "decimal" | "numeric";
-};
+}
 function ReasonedForm({
   title,
   description,

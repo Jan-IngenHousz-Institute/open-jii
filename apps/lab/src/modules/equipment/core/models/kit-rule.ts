@@ -286,17 +286,17 @@ export const defaultKitRules: KitRule[] = [
     "The equipment team will read your additional measurement request.",
   ),
 ];
-export type KitSuggestion = {
+export interface KitSuggestion {
   siteKey: string;
   itemKind: "asset_type" | "consumable";
   itemKey: string;
   quantity: number;
   reasons: string[];
   ruleKeys: string[];
-};
-export type KitNotice = {
+}
+export interface KitNotice {
   siteKey: string;
   ruleKey: string;
   reason: string;
   team: boolean;
-};
+}

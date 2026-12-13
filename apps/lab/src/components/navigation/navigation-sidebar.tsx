@@ -36,7 +36,8 @@ import {
 } from "../ui/sidebar.tsx";
 import { ThemeToggle } from "../ui/theme.tsx";
 import { COMMAND_PALETTE_OPEN_EVENT } from "./command-events.ts";
-import { NavUser, type ShellUser } from "./nav-user.tsx";
+import { NavUser } from "./nav-user.tsx";
+import type { ShellUser } from "./nav-user.tsx";
 import { navigationForRole, notificationsSettingsNavigation } from "./navigation-config.ts";
 
 export function NavigationSidebar({

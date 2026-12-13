@@ -5,7 +5,8 @@ import { and, eq, gt } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 
-import { domainTransaction, type Transaction } from "../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../common/transaction.server.ts";
+import type { Transaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
 import * as s from "../../../../db/schema.ts";
 import type { SeedMembershipProof } from "../../../seeds/core/models/seed-access.ts";

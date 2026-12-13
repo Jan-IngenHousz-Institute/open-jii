@@ -8,7 +8,8 @@ import * as s from "../../../../db/schema.ts";
 import type { SeedScope } from "../../core/models/seed-access.ts";
 import { SeedError } from "../../core/models/seed-error.ts";
 import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
-import { requireSeedManager, type SeedAuthorization } from "./seed-authorization.server.ts";
+import { requireSeedManager } from "./seed-authorization.server.ts";
+import type { SeedAuthorization } from "./seed-authorization.server.ts";
 import { seedWrite } from "./seed-store.server.ts";
 
 export const observationOwnerFields = (scope: SeedScope) => ({

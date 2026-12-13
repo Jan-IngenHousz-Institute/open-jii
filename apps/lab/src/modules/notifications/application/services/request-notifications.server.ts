@@ -3,10 +3,8 @@ import { eq, sql } from "drizzle-orm";
 import type { Transaction } from "../../../../common/transaction.server.ts";
 import type { createDatabase } from "../../../../db/client.server.ts";
 import * as s from "../../../../db/schema.ts";
-import {
-  type NotificationMessage,
-  requestNotificationEvents,
-} from "../../core/models/notification.ts";
+import { requestNotificationEvents } from "../../core/models/notification.ts";
+import type { NotificationMessage } from "../../core/models/notification.ts";
 export type DeliveryStore = Pick<ReturnType<typeof createDatabase>, "db" | "createSyncClient">;
 export async function enqueueRequestNotifications(
   tx: Transaction,

@@ -3,11 +3,13 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
+import type * as ClientModule from "../../../db/client.server.ts";
 import * as s from "../../../db/schema.ts";
 import { testDatabase } from "../../../testing/database.ts";
 import { connectOpenjii, startOpenjiiMembership } from "../../../testing/openjii-membership.ts";
 import { executeWorkflow } from "../../equipment/application/services/register-workflow.server.ts";
 import { TERMS_VERSION } from "../../identity/core/models/terms-version.ts";
+import type * as AuthModule from "../../identity/infrastructure/better-auth/auth.server.ts";
 import { createAuth } from "../../identity/infrastructure/better-auth/auth.server.ts";
 import { runApprovedErasure } from "../application/services/privacy-owner.server.ts";
 import { cleanupExpiredAuth } from "../application/use-cases/cleanup-expired-auth/cleanup-expired-auth.server.ts";
@@ -40,11 +42,11 @@ vi.mock("@tanstack/react-start/server", () => ({
   setResponseHeader: vi.fn(),
 }));
 vi.mock("../../identity/infrastructure/better-auth/auth.server.ts", async (original) => ({
-  ...(await original<typeof import("../../identity/infrastructure/better-auth/auth.server.ts")>()),
+  ...(await original<typeof AuthModule>()),
   auth: runtime.auth,
 }));
 vi.mock("../../../db/client.server.ts", async (original) => ({
-  ...(await original<typeof import("../../../db/client.server.ts")>()),
+  ...(await original<typeof ClientModule>()),
   database: runtime.database,
 }));
 

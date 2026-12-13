@@ -5,11 +5,10 @@ export type JsonValue =
   | null
   | JsonValue[]
   | { [key: string]: JsonValue };
-export type JsonObject = { [key: string]: JsonValue };
+export type JsonObject = Record<string, JsonValue>;
 
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -27,6 +26,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import type {
   KitBasis,
@@ -42,7 +42,9 @@ import type {
   ProposalSetting,
   ProposalStatus,
 } from "../modules/equipment/core/models/proposal.ts";
+import type * as SourceLinks from "../modules/equipment/core/rules/source-links.ts";
 import type { FieldValues, TypeFields } from "../modules/equipment/core/rules/type-fields.ts";
+import type * as NotificationModel from "../modules/notifications/core/models/notification.ts";
 import type { TelemetryHealth } from "../modules/telemetry/core/models/telemetry.ts";
 
 const id = () => uuid("id").defaultRandom().primaryKey();
@@ -654,9 +656,7 @@ export const unregisteredDevices = pgTable(
     lastSeenAt: ts("last_seen_at").notNull(),
     catalog: text("catalog").notNull(),
     experimentProvenance:
-      jsonb("experiment_provenance").$type<
-        import("../modules/equipment/core/rules/source-links.ts").DiscoveryExperimentProvenance
-      >(),
+      jsonb("experiment_provenance").$type<SourceLinks.DiscoveryExperimentProvenance>(),
     sampleName: text("sample_name"),
     dismissedAt: ts("dismissed_at"),
   },
@@ -679,14 +679,9 @@ export const notificationPreferences = pgTable("notification_preferences", {
   emailEnabled: boolean("email_enabled").notNull().default(true),
 });
 export const notificationSettings = pgTable("notification_settings", {
-  channel: text("channel")
-    .$type<import("../modules/notifications/core/models/notification.ts").Channel>()
-    .primaryKey(),
+  channel: text("channel").$type<NotificationModel.Channel>().primaryKey(),
   enabled: boolean("enabled").notNull().default(false),
-  events: jsonb("events")
-    .$type<import("../modules/notifications/core/models/notification.ts").NotificationEvent[]>()
-    .notNull()
-    .default([]),
+  events: jsonb("events").$type<NotificationModel.NotificationEvent[]>().notNull().default([]),
   encryptedWebhook: text("encrypted_webhook"),
   webhookSuffix: text("webhook_suffix"),
   updatedAt: ts("updated_at").notNull().defaultNow(),
@@ -696,15 +691,11 @@ export const notificationOutbox = pgTable(
   {
     id: id(),
     eventId: uuid("event_id").references(() => events.id),
-    channel: text("channel")
-      .$type<import("../modules/notifications/core/models/notification.ts").Channel>()
-      .notNull(),
+    channel: text("channel").$type<NotificationModel.Channel>().notNull(),
     recipientUserId: text("recipient_user_id").references(() => user.id, {
       onDelete: "cascade",
     }),
-    message: jsonb("message")
-      .$type<import("../modules/notifications/core/models/notification.ts").NotificationMessage>()
-      .notNull(),
+    message: jsonb("message").$type<NotificationModel.NotificationMessage>().notNull(),
     status: text("status")
       .$type<"pending" | "sending" | "sent" | "failed" | "skipped">()
       .notNull()

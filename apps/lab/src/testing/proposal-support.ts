@@ -13,10 +13,8 @@ import { readProposal } from "../modules/equipment/application/use-cases/read-pr
 import { saveProposalDraft } from "../modules/equipment/application/use-cases/save-proposal-draft/save-proposal-draft.server.ts";
 import { submitProposal } from "../modules/equipment/application/use-cases/submit-proposal/submit-proposal.server.ts";
 import { emptyProposalDraft } from "../modules/equipment/core/rules/proposal-answers.ts";
-import {
-  notificationEvents,
-  type ProposalNotificationEvent,
-} from "../modules/notifications/core/models/notification.ts";
+import { notificationEvents } from "../modules/notifications/core/models/notification.ts";
+import type { ProposalNotificationEvent } from "../modules/notifications/core/models/notification.ts";
 import { encryptWebhook } from "../modules/notifications/infrastructure/adapters/webhook-secrets.server.ts";
 import { testDatabase } from "./database.ts";
 export function proposalSupportContext() {

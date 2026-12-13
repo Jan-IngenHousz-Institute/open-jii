@@ -2,11 +2,8 @@ import { and, asc, desc, eq, exists, ilike, inArray, or, sql } from "drizzle-orm
 
 import type { Transaction } from "../../../../common/transaction.server.ts";
 import * as s from "../../../../db/schema.ts";
-import {
-  SEED_FINDER_LIMIT,
-  SEED_FINDER_OVERFLOW,
-  type SeedFinderInput,
-} from "../../core/models/finder.ts";
+import { SEED_FINDER_LIMIT, SEED_FINDER_OVERFLOW } from "../../core/models/finder.ts";
+import type { SeedFinderInput } from "../../core/models/finder.ts";
 import type { SeedScope } from "../../core/models/seed-access.ts";
 import { SeedError } from "../../core/models/seed-error.ts";
 import { observationCompatibilityKey } from "../../core/rules/observation-compatibility.ts";

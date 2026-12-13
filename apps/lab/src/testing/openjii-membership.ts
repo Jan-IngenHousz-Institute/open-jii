@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer as createTlsServer } from "node:https";
 
 import type { Database } from "../db/client.server.ts";
@@ -8,11 +9,11 @@ import * as s from "../db/schema.ts";
 import { JII_ORGANIZATION_ID } from "../modules/identity/core/models/jii-organization.ts";
 
 export const openjiiCookieName = "better-auth.membership.session_token";
-type Answer = {
+interface Answer {
   subject: string;
   // null answers openJII's documented 403 non-member reply.
   role: "member" | "admin" | "owner" | null;
-};
+}
 
 /** A loopback openJII session and organization-role API keyed by session token.
  * Production-mode servers need HTTPS and the production cookie name; pass a

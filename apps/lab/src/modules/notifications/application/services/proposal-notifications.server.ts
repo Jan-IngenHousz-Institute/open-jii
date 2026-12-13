@@ -2,10 +2,10 @@ import { eq, sql } from "drizzle-orm";
 
 import type { Transaction } from "../../../../common/transaction.server.ts";
 import * as s from "../../../../db/schema.ts";
-import {
-  type ProposalNotificationEvent,
-  type ProposalNotificationMessage,
-  proposalNotificationEvents,
+import { proposalNotificationEvents } from "../../core/models/notification.ts";
+import type {
+  ProposalNotificationEvent,
+  ProposalNotificationMessage,
 } from "../../core/models/notification.ts";
 
 export async function enqueueProposalNotifications(

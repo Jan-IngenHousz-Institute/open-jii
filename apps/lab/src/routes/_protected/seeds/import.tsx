@@ -13,9 +13,9 @@ import { Label } from "../../../components/ui/label.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
 import {
   SEED_IMPORT_BYTES,
-  type SeedImportPreview,
   seedImportTemplate,
 } from "../../../modules/seeds/core/models/import.ts";
+import type { SeedImportPreview } from "../../../modules/seeds/core/models/import.ts";
 import {
   commitSeedImport,
   previewSeedImport,

@@ -1,9 +1,7 @@
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
-import {
-  type CreateSeedGenotype,
-  createSeedGenotypeSchema,
-} from "../../../core/models/registration.ts";
+import { createSeedGenotypeSchema } from "../../../core/models/registration.ts";
+import type { CreateSeedGenotype } from "../../../core/models/registration.ts";
 import { registrationPayloadHash } from "../../../core/rules/registration-payload.ts";
 import { createSeedGenotypeRecord } from "../../services/genotype-record.server.ts";
 import { priorCommand, registrationOwnerFields } from "../../services/registration.server.ts";

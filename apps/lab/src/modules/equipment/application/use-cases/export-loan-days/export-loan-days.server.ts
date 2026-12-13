@@ -1,11 +1,13 @@
 import { stringify } from "csv-stringify/sync";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
-import { type Actor, domainTransaction } from "../../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Actor } from "../../../../../common/transaction.server.ts";
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
 import { requireRole } from "../../../../identity/core/rules/auth-policy.ts";
-import { type LoanDaysPeriod, loanDaysPeriod } from "../../../core/models/loan-days.ts";
+import { loanDaysPeriod } from "../../../core/models/loan-days.ts";
+import type { LoanDaysPeriod } from "../../../core/models/loan-days.ts";
 import { requireProposalActor } from "../../services/proposal-authorization.server.ts";
 import { writeEvent } from "../../services/register-events.server.ts";
 

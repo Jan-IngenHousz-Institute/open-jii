@@ -14,14 +14,14 @@ export const sowingListInput = z
 
 export type SowingListInput = z.infer<typeof sowingListInput>;
 
-export type SowingListRow = {
+export interface SowingListRow {
   row: number;
   identifier: string;
   replicate: string;
   lotCode: string;
   packetCode: string;
   amount: string;
-};
+}
 
 export type SowingListPreviewRow = SowingListRow & {
   id: string;
@@ -29,8 +29,8 @@ export type SowingListPreviewRow = SowingListRow & {
   errors: string[];
 };
 
-export type SowingListPreview = {
+export interface SowingListPreview {
   rows: SowingListPreviewRow[];
   alreadyImported: boolean;
   canConfirm: boolean;
-};
+}

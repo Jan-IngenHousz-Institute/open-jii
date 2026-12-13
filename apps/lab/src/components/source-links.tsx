@@ -1,9 +1,7 @@
 import { ExternalLink } from "lucide-react";
 
-import {
-  type DiscoveryExperimentProvenance,
-  experimentSourceLink,
-} from "../modules/equipment/core/rules/source-links.ts";
+import { experimentSourceLink } from "../modules/equipment/core/rules/source-links.ts";
+import type { DiscoveryExperimentProvenance } from "../modules/equipment/core/rules/source-links.ts";
 import { Button } from "./ui/button.tsx";
 
 export function DeviceSourceLink() {

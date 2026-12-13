@@ -18,11 +18,11 @@ import {
 } from "./ui/dialog.tsx";
 
 export type RequestRow = BoardData["requests"][number];
-type Actions = {
+interface Actions {
   busy: boolean;
   command: (input: RequestCommand) => Promise<void>;
   fulfil: (request: RequestRow) => void;
-};
+}
 const lanes = [
   {
     status: "requested",

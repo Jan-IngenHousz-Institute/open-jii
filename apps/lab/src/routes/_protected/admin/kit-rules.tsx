@@ -2,7 +2,8 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { type DataColumn, DataTable } from "../../../components/data-table.tsx";
+import { DataTable } from "../../../components/data-table.tsx";
+import type { DataColumn } from "../../../components/data-table.tsx";
 import {
   ConsumableEditor,
   KitParametersEditor,
@@ -17,10 +18,8 @@ import {
   parameterLabels,
 } from "../../../modules/equipment/core/models/kit-administration.ts";
 import { proposalSettingLabels } from "../../../modules/equipment/core/models/proposal.ts";
-import {
-  type KitAdministration,
-  kitAdministrationQuery,
-} from "../../../modules/equipment/presentation/kit-rules-query.ts";
+import { kitAdministrationQuery } from "../../../modules/equipment/presentation/kit-rules-query.ts";
+import type { KitAdministration } from "../../../modules/equipment/presentation/kit-rules-query.ts";
 import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 export const Route = createFileRoute("/_protected/admin/kit-rules")({
   beforeLoad: () => ensureAdmin(),

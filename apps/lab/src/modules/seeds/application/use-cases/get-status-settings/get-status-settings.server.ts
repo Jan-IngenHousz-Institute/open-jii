@@ -2,10 +2,8 @@ import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
 import { SeedError } from "../../../core/models/seed-error.ts";
 import { storedStockThreshold } from "../../../core/rules/status-threshold.ts";
-import {
-  canManageSeedCollection,
-  type SeedAuthorization,
-} from "../../services/seed-authorization.server.ts";
+import { canManageSeedCollection } from "../../services/seed-authorization.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 import { seedRead } from "../../services/seed-store.server.ts";
 import { statusCollectionWhere } from "../../services/status.server.ts";
 

@@ -1,8 +1,6 @@
-export function publicMeta(
-  title: string,
-  description: string,
-  brand: "openJII Lab" = "openJII Lab",
-) {
+type PublicBrand = "openJII Lab";
+
+export function publicMeta(title: string, description: string, brand: PublicBrand = "openJII Lab") {
   const fullTitle = `${title} | ${brand}`;
   return {
     meta: [

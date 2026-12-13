@@ -20,10 +20,10 @@ import { SeedError } from "../../core/models/seed-error.ts";
 
 const proofBrand = Symbol("seed-membership");
 export const seedProofLifetime = 5 * 60 * 1000;
-export type SeedSessionPrincipal = {
+export interface SeedSessionPrincipal {
   user: { id: string };
   session: { id: string };
-};
+}
 
 // No persisted role cache or outage grace: both upstream calls run per request,
 // with the same exact token cookie, outside the domain transaction.

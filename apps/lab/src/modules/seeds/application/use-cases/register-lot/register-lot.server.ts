@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
-import { type CreateSeedLot, createSeedLotSchema } from "../../../core/models/registration.ts";
+import { createSeedLotSchema } from "../../../core/models/registration.ts";
+import type { CreateSeedLot } from "../../../core/models/registration.ts";
 import { SeedError } from "../../../core/models/seed-error.ts";
 import { registrationPayloadHash } from "../../../core/rules/registration-payload.ts";
 import {

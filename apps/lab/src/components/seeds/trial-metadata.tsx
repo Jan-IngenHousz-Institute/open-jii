@@ -5,11 +5,11 @@ import { useId, useRef, useState } from "react";
 import {
   METADATA_CONTENT_TYPE,
   minimalMetadataFields,
-  type SeedMetadataField,
   scientificMetadataFields,
   seedMetadataFields,
   seedMetadataLabels,
 } from "../../modules/seeds/core/models/metadata.ts";
+import type { SeedMetadataField } from "../../modules/seeds/core/models/metadata.ts";
 import {
   getSeedMetadataHistory,
   getSeedMetadataPreview,
@@ -28,7 +28,10 @@ import {
 } from "../ui/dialog.tsx";
 import { Label } from "../ui/label.tsx";
 
-type Props = { trialId: string; queryScope: SeedQueryScope };
+interface Props {
+  trialId: string;
+  queryScope: SeedQueryScope;
+}
 const freshness = { staleTime: 0, gcTime: 0, retry: false } as const;
 export function SeedMetadataDownload({ trialId, queryScope }: Props) {
   const [open, setOpen] = useState(false);

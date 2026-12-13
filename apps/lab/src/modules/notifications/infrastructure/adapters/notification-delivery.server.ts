@@ -1,4 +1,5 @@
-import { SESv2Client, type SESv2ClientConfig, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import type { SESv2ClientConfig } from "@aws-sdk/client-sesv2";
 import { eq } from "drizzle-orm";
 
 import type { Database } from "../../../../db/client.server.ts";

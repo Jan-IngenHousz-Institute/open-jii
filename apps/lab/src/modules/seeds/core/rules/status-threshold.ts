@@ -1,4 +1,5 @@
-import { formatSeedAmount, parseSeedAmount, type SeedStockUnit } from "./seed-amount.ts";
+import { formatSeedAmount, parseSeedAmount } from "./seed-amount.ts";
+import type { SeedStockUnit } from "./seed-amount.ts";
 import { storedSeedStatusAmount } from "./status.ts";
 
 export const storedStockThreshold = (value: string | null, unit: SeedStockUnit) =>

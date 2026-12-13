@@ -3,18 +3,14 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 
-import {
-  SEED_FINDER_OVERFLOW,
-  type SeedFinderInput,
-  seedFinderInput,
-} from "../../modules/seeds/core/models/finder.ts";
-import {
-  type SeedFinderResult,
-  seedFinderQuery,
-} from "../../modules/seeds/presentation/seeds-finder-query.ts";
+import { SEED_FINDER_OVERFLOW, seedFinderInput } from "../../modules/seeds/core/models/finder.ts";
+import type { SeedFinderInput } from "../../modules/seeds/core/models/finder.ts";
+import { seedFinderQuery } from "../../modules/seeds/presentation/seeds-finder-query.ts";
+import type { SeedFinderResult } from "../../modules/seeds/presentation/seeds-finder-query.ts";
 import { exportSeedLots } from "../../modules/seeds/presentation/seeds-finder.functions.ts";
 import type { SeedOverview, SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
-import { type DataColumn, DataTable } from "../data-table.tsx";
+import { DataTable } from "../data-table.tsx";
+import type { DataColumn } from "../data-table.tsx";
 import { Button } from "../ui/button.tsx";
 import { Input } from "../ui/input.tsx";
 import { Label } from "../ui/label.tsx";
@@ -95,13 +91,13 @@ function unavailableObservation(value: string) {
   }
 }
 
-type FinderProps = {
+interface FinderProps {
   initialOverflow?: boolean;
   queryScope: SeedQueryScope;
   filters: SeedFinderInput;
   genotypes: SeedOverview["genotypes"];
   onChange: (filters: SeedFinderInput) => Promise<unknown>;
-};
+}
 const emptyResult: SeedFinderResult = {
   lots: [],
   options: { observations: [], trials: [], years: [], sites: [], places: [] },

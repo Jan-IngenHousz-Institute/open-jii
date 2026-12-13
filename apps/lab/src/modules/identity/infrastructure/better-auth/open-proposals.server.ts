@@ -11,8 +11,15 @@ import {
 } from "../repositories/admission.repository.server.ts";
 import { requireTerms } from "../repositories/terms.repository.server.ts";
 
-type Principal = { user: { id: string }; session: { id: string } };
-type Grant = { sessionId: string; accountId: string; issuedAt: number };
+interface Principal {
+  user: { id: string };
+  session: { id: string };
+}
+interface Grant {
+  sessionId: string;
+  accountId: string;
+  issuedAt: number;
+}
 const grants = new WeakMap<Actor, Grant>();
 const requestActors = new WeakMap<Principal, Actor>();
 

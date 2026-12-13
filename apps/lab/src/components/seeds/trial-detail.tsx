@@ -4,11 +4,12 @@ import { useState } from "react";
 
 import { seedTrialHarvestsQuery } from "../../modules/seeds/presentation/seeds-harvest-query.ts";
 import {
-  type SeedTrialQueryScope,
   seedSowingPacketsQuery,
   seedTrialQuery,
 } from "../../modules/seeds/presentation/seeds-trials-query.ts";
-import { type DataColumn, DataTable } from "../data-table.tsx";
+import type { SeedTrialQueryScope } from "../../modules/seeds/presentation/seeds-trials-query.ts";
+import { DataTable } from "../data-table.tsx";
+import type { DataColumn } from "../data-table.tsx";
 import { Button } from "../ui/button.tsx";
 import {
   Dialog,
@@ -19,12 +20,8 @@ import {
 } from "../ui/dialog.tsx";
 import { SeedSowingHarvests } from "./harvest-panels.tsx";
 import { SeedSowingObservations } from "./lot-observations.tsx";
-import {
-  CancelSeedSowing,
-  ConfirmSeedSowings,
-  RemoveSeedDraft,
-  type SowingDraftRow,
-} from "./sowing-actions.tsx";
+import { CancelSeedSowing, ConfirmSeedSowings, RemoveSeedDraft } from "./sowing-actions.tsx";
+import type { SowingDraftRow } from "./sowing-actions.tsx";
 import { SeedSowingDraftForm } from "./sowing-draft-form.tsx";
 import { SeedSowingListImport } from "./sowing-list-import.tsx";
 import { SeedTrialCsvDownload } from "./trial-csv-download.tsx";

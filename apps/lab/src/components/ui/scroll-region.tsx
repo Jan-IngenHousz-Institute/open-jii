@@ -12,11 +12,7 @@ export function ScrollRegion({
   children: ReactNode;
 }) {
   return (
-    <section
-      aria-label={label}
-      tabIndex={0}
-      className={cn("min-w-0 overflow-auto", className)}
-    >
+    <section aria-label={label} tabIndex={0} className={cn("min-w-0 overflow-auto", className)}>
       {children}
     </section>
   );

@@ -3,21 +3,18 @@ import { eq } from "drizzle-orm";
 import type { Transaction } from "../../../../common/transaction.server.ts";
 import * as s from "../../../../db/schema.ts";
 import type { SeedScope } from "../../core/models/seed-access.ts";
-import {
-  formatSeedAmount,
-  parseSeedAmount,
-  type SeedStockUnit,
-} from "../../core/rules/seed-amount.ts";
+import { formatSeedAmount, parseSeedAmount } from "../../core/rules/seed-amount.ts";
+import type { SeedStockUnit } from "../../core/rules/seed-amount.ts";
 import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
 import type { SeedCommandContext } from "./seed-command.server.ts";
 import { applyStockMovements } from "./seed-stock.server.ts";
-export type SeedSowingEffect = {
+export interface SeedSowingEffect {
   draft: { id?: string; plotId: string; amount: string; sownOn: string };
   selected: { id: string; lotId: string };
   stockUnit: SeedStockUnit;
   sowingId: string;
   movementId: string;
-};
+}
 // One effect path for draft confirmation and CSV confirmation. The caller plans
 // IDs and owns seedWrite + its one complete canonical receipt; never nest either.
 export async function applySeedSowings(

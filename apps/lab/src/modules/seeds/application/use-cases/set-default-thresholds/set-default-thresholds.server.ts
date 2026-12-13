@@ -5,15 +5,11 @@ import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
 import type { SeedScope } from "../../../core/models/seed-access.ts";
 import { SeedError } from "../../../core/models/seed-error.ts";
-import {
-  type SeedDefaultThresholdsInput,
-  seedDefaultThresholdsSchema,
-} from "../../../core/models/status.ts";
+import { seedDefaultThresholdsSchema } from "../../../core/models/status.ts";
+import type { SeedDefaultThresholdsInput } from "../../../core/models/status.ts";
 import { inputStockThreshold, storedStockThreshold } from "../../../core/rules/status-threshold.ts";
-import {
-  requireSeedManager,
-  type SeedAuthorization,
-} from "../../services/seed-authorization.server.ts";
+import { requireSeedManager } from "../../services/seed-authorization.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 import { runSeedCommand } from "../../services/seed-command.server.ts";
 import { seedWrite } from "../../services/seed-store.server.ts";
 import { statusCollectionWhere } from "../../services/status.server.ts";

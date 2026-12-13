@@ -10,7 +10,7 @@ export const seedHistorySearch = z.object({
   history: seedHistoryFilter.default("all").catch("all"),
 });
 
-export type SeedHistoryEvent = {
+export interface SeedHistoryEvent {
   id: string;
   sequence: number;
   createdAt: Date;
@@ -34,4 +34,4 @@ export type SeedHistoryEvent = {
     after: string;
     unit: "grams" | "seeds";
   } | null;
-};
+}

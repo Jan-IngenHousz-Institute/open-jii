@@ -2,7 +2,10 @@ import { sql } from "drizzle-orm";
 
 import type { Database } from "../db/client.server.ts";
 
-export type Actor = { id: string; role?: string | null };
+export interface Actor {
+  id: string;
+  role?: string | null;
+}
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export function domainTransaction<T>(db: Database, work: (tx: Transaction) => Promise<T>) {

@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
+import type * as ClientModule from "../../../../db/client.server.ts";
 import * as s from "../../../../db/schema.ts";
 import { testDatabase } from "../../../../testing/database.ts";
 import { connectOpenjii, startOpenjiiMembership } from "../../../../testing/openjii-membership.ts";
@@ -12,6 +13,7 @@ import { decidePrivacyRequest } from "../../../privacy/application/use-cases/dec
 import { submitPrivacyRequest } from "../../../privacy/application/use-cases/submit-privacy-request/submit-privacy-request.server.ts";
 import { TERMS_VERSION } from "../../core/models/terms-version.ts";
 import { takeObservedAdministrationRefusals } from "./admin-membership.server.ts";
+import type * as AuthModule from "./auth.server.ts";
 import { createAuth } from "./auth.server.ts";
 
 const runtime = vi.hoisted(() => ({
@@ -40,11 +42,11 @@ vi.mock("@tanstack/react-start/server", () => ({
   setResponseHeader: vi.fn(),
 }));
 vi.mock("./auth.server.ts", async (original) => ({
-  ...(await original<typeof import("./auth.server.ts")>()),
+  ...(await original<typeof AuthModule>()),
   auth: runtime.auth,
 }));
 vi.mock("../../../../db/client.server.ts", async (original) => ({
-  ...(await original<typeof import("../../../../db/client.server.ts")>()),
+  ...(await original<typeof ClientModule>()),
   database: runtime.database,
 }));
 

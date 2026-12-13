@@ -39,6 +39,7 @@ export const settingsInput = z.object({
   webhook: z.string().max(500).optional(),
   clearWebhook: z.boolean().default(false),
 });
+// oxlint-disable-next-line typescript/consistent-type-definitions -- JSON payloads require the implicit index signature of a type alias.
 export type ProposalNotificationMessage = {
   event: ProposalNotificationEvent;
   proposalId: string;

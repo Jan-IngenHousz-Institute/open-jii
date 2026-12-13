@@ -59,12 +59,16 @@ const publicTables = Object.values(s)
     const { schema, name } = getTableConfig(table);
     return (!schema || schema === "public") && !name.startsWith("seed_");
   });
-type Patch = {
+interface Patch {
   table: string;
   before: string;
   changes: Record<string, unknown>;
-};
-type EventPatch = { id: string; actor: string; payload: s.JsonObject };
+}
+interface EventPatch {
+  id: string;
+  actor: string;
+  payload: s.JsonObject;
+}
 
 function containsPersonal(value: unknown, aliases: string[], tombstone: string): boolean {
   if (typeof value === "string") return replaceText(value, aliases, tombstone, false) !== value;

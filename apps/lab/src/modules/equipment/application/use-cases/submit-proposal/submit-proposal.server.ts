@@ -7,13 +7,12 @@ import { domainTransaction } from "../../../../../common/transaction.server.ts";
 import type { Database } from "../../../../../db/client.server.ts";
 import * as s from "../../../../../db/schema.ts";
 import { isOpenProposalActor } from "../../../../identity/infrastructure/better-auth/open-proposals.server.ts";
-import {
-  type ProposalAnswers,
-  type ProposalContents,
-  type ProposalDraftState,
-  type ProposalRecord,
-  proposalDraftState,
-  submitProposalInput,
+import { proposalDraftState, submitProposalInput } from "../../../core/models/proposal.ts";
+import type {
+  ProposalAnswers,
+  ProposalContents,
+  ProposalDraftState,
+  ProposalRecord,
 } from "../../../core/models/proposal.ts";
 import { proposalLineCountRole } from "../../../core/rules/proposal-line-role.ts";
 import { requireProposalTeamSites } from "../../../core/rules/proposal-sites.ts";

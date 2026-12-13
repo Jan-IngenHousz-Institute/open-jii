@@ -1,4 +1,5 @@
-import { type LabOrigin, labOrigins } from "../../../../common/http/label-origin.ts";
+import { labOrigins } from "../../../../common/http/label-origin.ts";
+import type { LabOrigin } from "../../../../common/http/label-origin.ts";
 import { seedLabelCode } from "../models/label.ts";
 
 export function parseSeedScan(

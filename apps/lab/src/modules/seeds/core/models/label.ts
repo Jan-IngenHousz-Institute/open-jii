@@ -19,7 +19,7 @@ export const seedLabelSource = z.discriminatedUnion("kind", [
 
 export type SeedLabelSource = z.infer<typeof seedLabelSource>;
 
-export type SeedLabel = {
+export interface SeedLabel {
   packetId: string;
   packetCode: string;
   labelCode: string;
@@ -27,4 +27,4 @@ export type SeedLabel = {
   lot: { id: string; code: string };
   genotype: { code: string; name: string } | null;
   originPlot: string | null;
-};
+}

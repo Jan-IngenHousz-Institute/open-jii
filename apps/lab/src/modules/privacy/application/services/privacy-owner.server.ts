@@ -1,23 +1,19 @@
 // Offline owner task only. This module is never imported by an RPC or plugin.
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 
-import { domainTransaction, type Transaction } from "../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../common/transaction.server.ts";
+import type { Transaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
 import * as s from "../../../../db/schema.ts";
 import { typeFieldSchema, validateTypeFields } from "../../../equipment/core/rules/type-fields.ts";
 import {
   emptyRetentionCounts,
-  type RetentionCounts,
   retentionCounts,
   retentionResult,
 } from "../../core/models/retention-result.ts";
-import {
-  type RetentionBinding,
-  type RetentionCommand,
-  retentionBinding,
-  retentionOperator,
-  retentionUuid,
-} from "../../core/models/retention.ts";
+import type { RetentionCounts } from "../../core/models/retention-result.ts";
+import { retentionBinding, retentionOperator, retentionUuid } from "../../core/models/retention.ts";
+import type { RetentionBinding, RetentionCommand } from "../../core/models/retention.ts";
 import { operatorIdentifierHash } from "../../core/rules/privacy-identifiers.server.ts";
 import { replaceText } from "../../core/rules/privacy-text.server.ts";
 import { parseRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server.ts";

@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn,
   bigint,
   check,
   foreignKey,
@@ -15,8 +14,10 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
-import { type JsonObject, user } from "./schema.ts";
+import { user } from "./schema.ts";
+import type { JsonObject } from "./schema.ts";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 const identity = () => ({

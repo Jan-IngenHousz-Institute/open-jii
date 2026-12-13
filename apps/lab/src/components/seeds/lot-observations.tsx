@@ -30,11 +30,11 @@ type Definition = typeof germinationDefinition & {
   id: string;
   version: number;
 };
-export type SeedLotObservationsProps = {
+export interface SeedLotObservationsProps {
   lotId: string;
   queryScope: readonly ["seeds", string, string];
   onChanged: () => Promise<void>;
-};
+}
 type ObservationTarget = { lotId: string; sowingId?: never } | { sowingId: string; lotId?: never };
 export function SeedLotObservations({ lotId, ...props }: SeedLotObservationsProps) {
   return <SeedObservations target={{ lotId }} {...props} />;

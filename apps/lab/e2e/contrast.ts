@@ -20,7 +20,11 @@ export async function inspectIncompleteContrast(page: Page, result: AxeResults) 
     canvas.width = canvas.height = 1;
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) throw new Error("No color canvas");
-    type Color = { rgb: number[]; alpha: number; label: string };
+    interface Color {
+      rgb: number[];
+      alpha: number;
+      label: string;
+    }
     const color = (css: string): Color => {
       if (!CSS.supports("color", css)) throw new Error(`Unsupported color ${css}`);
       context.clearRect(0, 0, 1, 1);

@@ -4,10 +4,8 @@ import { useState } from "react";
 
 import type { ReviewProposalInput } from "../modules/equipment/core/models/proposal.ts";
 import { loanWindow } from "../modules/equipment/core/rules/proposal-loan.ts";
-import {
-  type MemberProposalDetail,
-  proposalCatalogueQuery,
-} from "../modules/equipment/presentation/proposals-query.ts";
+import { proposalCatalogueQuery } from "../modules/equipment/presentation/proposals-query.ts";
+import type { MemberProposalDetail } from "../modules/equipment/presentation/proposals-query.ts";
 import { reviewDeploymentProposal } from "../modules/equipment/presentation/proposals.functions.ts";
 import { registerQuery } from "../modules/equipment/presentation/register-query.ts";
 import { proposalError } from "./proposal-wizard.tsx";

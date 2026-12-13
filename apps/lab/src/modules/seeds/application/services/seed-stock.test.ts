@@ -6,7 +6,8 @@ import { testDatabase } from "../../../../testing/database.ts";
 import { getPacketStock } from "../use-cases/get-packet-stock/get-packet-stock.server.ts";
 import { seedAuthorization } from "./seed-authorization.server.ts";
 import { runSeedCommand } from "./seed-command.server.ts";
-import { applyStockMovements, type SeedStockMovementInput } from "./seed-stock.server.ts";
+import { applyStockMovements } from "./seed-stock.server.ts";
+import type { SeedStockMovementInput } from "./seed-stock.server.ts";
 import { seedWrite } from "./seed-store.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;

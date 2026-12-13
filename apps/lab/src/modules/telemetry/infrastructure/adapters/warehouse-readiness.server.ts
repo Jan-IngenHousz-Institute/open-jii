@@ -13,13 +13,13 @@ export class WarehouseReadinessError extends Error {
     this.name = "WarehouseReadinessError";
   }
 }
-type Connection = {
+interface Connection {
   origin: string;
   path: string;
   clientId?: string;
   clientSecret?: string;
   token?: string;
-};
+}
 const object = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)

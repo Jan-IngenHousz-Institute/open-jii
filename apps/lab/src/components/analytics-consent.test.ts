@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import {
   createMemoryHistory,
   createRootRoute,
@@ -6,10 +5,13 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { act, createElement as h } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { CONSENT_COOKIE, readConsent } from "../modules/analytics/core/models/analytics-consent.ts";
+// @vitest-environment happy-dom
+import type * as AnalyticsClientModule from "../modules/analytics/presentation/analytics-client.ts";
 import {
   AnalyticsClient,
   getAnalytics,
@@ -17,7 +19,7 @@ import {
 import { AnalyticsProvider, CookieSettingsButton } from "./analytics-consent.tsx";
 
 vi.mock("../modules/analytics/presentation/analytics-client.ts", async (original) => ({
-  ...(await original<typeof import("../modules/analytics/presentation/analytics-client.ts")>()),
+  ...(await original<typeof AnalyticsClientModule>()),
   getAnalytics: vi.fn(),
 }));
 let root: Root;

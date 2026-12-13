@@ -34,7 +34,7 @@ export async function requireHarvestLot(tx: Database | Transaction, scope: SeedS
   return row;
 }
 
-type Creation = {
+interface Creation {
   kind: "harvest" | "cross";
   sourceSowingId: string | null;
   occurredOn: string;
@@ -47,7 +47,7 @@ type Creation = {
   originPlot: string | null;
   originReplicate: string | null;
   parents: { role: "sown" | "maternal" | "paternal"; lotId: string | null }[];
-};
+}
 
 export async function planHarvestCreation(tx: Transaction, scope: SeedScope, data: Creation) {
   const harvestId = randomUUID();

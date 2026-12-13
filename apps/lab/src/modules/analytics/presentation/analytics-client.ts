@@ -2,13 +2,12 @@ import type { PostHog, PostHogConfig } from "posthog-js";
 
 import { CONSENT_COOKIE, consentCookie, readConsent } from "../core/models/analytics-consent.ts";
 import {
-  type AnalyticsEvent,
-  type AnalyticsProperties,
   analyticsEvents,
   analyticsPage,
   clickActions,
   sanitizeAnalyticsEvent,
 } from "../core/models/analytics-events.ts";
+import type { AnalyticsEvent, AnalyticsProperties } from "../core/models/analytics-events.ts";
 
 export type AnalyticsSDK = Pick<
   PostHog,

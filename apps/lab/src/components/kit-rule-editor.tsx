@@ -4,17 +4,14 @@ import { useState } from "react";
 import { z } from "zod";
 
 import {
-  type KitAdministrationInput,
   kitBasisLabels,
   kitConditionLabels,
   parameterBounds,
   parameterLabels,
 } from "../modules/equipment/core/models/kit-administration.ts";
-import {
-  type KitParameters,
-  kitBasis,
-  kitCondition,
-} from "../modules/equipment/core/models/kit-rule.ts";
+import type { KitAdministrationInput } from "../modules/equipment/core/models/kit-administration.ts";
+import { kitBasis, kitCondition } from "../modules/equipment/core/models/kit-rule.ts";
+import type { KitParameters } from "../modules/equipment/core/models/kit-rule.ts";
 import { proposalSettingLabels } from "../modules/equipment/core/models/proposal.ts";
 import { kitRoleLabels, mappingKitRole } from "../modules/equipment/core/rules/kit-role-policy.ts";
 import { fixedContinuousGuard } from "../modules/equipment/core/rules/kit-rule-conditions.ts";
