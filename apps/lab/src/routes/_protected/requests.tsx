@@ -6,17 +6,12 @@ import { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/components/dialog";
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 
 import { DataTable } from "../../components/data-table.tsx";
 import type { DataColumn } from "../../components/data-table.tsx";
+import { LabDialogContent } from "../../components/dialog-focus.tsx";
 import { EmailPreference } from "../../components/email-preference.tsx";
 import { ProposalQueue } from "../../components/proposal-queue.tsx";
 import { RequestActions, RequestBoard, RequestFlowHelp } from "../../components/request-board.tsx";
@@ -101,7 +96,7 @@ function Fulfil({
           if (!open) close();
         }}
       >
-        <DialogContent>
+        <LabDialogContent>
           <DialogHeader>
             <DialogTitle>Fulfil request</DialogTitle>
             <DialogDescription>
@@ -144,7 +139,7 @@ function Fulfil({
           <Button data-attr="checkout" disabled={!tags.length} onClick={() => setCheckout(true)}>
             Continue to checkout ({tags.length})
           </Button>
-        </DialogContent>
+        </LabDialogContent>
       </Dialog>
     </HotkeysProvider>
   );

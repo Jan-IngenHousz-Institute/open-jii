@@ -8,7 +8,6 @@ import { z } from "zod";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -31,6 +30,7 @@ import {
   moveSeedPacket,
   removeSeedPlace,
 } from "../../modules/seeds/presentation/seeds-storage.functions.ts";
+import { LabDialogContent } from "../dialog-focus.tsx";
 
 type Place = Awaited<ReturnType<typeof getSeedStorage>>["places"][number];
 type PlaceChoice = Pick<Place, "id" | "name" | "kind" | "parentId" | "path">;
@@ -195,7 +195,7 @@ function StorageCommandDialog({
           {pending ? (action === "move" ? "Retry move" : "Retry storage record") : title}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <LabDialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
@@ -380,7 +380,7 @@ function StorageCommandDialog({
             </Button>
           </div>
         </form>
-      </DialogContent>
+      </LabDialogContent>
     </Dialog>
   );
 }

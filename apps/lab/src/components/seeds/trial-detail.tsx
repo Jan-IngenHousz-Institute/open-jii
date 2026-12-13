@@ -3,13 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/components/dialog";
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
 
 import { seedTrialHarvestsQuery } from "../../modules/seeds/presentation/seeds-harvest-query.ts";
 import {
@@ -19,6 +13,7 @@ import {
 import type { SeedTrialQueryScope } from "../../modules/seeds/presentation/seeds-trials-query.ts";
 import { DataTable } from "../data-table.tsx";
 import type { DataColumn } from "../data-table.tsx";
+import { LabDialogContent } from "../dialog-focus.tsx";
 import { SeedSowingHarvests } from "./harvest-panels.tsx";
 import { SeedSowingObservations } from "./lot-observations.tsx";
 import { CancelSeedSowing, ConfirmSeedSowings, RemoveSeedDraft } from "./sowing-actions.tsx";
@@ -231,7 +226,7 @@ export function SeedTrialPage({
           if (!open) setEditor(null);
         }}
       >
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <LabDialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editor === "new" ? "Add sowing draft" : "Edit sowing draft"}</DialogTitle>
             <DialogDescription>Choose the packet and amount for one plot.</DialogDescription>
@@ -246,10 +241,10 @@ export function SeedTrialPage({
               setEditor(null);
             }}
           />
-        </DialogContent>
+        </LabDialogContent>
       </Dialog>
       <Dialog open={editTrial} onOpenChange={setEditTrial}>
-        <DialogContent>
+        <LabDialogContent>
           <DialogHeader>
             <DialogTitle>Edit trial details</DialogTitle>
             <DialogDescription>The permanent trial code stays {trial.code}.</DialogDescription>
@@ -261,7 +256,7 @@ export function SeedTrialPage({
               setEditTrial(false);
             }}
           />
-        </DialogContent>
+        </LabDialogContent>
       </Dialog>
     </main>
   );

@@ -3,13 +3,7 @@ import { useId, useState } from "react";
 import { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/components/dialog";
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -23,6 +17,7 @@ import {
   createSeedGenotype,
   createSeedLot,
 } from "../../modules/seeds/presentation/seeds-registration.functions.ts";
+import { LabDialogContent } from "../dialog-focus.tsx";
 
 const initialValues = {
   name: "",
@@ -139,7 +134,7 @@ export function SeedRegistrationDialog({
         if (!open && !busy) close();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <LabDialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{kind === "genotype" ? "Register genotype" : "Register lot"}</DialogTitle>
           <DialogDescription>
@@ -265,7 +260,7 @@ export function SeedRegistrationDialog({
             </Button>
           </div>
         </form>
-      </DialogContent>
+      </LabDialogContent>
     </Dialog>
   );
 }

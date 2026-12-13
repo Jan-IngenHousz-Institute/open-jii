@@ -3,16 +3,11 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/components/dialog";
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
 
 import { DataTable } from "../../../../components/data-table.tsx";
 import type { DataColumn } from "../../../../components/data-table.tsx";
+import { LabDialogContent } from "../../../../components/dialog-focus.tsx";
 import { SeedTrialForm } from "../../../../components/seeds/trial-form.tsx";
 import { seedTrialsQuery } from "../../../../modules/seeds/presentation/seeds-trials-query.ts";
 export const Route = createFileRoute("/_protected/seeds/trials/")({
@@ -62,7 +57,7 @@ function Trials() {
         <p>No trials yet. Create a trial to prepare its sowing drafts.</p>
       )}
       <Dialog open={create} onOpenChange={setCreate}>
-        <DialogContent>
+        <LabDialogContent>
           <DialogHeader>
             <DialogTitle>Create trial</DialogTitle>
             <DialogDescription>
@@ -80,7 +75,7 @@ function Trials() {
               });
             }}
           />
-        </DialogContent>
+        </LabDialogContent>
       </Dialog>
     </main>
   );
