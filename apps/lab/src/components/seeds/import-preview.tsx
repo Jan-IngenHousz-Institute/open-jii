@@ -114,7 +114,7 @@ export function SeedImportPreviewTable({ rows }: { rows: SeedImportPreviewRow[] 
   });
   return (
     <section aria-label="Seed import preview" className="min-w-0">
-      <Table>
+      <Table scrollRegionLabel="Data table">
         <caption className="sr-only">
           Every imported row, its matching state and errors. Expand All fields to review exact
           origin and agreement text.

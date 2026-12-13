@@ -82,7 +82,7 @@ export function Dashboard({
           <CardTitle>Inventory by type and status</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
+          <Table scrollRegionLabel="Data table">
             <TableHeader>
               <TableRow>
                 <TableHead>Type</TableHead>

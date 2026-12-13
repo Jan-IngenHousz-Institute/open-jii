@@ -91,7 +91,7 @@ function Users() {
         />
       </Label>
       <div className="rounded-md border">
-        <UiTable>
+        <UiTable scrollRegionLabel="Data table">
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>

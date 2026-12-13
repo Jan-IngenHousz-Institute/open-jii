@@ -120,7 +120,7 @@ export function DataTable<T extends { id: string }>({
         ref={container}
         className={`rounded-md border ${virtual ? "max-h-[520px] overflow-auto" : "overflow-x-auto"}`}
       >
-        <Table>
+        <Table scrollRegionLabel="Data table">
           <TableHeader className="sticky top-0 z-10 bg-muted">
             <TableRow>
               {selection && (
