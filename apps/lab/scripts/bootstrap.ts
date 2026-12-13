@@ -6,19 +6,17 @@ import { configuredAuthProviders } from "../src/modules/identity/core/rules/auth
 
 // Static imports resolve first, so the image smoke check covers the whole bundle.
 if (process.argv[2] === "--check") {
-	console.info("Bootstrap imports resolved");
-	process.exit(0);
+  console.info("Bootstrap imports resolved");
+  process.exit(0);
 }
 
 configuredAuthProviders(process.env);
 const { db, client } = database();
 try {
-	await bootstrapTypes(db);
-	await bootstrapKitRules(db);
-	await bootstrapAccess(db, process.env);
-	console.info(
-		"Reference asset types and eligible account access bootstrapped",
-	);
+  await bootstrapTypes(db);
+  await bootstrapKitRules(db);
+  await bootstrapAccess(db, process.env);
+  console.info("Reference asset types and eligible account access bootstrapped");
 } finally {
-	await client.end();
+  await client.end();
 }

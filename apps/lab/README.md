@@ -57,14 +57,14 @@ The build checks that `pnpm --filter lab generate-routes` reproduces the Start r
 
 Set `NODE_ENV=production`, `LAB_ENVIRONMENT` and an explicit `AUTH_PROVIDERS` list. A public Lab origin requires both environment settings. Lab compares these values exactly, including spelling and trailing slashes.
 
-| Setting | Dev | Production |
-| --- | --- | --- |
-| `LAB_ENVIRONMENT` | `dev` | `prod` |
-| `BETTER_AUTH_URL` | `https://lab.dev.openjii.org` | `https://lab.openjii.org` |
-| `OPENJII_AUTH_URL` | `https://api.dev.openjii.org/api/v1/auth` | `https://api.openjii.org/api/v1/auth` |
-| `OPENJII_LOGIN_URL` | `https://dev.openjii.org/login` | `https://openjii.org/login` |
-| `OPENJII_SESSION_COOKIE` | `__Secure-better-auth.dev.session_token` | `__Secure-better-auth.prod.session_token` |
-| `OPENJII_ADMIN_ORG_ID` | Dev organization UUID | Production organization UUID |
+| Setting                  | Dev                                       | Production                                |
+| ------------------------ | ----------------------------------------- | ----------------------------------------- |
+| `LAB_ENVIRONMENT`        | `dev`                                     | `prod`                                    |
+| `BETTER_AUTH_URL`        | `https://lab.dev.openjii.org`             | `https://lab.openjii.org`                 |
+| `OPENJII_AUTH_URL`       | `https://api.dev.openjii.org/api/v1/auth` | `https://api.openjii.org/api/v1/auth`     |
+| `OPENJII_LOGIN_URL`      | `https://dev.openjii.org/login`           | `https://openjii.org/login`               |
+| `OPENJII_SESSION_COOKIE` | `__Secure-better-auth.dev.session_token`  | `__Secure-better-auth.prod.session_token` |
+| `OPENJII_ADMIN_ORG_ID`   | Dev organization UUID                     | Production organization UUID              |
 
 Dev accepts only `AUTH_PROVIDERS=openjii`. Prod normally runs `github,openjii` and also supports `openjii` alone. GitHub-only backout with `AUTH_PROVIDERS=github` still requires every `OPENJII_*` value. Lab still validates the full hosted configuration.
 

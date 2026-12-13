@@ -5,15 +5,15 @@ import type { SeedAuthorization } from "../../services/seed-authorization.server
 import { seedRead } from "../../services/seed-store.server.ts";
 
 export async function previewImport(
-	db: Database,
-	authorize: SeedAuthorization,
-	input: { text: string },
+  db: Database,
+  authorize: SeedAuthorization,
+  input: { text: string },
 ) {
-	const data = previewSeedImportSchema.parse(input);
-	return seedRead(authorize, (scope) =>
-		db.transaction(
-			async (tx) => (await resolveImportRecords(tx, scope, data.text)).preview,
-			{ isolationLevel: "repeatable read", accessMode: "read only" },
-		),
-	);
+  const data = previewSeedImportSchema.parse(input);
+  return seedRead(authorize, (scope) =>
+    db.transaction(async (tx) => (await resolveImportRecords(tx, scope, data.text)).preview, {
+      isolationLevel: "repeatable read",
+      accessMode: "read only",
+    }),
+  );
 }

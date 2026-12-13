@@ -2,6 +2,7 @@
 name: miniPAR
 description: A light meter that reports PAR in µmol/m²/s, with spectral channel readings.
 ---
+
 ## What it measures
 
 miniPAR reports PAR in µmol/m²/s. It also returns spectral channel readings and a PAR value calculated from the same reading.

@@ -6,14 +6,16 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
 }
 @font-face {
   font-family: "JetBrains Mono Variable";
   font-style: normal;
   font-display: swap;
   font-weight: 100 800;
-  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2")
+    format("woff2-variations");
 }
 @custom-variant dark (&:where(.dark, .dark *));
 :root {
@@ -308,21 +310,63 @@
   --tracking-widest: calc(var(--tracking-normal) + 0.1em);
 }
 @layer base {
-  * { @apply border-border; }
-  body { @apply m-0 bg-background text-foreground font-sans antialiased; }
-  main { @apply mx-auto w-full min-w-0 max-w-7xl flex-1 space-y-6 px-4 py-4 md:px-6 md:py-6; }
-  h1 { @apply text-2xl font-semibold tracking-tight; }
-  h2 { @apply text-lg font-semibold; }
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply m-0 bg-background font-sans text-foreground antialiased;
+  }
+  main {
+    @apply mx-auto w-full max-w-7xl min-w-0 flex-1 space-y-6 px-4 py-4 md:px-6 md:py-6;
+  }
+  h1 {
+    @apply text-2xl font-semibold tracking-tight;
+  }
+  h2 {
+    @apply text-lg font-semibold;
+  }
 }
 /* Unlayered so the kit's outline-none utilities cannot hide keyboard focus. */
-:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
-.bg-brand-chrome :focus-visible { outline-color: var(--brand-accent); }
-:where(a, button, input, textarea, select, [tabindex]) { scroll-margin-block: 6rem; }
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.bg-brand-chrome :focus-visible {
+  outline-color: var(--brand-accent);
+}
+:where(a, button, input, textarea, select, [tabindex]) {
+  scroll-margin-block: 6rem;
+}
 @media print {
-  [data-app-chrome], header, footer, [data-tsd-source] > button { display: none !important; }
-  @page { size: A4; margin: 8mm; }
-  main { margin: 0; padding: 0; }
-  .label-sheet { display: grid; grid-template-columns: repeat(3, 62mm); gap: 3mm; }
-  .instrument-label { width: 62mm; height: 28mm; padding: 2mm; border-radius: 0; break-inside: avoid; }
-  .instrument-label svg { width: 20mm; height: 20mm; flex-shrink: 0; }
+  [data-app-chrome],
+  header,
+  footer,
+  [data-tsd-source] > button {
+    display: none !important;
+  }
+  @page {
+    size: A4;
+    margin: 8mm;
+  }
+  main {
+    margin: 0;
+    padding: 0;
+  }
+  .label-sheet {
+    display: grid;
+    grid-template-columns: repeat(3, 62mm);
+    gap: 3mm;
+  }
+  .instrument-label {
+    width: 62mm;
+    height: 28mm;
+    padding: 2mm;
+    border-radius: 0;
+    break-inside: avoid;
+  }
+  .instrument-label svg {
+    width: 20mm;
+    height: 20mm;
+    flex-shrink: 0;
+  }
 }

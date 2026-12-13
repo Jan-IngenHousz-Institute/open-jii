@@ -13,6 +13,7 @@ familyBody: Use Lab to borrow instruments and to record custody, locations and r
 platformCta: openJII platform
 docsCta: openJII documentation
 ---
+
 ## What Lab records
 
 Equipment is the register of the field instruments JII lends. Each unit has a permanent asset tag and a QR label. Its record shows custody, location, reservations, faults and recorded openJII activity.

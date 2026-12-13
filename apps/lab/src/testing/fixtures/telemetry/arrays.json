@@ -1,176 +1,176 @@
 {
-	"description": "Synthetic warehouse full-SQL differential corpus for guarded array parsing. raw_sample bytes must be preserved (UTF-8 binary SQL casts, not ordinary escaped SQL literals). Unsupported/mixed/encoded inputs use the prior parser; empty/null/root and sample-index behavior must match. Rig transport classifies every malformed shape; expectedPayloadFirmware asserts SQL selection independently of rig normalization. Not the default fixture adapter format.",
-	"rows": [
-		{
-			"case": "string-first",
-			"catalog": "open_jii_prod",
-			"row_id": "400",
-			"device_id": "AA:BB:CC:DD:EB:00",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[\"bad\", {\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"array-string-first\"}, \"power\": {\"input_present\": false}}}]"
-		},
-		{
-			"case": "string-last",
-			"catalog": "open_jii_prod",
-			"row_id": "401",
-			"device_id": "AA:BB:CC:DD:EB:01",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[{\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"array-string-last\"}, \"power\": {\"input_present\": false}}}, \"bad\"]"
-		},
-		{
-			"case": "encoded-object",
-			"catalog": "open_jii_prod",
-			"row_id": "402",
-			"device_id": "AA:BB:CC:DD:EB:02",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[\"{\\\"schema\\\": \\\"ambyte.telemetry/1\\\", \\\"health\\\": {\\\"software\\\": {\\\"firmware\\\": \\\"array-encoded-first\\\"}, \\\"power\\\": {\\\"input_present\\\": false}}}\", {\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"array-encoded-last\"}, \"power\": {\"input_present\": false}}}]"
-		},
-		{
-			"case": "mixed-scalars",
-			"catalog": "open_jii_prod",
-			"row_id": "403",
-			"device_id": "AA:BB:CC:DD:EB:03",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[null, 42, true, [], {\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"array-mixed\"}, \"power\": {\"input_present\": false}}}]"
-		},
-		{
-			"case": "empty-array",
-			"catalog": "open_jii_prod",
-			"row_id": "404",
-			"device_id": "AA:BB:CC:DD:EB:04",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[]"
-		},
-		{
-			"case": "null-elements",
-			"catalog": "open_jii_prod",
-			"row_id": "405",
-			"device_id": "AA:BB:CC:DD:EB:05",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[null,null]"
-		},
-		{
-			"case": "null-sample",
-			"catalog": "open_jii_prod",
-			"row_id": "406",
-			"device_id": "AA:BB:CC:DD:EB:06",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": null
-		},
-		{
-			"case": "empty-sample",
-			"catalog": "open_jii_prod",
-			"row_id": "407",
-			"device_id": "AA:BB:CC:DD:EB:07",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": ""
-		},
-		{
-			"case": "scalar-number",
-			"catalog": "open_jii_prod",
-			"row_id": "408",
-			"device_id": "AA:BB:CC:DD:EB:08",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "42"
-		},
-		{
-			"case": "quoted-object",
-			"catalog": "open_jii_prod",
-			"row_id": "409",
-			"device_id": "AA:BB:CC:DD:EB:09",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "\"{\\\"schema\\\": \\\"ambyte.telemetry/1\\\", \\\"health\\\": {\\\"software\\\": {\\\"firmware\\\": \\\"quoted-root\\\"}, \\\"power\\\": {\\\"input_present\\\": false}}}\""
-		},
-		{
-			"case": "root-object",
-			"catalog": "open_jii_prod",
-			"row_id": "410",
-			"device_id": "AA:BB:CC:DD:EB:0A",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "{\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"root-object\"}, \"power\": {\"input_present\": false}}}"
-		},
-		{
-			"case": "nested-wrong",
-			"catalog": "open_jii_prod",
-			"row_id": "411",
-			"device_id": "AA:BB:CC:DD:EB:0B",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[{\"schema\": \"ambyte.telemetry/1\", \"health\": []}, {\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"nested-wrong-tail\"}, \"power\": {\"input_present\": false}}}]"
-		},
-		{
-			"case": "truncated-array",
-			"catalog": "open_jii_prod",
-			"row_id": "412",
-			"device_id": "AA:BB:CC:DD:EB:0C",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[{}, {\"schema\":\"ambyte.telemetry/1\","
-		},
-		{
-			"case": "object-two-index",
-			"catalog": "open_jii_prod",
-			"row_id": null,
-			"device_id": "AA:BB:CC:DD:EB:0D",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[{\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"index-zero\"}, \"power\": {\"input_present\": false}}}, {\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"index-one\"}, \"power\": {\"input_present\": false}}}]"
-		},
-		{
-			"case": "encoded-last",
-			"catalog": "open_jii_prod",
-			"row_id": "414",
-			"device_id": "AA:BB:CC:DD:EB:0E",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[{\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"encoded-earlier\"}, \"power\": {\"input_present\": false}}}, \"{\\\"schema\\\": \\\"ambyte.telemetry/1\\\", \\\"health\\\": {\\\"software\\\": {\\\"firmware\\\": \\\"encoded-string-last\\\"}, \\\"power\\\": {\\\"input_present\\\": false}}}\"]"
-		},
-		{
-			"case": "encoded-only",
-			"catalog": "open_jii_prod",
-			"row_id": "415",
-			"device_id": "AA:BB:CC:DD:EB:0F",
-			"device_name": "synthetic-array-case",
-			"client_id": "ambit_calibration_1_fixture",
-			"observed_at": "2026-10-26T17:00:00.000Z",
-			"raw_sample": "[\"{\\\"schema\\\": \\\"ambyte.telemetry/1\\\", \\\"health\\\": {\\\"software\\\": {\\\"firmware\\\": \\\"encoded-string-only\\\"}, \\\"power\\\": {\\\"input_present\\\": false}}}\"]"
-		}
-	],
-	"expectedPayloadFirmware": {
-		"AA:BB:CC:DD:EB:00": "array-string-first",
-		"AA:BB:CC:DD:EB:01": "array-string-last",
-		"AA:BB:CC:DD:EB:02": "array-encoded-last",
-		"AA:BB:CC:DD:EB:03": "array-mixed",
-		"AA:BB:CC:DD:EB:0A": "root-object",
-		"AA:BB:CC:DD:EB:0B": "nested-wrong-tail",
-		"AA:BB:CC:DD:EB:0D": "index-one",
-		"AA:BB:CC:DD:EB:0E": "encoded-string-last",
-		"AA:BB:CC:DD:EB:0F": "encoded-string-only"
-	}
+  "description": "Synthetic warehouse full-SQL differential corpus for guarded array parsing. raw_sample bytes must be preserved (UTF-8 binary SQL casts, not ordinary escaped SQL literals). Unsupported/mixed/encoded inputs use the prior parser; empty/null/root and sample-index behavior must match. Rig transport classifies every malformed shape; expectedPayloadFirmware asserts SQL selection independently of rig normalization. Not the default fixture adapter format.",
+  "rows": [
+    {
+      "case": "string-first",
+      "catalog": "open_jii_prod",
+      "row_id": "400",
+      "device_id": "AA:BB:CC:DD:EB:00",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[\"bad\", {\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"array-string-first\"}, \"power\": {\"input_present\": false}}}]"
+    },
+    {
+      "case": "string-last",
+      "catalog": "open_jii_prod",
+      "row_id": "401",
+      "device_id": "AA:BB:CC:DD:EB:01",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[{\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"array-string-last\"}, \"power\": {\"input_present\": false}}}, \"bad\"]"
+    },
+    {
+      "case": "encoded-object",
+      "catalog": "open_jii_prod",
+      "row_id": "402",
+      "device_id": "AA:BB:CC:DD:EB:02",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[\"{\\\"schema\\\": \\\"ambyte.telemetry/1\\\", \\\"health\\\": {\\\"software\\\": {\\\"firmware\\\": \\\"array-encoded-first\\\"}, \\\"power\\\": {\\\"input_present\\\": false}}}\", {\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"array-encoded-last\"}, \"power\": {\"input_present\": false}}}]"
+    },
+    {
+      "case": "mixed-scalars",
+      "catalog": "open_jii_prod",
+      "row_id": "403",
+      "device_id": "AA:BB:CC:DD:EB:03",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[null, 42, true, [], {\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"array-mixed\"}, \"power\": {\"input_present\": false}}}]"
+    },
+    {
+      "case": "empty-array",
+      "catalog": "open_jii_prod",
+      "row_id": "404",
+      "device_id": "AA:BB:CC:DD:EB:04",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[]"
+    },
+    {
+      "case": "null-elements",
+      "catalog": "open_jii_prod",
+      "row_id": "405",
+      "device_id": "AA:BB:CC:DD:EB:05",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[null,null]"
+    },
+    {
+      "case": "null-sample",
+      "catalog": "open_jii_prod",
+      "row_id": "406",
+      "device_id": "AA:BB:CC:DD:EB:06",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": null
+    },
+    {
+      "case": "empty-sample",
+      "catalog": "open_jii_prod",
+      "row_id": "407",
+      "device_id": "AA:BB:CC:DD:EB:07",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": ""
+    },
+    {
+      "case": "scalar-number",
+      "catalog": "open_jii_prod",
+      "row_id": "408",
+      "device_id": "AA:BB:CC:DD:EB:08",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "42"
+    },
+    {
+      "case": "quoted-object",
+      "catalog": "open_jii_prod",
+      "row_id": "409",
+      "device_id": "AA:BB:CC:DD:EB:09",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "\"{\\\"schema\\\": \\\"ambyte.telemetry/1\\\", \\\"health\\\": {\\\"software\\\": {\\\"firmware\\\": \\\"quoted-root\\\"}, \\\"power\\\": {\\\"input_present\\\": false}}}\""
+    },
+    {
+      "case": "root-object",
+      "catalog": "open_jii_prod",
+      "row_id": "410",
+      "device_id": "AA:BB:CC:DD:EB:0A",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "{\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"root-object\"}, \"power\": {\"input_present\": false}}}"
+    },
+    {
+      "case": "nested-wrong",
+      "catalog": "open_jii_prod",
+      "row_id": "411",
+      "device_id": "AA:BB:CC:DD:EB:0B",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[{\"schema\": \"ambyte.telemetry/1\", \"health\": []}, {\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"nested-wrong-tail\"}, \"power\": {\"input_present\": false}}}]"
+    },
+    {
+      "case": "truncated-array",
+      "catalog": "open_jii_prod",
+      "row_id": "412",
+      "device_id": "AA:BB:CC:DD:EB:0C",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[{}, {\"schema\":\"ambyte.telemetry/1\","
+    },
+    {
+      "case": "object-two-index",
+      "catalog": "open_jii_prod",
+      "row_id": null,
+      "device_id": "AA:BB:CC:DD:EB:0D",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[{\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"index-zero\"}, \"power\": {\"input_present\": false}}}, {\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"index-one\"}, \"power\": {\"input_present\": false}}}]"
+    },
+    {
+      "case": "encoded-last",
+      "catalog": "open_jii_prod",
+      "row_id": "414",
+      "device_id": "AA:BB:CC:DD:EB:0E",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[{\"schema\": \"ambyte.telemetry/1\", \"health\": {\"software\": {\"firmware\": \"encoded-earlier\"}, \"power\": {\"input_present\": false}}}, \"{\\\"schema\\\": \\\"ambyte.telemetry/1\\\", \\\"health\\\": {\\\"software\\\": {\\\"firmware\\\": \\\"encoded-string-last\\\"}, \\\"power\\\": {\\\"input_present\\\": false}}}\"]"
+    },
+    {
+      "case": "encoded-only",
+      "catalog": "open_jii_prod",
+      "row_id": "415",
+      "device_id": "AA:BB:CC:DD:EB:0F",
+      "device_name": "synthetic-array-case",
+      "client_id": "ambit_calibration_1_fixture",
+      "observed_at": "2026-10-26T17:00:00.000Z",
+      "raw_sample": "[\"{\\\"schema\\\": \\\"ambyte.telemetry/1\\\", \\\"health\\\": {\\\"software\\\": {\\\"firmware\\\": \\\"encoded-string-only\\\"}, \\\"power\\\": {\\\"input_present\\\": false}}}\"]"
+    }
+  ],
+  "expectedPayloadFirmware": {
+    "AA:BB:CC:DD:EB:00": "array-string-first",
+    "AA:BB:CC:DD:EB:01": "array-string-last",
+    "AA:BB:CC:DD:EB:02": "array-encoded-last",
+    "AA:BB:CC:DD:EB:03": "array-mixed",
+    "AA:BB:CC:DD:EB:0A": "root-object",
+    "AA:BB:CC:DD:EB:0B": "nested-wrong-tail",
+    "AA:BB:CC:DD:EB:0D": "index-one",
+    "AA:BB:CC:DD:EB:0E": "encoded-string-last",
+    "AA:BB:CC:DD:EB:0F": "encoded-string-only"
+  }
 }

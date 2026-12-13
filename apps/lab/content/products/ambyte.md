@@ -2,6 +2,7 @@
 name: Ambyte
 description: A field gateway. It schedules measurements on up to four Ambit leaf sensors and sends their observations to openJII.
 ---
+
 ## What it does
 
 Ambyte is a field gateway. It drives external Ambit sensors, schedules measurements and sends their observations to openJII over MQTT. Ambits take the leaf measurements.

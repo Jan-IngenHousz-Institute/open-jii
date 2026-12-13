@@ -3,9 +3,9 @@ import type { Database } from "../../../../../db/client.server.ts";
 import { acceptObservedMembership } from "../../../../equipment/application/use-cases/accept-observed-kit/accept-observed-kit.server.ts";
 
 export function acceptObservedKit(
-	db: Database,
-	actor: Actor,
-	input: { tag: string; observedAt: string },
+  db: Database,
+  actor: Actor,
+  input: { tag: string; observedAt: string },
 ) {
-	return acceptObservedMembership(db, actor, input.tag, input.observedAt);
+  return acceptObservedMembership(db, actor, input.tag, input.observedAt);
 }

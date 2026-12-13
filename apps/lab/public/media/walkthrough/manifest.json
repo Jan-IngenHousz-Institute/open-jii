@@ -1,52 +1,52 @@
 {
-	"synthetic": true,
-	"telemetry": "Simulated history; live sync disabled",
-	"viewport": {
-		"width": 1280,
-		"height": 800
-	},
-	"duration": 116.133333,
-	"mp4Encoder": "libopenh264",
-	"chapters": [
-		{
-			"title": "Browse and find an asset",
-			"seconds": 0
-		},
-		{
-			"title": "Request an instrument",
-			"seconds": 16.003174407000003
-		},
-		{
-			"title": "Administrator approval",
-			"seconds": 32.003769154000004
-		},
-		{
-			"title": "Collect and record custody",
-			"seconds": 48.004424626
-		},
-		{
-			"title": "Return the instrument",
-			"seconds": 64.00534066600001
-		},
-		{
-			"title": "Admin sync and discovered equipment",
-			"seconds": 80.006381721
-		},
-		{
-			"title": "Account and privacy controls",
-			"seconds": 96.007387068
-		}
-	],
-	"files": [
-		{
-			"name": "equipment-local-walkthrough.mp4",
-			"bytes": 1998051,
-			"sha256": "83c29bada8c8b59c8d56a9794f8719174bca10af059e82672c32bb0bd5f452c7"
-		},
-		{
-			"name": "equipment-local-walkthrough.webm",
-			"bytes": 1889907,
-			"sha256": "0594215776d897f0b9ced5e0cf76706919f156e7bbfcdea1b8940adae85e375f"
-		}
-	]
+  "synthetic": true,
+  "telemetry": "Simulated history; live sync disabled",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "duration": 116.133333,
+  "mp4Encoder": "libopenh264",
+  "chapters": [
+    {
+      "title": "Browse and find an asset",
+      "seconds": 0
+    },
+    {
+      "title": "Request an instrument",
+      "seconds": 16.003174407000003
+    },
+    {
+      "title": "Administrator approval",
+      "seconds": 32.003769154000004
+    },
+    {
+      "title": "Collect and record custody",
+      "seconds": 48.004424626
+    },
+    {
+      "title": "Return the instrument",
+      "seconds": 64.00534066600001
+    },
+    {
+      "title": "Admin sync and discovered equipment",
+      "seconds": 80.006381721
+    },
+    {
+      "title": "Account and privacy controls",
+      "seconds": 96.007387068
+    }
+  ],
+  "files": [
+    {
+      "name": "equipment-local-walkthrough.mp4",
+      "bytes": 1998051,
+      "sha256": "83c29bada8c8b59c8d56a9794f8719174bca10af059e82672c32bb0bd5f452c7"
+    },
+    {
+      "name": "equipment-local-walkthrough.webm",
+      "bytes": 1889907,
+      "sha256": "0594215776d897f0b9ced5e0cf76706919f156e7bbfcdea1b8940adae85e375f"
+    }
+  ]
 }

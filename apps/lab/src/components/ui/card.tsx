@@ -7,77 +7,59 @@ import { cn, cva } from "../../lib/utils.ts";
  * a child adds to the parent's rather than replacing it, which `cn` cannot
  * dedupe across two elements, so density is a named step instead.
  */
-const cardVariants = cva(
-	"bg-card text-card-foreground flex flex-col rounded-xl border shadow-sm",
-	{
-		variants: {
-			padding: {
-				none: "gap-0 py-0",
-				sm: "gap-2 py-3",
-				md: "gap-6 py-6",
-			},
-			interactive: {
-				true: "transition-all hover:scale-[1.02] hover:shadow-lg",
-				false: "",
-			},
-		},
-		defaultVariants: { padding: "md", interactive: false },
-	},
-);
+const cardVariants = cva("bg-card text-card-foreground flex flex-col rounded-xl border shadow-sm", {
+  variants: {
+    padding: {
+      none: "gap-0 py-0",
+      sm: "gap-2 py-3",
+      md: "gap-6 py-6",
+    },
+    interactive: {
+      true: "transition-all hover:scale-[1.02] hover:shadow-lg",
+      false: "",
+    },
+  },
+  defaultVariants: { padding: "md", interactive: false },
+});
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-	interactive?: boolean;
-	padding?: "none" | "sm" | "md";
+  interactive?: boolean;
+  padding?: "none" | "sm" | "md";
 }
 
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
-	({ className, interactive = false, padding = "md", ...props }, ref) => (
-		<div
-			ref={ref}
-			className={cn(cardVariants({ padding, interactive }), className)}
-			{...props}
-		/>
-	),
+  ({ className, interactive = false, padding = "md", ...props }, ref) => (
+    <div ref={ref} className={cn(cardVariants({ padding, interactive }), className)} {...props} />
+  ),
 );
 Card.displayName = "Card";
 
-const CardHeader = React.forwardRef<
-	HTMLDivElement,
-	React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-	<div
-		ref={ref}
-		className={cn(
-			"@container/card-header has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6 grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6",
-			className,
-		)}
-		{...props}
-	/>
-));
+const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "@container/card-header has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6 grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6",
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
 CardHeader.displayName = "CardHeader";
 
-const CardTitle = React.forwardRef<
-	HTMLDivElement,
-	React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-	<div
-		ref={ref}
-		className={cn("font-semibold leading-none", className)}
-		{...props}
-	/>
-));
+const CardTitle = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn("font-semibold leading-none", className)} {...props} />
+  ),
+);
 CardTitle.displayName = "CardTitle";
 
-const CardDescription = React.forwardRef<
-	HTMLDivElement,
-	React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-	<div
-		ref={ref}
-		className={cn("text-muted-foreground text-sm", className)}
-		{...props}
-	/>
-));
+const CardDescription = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn("text-muted-foreground text-sm", className)} {...props} />
+  ),
+);
 CardDescription.displayName = "CardDescription";
 
 /**
@@ -85,48 +67,32 @@ CardDescription.displayName = "CardDescription";
  * `CardHeader` looks for its `data-slot` to grow a second column, so a header
  * action belongs here rather than in a hand-rolled flex row.
  */
-const CardAction = React.forwardRef<
-	HTMLDivElement,
-	React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-	<div
-		ref={ref}
-		data-slot="card-action"
-		className={cn(
-			"col-start-2 row-span-2 row-start-1 self-start justify-self-end",
-			className,
-		)}
-		{...props}
-	/>
-));
+const CardAction = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      data-slot="card-action"
+      className={cn("col-start-2 row-span-2 row-start-1 self-start justify-self-end", className)}
+      {...props}
+    />
+  ),
+);
 CardAction.displayName = "CardAction";
 
-const CardContent = React.forwardRef<
-	HTMLDivElement,
-	React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-	<div ref={ref} className={cn("px-6", className)} {...props} />
-));
+const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => <div ref={ref} className={cn("px-6", className)} {...props} />,
+);
 CardContent.displayName = "CardContent";
 
-const CardFooter = React.forwardRef<
-	HTMLDivElement,
-	React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-	<div
-		ref={ref}
-		className={cn("[.border-t]:pt-6 flex items-center px-6", className)}
-		{...props}
-	/>
-));
+const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn("[.border-t]:pt-6 flex items-center px-6", className)}
+      {...props}
+    />
+  ),
+);
 CardFooter.displayName = "CardFooter";
 
-export {
-	Card,
-	CardHeader,
-	CardFooter,
-	CardTitle,
-	CardAction,
-	CardDescription,
-	CardContent,
-};
+export { Card, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent };

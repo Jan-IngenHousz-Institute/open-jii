@@ -1,7 +1,7 @@
 export type NotificationContent = {
-	subject: string;
-	path: string;
-	action: string;
-	fields: string[][];
-	emailFields?: string[][];
+  subject: string;
+  path: string;
+  action: string;
+  fields: string[][];
+  emailFields?: string[][];
 };

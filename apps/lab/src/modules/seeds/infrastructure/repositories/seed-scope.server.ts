@@ -1,15 +1,16 @@
 import { and, eq, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+
 import type { SeedScope } from "../../core/models/seed-access.ts";
 
 export function seedWhere(
-	scope: SeedScope,
-	table: { organizationId: AnyPgColumn; collectionId: AnyPgColumn },
-	condition?: SQL,
+  scope: SeedScope,
+  table: { organizationId: AnyPgColumn; collectionId: AnyPgColumn },
+  condition?: SQL,
 ) {
-	return and(
-		eq(table.organizationId, scope.organizationId),
-		eq(table.collectionId, scope.collectionId),
-		condition,
-	);
+  return and(
+    eq(table.organizationId, scope.organizationId),
+    eq(table.collectionId, scope.collectionId),
+    condition,
+  );
 }

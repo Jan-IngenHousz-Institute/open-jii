@@ -7,8 +7,8 @@ const routeTree = new URL("../src/routeTree.gen.ts", import.meta.url);
 const built = readFileSync(routeTree, "utf8");
 execFileSync(process.execPath, ["scripts/generate-routes.mjs"], { stdio: "inherit" });
 assert.equal(
-	readFileSync(routeTree, "utf8"),
-	built,
-	"generate-routes must match the Start build, including its Register footer",
+  readFileSync(routeTree, "utf8"),
+  built,
+  "generate-routes must match the Start build, including its Register footer",
 );
 console.log("Route generation matches the Start build.");

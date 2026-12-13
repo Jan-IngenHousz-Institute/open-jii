@@ -10,33 +10,33 @@ export const productionRefusal = "Demo seeding is disabled in production";
 
 // Returns the exit code. Expected refusals print one line; anything else still throws with its stack.
 export async function runDemoSeed(db: Database, output: Output = console) {
-	try {
-		const seeded = await seedDemo(db);
-		await bootstrapTypes(db);
-		await bootstrapKitRules(db);
-		output.info(
-			seeded
-				? "Demo register seeded (no sign-in accounts or sessions created)"
-				: "Demo seed skipped: the register already contains units; no demo rows written",
-		);
-		return 0;
-	} catch (error) {
-		if (!(error instanceof DemoSeedRefused)) throw error;
-		output.error(error.message);
-		return 1;
-	}
+  try {
+    const seeded = await seedDemo(db);
+    await bootstrapTypes(db);
+    await bootstrapKitRules(db);
+    output.info(
+      seeded
+        ? "Demo register seeded (no sign-in accounts or sessions created)"
+        : "Demo seed skipped: the register already contains units; no demo rows written",
+    );
+    return 0;
+  } catch (error) {
+    if (!(error instanceof DemoSeedRefused)) throw error;
+    output.error(error.message);
+    return 1;
+  }
 }
 
 if (import.meta.main) {
-	if (process.env.NODE_ENV === "production") {
-		console.error(productionRefusal);
-		process.exitCode = 1;
-	} else {
-		const { db, client } = database();
-		try {
-			process.exitCode = await runDemoSeed(db);
-		} finally {
-			await client.end();
-		}
-	}
+  if (process.env.NODE_ENV === "production") {
+    console.error(productionRefusal);
+    process.exitCode = 1;
+  } else {
+    const { db, client } = database();
+    try {
+      process.exitCode = await runDemoSeed(db);
+    } finally {
+      await client.end();
+    }
+  }
 }

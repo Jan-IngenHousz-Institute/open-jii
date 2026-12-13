@@ -2,6 +2,7 @@
 name: Ambit
 description: A leaf sensor for fluorescence, spectral light, PAR, and leaf and ambient temperature.
 ---
+
 ## What it measures
 
 Ambit combines optical measurements for fluorescence and PAM-style experiments, spectral measurements and PAR calculation, and leaf and ambient temperature measurements.

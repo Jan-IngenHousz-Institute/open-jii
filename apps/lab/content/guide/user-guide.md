@@ -38,7 +38,6 @@ Choose **grams** or **seeds** for the packet's stock unit. Each new lot creates 
 
 Seed records are private to their owning collection. Do not enter people's names, contact details, credentials or other personal information in seed names, aliases, origins or agreements.
 
-
 ## Assign a genotype to cross offspring
 
 A cross creates an offspring lot with **Genotype unassigned**. Open that lot and choose **Assign genotype**. Choose an existing genotype from the same collection, or switch **Genotype source** to **Register a new genotype** and enter a name, optional aliases and source reference. Saving a new genotype also assigns it to this lot in the same operation.
@@ -171,6 +170,7 @@ audio or third-party video service.
 ### Walkthrough chapters
 
 <!-- walkthrough-chapters:start -->
+
 - 00:00 Browse and find an asset.
 - 00:16 Request an instrument.
 - 00:32 Administrator approval.
@@ -178,6 +178,7 @@ audio or third-party video service.
 - 01:04 Return the instrument.
 - 01:20 Admin sync and discovered equipment.
 - 01:36 Account and privacy controls.
+
 <!-- walkthrough-chapters:end -->
 
 A signed-in production walkthrough is a separate human follow-up. The sandbox
@@ -224,7 +225,6 @@ definition and require a reason, as on a lot.
 
 Sowing observations do not change stock and do not contribute to the lot list's
 numeric observation filter. Withdraw seed used for a test separately.
-
 
 ## Seed packet labels
 

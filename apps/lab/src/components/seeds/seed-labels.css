@@ -1,14 +1,63 @@
-.seed-packet-label { box-sizing: border-box; display: flex; align-items: center; gap: 3mm; background: white; color: black; padding: 2mm; min-width: 0; border: 1px solid #ccc; border-radius: 4px; }
-.seed-packet-label svg { width: 22mm; height: 22mm; flex-shrink: 0; }
-.seed-label-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; font: 10px/1.25 system-ui,sans-serif; }
-.seed-label-text strong { font-size: 13px; }
-.seed-label-text span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.seed-label-text code { font: 10px/1.25 monospace; }
+.seed-packet-label {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  background: white;
+  color: black;
+  padding: 2mm;
+  min-width: 0;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+.seed-packet-label svg {
+  width: 22mm;
+  height: 22mm;
+  flex-shrink: 0;
+}
+.seed-label-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font:
+    10px/1.25 system-ui,
+    sans-serif;
+}
+.seed-label-text strong {
+  font-size: 13px;
+}
+.seed-label-text span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.seed-label-text code {
+  font: 10px/1.25 monospace;
+}
 @media print {
-  .seed-label-sheet { display: grid; grid-template-columns: repeat(3,62mm); gap: 3mm; }
-  .seed-packet-label { width: 62mm; height: 28mm; border-radius: 0; break-inside: avoid; }
-  .seed-packet-label svg { width: 20mm; height: 20mm; }
-  .seed-label-text { font-size: 8px; }
-  .seed-label-text strong { font-size: 11px; }
-  .seed-label-text code { font-size: 8px; }
+  .seed-label-sheet {
+    display: grid;
+    grid-template-columns: repeat(3, 62mm);
+    gap: 3mm;
+  }
+  .seed-packet-label {
+    width: 62mm;
+    height: 28mm;
+    border-radius: 0;
+    break-inside: avoid;
+  }
+  .seed-packet-label svg {
+    width: 20mm;
+    height: 20mm;
+  }
+  .seed-label-text {
+    font-size: 8px;
+  }
+  .seed-label-text strong {
+    font-size: 11px;
+  }
+  .seed-label-text code {
+    font-size: 8px;
+  }
 }

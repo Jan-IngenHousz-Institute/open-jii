@@ -3,28 +3,25 @@ import type { FleetScope } from "../../core/rules/telemetry-config.ts";
 // Fixed shared-fleet identifiers only. Raw catalog access belongs to the platform.
 export const fleetSource = "jii_data_platform.fleet";
 export const telemetryRowLimits = {
-	devices: 20_000,
-	daily: 50_000,
-	refresh: 1,
+  devices: 20_000,
+  daily: 50_000,
+  refresh: 1,
 } as const;
 
 export function refreshSql() {
-	return `SELECT contract_version, refresh_id, refreshed_at, window_start,
+  return `SELECT contract_version, refresh_id, refreshed_at, window_start,
  source_watermark, devices_count, device_status_count, refresh_interval_minutes
 FROM ${fleetSource}.refresh_status LIMIT 2`;
 }
 
 function selectedFacts(scope: FleetScope, days: 2 | 90) {
-	if (
-		!["prod", "dev", "combined"].includes(scope) ||
-		(days !== 2 && days !== 90)
-	)
-		throw new Error("Invalid fleet selection");
-	return `f -> f.catalog_scope = '${scope}' AND f.window_days = ${days}`;
+  if (!["prod", "dev", "combined"].includes(scope) || (days !== 2 && days !== 90))
+    throw new Error("Invalid fleet selection");
+  return `f -> f.catalog_scope = '${scope}' AND f.window_days = ${days}`;
 }
 
 function validSelections(column: "scope_facts" | "scope_counts") {
-	return `coalesce(size(array_distinct(transform(${column}, f -> struct(f.catalog_scope, f.window_days)))) = size(${column})
+  return `coalesce(size(array_distinct(transform(${column}, f -> struct(f.catalog_scope, f.window_days)))) = size(${column})
    AND forall(${column}, f -> coalesce(f.catalog_scope IN ('prod','dev','combined') AND f.window_days IN (2,90), false)), false)`;
 }
 
@@ -37,11 +34,11 @@ const validIdentity = `coalesce(CASE
 // Omitted rows carry only a count per generation. A duplicate, malformed or orphaned
 // key must still fail validation, even when its payload is outside this selection.
 function projectedSql(table: "devices" | "daily", scoped: string) {
-	const daily = table === "daily";
-	const arrays = daily ? ["scope_counts"] : ["observations", "scope_facts"];
-	const day = daily ? "day, " : "";
-	const omit = arrays.map((column) => `size(${column}) = 0`).join(" AND ");
-	return `WITH scoped AS (${scoped}),
+  const daily = table === "daily";
+  const arrays = daily ? ["scope_counts"] : ["observations", "scope_facts"];
+  const day = daily ? "day, " : "";
+  const omit = arrays.map((column) => `size(${column}) = 0`).join(" AND ");
+  return `WITH scoped AS (${scoped}),
  classified AS (SELECT *, coalesce(${omit}, false) AS omitted FROM scoped)
 SELECT ${metadata}, kind, canonical_id, ${day}${arrays.map((name) => `to_json(${name}) AS ${name}`).join(", ")},
  valid_key, CAST(NULL AS BIGINT) AS omitted_rows FROM classified WHERE NOT omitted
@@ -55,32 +52,29 @@ LIMIT ${telemetryRowLimits[table] + 1}`;
 }
 
 export function devicesSql(scope: FleetScope, days: 2 | 90) {
-	const selection = selectedFacts(scope, days);
-	const catalog =
-		scope === "combined" ? "true" : `o.catalog = 'open_jii_${scope}'`;
-	const observationFields = [
-		"ordinal",
-		"catalog",
-		"observed_at",
-		"last_seen_at",
-		"sample_name",
-		"firmware",
-		"firmware_observed_at",
-		"last_user_id",
-		"latitude",
-		"longitude",
-		"experiment_id",
-		"health_observed_at",
-		"attached_sensor_ids",
-		"attachments_observed_at",
-		"quality_fault",
-		"quality_observed_at",
-		"discovery_only",
-	];
-	const fields = observationFields
-		.map((field) => `'${field}', o.${field}`)
-		.join(", ");
-	const scoped = `SELECT ${metadata}, kind, canonical_id,
+  const selection = selectedFacts(scope, days);
+  const catalog = scope === "combined" ? "true" : `o.catalog = 'open_jii_${scope}'`;
+  const observationFields = [
+    "ordinal",
+    "catalog",
+    "observed_at",
+    "last_seen_at",
+    "sample_name",
+    "firmware",
+    "firmware_observed_at",
+    "last_user_id",
+    "latitude",
+    "longitude",
+    "experiment_id",
+    "health_observed_at",
+    "attached_sensor_ids",
+    "attachments_observed_at",
+    "quality_fault",
+    "quality_observed_at",
+    "discovery_only",
+  ];
+  const fields = observationFields.map((field) => `'${field}', o.${field}`).join(", ");
+  const scoped = `SELECT ${metadata}, kind, canonical_id,
  ${validIdentity} AND count(*) OVER (PARTITION BY kind, canonical_id) = 1
  AND coalesce(size(array_distinct(transform(observations, o -> o.ordinal))) = size(observations)
    AND forall(observations, o -> o.ordinal IS NOT NULL AND o.observed_at IS NOT NULL
@@ -98,20 +92,16 @@ export function devicesSql(scope: FleetScope, days: 2 | 90) {
    'last_observed_at', f.last_observed_at, 'last_catalog', f.last_catalog,
    'last_experiment_id', f.last_experiment_id)) AS scope_facts
 FROM ${fleetSource}.devices`;
-	return projectedSql("devices", scoped);
+  return projectedSql("devices", scoped);
 }
 
-export function dailySql(
-	scope: FleetScope,
-	days: 2 | 90,
-	expectedDevices: number,
-) {
-	if (!Number.isSafeInteger(expectedDevices) || expectedDevices < 0)
-		throw new Error("Invalid fleet device count");
-	const selection = selectedFacts(scope, days);
-	// The device view can advance between the two entity reads, before the marker changes.
-	// A null proof asks the adapter to retry that generation instead of reporting an orphan.
-	const scoped = `SELECT ${metadata}, kind, canonical_id, day,
+export function dailySql(scope: FleetScope, days: 2 | 90, expectedDevices: number) {
+  if (!Number.isSafeInteger(expectedDevices) || expectedDevices < 0)
+    throw new Error("Invalid fleet device count");
+  const selection = selectedFacts(scope, days);
+  // The device view can advance between the two entity reads, before the marker changes.
+  // A null proof asks the adapter to retry that generation instead of reporting an orphan.
+  const scoped = `SELECT ${metadata}, kind, canonical_id, day,
  CASE WHEN inventory.total = ${expectedDevices} AND (inventory.total = 0 OR
    (inventory.first_generation <=> struct(${metadata}) AND inventory.last_generation <=> struct(${metadata})))
  THEN ${validIdentity} AND day IS NOT NULL AND ${validSelections("scope_counts")}
@@ -126,5 +116,5 @@ FROM ${fleetSource}.device_status s CROSS JOIN (
  SELECT count(*) AS total, min(struct(${metadata})) AS first_generation,
  max(struct(${metadata})) AS last_generation FROM ${fleetSource}.devices
 ) inventory`;
-	return projectedSql("daily", scoped);
+  return projectedSql("daily", scoped);
 }

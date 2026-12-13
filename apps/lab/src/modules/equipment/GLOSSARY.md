@@ -122,7 +122,6 @@ _Avoid_: Site (a site belongs to a proposal), place (a place belongs to Seeds)
 **Panel polarity check**:
 A measurement of a solar panel connector before checkout, recording the measuring person, time and correct or reversed polarity. It applies to one loan; a later checkout needs a fresh measurement. An unchecked panel warns without blocking checkout. A reversed panel enters maintenance and stays out of the handout. Attaching a panel to a kit already in custody records an unchecked inherited checkout and warns.
 
-
 **Fault**:
 A recorded problem with a unit, reported manually or raised from openJII measurements, open until resolved.
 _Avoid_: Error, issue, incident

@@ -8,6 +8,7 @@ productCta: Read about
 proposalCta: Propose a deployment
 backCta: All equipment
 ---
+
 Measurements at chosen plants, leaves or time points call for a MultispeQ. Unattended measurements over time call for Ambit leaf sensors on an Ambyte gateway. A miniPAR is a light meter for photosynthetically active radiation. It is not a register type yet, so ask the team about one in your proposal.
 
 What goes into a deployment is agreed in the proposal.

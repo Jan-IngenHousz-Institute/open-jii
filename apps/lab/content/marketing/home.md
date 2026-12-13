@@ -34,4 +34,5 @@ docsCta: Read the openJII docs
 aboutCta: About the institute and openJII Lab
 closingTitle: Planning fieldwork with JII?
 ---
+
 JII staff and invited partner researchers can request access. Approval gives access to the shared register. An instrument loan needs a separate request.

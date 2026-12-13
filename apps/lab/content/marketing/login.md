@@ -11,4 +11,5 @@ continue: Continue with
 startError: Sign-in could not start
 unavailable: sign-in is currently unavailable. Please try again later.
 ---
+
 The Equipment register requires approval. When proposals are open, an openJII account can propose a deployment without it; a GitHub account needs approval first. Seeds access follows the collection's membership rules. [Contact the service](/contact) for help.
