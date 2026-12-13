@@ -113,7 +113,7 @@ export function SeedLotsTable({
     ];
   }, [genotypes, statuses]);
   return lots.length ? (
-    <DataTable data={lots} columns={columns} />
+    <DataTable label="Seed lots for this genotype" data={lots} columns={columns} />
   ) : (
     <p className="text-sm text-muted-foreground">{emptyMessage}</p>
   );

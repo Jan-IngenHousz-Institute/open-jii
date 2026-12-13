@@ -57,6 +57,7 @@ function Locations() {
         onChange={(event) => navigate({ search: { q: event.target.value }, replace: true })}
       />
       <DataTable
+        label="Equipment locations"
         data={rows}
         columns={columns}
         filter={search.q}

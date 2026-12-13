@@ -100,6 +100,7 @@ function Allocations() {
         <section key={name} className="space-y-3">
           <h2>{name}</h2>
           <DataTable
+            label={`Allocations for ${name}`}
             data={units}
             columns={columns}
             filter={search.q}

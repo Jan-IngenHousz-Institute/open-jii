@@ -333,6 +333,7 @@ function Requests() {
         <ProposalQueue userId={session.user.id} view={search.view} filter={search.q} />
       ) : search.tab === "upcoming" ? (
         <DataTable
+          label="Upcoming reservations"
           data={data.reservations.map((row) => ({
             ...row,
             id: row.reservation.id,
@@ -399,7 +400,7 @@ function Requests() {
           fulfil={setFulfil}
         />
       ) : (
-        <DataTable data={requests} columns={columns} />
+        <DataTable label="Equipment requests" data={requests} columns={columns} />
       )}
       {reservationCheckout && (
         <WorkflowDialog

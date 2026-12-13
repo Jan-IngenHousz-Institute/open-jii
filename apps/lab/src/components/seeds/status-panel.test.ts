@@ -244,6 +244,7 @@ it("does not offer numeric sorting for a stock column that spans independent uni
   await act(async () =>
     root.render(
       h(DataTable<{ id: string; amount: string }>, {
+        label: "Seed stock",
         data: [{ id: "lot", amount: "10" }],
         columns: [
           {

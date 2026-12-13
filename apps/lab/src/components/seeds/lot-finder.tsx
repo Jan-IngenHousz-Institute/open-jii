@@ -414,7 +414,12 @@ function FinderForm({
           {SEED_FINDER_OVERFLOW}
         </p>
       ) : data.lots.length ? (
-        <DataTable data={data.lots} columns={columns} virtual={data.lots.length > 100} />
+        <DataTable
+          label="Matching seed lots"
+          data={data.lots}
+          columns={columns}
+          virtual={data.lots.length > 100}
+        />
       ) : (
         <output className="block text-sm text-muted-foreground">
           No lots match these filters. Clear filters to see all lots.

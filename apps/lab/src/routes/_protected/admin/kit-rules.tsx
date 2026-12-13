@@ -168,7 +168,11 @@ function KitRules() {
           condition, item, basis, quantity, reason and active choice. Custom rules count no upstream
           instruments.
         </p>
-        <DataTable data={data.rules.map((row) => ({ ...row, id: row.key }))} columns={columns} />
+        <DataTable
+          label="Kit rules"
+          data={data.rules.map((row) => ({ ...row, id: row.key }))}
+          columns={columns}
+        />
       </section>
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
@@ -182,6 +186,7 @@ function KitRules() {
           deactivating an item.
         </p>
         <DataTable
+          label="Consumables"
           data={data.consumables.map((row) => ({ ...row, id: row.key }))}
           columns={[
             { id: "name", label: "Name", value: (row) => row.name },

@@ -76,7 +76,7 @@ function Proposals() {
         </Button>
       </div>
       {data.length ? (
-        <DataTable data={data} columns={columns} />
+        <DataTable label="My proposals" data={data} columns={columns} />
       ) : (
         <div className="rounded-md border bg-card p-6">
           <h2>No proposals yet</h2>

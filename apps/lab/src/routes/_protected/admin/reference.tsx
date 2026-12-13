@@ -36,14 +36,14 @@ function Reference() {
           <h2>People</h2>
           <Button onClick={() => setAction("createPerson")}>Add person</Button>
         </div>
-        <DataTable data={data.people} columns={people} />
+        <DataTable label="People" data={data.people} columns={people} />
       </section>
       <section id="projects" className="scroll-mt-16 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2>Projects</h2>
           <Button onClick={() => setAction("createProject")}>Add project</Button>
         </div>
-        <DataTable data={data.projects} columns={projects} />
+        <DataTable label="Projects" data={data.projects} columns={projects} />
       </section>
       {action && (
         <WorkflowDialog

@@ -71,6 +71,7 @@ function Types() {
         </section>
       )}
       <DataTable
+        label="Instrument types"
         data={data.types}
         columns={[
           ...columns,

@@ -627,6 +627,13 @@ for (const theme of ["light", "dark"]) {
           );
           await page.evaluate(() => document.fonts.ready);
           await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+          if (path === "/admin/reference") {
+            for (const name of ["People", "Projects"]) {
+              await expect(
+                page.getByRole("region", { name, exact: true }).getByRole("table"),
+              ).toBeVisible();
+            }
+          }
           if (path === metadataTrialPath) {
             await expect(
               page

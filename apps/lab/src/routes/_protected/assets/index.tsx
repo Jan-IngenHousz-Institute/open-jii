@@ -210,6 +210,7 @@ function Assets() {
         </label>
       </div>
       <DataTable
+        label="Equipment inventory"
         data={units}
         columns={columns}
         filter={filters.q}

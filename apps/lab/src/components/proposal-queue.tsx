@@ -67,7 +67,7 @@ export function ProposalQueue({
       String(column.value(row)).toLowerCase().includes(filter.toLowerCase()),
     ),
   );
-  if (view === "table") return <DataTable data={rows} columns={columns} />;
+  if (view === "table") return <DataTable label="Proposal queue" data={rows} columns={columns} />;
   return (
     <section aria-label="Proposal review board" className="flex gap-4 overflow-x-auto pb-4">
       {(

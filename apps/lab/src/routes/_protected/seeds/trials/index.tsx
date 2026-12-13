@@ -52,7 +52,7 @@ function Trials() {
         <Button onClick={() => setCreate(true)}>Create trial</Button>
       </header>
       {data.length ? (
-        <DataTable data={data} columns={columns} />
+        <DataTable label="Seed trials" data={data} columns={columns} />
       ) : (
         <p>No trials yet. Create a trial to prepare its sowing drafts.</p>
       )}

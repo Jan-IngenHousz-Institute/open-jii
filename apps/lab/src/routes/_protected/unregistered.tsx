@@ -105,6 +105,7 @@ function Unregistered() {
       )}
       {result && <output>{result}</output>}
       <DataTable
+        label="Unregistered instruments"
         data={data}
         columns={columns}
         filter={filter}

@@ -49,6 +49,7 @@ export interface DataColumn<T> {
   render?: (row: T) => ReactNode;
 }
 export function DataTable<T extends { id: string }>({
+  label,
   data,
   columns: definitions,
   selection,
@@ -56,6 +57,7 @@ export function DataTable<T extends { id: string }>({
   filter = "",
   filterColumns,
 }: {
+  label: string;
   data: T[];
   columns: DataColumn<T>[];
   selection?: (selected: T[]) => ReactNode;
@@ -122,7 +124,7 @@ export function DataTable<T extends { id: string }>({
         ref={container}
         className={`rounded-md border ${virtual ? "max-h-[520px] overflow-auto" : "overflow-x-auto"}`}
       >
-        <Table scrollRegionLabel="Data table">
+        <Table scrollRegionLabel={label}>
           <TableHeader className="sticky top-0 z-10 bg-muted">
             <TableRow>
               {selection && (

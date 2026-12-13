@@ -203,7 +203,7 @@ export function SeedSowingListImport({
                 {result.rows.filter((r) => !r.errors.length).length} ready ·{" "}
                 {result.rows.filter((r) => r.errors.length).length} errors
               </p>
-              <DataTable data={result.rows} columns={columns} />
+              <DataTable label="Sowing import preview" data={result.rows} columns={columns} />
               <p className="text-sm">
                 Fix every error before confirming. Stock and plots are checked again when you
                 confirm; either all rows succeed or none are recorded.

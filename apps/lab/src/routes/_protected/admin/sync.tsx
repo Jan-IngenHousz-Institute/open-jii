@@ -94,7 +94,7 @@ function Sync() {
           {error}
         </p>
       )}
-      <DataTable data={data} columns={columns} />
+      <DataTable label="Telemetry sync runs" data={data} columns={columns} />
     </main>
   );
 }

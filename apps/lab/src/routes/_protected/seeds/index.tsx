@@ -94,7 +94,7 @@ function SeedsCollection() {
       <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
         <h2>Genotypes</h2>
         {data.length ? (
-          <DataTable data={data} columns={columns} />
+          <DataTable label="Genotypes" data={data} columns={columns} />
         ) : (
           <p className="text-sm text-muted-foreground">
             Start by registering a genotype, or register a lot as unassigned while its genotype is

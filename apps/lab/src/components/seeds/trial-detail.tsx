@@ -128,6 +128,7 @@ export function SeedTrialPage({
         </p>
         {drafts.length ? (
           <DataTable
+            label="Sowing drafts"
             key={drafts.map((d) => `${d.id}:${d.version}`).join()}
             data={drafts}
             columns={columns}
