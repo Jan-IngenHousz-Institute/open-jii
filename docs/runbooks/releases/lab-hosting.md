@@ -22,12 +22,12 @@ read the same file. Change it in a reviewed commit. Do not override the stage at
 apply time. The release skips Lab builds and deployments even on `deploy_all` or an
 explicit `lab` request while off. No Lab ECR lookup or push is needed.
 
-| Root | Expected change with committed defaults |
-| --- | --- |
-| `env/dev` | Zero Lab resources. The replication list and Aurora limits stay unchanged. |
-| `env/prod` | Zero Lab resources. Move `module.lab_subdomain_delegation` to index `[0]` in state. Keep the four existing NS values and the 3,600 second TTL. |
+| Root                                   | Expected change with committed defaults                                                                                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env/dev`                              | Zero Lab resources. The replication list and Aurora limits stay unchanged.                                                                                              |
+| `env/prod`                             | Zero Lab resources. Move `module.lab_subdomain_delegation` to index `[0]` in state. Keep the four existing NS values and the 3,600 second TTL.                          |
 | `foundation/dev` and `foundation/prod` | One new `lab-operations` inline policy per account on `GithubActionsDeployAccess`. No role replacement, trust change, loss of platform access or change to other roles. |
-| DR | No change. |
+| DR                                     | No change.                                                                                                                                                              |
 
 **Gate 1. Approve the foundation policy.** Merging can start the DEV Release Workflow
 on main. The change to `modules/iam-oidc` selects the foundation job. The PROD
@@ -41,11 +41,11 @@ before the foundation apply.
 In `infrastructure/modules/iam-oidc/lab.tf`, substitute the target account ID,
 its region and `dev` or `prod` for the three placeholders below.
 
-| Actions added | Resource pattern |
-| --- | --- |
-| `cloudwatch:PutMetricAlarm`, `cloudwatch:DescribeAlarms`, `cloudwatch:DeleteAlarms`, `cloudwatch:ListTagsForResource`, `cloudwatch:TagResource`, `cloudwatch:UntagResource` | `arn:aws:cloudwatch:<region>:<account>:alarm:jii-instrument-tracking-<env>-*` |
-| `ecr:DescribeImageScanFindings`, `ecr:DescribeImages` | `arn:aws:ecr:<region>:<account>:repository/jii-instrument-tracking-<env>` |
-| `logs:GetLogEvents` | `arn:aws:logs:<region>:<account>:log-group:/ecs/lab-<env>:log-stream:privacy/privacy/*` |
+| Actions added                                                                                                                                                               | Resource pattern                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `cloudwatch:PutMetricAlarm`, `cloudwatch:DescribeAlarms`, `cloudwatch:DeleteAlarms`, `cloudwatch:ListTagsForResource`, `cloudwatch:TagResource`, `cloudwatch:UntagResource` | `arn:aws:cloudwatch:<region>:<account>:alarm:jii-instrument-tracking-<env>-*`           |
+| `ecr:DescribeImageScanFindings`, `ecr:DescribeImages`                                                                                                                       | `arn:aws:ecr:<region>:<account>:repository/jii-instrument-tracking-<env>`               |
+| `logs:GetLogEvents`                                                                                                                                                         | `arn:aws:logs:<region>:<account>:log-group:/ecs/lab-<env>:log-stream:privacy/privacy/*` |
 
 An explicit Deny overrides the existing broad SSM grants for
 `ssm:PutParameter`, `ssm:DeleteParameter` and `ssm:DeleteParameters` on
@@ -100,18 +100,18 @@ The release deletion allowlist alone cannot override `prevent_destroy`.
 The module mock counted 67 managed entries,
 including three local random values. Each bare name below denotes one entry.
 
-| Group | Expected managed entries in `module.lab[0]` |
-| --- | --- |
-| Certificates and DNS | 2 `aws_acm_certificate`, 2 `aws_acm_certificate_validation`, 3 `aws_route53_record` |
-| Edge | `aws_cloudfront_cache_policy`, `aws_cloudfront_distribution`, `aws_cloudfront_function`, `aws_cloudfront_vpc_origin` |
-| Logs and firewall | 2 `aws_cloudwatch_log_group`, `aws_cloudwatch_metric_alarm`, `aws_wafv2_web_acl`, `aws_wafv2_web_acl_logging_configuration` |
-| Images | `aws_ecr_repository`, `aws_ecr_repository_policy`, `aws_ecr_lifecycle_policy` |
-| Compute | `aws_ecs_cluster`, `aws_ecs_cluster_capacity_providers`, `aws_ecs_service`, 5 `aws_ecs_task_definition` |
-| Permissions | 5 `aws_iam_role`, 7 `aws_iam_role_policy`, 2 `aws_iam_role_policy_attachment` |
-| Origin | `aws_lb`, `aws_lb_listener`, `aws_lb_target_group` |
-| Manifest storage | `aws_kms_key`, `aws_s3_bucket`, `aws_s3_bucket_ownership_controls`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_server_side_encryption_configuration`, `aws_s3_bucket_versioning` |
-| Credentials and config | 4 `aws_secretsmanager_secret`, 3 `aws_secretsmanager_secret_version`, 3 `random_password`, `aws_ssm_parameter` |
-| Network | `aws_security_group`, `aws_security_group_rule`, 2 `aws_vpc_security_group_egress_rule`, `aws_vpc_security_group_ingress_rule` |
+| Group                  | Expected managed entries in `module.lab[0]`                                                                                                                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Certificates and DNS   | 2 `aws_acm_certificate`, 2 `aws_acm_certificate_validation`, 3 `aws_route53_record`                                                                                                                               |
+| Edge                   | `aws_cloudfront_cache_policy`, `aws_cloudfront_distribution`, `aws_cloudfront_function`, `aws_cloudfront_vpc_origin`                                                                                              |
+| Logs and firewall      | 2 `aws_cloudwatch_log_group`, `aws_cloudwatch_metric_alarm`, `aws_wafv2_web_acl`, `aws_wafv2_web_acl_logging_configuration`                                                                                       |
+| Images                 | `aws_ecr_repository`, `aws_ecr_repository_policy`, `aws_ecr_lifecycle_policy`                                                                                                                                     |
+| Compute                | `aws_ecs_cluster`, `aws_ecs_cluster_capacity_providers`, `aws_ecs_service`, 5 `aws_ecs_task_definition`                                                                                                           |
+| Permissions            | 5 `aws_iam_role`, 7 `aws_iam_role_policy`, 2 `aws_iam_role_policy_attachment`                                                                                                                                     |
+| Origin                 | `aws_lb`, `aws_lb_listener`, `aws_lb_target_group`                                                                                                                                                                |
+| Manifest storage       | `aws_kms_key`, `aws_s3_bucket`, `aws_s3_bucket_ownership_controls`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_server_side_encryption_configuration`, `aws_s3_bucket_versioning` |
+| Credentials and config | 4 `aws_secretsmanager_secret`, 3 `aws_secretsmanager_secret_version`, 3 `random_password`, `aws_ssm_parameter`                                                                                                    |
+| Network                | `aws_security_group`, `aws_security_group_rule`, 2 `aws_vpc_security_group_egress_rule`, `aws_vpc_security_group_ingress_rule`                                                                                    |
 
 Outside that count the existing ECR replication configuration gains the Lab repository
 filter. The service starts at desired count zero. Until migration succeeds and the
@@ -171,12 +171,12 @@ containers below, outside OpenTofu. Never reuse signing or database credentials.
 The generated owner, runtime and signing material is sensitive in platform state.
 Keep plan and state access restricted.
 
-| Under `jii/instrument-tracking/<env>/` | Required contents |
-| --- | --- |
-| `access` | JSON keys `BOOTSTRAP_ADMIN_EMAILS`, `OPENJII_REQUIRED_ORG_ID` and `OPEN_ACCESS` as strings. Restrict the initial admin list. Confirm the preapproval rule separately. Use a fresh 32-byte hex `NOTIFICATIONS_ENCRYPTION_KEY` here only for dev delivery tests. |
-| `github` in prod | `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET`, `AUTH_GITHUB_ALLOWED_IDS`, `AUTH_GITHUB_BOOTSTRAP_ADMIN_IDS`. Verify the callback in the GitHub App. Preserve reviewed admission lists. |
-| `notification-encryption-key` in prod | Transfer the existing 32-byte hex key privately so old encrypted destinations still decrypt. Prove a safe round trip before delivery. |
-| `databricks` in prod | After approval, set `host`, `http_path`, `client_id` and `client_secret` for the reviewed read-only principal. No credential lookup while disabled. |
+| Under `jii/instrument-tracking/<env>/` | Required contents                                                                                                                                                                                                                                              |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `access`                               | JSON keys `BOOTSTRAP_ADMIN_EMAILS`, `OPENJII_REQUIRED_ORG_ID` and `OPEN_ACCESS` as strings. Restrict the initial admin list. Confirm the preapproval rule separately. Use a fresh 32-byte hex `NOTIFICATIONS_ENCRYPTION_KEY` here only for dev delivery tests. |
+| `github` in prod                       | `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET`, `AUTH_GITHUB_ALLOWED_IDS`, `AUTH_GITHUB_BOOTSTRAP_ADMIN_IDS`. Verify the callback in the GitHub App. Preserve reviewed admission lists.                                                                  |
+| `notification-encryption-key` in prod  | Transfer the existing 32-byte hex key privately so old encrypted destinations still decrypt. Prove a safe round trip before delivery.                                                                                                                          |
+| `databricks` in prod                   | After approval, set `host`, `http_path`, `client_id` and `client_secret` for the reviewed read-only principal. No credential lookup while disabled.                                                                                                            |
 
 1. For dev, review gate 5 before creating the logins if possible. For prod,
    complete it before even applying `prepare`. Confirm ECR exists.
@@ -504,11 +504,11 @@ The deployment and all three operations share one queue per environment.
 `queue: max` keeps a new run from replacing the pending job. Check that the
 preview is still within its 24-hour window when execution reaches the queue head.
 
-| Workflow | Who starts it and who approves | Boundary |
-| --- | --- | --- |
-| `lab-privacy.yml` | Operator, live only. The target check uses `dev` or `prod-approval`, then the job enters `dev` or `prod`. | Cannot execute without the private request, matching preview and human claim. |
-| `lab-restore.yml` | Operator, imported or live. Same target check and environment as privacy. | Cannot restore the platform cluster. It tests a prepared private copy. |
-| `lab-security.yml` | Operator in live dev or prod, or daily at 05:23 UTC in live prod. Target environment only, no extra `prod-approval`. | Cannot update workloads or read application secrets. |
+| Workflow           | Who starts it and who approves                                                                                       | Boundary                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `lab-privacy.yml`  | Operator, live only. The target check uses `dev` or `prod-approval`, then the job enters `dev` or `prod`.            | Cannot execute without the private request, matching preview and human claim. |
+| `lab-restore.yml`  | Operator, imported or live. Same target check and environment as privacy.                                            | Cannot restore the platform cluster. It tests a prepared private copy.        |
+| `lab-security.yml` | Operator in live dev or prod, or daily at 05:23 UTC in live prod. Target environment only, no extra `prod-approval`. | Cannot update workloads or read application secrets.                          |
 
 The privacy workflow checks the human-written private request, a matching
 preview less than 24 hours old and an operator claim tied to the exact run.
@@ -600,26 +600,26 @@ approves access, cost, recovery point and any later promotion separately.
 
 Counts cover the hosting branch before the app layers join it.
 
-| Kind | Added or changed |
-| --- | --- |
-| OpenTofu | 12 new `.tf` files (two environment entries, seven Lab module files, one foundation policy, two test fixtures), five existing `.tf` files changed, two stage JSON files and two Seeds gates. |
-| Workflows | Four new workflows (Lab deploy and the three operations above), seven existing workflows changed and one edited OpenNext composite action. |
-| Python | Five standard-library helpers and one test file under `.github/lab/`. |
-| JavaScript | A provisioning script, integration test, edge template and redirect tests in `infrastructure/modules/lab` and the candidate probe in `.github/lab`. The existing docs workflow guard changed. |
-| Shell and SQL | Three Bash test runners, a Compose fixture and one platform access SQL script. |
-| Tests | Four OpenTofu test files with six Lab module, one IAM and 11 root cases, a PostgreSQL 16 integration test, 15 Python cases, two edited auth test files and the extended release guard. |
+| Kind          | Added or changed                                                                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenTofu      | 12 new `.tf` files (two environment entries, seven Lab module files, one foundation policy, two test fixtures), five existing `.tf` files changed, two stage JSON files and two Seeds gates.  |
+| Workflows     | Four new workflows (Lab deploy and the three operations above), seven existing workflows changed and one edited OpenNext composite action.                                                    |
+| Python        | Five standard-library helpers and one test file under `.github/lab/`.                                                                                                                         |
+| JavaScript    | A provisioning script, integration test, edge template and redirect tests in `infrastructure/modules/lab` and the candidate probe in `.github/lab`. The existing docs workflow guard changed. |
+| Shell and SQL | Three Bash test runners, a Compose fixture and one platform access SQL script.                                                                                                                |
+| Tests         | Four OpenTofu test files with six Lab module, one IAM and 11 root cases, a PostgreSQL 16 integration test, 15 Python cases, two edited auth test files and the extended release guard.        |
 
 Of the previous Python deployment scripts, one survives
 as adapted logic in `privacy_task.py`. Four new helpers share the runner's
 standard Python and AWS CLI. Application code and its build remain Node and pnpm.
 
-| Helper | Reason for keeping this work together in Python |
-| --- | --- |
-| `runner.py` | Parses CLI JSON and checks ECS task identity, exits and cancellation once for all four workflows, without exposing raw output. |
-| `deploy.py` | Uses the same client across digest checks, sequential tasks and exception handling that restores the prior revision and count. |
-| `privacy_task.py` | Retains the old strict JSON parser, bounded counts and immutable decision binding in one tested implementation. |
-| `restore.py` | Cross-checks nested cluster, role, network and secret records before registration and guarantees a cleanup attempt. |
-| `security.py` | Compares every running task digest with the same release record and checks alarm and scan responses without an app checkout build. |
+| Helper            | Reason for keeping this work together in Python                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `runner.py`       | Parses CLI JSON and checks ECS task identity, exits and cancellation once for all four workflows, without exposing raw output.     |
+| `deploy.py`       | Uses the same client across digest checks, sequential tasks and exception handling that restores the prior revision and count.     |
+| `privacy_task.py` | Retains the old strict JSON parser, bounded counts and immutable decision binding in one tested implementation.                    |
+| `restore.py`      | Cross-checks nested cluster, role, network and secret records before registration and guarantees a cleanup attempt.                |
+| `security.py`     | Compares every running task digest with the same release record and checks alarm and scan responses without an app checkout build. |
 
 The `deploy_workflow_guard` job in `.github/workflows/pr.yml` runs the docs guard,
 22 redirect and cookie checks (`node --test infrastructure/modules/lab/tests/canonical.test.mjs`),

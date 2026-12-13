@@ -353,7 +353,15 @@ jobs:
 
   deploy-lab:
     name: Deploy Lab
-    needs: [deploy-infrastructure, database-migrations, deploy-backend, detect, approval-gate, build-artifacts]
+    needs:
+      [
+        deploy-infrastructure,
+        database-migrations,
+        deploy-backend,
+        detect,
+        approval-gate,
+        build-artifacts,
+      ]
     if: >-
       always() &&
       needs.detect.result == 'success' &&

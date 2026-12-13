@@ -32,13 +32,13 @@ Use the DEV or PROD Release Workflow with `deploy_app=lab`. Lab has no direct de
 The release reads `lab_stage` from the pinned commit's
 `infrastructure/env/<environment>/lab.auto.tfvars.json`, the file OpenTofu also loads.
 
-| Stage | What the release does |
-| --- | --- |
-| `off` | Skips the Lab image and rollout, including on a full release. |
-| `prepare` | Apply infrastructure alone first. An explicit Lab release then provisions the database and migrates it with the service stopped. |
-| `imported` | Prod only. Check the private import evidence, bootstrap the data and test the new service while DNS still goes to the old account. |
-| `handoff` | Prod only. Apply infrastructure alone to clear the parent DNS name. Confirm the gap before publishing addresses or restoring the delegation. Lab builds and rollouts are paused. |
-| `live` | Include Lab on full prod releases and on affected dev releases. Check the public login page and the database, version and revision in `/api/health`. |
+| Stage      | What the release does                                                                                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `off`      | Skips the Lab image and rollout, including on a full release.                                                                                                                    |
+| `prepare`  | Apply infrastructure alone first. An explicit Lab release then provisions the database and migrates it with the service stopped.                                                 |
+| `imported` | Prod only. Check the private import evidence, bootstrap the data and test the new service while DNS still goes to the old account.                                               |
+| `handoff`  | Prod only. Apply infrastructure alone to clear the parent DNS name. Confirm the gap before publishing addresses or restoring the delegation. Lab builds and rollouts are paused. |
+| `live`     | Include Lab on full prod releases and on affected dev releases. Check the public login page and the database, version and revision in `/api/health`.                             |
 
 Lab uses immutable commit tags in ECR. The release builds the Lab and platform migration images together,
 then runs each by digest. The Lab release tag format is `lab-vX.Y.Z`. A build without a matching tag

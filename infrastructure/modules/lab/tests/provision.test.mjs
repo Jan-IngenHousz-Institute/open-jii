@@ -39,7 +39,10 @@ try {
   );
   await root`create database openjii_dev_db owner openjii_dev_admin`;
   await root`create database openjii_prod_db owner openjii_dev_admin`;
-  await assert.rejects(provision(postgres, admin, "openjii_prod_db", owner), /Restrict platform CONNECT/);
+  await assert.rejects(
+    provision(postgres, admin, "openjii_prod_db", owner),
+    /Restrict platform CONNECT/,
+  );
   assert.equal((await root`select from pg_roles where rolname = 'instrument_tracking'`).length, 0);
   await root`create role unrelated_role login`;
   await master`create table platform_only (id integer)`;
@@ -110,17 +113,22 @@ try {
   assert.equal(extension.owner, owner.username);
   await provisionRuntimePassword(writer, runtime.password);
   const verifier = async () =>
-    (await root`select rolpassword from pg_authid where rolname = 'equipment_runtime'`)[0].rolpassword;
+    (await root`select rolpassword from pg_authid where rolname = 'equipment_runtime'`)[0]
+      .rolpassword;
   const initialVerifier = await verifier();
   await provision(postgres, admin, platform, owner);
-  assert.ok((await verifier()) === initialVerifier, "Setting the connection limit changed the verifier");
+  assert.ok(
+    (await verifier()) === initialVerifier,
+    "Setting the connection limit changed the verifier",
+  );
   const limits = await root`select rolname, rolconnlimit from pg_roles
     where rolname in ('instrument_tracking','equipment_runtime')`;
   assert.deepEqual(Object.fromEntries(limits.map((r) => [r.rolname, r.rolconnlimit])), {
     instrument_tracking: 10,
     equipment_runtime: 30,
   });
-  const snapshot = () => root`select r.oid, rolname, rolpassword, rolconnlimit, datacl, datdba from pg_authid r
+  const snapshot =
+    () => root`select r.oid, rolname, rolpassword, rolconnlimit, datacl, datdba from pg_authid r
     cross join pg_database where datname in ('instrument_tracking','openjii_dev_db')
     and rolname in ('instrument_tracking','equipment_runtime') order by r.oid, datname`;
   const before = await snapshot();
