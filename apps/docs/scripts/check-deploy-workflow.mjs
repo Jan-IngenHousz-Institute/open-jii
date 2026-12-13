@@ -396,6 +396,21 @@ assert.ok(
   "the required check does not wait for the deploy workflow guard",
 );
 
+const sharedInputs = stepByName(workflowSteps(prWorkflow, "detect"), "Detect Changes to Shared Test Inputs");
+for (const input of ["oxlint.config.mts", "tooling/oxlint/**", ".oxfmtrc.json"]) {
+  assert.ok(sharedInputs.run.replaceAll("'", "").includes(`--global-deps=${input}`), `missing shared input: ${input}`);
+}
+assert.ok(prWorkflow.jobs.build_lint_test.needs.includes("format_check"));
+const gate = stepByName(workflowSteps(prWorkflow, "build_lint_test"), "Require Every Check");
+assert.equal(gate.env.FORMAT, "${{ needs.format_check.result }}");
+for (const FORMAT of ["success", "failure", "skipped"]) {
+  const result = runBash(gate.run, {
+    cwd: repoRoot,
+    env: { DETECT: "success", CHECKS: "skipped", FORMAT, LAMBDA_BUNDLES: "success", DEPLOY_WORKFLOW_GUARD: "success" },
+  });
+  assert.equal(result.status, FORMAT === "success" ? 0 : 1, `format_check=${FORMAT}: ${result.stdout}`);
+}
+
 const docsPackage = JSON.parse(await readFile(docsPackagePath, "utf8"));
 assert.equal(
   docsPackage.scripts?.["check-mqtt-contract"],

@@ -52,6 +52,12 @@ jobs:
         run: |
           BASE_SHA=${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
           TEST_APPS=$(echo "$AFFECTED_APPS" | jq -c .)
+          # Keep global tool inputs local to PR checks. The build dry run also selects deployments.
+          TURBO_VERSION=$(jq -r '.devDependencies.turbo' package.json)
+          LINT_APPS=$(pnpm dlx "turbo@$TURBO_VERSION" run lint --dry-run=json --filter="...[$BASE_SHA]" \
+            --global-deps=oxlint.config.mts --global-deps='tooling/oxlint/**' --global-deps=.oxfmtrc.json \
+            | jq -c '[.tasks[] | select(.task == "lint" and (.command | contains("oxlint"))) | .package]')
+          TEST_APPS=$(jq -c --argjson lint "$LINT_APPS" '. + $lint | unique' <<< "$TEST_APPS")
           if git diff --name-only "$BASE_SHA" HEAD -- \
               packages/database/clickhouse/ \
               infrastructure/modules/serving-store/ \
@@ -577,9 +583,9 @@ jobs:
 
   build_lint_test:
     # The main ruleset requires this check by name, so it stands for every job in `checks`, the
-    # Lambda bundles and the deploy workflow guard.
+    # format check, Lambda bundles and the deploy workflow guard.
     name: Build, Lint, & Test
-    needs: [detect, checks, lambda_bundle_check, deploy_workflow_guard]
+    needs: [detect, checks, format_check, lambda_bundle_check, deploy_workflow_guard]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -588,10 +594,15 @@ jobs:
         env:
           DETECT: ${{ needs.detect.result }}
           CHECKS: ${{ needs.checks.result }}
+          FORMAT: ${{ needs.format_check.result }}
           LAMBDA_BUNDLES: ${{ needs.lambda_bundle_check.result }}
           DEPLOY_WORKFLOW_GUARD: ${{ needs.deploy_workflow_guard.result }}
         run: |
           echo "Detect: $DETECT. Checks: $CHECKS. Lambda bundles: $LAMBDA_BUNDLES. Deploy workflow guard: $DEPLOY_WORKFLOW_GUARD."
+          if [ "$FORMAT" != "success" ]; then
+            echo "::error::Formatting or lint rule verification did not pass."
+            exit 1
+          fi
           # The committed zips share the catalog and lockfile, so a dependency bump must rebuild them.
           if [ "$LAMBDA_BUNDLES" != "success" ]; then
             echo "::error::The committed Lambda bundles do not match a fresh build."
