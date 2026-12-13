@@ -31,6 +31,10 @@
     "**/node_modules/**",
     "pnpm-lock.yaml",
     "**/drizzle/meta/*.json",
+    "apps/lab/drizzle/**",
+    "apps/lab/content/legal/**",
+    "apps/lab/src/testing/fixtures/lab-brand-legal/**",
+    "apps/lab/src/routeTree.gen.ts",
     "packages/database/postgres/migrations/meta/*.json",
     "**/node-jiti/**",
     "**/graphify-out/**",
@@ -54,6 +58,14 @@
       "options": {
         "sortTailwindcss": {
           "stylesheet": "apps/web/app/globals.css"
+        }
+      }
+    },
+    {
+      "files": ["apps/lab/**"],
+      "options": {
+        "sortTailwindcss": {
+          "stylesheet": "apps/lab/src/styles.css"
         }
       }
     },

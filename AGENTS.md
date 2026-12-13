@@ -9,7 +9,7 @@ verify them against the code.
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `apps/web`           | Platform UI. Auth-gated; talks to the backend through the shared contracts.                                                  | `apps/web/README.md`, `apps/web/TESTING.md`                         |
 | `apps/backend`       | The API on `:3020`. Boots through a long `getOrThrow` config list.                                                           | `apps/backend/README.md`, `apps/backend/.env.example`               |
-| `apps/lab`           | Instrument loans, telemetry and seed collections. Run each test suite on its own PostgreSQL cluster. | `apps/lab/AGENTS.md`, `apps/lab/README.md` |
+| `apps/lab`           | Instrument loans, telemetry and seed collections. Run each test suite on its own PostgreSQL cluster.                         | `apps/lab/AGENTS.md`, `apps/lab/README.md`                          |
 | `apps/mobile`        | Field companion. Android is the only published platform — USB serial and Bluetooth Classic rule out iOS for data collection. | `apps/mobile/CONTEXT.md` (domain glossary), `apps/mobile/README.md` |
 | `apps/data`          | Databricks pipelines and notebooks. Separate Python toolchain, outside the pnpm dev loop.                                    | `apps/data/README.md`                                               |
 | `apps/macro-sandbox` | Sandboxed runtimes that execute user-authored macros.                                                                        | `apps/macro-sandbox/README.md`                                      |

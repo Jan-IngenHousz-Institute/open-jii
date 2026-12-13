@@ -52,7 +52,7 @@ A pnpm + Turborepo workspace.
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/web`           | Next.js web platform — public site (Contentful-driven) plus the authenticated research platform; deployed with OpenNext                    |
 | `apps/backend`       | NestJS API — contract-first oRPC endpoints, Better Auth, Drizzle ORM, AWS integrations (IoT Core, S3, Lambda, Cognito)                     |
-| `apps/lab`           | TanStack Start app for instrument loans, telemetry and seed collections. See the [Lab guide](apps/lab/README.md). |
+| `apps/lab`           | TanStack Start app for instrument loans, telemetry and seed collections. See the [Lab guide](apps/lab/README.md).                          |
 | `apps/mobile`        | Expo / React Native app for field measurements with MultispeQ devices (Bluetooth + USB serial, offline-first with SQLite)                  |
 | `apps/data`          | Databricks workspace — Lakeflow pipelines, notebooks, and Python packages (managed with [uv](https://docs.astral.sh/uv/))                  |
 | `apps/macro-sandbox` | Sandboxed AWS Lambda environment that executes user-written analysis macros in Python, JavaScript, and R                                   |
