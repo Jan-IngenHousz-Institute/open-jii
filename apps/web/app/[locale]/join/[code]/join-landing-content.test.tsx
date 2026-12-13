@@ -1,6 +1,7 @@
 import { render, screen } from "@/test/test-utils";
 import { notFound } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as Alerts from "~/components/alerts-bar";
 import { getContentfulClients } from "~/lib/contentful";
 import { isFeatureFlagEnabled } from "~/lib/posthog-server";
 
@@ -76,8 +77,7 @@ describe("JoinLandingPage", () => {
 
   it("swallows a failing CMS client in the alerts bar the layout renders", async () => {
     vi.mocked(getContentfulClients).mockRejectedValue(new Error("Contentful unavailable"));
-    const { AlertsBar } =
-      await vi.importActual<typeof import("~/components/alerts-bar")>("~/components/alerts-bar");
+    const { AlertsBar } = await vi.importActual<typeof Alerts>("~/components/alerts-bar");
 
     await expect(AlertsBar({ locale: "en-US", preview: false })).resolves.toBeNull();
   });

@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as Iot from "@repo/iot";
 import { deliverDeviceConfig } from "@repo/iot";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -46,7 +47,7 @@ function setBrowserSupport(bluetooth: boolean, serial: boolean) {
 }
 
 vi.mock("@repo/iot", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@repo/iot")>();
+  const actual = await importOriginal<typeof Iot>();
   return { ...actual, deliverDeviceConfig: vi.fn() };
 });
 

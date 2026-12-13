@@ -1,4 +1,3 @@
-import type { Document } from "@contentful/rich-text-types";
 import { ChevronRight } from "lucide-react-native";
 import React, { useState } from "react";
 import { Image, Linking, Pressable, Text, View } from "react-native";

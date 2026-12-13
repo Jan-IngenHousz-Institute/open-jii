@@ -3,6 +3,7 @@ import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as Env from "~/env";
 
 import { contract } from "@repo/api/contract";
 import { useSession } from "@repo/auth/client";
@@ -13,7 +14,7 @@ const jiiId = "1beb5413-3b39-4d16-81b9-87ea686dfb45";
 const configured = vi.hoisted(() => ({ jiiOrganizationId: undefined as string | undefined }));
 
 vi.mock("~/env", async (importOriginal) => {
-  const { env } = await importOriginal<typeof import("~/env")>();
+  const { env } = await importOriginal<typeof Env>();
   return {
     env: {
       ...env,
