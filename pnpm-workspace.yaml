@@ -111,19 +111,19 @@ catalogs:
   # The Lambda bundles in infrastructure/ ship these too: after a bump, run `pnpm run bundle`
   # in each Lambda directory and commit the zips, which redeploys those functions.
   aws-sdk:
-    "@aws-sdk/client-cognito-identity": 3.1048.0
-    "@aws-sdk/client-cloudwatch": 3.1048.0
-    "@aws-sdk/client-cost-explorer": 3.1048.0
-    "@aws-sdk/client-iot": 3.1048.0
-    "@aws-sdk/client-iot-data-plane": 3.1048.0
-    "@aws-sdk/client-kinesis": 3.1048.0
-    "@aws-sdk/client-location": 3.1048.0
-    "@aws-sdk/client-lambda": 3.1048.0
-    "@aws-sdk/client-rds": 3.1048.0
-    "@aws-sdk/client-s3": 3.1048.0
-    "@aws-sdk/client-secrets-manager": 3.1048.0
+    "@aws-sdk/client-cognito-identity": 3.1189.0
+    "@aws-sdk/client-cloudwatch": 3.1189.0
+    "@aws-sdk/client-cost-explorer": 3.1189.0
+    "@aws-sdk/client-iot": 3.1189.0
+    "@aws-sdk/client-iot-data-plane": 3.1189.0
+    "@aws-sdk/client-kinesis": 3.1189.0
+    "@aws-sdk/client-location": 3.1189.0
+    "@aws-sdk/client-lambda": 3.1189.0
+    "@aws-sdk/client-rds": 3.1189.0
+    "@aws-sdk/client-s3": 3.1189.0
+    "@aws-sdk/client-secrets-manager": 3.1189.0
     "@aws-sdk/client-sesv2": 3.1189.0
-    "@aws-sdk/client-sns": 3.1048.0
-    "@aws-sdk/client-ssm": 3.1048.0
-    "@aws-sdk/rds-signer": 3.1048.0
-    "@aws-sdk/s3-request-presigner": 3.1048.0
+    "@aws-sdk/client-sns": 3.1189.0
+    "@aws-sdk/client-ssm": 3.1189.0
+    "@aws-sdk/rds-signer": 3.1189.0
+    "@aws-sdk/s3-request-presigner": 3.1189.0
