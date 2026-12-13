@@ -3,16 +3,16 @@ import type { z } from "zod";
 import {
 	type Actor,
 	domainTransaction,
-} from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+} from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import {
 	requireApproved,
 	requireRole,
-} from "../../../../identity/core/rules/auth-policy";
-import { privacyDecisionInput } from "../../../core/models/privacy-request";
-import { personalScope } from "../../../infrastructure/repositories/personal-data.repository.server";
-import { closeAccount } from "../close-account/close-account.server";
+} from "../../../../identity/core/rules/auth-policy.ts";
+import { privacyDecisionInput } from "../../../core/models/privacy-request.ts";
+import { personalScope } from "../../../infrastructure/repositories/personal-data.repository.server.ts";
+import { closeAccount } from "../close-account/close-account.server.ts";
 export async function decidePrivacyRequest(
 	db: Database,
 	actor: Actor,

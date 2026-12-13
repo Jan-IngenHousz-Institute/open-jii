@@ -1,9 +1,9 @@
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import type { Workflow, WorkflowRun } from "../../../core/models/workflow";
-import { registerUnit } from "../../services/unit-registration.server";
+} from "../../../../../common/transaction.server.ts";
+import type { Workflow, WorkflowRun } from "../../../core/models/workflow.ts";
+import { registerUnit } from "../../services/unit-registration.server.ts";
 export async function registerUnits(
 	tx: Transaction,
 	actor: Actor,

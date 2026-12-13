@@ -1,19 +1,19 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
 import {
 	formatSeedAmount,
 	parseSeedAmount,
-} from "../../core/rules/seed-amount";
+} from "../../core/rules/seed-amount.ts";
 import {
 	type SeedTrialCsvRow,
 	seedTrialCsvLimits,
-} from "../../infrastructure/adapters/trial-csv.server";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
-import { readSeedSowingObservationsInTransaction } from "./sowing-observations.server";
-import { readSeedTrialSnapshot } from "./trial-snapshot.server";
+} from "../../infrastructure/adapters/trial-csv.server.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
+import { readSeedSowingObservationsInTransaction } from "./sowing-observations.server.ts";
+import { readSeedTrialSnapshot } from "./trial-snapshot.server.ts";
 
 function storedAmount(value: string, unit: string) {
 	if (unit !== "grams" && unit !== "seeds")

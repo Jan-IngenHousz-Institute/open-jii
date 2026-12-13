@@ -1,23 +1,23 @@
 import { createServerFn } from "@tanstack/react-start";
-import { database } from "../../../db/client.server";
-import { createOpenProposalActor } from "../../identity/infrastructure/better-auth/open-proposals.server";
+import { database } from "../../../db/client.server.ts";
+import { createOpenProposalActor } from "../../identity/infrastructure/better-auth/open-proposals.server.ts";
 import {
 	ensureAdmin,
 	ensureOpenSession,
 	ensureOpenSessionWithAdministration,
-} from "../../identity/presentation/auth.functions";
-import { reviewProposal } from "../application/services/proposal-review.server";
-import { cancelOwnProposal } from "../application/use-cases/cancel-own-proposal/cancel-own-proposal.server";
-import { copyOwnProposal } from "../application/use-cases/copy-own-proposal/copy-own-proposal.server";
-import { postProposalMessage } from "../application/use-cases/post-proposal-message/post-proposal-message.server";
-import { previewProposal } from "../application/use-cases/preview-proposal/preview-proposal.server";
-import { readMyProposals } from "../application/use-cases/read-my-proposals/read-my-proposals.server";
-import { readOpenProposal } from "../application/use-cases/read-open-proposal/read-open-proposal.server";
-import { readProposal } from "../application/use-cases/read-proposal/read-proposal.server";
-import { readProposalCatalogue } from "../application/use-cases/read-proposal-catalogue/read-proposal-catalogue.server";
-import { readProposalQueue } from "../application/use-cases/read-proposal-queue/read-proposal-queue.server";
-import { saveProposalDraft } from "../application/use-cases/save-proposal-draft/save-proposal-draft.server";
-import { submitProposal } from "../application/use-cases/submit-proposal/submit-proposal.server";
+} from "../../identity/presentation/auth.functions.ts";
+import { reviewProposal } from "../application/services/proposal-review.server.ts";
+import { cancelOwnProposal } from "../application/use-cases/cancel-own-proposal/cancel-own-proposal.server.ts";
+import { copyOwnProposal } from "../application/use-cases/copy-own-proposal/copy-own-proposal.server.ts";
+import { postProposalMessage } from "../application/use-cases/post-proposal-message/post-proposal-message.server.ts";
+import { previewProposal } from "../application/use-cases/preview-proposal/preview-proposal.server.ts";
+import { readMyProposals } from "../application/use-cases/read-my-proposals/read-my-proposals.server.ts";
+import { readOpenProposal } from "../application/use-cases/read-open-proposal/read-open-proposal.server.ts";
+import { readProposal } from "../application/use-cases/read-proposal/read-proposal.server.ts";
+import { readProposalCatalogue } from "../application/use-cases/read-proposal-catalogue/read-proposal-catalogue.server.ts";
+import { readProposalQueue } from "../application/use-cases/read-proposal-queue/read-proposal-queue.server.ts";
+import { saveProposalDraft } from "../application/use-cases/save-proposal-draft/save-proposal-draft.server.ts";
+import { submitProposal } from "../application/use-cases/submit-proposal/submit-proposal.server.ts";
 import {
 	cancelProposalInput,
 	proposalDraftState,
@@ -26,8 +26,8 @@ import {
 	reviewProposalInput,
 	saveProposalDraftInput,
 	submitProposalInput,
-} from "../core/models/proposal";
-import type { ProposalPreview } from "../core/models/proposal-preview";
+} from "../core/models/proposal.ts";
+import type { ProposalPreview } from "../core/models/proposal-preview.ts";
 
 // Administration is asked for only where an administrator may act on another
 // person's proposal; it still needs live JII membership.

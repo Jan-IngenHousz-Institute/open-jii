@@ -10,10 +10,10 @@ import {
 import {
 	SEED_LABEL_LIMIT,
 	type SeedLabelSource,
-} from "../../modules/seeds/core/models/label";
-import { addSeedLabelPackets } from "../../modules/seeds/core/rules/label";
-import { getSeedLabelPacketIds } from "../../modules/seeds/presentation/seeds-labels.functions";
-import { Button } from "../ui/button";
+} from "../../modules/seeds/core/models/label.ts";
+import { addSeedLabelPackets } from "../../modules/seeds/core/rules/label.ts";
+import { getSeedLabelPacketIds } from "../../modules/seeds/presentation/seeds-labels.functions.ts";
+import { Button } from "../ui/button.tsx";
 
 type Queue = {
 	ready: boolean;

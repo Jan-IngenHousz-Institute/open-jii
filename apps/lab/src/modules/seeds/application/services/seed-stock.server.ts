@@ -1,21 +1,21 @@
 import { eq, inArray } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
 import {
 	formatSeedAmount,
 	parseSeedAmount,
 	type SeedStockUnit,
 	storedSeedAmount,
 	storedStockUnit,
-} from "../../core/rules/seed-amount";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
+} from "../../core/rules/seed-amount.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
 import {
 	assertSeedCommandContext,
 	type SeedCommandContext,
-} from "./seed-command.server";
-import { seedTransactionState } from "./seed-store.server";
+} from "./seed-command.server.ts";
+import { seedTransactionState } from "./seed-store.server.ts";
 
 type StockTarget = {
 	id: string;

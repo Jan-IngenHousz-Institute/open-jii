@@ -1,19 +1,19 @@
 import { asc, eq, inArray } from "drizzle-orm";
-import type { Transaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+import type { Transaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import {
 	SEED_LABEL_LIMIT,
 	type SeedLabel,
 	type SeedLabelSource,
 	seedLabelSource,
-} from "../../../core/models/label";
-import type { SeedScope } from "../../../core/models/seed-access";
-import { SeedError } from "../../../core/models/seed-error";
-import { seedLabelUrl } from "../../../core/rules/label";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
+} from "../../../core/models/label.ts";
+import type { SeedScope } from "../../../core/models/seed-access.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { seedLabelUrl } from "../../../core/rules/label.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
 
 async function readLabels(
 	tx: Transaction,

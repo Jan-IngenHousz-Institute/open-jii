@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { JII_ORGANIZATION_ID } from "../models/jii-organization";
-import { initialAccess } from "./access-policy.server";
+import { JII_ORGANIZATION_ID } from "../models/jii-organization.ts";
+import { initialAccess } from "./access-policy.server.ts";
 
 const github = {
 	AUTH_PROVIDERS: "github,openjii",

@@ -1,6 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { SeedObservationTypes } from "../../components/seeds/observation-types";
-import { getSeedObservationSettings } from "../../modules/seeds/presentation/seeds-observations.functions";
+import { SeedObservationTypes } from "../../components/seeds/observation-types.tsx";
+import { getSeedObservationSettings } from "../../modules/seeds/presentation/seeds-observations.functions.ts";
 export const Route = createFileRoute(
 	"/_protected/seeds/settings/observation-types",
 )({

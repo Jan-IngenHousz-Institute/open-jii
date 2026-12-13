@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import { personalScope } from "../../../infrastructure/repositories/personal-data.repository.server";
+import type { Transaction } from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { personalScope } from "../../../infrastructure/repositories/personal-data.repository.server.ts";
 export async function closeAccount(tx: Transaction, userId: string) {
 	await tx.execute(sql`select pg_advisory_xact_lock(742015)`);
 	const scope = await personalScope(tx, userId);

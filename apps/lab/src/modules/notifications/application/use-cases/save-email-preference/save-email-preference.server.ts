@@ -1,11 +1,11 @@
 import {
 	type Actor,
 	domainTransaction,
-} from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { writeEvent } from "../../../../equipment/application/services/register-events.server";
-import { requireRole } from "../../../../identity/core/rules/auth-policy";
+} from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { writeEvent } from "../../../../equipment/application/services/register-events.server.ts";
+import { requireRole } from "../../../../identity/core/rules/auth-policy.ts";
 export async function saveEmailPreference(
 	db: Database,
 	actor: Actor,

@@ -3,27 +3,27 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import ExcelJS from "exceljs";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { runApprovedErasure } from "../../../../privacy/application/services/privacy-owner.server";
-import { exportPersonalData } from "../../../../privacy/infrastructure/repositories/personal-data.repository.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { runApprovedErasure } from "../../../../privacy/application/services/privacy-owner.server.ts";
+import { exportPersonalData } from "../../../../privacy/infrastructure/repositories/personal-data.repository.server.ts";
 import {
 	minimalMetadataFields,
 	scientificMetadataFields,
 	seedMetadataFields,
-} from "../../../core/models/metadata";
+} from "../../../core/models/metadata.ts";
 import {
 	JII_SEED_ORGANIZATION,
 	seedAuthorization,
-} from "../../services/seed-authorization.server";
-import { cancelSowing } from "../cancel-sowing/cancel-sowing.server";
-import { confirmSowings } from "../confirm-sowings/confirm-sowings.server";
-import { createTrial } from "../create-trial/create-trial.server";
-import { getTrialDetails } from "../get-trial-details/get-trial-details.server";
-import { listMetadataSheetHistory } from "../list-metadata-sheet-history/list-metadata-sheet-history.server";
-import { previewMetadataSheet } from "../preview-metadata-sheet/preview-metadata-sheet.server";
-import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server";
-import { prepareMetadataSheet } from "./prepare-metadata-sheet.server";
+} from "../../services/seed-authorization.server.ts";
+import { cancelSowing } from "../cancel-sowing/cancel-sowing.server.ts";
+import { confirmSowings } from "../confirm-sowings/confirm-sowings.server.ts";
+import { createTrial } from "../create-trial/create-trial.server.ts";
+import { getTrialDetails } from "../get-trial-details/get-trial-details.server.ts";
+import { listMetadataSheetHistory } from "../list-metadata-sheet-history/list-metadata-sheet-history.server.ts";
+import { previewMetadataSheet } from "../preview-metadata-sheet/preview-metadata-sheet.server.ts";
+import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server.ts";
+import { prepareMetadataSheet } from "./prepare-metadata-sheet.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let authorize: ReturnType<typeof seedAuthorization>;

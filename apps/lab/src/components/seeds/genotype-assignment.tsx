@@ -3,27 +3,27 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useState } from "react";
 import type { z } from "zod";
-import { assignSeedCrossGenotypeInput } from "../../modules/seeds/core/models/genotype-assignment";
+import { assignSeedCrossGenotypeInput } from "../../modules/seeds/core/models/genotype-assignment.ts";
 import {
 	assignSeedCrossGenotype,
 	getSeedCrossGenotypeOptions,
-} from "../../modules/seeds/presentation/seeds-genotype-assignment.functions";
+} from "../../modules/seeds/presentation/seeds-genotype-assignment.functions.ts";
 import {
 	type SeedQueryScope,
 	seedPageRead,
-} from "../../modules/seeds/presentation/seeds-query";
-import { Button } from "../ui/button";
+} from "../../modules/seeds/presentation/seeds-query.ts";
+import { Button } from "../ui/button.tsx";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import { Textarea } from "../ui/textarea";
-import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action";
+} from "../ui/dialog.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
+import { Textarea } from "../ui/textarea.tsx";
+import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action.tsx";
 
 export function SeedGenotypeAssignment({
 	lotId,

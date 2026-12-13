@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
 import {
 	runApprovedErasure,
 	runApprovedErasureInTransaction,
-} from "./privacy-owner.server";
+} from "./privacy-owner.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const subject = "tx-erasure-subject",

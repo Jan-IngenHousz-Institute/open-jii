@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getSeedLotHistory } from "./seeds-history.functions";
-import type { SeedQueryScope } from "./seeds-query";
+import { getSeedLotHistory } from "./seeds-history.functions.ts";
+import type { SeedQueryScope } from "./seeds-query.ts";
 export const seedLotHistoryQuery = (scope: SeedQueryScope, lotId: string) =>
 	queryOptions({
 		queryKey: [...scope, "history", lotId],

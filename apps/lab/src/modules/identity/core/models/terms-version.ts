@@ -1,5 +1,5 @@
 import termsSource from "../../../../../content/legal/terms.md?raw";
-import { parseMarkdown } from "../../../../lib/markdown-metadata";
+import { parseMarkdown } from "../../../../lib/markdown-metadata.ts";
 
 // The published document is the single source of the current contract version.
 const { data } = parseMarkdown(termsSource);

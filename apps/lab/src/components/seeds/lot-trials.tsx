@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import {
 	type SeedTrialQueryScope,
 	seedLotTrialsQuery,
-} from "../../modules/seeds/presentation/seeds-trials-query";
+} from "../../modules/seeds/presentation/seeds-trials-query.ts";
 export function SeedLotTrials({
 	lotId,
 	queryScope,

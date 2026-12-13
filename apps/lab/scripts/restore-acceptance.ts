@@ -3,11 +3,11 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { eq, sql } from "drizzle-orm";
 import type postgres from "postgres";
-import { type Database, database } from "../src/db/client.server";
-import * as s from "../src/db/schema";
-import { executeWorkflow } from "../src/modules/equipment/application/services/register-workflow.server";
-import { readRegister } from "../src/modules/equipment/application/use-cases/read-register/read-register.server";
-import { readTimeline } from "../src/modules/equipment/application/use-cases/read-unit-timeline/read-unit-timeline.server";
+import { type Database, database } from "../src/db/client.server.ts";
+import * as s from "../src/db/schema.ts";
+import { executeWorkflow } from "../src/modules/equipment/application/services/register-workflow.server.ts";
+import { readRegister } from "../src/modules/equipment/application/use-cases/read-register/read-register.server.ts";
+import { readTimeline } from "../src/modules/equipment/application/use-cases/read-unit-timeline/read-unit-timeline.server.ts";
 
 export function assertDrillEnvironment(
 	env: Record<string, string | undefined>,

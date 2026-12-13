@@ -1,6 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { SeedStorageManager } from "../../../components/seeds/storage-panel";
-import { getSeedStorage } from "../../../modules/seeds/presentation/seeds-storage.functions";
+import { SeedStorageManager } from "../../../components/seeds/storage-panel.tsx";
+import { getSeedStorage } from "../../../modules/seeds/presentation/seeds-storage.functions.ts";
 export const Route = createFileRoute("/_protected/seeds/storage")({
 	loader: ({ context }) =>
 		context.queryClient.ensureQueryData({

@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { appRevision, appVersion } from "../lib/build-info";
-import { legalLinks } from "../lib/legal";
-import { CookieSettingsButton } from "./analytics-consent";
+import { appRevision, appVersion } from "../lib/build-info.ts";
+import { legalLinks } from "../lib/legal.ts";
+import { CookieSettingsButton } from "./analytics-consent.tsx";
 export default function Footer({ links }: { links?: ReactNode }) {
 	return (
 		<footer

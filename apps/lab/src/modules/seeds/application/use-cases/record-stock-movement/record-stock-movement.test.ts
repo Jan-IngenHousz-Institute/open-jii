@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { seedAuthorization } from "../../services/seed-authorization.server";
-import { getPacketStock } from "../get-packet-stock/get-packet-stock.server";
-import { recordStockMovement } from "./record-stock-movement.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { seedAuthorization } from "../../services/seed-authorization.server.ts";
+import { getPacketStock } from "../get-packet-stock/get-packet-stock.server.ts";
+import { recordStockMovement } from "./record-stock-movement.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let authorize: ReturnType<typeof seedAuthorization>;

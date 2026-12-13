@@ -1,10 +1,10 @@
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "../../../components/ui/button";
-import { Input } from "../../../components/ui/input";
-import { Label } from "../../../components/ui/label";
-import { parseSeedScan } from "../../../modules/seeds/core/rules/scan";
+import { Button } from "../../../components/ui/button.tsx";
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
+import { parseSeedScan } from "../../../modules/seeds/core/rules/scan.ts";
 export const Route = createFileRoute("/_protected/seeds/scan")({
 	component: Scan,
 });

@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageIntro, Section } from "../components/marketing";
-import { PublicLayout } from "../components/public-layout";
-import { Markdown } from "../lib/markdown";
-import { contactCopy as copy } from "../lib/marketing-content";
-import { publicMeta } from "../lib/public-meta";
-import { SERVICE_CONTACT_EMAIL } from "../lib/service-contact";
+import { PageIntro, Section } from "../components/marketing.tsx";
+import { PublicLayout } from "../components/public-layout.tsx";
+import { Markdown } from "../lib/markdown.tsx";
+import { contactCopy as copy } from "../lib/marketing-content.ts";
+import { publicMeta } from "../lib/public-meta.ts";
+import { SERVICE_CONTACT_EMAIL } from "../lib/service-contact.ts";
 export const Route = createFileRoute("/contact")({
 	head: () => publicMeta(copy.data.title, copy.data.description),
 	component: Contact,

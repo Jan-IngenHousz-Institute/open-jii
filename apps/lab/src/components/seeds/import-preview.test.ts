@@ -1,9 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { seedImportColumns } from "../../modules/seeds/core/models/import";
-import { parseSeedImport } from "../../modules/seeds/infrastructure/adapters/import-parser.server";
-import { SeedImportPreviewTable } from "./import-preview";
+import { seedImportColumns } from "../../modules/seeds/core/models/import.ts";
+import { parseSeedImport } from "../../modules/seeds/infrastructure/adapters/import-parser.server.ts";
+import { SeedImportPreviewTable } from "./import-preview.tsx";
 
 it("shows row state/errors, exact identifiers and all fields as escaped text", () => {
 	const fields = {

@@ -1,17 +1,17 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
 import {
 	requireSeedManager,
 	type SeedAuthorization,
-} from "./seed-authorization.server";
-import { seedWrite } from "./seed-store.server";
+} from "./seed-authorization.server.ts";
+import { seedWrite } from "./seed-store.server.ts";
 
 export const observationOwnerFields = (scope: SeedScope) => ({
 	organizationId: scope.organizationId,

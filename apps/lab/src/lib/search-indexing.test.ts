@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { applyResponseHeaders } from "../../server/response-headers";
-import { robots } from "../routes/robots[.]txt";
+import { applyResponseHeaders } from "../../server/response-headers.ts";
+import { robots } from "../routes/robots[.]txt.ts";
 import {
 	allowSearchIndexing,
 	ROBOTS_HEADER,
 	robotsMeta,
-} from "./search-indexing";
+} from "./search-indexing.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 

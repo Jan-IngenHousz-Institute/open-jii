@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
-import type { Actor, Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import { requireApproved } from "../../../identity/core/rules/auth-policy";
+import type { Actor, Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { requireApproved } from "../../../identity/core/rules/auth-policy.ts";
 import {
 	isOpenProposalActor,
 	recheckOpenProposalActor,
-} from "../../../identity/infrastructure/better-auth/open-proposals.server";
+} from "../../../identity/infrastructure/better-auth/open-proposals.server.ts";
 export async function requireProposalActor(
 	db: Database | Transaction,
 	actor: Actor,

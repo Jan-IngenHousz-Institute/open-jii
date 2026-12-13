@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { cleanupRetentionMaintenance } from "./retention-maintenance.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { cleanupRetentionMaintenance } from "./retention-maintenance.server.ts";
 
 it("concurrent bounded technical cleanup removes only old expired rate buckets", async () => {
 	const store = await testDatabase(5, true);
@@ -42,7 +42,7 @@ it("concurrent bounded technical cleanup removes only old expired rate buckets",
 
 it("bounds the domain-lock wait before any privacy work and restores pool settings", async () => {
 	const { boundedPrivacyTransaction } = await import(
-		"./privacy-administrator.server"
+		"./privacy-administrator.server.ts"
 	);
 	const store = await testDatabase(2);
 	let release = () => {},

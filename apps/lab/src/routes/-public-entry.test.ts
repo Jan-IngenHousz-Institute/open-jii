@@ -12,18 +12,18 @@ const mocks = vi.hoisted(() => ({
 	telemetry: vi.fn(),
 	dashboard: vi.fn(),
 }));
-vi.mock("../modules/identity/presentation/auth.functions", () => ({
+vi.mock("../modules/identity/presentation/auth.functions.ts", () => ({
 	getOpenProposalsAvailability: async () => false,
 	getSession: mocks.session,
 	getLoginProviders: vi.fn(),
 }));
-vi.mock("../modules/telemetry/presentation/telemetry.functions", () => ({
+vi.mock("../modules/telemetry/presentation/telemetry.functions.ts", () => ({
 	getTelemetryAvailability: mocks.telemetry,
 }));
 
-import { Route as Protected } from "./_protected";
-import { Route as Home } from "./index";
-import { Route as Login } from "./login";
+import { Route as Protected } from "./_protected.tsx";
+import { Route as Home } from "./index.tsx";
+import { Route as Login } from "./login.tsx";
 
 function routerFor(path: string) {
 	const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({

@@ -1,11 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { privacyRequestInput } from "../../../core/models/privacy-request";
-import { personalScope } from "../../../infrastructure/repositories/personal-data.repository.server";
-import { activeCustodyCount } from "../../services/personal-custody.server";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { privacyRequestInput } from "../../../core/models/privacy-request.ts";
+import { personalScope } from "../../../infrastructure/repositories/personal-data.repository.server.ts";
+import { activeCustodyCount } from "../../services/personal-custody.server.ts";
 export async function submitPrivacyRequest(
 	db: Database,
 	userId: string,

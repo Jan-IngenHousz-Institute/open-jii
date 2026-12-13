@@ -2,12 +2,12 @@ import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { JII_ORGANIZATION_ID as JII } from "../../core/models/jii-organization";
-import { TERMS_VERSION } from "../../core/models/terms-version";
-import { takeObservedAdministrationRefusals } from "./admin-membership.server";
-import { createAuth } from "./auth.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { JII_ORGANIZATION_ID as JII } from "../../core/models/jii-organization.ts";
+import { TERMS_VERSION } from "../../core/models/terms-version.ts";
+import { takeObservedAdministrationRefusals } from "./admin-membership.server.ts";
+import { createAuth } from "./auth.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let provider: Server;

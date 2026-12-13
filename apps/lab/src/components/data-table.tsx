@@ -14,9 +14,9 @@ import {
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { type ReactNode, useId, useMemo, useRef, useState } from "react";
-import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { Button } from "./ui/button.tsx";
+import { Checkbox } from "./ui/checkbox.tsx";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog.tsx";
 import {
 	Table,
 	TableBody,
@@ -24,7 +24,7 @@ import {
 	TableHead,
 	TableHeader,
 	TableRow,
-} from "./ui/table";
+} from "./ui/table.tsx";
 
 const features = tableFeatures({
 	columnFilteringFeature,

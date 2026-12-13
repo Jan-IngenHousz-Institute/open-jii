@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { seedGenotypeFieldsSchema } from "./registration";
+import { seedGenotypeFieldsSchema } from "./registration.ts";
 export const assignSeedCrossGenotypeInput = z.strictObject({
 	requestId: z.uuid(),
 	lotId: z.uuid(),

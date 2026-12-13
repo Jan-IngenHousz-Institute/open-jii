@@ -10,7 +10,7 @@ const rpc = vi.hoisted(() => ({
 	list: vi.fn(),
 	create: vi.fn(),
 }));
-vi.mock("../../modules/seeds/presentation/seeds-storage.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-storage.functions.ts", () => ({
 	getSeedPacketStorage: rpc.read,
 	getSeedStorage: rpc.list,
 	createSeedPlace: rpc.create,
@@ -19,7 +19,7 @@ vi.mock("../../modules/seeds/presentation/seeds-storage.functions", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 
-import { SeedStorageManager, SeedStoragePanel } from "./storage-panel";
+import { SeedStorageManager, SeedStoragePanel } from "./storage-panel.tsx";
 
 let root: Root;
 let host: HTMLDivElement;

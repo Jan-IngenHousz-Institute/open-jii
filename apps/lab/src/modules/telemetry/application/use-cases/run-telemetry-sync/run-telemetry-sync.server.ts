@@ -1,17 +1,17 @@
 import { drizzle } from "drizzle-orm/postgres-js";
-import type { createDatabase } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import type { TelemetrySource } from "../../../core/ports/telemetry-source.port";
-import { TelemetrySourceError } from "../../../infrastructure/adapters/fleet-tables.server";
-import { WarehouseReadinessError } from "../../../infrastructure/adapters/warehouse-readiness.server";
+import type { createDatabase } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { TelemetrySource } from "../../../core/ports/telemetry-source.port.ts";
+import { TelemetrySourceError } from "../../../infrastructure/adapters/fleet-tables.server.ts";
+import { WarehouseReadinessError } from "../../../infrastructure/adapters/warehouse-readiness.server.ts";
 import {
 	createQueuedSyncRun,
 	failInterruptedSyncRuns,
 	readLastSuccessfulSyncRun,
 	tryTelemetrySyncLock,
 	updateSyncRun,
-} from "../../../infrastructure/repositories/telemetry-sync.repository.server";
-import { applyTelemetryInTransaction } from "../reconcile-telemetry/reconcile-telemetry.server";
+} from "../../../infrastructure/repositories/telemetry-sync.repository.server.ts";
+import { applyTelemetryInTransaction } from "../reconcile-telemetry/reconcile-telemetry.server.ts";
 
 type Store = ReturnType<typeof createDatabase>;
 export async function runTelemetrySync(

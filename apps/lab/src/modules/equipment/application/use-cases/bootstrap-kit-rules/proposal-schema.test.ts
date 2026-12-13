@@ -4,15 +4,15 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
 import {
 	defaultKitParameters,
 	defaultKitRules,
-} from "../../../core/models/kit-rule";
-import { bootstrapTypes } from "../bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { readKitMappingNotices } from "../read-kit-mapping-notices/read-kit-mapping-notices.server";
-import { bootstrapKitRules } from "./bootstrap-kit-rules.server";
+} from "../../../core/models/kit-rule.ts";
+import { bootstrapTypes } from "../bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { readKitMappingNotices } from "../read-kit-mapping-notices/read-kit-mapping-notices.server.ts";
+import { bootstrapKitRules } from "./bootstrap-kit-rules.server.ts";
 
 it("upgrades the previous schema with occupied custody, requests and audit history intact", async () => {
 	const folder = await mkdtemp(join(tmpdir(), "equipment-proposal-migration-"));

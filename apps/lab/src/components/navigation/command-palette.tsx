@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Boxes, ClipboardList, MapPin, UserRound } from "lucide-react";
 import { useEffect, useId, useState } from "react";
-import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client";
-import { getGlobalSearch } from "../../modules/equipment/presentation/search.functions";
+import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client.ts";
+import { getGlobalSearch } from "../../modules/equipment/presentation/search.functions.ts";
 import {
 	CommandDialog,
 	CommandGroup,
@@ -13,10 +13,10 @@ import {
 	CommandItem,
 	CommandList,
 	CommandSeparator,
-} from "../ui/command";
-import { DialogDescription, DialogTitle } from "../ui/dialog";
-import { COMMAND_PALETTE_OPEN_EVENT } from "./command-events";
-import { navigationForRole } from "./navigation-config";
+} from "../ui/command.tsx";
+import { DialogDescription, DialogTitle } from "../ui/dialog.tsx";
+import { COMMAND_PALETTE_OPEN_EVENT } from "./command-events.ts";
+import { navigationForRole } from "./navigation-config.ts";
 
 export function CommandPalette({
 	userId,

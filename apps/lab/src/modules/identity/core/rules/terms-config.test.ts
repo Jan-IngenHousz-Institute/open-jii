@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { termsAcceptanceRequired } from "./terms-policy.server";
+import { termsAcceptanceRequired } from "./terms-policy.server.ts";
 
 it.each([
 	undefined,

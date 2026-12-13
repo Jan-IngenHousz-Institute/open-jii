@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
-import { createRetentionManifest } from "./retention-manifest.server";
+import { createRetentionManifest } from "./retention-manifest.server.ts";
 import {
 	createManifestReader,
 	type ManifestTransport,
-} from "./retention-object.server";
+} from "./retention-object.server.ts";
 
 const id = "9f7b4c3f-9f5c-4a6f-9187-07d00d672777";
 const env = {

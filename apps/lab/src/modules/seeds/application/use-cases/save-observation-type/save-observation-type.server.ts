@@ -1,15 +1,15 @@
 import { eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { observationTypeInput } from "../../../core/models/observation";
-import { SeedError } from "../../../core/models/seed-error";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { observationTypeInput } from "../../../core/models/observation.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
 import {
 	observationOwnerFields,
 	runObservationCommand,
-} from "../../services/observation-command.server";
-import { createObservationDefinitionRecord } from "../../services/observation-definition.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
+} from "../../services/observation-command.server.ts";
+import { createObservationDefinitionRecord } from "../../services/observation-definition.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 
 export async function saveObservationType(
 	db: Database,

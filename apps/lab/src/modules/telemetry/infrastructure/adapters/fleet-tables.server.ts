@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { experimentId } from "../../../equipment/core/rules/source-links";
-import { canonicalSerial } from "../../../equipment/core/rules/unit-identity";
+import { experimentId } from "../../../equipment/core/rules/source-links.ts";
+import { canonicalSerial } from "../../../equipment/core/rules/unit-identity.ts";
 import type {
 	TelemetryBatch,
 	TelemetryHealth,
 	TelemetryObservation,
-} from "../../core/models/telemetry";
-import type { FleetScope } from "../../core/rules/telemetry-config";
+} from "../../core/models/telemetry.ts";
+import type { FleetScope } from "../../core/rules/telemetry-config.ts";
 
 const instant = z.preprocess(
 	(value) => (value instanceof Date ? value.toISOString() : value),

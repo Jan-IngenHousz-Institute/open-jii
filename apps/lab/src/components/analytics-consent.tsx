@@ -6,16 +6,16 @@ import {
 	useEffect,
 	useState,
 } from "react";
-import type { AnalyticsConsent } from "../modules/analytics/core/models/analytics-consent";
-import { getAnalytics } from "../modules/analytics/presentation/analytics-client";
-import { Button } from "./ui/button";
+import type { AnalyticsConsent } from "../modules/analytics/core/models/analytics-consent.ts";
+import { getAnalytics } from "../modules/analytics/presentation/analytics-client.ts";
+import { Button } from "./ui/button.tsx";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "./ui/dialog";
+} from "./ui/dialog.tsx";
 
 const ConsentContext = createContext<{ open: () => void } | null>(null);
 

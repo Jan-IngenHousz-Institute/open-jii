@@ -2,22 +2,22 @@ import { randomUUID } from "node:crypto";
 import { eq, getTableName } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { runApprovedErasure } from "../../../../privacy/application/services/privacy-owner.server";
-import { exportPersonalData } from "../../../../privacy/infrastructure/repositories/personal-data.repository.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { runApprovedErasure } from "../../../../privacy/application/services/privacy-owner.server.ts";
+import { exportPersonalData } from "../../../../privacy/infrastructure/repositories/personal-data.repository.server.ts";
 import {
 	authoredSeedTables,
 	planSeedTextRedactions,
-} from "../../../../privacy/infrastructure/repositories/seeds-privacy.repository.server";
+} from "../../../../privacy/infrastructure/repositories/seeds-privacy.repository.server.ts";
 import {
 	seedImportColumns,
 	seedImportTemplate,
-} from "../../../core/models/import";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedAuthorization } from "../../services/seed-authorization.server";
-import { previewImport } from "../preview-import/preview-import.server";
-import { commitImport } from "./commit-import.server";
+} from "../../../core/models/import.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedAuthorization } from "../../services/seed-authorization.server.ts";
+import { previewImport } from "../preview-import/preview-import.server.ts";
+import { commitImport } from "./commit-import.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let auth: SeedAuthorization;

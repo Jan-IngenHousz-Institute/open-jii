@@ -3,8 +3,8 @@ import {
 	getSeedLotGenealogy,
 	getSeedParentLots,
 	getSeedTrialHarvests,
-} from "./seeds-harvest.functions";
-import { type SeedQueryScope, seedPageRead } from "./seeds-query";
+} from "./seeds-harvest.functions.ts";
+import { type SeedQueryScope, seedPageRead } from "./seeds-query.ts";
 
 const freshness = { staleTime: 0, gcTime: 0, retry: false } as const;
 export const seedLotGenealogyQuery = (scope: SeedQueryScope, lotId: string) =>

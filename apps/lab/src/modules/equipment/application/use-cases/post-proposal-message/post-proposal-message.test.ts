@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { proposalSupportContext } from "../../../../../testing/proposal-support";
-import { reviewProposal } from "../../services/proposal-review.server";
-import { postProposalMessage } from "./post-proposal-message.server";
+import * as s from "../../../../../db/schema.ts";
+import { proposalSupportContext } from "../../../../../testing/proposal-support.ts";
+import { reviewProposal } from "../../services/proposal-review.server.ts";
+import { postProposalMessage } from "./post-proposal-message.server.ts";
 
 describe("proposalSupportContext", () => {
 	const context = proposalSupportContext();

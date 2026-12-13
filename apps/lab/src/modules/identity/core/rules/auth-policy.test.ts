@@ -4,7 +4,7 @@ import {
 	bootstrapRole,
 	requireRole,
 	safeReturnTo,
-} from "./auth-policy";
+} from "./auth-policy.ts";
 
 const profile = {
 	sub: "openjii-123",
@@ -108,7 +108,7 @@ describe("openJII admission", () => {
 });
 
 it("never preapproves a retired provider identity", async () => {
-	const { initialAccess } = await import("./access-policy.server");
+	const { initialAccess } = await import("./access-policy.server.ts");
 	expect(
 		initialAccess(
 			{

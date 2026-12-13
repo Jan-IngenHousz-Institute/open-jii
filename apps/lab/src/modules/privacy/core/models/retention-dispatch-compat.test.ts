@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { expect, it } from "vitest";
-import { parseRetentionCommand } from "./retention";
+import { parseRetentionCommand } from "./retention.ts";
 
 it("keeps dispatcher input guards aligned with the fixed CLI contract", () => {
 	const id = "10000000-0000-4000-8000-000000000001";

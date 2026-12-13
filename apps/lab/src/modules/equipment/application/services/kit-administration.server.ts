@@ -1,15 +1,15 @@
-import type { Actor } from "../../../../common/transaction.server";
-import { domainTransaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
+import type { Actor } from "../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
 import {
 	type KitAdministrationInput,
 	kitAdministrationInput,
-} from "../../core/models/kit-administration";
-import { readKitAdministrationSnapshot } from "../../infrastructure/repositories/kit-administration.repository.server";
-import { changeKitConsumable } from "../use-cases/change-kit-consumable/change-kit-consumable.server";
-import { changeKitRule } from "../use-cases/change-kit-rule/change-kit-rule.server";
-import { setKitParameters } from "../use-cases/set-kit-parameters/set-kit-parameters.server";
-import { requireKitRuleAdministrator } from "./kit-rule-authorization.server";
+} from "../../core/models/kit-administration.ts";
+import { readKitAdministrationSnapshot } from "../../infrastructure/repositories/kit-administration.repository.server.ts";
+import { changeKitConsumable } from "../use-cases/change-kit-consumable/change-kit-consumable.server.ts";
+import { changeKitRule } from "../use-cases/change-kit-rule/change-kit-rule.server.ts";
+import { setKitParameters } from "../use-cases/set-kit-parameters/set-kit-parameters.server.ts";
+import { requireKitRuleAdministrator } from "./kit-rule-authorization.server.ts";
 export async function changeKitAdministration(
 	db: Database,
 	actor: Actor,

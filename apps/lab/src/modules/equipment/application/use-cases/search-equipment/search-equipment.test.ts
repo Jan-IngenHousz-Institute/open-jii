@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { seedDemo } from "../../../../../db/demo-seed.server";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { searchInput } from "../../../core/models/equipment-search";
-import { searchEquipment } from "./search-equipment.server";
+import { seedDemo } from "../../../../../db/demo-seed.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { searchInput } from "../../../core/models/equipment-search.ts";
+import { searchEquipment } from "./search-equipment.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => {

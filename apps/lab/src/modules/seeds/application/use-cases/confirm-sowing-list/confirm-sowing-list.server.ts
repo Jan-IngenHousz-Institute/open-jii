@@ -1,20 +1,20 @@
 import { randomUUID } from "node:crypto";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { SeedError } from "../../../core/models/seed-error";
-import { parseSowingListInput } from "../../../core/rules/sowing-list-input";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { runSeedCommand } from "../../services/seed-command.server";
-import { seedWrite } from "../../services/seed-store.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { parseSowingListInput } from "../../../core/rules/sowing-list-input.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { runSeedCommand } from "../../services/seed-command.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
 import {
 	applySeedSowings,
 	type SeedSowingEffect,
-} from "../../services/sowing-effects.server";
+} from "../../services/sowing-effects.server.ts";
 import {
 	findSowingListReceiptRecord,
 	resolveSowingList,
-} from "../../services/sowing-list.server";
-import { sowingListContent } from "../../services/sowing-list-content.server";
+} from "../../services/sowing-list.server.ts";
+import { sowingListContent } from "../../services/sowing-list-content.server.ts";
 
 export function confirmSowingList(
 	db: Database,

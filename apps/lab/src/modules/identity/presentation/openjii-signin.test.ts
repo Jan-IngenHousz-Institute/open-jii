@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { continueWithOpenjii } from "./openjii-signin";
+import { continueWithOpenjii } from "./openjii-signin.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 it("uses a same-origin POST and forwards the return nonce before navigating", async () => {

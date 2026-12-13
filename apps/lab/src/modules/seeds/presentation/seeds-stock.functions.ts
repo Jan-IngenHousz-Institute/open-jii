@@ -1,13 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { database } from "../../../db/client.server";
-import { SeedCommandConflict } from "../application/services/seed-command.server";
-import { getPacketStock } from "../application/use-cases/get-packet-stock/get-packet-stock.server";
-import { recordStockMovement } from "../application/use-cases/record-stock-movement/record-stock-movement.server";
-import { SeedError } from "../core/models/seed-error";
-import { recordSeedStockSchema } from "../core/models/stock-command";
-import { requestSeedAuthorization } from "./seeds.functions";
+import { database } from "../../../db/client.server.ts";
+import { SeedCommandConflict } from "../application/services/seed-command.server.ts";
+import { getPacketStock } from "../application/use-cases/get-packet-stock/get-packet-stock.server.ts";
+import { recordStockMovement } from "../application/use-cases/record-stock-movement/record-stock-movement.server.ts";
+import { SeedError } from "../core/models/seed-error.ts";
+import { recordSeedStockSchema } from "../core/models/stock-command.ts";
+import { requestSeedAuthorization } from "./seeds.functions.ts";
 
 export const getSeedStock = createServerFn({ method: "GET" })
 	.validator(z.strictObject({ packetId: z.uuid() }))

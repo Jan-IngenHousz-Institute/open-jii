@@ -1,8 +1,8 @@
-import type { Database } from "../../../../../db/client.server";
-import { previewSeedImportSchema } from "../../../core/models/import";
-import { resolveImportRecords } from "../../services/import.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import { previewSeedImportSchema } from "../../../core/models/import.ts";
+import { resolveImportRecords } from "../../services/import.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
 
 export async function previewImport(
 	db: Database,

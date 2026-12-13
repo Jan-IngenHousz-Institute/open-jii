@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { retentionCategories } from "../../core/models/retention";
-import { createRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server";
-import { runOwnerRetentionCommand } from "./privacy-owner.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { retentionCategories } from "../../core/models/retention.ts";
+import { createRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server.ts";
+import { runOwnerRetentionCommand } from "./privacy-owner.server.ts";
 
 it("retention covers trial text/actors and import actors while preserving import and research facts", async () => {
 	const store = await testDatabase(5, true);

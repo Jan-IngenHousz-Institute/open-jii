@@ -1,12 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { Transaction } from "../../../../common/transaction.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
 import {
 	administrationMessages,
 	holdsAdministration,
 	recordAdministrationRefusal,
 	startAdministrationRefusalSummary,
 	takeObservedAdministrationRefusals,
-} from "./admin-membership.server";
+} from "./admin-membership.server.ts";
 
 afterEach(() => {
 	vi.useRealTimers();

@@ -1,18 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
-import type { SeedStockUnit } from "../../core/rules/seed-amount";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
+import type { SeedStockUnit } from "../../core/rules/seed-amount.ts";
 import {
 	allocateSeedRecordCode,
 	newSeedLabelCode,
-} from "../../infrastructure/repositories/seed-codes.repository.server";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
-import { assertSeedParentAcyclic } from "./lot-ancestry.server";
-import { applyStockMovements } from "./seed-stock.server";
+} from "../../infrastructure/repositories/seed-codes.repository.server.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
+import { assertSeedParentAcyclic } from "./lot-ancestry.server.ts";
+import { applyStockMovements } from "./seed-stock.server.ts";
 
 const owner = (scope: SeedScope) => ({
 	organizationId: scope.organizationId,

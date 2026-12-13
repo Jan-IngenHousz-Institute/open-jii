@@ -1,7 +1,7 @@
-import type { Actor } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import { proposalDraftState } from "../../../core/models/proposal";
-import { readProposal } from "../read-proposal/read-proposal.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import { proposalDraftState } from "../../../core/models/proposal.ts";
+import { readProposal } from "../read-proposal/read-proposal.server.ts";
 
 type Detail = Awaited<ReturnType<typeof readProposal>>;
 

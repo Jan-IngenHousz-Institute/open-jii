@@ -9,7 +9,7 @@ it("validates object schemas without attempting code generation under CSP", asyn
 			throw new EvalError("Code generation blocked by CSP");
 		});
 	try {
-		await import("./zod-config");
+		await import("./zod-config.ts");
 		const schema = z.object({
 			name: z.string().min(1),
 			count: z.number().int(),

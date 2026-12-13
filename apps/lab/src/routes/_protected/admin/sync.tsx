@@ -2,13 +2,13 @@ import { useThrottledCallback } from "@tanstack/react-pacer";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { type DataColumn, DataTable } from "../../../components/data-table";
-import { FleetFreshness } from "../../../components/fleet-freshness";
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
-import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions";
-import { syncNow } from "../../../modules/telemetry/presentation/telemetry.functions";
-import { syncRunsQuery } from "../../../modules/telemetry/presentation/telemetry-query";
+import { type DataColumn, DataTable } from "../../../components/data-table.tsx";
+import { FleetFreshness } from "../../../components/fleet-freshness.tsx";
+import { Badge } from "../../../components/ui/badge.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
+import { syncNow } from "../../../modules/telemetry/presentation/telemetry.functions.ts";
+import { syncRunsQuery } from "../../../modules/telemetry/presentation/telemetry-query.ts";
 export const Route = createFileRoute("/_protected/admin/sync")({
 	beforeLoad: () => ensureAdmin(),
 	loader: ({ context }) => context.queryClient.ensureQueryData(syncRunsQuery),

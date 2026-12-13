@@ -1,23 +1,23 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { SignInConnections } from "../components/account/sign-in-connections";
-import { PublicLayout } from "../components/public-layout";
-import { Button } from "../components/ui/button";
+import { SignInConnections } from "../components/account/sign-in-connections.tsx";
+import { PublicLayout } from "../components/public-layout.tsx";
+import { Button } from "../components/ui/button.tsx";
 import {
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
-} from "../components/ui/card";
-import { Label } from "../components/ui/label";
-import { Textarea } from "../components/ui/textarea";
-import { getSession } from "../modules/identity/presentation/auth.functions";
-import { authClient } from "../modules/identity/presentation/auth-client";
+} from "../components/ui/card.tsx";
+import { Label } from "../components/ui/label.tsx";
+import { Textarea } from "../components/ui/textarea.tsx";
+import { getSession } from "../modules/identity/presentation/auth.functions.ts";
+import { authClient } from "../modules/identity/presentation/auth-client.ts";
 import {
 	downloadPersonalData,
 	getAccountPrivacy,
 	requestPrivacy,
-} from "../modules/privacy/presentation/privacy.functions";
+} from "../modules/privacy/presentation/privacy.functions.ts";
 
 export const Route = createFileRoute("/account")({
 	beforeLoad: async () => {

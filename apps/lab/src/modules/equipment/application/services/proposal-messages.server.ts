@@ -1,6 +1,6 @@
-import type { Actor, Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import { writeEvent } from "./register-events.server";
+import type { Actor, Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { writeEvent } from "./register-events.server.ts";
 export async function writeProposalMessage(
 	tx: Transaction,
 	actor: Actor,

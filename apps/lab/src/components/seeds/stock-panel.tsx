@@ -5,14 +5,14 @@ import { useId, useRef, useState } from "react";
 import {
 	type RecordSeedStockInput,
 	recordSeedStockSchema,
-} from "../../modules/seeds/core/models/stock-command";
-import { parseSeedAmount } from "../../modules/seeds/core/rules/seed-amount";
-import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query";
+} from "../../modules/seeds/core/models/stock-command.ts";
+import { parseSeedAmount } from "../../modules/seeds/core/rules/seed-amount.ts";
+import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
 import {
 	getSeedStock,
 	recordSeedStock,
-} from "../../modules/seeds/presentation/seeds-stock.functions";
-import { Button } from "../ui/button";
+} from "../../modules/seeds/presentation/seeds-stock.functions.ts";
+import { Button } from "../ui/button.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -20,10 +20,10 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import { Textarea } from "../ui/textarea";
+} from "../ui/dialog.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
+import { Textarea } from "../ui/textarea.tsx";
 
 type Stock = Awaited<ReturnType<typeof getSeedStock>>;
 type FormValues = {

@@ -6,16 +6,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
 	minimalMetadataFields,
 	seedMetadataFields,
-} from "../../modules/seeds/core/models/metadata";
+} from "../../modules/seeds/core/models/metadata.ts";
 import {
 	getSeedMetadataHistory,
 	getSeedMetadataPreview,
 	prepareSeedMetadata,
-} from "../../modules/seeds/presentation/seeds-metadata.functions";
-import { SeedMetadataDownload, SeedMetadataHistory } from "./trial-metadata";
+} from "../../modules/seeds/presentation/seeds-metadata.functions.ts";
+import { SeedMetadataDownload, SeedMetadataHistory } from "./trial-metadata.tsx";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("../../modules/seeds/presentation/seeds-metadata.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-metadata.functions.ts", () => ({
 	getSeedMetadataHistory: vi.fn(),
 	getSeedMetadataPreview: vi.fn(),
 	prepareSeedMetadata: vi.fn(),

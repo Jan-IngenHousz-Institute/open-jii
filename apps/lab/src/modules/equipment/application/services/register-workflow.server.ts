@@ -1,32 +1,32 @@
 import {
 	type Actor,
 	domainTransaction,
-} from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import { requireRole } from "../../../identity/core/rules/auth-policy";
+} from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import { requireRole } from "../../../identity/core/rules/auth-policy.ts";
 import {
 	type WorkflowInput,
 	type WorkflowRun,
 	workflowSchema,
-} from "../../core/models/workflow";
-import { addUnitNote } from "../use-cases/add-unit-note/add-unit-note.server";
-import { attachOrDetachUnit } from "../use-cases/attach-or-detach-unit/attach-or-detach-unit.server";
-import { changeUnitStatus } from "../use-cases/change-unit-status/change-unit-status.server";
-import { checkOutUnits } from "../use-cases/check-out-units/check-out-units.server";
-import { createInstrumentType } from "../use-cases/create-instrument-type/create-instrument-type.server";
-import { createLocation } from "../use-cases/create-location/create-location.server";
-import { createPerson } from "../use-cases/create-person/create-person.server";
-import { createProject } from "../use-cases/create-project/create-project.server";
-import { moveUnits } from "../use-cases/move-units/move-units.server";
-import { registerKit } from "../use-cases/register-kit/register-kit.server";
-import { registerUnits } from "../use-cases/register-units/register-units.server";
-import { reportFault } from "../use-cases/report-fault/report-fault.server";
-import { resolveFault } from "../use-cases/resolve-fault/resolve-fault.server";
-import { returnUnits } from "../use-cases/return-units/return-units.server";
-import { setKitRole } from "../use-cases/set-kit-role/set-kit-role.server";
-import { setUnitMaintenance } from "../use-cases/set-unit-maintenance/set-unit-maintenance.server";
-import { updateUnitFields } from "../use-cases/update-unit-fields/update-unit-fields.server";
-import { closeProposalsForAssets } from "./proposal-lifecycle.server";
+} from "../../core/models/workflow.ts";
+import { addUnitNote } from "../use-cases/add-unit-note/add-unit-note.server.ts";
+import { attachOrDetachUnit } from "../use-cases/attach-or-detach-unit/attach-or-detach-unit.server.ts";
+import { changeUnitStatus } from "../use-cases/change-unit-status/change-unit-status.server.ts";
+import { checkOutUnits } from "../use-cases/check-out-units/check-out-units.server.ts";
+import { createInstrumentType } from "../use-cases/create-instrument-type/create-instrument-type.server.ts";
+import { createLocation } from "../use-cases/create-location/create-location.server.ts";
+import { createPerson } from "../use-cases/create-person/create-person.server.ts";
+import { createProject } from "../use-cases/create-project/create-project.server.ts";
+import { moveUnits } from "../use-cases/move-units/move-units.server.ts";
+import { registerKit } from "../use-cases/register-kit/register-kit.server.ts";
+import { registerUnits } from "../use-cases/register-units/register-units.server.ts";
+import { reportFault } from "../use-cases/report-fault/report-fault.server.ts";
+import { resolveFault } from "../use-cases/resolve-fault/resolve-fault.server.ts";
+import { returnUnits } from "../use-cases/return-units/return-units.server.ts";
+import { setKitRole } from "../use-cases/set-kit-role/set-kit-role.server.ts";
+import { setUnitMaintenance } from "../use-cases/set-unit-maintenance/set-unit-maintenance.server.ts";
+import { updateUnitFields } from "../use-cases/update-unit-fields/update-unit-fields.server.ts";
+import { closeProposalsForAssets } from "./proposal-lifecycle.server.ts";
 export const administrativeWorkflowActions: readonly string[] = [
 	"retire",
 	"createLocation",

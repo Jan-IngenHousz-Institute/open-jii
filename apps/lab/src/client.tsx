@@ -1,4 +1,4 @@
-import "./lib/zod-config";
+import "./lib/zod-config.ts";
 import { StrictMode, startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
 

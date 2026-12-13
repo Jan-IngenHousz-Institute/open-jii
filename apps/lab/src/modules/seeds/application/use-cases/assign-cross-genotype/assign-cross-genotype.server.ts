@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { assignSeedCrossGenotypeInput } from "../../../core/models/genotype-assignment";
-import { SeedError } from "../../../core/models/seed-error";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import { crossGenotypeEligibility } from "../../services/genotype-assignment.server";
-import { createSeedGenotypeRecord } from "../../services/genotype-record.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { runSeedCommand } from "../../services/seed-command.server";
-import { seedWrite } from "../../services/seed-store.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { assignSeedCrossGenotypeInput } from "../../../core/models/genotype-assignment.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import { crossGenotypeEligibility } from "../../services/genotype-assignment.server.ts";
+import { createSeedGenotypeRecord } from "../../services/genotype-record.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { runSeedCommand } from "../../services/seed-command.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
 
 export async function assignCrossGenotype(
 	db: Database,

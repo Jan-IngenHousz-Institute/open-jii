@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { useSeedLabelQueue } from "../../../components/seeds/label-queue";
-import { PrintedSeedLabel } from "../../../components/seeds/printed-label";
-import { Button } from "../../../components/ui/button";
+import { useSeedLabelQueue } from "../../../components/seeds/label-queue.tsx";
+import { PrintedSeedLabel } from "../../../components/seeds/printed-label.tsx";
+import { Button } from "../../../components/ui/button.tsx";
 import {
 	downloadSeedLabelList,
 	downloadSeedLabelSheet,
 	getSeedLabelPreview,
-} from "../../../modules/seeds/presentation/seeds-labels.functions";
+} from "../../../modules/seeds/presentation/seeds-labels.functions.ts";
 import "../../../components/seeds/seed-labels.css";
 export const Route = createFileRoute("/_protected/seeds/labels")({
 	component: Labels,

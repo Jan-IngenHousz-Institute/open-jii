@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { testDatabase } from "../testing/database";
+import { testDatabase } from "../testing/database.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => {

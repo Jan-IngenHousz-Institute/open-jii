@@ -1,23 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, vi } from "vitest";
-import { domainTransaction } from "../common/transaction.server";
-import * as s from "../db/schema";
-import { reviewProposal } from "../modules/equipment/application/services/proposal-review.server";
-import { writeEvent } from "../modules/equipment/application/services/register-events.server";
-import { bootstrapTypes } from "../modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { bootstrapKitRules } from "../modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server";
-import { previewProposal } from "../modules/equipment/application/use-cases/preview-proposal/preview-proposal.server";
-import { readProposal } from "../modules/equipment/application/use-cases/read-proposal/read-proposal.server";
-import { saveProposalDraft } from "../modules/equipment/application/use-cases/save-proposal-draft/save-proposal-draft.server";
-import { submitProposal } from "../modules/equipment/application/use-cases/submit-proposal/submit-proposal.server";
-import { emptyProposalDraft } from "../modules/equipment/core/rules/proposal-answers";
+import { domainTransaction } from "../common/transaction.server.ts";
+import * as s from "../db/schema.ts";
+import { reviewProposal } from "../modules/equipment/application/services/proposal-review.server.ts";
+import { writeEvent } from "../modules/equipment/application/services/register-events.server.ts";
+import { bootstrapTypes } from "../modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { bootstrapKitRules } from "../modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server.ts";
+import { previewProposal } from "../modules/equipment/application/use-cases/preview-proposal/preview-proposal.server.ts";
+import { readProposal } from "../modules/equipment/application/use-cases/read-proposal/read-proposal.server.ts";
+import { saveProposalDraft } from "../modules/equipment/application/use-cases/save-proposal-draft/save-proposal-draft.server.ts";
+import { submitProposal } from "../modules/equipment/application/use-cases/submit-proposal/submit-proposal.server.ts";
+import { emptyProposalDraft } from "../modules/equipment/core/rules/proposal-answers.ts";
 import {
 	notificationEvents,
 	type ProposalNotificationEvent,
-} from "../modules/notifications/core/models/notification";
-import { encryptWebhook } from "../modules/notifications/infrastructure/adapters/webhook-secrets.server";
-import { testDatabase } from "./database";
+} from "../modules/notifications/core/models/notification.ts";
+import { encryptWebhook } from "../modules/notifications/infrastructure/adapters/webhook-secrets.server.ts";
+import { testDatabase } from "./database.ts";
 export function proposalSupportContext() {
 	let store: Awaited<ReturnType<typeof testDatabase>>;
 	const owner = { id: "support-owner", role: "user" },

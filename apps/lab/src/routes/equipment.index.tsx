@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { PageIntro, Section } from "../components/marketing";
-import { PublicLayout } from "../components/public-layout";
-import { Markdown } from "../lib/markdown";
-import { equipmentCopy as copy } from "../lib/marketing-content";
-import { products } from "../lib/product-content";
-import { publicMeta } from "../lib/public-meta";
+import { PageIntro, Section } from "../components/marketing.tsx";
+import { PublicLayout } from "../components/public-layout.tsx";
+import { Markdown } from "../lib/markdown.tsx";
+import { equipmentCopy as copy } from "../lib/marketing-content.ts";
+import { products } from "../lib/product-content.ts";
+import { publicMeta } from "../lib/public-meta.ts";
 
 export const Route = createFileRoute("/equipment/")({
 	head: () => publicMeta(copy.data.title, copy.data.description),

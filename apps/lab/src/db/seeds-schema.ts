@@ -15,7 +15,7 @@ import {
 	unique,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { type JsonObject, user } from "./schema";
+import { type JsonObject, user } from "./schema.ts";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 const identity = () => ({

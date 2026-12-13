@@ -1,9 +1,9 @@
 import { asc } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
 
 export async function storagePlaces(tx: Transaction, scope: SeedScope) {
 	const places = await tx

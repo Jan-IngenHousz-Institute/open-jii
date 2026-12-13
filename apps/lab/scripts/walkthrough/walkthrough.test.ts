@@ -4,7 +4,7 @@ import {
 	assertRecordingWorkspace,
 	chapterVtt,
 	publicMediaDirectory,
-} from "./media";
+} from "./media.ts";
 
 describe("local walkthrough publication", () => {
 	it("refuses environment files before building or creating a database", () => {

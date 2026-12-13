@@ -1,17 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { database } from "../../../db/client.server";
+import { database } from "../../../db/client.server.ts";
 import {
 	ensureAdmin,
 	ensureSession,
-} from "../../identity/presentation/auth.functions";
-import { queueNotificationTest } from "../application/use-cases/queue-notification-test/queue-notification-test.server";
-import { readEmailPreference } from "../application/use-cases/read-email-preference/read-email-preference.server";
-import { readNotificationSettings } from "../application/use-cases/read-notification-settings/read-notification-settings.server";
-import { saveEmailPreference } from "../application/use-cases/save-email-preference/save-email-preference.server";
-import { saveNotificationSettings } from "../application/use-cases/save-notification-settings/save-notification-settings.server";
-import { channelSchema, settingsInput } from "../core/models/notification";
+} from "../../identity/presentation/auth.functions.ts";
+import { queueNotificationTest } from "../application/use-cases/queue-notification-test/queue-notification-test.server.ts";
+import { readEmailPreference } from "../application/use-cases/read-email-preference/read-email-preference.server.ts";
+import { readNotificationSettings } from "../application/use-cases/read-notification-settings/read-notification-settings.server.ts";
+import { saveEmailPreference } from "../application/use-cases/save-email-preference/save-email-preference.server.ts";
+import { saveNotificationSettings } from "../application/use-cases/save-notification-settings/save-notification-settings.server.ts";
+import { channelSchema, settingsInput } from "../core/models/notification.ts";
 export const getNotificationSettings = createServerFn({
 	method: "GET",
 }).handler(async () => {

@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
-import { database } from "../../../db/client.server";
-import { ensureAdmin } from "../../identity/presentation/auth.functions";
+import { database } from "../../../db/client.server.ts";
+import { ensureAdmin } from "../../identity/presentation/auth.functions.ts";
 import {
 	exportNonAccountPerson,
 	personExportInput,
-} from "../application/use-cases/export-non-account-person/export-non-account-person.server";
+} from "../application/use-cases/export-non-account-person/export-non-account-person.server.ts";
 export const downloadReviewedPersonData = createServerFn({ method: "POST" })
 	.validator(personExportInput)
 	.handler(async ({ data }) => {

@@ -1,12 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
 import { notFound, redirect } from "@tanstack/react-router";
-import type { SeedQueryScope } from "./seeds-query";
+import type { SeedQueryScope } from "./seeds-query.ts";
 import {
 	getSeedLotTrials,
 	getSeedSowingPackets,
 	getSeedTrial,
 	getSeedTrials,
-} from "./seeds-trials.functions";
+} from "./seeds-trials.functions.ts";
 export type SeedTrialQueryScope = SeedQueryScope;
 const freshness = { staleTime: 0, gcTime: 0, retry: false } as const;
 async function readTrialPage<T>(read: () => Promise<T>): Promise<T> {

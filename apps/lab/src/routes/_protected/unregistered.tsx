@@ -1,15 +1,15 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { type DataColumn, DataTable } from "../../components/data-table";
-import { DiscoveryExperimentLink } from "../../components/source-links";
-import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
+import { type DataColumn, DataTable } from "../../components/data-table.tsx";
+import { DiscoveryExperimentLink } from "../../components/source-links.tsx";
+import { Button } from "../../components/ui/button.tsx";
+import { Input } from "../../components/ui/input.tsx";
 import {
 	dismissCandidates,
 	registerCandidates,
-} from "../../modules/telemetry/presentation/telemetry.functions";
-import { unregisteredQuery } from "../../modules/telemetry/presentation/telemetry-query";
+} from "../../modules/telemetry/presentation/telemetry.functions.ts";
+import { unregisteredQuery } from "../../modules/telemetry/presentation/telemetry-query.ts";
 export const Route = createFileRoute("/_protected/unregistered")({
 	loader: ({ context }) =>
 		context.queryClient.ensureQueryData(unregisteredQuery),

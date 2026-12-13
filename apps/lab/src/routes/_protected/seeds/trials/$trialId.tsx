@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { SeedTrialPage } from "../../../../components/seeds/trial-detail";
+import { SeedTrialPage } from "../../../../components/seeds/trial-detail.tsx";
 import {
 	seedSowingPacketsQuery,
 	seedTrialQuery,
-} from "../../../../modules/seeds/presentation/seeds-trials-query";
+} from "../../../../modules/seeds/presentation/seeds-trials-query.ts";
 export const Route = createFileRoute("/_protected/seeds/trials/$trialId")({
 	loader: ({ context, params }) => {
 		return Promise.all([

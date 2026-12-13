@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import { observationNumericFilter } from "../../core/models/observation";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
-import { observationCompatibilityKey } from "../../core/rules/observation-compatibility";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { observationNumericFilter } from "../../core/models/observation.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
+import { observationCompatibilityKey } from "../../core/rules/observation-compatibility.ts";
 
 /** The latest effective fact is selected before compatibility or range checks. */
 export function currentObservationRows(scope: SeedScope) {

@@ -1,8 +1,8 @@
-import type { RequestCommand } from "../../equipment/core/models/request";
-import type { WorkflowInput } from "../../equipment/core/models/workflow";
-import { runWorkflow } from "../../equipment/presentation/register.functions";
-import { runRequest } from "../../equipment/presentation/requests.functions";
-import { captureAnalytics } from "./analytics-client";
+import type { RequestCommand } from "../../equipment/core/models/request.ts";
+import type { WorkflowInput } from "../../equipment/core/models/workflow.ts";
+import { runWorkflow } from "../../equipment/presentation/register.functions.ts";
+import { runRequest } from "../../equipment/presentation/requests.functions.ts";
+import { captureAnalytics } from "./analytics-client.ts";
 
 export async function runTrackedWorkflow({ data }: { data: WorkflowInput }) {
 	const result = await runWorkflow({ data });

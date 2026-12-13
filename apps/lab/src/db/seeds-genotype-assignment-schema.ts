@@ -8,15 +8,15 @@ import {
 	unique,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "./schema";
-import { seedHarvests } from "./seeds-harvest-schema";
+import { user } from "./schema.ts";
+import { seedHarvests } from "./seeds-harvest-schema.ts";
 import {
 	seedCollections,
 	seedCommands,
 	seedEvents,
 	seedGenotypes,
 	seedLots,
-} from "./seeds-schema";
+} from "./seeds-schema.ts";
 export const seedLotGenotypeAssignments = pgTable(
 	"seed_lot_genotype_assignments",
 	{

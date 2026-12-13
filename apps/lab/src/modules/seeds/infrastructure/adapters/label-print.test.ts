@@ -1,8 +1,8 @@
 import { parse } from "csv-parse/sync";
 import { expect, it } from "vitest";
 import { z } from "zod";
-import type { SeedLabel } from "../../core/models/label";
-import { seedLabelCsv, seedLabelSheet } from "./label-print.server";
+import type { SeedLabel } from "../../core/models/label.ts";
+import { seedLabelCsv, seedLabelSheet } from "./label-print.server.tsx";
 
 const label: SeedLabel = {
 	packetId: "1e801ce0-7f4f-4c62-b6c0-652d98c06b48",

@@ -1,5 +1,5 @@
 import { stringify } from "csv-stringify/sync";
-import { SeedError } from "../../core/models/seed-error";
+import { SeedError } from "../../core/models/seed-error.ts";
 
 // This allowlist is shared by every trial CSV row kind. Unknown properties never
 // reach the file, even when a trusted projector retains additional join fields.

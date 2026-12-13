@@ -1,21 +1,21 @@
 // Offline owner only. Runtime sees only the bounded aggregate view.
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
 import {
 	type RetentionBinding,
 	retentionBinding,
 	retentionObjectVersion,
 	retentionOperator,
 	retentionUuid,
-} from "../../core/models/retention";
-import { parseRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server";
+} from "../../core/models/retention.ts";
+import { parseRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server.ts";
 import {
 	assertPrivacyAdministrator,
 	boundedPrivacyTransaction,
-} from "./privacy-administrator.server";
+} from "./privacy-administrator.server.ts";
 
 export async function assertRetentionOperator(
 	tx: Transaction,

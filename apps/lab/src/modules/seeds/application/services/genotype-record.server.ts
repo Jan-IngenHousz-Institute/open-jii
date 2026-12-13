@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { Transaction } from "../../../../common/transaction.server";
-import { seedGenotypes } from "../../../../db/schema";
-import { seedGenotypeFieldsSchema } from "../../core/models/registration";
-import type { SeedScope } from "../../core/models/seed-access";
-import { allocateSeedRecordCode } from "../../infrastructure/repositories/seed-codes.repository.server";
-import { seedTransactionState } from "./seed-store.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import { seedGenotypes } from "../../../../db/schema.ts";
+import { seedGenotypeFieldsSchema } from "../../core/models/registration.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { allocateSeedRecordCode } from "../../infrastructure/repositories/seed-codes.repository.server.ts";
+import { seedTransactionState } from "./seed-store.server.ts";
 
 export async function createSeedGenotypeRecord(
 	tx: Transaction,

@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { SeedFinderInput } from "../core/models/finder";
-import { getSeedLots } from "./seeds-finder.functions";
-import type { SeedQueryScope } from "./seeds-query";
+import type { SeedFinderInput } from "../core/models/finder.ts";
+import { getSeedLots } from "./seeds-finder.functions.ts";
+import type { SeedQueryScope } from "./seeds-query.ts";
 
 export const seedFinderQuery = (
 	scope: SeedQueryScope,

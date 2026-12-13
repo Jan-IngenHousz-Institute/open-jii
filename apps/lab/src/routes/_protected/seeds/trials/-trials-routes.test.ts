@@ -34,21 +34,21 @@ vi.mock("@tanstack/react-router", () => ({
 	useRouter: vi.fn(),
 	useNavigate: vi.fn(),
 }));
-vi.mock("../../../../modules/seeds/presentation/seeds-trials-query", () => ({
+vi.mock("../../../../modules/seeds/presentation/seeds-trials-query.ts", () => ({
 	seedTrialsQuery: state.trials,
 	seedTrialQuery: state.trial,
 	seedSowingPacketsQuery: state.packets,
 }));
-vi.mock("../../../../components/data-table", () => ({ DataTable: () => null }));
-vi.mock("../../../../components/seeds/trial-detail", () => ({
+vi.mock("../../../../components/data-table.tsx", () => ({ DataTable: () => null }));
+vi.mock("../../../../components/seeds/trial-detail.tsx", () => ({
 	SeedTrialPage: () => null,
 }));
-vi.mock("../../../../components/seeds/trial-form", () => ({
+vi.mock("../../../../components/seeds/trial-form.tsx", () => ({
 	SeedTrialForm: () => null,
 }));
 
-import "./index";
-import "./$trialId";
+import "./index.tsx";
+import "./$trialId.tsx";
 
 it("loads both trial routes using only the parent's opaque cache scope", async () => {
 	const scope = ["seeds", "opaque-per-user-collection-cache-key"];

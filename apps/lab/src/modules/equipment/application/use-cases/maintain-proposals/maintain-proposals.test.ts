@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { proposalSupportContext } from "../../../../../testing/proposal-support";
-import { configuredDelivery } from "../../../../notifications/infrastructure/adapters/notification-delivery.server";
-import { readProposal } from "../read-proposal/read-proposal.server";
-import { saveProposalDraft } from "../save-proposal-draft/save-proposal-draft.server";
-import { maintainProposals } from "./maintain-proposals.server";
+import * as s from "../../../../../db/schema.ts";
+import { proposalSupportContext } from "../../../../../testing/proposal-support.ts";
+import { configuredDelivery } from "../../../../notifications/infrastructure/adapters/notification-delivery.server.ts";
+import { readProposal } from "../read-proposal/read-proposal.server.ts";
+import { saveProposalDraft } from "../save-proposal-draft/save-proposal-draft.server.ts";
+import { maintainProposals } from "./maintain-proposals.server.ts";
 
 describe("proposalSupportContext", () => {
 	const context = proposalSupportContext();

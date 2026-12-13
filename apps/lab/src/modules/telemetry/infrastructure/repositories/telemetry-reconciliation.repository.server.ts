@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
 
 export async function readOpenTelemetryFault(
 	tx: Transaction,

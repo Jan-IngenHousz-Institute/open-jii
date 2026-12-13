@@ -1,4 +1,4 @@
-import type { personalScope } from "../../infrastructure/repositories/personal-data.repository.server";
+import type { personalScope } from "../../infrastructure/repositories/personal-data.repository.server.ts";
 export function activeCustodyCount(
 	scope: Awaited<ReturnType<typeof personalScope>>,
 ) {

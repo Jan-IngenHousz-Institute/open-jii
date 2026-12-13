@@ -7,7 +7,7 @@ import {
 	chapterMarkdown,
 	chapterVtt,
 	publicMediaDirectory,
-} from "./media";
+} from "./media.ts";
 
 it("ships both verified encodes, a synchronized chapter list and public checksums", async () => {
 	const manifest = JSON.parse(

@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import { assetTypes, events } from "../../../../../db/schema";
-import { referenceTypePreflight } from "../../../infrastructure/repositories/reference-types.repository.server";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import { assetTypes, events } from "../../../../../db/schema.ts";
+import { referenceTypePreflight } from "../../../infrastructure/repositories/reference-types.repository.server.ts";
 export async function bootstrapTypes(db: Database) {
 	return domainTransaction(db, async (tx) => {
 		// Inspect the entire reference catalogue before writing; preserve existing keys, prefixes and counters.

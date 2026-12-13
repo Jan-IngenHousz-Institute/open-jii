@@ -1,4 +1,4 @@
-import type { KitNotice, KitParameters, KitSuggestion } from "./kit-rule";
+import type { KitNotice, KitParameters, KitSuggestion } from "./kit-rule.ts";
 
 export type ProposalPreview = {
 	lines: (KitSuggestion & { itemName: string })[];

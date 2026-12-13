@@ -1,14 +1,14 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { type DataColumn, DataTable } from "../../../components/data-table";
-import { Button } from "../../../components/ui/button";
-import { WorkflowDialog } from "../../../components/workflow-dialog";
+import { type DataColumn, DataTable } from "../../../components/data-table.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { WorkflowDialog } from "../../../components/workflow-dialog.tsx";
 import {
 	type Register,
 	registerQuery,
-} from "../../../modules/equipment/presentation/register-query";
-import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions";
+} from "../../../modules/equipment/presentation/register-query.ts";
+import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 export const Route = createFileRoute("/_protected/admin/reference")({
 	beforeLoad: () => ensureAdmin(),
 	loader: ({ context }) => context.queryClient.ensureQueryData(registerQuery),

@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
-import { createDatabase } from "../../../../db/client.server";
-import { configuredDelivery } from "../../infrastructure/adapters/notification-delivery.server";
-import { startNotificationWorker } from "./notification-worker.server";
+import { createDatabase } from "../../../../db/client.server.ts";
+import { configuredDelivery } from "../../infrastructure/adapters/notification-delivery.server.ts";
+import { startNotificationWorker } from "./notification-worker.server.ts";
 
-vi.mock("../../infrastructure/adapters/notification-delivery.server", () => ({
+vi.mock("../../infrastructure/adapters/notification-delivery.server.ts", () => ({
 	configuredDelivery: vi.fn(() => {
 		throw new Error("Delivery must not be configured");
 	}),
@@ -34,7 +34,7 @@ it("disabled delivery leaves restored queued rows untouched and creates no timer
 
 it("resumes scheduled telemetry after a zero-cadence pause", async () => {
 	const { startConfiguredTelemetryScheduler } = await import(
-		"../../../telemetry/application/services/telemetry-runtime.server"
+		"../../../telemetry/application/services/telemetry-runtime.server.ts"
 	);
 	const job = vi.fn(async () => {});
 	vi.useFakeTimers();

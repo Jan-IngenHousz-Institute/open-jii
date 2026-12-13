@@ -1,12 +1,12 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import type { SeedHistoryEvent } from "../../../core/models/history";
-import { SeedError } from "../../../core/models/seed-error";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { SeedHistoryEvent } from "../../../core/models/history.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
 
 const fromPlace = alias(s.seedPlaces, "history_from_place");
 

@@ -1,17 +1,17 @@
 import { and, eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { SeedError } from "../../../core/models/seed-error";
-import { removeSeedDraftInput } from "../../../core/models/trials";
-import { seedTrialInput } from "../../../core/rules/trial-input";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { runSeedCommand } from "../../services/seed-command.server";
-import { seedWrite } from "../../services/seed-store.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { removeSeedDraftInput } from "../../../core/models/trials.ts";
+import { seedTrialInput } from "../../../core/rules/trial-input.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { runSeedCommand } from "../../services/seed-command.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
 import {
 	requireSowingPacketRecord,
 	trialOwnerFields,
-} from "../../services/trials.server";
+} from "../../services/trials.server.ts";
 
 export function removeSowingDraft(
 	db: Database,

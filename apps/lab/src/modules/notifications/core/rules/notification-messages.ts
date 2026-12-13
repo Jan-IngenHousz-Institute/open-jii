@@ -1,4 +1,4 @@
-import type { NotificationContent } from "../models/notification-content";
+import type { NotificationContent } from "../models/notification-content.ts";
 
 const escapeHtml = (value: string) =>
 	value

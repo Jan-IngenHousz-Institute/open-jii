@@ -1,12 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
-import { database } from "../../../db/client.server";
-import { assignCrossGenotype } from "../application/use-cases/assign-cross-genotype/assign-cross-genotype.server";
-import { getCrossGenotypeOptions } from "../application/use-cases/get-cross-genotype-options/get-cross-genotype-options.server";
+import { database } from "../../../db/client.server.ts";
+import { assignCrossGenotype } from "../application/use-cases/assign-cross-genotype/assign-cross-genotype.server.ts";
+import { getCrossGenotypeOptions } from "../application/use-cases/get-cross-genotype-options/get-cross-genotype-options.server.ts";
 import {
 	assignSeedCrossGenotypeInput,
 	seedCrossGenotypeLotInput,
-} from "../core/models/genotype-assignment";
-import { requestSeedAuthorization } from "./seeds.functions";
+} from "../core/models/genotype-assignment.ts";
+import { requestSeedAuthorization } from "./seeds.functions.ts";
 
 export const getSeedCrossGenotypeOptions = createServerFn({ method: "GET" })
 	.validator(seedCrossGenotypeLotInput)

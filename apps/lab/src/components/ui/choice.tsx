@@ -4,7 +4,7 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
-} from "./select";
+} from "./select.tsx";
 export function Choice({
 	value,
 	onChange,

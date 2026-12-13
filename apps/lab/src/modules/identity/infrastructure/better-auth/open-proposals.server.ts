@@ -1,14 +1,14 @@
 import { and, eq, gt } from "drizzle-orm";
-import type { Actor } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import { requireApproved } from "../../core/rules/auth-policy";
-import { openAccessEnabled } from "../../core/rules/open-access.server";
+import type { Actor } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { requireApproved } from "../../core/rules/auth-policy.ts";
+import { openAccessEnabled } from "../../core/rules/open-access.server.ts";
 import {
 	currentIdentity,
 	recognizedIdentities,
-} from "../repositories/admission.repository.server";
-import { requireTerms } from "../repositories/terms.repository.server";
+} from "../repositories/admission.repository.server.ts";
+import { requireTerms } from "../repositories/terms.repository.server.ts";
 
 type Principal = { user: { id: string }; session: { id: string } };
 type Grant = { sessionId: string; accountId: string; issuedAt: number };

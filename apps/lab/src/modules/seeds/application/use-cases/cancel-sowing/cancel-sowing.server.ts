@@ -1,28 +1,28 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { SeedError } from "../../../core/models/seed-error";
-import { trialNotFound } from "../../../core/models/trial-error";
-import { cancelSeedSowingInput } from "../../../core/models/trials";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { trialNotFound } from "../../../core/models/trial-error.ts";
+import { cancelSeedSowingInput } from "../../../core/models/trials.ts";
 import {
 	formatSeedAmount,
 	parseSeedAmount,
-} from "../../../core/rules/seed-amount";
+} from "../../../core/rules/seed-amount.ts";
 import {
 	storedTrialAmount,
 	trialStockUnit,
-} from "../../../core/rules/trial-amount";
-import { seedTrialInput } from "../../../core/rules/trial-input";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { runSeedCommand } from "../../services/seed-command.server";
-import { applyStockMovements } from "../../services/seed-stock.server";
-import { seedWrite } from "../../services/seed-store.server";
+} from "../../../core/rules/trial-amount.ts";
+import { seedTrialInput } from "../../../core/rules/trial-input.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { runSeedCommand } from "../../services/seed-command.server.ts";
+import { applyStockMovements } from "../../services/seed-stock.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
 import {
 	requireSowingPacketRecord,
 	trialOwnerFields,
-} from "../../services/trials.server";
+} from "../../services/trials.server.ts";
 
 export function cancelSowing(
 	db: Database,

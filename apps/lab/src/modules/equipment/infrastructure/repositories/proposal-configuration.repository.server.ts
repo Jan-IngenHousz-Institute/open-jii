@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import type { KitRule } from "../../core/models/kit-rule";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { KitRule } from "../../core/models/kit-rule.ts";
 import {
 	kitParametersSchema,
 	kitRuleSetSchema,
-} from "../../core/models/kit-rule";
+} from "../../core/models/kit-rule.ts";
 export async function readProposalConfiguration(tx: Database | Transaction) {
 	const [parameters, rows, types, consumables, projects] = await Promise.all([
 		tx.select().from(s.kitParameters),

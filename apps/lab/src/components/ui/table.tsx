@@ -1,7 +1,7 @@
 import * as React from "react";
 
-import { cn } from "../../lib/utils";
-import { ScrollRegion } from "./scroll-region";
+import { cn } from "../../lib/utils.ts";
+import { ScrollRegion } from "./scroll-region.tsx";
 
 const Table = React.forwardRef<
 	HTMLTableElement,

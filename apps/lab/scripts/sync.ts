@@ -1,10 +1,10 @@
-import { database } from "../src/db/client.server";
-import { syncConfiguredTelemetry } from "../src/modules/telemetry/application/services/telemetry-runtime.server";
-import { telemetryAvailability } from "../src/modules/telemetry/core/rules/telemetry-config";
+import { database } from "../src/db/client.server.ts";
+import { syncConfiguredTelemetry } from "../src/modules/telemetry/application/services/telemetry-runtime.server.ts";
+import { telemetryAvailability } from "../src/modules/telemetry/core/rules/telemetry-config.ts";
 import {
 	syncCommandSummary,
 	syncWindowArgument,
-} from "../src/modules/telemetry/presentation/sync-cli.server";
+} from "../src/modules/telemetry/presentation/sync-cli.server.ts";
 
 try {
 	// Reject malformed or extra options before constructing a database/source.

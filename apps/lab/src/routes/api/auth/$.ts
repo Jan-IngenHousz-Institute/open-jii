@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { auth } from "../../../modules/identity/infrastructure/better-auth/auth.server";
+import { auth } from "../../../modules/identity/infrastructure/better-auth/auth.server.ts";
 export const Route = createFileRoute("/api/auth/$")({
 	server: {
 		handlers: {

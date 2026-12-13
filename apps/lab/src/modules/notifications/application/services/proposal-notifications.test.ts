@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { proposalSupportContext } from "../../../../testing/proposal-support";
-import { formatEquipmentMessage as formatMessage } from "../../../equipment/core/rules/equipment-notification-messages";
+import * as s from "../../../../db/schema.ts";
+import { proposalSupportContext } from "../../../../testing/proposal-support.ts";
+import { formatEquipmentMessage as formatMessage } from "../../../equipment/core/rules/equipment-notification-messages.ts";
 
 describe("proposalSupportContext", () => {
 	const context = proposalSupportContext();

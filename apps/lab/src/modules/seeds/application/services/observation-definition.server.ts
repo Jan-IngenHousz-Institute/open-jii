@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import type { germinationDefinition } from "../../core/models/observation";
-import type { SeedScope } from "../../core/models/seed-access";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
-import { observationOwnerFields } from "./observation-command.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { germinationDefinition } from "../../core/models/observation.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
+import { observationOwnerFields } from "./observation-command.server.ts";
 
 export async function createObservationDefinitionRecord(
 	tx: Transaction,

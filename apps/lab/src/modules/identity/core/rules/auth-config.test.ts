@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { configuredAuthProviders } from "./auth-config.server";
+import { configuredAuthProviders } from "./auth-config.server.ts";
 
 const github = {
 	AUTH_GITHUB_CLIENT_ID: "fixture-client-id",

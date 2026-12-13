@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cloudFrontViewerIp, prepareAuthRequest } from "./rate-limit.server";
+import { cloudFrontViewerIp, prepareAuthRequest } from "./rate-limit.server.ts";
 
 it.each([
 	["192.0.2.1:443", "192.0.2.1"],

@@ -2,9 +2,9 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { QRCodeSVG } from "qrcode.react";
 import { z } from "zod";
-import { Button } from "../../components/ui/button";
-import { labelOrigin } from "../../modules/equipment/presentation/csv.functions";
-import { registerQuery } from "../../modules/equipment/presentation/register-query";
+import { Button } from "../../components/ui/button.tsx";
+import { labelOrigin } from "../../modules/equipment/presentation/csv.functions.ts";
+import { registerQuery } from "../../modules/equipment/presentation/register-query.ts";
 export const Route = createFileRoute("/_protected/labels")({
 	validateSearch: z.object({ tags: z.array(z.string()).catch([]) }),
 	loader: async ({ context }) => {

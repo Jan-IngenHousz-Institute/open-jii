@@ -1,6 +1,6 @@
 import { asc, eq, ilike, or, sql } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 
 const RESULTS_PER_GROUP = 5;
 

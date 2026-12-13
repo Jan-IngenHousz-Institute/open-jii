@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { SeedError } from "../../../core/models/seed-error";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
-import { storagePlaces } from "../../services/storage-places.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
+import { storagePlaces } from "../../services/storage-places.server.ts";
 
 export function getPacketPlace(
 	db: Database,

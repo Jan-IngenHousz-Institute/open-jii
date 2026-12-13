@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { expect, it } from "vitest";
-import { testDatabase } from "../testing/database";
-import * as s from "./schema";
+import { testDatabase } from "../testing/database.ts";
+import * as s from "./schema.ts";
 
 it("backfills fixed proposal line roles and physical kit roles without changing existing requests or custody", async () => {
 	const folder = await mkdtemp(join(tmpdir(), "proposal-kit-upgrade-"));

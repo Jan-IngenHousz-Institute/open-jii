@@ -10,8 +10,8 @@ import {
 	unique,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { type JsonObject, user } from "./schema";
-import { seedCollections, seedCommands } from "./seeds-schema";
+import { type JsonObject, user } from "./schema.ts";
+import { seedCollections, seedCommands } from "./seeds-schema.ts";
 
 export const seedImports = pgTable(
 	"seed_imports",

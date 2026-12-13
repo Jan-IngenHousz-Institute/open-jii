@@ -1,14 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { bootstrapTypes } from "../use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { availableCapacity } from "../use-cases/read-capacity/read-capacity.server";
-import { readRegister } from "../use-cases/read-register/read-register.server";
-import { readRequestBoard } from "../use-cases/read-request-board/read-request-board.server";
-import { readTimeline } from "../use-cases/read-unit-timeline/read-unit-timeline.server";
-import { executeWorkflow } from "./register-workflow.server";
-import { executeRequest } from "./request-commands.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { bootstrapTypes } from "../use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { availableCapacity } from "../use-cases/read-capacity/read-capacity.server.ts";
+import { readRegister } from "../use-cases/read-register/read-register.server.ts";
+import { readRequestBoard } from "../use-cases/read-request-board/read-request-board.server.ts";
+import { readTimeline } from "../use-cases/read-unit-timeline/read-unit-timeline.server.ts";
+import { executeWorkflow } from "./register-workflow.server.ts";
+import { executeRequest } from "./request-commands.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const actor = { id: "request-operator", role: "user" };

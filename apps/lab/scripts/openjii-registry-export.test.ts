@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { parseImport } from "../src/modules/equipment/infrastructure/adapters/unit-csv.server";
+import { parseImport } from "../src/modules/equipment/infrastructure/adapters/unit-csv.server.ts";
 import {
 	collectRegistry,
 	createRegistryReader,
 	mapRegistry,
-} from "./openjii-registry-export";
+} from "./openjii-registry-export.ts";
 
 const org = "10000000-0000-4000-8000-000000000001";
 const other = "10000000-0000-4000-8000-000000000002";

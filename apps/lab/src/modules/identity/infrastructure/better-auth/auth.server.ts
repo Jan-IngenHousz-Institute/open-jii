@@ -11,41 +11,41 @@ import { github } from "better-auth/social-providers";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { type Database, database } from "../../../../db/client.server";
-import * as schema from "../../../../db/schema";
-import { seedGate } from "../../../seeds/core/rules/seeds-release-setting.server";
-import { initialAccess } from "../../core/rules/access-policy.server";
-import { configuredAuthProviders } from "../../core/rules/auth-config.server";
+import { type Database, database } from "../../../../db/client.server.ts";
+import * as schema from "../../../../db/schema.ts";
+import { seedGate } from "../../../seeds/core/rules/seeds-release-setting.server.ts";
+import { initialAccess } from "../../core/rules/access-policy.server.ts";
+import { configuredAuthProviders } from "../../core/rules/auth-config.server.ts";
 import {
 	type admittedProfile,
 	isAdministrator,
 	requireApproved,
-} from "../../core/rules/auth-policy";
+} from "../../core/rules/auth-policy.ts";
 import {
 	currentIdentity,
 	isClosedProviderIdentity,
 	isRetiredProviderIdentity,
 	recognizedIdentities,
-} from "../repositories/admission.repository.server";
-import { requireTerms } from "../repositories/terms.repository.server";
-import { proveAdministration } from "./admin-membership.server";
-import { authLogger } from "./auth-logging.server";
+} from "../repositories/admission.repository.server.ts";
+import { requireTerms } from "../repositories/terms.repository.server.ts";
+import { proveAdministration } from "./admin-membership.server.ts";
+import { authLogger } from "./auth-logging.server.ts";
 import {
 	hasLiveOpenjiiSession,
 	openjiiAuth,
 	openjiiReturnCookie,
-} from "./openjii-auth.server";
-import { openjiiConnect } from "./openjii-connect.server";
+} from "./openjii-auth.server.ts";
+import { openjiiConnect } from "./openjii-connect.server.ts";
 import {
 	auditedAdmin,
 	forbiddenAdminPaths,
 	protectedUserFields,
-} from "./privileged-audit.server";
+} from "./privileged-audit.server.ts";
 import {
 	authRateLimit,
 	prepareAuthRequest,
 	rateLimitResponse,
-} from "./rate-limit.server";
+} from "./rate-limit.server.ts";
 
 const envSchema = z.object({
 	BETTER_AUTH_SECRET: z.string().min(32),

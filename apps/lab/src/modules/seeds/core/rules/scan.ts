@@ -1,4 +1,4 @@
-import { seedLabelCode } from "../models/label";
+import { seedLabelCode } from "../models/label.ts";
 export function parseSeedScan(
 	value: string,
 ): { kind: "seed"; code: string } | { kind: "instrument"; tag: string } | null {

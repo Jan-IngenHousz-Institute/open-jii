@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
-import { provisionRuntimePassword } from "../db/runtime-role.server";
-import * as schema from "../db/schema";
+import { provisionRuntimePassword } from "../db/runtime-role.server.ts";
+import * as schema from "../db/schema.ts";
 export async function testDatabase(
 	maxConnections = 5,
 	runtime = false,

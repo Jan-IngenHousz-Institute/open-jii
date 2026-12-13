@@ -1,19 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { groupSeedHistory } from "../../../core/rules/history";
-import { seedAuthorization } from "../../services/seed-authorization.server";
-import { runSeedCommand } from "../../services/seed-command.server";
-import { applyStockMovements } from "../../services/seed-stock.server";
-import { seedWrite } from "../../services/seed-store.server";
-import { cancelSowing } from "../cancel-sowing/cancel-sowing.server";
-import { confirmSowings } from "../confirm-sowings/confirm-sowings.server";
-import { createTrial } from "../create-trial/create-trial.server";
-import { registerLot } from "../register-lot/register-lot.server";
-import { removeSowingDraft } from "../remove-sowing-draft/remove-sowing-draft.server";
-import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server";
-import { getLotHistory } from "./get-lot-history.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { groupSeedHistory } from "../../../core/rules/history.ts";
+import { seedAuthorization } from "../../services/seed-authorization.server.ts";
+import { runSeedCommand } from "../../services/seed-command.server.ts";
+import { applyStockMovements } from "../../services/seed-stock.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
+import { cancelSowing } from "../cancel-sowing/cancel-sowing.server.ts";
+import { confirmSowings } from "../confirm-sowings/confirm-sowings.server.ts";
+import { createTrial } from "../create-trial/create-trial.server.ts";
+import { registerLot } from "../register-lot/register-lot.server.ts";
+import { removeSowingDraft } from "../remove-sowing-draft/remove-sowing-draft.server.ts";
+import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server.ts";
+import { getLotHistory } from "./get-lot-history.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>,
 	authorize: ReturnType<typeof seedAuthorization>,

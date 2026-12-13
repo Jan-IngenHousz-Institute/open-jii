@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type * as s from "../../../../db/schema";
+import type * as s from "../../../../db/schema.ts";
 export const proposalSetting = z.enum([
 	"lab",
 	"growth_chamber",

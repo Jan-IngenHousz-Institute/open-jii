@@ -7,15 +7,15 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { z } from "zod";
-import { databaseConfig } from "../src/db/config";
-import * as schema from "../src/db/schema";
+import { databaseConfig } from "../src/db/config.ts";
+import * as schema from "../src/db/schema.ts";
 import {
 	authoredSeedTables,
 	seedPrivacyRegistry,
-} from "../src/modules/privacy/infrastructure/repositories/seeds-privacy-registry.server";
-import type { SeedLotAttention } from "../src/modules/seeds/core/models/status";
-import { parseSeedGateSetting } from "../src/modules/seeds/core/rules/seeds-release-setting.server";
-import { deriveSeedLotStock } from "../src/modules/seeds/core/rules/status";
+} from "../src/modules/privacy/infrastructure/repositories/seeds-privacy-registry.server.ts";
+import type { SeedLotAttention } from "../src/modules/seeds/core/models/status.ts";
+import { parseSeedGateSetting } from "../src/modules/seeds/core/rules/seeds-release-setting.server.ts";
+import { deriveSeedLotStock } from "../src/modules/seeds/core/rules/status.ts";
 
 const target = z
 	.object({ account_id: z.string().regex(/^\d{12}$/) })

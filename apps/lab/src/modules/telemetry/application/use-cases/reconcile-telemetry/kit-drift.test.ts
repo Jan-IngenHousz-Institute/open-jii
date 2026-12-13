@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { executeWorkflow } from "../../../../equipment/application/services/register-workflow.server";
-import { bootstrapTypes } from "../../../../equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { readRegister } from "../../../../equipment/application/use-cases/read-register/read-register.server";
-import { applyTelemetry } from "./reconcile-telemetry.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { executeWorkflow } from "../../../../equipment/application/services/register-workflow.server.ts";
+import { bootstrapTypes } from "../../../../equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { readRegister } from "../../../../equipment/application/use-cases/read-register/read-register.server.ts";
+import { applyTelemetry } from "./reconcile-telemetry.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const actor = { id: "kit-drift-test", role: "admin" };

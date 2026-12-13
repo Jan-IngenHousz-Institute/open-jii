@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { loginDestination } from "./auth-policy";
+import { loginDestination } from "./auth-policy.ts";
 
 export const termsReturnSearch = z.object({
 	redirect: z.unknown().optional().transform(loginDestination),

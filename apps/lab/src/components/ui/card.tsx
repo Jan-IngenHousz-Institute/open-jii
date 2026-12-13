@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { cn, cva } from "../../lib/utils";
+import { cn, cva } from "../../lib/utils.ts";
 
 /**
  * `Card` owns the vertical rhythm; the slots contribute only `px-6`. Padding on

@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getRegister, getTimeline } from "./register.functions";
+import { getRegister, getTimeline } from "./register.functions.ts";
 export const registerQuery = queryOptions({
 	queryKey: ["register"],
 	queryFn: () => getRegister(),

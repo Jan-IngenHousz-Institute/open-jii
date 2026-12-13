@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { database } from "../../../db/client.server";
-import { listAccessUsers } from "../application/use-cases/list-access-users/list-access-users.server";
-import { auth } from "../infrastructure/better-auth/auth.server";
-import { ensureAdmin } from "./auth.functions";
+import { database } from "../../../db/client.server.ts";
+import { listAccessUsers } from "../application/use-cases/list-access-users/list-access-users.server.ts";
+import { auth } from "../infrastructure/better-auth/auth.server.ts";
+import { ensureAdmin } from "./auth.functions.ts";
 export const listUsers = createServerFn({ method: "GET" })
 	.validator(
 		z.object({

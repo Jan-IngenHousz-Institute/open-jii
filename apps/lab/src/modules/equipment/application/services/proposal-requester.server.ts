@@ -1,9 +1,9 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import { personalScope } from "../../../privacy/infrastructure/repositories/personal-data.repository.server";
-import { requireOpenBorrower } from "./borrower.server";
-import { writeEvent } from "./register-events.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { personalScope } from "../../../privacy/infrastructure/repositories/personal-data.repository.server.ts";
+import { requireOpenBorrower } from "./borrower.server.ts";
+import { writeEvent } from "./register-events.server.ts";
 
 export async function resolveProposalRequester(
 	tx: Transaction,

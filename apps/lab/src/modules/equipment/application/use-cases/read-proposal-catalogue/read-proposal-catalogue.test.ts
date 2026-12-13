@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { proposalDraftContext } from "../../../../../testing/proposal-drafts";
-import { previewProposal } from "../preview-proposal/preview-proposal.server";
-import { readProposalCatalogue } from "./read-proposal-catalogue.server";
+import * as s from "../../../../../db/schema.ts";
+import { proposalDraftContext } from "../../../../../testing/proposal-drafts.ts";
+import { previewProposal } from "../preview-proposal/preview-proposal.server.ts";
+import { readProposalCatalogue } from "./read-proposal-catalogue.server.ts";
 
 describe("proposalDraftContext", () => {
 	const context = proposalDraftContext();

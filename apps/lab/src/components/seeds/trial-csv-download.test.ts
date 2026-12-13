@@ -2,12 +2,12 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { prepareSeedTrialCsv } from "../../modules/seeds/presentation/seeds-trial-export.functions";
-import { SeedTrialCsvDownload } from "./trial-csv-download";
+import { prepareSeedTrialCsv } from "../../modules/seeds/presentation/seeds-trial-export.functions.ts";
+import { SeedTrialCsvDownload } from "./trial-csv-download.tsx";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock(
-	"../../modules/seeds/presentation/seeds-trial-export.functions",
+	"../../modules/seeds/presentation/seeds-trial-export.functions.ts",
 	() => ({
 		prepareSeedTrialCsv: vi.fn(),
 	}),

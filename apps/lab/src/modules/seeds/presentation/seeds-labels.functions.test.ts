@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../../../db/schema";
-import { testDatabase } from "../../../testing/database";
-import { TERMS_VERSION } from "../../identity/core/models/terms-version";
-import { registerLot } from "../application/use-cases/register-lot/register-lot.server";
+import * as s from "../../../db/schema.ts";
+import { testDatabase } from "../../../testing/database.ts";
+import { TERMS_VERSION } from "../../identity/core/models/terms-version.ts";
+import { registerLot } from "../application/use-cases/register-lot/register-lot.server.ts";
 
 const runtime = vi.hoisted(() => ({
 	database: vi.fn(),
@@ -31,20 +31,20 @@ vi.mock("@tanstack/react-start/server", () => ({
 	getCookie: () => undefined,
 	setResponseHeader: runtime.header,
 }));
-vi.mock("../../identity/infrastructure/better-auth/auth.server", () => ({
+vi.mock("../../identity/infrastructure/better-auth/auth.server.ts", () => ({
 	auth: () => ({ api: { getSession: runtime.session } }),
 }));
-vi.mock("../../../db/client.server", () => ({ database: runtime.database }));
+vi.mock("../../../db/client.server.ts", () => ({ database: runtime.database }));
 
 import { randomUUID } from "node:crypto";
-import { seedAuthorization } from "../application/services/seed-authorization.server";
+import { seedAuthorization } from "../application/services/seed-authorization.server.ts";
 import {
 	downloadSeedLabelList,
 	downloadSeedLabelSheet,
 	getSeedLabelPacketIds,
 	getSeedLabelPreview,
 	resolveSeedLabel,
-} from "./seeds-labels.functions";
+} from "./seeds-labels.functions.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const actor = {

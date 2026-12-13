@@ -6,27 +6,27 @@ import {
 	useRouter,
 } from "@tanstack/react-router";
 import { useState } from "react";
-import { PublicLayout } from "../components/public-layout";
-import { Button } from "../components/ui/button";
+import { PublicLayout } from "../components/public-layout.tsx";
+import { Button } from "../components/ui/button.tsx";
 import {
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
-} from "../components/ui/card";
-import { Input } from "../components/ui/input";
-import { Label } from "../components/ui/label";
-import { Textarea } from "../components/ui/textarea";
-import { assetFilters } from "../modules/equipment/core/models/workflow";
+} from "../components/ui/card.tsx";
+import { Input } from "../components/ui/input.tsx";
+import { Label } from "../components/ui/label.tsx";
+import { Textarea } from "../components/ui/textarea.tsx";
+import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
 import {
 	getOwnAccessRequest,
 	requestAccess,
-} from "../modules/identity/presentation/access.functions";
+} from "../modules/identity/presentation/access.functions.ts";
 import {
 	getOpenProposalsAvailability,
 	getSession,
-} from "../modules/identity/presentation/auth.functions";
-import { authClient } from "../modules/identity/presentation/auth-client";
+} from "../modules/identity/presentation/auth.functions.ts";
+import { authClient } from "../modules/identity/presentation/auth-client.ts";
 
 export const Route = createFileRoute("/access")({
 	beforeLoad: async () => {

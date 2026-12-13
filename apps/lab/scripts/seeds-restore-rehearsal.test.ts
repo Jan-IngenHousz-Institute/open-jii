@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { verifySeedRehearsalTarget } from "./seeds-restore-rehearsal";
+import { verifySeedRehearsalTarget } from "./seeds-restore-rehearsal.ts";
 
 const name = "jii-instrument-tracking-drill-123-1";
 const host = `${name}.cluster-fixture.eu-central-1.rds.amazonaws.com`;

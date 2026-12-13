@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
-import type { Actor, Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import { isAdministrator } from "../../../identity/core/rules/auth-policy";
-import { requireProposalActor } from "./proposal-authorization.server";
+import type { Actor, Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { isAdministrator } from "../../../identity/core/rules/auth-policy.ts";
+import { requireProposalActor } from "./proposal-authorization.server.ts";
 export async function proposalRecordById(
 	tx: Database | Transaction,
 	actor: Actor,

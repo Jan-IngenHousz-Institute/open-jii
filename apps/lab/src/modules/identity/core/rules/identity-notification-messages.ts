@@ -1,4 +1,4 @@
-import { formatMessage } from "../../../notifications/core/rules/notification-messages";
+import { formatMessage } from "../../../notifications/core/rules/notification-messages.ts";
 
 export function formatIdentityMessage(
 	message: {

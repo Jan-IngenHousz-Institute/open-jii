@@ -4,8 +4,8 @@ import { expect, it } from "vitest";
 import {
 	DeviceSourceLink,
 	DiscoveryExperimentLink,
-} from "../../../../components/source-links";
-import { experimentSourceLink, rememberExperiment } from "./source-links";
+} from "../../../../components/source-links.tsx";
+import { experimentSourceLink, rememberExperiment } from "./source-links.ts";
 
 const first = "10000000-0000-4000-8000-000000000001";
 const second = "10000000-0000-4000-8000-000000000002";

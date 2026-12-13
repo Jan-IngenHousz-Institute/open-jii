@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as s from "../../../db/schema";
-import { proposalSupportContext } from "../../../testing/proposal-support";
-import { TERMS_VERSION } from "../../identity/core/models/terms-version";
-import { createOpenProposalActor } from "../../identity/infrastructure/better-auth/open-proposals.server";
-import { reviewProposal } from "../application/services/proposal-review.server";
-import { executeWorkflow } from "../application/services/register-workflow.server";
-import { readProposal } from "../application/use-cases/read-proposal/read-proposal.server";
-import { readProposalQueue } from "../application/use-cases/read-proposal-queue/read-proposal-queue.server";
-import { saveProposalDraft } from "../application/use-cases/save-proposal-draft/save-proposal-draft.server";
+import * as s from "../../../db/schema.ts";
+import { proposalSupportContext } from "../../../testing/proposal-support.ts";
+import { TERMS_VERSION } from "../../identity/core/models/terms-version.ts";
+import { createOpenProposalActor } from "../../identity/infrastructure/better-auth/open-proposals.server.ts";
+import { reviewProposal } from "../application/services/proposal-review.server.ts";
+import { executeWorkflow } from "../application/services/register-workflow.server.ts";
+import { readProposal } from "../application/use-cases/read-proposal/read-proposal.server.ts";
+import { readProposalQueue } from "../application/use-cases/read-proposal-queue/read-proposal-queue.server.ts";
+import { saveProposalDraft } from "../application/use-cases/save-proposal-draft/save-proposal-draft.server.ts";
 
 const runtime = vi.hoisted(() => ({ database: vi.fn(), current: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({
@@ -33,18 +33,18 @@ vi.mock("@tanstack/react-start/server", () => ({
 	getRequestHeaders: () => new Headers(),
 	setResponseHeader: vi.fn(),
 }));
-vi.mock("../../../db/client.server", () => ({ database: runtime.database }));
-vi.mock("../../identity/infrastructure/better-auth/auth.server", () => ({
+vi.mock("../../../db/client.server.ts", () => ({ database: runtime.database }));
+vi.mock("../../identity/infrastructure/better-auth/auth.server.ts", () => ({
 	auth: () => ({ api: { getSession: runtime.current } }),
 }));
 
 import {
 	ensureOpenSession,
 	ensureSession,
-} from "../../identity/presentation/auth.functions";
-import { downloadCsv } from "./csv.functions";
-import * as functions from "./proposals.functions";
-import { getRegister } from "./register.functions";
+} from "../../identity/presentation/auth.functions.ts";
+import { downloadCsv } from "./csv.functions.ts";
+import * as functions from "./proposals.functions.ts";
+import { getRegister } from "./register.functions.ts";
 
 function assertOpen(value: unknown, path = "result") {
 	if (!value || typeof value !== "object") return;

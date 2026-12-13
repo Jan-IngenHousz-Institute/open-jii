@@ -2,7 +2,7 @@ import {
 	formatSeedAmount,
 	parseSeedAmount,
 	type SeedStockUnit,
-} from "./seed-amount";
+} from "./seed-amount.ts";
 
 export function harvestOpeningAmount(
 	value: string | null,

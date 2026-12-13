@@ -1,14 +1,14 @@
 import { and, eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { observationCompatibilityKey } from "../../../core/rules/observation-compatibility";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { observationCompatibilityKey } from "../../../core/rules/observation-compatibility.ts";
 import {
 	browserDefinitionColumns,
 	observationDefinitionOf,
-} from "../../../infrastructure/repositories/observation-projections.server";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
+} from "../../../infrastructure/repositories/observation-projections.server.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
 
 export function listObservationTypes(
 	db: Database,

@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import type { Channel } from "../../core/models/notification";
+import type { Channel } from "../../core/models/notification.ts";
 
 type Environment = Record<string, string | undefined>;
 function encryptionKey(environment: Environment) {

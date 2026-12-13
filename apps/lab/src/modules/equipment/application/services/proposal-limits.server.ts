@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, inArray, notExists, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
 
 const day = 24 * 60 * 60 * 1000;
 

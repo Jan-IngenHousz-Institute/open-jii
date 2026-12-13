@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { observationCompatibilityKey } from "../../../core/rules/observation-compatibility";
-import { seedAuthorization } from "../../services/seed-authorization.server";
-import { exportLots } from "../export-lots/export-lots.server";
-import { recordObservation } from "../record-observation/record-observation.server";
-import { recordStockMovement } from "../record-stock-movement/record-stock-movement.server";
-import { registerGenotype } from "../register-genotype/register-genotype.server";
-import { registerLot } from "../register-lot/register-lot.server";
-import { setLotThreshold } from "../set-lot-threshold/set-lot-threshold.server";
-import { findLots } from "./find-lots.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { observationCompatibilityKey } from "../../../core/rules/observation-compatibility.ts";
+import { seedAuthorization } from "../../services/seed-authorization.server.ts";
+import { exportLots } from "../export-lots/export-lots.server.ts";
+import { recordObservation } from "../record-observation/record-observation.server.ts";
+import { recordStockMovement } from "../record-stock-movement/record-stock-movement.server.ts";
+import { registerGenotype } from "../register-genotype/register-genotype.server.ts";
+import { registerLot } from "../register-lot/register-lot.server.ts";
+import { setLotThreshold } from "../set-lot-threshold/set-lot-threshold.server.ts";
+import { findLots } from "./find-lots.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let authorize: ReturnType<typeof seedAuthorization>;

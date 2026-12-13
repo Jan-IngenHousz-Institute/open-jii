@@ -1,14 +1,14 @@
-import { SeedError } from "../models/seed-error";
+import { SeedError } from "../models/seed-error.ts";
 import type {
 	SeedLotStockProjection,
 	SeedPacketBalance,
 	SeedThresholdDefaults,
-} from "../models/status";
+} from "../models/status.ts";
 import {
 	formatSeedAmount,
 	parseSeedAmount,
 	type SeedStockUnit,
-} from "./seed-amount";
+} from "./seed-amount.ts";
 
 export function seedStatusUnit(value: string): SeedStockUnit {
 	if (value !== "grams" && value !== "seeds")

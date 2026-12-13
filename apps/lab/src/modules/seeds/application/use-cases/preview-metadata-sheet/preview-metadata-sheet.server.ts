@@ -1,9 +1,9 @@
-import type { Database } from "../../../../../db/client.server";
-import { metadataTrialInput } from "../../../core/models/metadata";
-import { metadataInput } from "../../../core/rules/metadata-input";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedWrite } from "../../services/seed-store.server";
-import { readSeedTrialSnapshot } from "../../services/trial-snapshot.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import { metadataTrialInput } from "../../../core/models/metadata.ts";
+import { metadataInput } from "../../../core/rules/metadata-input.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
+import { readSeedTrialSnapshot } from "../../services/trial-snapshot.server.ts";
 
 export function previewMetadataSheet(
 	db: Database,

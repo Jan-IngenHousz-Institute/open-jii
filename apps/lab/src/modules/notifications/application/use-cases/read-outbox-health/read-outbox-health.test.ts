@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { readOutboxHealth } from "./read-outbox-health.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { readOutboxHealth } from "./read-outbox-health.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => {
@@ -63,7 +63,7 @@ it("reports pending and leased work without exposing notification content or des
 it("publishes aggregate worker health once a minute and remains silent while disabled", async () => {
 	const { setTimeout: wait } = await import("node:timers/promises");
 	const { startNotificationWorker } = await import(
-		"../../services/notification-worker.server"
+		"../../services/notification-worker.server.ts"
 	);
 	const { vi } = await import("vitest");
 	vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });

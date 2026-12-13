@@ -1,13 +1,13 @@
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { SeedError } from "../../../core/models/seed-error";
-import { storedStockThreshold } from "../../../core/rules/status-threshold";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { storedStockThreshold } from "../../../core/rules/status-threshold.ts";
 import {
 	canManageSeedCollection,
 	type SeedAuthorization,
-} from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
-import { statusCollectionWhere } from "../../services/status.server";
+} from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
+import { statusCollectionWhere } from "../../services/status.server.ts";
 
 export function getStatusSettings(db: Database, authorize: SeedAuthorization) {
 	return seedRead(authorize, async (scope) => {

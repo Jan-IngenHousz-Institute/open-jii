@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { retentionCategories } from "../../../core/models/retention";
-import { createRetentionManifest } from "../../../infrastructure/adapters/retention-manifest.server";
-import { registerRetentionSnapshot } from "../../services/retention-ledger.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { retentionCategories } from "../../../core/models/retention.ts";
+import { createRetentionManifest } from "../../../infrastructure/adapters/retention-manifest.server.ts";
+import { registerRetentionSnapshot } from "../../services/retention-ledger.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const admin = "person-auth-admin",

@@ -4,21 +4,21 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
-import { SeedImportPreviewTable } from "../../../components/seeds/import-preview";
-import { SeedQueueLabelsButton } from "../../../components/seeds/label-queue";
-import { Button } from "../../../components/ui/button";
-import { Input } from "../../../components/ui/input";
-import { Label } from "../../../components/ui/label";
-import { Textarea } from "../../../components/ui/textarea";
+import { SeedImportPreviewTable } from "../../../components/seeds/import-preview.tsx";
+import { SeedQueueLabelsButton } from "../../../components/seeds/label-queue.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
+import { Textarea } from "../../../components/ui/textarea.tsx";
 import {
 	SEED_IMPORT_BYTES,
 	type SeedImportPreview,
 	seedImportTemplate,
-} from "../../../modules/seeds/core/models/import";
+} from "../../../modules/seeds/core/models/import.ts";
 import {
 	commitSeedImport,
 	previewSeedImport,
-} from "../../../modules/seeds/presentation/seeds-import.functions";
+} from "../../../modules/seeds/presentation/seeds-import.functions.ts";
 
 export const Route = createFileRoute("/_protected/seeds/import")({
 	component: SeedImportPage,

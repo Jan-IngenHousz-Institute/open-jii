@@ -1,17 +1,17 @@
 import { eq, inArray, or } from "drizzle-orm";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
 import type {
 	SeedImportPreview,
 	SeedImportPreviewRow,
-} from "../../core/models/import";
-import type { SeedScope } from "../../core/models/seed-access";
-import { importLotFields } from "../../core/rules/import-fields";
+} from "../../core/models/import.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { importLotFields } from "../../core/rules/import-fields.ts";
 import {
 	importHash,
 	parseSeedImport,
-} from "../../infrastructure/adapters/import-parser.server";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
+} from "../../infrastructure/adapters/import-parser.server.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
 
 type ReadStore = Pick<Database, "select">;
 

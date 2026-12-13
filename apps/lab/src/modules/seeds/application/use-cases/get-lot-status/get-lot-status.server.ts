@@ -1,8 +1,8 @@
-import type { Database } from "../../../../../db/client.server";
-import { SeedError } from "../../../core/models/seed-error";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
-import { readSeedStatuses } from "../../services/status.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
+import { readSeedStatuses } from "../../services/status.server.ts";
 
 export function getLotStatus(
 	db: Database,

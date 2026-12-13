@@ -1,9 +1,9 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import { requireRole } from "../../../identity/core/rules/auth-policy";
-import { assertKitRoleRequirements } from "../../core/rules/kit-role-policy";
-import { writeEvent } from "./register-events.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { requireRole } from "../../../identity/core/rules/auth-policy.ts";
+import { assertKitRoleRequirements } from "../../core/rules/kit-role-policy.ts";
+import { writeEvent } from "./register-events.server.ts";
 export async function changeTypeKitRole(
 	tx: Transaction,
 	actor: string,

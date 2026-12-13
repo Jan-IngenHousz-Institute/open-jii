@@ -1,8 +1,8 @@
 import { desc, eq } from "drizzle-orm";
-import type { Actor } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { requireProposalActor } from "../../services/proposal-authorization.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { requireProposalActor } from "../../services/proposal-authorization.server.ts";
 export async function readMyProposals(db: Database, actor: Actor) {
 	await requireProposalActor(db, actor);
 	const rows = await db

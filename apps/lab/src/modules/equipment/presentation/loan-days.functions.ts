@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { database } from "../../../db/client.server";
-import { ensureAdmin } from "../../identity/presentation/auth.functions";
-import { exportLoanDays } from "../application/use-cases/export-loan-days/export-loan-days.server";
-import { loanDaysPeriod } from "../core/models/loan-days";
+import { database } from "../../../db/client.server.ts";
+import { ensureAdmin } from "../../identity/presentation/auth.functions.ts";
+import { exportLoanDays } from "../application/use-cases/export-loan-days/export-loan-days.server.ts";
+import { loanDaysPeriod } from "../core/models/loan-days.ts";
 
 // POST because every generated export writes an audit event.
 export const downloadLoanDays = createServerFn({ method: "POST" })

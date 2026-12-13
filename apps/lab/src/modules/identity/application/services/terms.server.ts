@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
-import { domainTransaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import { TERMS_VERSION } from "../../core/models/terms-version";
+import { domainTransaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { TERMS_VERSION } from "../../core/models/terms-version.ts";
 
 export async function acceptTerms(
 	db: Database,

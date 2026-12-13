@@ -1,12 +1,12 @@
 import { and, desc, eq, lt, or } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { seedMetadataHistoryInput } from "../../../core/models/metadata";
-import { metadataInput } from "../../../core/rules/metadata-input";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
-import { requireSeedExportTrial } from "../../services/trial-snapshot.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { seedMetadataHistoryInput } from "../../../core/models/metadata.ts";
+import { metadataInput } from "../../../core/rules/metadata-input.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
+import { requireSeedExportTrial } from "../../services/trial-snapshot.server.ts";
 
 export function listMetadataSheetHistory(
 	db: Database,

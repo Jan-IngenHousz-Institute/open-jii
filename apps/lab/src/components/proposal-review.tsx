@@ -1,22 +1,22 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import type { ReviewProposalInput } from "../modules/equipment/core/models/proposal";
-import { loanWindow } from "../modules/equipment/core/rules/proposal-loan";
-import { reviewDeploymentProposal } from "../modules/equipment/presentation/proposals.functions";
+import type { ReviewProposalInput } from "../modules/equipment/core/models/proposal.ts";
+import { loanWindow } from "../modules/equipment/core/rules/proposal-loan.ts";
+import { reviewDeploymentProposal } from "../modules/equipment/presentation/proposals.functions.ts";
 import {
 	type MemberProposalDetail,
 	proposalCatalogueQuery,
-} from "../modules/equipment/presentation/proposals-query";
-import { registerQuery } from "../modules/equipment/presentation/register-query";
-import { proposalError } from "./proposal-wizard";
-import { Capacity } from "./request-dialog";
-import { Button } from "./ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Checkbox } from "./ui/checkbox";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
+} from "../modules/equipment/presentation/proposals-query.ts";
+import { registerQuery } from "../modules/equipment/presentation/register-query.ts";
+import { proposalError } from "./proposal-wizard.tsx";
+import { Capacity } from "./request-dialog.tsx";
+import { Button } from "./ui/button.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
+import { Checkbox } from "./ui/checkbox.tsx";
+import { Input } from "./ui/input.tsx";
+import { Label } from "./ui/label.tsx";
+import { Textarea } from "./ui/textarea.tsx";
 
 export async function invalidateProposalReads(
 	client: ReturnType<typeof useQueryClient>,

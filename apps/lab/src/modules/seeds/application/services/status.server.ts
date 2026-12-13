@@ -1,16 +1,16 @@
 import { and, asc, eq } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import type { SeedScope } from "../../core/models/seed-access";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
 import {
 	type SeedPacketBalance,
 	type SeedThresholdDefaults,
 	seedLifecycleSchema,
-} from "../../core/models/status";
-import { deriveSeedLotStock } from "../../core/rules/status";
-import { storedStockThreshold } from "../../core/rules/status-threshold";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
+} from "../../core/models/status.ts";
+import { deriveSeedLotStock } from "../../core/rules/status.ts";
+import { storedStockThreshold } from "../../core/rules/status-threshold.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
 
 export const statusCollectionWhere = (scope: SeedScope) =>
 	and(

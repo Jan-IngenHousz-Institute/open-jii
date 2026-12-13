@@ -1,21 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import type { KitAdministrationInput } from "../../core/models/kit-administration";
-import { defaultKitParameters } from "../../core/models/kit-rule";
-import { emptyProposalDraft } from "../../core/rules/proposal-answers";
-import { bootstrapTypes } from "../use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { bootstrapKitRules } from "../use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server";
-import { previewProposal } from "../use-cases/preview-proposal/preview-proposal.server";
-import { readKitAdministration } from "../use-cases/read-kit-administration/read-kit-administration.server";
-import { readKitMappingNotices } from "../use-cases/read-kit-mapping-notices/read-kit-mapping-notices.server";
-import { readProposal } from "../use-cases/read-proposal/read-proposal.server";
-import { saveProposalDraft } from "../use-cases/save-proposal-draft/save-proposal-draft.server";
-import { submitProposal } from "../use-cases/submit-proposal/submit-proposal.server";
-import { changeKitAdministration } from "./kit-administration.server";
-import { executeWorkflow } from "./register-workflow.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import type { KitAdministrationInput } from "../../core/models/kit-administration.ts";
+import { defaultKitParameters } from "../../core/models/kit-rule.ts";
+import { emptyProposalDraft } from "../../core/rules/proposal-answers.ts";
+import { bootstrapTypes } from "../use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { bootstrapKitRules } from "../use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server.ts";
+import { previewProposal } from "../use-cases/preview-proposal/preview-proposal.server.ts";
+import { readKitAdministration } from "../use-cases/read-kit-administration/read-kit-administration.server.ts";
+import { readKitMappingNotices } from "../use-cases/read-kit-mapping-notices/read-kit-mapping-notices.server.ts";
+import { readProposal } from "../use-cases/read-proposal/read-proposal.server.ts";
+import { saveProposalDraft } from "../use-cases/save-proposal-draft/save-proposal-draft.server.ts";
+import { submitProposal } from "../use-cases/submit-proposal/submit-proposal.server.ts";
+import { changeKitAdministration } from "./kit-administration.server.ts";
+import { executeWorkflow } from "./register-workflow.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>,
 	personId: string,

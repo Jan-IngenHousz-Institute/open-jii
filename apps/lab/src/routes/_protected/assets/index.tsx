@@ -3,26 +3,26 @@ import { useDebouncedCallback } from "@tanstack/react-pacer";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type DataColumn, DataTable } from "../../../components/data-table";
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
-import { Checkbox } from "../../../components/ui/checkbox";
-import { Choice } from "../../../components/ui/choice";
-import { Input } from "../../../components/ui/input";
-import { WorkflowDialog } from "../../../components/workflow-dialog";
-import { captureAnalytics } from "../../../modules/analytics/presentation/analytics-client";
+import { type DataColumn, DataTable } from "../../../components/data-table.tsx";
+import { Badge } from "../../../components/ui/badge.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { Checkbox } from "../../../components/ui/checkbox.tsx";
+import { Choice } from "../../../components/ui/choice.tsx";
+import { Input } from "../../../components/ui/input.tsx";
+import { WorkflowDialog } from "../../../components/workflow-dialog.tsx";
+import { captureAnalytics } from "../../../modules/analytics/presentation/analytics-client.ts";
 import {
 	assetFilters,
 	filterUnits,
 	statuses,
 	type Workflow,
-} from "../../../modules/equipment/core/models/workflow";
-import { locationLabel } from "../../../modules/equipment/core/rules/locations";
-import { downloadCsv } from "../../../modules/equipment/presentation/csv.functions";
+} from "../../../modules/equipment/core/models/workflow.ts";
+import { locationLabel } from "../../../modules/equipment/core/rules/locations.ts";
+import { downloadCsv } from "../../../modules/equipment/presentation/csv.functions.ts";
 import {
 	registerQuery,
 	type Unit,
-} from "../../../modules/equipment/presentation/register-query";
+} from "../../../modules/equipment/presentation/register-query.ts";
 export const Route = createFileRoute("/_protected/assets/")({
 	validateSearch: assetFilters,
 	loader: ({ context }) => context.queryClient.ensureQueryData(registerQuery),

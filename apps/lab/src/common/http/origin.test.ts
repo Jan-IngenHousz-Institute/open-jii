@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isCanonicalOrigin } from "./origin.server";
+import { isCanonicalOrigin } from "./origin.server.ts";
 
 it("uses the configured HTTPS origin across an internal HTTP hop without trusting forwarded headers", () => {
 	const origin = "https://trial.cloudfront.net";

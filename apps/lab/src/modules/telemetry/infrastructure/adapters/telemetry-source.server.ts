@@ -1,27 +1,27 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import type { TelemetryBatch } from "../../core/models/telemetry";
-import type { TelemetrySource } from "../../core/ports/telemetry-source.port";
+import type { TelemetryBatch } from "../../core/models/telemetry.ts";
+import type { TelemetrySource } from "../../core/ports/telemetry-source.port.ts";
 import {
 	fleetScope,
 	fleetStaleMinutes,
-} from "../../core/rules/telemetry-config";
+} from "../../core/rules/telemetry-config.ts";
 import {
 	dailySql,
 	devicesSql,
 	refreshSql,
 	telemetryRowLimits,
-} from "./fleet-sql";
+} from "./fleet-sql.ts";
 import {
 	adaptFleetTables,
 	readFleetRefresh,
 	sameFleetRefresh,
 	TelemetrySourceError,
-} from "./fleet-tables.server";
+} from "./fleet-tables.server.ts";
 import {
 	ensureWarehouseReady,
 	WarehouseReadinessError,
-} from "./warehouse-readiness.server";
+} from "./warehouse-readiness.server.ts";
 
 function object(value: unknown): Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value)

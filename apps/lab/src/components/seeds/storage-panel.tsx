@@ -8,16 +8,16 @@ import {
 	createSeedPlaceSchema,
 	moveSeedPacketSchema,
 	removeSeedPlaceSchema,
-} from "../../modules/seeds/core/models/storage";
-import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query";
+} from "../../modules/seeds/core/models/storage.ts";
+import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
 import {
 	createSeedPlace,
 	getSeedPacketStorage,
 	getSeedStorage,
 	moveSeedPacket,
 	removeSeedPlace,
-} from "../../modules/seeds/presentation/seeds-storage.functions";
-import { Button } from "../ui/button";
+} from "../../modules/seeds/presentation/seeds-storage.functions.ts";
+import { Button } from "../ui/button.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -25,10 +25,10 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import { Textarea } from "../ui/textarea";
+} from "../ui/dialog.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
+import { Textarea } from "../ui/textarea.tsx";
 
 type Place = Awaited<ReturnType<typeof getSeedStorage>>["places"][number];
 type PlaceChoice = Pick<Place, "id" | "name" | "kind" | "parentId" | "path">;

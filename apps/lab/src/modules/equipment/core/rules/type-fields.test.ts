@@ -1,16 +1,16 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { z } from "zod";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { executeWorkflow } from "../../application/services/register-workflow.server";
-import { readRegister } from "../../application/use-cases/read-register/read-register.server";
-import { readTimeline } from "../../application/use-cases/read-unit-timeline/read-unit-timeline.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { executeWorkflow } from "../../application/services/register-workflow.server.ts";
+import { readRegister } from "../../application/use-cases/read-register/read-register.server.ts";
+import { readTimeline } from "../../application/use-cases/read-unit-timeline/read-unit-timeline.server.ts";
 import {
 	exportCsv,
 	parseImport,
-} from "../../infrastructure/adapters/unit-csv.server";
-import type { typeFieldSchema } from "./type-fields";
+} from "../../infrastructure/adapters/unit-csv.server.ts";
+import type { typeFieldSchema } from "./type-fields.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const member = { id: "fields-member", role: "user" };

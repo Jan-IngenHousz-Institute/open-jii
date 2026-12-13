@@ -2,12 +2,12 @@ import { and, eq } from "drizzle-orm";
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import { allocations, assetTypes } from "../../../../../db/schema";
-import type { Asset } from "../../../core/models/unit";
-import type { Workflow, WorkflowRun } from "../../../core/models/workflow";
-import { writeEvent } from "../../services/register-events.server";
-import { setUnitMaintenance } from "../set-unit-maintenance/set-unit-maintenance.server";
+} from "../../../../../common/transaction.server.ts";
+import { allocations, assetTypes } from "../../../../../db/schema.ts";
+import type { Asset } from "../../../core/models/unit.ts";
+import type { Workflow, WorkflowRun } from "../../../core/models/workflow.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
+import { setUnitMaintenance } from "../set-unit-maintenance/set-unit-maintenance.server.ts";
 
 export async function checkPanelPolarity(
 	tx: Transaction,

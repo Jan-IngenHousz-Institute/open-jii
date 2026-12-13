@@ -1,10 +1,10 @@
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import type { Workflow, WorkflowRun } from "../../../core/models/workflow";
-import { findUnitByTag } from "../../../infrastructure/repositories/units.repository.server";
-import { changeKitMembership } from "../../services/kit-membership.server";
+} from "../../../../../common/transaction.server.ts";
+import type { Workflow, WorkflowRun } from "../../../core/models/workflow.ts";
+import { findUnitByTag } from "../../../infrastructure/repositories/units.repository.server.ts";
+import { changeKitMembership } from "../../services/kit-membership.server.ts";
 export async function attachOrDetachUnit(
 	tx: Transaction,
 	actor: Actor,

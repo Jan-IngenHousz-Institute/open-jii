@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
-import type { Actor } from "../../../../../common/transaction.server";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { proposalMessageInput } from "../../../core/models/proposal";
-import { proposalRecordById } from "../../services/proposal-access.server";
-import { requireProposalMessageSlot } from "../../services/proposal-limits.server";
-import { writeProposalMessage } from "../../services/proposal-messages.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { proposalMessageInput } from "../../../core/models/proposal.ts";
+import { proposalRecordById } from "../../services/proposal-access.server.ts";
+import { requireProposalMessageSlot } from "../../services/proposal-limits.server.ts";
+import { writeProposalMessage } from "../../services/proposal-messages.server.ts";
 export async function postProposalMessage(
 	db: Database,
 	actor: Actor,

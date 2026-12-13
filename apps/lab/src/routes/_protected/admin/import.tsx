@@ -3,14 +3,14 @@ import { useDebouncedCallback } from "@tanstack/react-pacer";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button } from "../../../components/ui/button";
-import { Choice } from "../../../components/ui/choice";
-import { Input } from "../../../components/ui/input";
-import { Label } from "../../../components/ui/label";
-import { ScrollRegion } from "../../../components/ui/scroll-region";
-import { Textarea } from "../../../components/ui/textarea";
-import { importCsv } from "../../../modules/equipment/presentation/csv.functions";
-import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions";
+import { Button } from "../../../components/ui/button.tsx";
+import { Choice } from "../../../components/ui/choice.tsx";
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
+import { ScrollRegion } from "../../../components/ui/scroll-region.tsx";
+import { Textarea } from "../../../components/ui/textarea.tsx";
+import { importCsv } from "../../../modules/equipment/presentation/csv.functions.ts";
+import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 export const Route = createFileRoute("/_protected/admin/import")({
 	beforeLoad: () => ensureAdmin(),
 	component: Import,

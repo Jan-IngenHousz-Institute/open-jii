@@ -1,4 +1,4 @@
-import type { ProposalContents } from "../models/proposal";
+import type { ProposalContents } from "../models/proposal.ts";
 export function requireProposalTeamSites(
 	saved: ProposalContents,
 	sites: { key: string }[],

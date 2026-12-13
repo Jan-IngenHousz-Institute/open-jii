@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../../../db/schema";
-import { testDatabase } from "../../../testing/database";
-import { TERMS_VERSION } from "../../identity/core/models/terms-version";
+import * as s from "../../../db/schema.ts";
+import { testDatabase } from "../../../testing/database.ts";
+import { TERMS_VERSION } from "../../identity/core/models/terms-version.ts";
 
 const runtime = vi.hoisted(() => ({
 	database: vi.fn(),
@@ -32,10 +32,10 @@ vi.mock("@tanstack/react-start/server", () => ({
 	setResponseHeader: vi.fn(),
 	setResponseStatus: runtime.status,
 }));
-vi.mock("../../identity/infrastructure/better-auth/auth.server", () => ({
+vi.mock("../../identity/infrastructure/better-auth/auth.server.ts", () => ({
 	auth: () => ({ api: { getSession: runtime.session } }),
 }));
-vi.mock("../../../db/client.server", () => ({ database: runtime.database }));
+vi.mock("../../../db/client.server.ts", () => ({ database: runtime.database }));
 
 import {
 	createSeedPlace,
@@ -43,7 +43,7 @@ import {
 	getSeedStorage,
 	moveSeedPacket,
 	removeSeedPlace,
-} from "./seeds-storage.functions";
+} from "./seeds-storage.functions.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const actor = {

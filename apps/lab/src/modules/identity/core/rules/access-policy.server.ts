@@ -1,5 +1,5 @@
-import { configuredAuthProviders, githubIds } from "./auth-config.server";
-import { bootstrapRole } from "./auth-policy";
+import { configuredAuthProviders, githubIds } from "./auth-config.server.ts";
+import { bootstrapRole } from "./auth-policy.ts";
 
 type Identity = {
 	retired?: boolean;

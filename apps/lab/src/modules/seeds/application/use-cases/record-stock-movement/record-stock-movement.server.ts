@@ -1,21 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { SeedError } from "../../../core/models/seed-error";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
 import {
 	type RecordSeedStockInput,
 	recordSeedStockSchema,
-} from "../../../core/models/stock-command";
+} from "../../../core/models/stock-command.ts";
 import {
 	formatSeedAmount,
 	parseSeedAmount,
-} from "../../../core/rules/seed-amount";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { runSeedCommand } from "../../services/seed-command.server";
-import { applyStockMovements } from "../../services/seed-stock.server";
-import { seedWrite } from "../../services/seed-store.server";
+} from "../../../core/rules/seed-amount.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { runSeedCommand } from "../../services/seed-command.server.ts";
+import { applyStockMovements } from "../../services/seed-stock.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
 
 export function recordStockMovement(
 	db: Database,

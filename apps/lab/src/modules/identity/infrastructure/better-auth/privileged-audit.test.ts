@@ -3,18 +3,18 @@ import { makeSignature } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
 import {
 	connectOpenjii,
 	startOpenjiiMembership,
-} from "../../../../testing/openjii-membership";
-import { runApprovedErasure } from "../../../privacy/application/services/privacy-owner.server";
-import { decidePrivacyRequest } from "../../../privacy/application/use-cases/decide-privacy-request/decide-privacy-request.server";
-import { submitPrivacyRequest } from "../../../privacy/application/use-cases/submit-privacy-request/submit-privacy-request.server";
-import { TERMS_VERSION } from "../../core/models/terms-version";
-import { takeObservedAdministrationRefusals } from "./admin-membership.server";
-import { createAuth } from "./auth.server";
+} from "../../../../testing/openjii-membership.ts";
+import { runApprovedErasure } from "../../../privacy/application/services/privacy-owner.server.ts";
+import { decidePrivacyRequest } from "../../../privacy/application/use-cases/decide-privacy-request/decide-privacy-request.server.ts";
+import { submitPrivacyRequest } from "../../../privacy/application/use-cases/submit-privacy-request/submit-privacy-request.server.ts";
+import { TERMS_VERSION } from "../../core/models/terms-version.ts";
+import { takeObservedAdministrationRefusals } from "./admin-membership.server.ts";
+import { createAuth } from "./auth.server.ts";
 
 const runtime = vi.hoisted(() => ({
 	cookie: "",
@@ -41,16 +41,16 @@ vi.mock("@tanstack/react-start/server", () => ({
 	getRequestHeaders: () => new Headers({ cookie: runtime.cookie }),
 	setResponseHeader: vi.fn(),
 }));
-vi.mock("./auth.server", async (original) => ({
-	...(await original<typeof import("./auth.server")>()),
+vi.mock("./auth.server.ts", async (original) => ({
+	...(await original<typeof import("./auth.server.ts")>()),
 	auth: runtime.auth,
 }));
-vi.mock("../../../../db/client.server", async (original) => ({
-	...(await original<typeof import("../../../../db/client.server")>()),
+vi.mock("../../../../db/client.server.ts", async (original) => ({
+	...(await original<typeof import("../../../../db/client.server.ts")>()),
 	database: runtime.database,
 }));
 
-import { manageUser } from "../../presentation/users.functions";
+import { manageUser } from "../../presentation/users.functions.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let auth: ReturnType<typeof createAuth>;

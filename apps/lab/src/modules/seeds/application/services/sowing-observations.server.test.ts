@@ -1,25 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { observationCompatibilityKey } from "../../core/rules/observation-compatibility";
-import { cancelSowing } from "../use-cases/cancel-sowing/cancel-sowing.server";
-import { confirmSowings } from "../use-cases/confirm-sowings/confirm-sowings.server";
-import { createTrial } from "../use-cases/create-trial/create-trial.server";
-import { getSowingObservations } from "../use-cases/get-sowing-observations/get-sowing-observations.server";
-import { getTrialDetails } from "../use-cases/get-trial-details/get-trial-details.server";
-import { listLotObservations } from "../use-cases/list-lot-observations/list-lot-observations.server";
-import { listObservationTypes } from "../use-cases/list-observation-types/list-observation-types.server";
-import { recordObservation } from "../use-cases/record-observation/record-observation.server";
-import { saveObservationType } from "../use-cases/save-observation-type/save-observation-type.server";
-import { saveSowingDraft } from "../use-cases/save-sowing-draft/save-sowing-draft.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { observationCompatibilityKey } from "../../core/rules/observation-compatibility.ts";
+import { cancelSowing } from "../use-cases/cancel-sowing/cancel-sowing.server.ts";
+import { confirmSowings } from "../use-cases/confirm-sowings/confirm-sowings.server.ts";
+import { createTrial } from "../use-cases/create-trial/create-trial.server.ts";
+import { getSowingObservations } from "../use-cases/get-sowing-observations/get-sowing-observations.server.ts";
+import { getTrialDetails } from "../use-cases/get-trial-details/get-trial-details.server.ts";
+import { listLotObservations } from "../use-cases/list-lot-observations/list-lot-observations.server.ts";
+import { listObservationTypes } from "../use-cases/list-observation-types/list-observation-types.server.ts";
+import { recordObservation } from "../use-cases/record-observation/record-observation.server.ts";
+import { saveObservationType } from "../use-cases/save-observation-type/save-observation-type.server.ts";
+import { saveSowingDraft } from "../use-cases/save-sowing-draft/save-sowing-draft.server.ts";
 import {
 	currentNumericObservations,
 	currentObservationPredicate,
-} from "./observation-filter.server";
-import { seedAuthorization } from "./seed-authorization.server";
-import { readSeedSowingObservations } from "./sowing-observations.server";
+} from "./observation-filter.server.ts";
+import { seedAuthorization } from "./seed-authorization.server.ts";
+import { readSeedSowingObservations } from "./sowing-observations.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let authorize: ReturnType<typeof seedAuthorization>;

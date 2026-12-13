@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { seedLabelCode, seedLabelSource } from "../models/label";
-import { addSeedLabelPackets, seedLabelUrl } from "./label";
+import { seedLabelCode, seedLabelSource } from "../models/label.ts";
+import { addSeedLabelPackets, seedLabelUrl } from "./label.ts";
 
 it("encodes only the permanent opaque Crockford code at the canonical Lab host", () => {
 	expect(seedLabelUrl("S0123ABYZ")).toBe("https://lab.openjii.org/l/S0123ABYZ");

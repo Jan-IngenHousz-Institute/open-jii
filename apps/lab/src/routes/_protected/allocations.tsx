@@ -2,17 +2,17 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { z } from "zod";
-import { type DataColumn, DataTable } from "../../components/data-table";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import { Choice } from "../../components/ui/choice";
-import { Input } from "../../components/ui/input";
-import { WorkflowDialog } from "../../components/workflow-dialog";
-import type { Workflow } from "../../modules/equipment/core/models/workflow";
+import { type DataColumn, DataTable } from "../../components/data-table.tsx";
+import { Badge } from "../../components/ui/badge.tsx";
+import { Button } from "../../components/ui/button.tsx";
+import { Choice } from "../../components/ui/choice.tsx";
+import { Input } from "../../components/ui/input.tsx";
+import { WorkflowDialog } from "../../components/workflow-dialog.tsx";
+import type { Workflow } from "../../modules/equipment/core/models/workflow.ts";
 import {
 	registerQuery,
 	type Unit,
-} from "../../modules/equipment/presentation/register-query";
+} from "../../modules/equipment/presentation/register-query.ts";
 export const Route = createFileRoute("/_protected/allocations")({
 	validateSearch: z.object({
 		group: z.enum(["holder", "project"]).catch("holder"),

@@ -1,7 +1,7 @@
-import type { Actor } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import { executeWorkflow } from "../../../../equipment/application/services/register-workflow.server";
-import { findOpenDiscoveries } from "../../../infrastructure/repositories/discoveries.repository.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import { executeWorkflow } from "../../../../equipment/application/services/register-workflow.server.ts";
+import { findOpenDiscoveries } from "../../../infrastructure/repositories/discoveries.repository.server.ts";
 
 export async function registerDiscoveries(
 	db: Database,

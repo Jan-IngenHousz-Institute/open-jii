@@ -5,13 +5,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => ({ read: vi.fn(), record: vi.fn() }));
-vi.mock("../../modules/seeds/presentation/seeds-stock.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-stock.functions.ts", () => ({
 	getSeedStock: rpc.read,
 	recordSeedStock: rpc.record,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 
-import { SeedStockPanel } from "./stock-panel";
+import { SeedStockPanel } from "./stock-panel.tsx";
 
 let root: Root;
 let host: HTMLDivElement;

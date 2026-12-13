@@ -2,22 +2,22 @@ import { and, eq } from "drizzle-orm";
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import type { Workflow, WorkflowRun } from "../../../core/models/workflow";
-import { custodyStatusAt } from "../../../core/rules/unit-status";
+} from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { Workflow, WorkflowRun } from "../../../core/models/workflow.ts";
+import { custodyStatusAt } from "../../../core/rules/unit-status.ts";
 import {
 	findLocation,
 	selectUnits,
-} from "../../../infrastructure/repositories/units.repository.server";
-import { requireOpenBorrower } from "../../services/borrower.server";
-import { kitRequestAssignments } from "../../services/proposal-kit.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../infrastructure/repositories/units.repository.server.ts";
+import { requireOpenBorrower } from "../../services/borrower.server.ts";
+import { kitRequestAssignments } from "../../services/proposal-kit.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 import {
 	assertAllocationWindow,
 	deliveredRoots,
-} from "../../services/request-delivery.server";
-import { checkPanelPolarity } from "./panel-polarity.server";
+} from "../../services/request-delivery.server.ts";
+import { checkPanelPolarity } from "./panel-polarity.server.ts";
 export async function checkOutUnits(
 	tx: Transaction,
 	actor: Actor,

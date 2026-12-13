@@ -1,31 +1,31 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { type DataColumn, DataTable } from "../../../components/data-table";
+import { type DataColumn, DataTable } from "../../../components/data-table.tsx";
 import {
 	ConsumableEditor,
 	KitParametersEditor,
 	KitRuleEditor,
-} from "../../../components/kit-rule-editor";
-import { utcTime } from "../../../components/request-dialog";
-import { Button } from "../../../components/ui/button";
+} from "../../../components/kit-rule-editor.tsx";
+import { utcTime } from "../../../components/request-dialog.tsx";
+import { Button } from "../../../components/ui/button.tsx";
 import {
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
-} from "../../../components/ui/card";
+} from "../../../components/ui/card.tsx";
 import {
 	kitBasisLabels,
 	kitConditionLabels,
 	parameterLabels,
-} from "../../../modules/equipment/core/models/kit-administration";
-import { proposalSettingLabels } from "../../../modules/equipment/core/models/proposal";
+} from "../../../modules/equipment/core/models/kit-administration.ts";
+import { proposalSettingLabels } from "../../../modules/equipment/core/models/proposal.ts";
 import {
 	type KitAdministration,
 	kitAdministrationQuery,
-} from "../../../modules/equipment/presentation/kit-rules-query";
-import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions";
+} from "../../../modules/equipment/presentation/kit-rules-query.ts";
+import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 export const Route = createFileRoute("/_protected/admin/kit-rules")({
 	beforeLoad: () => ensureAdmin(),
 	loader: ({ context }) =>

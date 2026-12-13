@@ -3,18 +3,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createSeedTrialInput } from "../../modules/seeds/core/models/trials";
+import { createSeedTrialInput } from "../../modules/seeds/core/models/trials.ts";
 import {
 	cancelSeedSowing,
 	createSeedTrial,
 	saveSeedSowingDraft,
-} from "../../modules/seeds/presentation/seeds-trials.functions";
-import { CancelSeedSowing } from "./sowing-actions";
-import { SeedSowingDraftForm } from "./sowing-draft-form";
-import { SeedTrialForm } from "./trial-form";
+} from "../../modules/seeds/presentation/seeds-trials.functions.ts";
+import { CancelSeedSowing } from "./sowing-actions.tsx";
+import { SeedSowingDraftForm } from "./sowing-draft-form.tsx";
+import { SeedTrialForm } from "./trial-form.tsx";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("../../modules/seeds/presentation/seeds-trials.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-trials.functions.ts", () => ({
 	createSeedTrial: vi.fn(),
 	updateSeedTrial: vi.fn(),
 	saveSeedSowingDraft: vi.fn(),

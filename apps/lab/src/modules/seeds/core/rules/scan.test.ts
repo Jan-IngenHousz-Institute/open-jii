@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseSeedScan } from "./scan";
+import { parseSeedScan } from "./scan.ts";
 
 it("resolves seed labels and existing instrument labels to internal targets", () => {
 	for (const value of [

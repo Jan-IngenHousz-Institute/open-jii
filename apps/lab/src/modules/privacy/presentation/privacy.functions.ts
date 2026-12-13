@@ -1,20 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { database } from "../../../db/client.server";
-import { acceptTerms } from "../../identity/application/services/terms.server";
+import { database } from "../../../db/client.server.ts";
+import { acceptTerms } from "../../identity/application/services/terms.server.ts";
 import {
 	ensureAdmin,
 	getSession,
-} from "../../identity/presentation/auth.functions";
-import { decidePrivacyRequest } from "../application/use-cases/decide-privacy-request/decide-privacy-request.server";
-import { accountPrivacy } from "../application/use-cases/read-account-privacy/read-account-privacy.server";
-import { privacyQueue } from "../application/use-cases/read-privacy-queue/read-privacy-queue.server";
-import { submitPrivacyRequest } from "../application/use-cases/submit-privacy-request/submit-privacy-request.server";
+} from "../../identity/presentation/auth.functions.ts";
+import { decidePrivacyRequest } from "../application/use-cases/decide-privacy-request/decide-privacy-request.server.ts";
+import { accountPrivacy } from "../application/use-cases/read-account-privacy/read-account-privacy.server.ts";
+import { privacyQueue } from "../application/use-cases/read-privacy-queue/read-privacy-queue.server.ts";
+import { submitPrivacyRequest } from "../application/use-cases/submit-privacy-request/submit-privacy-request.server.ts";
 import {
 	privacyDecisionInput,
 	privacyRequestInput,
-} from "../core/models/privacy-request";
-import { exportPersonalData } from "../infrastructure/repositories/personal-data.repository.server";
+} from "../core/models/privacy-request.ts";
+import { exportPersonalData } from "../infrastructure/repositories/personal-data.repository.server.ts";
 
 // These rights endpoints deliberately require identity without membership or
 // terms acceptance. Never accept a userId supplied by the browser.

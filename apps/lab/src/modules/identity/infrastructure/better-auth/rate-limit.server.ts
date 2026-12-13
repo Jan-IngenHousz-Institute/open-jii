@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import type { BetterAuthOptions } from "better-auth";
 import { and, inArray, lt, sql } from "drizzle-orm";
-import type { Database } from "../../../../db/client.server";
-import { authRateLimits } from "../../../../db/schema";
+import type { Database } from "../../../../db/client.server.ts";
+import { authRateLimits } from "../../../../db/schema.ts";
 
 // CloudFront creates this header from its viewer connection. Origin access must
 // stay restricted to our distribution (ALB prefix list + secret origin header).

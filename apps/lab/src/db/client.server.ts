@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { databaseConfig } from "./config";
-import * as schema from "./schema";
-import { rdsPassword } from "./secret-password.server";
+import { databaseConfig } from "./config.ts";
+import * as schema from "./schema.ts";
+import { rdsPassword } from "./secret-password.server.ts";
 export function createDatabase(
 	url: string,
 	ca?: string,

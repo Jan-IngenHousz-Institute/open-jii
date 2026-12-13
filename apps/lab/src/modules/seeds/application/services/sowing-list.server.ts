@@ -1,20 +1,20 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
 import type {
 	SowingListInput,
 	SowingListPreviewRow,
 	SowingListRow,
-} from "../../core/models/sowing-list";
+} from "../../core/models/sowing-list.ts";
 import {
 	formatSeedAmount,
 	parseSeedAmount,
 	type SeedStockUnit,
-} from "../../core/rules/seed-amount";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
+} from "../../core/rules/seed-amount.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
 
 export async function findSowingListReceiptRecord(
 	tx: Database | Transaction,

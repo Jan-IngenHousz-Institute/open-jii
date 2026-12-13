@@ -11,18 +11,18 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
 	CONSENT_COOKIE,
 	readConsent,
-} from "../modules/analytics/core/models/analytics-consent";
+} from "../modules/analytics/core/models/analytics-consent.ts";
 import {
 	AnalyticsClient,
 	getAnalytics,
-} from "../modules/analytics/presentation/analytics-client";
-import { AnalyticsProvider, CookieSettingsButton } from "./analytics-consent";
+} from "../modules/analytics/presentation/analytics-client.ts";
+import { AnalyticsProvider, CookieSettingsButton } from "./analytics-consent.tsx";
 
 vi.mock(
-	"../modules/analytics/presentation/analytics-client",
+	"../modules/analytics/presentation/analytics-client.ts",
 	async (original) => ({
 		...(await original<
-			typeof import("../modules/analytics/presentation/analytics-client")
+			typeof import("../modules/analytics/presentation/analytics-client.ts")
 		>()),
 		getAnalytics: vi.fn(),
 	}),

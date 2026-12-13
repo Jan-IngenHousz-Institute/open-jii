@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { applyResponseHeaders } from "./response-headers";
+import { applyResponseHeaders } from "./response-headers.ts";
 
 it.each([
 	["/login", 200, "text/html"],

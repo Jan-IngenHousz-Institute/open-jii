@@ -1,20 +1,20 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../../../db/schema";
-import { testDatabase } from "../../../testing/database";
-import { TERMS_VERSION } from "../../identity/core/models/terms-version";
-import { seedAuthorization } from "../application/services/seed-authorization.server";
-import { recordCross } from "../application/use-cases/record-cross/record-cross.server";
+import * as s from "../../../db/schema.ts";
+import { testDatabase } from "../../../testing/database.ts";
+import { TERMS_VERSION } from "../../identity/core/models/terms-version.ts";
+import { seedAuthorization } from "../application/services/seed-authorization.server.ts";
+import { recordCross } from "../application/use-cases/record-cross/record-cross.server.ts";
 import {
 	assignSeedCrossGenotype,
 	getSeedCrossGenotypeOptions,
-} from "./seeds-genotype-assignment.functions";
+} from "./seeds-genotype-assignment.functions.ts";
 import {
 	getSeedLotObservations,
 	getSeedObservationTypes,
 	getSeedSowingObservations,
 	recordSeedObservation,
 	saveSeedObservationType,
-} from "./seeds-observations.functions";
+} from "./seeds-observations.functions.ts";
 
 const runtime = vi.hoisted(() => ({
 	database: vi.fn(),
@@ -45,23 +45,23 @@ vi.mock("@tanstack/react-start/server", () => ({
 	setResponseHeader: runtime.header,
 	setResponseStatus: runtime.status,
 }));
-vi.mock("../../identity/infrastructure/better-auth/auth.server", () => ({
+vi.mock("../../identity/infrastructure/better-auth/auth.server.ts", () => ({
 	auth: () => ({ api: { getSession: runtime.session } }),
 }));
-vi.mock("../../../db/client.server", () => ({ database: runtime.database }));
+vi.mock("../../../db/client.server.ts", () => ({ database: runtime.database }));
 
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { getSeedCollection, getSeedsAvailability } from "./seeds.functions";
-import { exportSeedLots, getSeedLots } from "./seeds-finder.functions";
-import { getSeedLotHistory } from "./seeds-history.functions";
+import { getSeedCollection, getSeedsAvailability } from "./seeds.functions.ts";
+import { exportSeedLots, getSeedLots } from "./seeds-finder.functions.ts";
+import { getSeedLotHistory } from "./seeds-history.functions.ts";
 import {
 	createSeedGenotype,
 	createSeedLot,
 	getSeedGenotype,
 	getSeedLot,
 	getSeedOverview,
-} from "./seeds-registration.functions";
+} from "./seeds-registration.functions.ts";
 import {
 	getSeedLotStatus,
 	getSeedLotStatuses,
@@ -69,8 +69,8 @@ import {
 	setSeedDefaultThresholds,
 	setSeedLotLifecycle,
 	setSeedLotThreshold,
-} from "./seeds-status.functions";
-import { getSeedStock, recordSeedStock } from "./seeds-stock.functions";
+} from "./seeds-status.functions.ts";
+import { getSeedStock, recordSeedStock } from "./seeds-stock.functions.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const pilot = { id: "seed-rpc-pilot", accessStatus: "approved", role: "user" };

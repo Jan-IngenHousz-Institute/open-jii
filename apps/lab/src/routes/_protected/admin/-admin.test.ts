@@ -13,13 +13,13 @@ import {
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { administrationMessages } from "../../../modules/identity/core/rules/administration-messages";
+import { administrationMessages } from "../../../modules/identity/core/rules/administration-messages.ts";
 import {
 	Route as Admin,
 	requireAdministrator,
 	requireProvedAdministration,
-} from "../admin";
-import { redirectToAdminUsers } from "./index";
+} from "../admin.tsx";
+import { redirectToAdminUsers } from "./index.tsx";
 
 async function visit(
 	role: string,

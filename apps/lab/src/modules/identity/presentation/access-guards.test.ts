@@ -1,18 +1,18 @@
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../../../db/schema";
-import { testDatabase } from "../../../testing/database";
+import * as s from "../../../db/schema.ts";
+import { testDatabase } from "../../../testing/database.ts";
 import {
 	connectOpenjii,
 	startOpenjiiMembership,
-} from "../../../testing/openjii-membership";
-import { bootstrapAccess } from "../application/use-cases/bootstrap-access/bootstrap-access.server";
-import { decideAccess } from "../application/use-cases/decide-access/decide-access.server";
-import { submitAccessRequest } from "../application/use-cases/submit-access-request/submit-access-request.server";
-import { TERMS_VERSION } from "../core/models/terms-version";
-import { takeObservedAdministrationRefusals } from "../infrastructure/better-auth/admin-membership.server";
-import { createAuth } from "../infrastructure/better-auth/auth.server";
+} from "../../../testing/openjii-membership.ts";
+import { bootstrapAccess } from "../application/use-cases/bootstrap-access/bootstrap-access.server.ts";
+import { decideAccess } from "../application/use-cases/decide-access/decide-access.server.ts";
+import { submitAccessRequest } from "../application/use-cases/submit-access-request/submit-access-request.server.ts";
+import { TERMS_VERSION } from "../core/models/terms-version.ts";
+import { takeObservedAdministrationRefusals } from "../infrastructure/better-auth/admin-membership.server.ts";
+import { createAuth } from "../infrastructure/better-auth/auth.server.ts";
 
 // Exercise the real handler and shared auth bodies without the Start compiler/HTTP transport.
 const runtime = vi.hoisted(() => ({
@@ -50,31 +50,31 @@ vi.mock("@tanstack/react-start/server", () => ({
 	getRequestHeaders: () => new Headers({ cookie: runtime.cookie }),
 	setResponseHeader: vi.fn(),
 }));
-vi.mock("../infrastructure/better-auth/auth.server", async (original) => ({
+vi.mock("../infrastructure/better-auth/auth.server.ts", async (original) => ({
 	...(await original<
-		typeof import("../infrastructure/better-auth/auth.server")
+		typeof import("../infrastructure/better-auth/auth.server.ts")
 	>()),
 	auth: runtime.auth,
 }));
-vi.mock("../../../db/client.server", async (original) => ({
-	...(await original<typeof import("../../../db/client.server")>()),
+vi.mock("../../../db/client.server.ts", async (original) => ({
+	...(await original<typeof import("../../../db/client.server.ts")>()),
 	database: runtime.database,
 }));
 
-import * as csv from "../../equipment/presentation/csv.functions";
-import { downloadLoanDays } from "../../equipment/presentation/loan-days.functions";
-import * as register from "../../equipment/presentation/register.functions";
-import * as requests from "../../equipment/presentation/requests.functions";
-import * as search from "../../equipment/presentation/search.functions";
-import * as notifications from "../../notifications/presentation/notifications.functions";
-import * as harvests from "../../seeds/presentation/seeds-harvest.functions";
-import * as sowingLists from "../../seeds/presentation/seeds-sowing-list.functions";
-import * as trialExports from "../../seeds/presentation/seeds-trial-export.functions";
-import * as seedTrials from "../../seeds/presentation/seeds-trials.functions";
-import * as telemetry from "../../telemetry/presentation/telemetry.functions";
-import * as access from "./access.functions";
-import * as authFunctions from "./auth.functions";
-import * as users from "./users.functions";
+import * as csv from "../../equipment/presentation/csv.functions.ts";
+import { downloadLoanDays } from "../../equipment/presentation/loan-days.functions.ts";
+import * as register from "../../equipment/presentation/register.functions.ts";
+import * as requests from "../../equipment/presentation/requests.functions.ts";
+import * as search from "../../equipment/presentation/search.functions.ts";
+import * as notifications from "../../notifications/presentation/notifications.functions.ts";
+import * as harvests from "../../seeds/presentation/seeds-harvest.functions.ts";
+import * as sowingLists from "../../seeds/presentation/seeds-sowing-list.functions.ts";
+import * as trialExports from "../../seeds/presentation/seeds-trial-export.functions.ts";
+import * as seedTrials from "../../seeds/presentation/seeds-trials.functions.ts";
+import * as telemetry from "../../telemetry/presentation/telemetry.functions.ts";
+import * as access from "./access.functions.ts";
+import * as authFunctions from "./auth.functions.ts";
+import * as users from "./users.functions.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let auth: ReturnType<typeof createAuth>;

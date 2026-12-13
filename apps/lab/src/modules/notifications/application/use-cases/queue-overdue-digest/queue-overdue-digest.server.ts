@@ -1,9 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import { writeEvent } from "../../../../equipment/application/services/register-events.server";
+import type { Transaction } from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { writeEvent } from "../../../../equipment/application/services/register-events.server.ts";
 
-import { readOverdueAllocations } from "../../../infrastructure/repositories/overdue-allocations.repository.server";
+import { readOverdueAllocations } from "../../../infrastructure/repositories/overdue-allocations.repository.server.ts";
 
 // Called only under the domain transaction and privacy locks held by maintenance.
 // The append-only event is the durable week marker across workers/restarts.

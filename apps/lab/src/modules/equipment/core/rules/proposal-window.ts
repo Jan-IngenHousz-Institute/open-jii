@@ -1,5 +1,5 @@
-import type { ProposalRecord } from "../models/proposal";
-import { loanWindow } from "./proposal-loan";
+import type { ProposalRecord } from "../models/proposal.ts";
+import { loanWindow } from "./proposal-loan.ts";
 export function proposalLoanWindow(proposal: ProposalRecord) {
 	if (!proposal.collectOn || !proposal.returnBy)
 		throw new Error("The proposal needs loan dates");

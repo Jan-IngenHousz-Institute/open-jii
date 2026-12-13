@@ -1,11 +1,11 @@
 import { asc, desc, eq, inArray } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { storedTrialAmount } from "../../../core/rules/trial-amount";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
-import { requireTrial } from "../../services/trials.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { storedTrialAmount } from "../../../core/rules/trial-amount.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
+import { requireTrial } from "../../services/trials.server.ts";
 
 export function getTrialDetails(
 	db: Database,

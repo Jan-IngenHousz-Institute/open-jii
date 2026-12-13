@@ -1,12 +1,12 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { AuthenticatedLayout } from "../components/authenticated-layout";
-import { safeReturnTo } from "../modules/identity/core/rules/auth-policy";
+import { AuthenticatedLayout } from "../components/authenticated-layout.tsx";
+import { safeReturnTo } from "../modules/identity/core/rules/auth-policy.ts";
 import {
 	getOpenProposalsAvailability,
 	getSession,
-} from "../modules/identity/presentation/auth.functions";
-import { getSeedsAvailability } from "../modules/seeds/presentation/seeds.functions";
-import { getTelemetryAvailability } from "../modules/telemetry/presentation/telemetry.functions";
+} from "../modules/identity/presentation/auth.functions.ts";
+import { getSeedsAvailability } from "../modules/seeds/presentation/seeds.functions.ts";
+import { getTelemetryAvailability } from "../modules/telemetry/presentation/telemetry.functions.ts";
 export const Route = createFileRoute("/_protected")({
 	beforeLoad: async ({ location }) => {
 		const session = await getSession();

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import guide from "../../../content/guide/user-guide.md?raw";
-import { Markdown, parseMarkdown } from "../../lib/markdown";
+import { Markdown, parseMarkdown } from "../../lib/markdown.tsx";
 
 const { data, content } = parseMarkdown(guide);
 

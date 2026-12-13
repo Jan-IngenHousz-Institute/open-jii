@@ -11,7 +11,7 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
-import type { RetentionDecision } from "../modules/privacy/core/models/retention";
+import type { RetentionDecision } from "../modules/privacy/core/models/retention.ts";
 
 const privacyOwner = pgSchema("privacy_owner");
 const ts = (name: string) => timestamp(name, { withTimezone: true });

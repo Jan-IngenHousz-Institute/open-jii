@@ -1,6 +1,6 @@
 import { and, eq, lt, ne } from "drizzle-orm";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
 
 // Resolve personal data when delivering, never snapshot borrower details into
 // the durable queue. Returns and privacy corrections take effect before sending.

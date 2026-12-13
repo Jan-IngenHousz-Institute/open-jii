@@ -2,7 +2,7 @@ import {
 	SEED_LABEL_LIMIT,
 	seedLabelCode,
 	seedLabelPacketIds,
-} from "../models/label";
+} from "../models/label.ts";
 
 export function seedLabelUrl(code: string) {
 	return `https://lab.openjii.org/l/${seedLabelCode.parse(code)}`;

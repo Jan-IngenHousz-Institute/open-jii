@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
-import * as s from "../../../../../db/schema";
-import type { Delivery } from "../../../infrastructure/adapters/delivery";
-import type { DeliveryStore } from "../../services/request-notifications.server";
+import * as s from "../../../../../db/schema.ts";
+import type { Delivery } from "../../../infrastructure/adapters/delivery.ts";
+import type { DeliveryStore } from "../../services/request-notifications.server.ts";
 export const maxAttempts = 8;
 export function retryState(attempts: number, now: Date) {
 	return attempts >= maxAttempts

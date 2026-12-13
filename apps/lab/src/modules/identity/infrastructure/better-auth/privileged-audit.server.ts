@@ -7,16 +7,16 @@ import { and, eq, gt } from "drizzle-orm";
 import {
 	domainTransaction,
 	type Transaction,
-} from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import { isAdministrator } from "../../core/rules/auth-policy";
-import { hasCurrentIdentity } from "../repositories/admission.repository.server";
-import { hasAcceptedTerms } from "../repositories/terms.repository.server";
+} from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { isAdministrator } from "../../core/rules/auth-policy.ts";
+import { hasCurrentIdentity } from "../repositories/admission.repository.server.ts";
+import { hasAcceptedTerms } from "../repositories/terms.repository.server.ts";
 import {
 	holdsAdministration,
 	proveAdministration,
-} from "./admin-membership.server";
+} from "./admin-membership.server.ts";
 
 export const forbiddenAdminPaths = new Set([
 	"/admin/create-user",

@@ -2,12 +2,12 @@ import { eq } from "drizzle-orm";
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import type { RequestCommandData } from "../../../core/models/request";
-import { requireOpenBorrower } from "../../services/borrower.server";
-import { writeEvent } from "../../services/register-events.server";
-import { assertAllocationWindow } from "../../services/request-delivery.server";
+} from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { RequestCommandData } from "../../../core/models/request.ts";
+import { requireOpenBorrower } from "../../services/borrower.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
+import { assertAllocationWindow } from "../../services/request-delivery.server.ts";
 export async function reserveUnit(
 	tx: Transaction,
 	actor: Actor,

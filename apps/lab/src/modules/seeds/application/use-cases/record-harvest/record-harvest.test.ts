@@ -1,22 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { assertSeedParentAcyclic } from "../../services/lot-ancestry.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { assertSeedParentAcyclic } from "../../services/lot-ancestry.server.ts";
 import {
 	JII_SEED_ORGANIZATION,
 	seedAuthorization,
-} from "../../services/seed-authorization.server";
-import { seedWrite } from "../../services/seed-store.server";
-import { cancelSowing } from "../cancel-sowing/cancel-sowing.server";
-import { confirmSowings } from "../confirm-sowings/confirm-sowings.server";
-import { createTrial } from "../create-trial/create-trial.server";
-import { getLotGenealogy } from "../get-lot-genealogy/get-lot-genealogy.server";
-import { listTrialHarvests } from "../list-trial-harvests/list-trial-harvests.server";
-import { recordCross } from "../record-cross/record-cross.server";
-import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server";
-import { recordHarvest } from "./record-harvest.server";
+} from "../../services/seed-authorization.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
+import { cancelSowing } from "../cancel-sowing/cancel-sowing.server.ts";
+import { confirmSowings } from "../confirm-sowings/confirm-sowings.server.ts";
+import { createTrial } from "../create-trial/create-trial.server.ts";
+import { getLotGenealogy } from "../get-lot-genealogy/get-lot-genealogy.server.ts";
+import { listTrialHarvests } from "../list-trial-harvests/list-trial-harvests.server.ts";
+import { recordCross } from "../record-cross/record-cross.server.ts";
+import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server.ts";
+import { recordHarvest } from "./record-harvest.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let authorize: ReturnType<typeof seedAuthorization>;

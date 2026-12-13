@@ -6,12 +6,12 @@ import {
 	minimalMetadataFields,
 	prepareSeedMetadataInput,
 	seedMetadataFields,
-} from "../../core/models/metadata";
-import { orderedMetadataFields } from "../../core/rules/metadata-fields";
+} from "../../core/models/metadata.ts";
+import { orderedMetadataFields } from "../../core/rules/metadata-fields.ts";
 import {
 	type SeedMetadataRow,
 	seedMetadataWorkbook,
-} from "./metadata-workbook.server";
+} from "./metadata-workbook.server.ts";
 
 const excelRequire = createRequire(
 	createRequire(import.meta.url).resolve("exceljs/package.json"),

@@ -5,14 +5,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const commands = vi.hoisted(() => ({ genotype: vi.fn(), lot: vi.fn() }));
 vi.mock(
-	"../../modules/seeds/presentation/seeds-registration.functions",
+	"../../modules/seeds/presentation/seeds-registration.functions.ts",
 	() => ({
 		createSeedGenotype: commands.genotype,
 		createSeedLot: commands.lot,
 	}),
 );
 
-import { SeedRegistrationDialog } from "./registration-dialog";
+import { SeedRegistrationDialog } from "./registration-dialog.tsx";
 
 let root: Root;
 let host: HTMLDivElement;

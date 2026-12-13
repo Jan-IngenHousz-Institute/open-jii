@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { testDatabase } from "../testing/database";
-import * as s from "./schema";
+import { testDatabase } from "../testing/database.ts";
+import * as s from "./schema.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let trial: typeof s.seedTrials.$inferSelect;

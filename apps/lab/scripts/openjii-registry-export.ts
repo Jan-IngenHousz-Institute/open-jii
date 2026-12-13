@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { stringify } from "csv-stringify/sync";
 import { z } from "zod";
-import { canonicalSerial } from "../src/modules/equipment/core/rules/unit-identity";
+import { canonicalSerial } from "../src/modules/equipment/core/rules/unit-identity.ts";
 
 // Whitelists deliberately discard names, creators, certificates and AWS ARNs.
 const deviceSchema = z.object({

@@ -1,18 +1,18 @@
 import { randomUUID } from "node:crypto";
-import type { Actor } from "../../../../../common/transaction.server";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { isOpenProposalActor } from "../../../../identity/infrastructure/better-auth/open-proposals.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { isOpenProposalActor } from "../../../../identity/infrastructure/better-auth/open-proposals.server.ts";
 import {
 	proposalDraftProjection,
 	proposalEditState,
-} from "../../../core/rules/proposal-draft";
-import { readProposalConfiguration } from "../../../infrastructure/repositories/proposal-configuration.repository.server";
-import { readProposalContents } from "../../../infrastructure/repositories/proposal-contents.repository.server";
-import { proposalRecordById } from "../../services/proposal-access.server";
-import { nextProposalReference } from "../../services/proposal-reference.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../core/rules/proposal-draft.ts";
+import { readProposalConfiguration } from "../../../infrastructure/repositories/proposal-configuration.repository.server.ts";
+import { readProposalContents } from "../../../infrastructure/repositories/proposal-contents.repository.server.ts";
+import { proposalRecordById } from "../../services/proposal-access.server.ts";
+import { nextProposalReference } from "../../services/proposal-reference.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function copyOwnProposal(
 	db: Database,
 	actor: Actor,

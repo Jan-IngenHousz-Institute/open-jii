@@ -1,13 +1,13 @@
 import { eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Transaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { filteredPayload } from "../../../infrastructure/repositories/personal-data.repository.server";
+import type { Transaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { filteredPayload } from "../../../infrastructure/repositories/personal-data.repository.server.ts";
 import {
 	assertPrivacyAdministrator,
 	boundedPrivacyTransaction,
-} from "../../services/privacy-administrator.server";
+} from "../../services/privacy-administrator.server.ts";
 
 const MAX_RECORDS = 1000,
 	MAX_BYTES = 1024 * 1024;

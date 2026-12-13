@@ -2,11 +2,11 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { z } from "zod";
-import { type DataColumn, DataTable } from "../../components/data-table";
-import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { WorkflowDialog } from "../../components/workflow-dialog";
-import { registerQuery } from "../../modules/equipment/presentation/register-query";
+import { type DataColumn, DataTable } from "../../components/data-table.tsx";
+import { Button } from "../../components/ui/button.tsx";
+import { Input } from "../../components/ui/input.tsx";
+import { WorkflowDialog } from "../../components/workflow-dialog.tsx";
+import { registerQuery } from "../../modules/equipment/presentation/register-query.ts";
 export const Route = createFileRoute("/_protected/locations")({
 	validateSearch: z.object({ q: z.string().catch("") }),
 	loader: ({ context }) => context.queryClient.ensureQueryData(registerQuery),

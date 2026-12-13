@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
 // Returns and corrections still work for deactivated contacts.
 export async function requireOpenBorrower(tx: Transaction, personId: string) {
 	const [person] = await tx

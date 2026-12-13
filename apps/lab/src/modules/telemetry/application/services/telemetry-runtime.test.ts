@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
 import {
 	startConfiguredTelemetryScheduler,
 	syncConfiguredTelemetry,
-} from "./telemetry-runtime.server";
+} from "./telemetry-runtime.server.ts";
 
 it("disabled telemetry refuses manual sync without creating an attempt or changing persisted telemetry", async () => {
 	const store = await testDatabase();

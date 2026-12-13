@@ -4,10 +4,10 @@ import {
 	defaultKitRules,
 	kitRuleSchema,
 	kitRuleSetSchema,
-} from "../models/kit-rule";
-import { type ProposalAnswers, proposalAnswers } from "../models/proposal";
-import { suggestKit } from "./kit-suggestion";
-import { loanDays, loanWindow } from "./proposal-loan";
+} from "../models/kit-rule.ts";
+import { type ProposalAnswers, proposalAnswers } from "../models/proposal.ts";
+import { suggestKit } from "./kit-suggestion.ts";
+import { loanDays, loanWindow } from "./proposal-loan.ts";
 
 const answers = (changes: Partial<ProposalAnswers> = {}): ProposalAnswers => ({
 	title: "Irrigation trial",

@@ -1,12 +1,12 @@
-import type { createDatabase } from "../../../../db/client.server";
+import type { createDatabase } from "../../../../db/client.server.ts";
 import {
 	fleetScope,
 	fleetStaleMinutes,
 	telemetryAvailability,
-} from "../../core/rules/telemetry-config";
-import { createTelemetrySource } from "../../infrastructure/adapters/telemetry-source.server";
-import { runTelemetrySync } from "../use-cases/run-telemetry-sync/run-telemetry-sync.server";
-import { startTelemetryScheduler } from "./telemetry-scheduler.server";
+} from "../../core/rules/telemetry-config.ts";
+import { createTelemetrySource } from "../../infrastructure/adapters/telemetry-source.server.ts";
+import { runTelemetrySync } from "../use-cases/run-telemetry-sync/run-telemetry-sync.server.ts";
+import { startTelemetryScheduler } from "./telemetry-scheduler.server.ts";
 
 export async function syncConfiguredTelemetry(
 	store: ReturnType<typeof createDatabase>,

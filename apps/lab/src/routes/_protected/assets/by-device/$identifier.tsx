@@ -4,8 +4,8 @@ import {
 	notFound,
 	redirect,
 } from "@tanstack/react-router";
-import { assetFilters } from "../../../../modules/equipment/core/models/workflow";
-import { getDeviceAsset } from "../../../../modules/equipment/presentation/device-asset.functions";
+import { assetFilters } from "../../../../modules/equipment/core/models/workflow.ts";
+import { getDeviceAsset } from "../../../../modules/equipment/presentation/device-asset.functions.ts";
 
 export const Route = createFileRoute(
 	"/_protected/assets/by-device/$identifier",

@@ -1,10 +1,10 @@
 import { and, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import type { SeedScope } from "../../core/models/seed-access";
-import { browserObservationColumns } from "../../infrastructure/repositories/observation-projections.server";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { browserObservationColumns } from "../../infrastructure/repositories/observation-projections.server.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
 
 export function readObservationRows(
 	db: Database | Transaction,

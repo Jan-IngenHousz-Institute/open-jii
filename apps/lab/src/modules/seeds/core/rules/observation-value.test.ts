@@ -2,9 +2,9 @@ import { expect, it } from "vitest";
 import {
 	observationDefinition,
 	observationNumericFilter,
-} from "../models/observation";
-import { observationCompatibilityKey } from "./observation-compatibility";
-import { validateObservationValue } from "./observation-value";
+} from "../models/observation.ts";
+import { observationCompatibilityKey } from "./observation-compatibility.ts";
+import { validateObservationValue } from "./observation-value.ts";
 
 const definition = observationDefinition.parse({
 	name: "Mass",

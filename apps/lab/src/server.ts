@@ -3,7 +3,7 @@ import {
 	createStartHandler,
 	defaultStreamHandler,
 } from "@tanstack/react-start/server";
-import { boundedRequest } from "./common/http/request-body.server";
+import { boundedRequest } from "./common/http/request-body.server.ts";
 
 const handler = createStartHandler(defaultStreamHandler);
 export default createServerEntry({

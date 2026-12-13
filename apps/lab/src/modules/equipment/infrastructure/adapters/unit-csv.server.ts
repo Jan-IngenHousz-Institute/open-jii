@@ -1,8 +1,8 @@
 import { parse } from "csv-parse/sync";
 import { stringify } from "csv-stringify/sync";
 import { z } from "zod";
-import type { RegisterRow } from "../../core/models/register-row";
-import { registerInput } from "../../core/models/workflow";
+import type { RegisterRow } from "../../core/models/register-row.ts";
+import { registerInput } from "../../core/models/workflow.ts";
 export function parseImport(
 	text: string,
 	format: "single" | "kit" | "calibration-rig",

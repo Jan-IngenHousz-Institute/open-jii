@@ -1,5 +1,5 @@
-import { contentSecurityPolicy } from "../src/common/http/content-security-policy";
-import { allowSearchIndexing, ROBOTS_HEADER } from "../src/lib/search-indexing";
+import { contentSecurityPolicy } from "../src/common/http/content-security-policy.ts";
+import { allowSearchIndexing, ROBOTS_HEADER } from "../src/lib/search-indexing.ts";
 
 /** Final response policy, after Nitro's static rules and Start's handlers. */
 export function applyResponseHeaders(response: Response, pathname: string) {

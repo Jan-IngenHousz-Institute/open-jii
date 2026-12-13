@@ -1,15 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
-import { database } from "../../../db/client.server";
-import { cancelSowing } from "../application/use-cases/cancel-sowing/cancel-sowing.server";
-import { confirmSowings } from "../application/use-cases/confirm-sowings/confirm-sowings.server";
-import { createTrial } from "../application/use-cases/create-trial/create-trial.server";
-import { getTrialDetails } from "../application/use-cases/get-trial-details/get-trial-details.server";
-import { listLotTrials } from "../application/use-cases/list-lot-trials/list-lot-trials.server";
-import { listSowingPackets } from "../application/use-cases/list-sowing-packets/list-sowing-packets.server";
-import { listTrials } from "../application/use-cases/list-trials/list-trials.server";
-import { removeSowingDraft } from "../application/use-cases/remove-sowing-draft/remove-sowing-draft.server";
-import { saveSowingDraft } from "../application/use-cases/save-sowing-draft/save-sowing-draft.server";
-import { updateTrial } from "../application/use-cases/update-trial/update-trial.server";
+import { database } from "../../../db/client.server.ts";
+import { cancelSowing } from "../application/use-cases/cancel-sowing/cancel-sowing.server.ts";
+import { confirmSowings } from "../application/use-cases/confirm-sowings/confirm-sowings.server.ts";
+import { createTrial } from "../application/use-cases/create-trial/create-trial.server.ts";
+import { getTrialDetails } from "../application/use-cases/get-trial-details/get-trial-details.server.ts";
+import { listLotTrials } from "../application/use-cases/list-lot-trials/list-lot-trials.server.ts";
+import { listSowingPackets } from "../application/use-cases/list-sowing-packets/list-sowing-packets.server.ts";
+import { listTrials } from "../application/use-cases/list-trials/list-trials.server.ts";
+import { removeSowingDraft } from "../application/use-cases/remove-sowing-draft/remove-sowing-draft.server.ts";
+import { saveSowingDraft } from "../application/use-cases/save-sowing-draft/save-sowing-draft.server.ts";
+import { updateTrial } from "../application/use-cases/update-trial/update-trial.server.ts";
 import {
 	cancelSeedSowingInput,
 	confirmSeedSowingsInput,
@@ -19,9 +19,9 @@ import {
 	seedLotTrialsInput,
 	seedTrialIdInput,
 	updateSeedTrialInput,
-} from "../core/models/trials";
-import { seedTrialInput } from "../core/rules/trial-input";
-import { requestSeedAuthorization } from "./seeds.functions";
+} from "../core/models/trials.ts";
+import { seedTrialInput } from "../core/rules/trial-input.ts";
+import { requestSeedAuthorization } from "./seeds.functions.ts";
 
 export const getSeedTrials = createServerFn({ method: "GET" }).handler(() =>
 	listTrials(database().db, requestSeedAuthorization()),

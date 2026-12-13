@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { Database } from "../../../../db/client.server";
-import { startAuthRetention } from "./auth-retention-worker.server";
-import { runPrivacyMaintenance } from "./retention-maintenance.server";
+import type { Database } from "../../../../db/client.server.ts";
+import { startAuthRetention } from "./auth-retention-worker.server.ts";
+import { runPrivacyMaintenance } from "./retention-maintenance.server.ts";
 
-vi.mock("./retention-maintenance.server", () => ({
+vi.mock("./retention-maintenance.server.ts", () => ({
 	runPrivacyMaintenance: vi.fn(),
 }));
 afterEach(() => {

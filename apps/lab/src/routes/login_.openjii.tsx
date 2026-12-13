@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { PublicLayout } from "../components/public-layout";
-import { Button } from "../components/ui/button";
-import { safeReturnTo } from "../modules/identity/core/rules/auth-policy";
-import { getOpenjiiReturnState } from "../modules/identity/presentation/auth.functions";
-import { continueWithOpenjii } from "../modules/identity/presentation/openjii-signin";
-import { SigninError } from "../modules/identity/presentation/signin-error";
+import { PublicLayout } from "../components/public-layout.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { safeReturnTo } from "../modules/identity/core/rules/auth-policy.ts";
+import { getOpenjiiReturnState } from "../modules/identity/presentation/auth.functions.ts";
+import { continueWithOpenjii } from "../modules/identity/presentation/openjii-signin.ts";
+import { SigninError } from "../modules/identity/presentation/signin-error.tsx";
 export const Route = createFileRoute("/login_/openjii")({
 	validateSearch: (search) => ({
 		redirect: safeReturnTo(search.redirect),

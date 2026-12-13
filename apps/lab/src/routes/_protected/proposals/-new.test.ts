@@ -11,13 +11,13 @@ vi.mock("@tanstack/react-query", () => ({
 	useSuspenseQuery: () => ({ data: { parameters: null } }),
 }));
 vi.mock(
-	"../../../modules/equipment/presentation/proposals.functions",
+	"../../../modules/equipment/presentation/proposals.functions.ts",
 	() => ({}),
 );
-vi.mock("../../../modules/equipment/presentation/proposals-query", () => ({
+vi.mock("../../../modules/equipment/presentation/proposals-query.ts", () => ({
 	proposalCatalogueQueryFor: () => ({}),
 }));
-vi.mock("../../../components/proposal-wizard", () => ({
+vi.mock("../../../components/proposal-wizard.tsx", () => ({
 	ProposalWizard: () => "Wizard should not open",
 }));
 vi.mock("@tanstack/react-router", () => ({
@@ -41,7 +41,7 @@ vi.mock("@tanstack/react-router", () => ({
 	Link: ({ to, children }: { to: string; children: React.ReactNode }) =>
 		h("a", { href: to }, children),
 }));
-import "./new";
+import "./new.tsx";
 
 it("explains missing setup and links only administrators to kit rules", () => {
 	for (const role of ["user", "admin", "user,admin", "superadmin"]) {

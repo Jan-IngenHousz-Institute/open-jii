@@ -3,16 +3,16 @@ import { HotkeysProvider } from "@tanstack/react-hotkeys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { z } from "zod";
-import { runTrackedRequest as runRequest } from "../modules/analytics/presentation/tracked-commands";
+import { runTrackedRequest as runRequest } from "../modules/analytics/presentation/tracked-commands.ts";
 import {
 	capacityQuery,
 	requestCommand,
-} from "../modules/equipment/core/models/request";
-import { locationLabel } from "../modules/equipment/core/rules/locations";
-import type { Register } from "../modules/equipment/presentation/register-query";
-import { getCapacity } from "../modules/equipment/presentation/requests.functions";
-import { Button } from "./ui/button";
-import { Choice } from "./ui/choice";
+} from "../modules/equipment/core/models/request.ts";
+import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
+import type { Register } from "../modules/equipment/presentation/register-query.ts";
+import { getCapacity } from "../modules/equipment/presentation/requests.functions.ts";
+import { Button } from "./ui/button.tsx";
+import { Choice } from "./ui/choice.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -20,15 +20,15 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "./ui/dialog";
+} from "./ui/dialog.tsx";
 import {
 	FieldError,
 	fieldAccessibility,
 	submitAccessibleForm,
-} from "./ui/field-error";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
+} from "./ui/field-error.tsx";
+import { Input } from "./ui/input.tsx";
+import { Label } from "./ui/label.tsx";
+import { Textarea } from "./ui/textarea.tsx";
 
 export function utcTime(date: Date) {
 	return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;

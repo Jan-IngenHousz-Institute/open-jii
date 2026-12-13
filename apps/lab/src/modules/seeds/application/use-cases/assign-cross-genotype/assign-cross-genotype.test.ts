@@ -2,26 +2,26 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
 import {
 	personalSeedActions,
 	redactSeedActors,
-} from "../../../../privacy/infrastructure/repositories/seeds-privacy.repository.server";
+} from "../../../../privacy/infrastructure/repositories/seeds-privacy.repository.server.ts";
 import {
 	JII_SEED_ORGANIZATION,
 	seedAuthorization,
-} from "../../services/seed-authorization.server";
-import { getCrossGenotypeOptions } from "../get-cross-genotype-options/get-cross-genotype-options.server";
-import { getGenotypeDetails } from "../get-genotype-details/get-genotype-details.server";
-import { getLotDetails } from "../get-lot-details/get-lot-details.server";
-import { getLotHistory } from "../get-lot-history/get-lot-history.server";
-import { getRegistrationOverview } from "../get-registration-overview/get-registration-overview.server";
-import { recordCross } from "../record-cross/record-cross.server";
-import { registerGenotype } from "../register-genotype/register-genotype.server";
-import { registerLot } from "../register-lot/register-lot.server";
-import { assignCrossGenotype } from "./assign-cross-genotype.server";
+} from "../../services/seed-authorization.server.ts";
+import { getCrossGenotypeOptions } from "../get-cross-genotype-options/get-cross-genotype-options.server.ts";
+import { getGenotypeDetails } from "../get-genotype-details/get-genotype-details.server.ts";
+import { getLotDetails } from "../get-lot-details/get-lot-details.server.ts";
+import { getLotHistory } from "../get-lot-history/get-lot-history.server.ts";
+import { getRegistrationOverview } from "../get-registration-overview/get-registration-overview.server.ts";
+import { recordCross } from "../record-cross/record-cross.server.ts";
+import { registerGenotype } from "../register-genotype/register-genotype.server.ts";
+import { registerLot } from "../register-lot/register-lot.server.ts";
+import { assignCrossGenotype } from "./assign-cross-genotype.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let authorize: ReturnType<typeof seedAuthorization>;

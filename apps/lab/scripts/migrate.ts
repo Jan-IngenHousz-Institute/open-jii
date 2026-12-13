@@ -1,6 +1,6 @@
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { database } from "../src/db/client.server";
-import { provisionRuntimePassword } from "../src/db/runtime-role.server";
+import { database } from "../src/db/client.server.ts";
+import { provisionRuntimePassword } from "../src/db/runtime-role.server.ts";
 
 if (process.argv[2] === "--check") {
 	console.info("Migration imports resolved");

@@ -1,23 +1,23 @@
 import { eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import {
 	type CreateSeedLot,
 	createSeedLotSchema,
-} from "../../../core/models/registration";
-import { SeedError } from "../../../core/models/seed-error";
-import { registrationPayloadHash } from "../../../core/rules/registration-payload";
+} from "../../../core/models/registration.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { registrationPayloadHash } from "../../../core/rules/registration-payload.ts";
 import {
 	allocateSeedRecordCode as code,
 	newSeedLabelCode as labelCode,
-} from "../../../infrastructure/repositories/seed-codes.repository.server";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
+} from "../../../infrastructure/repositories/seed-codes.repository.server.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
 import {
 	priorCommand,
 	registrationOwnerFields,
-} from "../../services/registration.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedWrite } from "../../services/seed-store.server";
+} from "../../services/registration.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
 
 export async function registerLot(
 	db: Database,

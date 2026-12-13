@@ -1,15 +1,15 @@
 import {
 	type Actor,
 	domainTransaction,
-} from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import { requireRole } from "../../../identity/core/rules/auth-policy";
-import { type RequestCommand, requestCommand } from "../../core/models/request";
-import { cancelReservation } from "../use-cases/cancel-reservation/cancel-reservation.server";
-import { checkOutReservation } from "../use-cases/check-out-reservation/check-out-reservation.server";
-import { createRequest } from "../use-cases/create-request/create-request.server";
-import { decideRequest } from "../use-cases/decide-request/decide-request.server";
-import { reserveUnit } from "../use-cases/reserve-unit/reserve-unit.server";
+} from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import { requireRole } from "../../../identity/core/rules/auth-policy.ts";
+import { type RequestCommand, requestCommand } from "../../core/models/request.ts";
+import { cancelReservation } from "../use-cases/cancel-reservation/cancel-reservation.server.ts";
+import { checkOutReservation } from "../use-cases/check-out-reservation/check-out-reservation.server.ts";
+import { createRequest } from "../use-cases/create-request/create-request.server.ts";
+import { decideRequest } from "../use-cases/decide-request/decide-request.server.ts";
+import { reserveUnit } from "../use-cases/reserve-unit/reserve-unit.server.ts";
 export async function executeRequest(
 	db: Database,
 	actor: Actor,

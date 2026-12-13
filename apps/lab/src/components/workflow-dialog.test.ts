@@ -11,21 +11,21 @@ import {
 	it,
 	vi,
 } from "vitest";
-import * as s from "../db/schema";
-import { runTrackedWorkflow } from "../modules/analytics/presentation/tracked-commands";
-import { executeWorkflow } from "../modules/equipment/application/services/register-workflow.server";
-import { bootstrapTypes } from "../modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { readRegister } from "../modules/equipment/application/use-cases/read-register/read-register.server";
-import { testDatabase } from "../testing/database";
-import { WorkflowDialog } from "./workflow-dialog";
+import * as s from "../db/schema.ts";
+import { runTrackedWorkflow } from "../modules/analytics/presentation/tracked-commands.ts";
+import { executeWorkflow } from "../modules/equipment/application/services/register-workflow.server.ts";
+import { bootstrapTypes } from "../modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { readRegister } from "../modules/equipment/application/use-cases/read-register/read-register.server.ts";
+import { testDatabase } from "../testing/database.ts";
+import { WorkflowDialog } from "./workflow-dialog.tsx";
 
-vi.mock("../modules/analytics/presentation/tracked-commands", () => ({
+vi.mock("../modules/analytics/presentation/tracked-commands.ts", () => ({
 	runTrackedWorkflow: vi.fn(),
 }));
 vi.mock("@tanstack/react-hotkeys", () => ({
 	HotkeysProvider: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("./ui/dialog", () => {
+vi.mock("./ui/dialog.tsx", () => {
 	const Container = ({ children }: { children: ReactNode }) => children;
 	return {
 		Dialog: Container,
@@ -36,7 +36,7 @@ vi.mock("./ui/dialog", () => {
 		DialogFooter: Container,
 	};
 });
-vi.mock("./ui/choice", () => ({
+vi.mock("./ui/choice.tsx", () => ({
 	Choice: ({
 		value,
 		onChange,

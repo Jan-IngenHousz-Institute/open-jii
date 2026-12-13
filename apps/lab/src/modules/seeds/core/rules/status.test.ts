@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { deriveSeedLotStock } from "./status";
+import { deriveSeedLotStock } from "./status.ts";
 
 it("keeps unknown stock distinct from known empty stock", () => {
 	const defaults = { grams: "1", seeds: "10" };

@@ -1,24 +1,24 @@
 import { and, eq, gt } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
 import {
 	configuredAuthProviders,
 	openjiiConfig,
-} from "../../../identity/core/rules/auth-config.server";
+} from "../../../identity/core/rules/auth-config.server.ts";
 import {
 	checkOpenjiiOrganizationRole,
 	checkOpenjiiSession,
-} from "../../../identity/infrastructure/adapters/openjii-session.server";
+} from "../../../identity/infrastructure/adapters/openjii-session.server.ts";
 import {
 	currentIdentity,
 	recognizedIdentities,
-} from "../../../identity/infrastructure/repositories/admission.repository.server";
+} from "../../../identity/infrastructure/repositories/admission.repository.server.ts";
 import type {
 	SeedMembershipProof,
 	SeedOrganizationGrant,
-} from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
+} from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
 
 const proofBrand = Symbol("seed-membership");
 export const seedProofLifetime = 5 * 60 * 1000;
@@ -144,7 +144,7 @@ export async function recheckSeedOrganizationGrant(
 	// Load the published-terms adapter only when checking an organization grant.
 	// Offline fixture/stock callers can import the pilot boundary outside Vite.
 	const { requireTerms } = await import(
-		"../../../identity/infrastructure/repositories/terms.repository.server"
+		"../../../identity/infrastructure/repositories/terms.repository.server.ts"
 	);
 	await requireTerms(db, user.id, environment);
 }

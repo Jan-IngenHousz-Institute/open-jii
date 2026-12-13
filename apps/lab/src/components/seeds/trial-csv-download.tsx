@@ -1,7 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
-import { prepareSeedTrialCsv } from "../../modules/seeds/presentation/seeds-trial-export.functions";
-import { Button } from "../ui/button";
+import { prepareSeedTrialCsv } from "../../modules/seeds/presentation/seeds-trial-export.functions.ts";
+import { Button } from "../ui/button.tsx";
 export function SeedTrialCsvDownload({ trialId }: { trialId: string }) {
 	const prepare = useServerFn(prepareSeedTrialCsv);
 	const inFlight = useRef(false);

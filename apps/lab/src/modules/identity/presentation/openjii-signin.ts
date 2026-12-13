@@ -1,4 +1,4 @@
-import { safeReturnTo } from "../core/rules/auth-policy";
+import { safeReturnTo } from "../core/rules/auth-policy.ts";
 
 export async function continueWithOpenjii(
 	redirect: string,

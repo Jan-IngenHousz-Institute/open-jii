@@ -1,20 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { database } from "../../../db/client.server";
-import { SeedCommandConflict } from "../application/services/seed-command.server";
-import { createPlace } from "../application/use-cases/create-place/create-place.server";
-import { getPacketPlace } from "../application/use-cases/get-packet-place/get-packet-place.server";
-import { listPlaces } from "../application/use-cases/list-places/list-places.server";
-import { movePacket } from "../application/use-cases/move-packet/move-packet.server";
-import { removePlace } from "../application/use-cases/remove-place/remove-place.server";
-import { SeedError } from "../core/models/seed-error";
+import { database } from "../../../db/client.server.ts";
+import { SeedCommandConflict } from "../application/services/seed-command.server.ts";
+import { createPlace } from "../application/use-cases/create-place/create-place.server.ts";
+import { getPacketPlace } from "../application/use-cases/get-packet-place/get-packet-place.server.ts";
+import { listPlaces } from "../application/use-cases/list-places/list-places.server.ts";
+import { movePacket } from "../application/use-cases/move-packet/move-packet.server.ts";
+import { removePlace } from "../application/use-cases/remove-place/remove-place.server.ts";
+import { SeedError } from "../core/models/seed-error.ts";
 import {
 	createSeedPlaceSchema,
 	moveSeedPacketSchema,
 	removeSeedPlaceSchema,
-} from "../core/models/storage";
-import { requestSeedAuthorization } from "./seeds.functions";
+} from "../core/models/storage.ts";
+import { requestSeedAuthorization } from "./seeds.functions.ts";
 
 async function result<T>(work: () => Promise<T>) {
 	try {

@@ -12,16 +12,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({ status: vi.fn(), fetch: vi.fn() }));
 vi.mock(
-	"../../modules/identity/presentation/account-connections.functions",
+	"../../modules/identity/presentation/account-connections.functions.ts",
 	() => ({
 		getAccountConnections: calls.status,
 	}),
 );
-vi.mock("../../modules/identity/presentation/auth-client", () => ({
+vi.mock("../../modules/identity/presentation/auth-client.ts", () => ({
 	authClient: { $fetch: calls.fetch },
 }));
 
-import { SignInConnections } from "./sign-in-connections";
+import { SignInConnections } from "./sign-in-connections.tsx";
 
 let root: Root;
 let host: HTMLDivElement;

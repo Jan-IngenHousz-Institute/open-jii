@@ -2,14 +2,14 @@ import { eq } from "drizzle-orm";
 import {
 	type Actor,
 	domainTransaction,
-} from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { writeEvent } from "../../../../equipment/application/services/register-events.server";
-import { requireRole } from "../../../../identity/core/rules/auth-policy";
-import { settingsInput } from "../../../core/models/notification";
-import { emailAdapter } from "../../../infrastructure/adapters/notification-delivery.server";
-import { encryptWebhook } from "../../../infrastructure/adapters/webhook-secrets.server";
+} from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { writeEvent } from "../../../../equipment/application/services/register-events.server.ts";
+import { requireRole } from "../../../../identity/core/rules/auth-policy.ts";
+import { settingsInput } from "../../../core/models/notification.ts";
+import { emailAdapter } from "../../../infrastructure/adapters/notification-delivery.server.ts";
+import { encryptWebhook } from "../../../infrastructure/adapters/webhook-secrets.server.ts";
 export async function saveNotificationSettings(
 	db: Database,
 	actor: Actor,

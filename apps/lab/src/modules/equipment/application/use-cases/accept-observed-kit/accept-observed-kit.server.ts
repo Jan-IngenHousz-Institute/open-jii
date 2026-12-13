@@ -2,16 +2,16 @@ import { eq } from "drizzle-orm";
 import {
 	type Actor,
 	domainTransaction,
-} from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { requireRole } from "../../../../identity/core/rules/auth-policy";
-import { assertUsable } from "../../../core/rules/unit-status";
+} from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { requireRole } from "../../../../identity/core/rules/auth-policy.ts";
+import { assertUsable } from "../../../core/rules/unit-status.ts";
 import {
 	findUnitByTag,
 	findUnitType,
-} from "../../../infrastructure/repositories/units.repository.server";
-import { changeKitMembership } from "../../services/kit-membership.server";
+} from "../../../infrastructure/repositories/units.repository.server.ts";
+import { changeKitMembership } from "../../services/kit-membership.server.ts";
 export function acceptObservedMembership(
 	db: Database,
 	actor: Actor,

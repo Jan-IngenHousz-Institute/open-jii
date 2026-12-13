@@ -6,7 +6,7 @@ import {
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import * as React from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/utils.ts";
 
 const DropdownMenu = DropdownMenuPrimitive.Root;
 

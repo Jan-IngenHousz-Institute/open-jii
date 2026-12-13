@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { seedAuthorization } from "../../services/seed-authorization.server";
-import { registerGenotype } from "../register-genotype/register-genotype.server";
-import { registerLot } from "../register-lot/register-lot.server";
-import { resolvePacketLabel } from "../resolve-packet-label/resolve-packet-label.server";
-import { listPacketLabels } from "./list-packet-labels.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { seedAuthorization } from "../../services/seed-authorization.server.ts";
+import { registerGenotype } from "../register-genotype/register-genotype.server.ts";
+import { registerLot } from "../register-lot/register-lot.server.ts";
+import { resolvePacketLabel } from "../resolve-packet-label/resolve-packet-label.server.ts";
+import { listPacketLabels } from "./list-packet-labels.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let authorize: ReturnType<typeof seedAuthorization>,

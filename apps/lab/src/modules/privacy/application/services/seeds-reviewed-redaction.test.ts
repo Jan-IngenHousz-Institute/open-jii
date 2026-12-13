@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { eq, getTableName } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { runApprovedErasure } from "./privacy-owner.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { runApprovedErasure } from "./privacy-owner.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const subject = "reviewed-seed-subject";
@@ -296,7 +296,7 @@ it("previews and erases registered personal text in another author's history wit
 
 it("keeps SQL text permissions and the complete seed text/JSON and actor inventory aligned", async () => {
 	const { seedPrivacyRegistry, authoredSeedTables } = await import(
-		"../../infrastructure/repositories/seeds-privacy-registry.server"
+		"../../infrastructure/repositories/seeds-privacy-registry.server.ts"
 	);
 	const fields =
 		await store.inspect`select c.relname as table_name,a.attname as column_name from pg_class c join pg_attribute a on a.attrelid=c.oid join pg_type t on t.oid=a.atttypid left join pg_type element on element.oid=t.typelem where c.relnamespace='public'::regnamespace and c.relkind in ('r','p') and c.relname like 'seed_%' and a.attnum>0 and not a.attisdropped and (t.typcategory='S' or element.typcategory='S' or t.typname in ('json','jsonb') or element.typname in ('json','jsonb'))`;
@@ -458,7 +458,7 @@ it.each([
 
 it("blocks identifying JSON strings and keys without changing decimal/date values or permanent codes", async () => {
 	const { planSeedTextRedactions } = await import(
-		"../../infrastructure/repositories/seeds-privacy.repository.server"
+		"../../infrastructure/repositories/seeds-privacy.repository.server.ts"
 	);
 	const [collection] = await store.db.select().from(s.seedCollections);
 	const scope = {
@@ -691,7 +691,7 @@ it.each([
 
 it("keeps observation units and typed value JSON out of the text redaction allowlist", async () => {
 	const { planSeedTextRedactions } = await import(
-		"../../infrastructure/repositories/seeds-privacy.repository.server"
+		"../../infrastructure/repositories/seeds-privacy.repository.server.ts"
 	);
 	for (const alias of ["g", "0.1234567891", "0.2345678912"]) {
 		await expect(

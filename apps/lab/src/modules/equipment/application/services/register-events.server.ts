@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import { enqueueProposalNotifications } from "../../../notifications/application/services/proposal-notifications.server";
-import { enqueueRequestNotifications } from "../../../notifications/application/services/request-notifications.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { enqueueProposalNotifications } from "../../../notifications/application/services/proposal-notifications.server.ts";
+import { enqueueRequestNotifications } from "../../../notifications/application/services/request-notifications.server.ts";
 export async function writeEvent(
 	tx: Transaction,
 	actor: string,

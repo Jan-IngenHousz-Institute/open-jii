@@ -1,7 +1,7 @@
-import { database } from "../src/db/client.server";
-import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { bootstrapKitRules } from "../src/modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server";
-import { bootstrapAccess } from "../src/modules/identity/application/use-cases/bootstrap-access/bootstrap-access.server";
+import { database } from "../src/db/client.server.ts";
+import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { bootstrapKitRules } from "../src/modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server.ts";
+import { bootstrapAccess } from "../src/modules/identity/application/use-cases/bootstrap-access/bootstrap-access.server.ts";
 
 // Static imports resolve first, so the image smoke check covers the whole bundle.
 if (process.argv[2] === "--check") {

@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
-import { database } from "../../../db/client.server";
-import { ensureAdmin } from "../../identity/presentation/auth.functions";
-import { changeKitAdministration } from "../application/services/kit-administration.server";
-import { readKitAdministration } from "../application/use-cases/read-kit-administration/read-kit-administration.server";
-import { readKitMappingNotices } from "../application/use-cases/read-kit-mapping-notices/read-kit-mapping-notices.server";
-import { kitAdministrationInput } from "../core/models/kit-administration";
+import { database } from "../../../db/client.server.ts";
+import { ensureAdmin } from "../../identity/presentation/auth.functions.ts";
+import { changeKitAdministration } from "../application/services/kit-administration.server.ts";
+import { readKitAdministration } from "../application/use-cases/read-kit-administration/read-kit-administration.server.ts";
+import { readKitMappingNotices } from "../application/use-cases/read-kit-mapping-notices/read-kit-mapping-notices.server.ts";
+import { kitAdministrationInput } from "../core/models/kit-administration.ts";
 
 export const getKitMappingNotices = createServerFn({ method: "GET" }).handler(
 	async () => {

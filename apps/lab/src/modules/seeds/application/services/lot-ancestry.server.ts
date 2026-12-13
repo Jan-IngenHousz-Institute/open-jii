@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
 // The caller owns the domain lock. UNION bounds traversal even for invalid legacy cycles.
 export async function assertSeedParentAcyclic(
 	tx: Transaction,

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { FleetFreshness } from "./fleet-freshness";
+import { FleetFreshness } from "./fleet-freshness.tsx";
 
 it("shows successful source completion/cutoff and flags staleness as time passes without a new sync", () => {
 	const now = Date.parse("2026-11-12T12:00:00.000Z");

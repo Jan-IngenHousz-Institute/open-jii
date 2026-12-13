@@ -1,11 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
-import type { Actor } from "../../../../../common/transaction.server";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { isOpenProposalActor } from "../../../../identity/infrastructure/better-auth/open-proposals.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { isOpenProposalActor } from "../../../../identity/infrastructure/better-auth/open-proposals.server.ts";
 import {
 	type ProposalAnswers,
 	type ProposalContents,
@@ -13,20 +13,20 @@ import {
 	type ProposalRecord,
 	proposalDraftState,
 	submitProposalInput,
-} from "../../../core/models/proposal";
-import { proposalLineCountRole } from "../../../core/rules/proposal-line-role";
-import { requireProposalTeamSites } from "../../../core/rules/proposal-sites";
-import { requireProposalVersion } from "../../../core/rules/proposal-version";
-import { readProposalContents } from "../../../infrastructure/repositories/proposal-contents.repository.server";
-import { proposalRecordById } from "../../services/proposal-access.server";
+} from "../../../core/models/proposal.ts";
+import { proposalLineCountRole } from "../../../core/rules/proposal-line-role.ts";
+import { requireProposalTeamSites } from "../../../core/rules/proposal-sites.ts";
+import { requireProposalVersion } from "../../../core/rules/proposal-version.ts";
+import { readProposalContents } from "../../../infrastructure/repositories/proposal-contents.repository.server.ts";
+import { proposalRecordById } from "../../services/proposal-access.server.ts";
 import {
 	requireProposalActor,
 	requireProposalProjectSelection,
-} from "../../services/proposal-authorization.server";
-import { requireProposalSubmissionSlot } from "../../services/proposal-limits.server";
-import { resolveProposalRequester } from "../../services/proposal-requester.server";
-import { buildProposalPreview } from "../../services/proposal-suggestions.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../services/proposal-authorization.server.ts";
+import { requireProposalSubmissionSlot } from "../../services/proposal-limits.server.ts";
+import { resolveProposalRequester } from "../../services/proposal-requester.server.ts";
+import { buildProposalPreview } from "../../services/proposal-suggestions.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 
 function requestedLines(
 	state: ProposalDraftState,

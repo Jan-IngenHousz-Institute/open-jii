@@ -1,12 +1,12 @@
 // Historical Equipment behavior, retained only as a synthetic fixture parity oracle.
-import { canonicalSerial } from "../../../modules/equipment/core/rules/unit-identity";
+import { canonicalSerial } from "../../../modules/equipment/core/rules/unit-identity.ts";
 import type {
 	TelemetryBatch,
 	TelemetryDailyCount,
 	TelemetryHealth,
 	TelemetryKind,
 	TelemetryObservation,
-} from "../../../modules/telemetry/core/models/telemetry";
+} from "../../../modules/telemetry/core/models/telemetry.ts";
 
 type ObjectValue = Record<string, unknown>;
 function object(value: unknown): ObjectValue {

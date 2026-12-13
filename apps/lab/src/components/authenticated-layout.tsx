@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import type { getSession } from "../modules/identity/presentation/auth.functions";
-import { AnalyticsIdentity } from "./analytics-consent";
-import Header from "./Header";
-import { CommandPalette } from "./navigation/command-palette";
-import { NavigationSidebar } from "./navigation/navigation-sidebar";
-import { ShortcutShell } from "./shortcuts";
-import { SidebarEdgePeek, SidebarInset, SidebarProvider } from "./ui/sidebar";
+import type { getSession } from "../modules/identity/presentation/auth.functions.ts";
+import { AnalyticsIdentity } from "./analytics-consent.tsx";
+import Header from "./Header.tsx";
+import { CommandPalette } from "./navigation/command-palette.tsx";
+import { NavigationSidebar } from "./navigation/navigation-sidebar.tsx";
+import { ShortcutShell } from "./shortcuts.tsx";
+import { SidebarEdgePeek, SidebarInset, SidebarProvider } from "./ui/sidebar.tsx";
 export function AuthenticatedLayout({
 	session,
 	telemetry,

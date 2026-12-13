@@ -4,16 +4,16 @@ import {
 	getRequestHeaders,
 	setResponseHeader,
 } from "@tanstack/react-start/server";
-import { database } from "../../../db/client.server";
-import { requireTerms } from "../../identity/infrastructure/repositories/terms.repository.server";
+import { database } from "../../../db/client.server.ts";
+import { requireTerms } from "../../identity/infrastructure/repositories/terms.repository.server.ts";
 import {
 	ensureSession,
 	getSession,
-} from "../../identity/presentation/auth.functions";
-import { seedAuthorization } from "../application/services/seed-authorization.server";
-import { getCollectionRecord } from "../application/use-cases/get-collection-record/get-collection-record.server";
-import { seedGate } from "../core/rules/seeds-release-setting.server";
-import { seedOrganizationGrant } from "../infrastructure/adapters/openjii-seed-membership.server";
+} from "../../identity/presentation/auth.functions.ts";
+import { seedAuthorization } from "../application/services/seed-authorization.server.ts";
+import { getCollectionRecord } from "../application/use-cases/get-collection-record/get-collection-record.server.ts";
+import { seedGate } from "../core/rules/seeds-release-setting.server.ts";
+import { seedOrganizationGrant } from "../infrastructure/adapters/openjii-seed-membership.server.ts";
 
 // Do not accept organization, actor or collection ids from an RPC payload.
 export const requestSeedAuthorization = createServerOnlyFn(() => {

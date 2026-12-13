@@ -4,9 +4,9 @@ import {
 	MAX_METADATA_TEXT_BYTES,
 	MAX_METADATA_WORKBOOK_BYTES,
 	type SeedMetadataField,
-} from "../../core/models/metadata";
-import { SeedError } from "../../core/models/seed-error";
-import { orderedMetadataFields } from "../../core/rules/metadata-fields";
+} from "../../core/models/metadata.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
+import { orderedMetadataFields } from "../../core/rules/metadata-fields.ts";
 
 export type SeedMetadataRow = Record<SeedMetadataField, string>;
 function invalidXml(value: string) {

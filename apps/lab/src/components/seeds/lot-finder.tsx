@@ -6,20 +6,20 @@ import {
 	SEED_FINDER_OVERFLOW,
 	type SeedFinderInput,
 	seedFinderInput,
-} from "../../modules/seeds/core/models/finder";
-import { exportSeedLots } from "../../modules/seeds/presentation/seeds-finder.functions";
+} from "../../modules/seeds/core/models/finder.ts";
+import { exportSeedLots } from "../../modules/seeds/presentation/seeds-finder.functions.ts";
 import {
 	type SeedFinderResult,
 	seedFinderQuery,
-} from "../../modules/seeds/presentation/seeds-finder-query";
+} from "../../modules/seeds/presentation/seeds-finder-query.ts";
 import type {
 	SeedOverview,
 	SeedQueryScope,
-} from "../../modules/seeds/presentation/seeds-query";
-import { type DataColumn, DataTable } from "../data-table";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
+} from "../../modules/seeds/presentation/seeds-query.ts";
+import { type DataColumn, DataTable } from "../data-table.tsx";
+import { Button } from "../ui/button.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
 
 type Lot = SeedFinderResult["lots"][number];
 const columns: DataColumn<Lot>[] = [

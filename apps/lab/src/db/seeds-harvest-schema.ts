@@ -12,15 +12,15 @@ import {
 	unique,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "./schema";
+import { user } from "./schema.ts";
 import {
 	seedCollections,
 	seedCommands,
 	seedLots,
 	seedPackets,
-} from "./seeds-schema";
-import { seedStockMovements } from "./seeds-stock-schema";
-import { seedSowings } from "./seeds-trials-schema";
+} from "./seeds-schema.ts";
+import { seedStockMovements } from "./seeds-stock-schema.ts";
+import { seedSowings } from "./seeds-trials-schema.ts";
 
 const identity = () => ({
 	id: uuid("id").defaultRandom().primaryKey(),

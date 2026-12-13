@@ -1,15 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
 import {
 	JII_SEED_ORGANIZATION,
 	seedAuthorization,
-} from "../../services/seed-authorization.server";
-import { createTrial } from "../create-trial/create-trial.server";
-import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server";
-import { confirmSowings } from "./confirm-sowings.server";
+} from "../../services/seed-authorization.server.ts";
+import { createTrial } from "../create-trial/create-trial.server.ts";
+import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server.ts";
+import { confirmSowings } from "./confirm-sowings.server.ts";
 
 const state = vi.hoisted(() => ({
 	ids: [] as `${string}-${string}-${string}-${string}-${string}`[],

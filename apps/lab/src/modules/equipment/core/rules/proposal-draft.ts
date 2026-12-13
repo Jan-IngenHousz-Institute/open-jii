@@ -5,8 +5,8 @@ import {
 	type ProposalDraftState,
 	type ProposalRecord,
 	proposalDraftState,
-} from "../models/proposal";
-import { emptyProposalDraft } from "./proposal-answers";
+} from "../models/proposal.ts";
+import { emptyProposalDraft } from "./proposal-answers.ts";
 export function proposalDraftProjection(state: ProposalDraftState) {
 	const a = state.answers;
 	let collectOn = z.iso.date().safeParse(a.collectOn).success

@@ -11,8 +11,8 @@ import { expect, it } from "vitest";
 import {
 	OPENJII_EMAIL_CONFLICT_MESSAGE,
 	OPENJII_RETURNING_EMAIL_CONFLICT_MESSAGE,
-} from "../core/rules/signin-messages";
-import { SigninError } from "./signin-error";
+} from "../core/rules/signin-messages.ts";
+import { SigninError } from "./signin-error.tsx";
 
 it.each([
 	[OPENJII_EMAIL_CONFLICT_MESSAGE, true],

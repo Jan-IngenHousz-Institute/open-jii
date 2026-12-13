@@ -11,33 +11,33 @@ import { z } from "zod";
 import {
 	domainTransaction,
 	type Transaction,
-} from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import type { SeedMembershipProof } from "../../../seeds/core/models/seed-access";
-import { SeedError } from "../../../seeds/core/models/seed-error";
-import { seedGate } from "../../../seeds/core/rules/seeds-release-setting.server";
+} from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { SeedMembershipProof } from "../../../seeds/core/models/seed-access.ts";
+import { SeedError } from "../../../seeds/core/models/seed-error.ts";
+import { seedGate } from "../../../seeds/core/rules/seeds-release-setting.server.ts";
 import {
 	proveSeedMembership,
 	seedProofLifetime,
-} from "../../../seeds/infrastructure/adapters/openjii-seed-membership.server";
+} from "../../../seeds/infrastructure/adapters/openjii-seed-membership.server.ts";
 import {
 	configuredAuthProviders,
 	openjiiConfig,
-} from "../../core/rules/auth-config.server";
-import { isAdministrator } from "../../core/rules/auth-policy";
-import { checkOpenjiiSession } from "../adapters/openjii-session.server";
+} from "../../core/rules/auth-config.server.ts";
+import { isAdministrator } from "../../core/rules/auth-policy.ts";
+import { checkOpenjiiSession } from "../adapters/openjii-session.server.ts";
 import {
 	currentIdentity,
 	isClosedProviderIdentity,
 	providerIdentityFingerprint,
 	recognizedIdentities,
-} from "../repositories/admission.repository.server";
-import { requireTerms } from "../repositories/terms.repository.server";
+} from "../repositories/admission.repository.server.ts";
+import { requireTerms } from "../repositories/terms.repository.server.ts";
 import {
 	holdsAdministration,
 	proveAdministration,
-} from "./admin-membership.server";
+} from "./admin-membership.server.ts";
 
 const invalid = () =>
 	new APIError("CONFLICT", {

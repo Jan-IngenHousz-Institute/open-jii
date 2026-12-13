@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../src/db/schema";
-import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { testDatabase } from "../src/testing/database";
-import { productionRefusal, runDemoSeed } from "./seed";
+import * as s from "../src/db/schema.ts";
+import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { testDatabase } from "../src/testing/database.ts";
+import { productionRefusal, runDemoSeed } from "./seed.ts";
 
 const refusal =
 	"Demo seeding requires an empty catalogue. Run db:seed before db:bootstrap on a fresh disposable local database; keep this database's existing data.";

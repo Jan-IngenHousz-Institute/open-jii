@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import * as s from "../../../../db/schema";
-import { proposalSupportContext } from "../../../../testing/proposal-support";
-import { configuredDelivery } from "./notification-delivery.server";
+import * as s from "../../../../db/schema.ts";
+import { proposalSupportContext } from "../../../../testing/proposal-support.ts";
+import { configuredDelivery } from "./notification-delivery.server.ts";
 
 describe("proposalSupportContext", () => {
 	const context = proposalSupportContext();

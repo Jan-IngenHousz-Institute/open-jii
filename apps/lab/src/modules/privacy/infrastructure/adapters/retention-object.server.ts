@@ -10,8 +10,8 @@ import {
 	retentionBinding,
 	retentionObjectVersion,
 	retentionUuid,
-} from "../../core/models/retention";
-import { parseRetentionManifest } from "./retention-manifest.server";
+} from "../../core/models/retention.ts";
+import { parseRetentionManifest } from "./retention-manifest.server.ts";
 
 type ManifestResponse = {
 	VersionId?: string;

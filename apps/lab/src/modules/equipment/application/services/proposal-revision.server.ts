@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import type { ProposalRecord } from "../../core/models/proposal";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { ProposalRecord } from "../../core/models/proposal.ts";
 export async function touchProposal(tx: Transaction, proposal: ProposalRecord) {
 	await tx
 		.update(s.proposals)

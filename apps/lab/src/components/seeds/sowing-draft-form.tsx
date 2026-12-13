@@ -1,16 +1,16 @@
 import { useForm } from "@tanstack/react-form";
 import { useServerFn } from "@tanstack/react-start";
 import { useId } from "react";
-import type { SeedSowingDraftInput } from "../../modules/seeds/core/models/trials";
-import { saveSeedSowingDraft } from "../../modules/seeds/presentation/seeds-trials.functions";
+import type { SeedSowingDraftInput } from "../../modules/seeds/core/models/trials.ts";
+import { saveSeedSowingDraft } from "../../modules/seeds/presentation/seeds-trials.functions.ts";
 import type {
 	SeedSowingPacket,
 	SeedTrialDetail,
-} from "../../modules/seeds/presentation/seeds-trials-query";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action";
+} from "../../modules/seeds/presentation/seeds-trials-query.ts";
+import { Button } from "../ui/button.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
+import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action.tsx";
 export function SeedSowingDraftForm({
 	trial,
 	packets,

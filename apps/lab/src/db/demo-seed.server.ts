@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { Database } from "./client.server";
-import * as s from "./schema";
+import type { Database } from "./client.server.ts";
+import * as s from "./schema.ts";
 // An expected refusal the seed CLI prints as one line, unlike an unexpected failure.
 export class DemoSeedRefused extends Error {}
 

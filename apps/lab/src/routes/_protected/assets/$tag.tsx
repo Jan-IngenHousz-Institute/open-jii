@@ -3,26 +3,26 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Fragment, useRef, useState } from "react";
-import { Reservations } from "../../../components/reservations";
-import { DeviceSourceLink } from "../../../components/source-links";
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
+import { Reservations } from "../../../components/reservations.tsx";
+import { DeviceSourceLink } from "../../../components/source-links.tsx";
+import { Badge } from "../../../components/ui/badge.tsx";
+import { Button } from "../../../components/ui/button.tsx";
 import {
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
-} from "../../../components/ui/card";
+} from "../../../components/ui/card.tsx";
 import {
 	actionLabels,
 	WorkflowDialog,
-} from "../../../components/workflow-dialog";
-import type { Workflow } from "../../../modules/equipment/core/models/workflow";
+} from "../../../components/workflow-dialog.tsx";
+import type { Workflow } from "../../../modules/equipment/core/models/workflow.ts";
 import {
 	registerQuery,
 	timelineQuery,
-} from "../../../modules/equipment/presentation/register-query";
-import { acceptTelemetryKit } from "../../../modules/telemetry/presentation/telemetry.functions";
+} from "../../../modules/equipment/presentation/register-query.ts";
+import { acceptTelemetryKit } from "../../../modules/telemetry/presentation/telemetry.functions.ts";
 export const Route = createFileRoute("/_protected/assets/$tag")({
 	loader: async ({ context, params }) => {
 		const data = await context.queryClient.ensureQueryData(registerQuery);

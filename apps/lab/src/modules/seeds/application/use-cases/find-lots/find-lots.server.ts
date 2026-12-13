@@ -1,11 +1,11 @@
-import type { Database } from "../../../../../db/client.server";
+import type { Database } from "../../../../../db/client.server.ts";
 import {
 	type SeedFinderInput,
 	seedFinderInput,
-} from "../../../core/models/finder";
-import { readLotFinder } from "../../services/finder.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
+} from "../../../core/models/finder.ts";
+import { readLotFinder } from "../../services/finder.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
 
 export function findLots(
 	db: Database,

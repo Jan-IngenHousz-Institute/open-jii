@@ -1,14 +1,14 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import { expect, it, vi } from "vitest";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { deliverOutbox } from "../../../../notifications/application/use-cases/deliver-outbox/deliver-outbox.server";
-import { configuredDelivery } from "../../../../notifications/infrastructure/adapters/notification-delivery.server";
-import { encryptWebhook } from "../../../../notifications/infrastructure/adapters/webhook-secrets.server";
-import { runApprovedErasure } from "../../services/privacy-owner.server";
-import { closeAccount } from "./close-account.server";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { deliverOutbox } from "../../../../notifications/application/use-cases/deliver-outbox/deliver-outbox.server.ts";
+import { configuredDelivery } from "../../../../notifications/infrastructure/adapters/notification-delivery.server.ts";
+import { encryptWebhook } from "../../../../notifications/infrastructure/adapters/webhook-secrets.server.ts";
+import { runApprovedErasure } from "../../services/privacy-owner.server.ts";
+import { closeAccount } from "./close-account.server.ts";
 
 it("cancels a resumed notification preparation after its lock connection dies and erasure commits", async () => {
 	const store = await testDatabase(5, true);

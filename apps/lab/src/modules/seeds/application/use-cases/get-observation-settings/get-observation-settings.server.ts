@@ -1,9 +1,9 @@
-import type { Database } from "../../../../../db/client.server";
+import type { Database } from "../../../../../db/client.server.ts";
 import {
 	canManageSeedCollection,
 	type SeedAuthorization,
-} from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
+} from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
 
 export function getObservationSettings(
 	db: Database,

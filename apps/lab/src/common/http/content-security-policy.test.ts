@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { contentSecurityPolicy } from "./content-security-policy";
-import { boundedRequest } from "./request-body.server";
+import { contentSecurityPolicy } from "./content-security-policy.ts";
+import { boundedRequest } from "./request-body.server.ts";
 
 describe("browser policy", () => {
 	it("allows nonce scripts, same-origin camera streams and no framed documents", () => {

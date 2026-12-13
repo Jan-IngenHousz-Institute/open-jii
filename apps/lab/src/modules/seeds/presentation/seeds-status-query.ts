@@ -1,11 +1,11 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { SeedStockFilter } from "../core/models/status";
-import { type SeedQueryScope, seedPageRead } from "./seeds-query";
+import type { SeedStockFilter } from "../core/models/status.ts";
+import { type SeedQueryScope, seedPageRead } from "./seeds-query.ts";
 import {
 	getSeedLotStatus,
 	getSeedLotStatuses,
 	getSeedStatusSettings,
-} from "./seeds-status.functions";
+} from "./seeds-status.functions.ts";
 
 const freshness = {
 	staleTime: 0,

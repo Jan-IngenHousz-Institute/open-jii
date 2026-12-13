@@ -1,12 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
-import { database } from "../../../db/client.server";
-import { commitImport } from "../application/use-cases/commit-import/commit-import.server";
-import { previewImport } from "../application/use-cases/preview-import/preview-import.server";
+import { database } from "../../../db/client.server.ts";
+import { commitImport } from "../application/use-cases/commit-import/commit-import.server.ts";
+import { previewImport } from "../application/use-cases/preview-import/preview-import.server.ts";
 import {
 	commitSeedImportSchema,
 	previewSeedImportSchema,
-} from "../core/models/import";
-import { requestSeedAuthorization } from "./seeds.functions";
+} from "../core/models/import.ts";
+import { requestSeedAuthorization } from "./seeds.functions.ts";
 
 export const previewSeedImport = createServerFn({ method: "POST" })
 	.validator(previewSeedImportSchema)

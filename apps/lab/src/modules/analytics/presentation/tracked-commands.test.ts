@@ -1,14 +1,14 @@
 import { expect, it, vi } from "vitest";
-import { runWorkflow } from "../../equipment/presentation/register.functions";
-import { runRequest } from "../../equipment/presentation/requests.functions";
-import { captureAnalytics } from "./analytics-client";
-import { runTrackedRequest, runTrackedWorkflow } from "./tracked-commands";
+import { runWorkflow } from "../../equipment/presentation/register.functions.ts";
+import { runRequest } from "../../equipment/presentation/requests.functions.ts";
+import { captureAnalytics } from "./analytics-client.ts";
+import { runTrackedRequest, runTrackedWorkflow } from "./tracked-commands.ts";
 
-vi.mock("./analytics-client", () => ({ captureAnalytics: vi.fn() }));
-vi.mock("../../equipment/presentation/register.functions", () => ({
+vi.mock("./analytics-client.ts", () => ({ captureAnalytics: vi.fn() }));
+vi.mock("../../equipment/presentation/register.functions.ts", () => ({
 	runWorkflow: vi.fn(),
 }));
-vi.mock("../../equipment/presentation/requests.functions", () => ({
+vi.mock("../../equipment/presentation/requests.functions.ts", () => ({
 	runRequest: vi.fn(),
 }));
 const id = "c7e4c657-7071-4a89-b33c-ce63cd96c668";

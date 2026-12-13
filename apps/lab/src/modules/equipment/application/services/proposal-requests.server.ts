@@ -1,11 +1,11 @@
 import { and, eq } from "drizzle-orm";
-import type { Actor, Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import type { ProposalLine, ProposalRecord } from "../../core/models/proposal";
-import { proposalLoanWindow } from "../../core/rules/proposal-window";
-import { requireOpenBorrower } from "./borrower.server";
-import { writeEvent } from "./register-events.server";
-import { assertAllocationWindow } from "./request-delivery.server";
+import type { Actor, Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { ProposalLine, ProposalRecord } from "../../core/models/proposal.ts";
+import { proposalLoanWindow } from "../../core/rules/proposal-window.ts";
+import { requireOpenBorrower } from "./borrower.server.ts";
+import { writeEvent } from "./register-events.server.ts";
+import { assertAllocationWindow } from "./request-delivery.server.ts";
 export async function createApprovedProposalRequest(
 	tx: Transaction,
 	actor: Actor,

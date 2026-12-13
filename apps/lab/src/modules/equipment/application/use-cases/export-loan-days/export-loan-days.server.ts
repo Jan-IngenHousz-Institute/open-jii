@@ -3,16 +3,16 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import {
 	type Actor,
 	domainTransaction,
-} from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { requireRole } from "../../../../identity/core/rules/auth-policy";
+} from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { requireRole } from "../../../../identity/core/rules/auth-policy.ts";
 import {
 	type LoanDaysPeriod,
 	loanDaysPeriod,
-} from "../../../core/models/loan-days";
-import { requireProposalActor } from "../../services/proposal-authorization.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../core/models/loan-days.ts";
+import { requireProposalActor } from "../../services/proposal-authorization.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 
 /** Actual custody, counted on inclusive UTC calendar dates; expected returns do not end a loan. */
 export async function exportLoanDays(

@@ -4,10 +4,10 @@ import {
 	notFound,
 	redirect,
 } from "@tanstack/react-router";
-import { PublicLayout } from "../../components/public-layout";
-import { Button } from "../../components/ui/button";
-import { seedLabelCode } from "../../modules/seeds/core/models/label";
-import { resolveSeedLabel } from "../../modules/seeds/presentation/seeds-labels.functions";
+import { PublicLayout } from "../../components/public-layout.tsx";
+import { Button } from "../../components/ui/button.tsx";
+import { seedLabelCode } from "../../modules/seeds/core/models/label.ts";
+import { resolveSeedLabel } from "../../modules/seeds/presentation/seeds-labels.functions.ts";
 export const Route = createFileRoute("/l/$code")({
 	beforeLoad: async ({ params }) => {
 		const code = seedLabelCode.safeParse(params.code);

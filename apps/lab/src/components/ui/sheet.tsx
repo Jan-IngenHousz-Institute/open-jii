@@ -4,7 +4,7 @@ import { cva } from "class-variance-authority";
 import { Dialog as SheetPrimitive } from "radix-ui";
 import * as React from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/utils.ts";
 
 const Sheet = SheetPrimitive.Root;
 

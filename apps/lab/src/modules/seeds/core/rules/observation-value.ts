@@ -4,13 +4,13 @@ import {
 	type ObservationValue,
 	observationDate,
 	observationDecimalSchema,
-} from "../models/observation";
-import { SeedError } from "../models/seed-error";
+} from "../models/observation.ts";
+import { SeedError } from "../models/seed-error.ts";
 import {
 	formatObservationDecimal,
 	observationDecimal,
 	observationDecimalScale,
-} from "./observation-decimal";
+} from "./observation-decimal.ts";
 
 export function validateObservationValue(
 	definition: ObservationDefinition,

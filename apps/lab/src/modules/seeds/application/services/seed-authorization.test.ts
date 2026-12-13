@@ -1,23 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { getCollectionRecord } from "../use-cases/get-collection-record/get-collection-record.server";
-import { getGenotypeRecord } from "../use-cases/get-genotype-record/get-genotype-record.server";
-import { getLotRecord } from "../use-cases/get-lot-record/get-lot-record.server";
-import { getPacketRecord } from "../use-cases/get-packet-record/get-packet-record.server";
-import { listGenotypeRecords } from "../use-cases/list-genotype-records/list-genotype-records.server";
-import { listLotEventRecords } from "../use-cases/list-lot-event-records/list-lot-event-records.server";
-import { listLotRecords } from "../use-cases/list-lot-records/list-lot-records.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { getCollectionRecord } from "../use-cases/get-collection-record/get-collection-record.server.ts";
+import { getGenotypeRecord } from "../use-cases/get-genotype-record/get-genotype-record.server.ts";
+import { getLotRecord } from "../use-cases/get-lot-record/get-lot-record.server.ts";
+import { getPacketRecord } from "../use-cases/get-packet-record/get-packet-record.server.ts";
+import { listGenotypeRecords } from "../use-cases/list-genotype-records/list-genotype-records.server.ts";
+import { listLotEventRecords } from "../use-cases/list-lot-event-records/list-lot-event-records.server.ts";
+import { listLotRecords } from "../use-cases/list-lot-records/list-lot-records.server.ts";
 import {
 	JII_SEED_ORGANIZATION,
 	requireSeedScope,
 	type SeedAuthorization,
 	seedAuthorization,
 	seedPilotAllows,
-} from "./seed-authorization.server";
-import { seedRead, seedWrite } from "./seed-store.server";
+} from "./seed-authorization.server.ts";
+import { seedRead, seedWrite } from "./seed-store.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const principal = { id: "pilot-user", accessStatus: "approved" };

@@ -10,16 +10,16 @@ import {
 	Sprout,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { appRevision, appVersion } from "../../lib/build-info";
-import { legalLinks } from "../../lib/legal";
-import { CookieSettingsButton } from "../analytics-consent";
-import { OpenJiiLogo } from "../openjii-logo";
-import { Button } from "../ui/button";
+import { appRevision, appVersion } from "../../lib/build-info.ts";
+import { legalLinks } from "../../lib/legal.ts";
+import { CookieSettingsButton } from "../analytics-consent.tsx";
+import { OpenJiiLogo } from "../openjii-logo.tsx";
+import { Button } from "../ui/button.tsx";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
-} from "../ui/collapsible";
+} from "../ui/collapsible.tsx";
 import {
 	Sidebar,
 	SidebarContent,
@@ -36,14 +36,14 @@ import {
 	SidebarMenuSubItem,
 	SidebarRail,
 	useSidebar,
-} from "../ui/sidebar";
-import { ThemeToggle } from "../ui/theme";
-import { COMMAND_PALETTE_OPEN_EVENT } from "./command-events";
-import { NavUser, type ShellUser } from "./nav-user";
+} from "../ui/sidebar.tsx";
+import { ThemeToggle } from "../ui/theme.tsx";
+import { COMMAND_PALETTE_OPEN_EVENT } from "./command-events.ts";
+import { NavUser, type ShellUser } from "./nav-user.tsx";
 import {
 	navigationForRole,
 	notificationsSettingsNavigation,
-} from "./navigation-config";
+} from "./navigation-config.ts";
 
 export function NavigationSidebar({
 	user,

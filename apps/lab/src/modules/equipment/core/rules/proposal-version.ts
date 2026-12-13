@@ -1,4 +1,4 @@
-import type { ProposalRecord } from "../models/proposal";
+import type { ProposalRecord } from "../models/proposal.ts";
 export function requireProposalVersion(
 	proposal: ProposalRecord,
 	version: number,

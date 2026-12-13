@@ -2,10 +2,10 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { defaultKitParameters } from "../modules/equipment/core/models/kit-rule";
-import type { ProposalDraftState } from "../modules/equipment/core/models/proposal";
-import { saveDraft } from "../modules/equipment/presentation/proposals.functions";
-import { ProposalWizard } from "./proposal-wizard";
+import { defaultKitParameters } from "../modules/equipment/core/models/kit-rule.ts";
+import type { ProposalDraftState } from "../modules/equipment/core/models/proposal.ts";
+import { saveDraft } from "../modules/equipment/presentation/proposals.functions.ts";
+import { ProposalWizard } from "./proposal-wizard.tsx";
 
 const hooks = vi.hoisted(() => ({
 	blocker: vi.fn<(block: () => Promise<boolean>) => void>(),
@@ -26,7 +26,7 @@ vi.mock("@tanstack/react-router", () => ({
 			options.shouldBlockFn({ next: { pathname: "/proposals", search: {} } }),
 		),
 }));
-vi.mock("../modules/equipment/presentation/proposals.functions", () => ({
+vi.mock("../modules/equipment/presentation/proposals.functions.ts", () => ({
 	saveDraft: vi.fn(),
 	submitDraft: vi.fn(),
 	getProposalPreview: vi.fn(),

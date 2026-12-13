@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Markdown } from "../lib/markdown";
+import { Markdown } from "../lib/markdown.tsx";
 import {
 	borrowingCopy,
 	homeCopy,
 	navigationCopy,
-} from "../lib/marketing-content";
-import { Button } from "./ui/button";
+} from "../lib/marketing-content.ts";
+import { Button } from "./ui/button.tsx";
 
 // Hand-adapted from Tailwind Plus Radiant: framed sections, inset gradient,
 // and screenshot frame. Uses the application's openJII tokens and UI kit.

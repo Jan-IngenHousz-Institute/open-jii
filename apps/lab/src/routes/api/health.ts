@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { database } from "../../db/client.server";
-import { appRevision, appVersion } from "../../lib/build-info";
+import { database } from "../../db/client.server.ts";
+import { appRevision, appVersion } from "../../lib/build-info.ts";
 export async function health() {
 	let reachable = false;
 	try {

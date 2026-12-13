@@ -1,12 +1,12 @@
-import type { createDatabase } from "../../../../db/client.server";
-import { maintainProposals } from "../../../equipment/application/use-cases/maintain-proposals/maintain-proposals.server";
-import { configuredDelivery } from "../../infrastructure/adapters/notification-delivery.server";
-import { deliverOutbox } from "../use-cases/deliver-outbox/deliver-outbox.server";
+import type { createDatabase } from "../../../../db/client.server.ts";
+import { maintainProposals } from "../../../equipment/application/use-cases/maintain-proposals/maintain-proposals.server.ts";
+import { configuredDelivery } from "../../infrastructure/adapters/notification-delivery.server.ts";
+import { deliverOutbox } from "../use-cases/deliver-outbox/deliver-outbox.server.ts";
 import {
 	notificationRetentionDays,
 	pruneNotifications,
-} from "../use-cases/prune-notifications/prune-notifications.server";
-import { readOutboxHealth } from "../use-cases/read-outbox-health/read-outbox-health.server";
+} from "../use-cases/prune-notifications/prune-notifications.server.ts";
+import { readOutboxHealth } from "../use-cases/read-outbox-health/read-outbox-health.server.ts";
 export function startNotificationWorker(
 	store: ReturnType<typeof createDatabase>,
 	environment: Record<string, string | undefined>,

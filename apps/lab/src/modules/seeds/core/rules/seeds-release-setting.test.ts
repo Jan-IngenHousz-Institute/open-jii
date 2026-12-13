@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { seedGate } from "./seeds-release-setting.server";
+import { seedGate } from "./seeds-release-setting.server.ts";
 
 const organizationId = "1beb5413-3b39-4d16-81b9-87ea686dfb45";
 it.each([

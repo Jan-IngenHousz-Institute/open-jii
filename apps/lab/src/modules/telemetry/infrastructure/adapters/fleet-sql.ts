@@ -1,4 +1,4 @@
-import type { FleetScope } from "../../core/rules/telemetry-config";
+import type { FleetScope } from "../../core/rules/telemetry-config.ts";
 
 // Fixed shared-fleet identifiers only. Raw catalog access belongs to the platform.
 export const fleetSource = "jii_data_platform.fleet";

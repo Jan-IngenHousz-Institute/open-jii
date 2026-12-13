@@ -2,19 +2,19 @@ import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../../../db/schema";
-import { testDatabase } from "../../../testing/database";
+import * as s from "../../../db/schema.ts";
+import { testDatabase } from "../../../testing/database.ts";
 import {
 	connectOpenjii,
 	startOpenjiiMembership,
-} from "../../../testing/openjii-membership";
-import { executeWorkflow } from "../../equipment/application/services/register-workflow.server";
-import { TERMS_VERSION } from "../../identity/core/models/terms-version";
-import { createAuth } from "../../identity/infrastructure/better-auth/auth.server";
-import { runApprovedErasure } from "../application/services/privacy-owner.server";
-import { cleanupExpiredAuth } from "../application/use-cases/cleanup-expired-auth/cleanup-expired-auth.server";
-import { decidePrivacyRequest } from "../application/use-cases/decide-privacy-request/decide-privacy-request.server";
-import { exportPersonalData } from "../infrastructure/repositories/personal-data.repository.server";
+} from "../../../testing/openjii-membership.ts";
+import { executeWorkflow } from "../../equipment/application/services/register-workflow.server.ts";
+import { TERMS_VERSION } from "../../identity/core/models/terms-version.ts";
+import { createAuth } from "../../identity/infrastructure/better-auth/auth.server.ts";
+import { runApprovedErasure } from "../application/services/privacy-owner.server.ts";
+import { cleanupExpiredAuth } from "../application/use-cases/cleanup-expired-auth/cleanup-expired-auth.server.ts";
+import { decidePrivacyRequest } from "../application/use-cases/decide-privacy-request/decide-privacy-request.server.ts";
+import { exportPersonalData } from "../infrastructure/repositories/personal-data.repository.server.ts";
 
 const runtime = vi.hoisted(() => ({
 	cookie: "",
@@ -42,26 +42,26 @@ vi.mock("@tanstack/react-start/server", () => ({
 	setResponseHeader: vi.fn(),
 }));
 vi.mock(
-	"../../identity/infrastructure/better-auth/auth.server",
+	"../../identity/infrastructure/better-auth/auth.server.ts",
 	async (original) => ({
 		...(await original<
-			typeof import("../../identity/infrastructure/better-auth/auth.server")
+			typeof import("../../identity/infrastructure/better-auth/auth.server.ts")
 		>()),
 		auth: runtime.auth,
 	}),
 );
-vi.mock("../../../db/client.server", async (original) => ({
-	...(await original<typeof import("../../../db/client.server")>()),
+vi.mock("../../../db/client.server.ts", async (original) => ({
+	...(await original<typeof import("../../../db/client.server.ts")>()),
 	database: runtime.database,
 }));
 
 import {
 	getRegister,
 	runWorkflow,
-} from "../../equipment/presentation/register.functions";
-import { ensureSession } from "../../identity/presentation/auth.functions";
-import * as privacy from "./privacy.functions";
-import { downloadReviewedPersonData } from "./privacy-person.functions";
+} from "../../equipment/presentation/register.functions.ts";
+import { ensureSession } from "../../identity/presentation/auth.functions.ts";
+import * as privacy from "./privacy.functions.ts";
+import { downloadReviewedPersonData } from "./privacy-person.functions.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let auth: ReturnType<typeof createAuth>;
@@ -734,7 +734,7 @@ it("enforces owner-only event redaction and preserves append-only protection dur
 		lastSeenLon: null,
 	});
 	const { validateTypeFields } = await import(
-		"../../equipment/core/rules/type-fields"
+		"../../equipment/core/rules/type-fields.ts"
 	);
 	const [type] = await store.db
 		.select()
@@ -753,7 +753,7 @@ it("enforces owner-only event redaction and preserves append-only protection dur
 		.where(eq(s.people.openjiiUserId, "different-operator"));
 	expect(bob.name).toBe("Ambiguous Bob Contact");
 	const { operatorIdentifierHash } = await import(
-		"../core/rules/privacy-identifiers.server"
+		"../core/rules/privacy-identifiers.server.ts"
 	);
 	expect(
 		await store.db

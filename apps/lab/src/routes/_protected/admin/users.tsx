@@ -12,8 +12,8 @@ import {
 } from "@tanstack/react-table";
 import { useState } from "react";
 import { z } from "zod";
-import { Button } from "../../../components/ui/button";
-import { Choice } from "../../../components/ui/choice";
+import { Button } from "../../../components/ui/button.tsx";
+import { Choice } from "../../../components/ui/choice.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -21,9 +21,9 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "../../../components/ui/dialog";
-import { Input } from "../../../components/ui/input";
-import { Label } from "../../../components/ui/label";
+} from "../../../components/ui/dialog.tsx";
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import {
 	TableBody,
 	TableCell,
@@ -31,14 +31,14 @@ import {
 	TableHeader,
 	TableRow,
 	Table as UiTable,
-} from "../../../components/ui/table";
-import { Textarea } from "../../../components/ui/textarea";
-import { reviewAccess } from "../../../modules/identity/presentation/access.functions";
-import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions";
+} from "../../../components/ui/table.tsx";
+import { Textarea } from "../../../components/ui/textarea.tsx";
+import { reviewAccess } from "../../../modules/identity/presentation/access.functions.ts";
+import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 import {
 	listUsers,
 	manageUser,
-} from "../../../modules/identity/presentation/users.functions";
+} from "../../../modules/identity/presentation/users.functions.ts";
 
 const usersQuery = (offset: number, search: string) =>
 	queryOptions({

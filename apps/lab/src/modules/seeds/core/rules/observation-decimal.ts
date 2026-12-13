@@ -1,4 +1,4 @@
-import { SeedError } from "../models/seed-error";
+import { SeedError } from "../models/seed-error.ts";
 
 export const observationDecimalScale = 10_000_000_000n;
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { proposalSetting } from "./proposal";
+import { proposalSetting } from "./proposal.ts";
 export const kitParametersSchema = z.object({
 	ambitsPerAmbyte: z.number().int().min(1).max(100),
 	batteryDays: z.number().int().min(1).max(365),

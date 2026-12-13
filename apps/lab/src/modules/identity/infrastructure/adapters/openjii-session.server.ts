@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { OpenjiiOrganizationRole } from "../../core/models/openjii-organization-role";
-import type { OpenjiiConfig } from "../../core/rules/auth-config.server";
-import { logOpenjiiFailure } from "../better-auth/auth-logging.server";
+import type { OpenjiiOrganizationRole } from "../../core/models/openjii-organization-role.ts";
+import type { OpenjiiConfig } from "../../core/rules/auth-config.server.ts";
+import { logOpenjiiFailure } from "../better-auth/auth-logging.server.ts";
 
 const userSchema = z.object({
 	id: z.string().min(1).max(256),

@@ -1,10 +1,10 @@
 import { asc, eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import { requireHarvestLot } from "../../services/harvest.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedRead } from "../../services/seed-store.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import { requireHarvestLot } from "../../services/harvest.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedRead } from "../../services/seed-store.server.ts";
 
 export function getLotGenealogy(
 	db: Database,

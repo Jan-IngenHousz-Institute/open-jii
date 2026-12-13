@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { observationCompatibilityKey } from "../rules/observation-compatibility";
-import { observationNumericFilter } from "./observation";
-import { seedLifecycleSchema, seedStockFilterSchema } from "./status";
+import { observationCompatibilityKey } from "../rules/observation-compatibility.ts";
+import { observationNumericFilter } from "./observation.ts";
+import { seedLifecycleSchema, seedStockFilterSchema } from "./status.ts";
 
 // Keep URL parsing nonfatal and return ordinary RPC validation failures,
 // including any parser exception from the shared schema.

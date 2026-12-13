@@ -2,25 +2,25 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
 import {
 	assertSeedPrivacyReview,
 	personalSeedActions,
 	redactSeedActors,
-} from "../../../../privacy/infrastructure/repositories/seeds-privacy.repository.server";
-import { observationCompatibilityKey } from "../../../core/rules/observation-compatibility";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
+} from "../../../../privacy/infrastructure/repositories/seeds-privacy.repository.server.ts";
+import { observationCompatibilityKey } from "../../../core/rules/observation-compatibility.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
 import {
 	currentNumericObservations,
 	currentObservationPredicate,
-} from "../../services/observation-filter.server";
-import { seedAuthorization } from "../../services/seed-authorization.server";
-import { listLotObservations } from "../list-lot-observations/list-lot-observations.server";
-import { listObservationTypes } from "../list-observation-types/list-observation-types.server";
-import { saveObservationType } from "../save-observation-type/save-observation-type.server";
-import { recordObservation } from "./record-observation.server";
+} from "../../services/observation-filter.server.ts";
+import { seedAuthorization } from "../../services/seed-authorization.server.ts";
+import { listLotObservations } from "../list-lot-observations/list-lot-observations.server.ts";
+import { listObservationTypes } from "../list-observation-types/list-observation-types.server.ts";
+import { saveObservationType } from "../save-observation-type/save-observation-type.server.ts";
+import { recordObservation } from "./record-observation.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let authorize: ReturnType<typeof seedAuthorization>;

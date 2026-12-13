@@ -1,24 +1,24 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import type { Transaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+import type { Transaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import {
 	germinationDefinition,
 	observationInput,
-} from "../../../core/models/observation";
-import type { SeedScope } from "../../../core/models/seed-access";
-import { SeedError } from "../../../core/models/seed-error";
-import { validateObservationValue } from "../../../core/rules/observation-value";
-import { observationDefinitionOf } from "../../../infrastructure/repositories/observation-projections.server";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
+} from "../../../core/models/observation.ts";
+import type { SeedScope } from "../../../core/models/seed-access.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { validateObservationValue } from "../../../core/rules/observation-value.ts";
+import { observationDefinitionOf } from "../../../infrastructure/repositories/observation-projections.server.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
 import {
 	observationOwnerFields,
 	runObservationCommand,
-} from "../../services/observation-command.server";
-import { createObservationDefinitionRecord } from "../../services/observation-definition.server";
-import { readObservationSowingTargets } from "../../services/observation-read.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
+} from "../../services/observation-command.server.ts";
+import { createObservationDefinitionRecord } from "../../services/observation-definition.server.ts";
+import { readObservationSowingTargets } from "../../services/observation-read.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 
 async function germinationVersion(tx: Transaction, scope: SeedScope) {
 	const [type] = await tx

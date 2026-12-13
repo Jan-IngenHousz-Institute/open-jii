@@ -3,7 +3,7 @@ import {
 	type RetentionCommand,
 	retentionOperator,
 	retentionUuid,
-} from "../src/modules/privacy/core/models/retention";
+} from "../src/modules/privacy/core/models/retention.ts";
 
 // Defence in depth after Bun startup, before database service imports. The main-
 // only OIDC role and reviewed command-override-only dispatcher are the boundary.
@@ -85,12 +85,12 @@ try {
 	);
 	process.exit(1);
 }
-const { database } = await import("../src/db/client.server");
+const { database } = await import("../src/db/client.server.ts");
 const { runApprovedErasure, runOwnerRetentionCommand } = await import(
-	"../src/modules/privacy/application/services/privacy-owner.server"
+	"../src/modules/privacy/application/services/privacy-owner.server.ts"
 );
 const { runPrivacyMaintenance } = await import(
-	"../src/modules/privacy/application/services/retention-maintenance.server"
+	"../src/modules/privacy/application/services/retention-maintenance.server.ts"
 );
 const store = database();
 try {

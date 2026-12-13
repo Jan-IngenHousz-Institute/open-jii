@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
-import type { Actor } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import type { RequestCommandData } from "../../../core/models/request";
-import { executeWorkflow } from "../../services/register-workflow.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { RequestCommandData } from "../../../core/models/request.ts";
+import { executeWorkflow } from "../../services/register-workflow.server.ts";
 export async function checkOutReservation(
 	db: Database,
 	actor: Actor,

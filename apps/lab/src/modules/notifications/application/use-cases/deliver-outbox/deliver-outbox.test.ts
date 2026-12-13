@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { message } from "../../../../../testing/notification-message-fixtures";
-import { formatEquipmentMessage as formatMessage } from "../../../../equipment/core/rules/equipment-notification-messages";
-import { retryState } from "./deliver-outbox.server";
+import { message } from "../../../../../testing/notification-message-fixtures.ts";
+import { formatEquipmentMessage as formatMessage } from "../../../../equipment/core/rules/equipment-notification-messages.ts";
+import { retryState } from "./deliver-outbox.server.ts";
 
 it("caps provider fields and uses a bounded retry schedule ending on attempt eight", () => {
 	const result = formatMessage(

@@ -6,18 +6,18 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
 	assignSeedCrossGenotype,
 	getSeedCrossGenotypeOptions,
-} from "../../modules/seeds/presentation/seeds-genotype-assignment.functions";
+} from "../../modules/seeds/presentation/seeds-genotype-assignment.functions.ts";
 import {
 	SeedGenotypeAssignment,
 	SeedGenotypeAssignmentForm,
-} from "./genotype-assignment";
+} from "./genotype-assignment.tsx";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("../../modules/seeds/presentation/seeds-query", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-query.ts", () => ({
 	seedPageRead: (read: () => Promise<unknown>) => read(),
 }));
 vi.mock(
-	"../../modules/seeds/presentation/seeds-genotype-assignment.functions",
+	"../../modules/seeds/presentation/seeds-genotype-assignment.functions.ts",
 	() => ({
 		assignSeedCrossGenotype: vi.fn(),
 		getSeedCrossGenotypeOptions: vi.fn(),

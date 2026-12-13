@@ -1,17 +1,17 @@
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import {
 	type CreateSeedGenotype,
 	createSeedGenotypeSchema,
-} from "../../../core/models/registration";
-import { registrationPayloadHash } from "../../../core/rules/registration-payload";
-import { createSeedGenotypeRecord } from "../../services/genotype-record.server";
+} from "../../../core/models/registration.ts";
+import { registrationPayloadHash } from "../../../core/rules/registration-payload.ts";
+import { createSeedGenotypeRecord } from "../../services/genotype-record.server.ts";
 import {
 	priorCommand,
 	registrationOwnerFields,
-} from "../../services/registration.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { seedWrite } from "../../services/seed-store.server";
+} from "../../services/registration.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
 
 export async function registerGenotype(
 	db: Database,

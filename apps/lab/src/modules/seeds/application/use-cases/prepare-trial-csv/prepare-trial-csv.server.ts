@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { prepareSeedTrialCsvInput } from "../../../core/models/trial-export";
-import { seedHarvestInput } from "../../../core/rules/harvest-input";
-import { seedTrialCsv } from "../../../infrastructure/adapters/trial-csv.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { prepareSeedTrialCsvInput } from "../../../core/models/trial-export.ts";
+import { seedHarvestInput } from "../../../core/rules/harvest-input.ts";
+import { seedTrialCsv } from "../../../infrastructure/adapters/trial-csv.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 import {
 	runSeedCommand,
 	SeedCommandConflict,
-} from "../../services/seed-command.server";
-import { seedWrite } from "../../services/seed-store.server";
-import { projectSeedTrialCsv } from "../../services/trial-export.server";
+} from "../../services/seed-command.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
+import { projectSeedTrialCsv } from "../../services/trial-export.server.ts";
 
 export function prepareTrialCsv(
 	db: Database,

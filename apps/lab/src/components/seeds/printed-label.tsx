@@ -1,5 +1,5 @@
 import { QRCodeSVG } from "qrcode.react";
-import type { SeedLabel } from "../../modules/seeds/core/models/label";
+import type { SeedLabel } from "../../modules/seeds/core/models/label.ts";
 
 export function PrintedSeedLabel({ label }: { label: SeedLabel }) {
 	return (

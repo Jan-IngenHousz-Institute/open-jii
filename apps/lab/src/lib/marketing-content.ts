@@ -6,7 +6,7 @@ import homeSource from "../../content/marketing/home.md?raw";
 import howSource from "../../content/marketing/how-it-works.md?raw";
 import loginSource from "../../content/marketing/login.md?raw";
 import navigationSource from "../../content/marketing/navigation.md?raw";
-import { parseMarkdown } from "./markdown";
+import { parseMarkdown } from "./markdown.tsx";
 export const homeCopy = parseMarkdown(homeSource);
 export const aboutCopy = parseMarkdown(aboutSource);
 export const howCopy = parseMarkdown(howSource);

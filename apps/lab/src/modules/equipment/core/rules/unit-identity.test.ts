@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { canonicalSerial } from "./unit-identity";
+import { canonicalSerial } from "./unit-identity.ts";
 
 it("canonicalizes unit identity and the byte-reversed calibration rig", () => {
 	expect(canonicalSerial("ambit", "bcf10b75dc3c", "calibration-rig")).toBe(

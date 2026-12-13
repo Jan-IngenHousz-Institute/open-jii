@@ -1,6 +1,6 @@
-import { isCanonicalOrigin } from "../../../../common/http/origin.server";
-import { readConsent } from "../../core/models/analytics-consent";
-import { publicAnalyticsConfig } from "../../core/rules/analytics-config.server";
+import { isCanonicalOrigin } from "../../../../common/http/origin.server.ts";
+import { readConsent } from "../../core/models/analytics-consent.ts";
+import { publicAnalyticsConfig } from "../../core/rules/analytics-config.server.ts";
 
 const MAX_BODY_BYTES = 256 * 1024;
 type Environment = Record<string, string | undefined>;

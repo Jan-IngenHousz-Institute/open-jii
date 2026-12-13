@@ -1,20 +1,20 @@
 import { eq } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import type { Asset } from "../../core/models/unit";
-import { assertUsable, custodyStatusAt } from "../../core/rules/unit-status";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { Asset } from "../../core/models/unit.ts";
+import { assertUsable, custodyStatusAt } from "../../core/rules/unit-status.ts";
 import {
 	findActiveCustody,
 	findLocation,
 	findUnitType,
-} from "../../infrastructure/repositories/units.repository.server";
-import { requireOpenBorrower } from "./borrower.server";
-import { kitRequestAssignments } from "./proposal-kit.server";
-import { writeEvent } from "./register-events.server";
+} from "../../infrastructure/repositories/units.repository.server.ts";
+import { requireOpenBorrower } from "./borrower.server.ts";
+import { kitRequestAssignments } from "./proposal-kit.server.ts";
+import { writeEvent } from "./register-events.server.ts";
 import {
 	assertAllocationWindow,
 	deliveredRoots,
-} from "./request-delivery.server";
+} from "./request-delivery.server.ts";
 export async function changeKitMembership(
 	tx: Transaction,
 	actor: string,

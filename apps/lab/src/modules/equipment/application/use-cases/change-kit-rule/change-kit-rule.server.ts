@@ -2,18 +2,18 @@ import { eq } from "drizzle-orm";
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import type { KitAdministrationData } from "../../../core/models/kit-administration";
-import { kitRuleSchema, kitRuleSetSchema } from "../../../core/models/kit-rule";
+} from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { KitAdministrationData } from "../../../core/models/kit-administration.ts";
+import { kitRuleSchema, kitRuleSetSchema } from "../../../core/models/kit-rule.ts";
 import {
 	assertKitRoleRequirements,
 	mappingKitRole,
-} from "../../../core/rules/kit-role-policy";
-import { fixedContinuousGuard } from "../../../core/rules/kit-rule-conditions";
-import type { readKitAdministrationSnapshot } from "../../../infrastructure/repositories/kit-administration.repository.server";
-import { changeTypeKitRole } from "../../services/kit-roles.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../core/rules/kit-role-policy.ts";
+import { fixedContinuousGuard } from "../../../core/rules/kit-rule-conditions.ts";
+import type { readKitAdministrationSnapshot } from "../../../infrastructure/repositories/kit-administration.repository.server.ts";
+import { changeTypeKitRole } from "../../services/kit-roles.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function changeKitRule(
 	tx: Transaction,
 	actor: Actor,

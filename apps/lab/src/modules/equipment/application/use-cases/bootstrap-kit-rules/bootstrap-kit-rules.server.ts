@@ -1,12 +1,12 @@
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import {
 	defaultKitParameters,
 	defaultKitRules,
-} from "../../../core/models/kit-rule";
-import { referenceTypePreflight } from "../../../infrastructure/repositories/reference-types.repository.server";
-import { readKitMappingNotices } from "../read-kit-mapping-notices/read-kit-mapping-notices.server";
+} from "../../../core/models/kit-rule.ts";
+import { referenceTypePreflight } from "../../../infrastructure/repositories/reference-types.repository.server.ts";
+import { readKitMappingNotices } from "../read-kit-mapping-notices/read-kit-mapping-notices.server.ts";
 export async function bootstrapKitRules(db: Database) {
 	return domainTransaction(db, async (tx) => {
 		const { conflicts, missing } = await referenceTypePreflight(tx);

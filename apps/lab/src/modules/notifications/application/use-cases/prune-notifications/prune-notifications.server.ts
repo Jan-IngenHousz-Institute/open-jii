@@ -1,6 +1,6 @@
 import { and, inArray, lt } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import { notificationOutbox } from "../../../../../db/schema";
+import type { Database } from "../../../../../db/client.server.ts";
+import { notificationOutbox } from "../../../../../db/schema.ts";
 export function notificationRetentionDays(
 	environment: Record<string, string | undefined>,
 ) {

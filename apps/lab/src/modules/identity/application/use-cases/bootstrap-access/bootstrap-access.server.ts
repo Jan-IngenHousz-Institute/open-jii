@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { initialAccess } from "../../../core/rules/access-policy.server";
-import { isRetiredProviderIdentity } from "../../../infrastructure/repositories/admission.repository.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { initialAccess } from "../../../core/rules/access-policy.server.ts";
+import { isRetiredProviderIdentity } from "../../../infrastructure/repositories/admission.repository.server.ts";
 
 export async function bootstrapAccess(
 	db: Database,

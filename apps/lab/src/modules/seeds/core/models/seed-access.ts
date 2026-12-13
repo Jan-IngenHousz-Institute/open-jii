@@ -1,4 +1,4 @@
-import type { OpenjiiOrganizationRole } from "../../../identity/core/models/openjii-organization-role";
+import type { OpenjiiOrganizationRole } from "../../../identity/core/models/openjii-organization-role.ts";
 
 // Runtime brands stay private to the membership adapter and scope minter.
 declare const proofBrand: unique symbol;

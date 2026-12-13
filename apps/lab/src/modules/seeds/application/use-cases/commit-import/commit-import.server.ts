@@ -1,23 +1,23 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import {
 	type CommitSeedImport,
 	commitSeedImportSchema,
 	SEED_IMPORT_FORMAT,
-} from "../../../core/models/import";
-import type { SeedScope } from "../../../core/models/seed-access";
-import { SeedError } from "../../../core/models/seed-error";
-import { importLotFields } from "../../../core/rules/import-fields";
-import { importHash } from "../../../infrastructure/adapters/import-parser.server";
-import { resolveImportRecords } from "../../services/import.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { runSeedCommand } from "../../services/seed-command.server";
+} from "../../../core/models/import.ts";
+import type { SeedScope } from "../../../core/models/seed-access.ts";
+import { SeedError } from "../../../core/models/seed-error.ts";
+import { importLotFields } from "../../../core/rules/import-fields.ts";
+import { importHash } from "../../../infrastructure/adapters/import-parser.server.ts";
+import { resolveImportRecords } from "../../services/import.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { runSeedCommand } from "../../services/seed-command.server.ts";
 import {
 	applyStockMovements,
 	type SeedStockMovementInput,
-} from "../../services/seed-stock.server";
-import { seedWrite } from "../../services/seed-store.server";
+} from "../../services/seed-stock.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
 
 type ImportResult = {
 	importId: string;

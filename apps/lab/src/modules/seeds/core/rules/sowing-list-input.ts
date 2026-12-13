@@ -1,5 +1,5 @@
-import { SeedError } from "../models/seed-error";
-import { sowingListInput } from "../models/sowing-list";
+import { SeedError } from "../models/seed-error.ts";
+import { sowingListInput } from "../models/sowing-list.ts";
 
 export function parseSowingListInput(value: unknown) {
 	const result = sowingListInput.safeParse(value);

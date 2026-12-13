@@ -4,33 +4,33 @@ import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import { JII_ORGANIZATION_ID } from "../../core/models/jii-organization";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { JII_ORGANIZATION_ID } from "../../core/models/jii-organization.ts";
 import {
 	configuredAuthProviders,
 	openjiiConfig,
-} from "../../core/rules/auth-config.server";
+} from "../../core/rules/auth-config.server.ts";
 import {
 	admittedProfile,
 	bootstrapRole,
 	isAdministrator,
 	safeReturnTo,
-} from "../../core/rules/auth-policy";
+} from "../../core/rules/auth-policy.ts";
 import {
 	OPENJII_EMAIL_CONFLICT_MESSAGE,
 	OPENJII_RETURNING_EMAIL_CONFLICT_MESSAGE,
-} from "../../core/rules/signin-messages";
+} from "../../core/rules/signin-messages.ts";
 import {
 	checkOpenjiiMembership,
 	checkOpenjiiOrganizationRole,
 	checkOpenjiiSession,
-} from "../adapters/openjii-session.server";
+} from "../adapters/openjii-session.server.ts";
 import {
 	hasCurrentIdentity,
 	isClosedProviderIdentity,
-} from "../repositories/admission.repository.server";
-import { proveAdministration } from "./admin-membership.server";
+} from "../repositories/admission.repository.server.ts";
+import { proveAdministration } from "./admin-membership.server.ts";
 
 export function openjiiReturnCookie(
 	environment: Record<string, string | undefined>,

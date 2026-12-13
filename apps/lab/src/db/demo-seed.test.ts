@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { bootstrapTypes } from "../modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { testDatabase } from "../testing/database";
-import { seedDemo } from "./demo-seed.server";
-import * as s from "./schema";
+import { bootstrapTypes } from "../modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { testDatabase } from "../testing/database.ts";
+import { seedDemo } from "./demo-seed.server.ts";
+import * as s from "./schema.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => {

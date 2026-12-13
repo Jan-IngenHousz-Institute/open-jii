@@ -1,12 +1,12 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { type DataColumn, DataTable } from "../../../components/data-table";
-import { Button } from "../../../components/ui/button";
+import { type DataColumn, DataTable } from "../../../components/data-table.tsx";
+import { Button } from "../../../components/ui/button.tsx";
 import {
 	proposalSettingLabels,
 	proposalStatusLabels,
-} from "../../../modules/equipment/core/models/proposal";
-import { myProposalsQuery } from "../../../modules/equipment/presentation/proposals-query";
+} from "../../../modules/equipment/core/models/proposal.ts";
+import { myProposalsQuery } from "../../../modules/equipment/presentation/proposals-query.ts";
 export const Route = createFileRoute("/_protected/proposals/")({
 	loader: ({ context }) =>
 		context.queryClient.fetchQuery(myProposalsQuery(context.session.user.id)),

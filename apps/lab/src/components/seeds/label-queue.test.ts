@@ -2,10 +2,10 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { getSeedLabelPacketIds } from "../../modules/seeds/presentation/seeds-labels.functions";
-import { SeedLabelQueueProvider, useSeedLabelQueue } from "./label-queue";
+import { getSeedLabelPacketIds } from "../../modules/seeds/presentation/seeds-labels.functions.ts";
+import { SeedLabelQueueProvider, useSeedLabelQueue } from "./label-queue.tsx";
 
-vi.mock("../../modules/seeds/presentation/seeds-labels.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-labels.functions.ts", () => ({
 	getSeedLabelPacketIds: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", () => ({ Link: () => null }));

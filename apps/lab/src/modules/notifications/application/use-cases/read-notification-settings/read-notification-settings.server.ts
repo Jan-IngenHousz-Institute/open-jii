@@ -1,8 +1,8 @@
 import { desc, sql } from "drizzle-orm";
-import type { Actor } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { requireRole } from "../../../../identity/core/rules/auth-policy";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { requireRole } from "../../../../identity/core/rules/auth-policy.ts";
 export async function readNotificationSettings(db: Database, actor: Actor) {
 	requireRole(actor.role, "admin");
 	const settings = await db

@@ -1,11 +1,11 @@
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import type { RequestCommandData } from "../../../core/models/request";
-import { requireOpenBorrower } from "../../services/borrower.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { RequestCommandData } from "../../../core/models/request.ts";
+import { requireOpenBorrower } from "../../services/borrower.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function createRequest(
 	tx: Transaction,
 	actor: Actor,

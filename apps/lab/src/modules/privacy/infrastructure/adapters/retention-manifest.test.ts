@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseRetentionCommand } from "../../core/models/retention";
+import { parseRetentionCommand } from "../../core/models/retention.ts";
 import {
 	createRetentionManifest,
 	parseRetentionManifest,
-} from "./retention-manifest.server";
+} from "./retention-manifest.server.ts";
 
 const id = "ab25afc0-f6f3-4df4-a424-c152a2f90bcf";
 const decision = {

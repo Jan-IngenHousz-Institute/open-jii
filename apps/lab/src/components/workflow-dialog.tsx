@@ -4,23 +4,23 @@ import { useAsyncQueuer } from "@tanstack/react-pacer";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
-import { runTrackedWorkflow as runWorkflow } from "../modules/analytics/presentation/tracked-commands";
+import { runTrackedWorkflow as runWorkflow } from "../modules/analytics/presentation/tracked-commands.ts";
 import {
 	type Workflow,
 	workflowSchema,
-} from "../modules/equipment/core/models/workflow";
-import { locationLabel } from "../modules/equipment/core/rules/locations";
+} from "../modules/equipment/core/models/workflow.ts";
+import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
 import {
 	type FieldValues,
 	type TypeFields,
 	validateTypeFields,
-} from "../modules/equipment/core/rules/type-fields";
-import { canonicalSerial } from "../modules/equipment/core/rules/unit-identity";
-import type { Register } from "../modules/equipment/presentation/register-query";
-import { type PanelChecks, PanelPolarityFields } from "./panel-polarity-fields";
-import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
-import { Choice } from "./ui/choice";
+} from "../modules/equipment/core/rules/type-fields.ts";
+import { canonicalSerial } from "../modules/equipment/core/rules/unit-identity.ts";
+import type { Register } from "../modules/equipment/presentation/register-query.ts";
+import { type PanelChecks, PanelPolarityFields } from "./panel-polarity-fields.tsx";
+import { Button } from "./ui/button.tsx";
+import { Checkbox } from "./ui/checkbox.tsx";
+import { Choice } from "./ui/choice.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -28,15 +28,15 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "./ui/dialog";
+} from "./ui/dialog.tsx";
 import {
 	FieldError,
 	fieldAccessibility,
 	submitAccessibleForm,
-} from "./ui/field-error";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
+} from "./ui/field-error.tsx";
+import { Input } from "./ui/input.tsx";
+import { Label } from "./ui/label.tsx";
+import { Textarea } from "./ui/textarea.tsx";
 
 type Action = Workflow["action"];
 type Field = {

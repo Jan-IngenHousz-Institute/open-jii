@@ -4,11 +4,11 @@ import { createServer, type Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { connectOpenjii } from "../../../../testing/openjii-membership";
-import { TERMS_VERSION } from "../../core/models/terms-version";
-import { createAuth } from "./auth.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { connectOpenjii } from "../../../../testing/openjii-membership.ts";
+import { TERMS_VERSION } from "../../core/models/terms-version.ts";
+import { createAuth } from "./auth.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let upstream: Server;
@@ -583,7 +583,7 @@ it("blocks ordinary unlinking and allows only another approved administrator to 
 	expect(events).toHaveLength(1);
 	expect(events[0].actor).toBe("connect-deputy");
 	const { isRetiredProviderIdentity } = await import(
-		"../repositories/admission.repository.server"
+		"../repositories/admission.repository.server.ts"
 	);
 	expect(await isRetiredProviderIdentity(store.db, "github", "90000121")).toBe(
 		true,
@@ -655,7 +655,7 @@ it("refuses closure or ban between preview and confirmation, preserving existing
 });
 it("exports both provider identities and connection time without challenge/session credentials", async () => {
 	const { exportPersonalData } = await import(
-		"../../../privacy/infrastructure/repositories/personal-data.repository.server"
+		"../../../privacy/infrastructure/repositories/personal-data.repository.server.ts"
 	);
 	const exported = await exportPersonalData(store.db, "connect-owner");
 	expect(exported.accounts.map((a) => a.provider)).toEqual(["openjii"]);
@@ -715,7 +715,7 @@ it("owner erasure includes the linked subject in Equipment and Seed text redacti
 	});
 	const owner = drizzle(store.inspect, { schema: s });
 	const { runApprovedErasure } = await import(
-		"../../../privacy/application/services/privacy-owner.server"
+		"../../../privacy/application/services/privacy-owner.server.ts"
 	);
 	expect(
 		await runApprovedErasure(owner, caseId, "connect-deputy", false),

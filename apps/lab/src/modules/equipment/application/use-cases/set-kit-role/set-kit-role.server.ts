@@ -1,9 +1,9 @@
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import type { Workflow, WorkflowRun } from "../../../core/models/workflow";
-import { changeTypeKitRole } from "../../services/kit-roles.server";
+} from "../../../../../common/transaction.server.ts";
+import type { Workflow, WorkflowRun } from "../../../core/models/workflow.ts";
+import { changeTypeKitRole } from "../../services/kit-roles.server.ts";
 export async function setKitRole(
 	tx: Transaction,
 	actor: Actor,

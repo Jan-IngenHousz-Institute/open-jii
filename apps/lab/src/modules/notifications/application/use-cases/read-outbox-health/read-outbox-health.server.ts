@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import { notificationOutbox as outbox } from "../../../../../db/schema";
+import type { Database } from "../../../../../db/client.server.ts";
+import { notificationOutbox as outbox } from "../../../../../db/schema.ts";
 
 // Include retry backoff and active leases: neither makes overdue work delivered.
 // No payload, recipient, channel, identifier or transport error enters metrics.

@@ -6,9 +6,9 @@ import {
 } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
-import { isAdministrationRefusal } from "../../modules/identity/core/rules/administration-messages";
-import { requireRole } from "../../modules/identity/core/rules/auth-policy";
-import { getAdministration } from "../../modules/identity/presentation/auth.functions";
+import { isAdministrationRefusal } from "../../modules/identity/core/rules/administration-messages.ts";
+import { requireRole } from "../../modules/identity/core/rules/auth-policy.ts";
+import { getAdministration } from "../../modules/identity/presentation/auth.functions.ts";
 
 const refuseAdminPage = createIsomorphicFn().server(() => {
 	// Router renders errors with 500 by default; Start reconciles this explicit

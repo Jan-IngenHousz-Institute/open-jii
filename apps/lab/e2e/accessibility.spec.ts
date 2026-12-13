@@ -5,29 +5,29 @@ import { createServer } from "node:net";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { seedDemo } from "../src/db/demo-seed.server";
-import * as s from "../src/db/schema";
-import { parseMarkdown } from "../src/lib/markdown-metadata";
-import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { bootstrapKitRules } from "../src/modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server";
-import { seedAuthorization } from "../src/modules/seeds/application/services/seed-authorization.server";
-import { runSeedCommand } from "../src/modules/seeds/application/services/seed-command.server";
-import { applyStockMovements } from "../src/modules/seeds/application/services/seed-stock.server";
-import { seedWrite } from "../src/modules/seeds/application/services/seed-store.server";
-import { confirmSowings } from "../src/modules/seeds/application/use-cases/confirm-sowings/confirm-sowings.server";
-import { createTrial } from "../src/modules/seeds/application/use-cases/create-trial/create-trial.server";
-import { prepareMetadataSheet } from "../src/modules/seeds/application/use-cases/prepare-metadata-sheet/prepare-metadata-sheet.server";
-import { saveSowingDraft } from "../src/modules/seeds/application/use-cases/save-sowing-draft/save-sowing-draft.server";
+import { seedDemo } from "../src/db/demo-seed.server.ts";
+import * as s from "../src/db/schema.ts";
+import { parseMarkdown } from "../src/lib/markdown-metadata.ts";
+import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { bootstrapKitRules } from "../src/modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server.ts";
+import { seedAuthorization } from "../src/modules/seeds/application/services/seed-authorization.server.ts";
+import { runSeedCommand } from "../src/modules/seeds/application/services/seed-command.server.ts";
+import { applyStockMovements } from "../src/modules/seeds/application/services/seed-stock.server.ts";
+import { seedWrite } from "../src/modules/seeds/application/services/seed-store.server.ts";
+import { confirmSowings } from "../src/modules/seeds/application/use-cases/confirm-sowings/confirm-sowings.server.ts";
+import { createTrial } from "../src/modules/seeds/application/use-cases/create-trial/create-trial.server.ts";
+import { prepareMetadataSheet } from "../src/modules/seeds/application/use-cases/prepare-metadata-sheet/prepare-metadata-sheet.server.ts";
+import { saveSowingDraft } from "../src/modules/seeds/application/use-cases/save-sowing-draft/save-sowing-draft.server.ts";
 import {
 	seedImportColumns,
 	seedImportTemplate,
-} from "../src/modules/seeds/core/models/import";
-import { testDatabase } from "../src/testing/database";
+} from "../src/modules/seeds/core/models/import.ts";
+import { testDatabase } from "../src/testing/database.ts";
 import {
 	connectOpenjii,
 	startOpenjiiMembership,
-} from "../src/testing/openjii-membership";
-import { inspectIncompleteContrast } from "./contrast";
+} from "../src/testing/openjii-membership.ts";
+import { inspectIncompleteContrast } from "./contrast.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let server: ChildProcess | undefined;

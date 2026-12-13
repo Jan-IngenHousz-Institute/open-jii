@@ -7,44 +7,44 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { z } from "zod";
-import { type DataColumn, DataTable } from "../../components/data-table";
-import { EmailPreference } from "../../components/email-preference";
-import { ProposalQueue } from "../../components/proposal-queue";
+import { type DataColumn, DataTable } from "../../components/data-table.tsx";
+import { EmailPreference } from "../../components/email-preference.tsx";
+import { ProposalQueue } from "../../components/proposal-queue.tsx";
 import {
 	RequestActions,
 	RequestBoard,
 	RequestFlowHelp,
 	type RequestRow,
-} from "../../components/request-board";
+} from "../../components/request-board.tsx";
 import {
 	Capacity,
 	localInput,
 	RequestDialog,
 	utcTime,
-} from "../../components/request-dialog";
-import { Button } from "../../components/ui/button";
-import { Checkbox } from "../../components/ui/checkbox";
+} from "../../components/request-dialog.tsx";
+import { Button } from "../../components/ui/button.tsx";
+import { Checkbox } from "../../components/ui/checkbox.tsx";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "../../components/ui/dialog";
-import { Input } from "../../components/ui/input";
-import { WorkflowDialog } from "../../components/workflow-dialog";
-import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client";
-import { runTrackedRequest as runRequest } from "../../modules/analytics/presentation/tracked-commands";
-import type { RequestCommand } from "../../modules/equipment/core/models/request";
-import { locationLabel } from "../../modules/equipment/core/rules/locations";
-import { proposalQueueQuery } from "../../modules/equipment/presentation/proposals-query";
+} from "../../components/ui/dialog.tsx";
+import { Input } from "../../components/ui/input.tsx";
+import { WorkflowDialog } from "../../components/workflow-dialog.tsx";
+import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client.ts";
+import { runTrackedRequest as runRequest } from "../../modules/analytics/presentation/tracked-commands.ts";
+import type { RequestCommand } from "../../modules/equipment/core/models/request.ts";
+import { locationLabel } from "../../modules/equipment/core/rules/locations.ts";
+import { proposalQueueQuery } from "../../modules/equipment/presentation/proposals-query.ts";
 import {
 	type Register,
 	registerQuery,
-} from "../../modules/equipment/presentation/register-query";
-import { requestsQuery } from "../../modules/equipment/presentation/requests-query";
-import { isAdministrator } from "../../modules/identity/core/rules/auth-policy";
-import { administrationQuery } from "../../modules/identity/presentation/administration-query";
+} from "../../modules/equipment/presentation/register-query.ts";
+import { requestsQuery } from "../../modules/equipment/presentation/requests-query.ts";
+import { isAdministrator } from "../../modules/identity/core/rules/auth-policy.ts";
+import { administrationQuery } from "../../modules/identity/presentation/administration-query.ts";
 
 export const Route = createFileRoute("/_protected/requests")({
 	validateSearch: z.object({

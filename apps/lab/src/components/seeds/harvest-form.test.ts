@@ -3,29 +3,29 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { seedGenealogyInput } from "../../modules/seeds/core/models/harvest";
+import { seedGenealogyInput } from "../../modules/seeds/core/models/harvest.ts";
 import {
 	getSeedLotGenealogy,
 	getSeedParentLots,
 	recordSeedCross,
 	recordSeedHarvest,
-} from "../../modules/seeds/presentation/seeds-harvest.functions";
-import { getSeedLabelPacketIds } from "../../modules/seeds/presentation/seeds-labels.functions";
-import { SeedHarvestForm } from "./harvest-form";
-import { SeedLotGenealogy, SeedSowingHarvests } from "./harvest-panels";
-import { SeedLabelQueueProvider, useSeedLabelQueue } from "./label-queue";
+} from "../../modules/seeds/presentation/seeds-harvest.functions.ts";
+import { getSeedLabelPacketIds } from "../../modules/seeds/presentation/seeds-labels.functions.ts";
+import { SeedHarvestForm } from "./harvest-form.tsx";
+import { SeedLotGenealogy, SeedSowingHarvests } from "./harvest-panels.tsx";
+import { SeedLabelQueueProvider, useSeedLabelQueue } from "./label-queue.tsx";
 
-vi.mock("../../modules/seeds/presentation/seeds-labels.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-labels.functions.ts", () => ({
 	getSeedLabelPacketIds: vi.fn(),
 }));
-vi.mock("../../modules/seeds/presentation/seeds-query", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-query.ts", () => ({
 	seedPageRead: (read: () => Promise<unknown>) => read(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({ children }: { children: React.ReactNode }) => h("a", null, children),
 }));
-vi.mock("../../modules/seeds/presentation/seeds-harvest.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-harvest.functions.ts", () => ({
 	recordSeedHarvest: vi.fn(),
 	recordSeedCross: vi.fn(),
 	getSeedParentLots: vi.fn(),

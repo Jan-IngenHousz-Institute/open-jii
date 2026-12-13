@@ -4,14 +4,14 @@ import {
 	SendEmailCommand,
 } from "@aws-sdk/client-sesv2";
 import { eq } from "drizzle-orm";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import { formatEquipmentMessage } from "../../../equipment/core/rules/equipment-notification-messages";
-import { formatIdentityMessage } from "../../../identity/core/rules/identity-notification-messages";
-import { hasCurrentAdmission } from "../../../identity/infrastructure/repositories/admission.repository.server";
-import { readOverdueAllocations } from "../repositories/overdue-allocations.repository.server";
-import type { Delivery } from "./delivery";
-import { decryptWebhook } from "./webhook-secrets.server";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { formatEquipmentMessage } from "../../../equipment/core/rules/equipment-notification-messages.ts";
+import { formatIdentityMessage } from "../../../identity/core/rules/identity-notification-messages.ts";
+import { hasCurrentAdmission } from "../../../identity/infrastructure/repositories/admission.repository.server.ts";
+import { readOverdueAllocations } from "../repositories/overdue-allocations.repository.server.ts";
+import type { Delivery } from "./delivery.ts";
+import { decryptWebhook } from "./webhook-secrets.server.ts";
 
 type Environment = Record<string, string | undefined>;
 export function emailAdapter(environment: Environment) {

@@ -1,7 +1,7 @@
-import { database } from "../src/db/client.server";
-import { DemoSeedRefused, seedDemo } from "../src/db/demo-seed.server";
-import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { bootstrapKitRules } from "../src/modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server";
+import { database } from "../src/db/client.server.ts";
+import { DemoSeedRefused, seedDemo } from "../src/db/demo-seed.server.ts";
+import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { bootstrapKitRules } from "../src/modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server.ts";
 
 type Database = ReturnType<typeof database>["db"];
 type Output = Pick<Console, "info" | "error">;

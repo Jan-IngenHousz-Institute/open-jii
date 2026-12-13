@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Dashboard } from "../../components/dashboard";
-import { registerQuery } from "../../modules/equipment/presentation/register-query";
-import { requestsQuery } from "../../modules/equipment/presentation/requests-query";
+import { Dashboard } from "../../components/dashboard.tsx";
+import { registerQuery } from "../../modules/equipment/presentation/register-query.ts";
+import { requestsQuery } from "../../modules/equipment/presentation/requests-query.ts";
 
 export const Route = createFileRoute("/_protected/dashboard")({
 	loader: async ({ context }) => {

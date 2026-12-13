@@ -1,14 +1,14 @@
 import { inArray } from "drizzle-orm";
 import { z } from "zod";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
 import {
 	readObservationRows,
 	readObservationSowingTargets,
-} from "./observation-read.server";
+} from "./observation-read.server.ts";
 
 /** Export callers must mint scope through Seed authorization; ids never establish access. */
 export async function readSeedSowingObservations(

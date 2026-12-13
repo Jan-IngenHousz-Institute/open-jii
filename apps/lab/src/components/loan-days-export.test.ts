@@ -2,10 +2,10 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { downloadLoanDays } from "../modules/equipment/presentation/loan-days.functions";
-import { LoanDaysExport } from "./loan-days-export";
+import { downloadLoanDays } from "../modules/equipment/presentation/loan-days.functions.ts";
+import { LoanDaysExport } from "./loan-days-export.tsx";
 
-vi.mock("../modules/equipment/presentation/loan-days.functions", () => ({
+vi.mock("../modules/equipment/presentation/loan-days.functions.ts", () => ({
 	downloadLoanDays: vi.fn(),
 }));
 let root: Root;

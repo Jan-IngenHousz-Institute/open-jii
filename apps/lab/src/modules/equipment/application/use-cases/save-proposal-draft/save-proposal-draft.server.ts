@@ -1,25 +1,25 @@
 import { isDeepStrictEqual } from "node:util";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
-import type { Actor } from "../../../../../common/transaction.server";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import {
 	experimentUrl,
 	saveProposalDraftInput,
-} from "../../../core/models/proposal";
-import { proposalDraftProjection } from "../../../core/rules/proposal-draft";
-import { requireProposalTeamSites } from "../../../core/rules/proposal-sites";
-import { requireProposalVersion } from "../../../core/rules/proposal-version";
-import { readProposalConfiguration } from "../../../infrastructure/repositories/proposal-configuration.repository.server";
-import { readProposalContents } from "../../../infrastructure/repositories/proposal-contents.repository.server";
+} from "../../../core/models/proposal.ts";
+import { proposalDraftProjection } from "../../../core/rules/proposal-draft.ts";
+import { requireProposalTeamSites } from "../../../core/rules/proposal-sites.ts";
+import { requireProposalVersion } from "../../../core/rules/proposal-version.ts";
+import { readProposalConfiguration } from "../../../infrastructure/repositories/proposal-configuration.repository.server.ts";
+import { readProposalContents } from "../../../infrastructure/repositories/proposal-contents.repository.server.ts";
 import {
 	requireProposalActor,
 	requireProposalProjectSelection,
-} from "../../services/proposal-authorization.server";
-import { nextProposalReference } from "../../services/proposal-reference.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../services/proposal-authorization.server.ts";
+import { nextProposalReference } from "../../services/proposal-reference.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function saveProposalDraft(
 	db: Database,
 	actor: Actor,

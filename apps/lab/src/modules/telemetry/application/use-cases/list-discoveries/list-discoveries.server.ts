@@ -1,8 +1,8 @@
-import type { Database } from "../../../../../db/client.server";
+import type { Database } from "../../../../../db/client.server.ts";
 import {
 	listOpenDiscoveries,
 	listRegisteredSerials,
-} from "../../../infrastructure/repositories/discoveries.repository.server";
+} from "../../../infrastructure/repositories/discoveries.repository.server.ts";
 
 export async function listDiscoveries(db: Database) {
 	const [candidates, registered] = await Promise.all([

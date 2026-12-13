@@ -8,11 +8,11 @@ import {
 	type SeedImportCells,
 	type SeedImportFields,
 	seedImportColumns,
-} from "../../core/models/import";
+} from "../../core/models/import.ts";
 import {
 	formatSeedAmount,
 	parseSeedAmount,
-} from "../../core/rules/seed-amount";
+} from "../../core/rules/seed-amount.ts";
 
 export function importHash(value: string) {
 	return createHash("sha256").update(value).digest("hex");

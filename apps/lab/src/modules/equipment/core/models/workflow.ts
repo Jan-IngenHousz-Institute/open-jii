@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { typeFieldSchema, typeFieldValues } from "../rules/type-fields";
+import { typeFieldSchema, typeFieldValues } from "../rules/type-fields.ts";
 export const statuses = [
 	"available",
 	"allocated",

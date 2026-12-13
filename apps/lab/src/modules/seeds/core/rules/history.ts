@@ -1,4 +1,4 @@
-import type { SeedHistoryEvent, SeedHistoryFilter } from "../models/history";
+import type { SeedHistoryEvent, SeedHistoryFilter } from "../models/history.ts";
 
 export function groupSeedHistory(
 	events: readonly SeedHistoryEvent[],

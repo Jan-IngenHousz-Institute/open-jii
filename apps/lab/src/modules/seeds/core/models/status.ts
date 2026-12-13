@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { SeedStockUnit } from "../rules/seed-amount";
+import type { SeedStockUnit } from "../rules/seed-amount.ts";
 
 export type SeedLotAttention = "unknown" | "normal" | "low" | "used_up";
 

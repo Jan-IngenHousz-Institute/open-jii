@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { kitBasis, kitCondition, kitParametersSchema } from "./kit-rule";
-import { proposalSetting } from "./proposal";
+import { kitBasis, kitCondition, kitParametersSchema } from "./kit-rule.ts";
+import { proposalSetting } from "./proposal.ts";
 
 const key = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
 const base = {

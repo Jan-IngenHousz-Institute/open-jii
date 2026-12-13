@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import * as s from "../../../../db/schema";
-import { proposalSupportContext } from "../../../../testing/proposal-support";
-import { cancelOwnProposal } from "../use-cases/cancel-own-proposal/cancel-own-proposal.server";
-import { copyOwnProposal } from "../use-cases/copy-own-proposal/copy-own-proposal.server";
-import { postProposalMessage } from "../use-cases/post-proposal-message/post-proposal-message.server";
-import { previewProposal } from "../use-cases/preview-proposal/preview-proposal.server";
-import { readProposal } from "../use-cases/read-proposal/read-proposal.server";
-import { saveProposalDraft } from "../use-cases/save-proposal-draft/save-proposal-draft.server";
-import { submitProposal } from "../use-cases/submit-proposal/submit-proposal.server";
-import { reviewProposal } from "./proposal-review.server";
+import * as s from "../../../../db/schema.ts";
+import { proposalSupportContext } from "../../../../testing/proposal-support.ts";
+import { cancelOwnProposal } from "../use-cases/cancel-own-proposal/cancel-own-proposal.server.ts";
+import { copyOwnProposal } from "../use-cases/copy-own-proposal/copy-own-proposal.server.ts";
+import { postProposalMessage } from "../use-cases/post-proposal-message/post-proposal-message.server.ts";
+import { previewProposal } from "../use-cases/preview-proposal/preview-proposal.server.ts";
+import { readProposal } from "../use-cases/read-proposal/read-proposal.server.ts";
+import { saveProposalDraft } from "../use-cases/save-proposal-draft/save-proposal-draft.server.ts";
+import { submitProposal } from "../use-cases/submit-proposal/submit-proposal.server.ts";
+import { reviewProposal } from "./proposal-review.server.ts";
 
 const day = 24 * 60 * 60 * 1000;
 

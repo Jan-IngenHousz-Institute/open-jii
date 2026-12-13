@@ -3,7 +3,7 @@ import {
 	RETENTION_MAX_BYTES,
 	retentionDigest,
 	retentionManifest,
-} from "../../core/models/retention";
+} from "../../core/models/retention.ts";
 
 function canonical(value: unknown): string {
 	if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;

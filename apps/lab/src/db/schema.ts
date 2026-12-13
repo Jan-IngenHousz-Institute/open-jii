@@ -34,15 +34,15 @@ import type {
 	KitNotice,
 	KitParameters,
 	KitRule,
-} from "../modules/equipment/core/models/kit-rule";
+} from "../modules/equipment/core/models/kit-rule.ts";
 import type {
 	ProposalDraftState,
 	ProposalMeasure,
 	ProposalSetting,
 	ProposalStatus,
-} from "../modules/equipment/core/models/proposal";
-import type { FieldValues, TypeFields } from "../modules/equipment/core/rules/type-fields";
-import type { TelemetryHealth } from "../modules/telemetry/core/models/telemetry";
+} from "../modules/equipment/core/models/proposal.ts";
+import type { FieldValues, TypeFields } from "../modules/equipment/core/rules/type-fields.ts";
+import type { TelemetryHealth } from "../modules/telemetry/core/models/telemetry.ts";
 
 const id = () => uuid("id").defaultRandom().primaryKey();
 const ts = (name: string) => timestamp(name, { withTimezone: true });
@@ -713,7 +713,7 @@ export const unregisteredDevices = pgTable(
 		lastSeenAt: ts("last_seen_at").notNull(),
 		catalog: text("catalog").notNull(),
 		experimentProvenance: jsonb("experiment_provenance").$type<
-			import("../modules/equipment/core/rules/source-links").DiscoveryExperimentProvenance
+			import("../modules/equipment/core/rules/source-links.ts").DiscoveryExperimentProvenance
 		>(),
 		sampleName: text("sample_name"),
 		dismissedAt: ts("dismissed_at"),
@@ -738,11 +738,11 @@ export const notificationPreferences = pgTable("notification_preferences", {
 });
 export const notificationSettings = pgTable("notification_settings", {
 	channel: text("channel")
-		.$type<import("../modules/notifications/core/models/notification").Channel>()
+		.$type<import("../modules/notifications/core/models/notification.ts").Channel>()
 		.primaryKey(),
 	enabled: boolean("enabled").notNull().default(false),
 	events: jsonb("events")
-		.$type<import("../modules/notifications/core/models/notification").NotificationEvent[]>()
+		.$type<import("../modules/notifications/core/models/notification.ts").NotificationEvent[]>()
 		.notNull()
 		.default([]),
 	encryptedWebhook: text("encrypted_webhook"),
@@ -755,13 +755,13 @@ export const notificationOutbox = pgTable(
 		id: id(),
 		eventId: uuid("event_id").references(() => events.id),
 		channel: text("channel")
-			.$type<import("../modules/notifications/core/models/notification").Channel>()
+			.$type<import("../modules/notifications/core/models/notification.ts").Channel>()
 			.notNull(),
 		recipientUserId: text("recipient_user_id").references(() => user.id, {
 			onDelete: "cascade",
 		}),
 		message: jsonb("message")
-			.$type<import("../modules/notifications/core/models/notification").NotificationMessage>()
+			.$type<import("../modules/notifications/core/models/notification.ts").NotificationMessage>()
 			.notNull(),
 		status: text("status")
 			.$type<"pending" | "sending" | "sent" | "failed" | "skipped">()
@@ -855,12 +855,12 @@ export const telemetryPrivacySuppressions = pgTable(
 	},
 );
 
-export * from "./retention-schema";
-export * from "./seed-observations-schema";
-export * from "./seeds-genotype-assignment-schema";
-export * from "./seeds-harvest-schema";
-export * from "./seeds-import-schema";
-export * from "./seeds-metadata-schema";
-export * from "./seeds-schema";
-export * from "./seeds-stock-schema";
-export * from "./seeds-trials-schema";
+export * from "./retention-schema.ts";
+export * from "./seed-observations-schema.ts";
+export * from "./seeds-genotype-assignment-schema.ts";
+export * from "./seeds-harvest-schema.ts";
+export * from "./seeds-import-schema.ts";
+export * from "./seeds-metadata-schema.ts";
+export * from "./seeds-schema.ts";
+export * from "./seeds-stock-schema.ts";
+export * from "./seeds-trials-schema.ts";

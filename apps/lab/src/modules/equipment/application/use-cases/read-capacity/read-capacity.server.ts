@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
-import type { Transaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+import type { Transaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import {
 	deliveredRoots,
 	overlaps,
-} from "../../services/request-delivery.server";
+} from "../../services/request-delivery.server.ts";
 export async function availableCapacity(
 	db: Database | Transaction,
 	input: {

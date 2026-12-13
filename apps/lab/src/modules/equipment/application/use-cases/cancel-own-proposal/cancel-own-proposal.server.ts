@@ -1,16 +1,16 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
-import type { Actor } from "../../../../../common/transaction.server";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { isAdministrator } from "../../../../identity/core/rules/auth-policy";
-import { cancelProposalInput } from "../../../core/models/proposal";
-import { requireProposalVersion } from "../../../core/rules/proposal-version";
-import { proposalRecordById } from "../../services/proposal-access.server";
-import { requireProposalActor } from "../../services/proposal-authorization.server";
-import { closeCompletedProposal } from "../../services/proposal-lifecycle.server";
-import { writeEvent } from "../../services/register-events.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { isAdministrator } from "../../../../identity/core/rules/auth-policy.ts";
+import { cancelProposalInput } from "../../../core/models/proposal.ts";
+import { requireProposalVersion } from "../../../core/rules/proposal-version.ts";
+import { proposalRecordById } from "../../services/proposal-access.server.ts";
+import { requireProposalActor } from "../../services/proposal-authorization.server.ts";
+import { closeCompletedProposal } from "../../services/proposal-lifecycle.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function cancelOwnProposal(
 	db: Database,
 	actor: Actor,

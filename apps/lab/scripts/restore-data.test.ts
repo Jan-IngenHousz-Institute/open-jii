@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../src/db/schema";
-import { executeWorkflow } from "../src/modules/equipment/application/services/register-workflow.server";
-import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { testDatabase } from "../src/testing/database";
+import * as s from "../src/db/schema.ts";
+import { executeWorkflow } from "../src/modules/equipment/application/services/register-workflow.server.ts";
+import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { testDatabase } from "../src/testing/database.ts";
 import {
 	acceptRestoredData,
 	RestoreAcceptanceFailure,
 	restoreFailureMarker,
-} from "./restore-acceptance";
+} from "./restore-acceptance.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => {

@@ -1,15 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
-import { database } from "../../../db/client.server";
-import { listMetadataSheetHistory } from "../application/use-cases/list-metadata-sheet-history/list-metadata-sheet-history.server";
-import { prepareMetadataSheet } from "../application/use-cases/prepare-metadata-sheet/prepare-metadata-sheet.server";
-import { previewMetadataSheet } from "../application/use-cases/preview-metadata-sheet/preview-metadata-sheet.server";
+import { database } from "../../../db/client.server.ts";
+import { listMetadataSheetHistory } from "../application/use-cases/list-metadata-sheet-history/list-metadata-sheet-history.server.ts";
+import { prepareMetadataSheet } from "../application/use-cases/prepare-metadata-sheet/prepare-metadata-sheet.server.ts";
+import { previewMetadataSheet } from "../application/use-cases/preview-metadata-sheet/preview-metadata-sheet.server.ts";
 import {
 	metadataTrialInput,
 	prepareSeedMetadataInput,
 	seedMetadataHistoryInput,
-} from "../core/models/metadata";
-import { metadataInput } from "../core/rules/metadata-input";
-import { requestSeedAuthorization } from "./seeds.functions";
+} from "../core/models/metadata.ts";
+import { metadataInput } from "../core/rules/metadata-input.ts";
+import { requestSeedAuthorization } from "./seeds.functions.ts";
 
 export const getSeedMetadataPreview = createServerFn({ method: "GET" })
 	.validator((raw: unknown) => metadataInput(metadataTrialInput, raw))

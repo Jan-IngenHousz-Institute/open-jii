@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AccessLink, PageIntro, Section } from "../components/marketing";
-import { PublicLayout } from "../components/public-layout";
-import { Markdown } from "../lib/markdown";
-import { aboutCopy as copy } from "../lib/marketing-content";
-import { publicMeta } from "../lib/public-meta";
+import { AccessLink, PageIntro, Section } from "../components/marketing.tsx";
+import { PublicLayout } from "../components/public-layout.tsx";
+import { Markdown } from "../lib/markdown.tsx";
+import { aboutCopy as copy } from "../lib/marketing-content.ts";
+import { publicMeta } from "../lib/public-meta.ts";
 export const Route = createFileRoute("/about")({
 	head: () => publicMeta(copy.data.title, copy.data.description),
 	component: About,

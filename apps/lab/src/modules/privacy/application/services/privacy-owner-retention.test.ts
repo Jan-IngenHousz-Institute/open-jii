@@ -2,13 +2,13 @@ import { randomUUID } from "node:crypto";
 import { eq, getTableName } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { retentionCategories } from "../../core/models/retention";
-import { createRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server";
-import { seedPrivacyRegistry } from "../../infrastructure/repositories/seeds-privacy-registry.server";
-import { runOwnerRetentionCommand } from "./privacy-owner.server";
-import { registerRetentionSnapshot } from "./retention-ledger.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { retentionCategories } from "../../core/models/retention.ts";
+import { createRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server.ts";
+import { seedPrivacyRegistry } from "../../infrastructure/repositories/seeds-privacy-registry.server.ts";
+import { runOwnerRetentionCommand } from "./privacy-owner.server.ts";
+import { registerRetentionSnapshot } from "./retention-ledger.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const admin = "runner-admin",

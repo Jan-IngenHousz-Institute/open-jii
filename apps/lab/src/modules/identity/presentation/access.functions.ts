@@ -1,14 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
-import { database } from "../../../db/client.server";
-import { decideAccess } from "../application/use-cases/decide-access/decide-access.server";
-import { ownAccessRequest } from "../application/use-cases/get-own-access-request/get-own-access-request.server";
-import { submitAccessRequest } from "../application/use-cases/submit-access-request/submit-access-request.server";
+import { database } from "../../../db/client.server.ts";
+import { decideAccess } from "../application/use-cases/decide-access/decide-access.server.ts";
+import { ownAccessRequest } from "../application/use-cases/get-own-access-request/get-own-access-request.server.ts";
+import { submitAccessRequest } from "../application/use-cases/submit-access-request/submit-access-request.server.ts";
 import {
 	accessDecisionInput,
 	accessRequestInput,
-} from "../core/models/access-request";
-import { requireTerms } from "../infrastructure/repositories/terms.repository.server";
-import { ensureAdmin, getSession } from "./auth.functions";
+} from "../core/models/access-request.ts";
+import { requireTerms } from "../infrastructure/repositories/terms.repository.server.ts";
+import { ensureAdmin, getSession } from "./auth.functions.ts";
 
 // Pending identities may only read and submit their own access request.
 export const getOwnAccessRequest = createServerFn({ method: "GET" }).handler(

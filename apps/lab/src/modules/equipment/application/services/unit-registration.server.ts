@@ -1,16 +1,16 @@
 import { eq, sql } from "drizzle-orm";
-import type { Actor, Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import type { RegisterInput } from "../../core/models/workflow";
-import { validateTypeFields } from "../../core/rules/type-fields";
-import { canonicalSerial } from "../../core/rules/unit-identity";
-import { assertUsable } from "../../core/rules/unit-status";
+import type { Actor, Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { RegisterInput } from "../../core/models/workflow.ts";
+import { validateTypeFields } from "../../core/rules/type-fields.ts";
+import { canonicalSerial } from "../../core/rules/unit-identity.ts";
+import { assertUsable } from "../../core/rules/unit-status.ts";
 import {
 	findUnitByTag,
 	findUnitType,
-} from "../../infrastructure/repositories/units.repository.server";
-import { changeKitMembership } from "./kit-membership.server";
-import { writeEvent } from "./register-events.server";
+} from "../../infrastructure/repositories/units.repository.server.ts";
+import { changeKitMembership } from "./kit-membership.server.ts";
+import { writeEvent } from "./register-events.server.ts";
 export async function registerUnit(
 	tx: Transaction,
 	actor: Actor,

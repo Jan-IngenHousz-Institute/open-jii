@@ -1,7 +1,7 @@
-import type { Transaction } from "../../../../common/transaction.server";
-import type { ProposalRecord } from "../../core/models/proposal";
-import { proposalLoanWindow } from "../../core/rules/proposal-window";
-import { availableCapacity } from "../use-cases/read-capacity/read-capacity.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { ProposalRecord } from "../../core/models/proposal.ts";
+import { proposalLoanWindow } from "../../core/rules/proposal-window.ts";
+import { availableCapacity } from "../use-cases/read-capacity/read-capacity.server.ts";
 export async function proposalCapacityWarnings(
 	tx: Transaction,
 	proposal: ProposalRecord,

@@ -1,11 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { maintainProposals } from "../../../../equipment/application/use-cases/maintain-proposals/maintain-proposals.server";
-import { configuredDelivery } from "../../../infrastructure/adapters/notification-delivery.server";
-import { deliverOutbox } from "../deliver-outbox/deliver-outbox.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { maintainProposals } from "../../../../equipment/application/use-cases/maintain-proposals/maintain-proposals.server.ts";
+import { configuredDelivery } from "../../../infrastructure/adapters/notification-delivery.server.ts";
+import { deliverOutbox } from "../deliver-outbox/deliver-outbox.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let allocationId: string;

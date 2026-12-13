@@ -1,7 +1,7 @@
 import { jsx } from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Markdown, parseMarkdown } from "./markdown";
+import { Markdown, parseMarkdown } from "./markdown.tsx";
 
 describe("repository Markdown", () => {
 	it("separates flat YAML metadata from the body, including CRLF input", () => {

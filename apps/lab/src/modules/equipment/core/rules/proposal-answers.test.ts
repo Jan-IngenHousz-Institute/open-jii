@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { proposalDraftContext } from "../../../../testing/proposal-drafts";
+import { proposalDraftContext } from "../../../../testing/proposal-drafts.ts";
 import {
 	completeProposalAnswers,
 	emptyProposalDraft,
-} from "./proposal-answers";
+} from "./proposal-answers.ts";
 
 describe("proposalDraftContext", () => {
 	const context = proposalDraftContext();

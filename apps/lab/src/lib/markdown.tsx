@@ -1,8 +1,8 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ScrollRegion } from "../components/ui/scroll-region";
+import { ScrollRegion } from "../components/ui/scroll-region.tsx";
 
-export { parseMarkdown } from "./markdown-metadata";
+export { parseMarkdown } from "./markdown-metadata.ts";
 
 /** Raw HTML is ignored. React escapes text and react-markdown filters unsafe URLs. */
 export function Markdown({

@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { eq, getTableName } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { runApprovedErasure } from "../../application/services/privacy-owner.server";
-import { exportPersonalData } from "./personal-data.repository.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { runApprovedErasure } from "../../application/services/privacy-owner.server.ts";
+import { exportPersonalData } from "./personal-data.repository.server.ts";
 import {
 	assertSeedPrivacyReview,
 	authoredSeedTables,
-} from "./seeds-privacy.repository.server";
+} from "./seeds-privacy.repository.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const subject = "seed-privacy-subject";

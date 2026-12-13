@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { getAccountConnections } from "../../modules/identity/presentation/account-connections.functions";
-import { authClient } from "../../modules/identity/presentation/auth-client";
-import { Button } from "../ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { getAccountConnections } from "../../modules/identity/presentation/account-connections.functions.ts";
+import { authClient } from "../../modules/identity/presentation/auth-client.ts";
+import { Button } from "../ui/button.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "../ui/card.tsx";
 
 type Preview = {
 	challenge: string;

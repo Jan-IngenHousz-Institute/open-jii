@@ -1,20 +1,20 @@
 import { HotkeysProvider } from "@tanstack/react-hotkeys";
 import { useId, useState } from "react";
-import type { RequestBoard as BoardData } from "../modules/equipment/application/use-cases/read-request-board/read-request-board.server";
-import type { RequestCommand } from "../modules/equipment/core/models/request";
-import { locationLabel } from "../modules/equipment/core/rules/locations";
-import type { Register } from "../modules/equipment/presentation/register-query";
-import { utcTime } from "./request-dialog";
-import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import type { RequestBoard as BoardData } from "../modules/equipment/application/use-cases/read-request-board/read-request-board.server.ts";
+import type { RequestCommand } from "../modules/equipment/core/models/request.ts";
+import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
+import type { Register } from "../modules/equipment/presentation/register-query.ts";
+import { utcTime } from "./request-dialog.tsx";
+import { Badge } from "./ui/badge.tsx";
+import { Button } from "./ui/button.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "./ui/dialog";
+} from "./ui/dialog.tsx";
 
 export type RequestRow = BoardData["requests"][number];
 type Actions = {

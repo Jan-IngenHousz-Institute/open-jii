@@ -2,10 +2,10 @@ import { eq } from "drizzle-orm";
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import type { RequestCommandData } from "../../../core/models/request";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { RequestCommandData } from "../../../core/models/request.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function cancelReservation(
 	tx: Transaction,
 	actor: Actor,

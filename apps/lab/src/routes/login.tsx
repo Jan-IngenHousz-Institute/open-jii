@@ -1,27 +1,27 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
-import { OpenJiiLogo } from "../components/openjii-logo";
-import { PublicLayout } from "../components/public-layout";
-import { Button } from "../components/ui/button";
+import { OpenJiiLogo } from "../components/openjii-logo.tsx";
+import { PublicLayout } from "../components/public-layout.tsx";
+import { Button } from "../components/ui/button.tsx";
 import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-} from "../components/ui/card";
-import { Markdown } from "../lib/markdown";
-import { loginCopy } from "../lib/marketing-content";
-import { publicMeta } from "../lib/public-meta";
-import { loginDestination } from "../modules/identity/core/rules/auth-policy";
+} from "../components/ui/card.tsx";
+import { Markdown } from "../lib/markdown.tsx";
+import { loginCopy } from "../lib/marketing-content.ts";
+import { publicMeta } from "../lib/public-meta.ts";
+import { loginDestination } from "../modules/identity/core/rules/auth-policy.ts";
 import {
 	getLoginProviders,
 	getOpenjiiSessionNotice,
 	getSession,
-} from "../modules/identity/presentation/auth.functions";
-import { authClient } from "../modules/identity/presentation/auth-client";
-import { continueWithOpenjii } from "../modules/identity/presentation/openjii-signin";
-import { SigninError } from "../modules/identity/presentation/signin-error";
+} from "../modules/identity/presentation/auth.functions.ts";
+import { authClient } from "../modules/identity/presentation/auth-client.ts";
+import { continueWithOpenjii } from "../modules/identity/presentation/openjii-signin.ts";
+import { SigninError } from "../modules/identity/presentation/signin-error.tsx";
 export const Route = createFileRoute("/login")({
 	validateSearch: (search) => ({
 		redirect: typeof search.redirect === "string" ? search.redirect : undefined,

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { termsLoginReturn, termsReturnSearch } from "./terms-return";
+import { termsLoginReturn, termsReturnSearch } from "./terms-return.ts";
 
 it("keeps the ordinary terms path and dashboard destination without a return parameter", () => {
 	expect(termsReturnSearch.parse({})).toEqual({ redirect: "/dashboard" });

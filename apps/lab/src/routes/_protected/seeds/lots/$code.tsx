@@ -1,17 +1,17 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { SeedGenotypeAssignment } from "../../../../components/seeds/genotype-assignment";
-import { SeedLotGenealogy } from "../../../../components/seeds/harvest-panels";
-import { SeedQueueLabelsButton } from "../../../../components/seeds/label-queue";
-import { SeedLotHistory } from "../../../../components/seeds/lot-history";
-import { SeedLotObservations } from "../../../../components/seeds/lot-observations";
-import { SeedLotTrials } from "../../../../components/seeds/lot-trials";
-import { SeedStatusPanel } from "../../../../components/seeds/status-panel";
-import { SeedStockPanel } from "../../../../components/seeds/stock-panel";
-import { SeedStoragePanel } from "../../../../components/seeds/storage-panel";
-import { seedHistorySearch } from "../../../../modules/seeds/core/models/history";
-import { seedLotHistoryQuery } from "../../../../modules/seeds/presentation/seeds-history-query";
-import { seedLotQuery } from "../../../../modules/seeds/presentation/seeds-query";
+import { SeedGenotypeAssignment } from "../../../../components/seeds/genotype-assignment.tsx";
+import { SeedLotGenealogy } from "../../../../components/seeds/harvest-panels.tsx";
+import { SeedQueueLabelsButton } from "../../../../components/seeds/label-queue.tsx";
+import { SeedLotHistory } from "../../../../components/seeds/lot-history.tsx";
+import { SeedLotObservations } from "../../../../components/seeds/lot-observations.tsx";
+import { SeedLotTrials } from "../../../../components/seeds/lot-trials.tsx";
+import { SeedStatusPanel } from "../../../../components/seeds/status-panel.tsx";
+import { SeedStockPanel } from "../../../../components/seeds/stock-panel.tsx";
+import { SeedStoragePanel } from "../../../../components/seeds/storage-panel.tsx";
+import { seedHistorySearch } from "../../../../modules/seeds/core/models/history.ts";
+import { seedLotHistoryQuery } from "../../../../modules/seeds/presentation/seeds-history-query.ts";
+import { seedLotQuery } from "../../../../modules/seeds/presentation/seeds-query.ts";
 export const Route = createFileRoute("/_protected/seeds/lots/$code")({
 	validateSearch: seedHistorySearch,
 	loader: async ({ context, params }) => {

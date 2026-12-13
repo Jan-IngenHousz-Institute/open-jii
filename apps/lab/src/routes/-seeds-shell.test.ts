@@ -7,7 +7,7 @@ import {
 	Outlet,
 } from "@tanstack/react-router";
 import { beforeEach, expect, it, vi } from "vitest";
-import { termsReturnSearch } from "../modules/identity/core/rules/terms-return";
+import { termsReturnSearch } from "../modules/identity/core/rules/terms-return.ts";
 
 const access = vi.hoisted(() => ({
 	status: "approved",
@@ -16,23 +16,23 @@ const access = vi.hoisted(() => ({
 	telemetry: vi.fn(async () => ({ enabled: false, message: null })),
 }));
 
-vi.mock("../modules/identity/presentation/auth.functions", () => ({
+vi.mock("../modules/identity/presentation/auth.functions.ts", () => ({
 	getOpenProposalsAvailability: async () => access.proposals,
 	getSession: async () => ({
 		user: { id: "fixture", accessStatus: access.status },
 		needsTerms: access.needsTerms,
 	}),
 }));
-vi.mock("../modules/telemetry/presentation/telemetry.functions", () => ({
+vi.mock("../modules/telemetry/presentation/telemetry.functions.ts", () => ({
 	getTelemetryAvailability: access.telemetry,
 }));
-vi.mock("../modules/seeds/presentation/seeds.functions", () => ({
+vi.mock("../modules/seeds/presentation/seeds.functions.ts", () => ({
 	getSeedsAvailability: async () => {
 		throw new Error("Seeds RPC transport failed");
 	},
 }));
 
-import { Route as protectedRoute } from "./_protected";
+import { Route as protectedRoute } from "./_protected.tsx";
 
 function routerFor(path: string) {
 	const root = createRootRoute({ component: Outlet });

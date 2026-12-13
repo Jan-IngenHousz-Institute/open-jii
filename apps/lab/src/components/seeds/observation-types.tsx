@@ -5,14 +5,14 @@ import { useRef, useState } from "react";
 import {
 	germinationDefinition,
 	observationDefinition,
-} from "../../modules/seeds/core/models/observation";
+} from "../../modules/seeds/core/models/observation.ts";
 import {
 	getSeedObservationTypes,
 	saveSeedObservationType,
-} from "../../modules/seeds/presentation/seeds-observations.functions";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
+} from "../../modules/seeds/presentation/seeds-observations.functions.ts";
+import { Button } from "../ui/button.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
 
 type TypeRow = Awaited<ReturnType<typeof getSeedObservationTypes>>[number];
 export function SeedObservationTypes({

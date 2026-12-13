@@ -2,11 +2,11 @@ import { eq } from "drizzle-orm";
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import type { RequestCommandData } from "../../../core/models/request";
-import { closeCompletedProposal } from "../../services/proposal-lifecycle.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { RequestCommandData } from "../../../core/models/request.ts";
+import { closeCompletedProposal } from "../../services/proposal-lifecycle.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function decideRequest(
 	tx: Transaction,
 	actor: Actor,

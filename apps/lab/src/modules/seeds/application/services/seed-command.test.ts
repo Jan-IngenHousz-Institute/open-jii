@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { listLotEventRecords } from "../use-cases/list-lot-event-records/list-lot-event-records.server";
-import { seedAuthorization } from "./seed-authorization.server";
-import { runSeedCommand } from "./seed-command.server";
-import { seedWrite } from "./seed-store.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { listLotEventRecords } from "../use-cases/list-lot-event-records/list-lot-event-records.server.ts";
+import { seedAuthorization } from "./seed-authorization.server.ts";
+import { runSeedCommand } from "./seed-command.server.ts";
+import { seedWrite } from "./seed-store.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let authorize: ReturnType<typeof seedAuthorization>;

@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { prepareSeedMetadataInput } from "../../../core/models/metadata";
-import { orderedMetadataFields } from "../../../core/rules/metadata-fields";
-import { metadataInput } from "../../../core/rules/metadata-input";
-import { seedMetadataWorkbook } from "../../../infrastructure/adapters/metadata-workbook.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { prepareSeedMetadataInput } from "../../../core/models/metadata.ts";
+import { orderedMetadataFields } from "../../../core/rules/metadata-fields.ts";
+import { metadataInput } from "../../../core/rules/metadata-input.ts";
+import { seedMetadataWorkbook } from "../../../infrastructure/adapters/metadata-workbook.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
 import {
 	runSeedCommand,
 	SeedCommandConflict,
-} from "../../services/seed-command.server";
-import { seedWrite } from "../../services/seed-store.server";
-import { readSeedTrialSnapshot } from "../../services/trial-snapshot.server";
+} from "../../services/seed-command.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
+import { readSeedTrialSnapshot } from "../../services/trial-snapshot.server.ts";
 
 export function prepareMetadataSheet(
 	db: Database,

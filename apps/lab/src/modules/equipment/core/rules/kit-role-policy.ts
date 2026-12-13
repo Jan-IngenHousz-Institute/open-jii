@@ -1,4 +1,4 @@
-import type { KitCountRole, KitRule } from "../models/kit-rule";
+import type { KitCountRole, KitRule } from "../models/kit-rule.ts";
 
 type MappedRule = Pick<KitRule, "key" | "countRole" | "itemKind" | "active"> & {
 	assetTypeKey: string | null;

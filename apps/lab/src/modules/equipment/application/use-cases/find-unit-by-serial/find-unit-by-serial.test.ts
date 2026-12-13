@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { assets, assetTypes } from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { resolveDeviceAsset } from "./find-unit-by-serial.server";
+import { assets, assetTypes } from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { resolveDeviceAsset } from "./find-unit-by-serial.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => {

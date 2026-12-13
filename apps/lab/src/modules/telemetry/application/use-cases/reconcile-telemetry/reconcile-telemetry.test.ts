@@ -1,20 +1,20 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { executeWorkflow } from "../../../../equipment/application/services/register-workflow.server";
-import { acceptObservedMembership } from "../../../../equipment/application/use-cases/accept-observed-kit/accept-observed-kit.server";
-import { bootstrapTypes } from "../../../../equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { readRegister } from "../../../../equipment/application/use-cases/read-register/read-register.server";
-import { readTimeline } from "../../../../equipment/application/use-cases/read-unit-timeline/read-unit-timeline.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { executeWorkflow } from "../../../../equipment/application/services/register-workflow.server.ts";
+import { acceptObservedMembership } from "../../../../equipment/application/use-cases/accept-observed-kit/accept-observed-kit.server.ts";
+import { bootstrapTypes } from "../../../../equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { readRegister } from "../../../../equipment/application/use-cases/read-register/read-register.server.ts";
+import { readTimeline } from "../../../../equipment/application/use-cases/read-unit-timeline/read-unit-timeline.server.ts";
 import type {
 	TelemetryBatch,
 	TelemetryObservation,
-} from "../../../core/models/telemetry";
-import { TelemetrySourceError } from "../../../infrastructure/adapters/fleet-tables.server";
-import { runTelemetrySync } from "../run-telemetry-sync/run-telemetry-sync.server";
-import { applyTelemetry } from "./reconcile-telemetry.server";
+} from "../../../core/models/telemetry.ts";
+import { TelemetrySourceError } from "../../../infrastructure/adapters/fleet-tables.server.ts";
+import { runTelemetrySync } from "../run-telemetry-sync/run-telemetry-sync.server.ts";
+import { applyTelemetry } from "./reconcile-telemetry.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const actor = { id: "telemetry-test", role: "admin" };
@@ -762,7 +762,7 @@ it("unavailable rollback bookkeeping leaves a durable attempt for later orphan r
 
 it("does not recollect an erased operator or coordinates while measurements and firmware keep updating", async () => {
 	const { operatorIdentifierHash } = await import(
-		"../../../../privacy/core/rules/privacy-identifiers.server"
+		"../../../../privacy/core/rules/privacy-identifiers.server.ts"
 	);
 	const operatorId = "f4dc0af4-7281-46c6-8f04-933bdcb8d799";
 	const owner = drizzle(store.inspect, { schema: s });

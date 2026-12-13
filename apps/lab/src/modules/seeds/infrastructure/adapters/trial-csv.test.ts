@@ -5,7 +5,7 @@ import {
 	seedTrialCsv,
 	seedTrialCsvColumns,
 	seedTrialCsvLimits,
-} from "./trial-csv.server";
+} from "./trial-csv.server.ts";
 
 describe("trial CSV", () => {
 	it("writes one fixed header and preserves exact identifiers and multiline quoted cells", () => {

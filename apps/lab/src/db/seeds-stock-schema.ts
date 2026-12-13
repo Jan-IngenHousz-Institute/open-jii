@@ -11,8 +11,8 @@ import {
 	unique,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "./schema";
-import { seedCollections, seedCommands, seedPackets } from "./seeds-schema";
+import { user } from "./schema.ts";
+import { seedCollections, seedCommands, seedPackets } from "./seeds-schema.ts";
 
 export const seedStockMovements = pgTable(
 	"seed_stock_movements",

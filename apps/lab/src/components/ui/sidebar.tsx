@@ -3,25 +3,25 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Slot as SlotPrimitive } from "radix-ui";
 import * as React from "react";
 
-import { useIsMobile } from "../../hooks/use-mobile";
-import { cn } from "../../lib/utils";
-import { Button } from "./button";
-import { Input } from "./input";
-import { Separator } from "./separator";
+import { useIsMobile } from "../../hooks/use-mobile.tsx";
+import { cn } from "../../lib/utils.ts";
+import { Button } from "./button.tsx";
+import { Input } from "./input.tsx";
+import { Separator } from "./separator.tsx";
 import {
 	Sheet,
 	SheetContent,
 	SheetDescription,
 	SheetHeader,
 	SheetTitle,
-} from "./sheet";
-import { Skeleton } from "./skeleton";
+} from "./sheet.tsx";
+import { Skeleton } from "./skeleton.tsx";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipProvider,
 	TooltipTrigger,
-} from "./tooltip";
+} from "./tooltip.tsx";
 
 const SIDEBAR_STORAGE_KEY = "openjii.sidebar";
 

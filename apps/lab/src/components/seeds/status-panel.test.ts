@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { DataTable } from "../data-table";
-import { SeedCollectionDefaultsPanel, SeedStatusPanel } from "./status-panel";
+import { DataTable } from "../data-table.tsx";
+import { SeedCollectionDefaultsPanel, SeedStatusPanel } from "./status-panel.tsx";
 
 const rpc = vi.hoisted(() => ({
 	lot: vi.fn(),
@@ -15,7 +15,7 @@ const rpc = vi.hoisted(() => ({
 	settings: vi.fn(),
 	defaults: vi.fn(),
 }));
-vi.mock("../../modules/seeds/presentation/seeds-status.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-status.functions.ts", () => ({
 	getSeedLotStatus: rpc.lot,
 	setSeedLotLifecycle: rpc.lifecycle,
 	setSeedLotThreshold: rpc.threshold,
@@ -242,7 +242,7 @@ it("shows collection defaults read-only for a member and validates each unit bef
 it("maps a status-loader authorization failure to the login redirect", async () => {
 	rpc.lists.mockRejectedValue(new Error("Unauthorized"));
 	const { seedLotStatusesQuery } = await import(
-		"../../modules/seeds/presentation/seeds-status-query"
+		"../../modules/seeds/presentation/seeds-status-query.ts"
 	);
 	await expect(
 		client.fetchQuery(seedLotStatusesQuery(["seeds", "member", "collection"])),

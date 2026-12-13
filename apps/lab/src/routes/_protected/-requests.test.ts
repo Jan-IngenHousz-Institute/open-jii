@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { Route } from "./requests";
+import { Route } from "./requests.tsx";
 
 async function load(
 	role: string,

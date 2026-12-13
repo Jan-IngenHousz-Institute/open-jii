@@ -1,14 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { database } from "../../../db/client.server";
-import { seedGate } from "../../seeds/core/rules/seeds-release-setting.server";
+import { database } from "../../../db/client.server.ts";
+import { seedGate } from "../../seeds/core/rules/seeds-release-setting.server.ts";
 import {
 	configuredAuthProviders,
 	openjiiConfig,
-} from "../core/rules/auth-config.server";
-import { recognizedIdentities } from "../infrastructure/repositories/admission.repository.server";
-import { requireTerms } from "../infrastructure/repositories/terms.repository.server";
-import { getSession } from "./auth.functions";
+} from "../core/rules/auth-config.server.ts";
+import { recognizedIdentities } from "../infrastructure/repositories/admission.repository.server.ts";
+import { requireTerms } from "../infrastructure/repositories/terms.repository.server.ts";
+import { getSession } from "./auth.functions.ts";
 
 export const getAccountConnections = createServerFn({ method: "GET" }).handler(
 	async () => {

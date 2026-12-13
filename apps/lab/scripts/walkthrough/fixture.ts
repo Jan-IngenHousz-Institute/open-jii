@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { makeSignature } from "better-auth/crypto";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { createDatabase } from "../../src/db/client.server";
-import * as s from "../../src/db/schema";
-import { executeWorkflow } from "../../src/modules/equipment/application/services/register-workflow.server";
-import { bootstrapTypes } from "../../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { TERMS_VERSION } from "../../src/modules/identity/core/models/terms-version";
-import { runTelemetrySync } from "../../src/modules/telemetry/application/use-cases/run-telemetry-sync/run-telemetry-sync.server";
+import { createDatabase } from "../../src/db/client.server.ts";
+import * as s from "../../src/db/schema.ts";
+import { executeWorkflow } from "../../src/modules/equipment/application/services/register-workflow.server.ts";
+import { bootstrapTypes } from "../../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { TERMS_VERSION } from "../../src/modules/identity/core/models/terms-version.ts";
+import { runTelemetrySync } from "../../src/modules/telemetry/application/use-cases/run-telemetry-sync/run-telemetry-sync.server.ts";
 
 // Offline fixtures only. The caller creates this database in its own loopback container.
 export async function seedWalkthrough(url: string, secret: string) {

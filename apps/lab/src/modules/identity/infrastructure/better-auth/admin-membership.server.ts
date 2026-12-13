@@ -1,23 +1,23 @@
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import { JII_ORGANIZATION_ID } from "../../core/models/jii-organization";
-import type { OpenjiiOrganizationRole } from "../../core/models/openjii-organization-role";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import { JII_ORGANIZATION_ID } from "../../core/models/jii-organization.ts";
+import type { OpenjiiOrganizationRole } from "../../core/models/openjii-organization-role.ts";
 import {
 	type AdministrationRefusal,
 	administrationMessages,
-} from "../../core/rules/administration-messages";
+} from "../../core/rules/administration-messages.ts";
 import {
 	configuredAuthProviders,
 	openjiiConfig,
-} from "../../core/rules/auth-config.server";
+} from "../../core/rules/auth-config.server.ts";
 import {
 	checkOpenjiiOrganizationRole,
 	checkOpenjiiSession,
-} from "../adapters/openjii-session.server";
+} from "../adapters/openjii-session.server.ts";
 import {
 	currentIdentity,
 	recognizedIdentities,
-} from "../repositories/admission.repository.server";
+} from "../repositories/admission.repository.server.ts";
 
 export { administrationMessages, type AdministrationRefusal };
 

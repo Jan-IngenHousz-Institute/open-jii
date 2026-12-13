@@ -1,10 +1,10 @@
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { Label } from "../../components/ui/label";
-import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client";
+import { Button } from "../../components/ui/button.tsx";
+import { Input } from "../../components/ui/input.tsx";
+import { Label } from "../../components/ui/label.tsx";
+import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client.ts";
 export const Route = createFileRoute("/_protected/scan")({ component: Scan });
 interface BarcodeReader {
 	detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]>;

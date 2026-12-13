@@ -1,13 +1,13 @@
 import { eq, getTableName, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import { replaceText } from "../../core/rules/privacy-text.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import { replaceText } from "../../core/rules/privacy-text.server.ts";
 import {
 	authoredSeedTables,
 	seedPrivacyRegistry,
-} from "./seeds-privacy-registry.server";
+} from "./seeds-privacy-registry.server.ts";
 
-export { authoredSeedTables } from "./seeds-privacy-registry.server";
+export { authoredSeedTables } from "./seeds-privacy-registry.server.ts";
 
 export async function personalSeedActions(
 	db: Database | Transaction,

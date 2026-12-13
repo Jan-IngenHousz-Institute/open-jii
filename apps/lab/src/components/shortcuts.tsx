@@ -6,10 +6,10 @@ import {
 } from "@tanstack/react-hotkeys";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useState } from "react";
-import { assetFilters } from "../modules/equipment/core/models/workflow";
-import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
+import { Button } from "./ui/button.tsx";
+import { Checkbox } from "./ui/checkbox.tsx";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog.tsx";
 
 function Bindings({ show }: { show: () => void }) {
 	const navigate = useNavigate();

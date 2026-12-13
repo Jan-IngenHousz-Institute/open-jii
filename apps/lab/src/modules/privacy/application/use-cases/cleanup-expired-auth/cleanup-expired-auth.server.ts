@@ -1,6 +1,6 @@
 import { lte, sql } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
 export async function cleanupExpiredAuth(db: Database, now = new Date()) {
 	return db.transaction(async (tx) => {
 		// Bound both expensive statements and lock contention. LOCAL settings

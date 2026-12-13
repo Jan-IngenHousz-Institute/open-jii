@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import type { Asset } from "../../core/models/unit";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { Asset } from "../../core/models/unit.ts";
 export async function findUnitByTag(tx: Transaction, tag: string) {
 	const [asset] = await tx
 		.select()

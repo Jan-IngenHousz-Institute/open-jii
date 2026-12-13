@@ -1,11 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { bootstrapTypes } from "../use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { readRegister } from "../use-cases/read-register/read-register.server";
-import { readTimeline } from "../use-cases/read-unit-timeline/read-unit-timeline.server";
-import { executeWorkflow } from "./register-workflow.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { bootstrapTypes } from "../use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { readRegister } from "../use-cases/read-register/read-register.server.ts";
+import { readTimeline } from "../use-cases/read-unit-timeline/read-unit-timeline.server.ts";
+import { executeWorkflow } from "./register-workflow.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const actor = { id: "test-operator", role: "user" };
@@ -407,7 +407,7 @@ it("admin reference writes are audited; new types support their own serial forma
 });
 it("imports quoted single, kit and reversed calibration-rig CSV atomically and exports real custody", async () => {
 	const { parseImport, exportCsv } = await import(
-		"../../infrastructure/adapters/unit-csv.server"
+		"../../infrastructure/adapters/unit-csv.server.ts"
 	);
 	const places = (await readRegister(store.db)).locations;
 	const singleSerial = nextSerial();
@@ -459,7 +459,7 @@ it("imports quoted single, kit and reversed calibration-rig CSV atomically and e
 });
 it("CSV refuses ambiguous location names and accepts exact UUID custody", async () => {
 	const { parseImport } = await import(
-		"../../infrastructure/adapters/unit-csv.server"
+		"../../infrastructure/adapters/unit-csv.server.ts"
 	);
 	const places = await store.db
 		.insert(s.locations)

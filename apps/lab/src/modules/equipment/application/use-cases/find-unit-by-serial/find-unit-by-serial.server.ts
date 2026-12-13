@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import { assets, assetTypes } from "../../../../../db/schema";
-import { canonicalSerial } from "../../../core/rules/unit-identity";
+import type { Database } from "../../../../../db/client.server.ts";
+import { assets, assetTypes } from "../../../../../db/schema.ts";
+import { canonicalSerial } from "../../../core/rules/unit-identity.ts";
 
 export async function resolveDeviceAsset(db: Database, identifier: string) {
 	let serial: string;

@@ -17,7 +17,7 @@ import {
 	UserRound,
 	Users,
 } from "lucide-react";
-import { assetFilters } from "../../modules/equipment/core/models/workflow";
+import { assetFilters } from "../../modules/equipment/core/models/workflow.ts";
 
 // Like openJII's navigation-config, links and their section labels live together.
 const mainNavigation = [

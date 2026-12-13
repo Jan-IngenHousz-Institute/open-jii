@@ -2,12 +2,12 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { retentionCategories } from "../../core/models/retention";
-import { retentionResult } from "../../core/models/retention-result";
-import { createRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server";
-import { registerRetentionSnapshot } from "./retention-ledger.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { retentionCategories } from "../../core/models/retention.ts";
+import { retentionResult } from "../../core/models/retention-result.ts";
+import { createRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server.ts";
+import { registerRetentionSnapshot } from "./retention-ledger.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const admin = "cli-retention-admin";

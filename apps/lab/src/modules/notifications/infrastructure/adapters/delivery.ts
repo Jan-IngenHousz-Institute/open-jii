@@ -1,5 +1,5 @@
-import type { Database } from "../../../../db/client.server";
-import type { notificationOutbox } from "../../../../db/schema";
+import type { Database } from "../../../../db/client.server.ts";
+import type { notificationOutbox } from "../../../../db/schema.ts";
 
 export type Delivery = (
 	row: typeof notificationOutbox.$inferSelect,

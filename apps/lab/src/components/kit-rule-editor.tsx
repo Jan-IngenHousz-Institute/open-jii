@@ -8,22 +8,22 @@ import {
 	kitConditionLabels,
 	parameterBounds,
 	parameterLabels,
-} from "../modules/equipment/core/models/kit-administration";
+} from "../modules/equipment/core/models/kit-administration.ts";
 import {
 	type KitParameters,
 	kitBasis,
 	kitCondition,
-} from "../modules/equipment/core/models/kit-rule";
-import { proposalSettingLabels } from "../modules/equipment/core/models/proposal";
+} from "../modules/equipment/core/models/kit-rule.ts";
+import { proposalSettingLabels } from "../modules/equipment/core/models/proposal.ts";
 import {
 	kitRoleLabels,
 	mappingKitRole,
-} from "../modules/equipment/core/rules/kit-role-policy";
-import { fixedContinuousGuard } from "../modules/equipment/core/rules/kit-rule-conditions";
-import { updateKitAdministration } from "../modules/equipment/presentation/kit-rules.functions";
-import type { KitAdministration } from "../modules/equipment/presentation/kit-rules-query";
-import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
+} from "../modules/equipment/core/rules/kit-role-policy.ts";
+import { fixedContinuousGuard } from "../modules/equipment/core/rules/kit-rule-conditions.ts";
+import { updateKitAdministration } from "../modules/equipment/presentation/kit-rules.functions.ts";
+import type { KitAdministration } from "../modules/equipment/presentation/kit-rules-query.ts";
+import { Button } from "./ui/button.tsx";
+import { Checkbox } from "./ui/checkbox.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -31,10 +31,10 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "./ui/dialog";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
+} from "./ui/dialog.tsx";
+import { Input } from "./ui/input.tsx";
+import { Label } from "./ui/label.tsx";
+import { Textarea } from "./ui/textarea.tsx";
 
 const selectClass =
 	"h-9 w-full rounded-md border border-muted-foreground bg-background px-3 text-sm";

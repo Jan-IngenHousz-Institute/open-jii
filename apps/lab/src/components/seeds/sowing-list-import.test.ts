@@ -3,19 +3,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { SowingListPreviewRow } from "../../modules/seeds/core/models/sowing-list";
+import type { SowingListPreviewRow } from "../../modules/seeds/core/models/sowing-list.ts";
 import {
 	confirmSeedSowingList,
 	previewSeedSowingList,
-} from "../../modules/seeds/presentation/seeds-sowing-list.functions";
-import { SeedSowingListImport } from "./sowing-list-import";
+} from "../../modules/seeds/presentation/seeds-sowing-list.functions.ts";
+import { SeedSowingListImport } from "./sowing-list-import.tsx";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("../../modules/seeds/presentation/seeds-sowing-list.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-sowing-list.functions.ts", () => ({
 	previewSeedSowingList: vi.fn(),
 	confirmSeedSowingList: vi.fn(),
 }));
-vi.mock("../data-table", () => ({
+vi.mock("../data-table.tsx", () => ({
 	DataTable: ({ data }: { data: SowingListPreviewRow[] }) =>
 		h("div", null, JSON.stringify(data)),
 }));

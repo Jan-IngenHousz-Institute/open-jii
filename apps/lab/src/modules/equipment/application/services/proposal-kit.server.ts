@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import { deliveredRoots } from "./request-delivery.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { deliveredRoots } from "./request-delivery.server.ts";
 
 type Asset = typeof s.assets.$inferSelect;
 type Request = typeof s.requests.$inferSelect;

@@ -1,6 +1,6 @@
 import { and, eq, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import type { SeedScope } from "../../core/models/seed-access";
+import type { SeedScope } from "../../core/models/seed-access.ts";
 
 export function seedWhere(
 	scope: SeedScope,

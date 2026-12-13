@@ -1,18 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
 import {
 	JII_SEED_ORGANIZATION,
 	type SeedAuthorization,
 	seedAuthorization,
-} from "../../services/seed-authorization.server";
-import { cancelSowing } from "../cancel-sowing/cancel-sowing.server";
-import { createTrial } from "../create-trial/create-trial.server";
-import { previewSowingList } from "../preview-sowing-list/preview-sowing-list.server";
-import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server";
-import { confirmSowingList } from "./confirm-sowing-list.server";
+} from "../../services/seed-authorization.server.ts";
+import { cancelSowing } from "../cancel-sowing/cancel-sowing.server.ts";
+import { createTrial } from "../create-trial/create-trial.server.ts";
+import { previewSowingList } from "../preview-sowing-list/preview-sowing-list.server.ts";
+import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server.ts";
+import { confirmSowingList } from "./confirm-sowing-list.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let auth: SeedAuthorization;

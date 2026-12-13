@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { adaptFleetTables } from "../../../infrastructure/adapters/fleet-tables.server";
-import { applyTelemetry } from "./reconcile-telemetry.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { adaptFleetTables } from "../../../infrastructure/adapters/fleet-tables.server.ts";
+import { applyTelemetry } from "./reconcile-telemetry.server.ts";
 
 const now = new Date("2026-10-26T23:00:00.000Z");
 const first = "10000000-0000-4000-8000-000000000001";

@@ -1,4 +1,4 @@
-import { SeedError } from "../models/seed-error";
+import { SeedError } from "../models/seed-error.ts";
 
 export type SeedStockUnit = "grams" | "seeds";
 const maxAmount = 99_999_999_999_999_999_999n;

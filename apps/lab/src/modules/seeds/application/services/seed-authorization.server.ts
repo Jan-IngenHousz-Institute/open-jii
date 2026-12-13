@@ -1,16 +1,16 @@
 import { eq } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import { seedCollections, user } from "../../../../db/schema";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import { seedCollections, user } from "../../../../db/schema.ts";
 import type {
 	SeedEnvironment,
 	SeedOrganizationGrant,
 	SeedPrincipal,
 	SeedScope,
-} from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
-import { seedGate } from "../../core/rules/seeds-release-setting.server";
-import { recheckSeedOrganizationGrant } from "../../infrastructure/adapters/openjii-seed-membership.server";
+} from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
+import { seedGate } from "../../core/rules/seeds-release-setting.server.ts";
+import { recheckSeedOrganizationGrant } from "../../infrastructure/adapters/openjii-seed-membership.server.ts";
 
 const scopeBrand = Symbol("seed-access");
 export const JII_SEED_ORGANIZATION = "1beb5413-3b39-4d16-81b9-87ea686dfb45";

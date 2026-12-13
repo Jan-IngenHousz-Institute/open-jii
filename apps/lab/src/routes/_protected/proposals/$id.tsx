@@ -2,21 +2,21 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
-import { ProposalConversation } from "../../../components/proposal-conversation";
+import { ProposalConversation } from "../../../components/proposal-conversation.tsx";
 import {
 	invalidateProposalReads,
 	ProposalReview,
-} from "../../../components/proposal-review";
-import { ProposalUnits } from "../../../components/proposal-units";
-import { proposalError } from "../../../components/proposal-wizard";
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
+} from "../../../components/proposal-review.tsx";
+import { ProposalUnits } from "../../../components/proposal-units.tsx";
+import { proposalError } from "../../../components/proposal-wizard.tsx";
+import { Badge } from "../../../components/ui/badge.tsx";
+import { Button } from "../../../components/ui/button.tsx";
 import {
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
-} from "../../../components/ui/card";
+} from "../../../components/ui/card.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -24,22 +24,22 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "../../../components/ui/dialog";
-import { Label } from "../../../components/ui/label";
-import { Textarea } from "../../../components/ui/textarea";
+} from "../../../components/ui/dialog.tsx";
+import { Label } from "../../../components/ui/label.tsx";
+import { Textarea } from "../../../components/ui/textarea.tsx";
 import {
 	proposalSettingLabels,
 	proposalStatusLabels,
-} from "../../../modules/equipment/core/models/proposal";
+} from "../../../modules/equipment/core/models/proposal.ts";
 import {
 	cancelProposal,
 	copyProposal,
-} from "../../../modules/equipment/presentation/proposals.functions";
+} from "../../../modules/equipment/presentation/proposals.functions.ts";
 import {
 	proposalCatalogueQuery,
 	proposalQuery,
-} from "../../../modules/equipment/presentation/proposals-query";
-import { registerQuery } from "../../../modules/equipment/presentation/register-query";
+} from "../../../modules/equipment/presentation/proposals-query.ts";
+import { registerQuery } from "../../../modules/equipment/presentation/register-query.ts";
 export const Route = createFileRoute("/_protected/proposals/$id")({
 	params: { parse: (params) => ({ id: z.uuid().parse(params.id) }) },
 

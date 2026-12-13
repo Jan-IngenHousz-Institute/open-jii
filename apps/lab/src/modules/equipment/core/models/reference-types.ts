@@ -1,4 +1,4 @@
-import type { assetTypes } from "../../../../db/schema";
+import type { assetTypes } from "../../../../db/schema.ts";
 export const referenceInstrumentTypes: (typeof assetTypes.$inferInsert)[] = [
 	{
 		key: "ambit",

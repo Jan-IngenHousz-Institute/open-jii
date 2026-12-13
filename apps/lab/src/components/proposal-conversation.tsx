@@ -1,16 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { sendProposalMessage } from "../modules/equipment/presentation/proposals.functions";
-import type { ProposalDetail } from "../modules/equipment/presentation/proposals-query";
-import { invalidateProposalReads } from "./proposal-review";
-import { proposalError } from "./proposal-wizard";
-import { utcTime } from "./request-dialog";
-import { Button } from "./ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
+import { sendProposalMessage } from "../modules/equipment/presentation/proposals.functions.ts";
+import type { ProposalDetail } from "../modules/equipment/presentation/proposals-query.ts";
+import { invalidateProposalReads } from "./proposal-review.tsx";
+import { proposalError } from "./proposal-wizard.tsx";
+import { utcTime } from "./request-dialog.tsx";
+import { Button } from "./ui/button.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
+import { Input } from "./ui/input.tsx";
+import { Label } from "./ui/label.tsx";
+import { Textarea } from "./ui/textarea.tsx";
 
 function eventText(event: ProposalDetail["history"][number]) {
 	const p = event.payload;

@@ -1,17 +1,17 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
 import {
 	MAX_METADATA_PLOTS,
 	metadataExclusionReasons,
-} from "../../core/models/metadata";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
-import type { SeedMetadataRow } from "../../infrastructure/adapters/metadata-workbook.server";
-import { seedTrialCsvLimits } from "../../infrastructure/adapters/trial-csv.server";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
-import { seedTransactionState } from "./seed-store.server";
+} from "../../core/models/metadata.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
+import type { SeedMetadataRow } from "../../infrastructure/adapters/metadata-workbook.server.ts";
+import { seedTrialCsvLimits } from "../../infrastructure/adapters/trial-csv.server.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
+import { seedTransactionState } from "./seed-store.server.ts";
 
 // Both formats use this scoped join and the same all-history counts. The caller
 // owns seedWrite's domain lock; no nested transaction or authority is created.

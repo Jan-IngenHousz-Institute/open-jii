@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { seedAuthorization } from "../../services/seed-authorization.server";
-import { createPlace } from "../create-place/create-place.server";
-import { getPacketPlace } from "../get-packet-place/get-packet-place.server";
-import { listPlaces } from "../list-places/list-places.server";
-import { removePlace } from "../remove-place/remove-place.server";
-import { movePacket } from "./move-packet.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { seedAuthorization } from "../../services/seed-authorization.server.ts";
+import { createPlace } from "../create-place/create-place.server.ts";
+import { getPacketPlace } from "../get-packet-place/get-packet-place.server.ts";
+import { listPlaces } from "../list-places/list-places.server.ts";
+import { removePlace } from "../remove-place/remove-place.server.ts";
+import { movePacket } from "./move-packet.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let authorize: ReturnType<typeof seedAuthorization>;

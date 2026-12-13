@@ -1,10 +1,10 @@
 import { parse } from "csv-parse/sync";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { bootstrapTypes } from "../bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { exportLoanDays } from "./export-loan-days.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { bootstrapTypes } from "../bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { exportLoanDays } from "./export-loan-days.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const admin = { id: "loan-export-admin", role: "admin" };

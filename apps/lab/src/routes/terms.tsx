@@ -1,17 +1,17 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import termsSource from "../../content/legal/terms.md?raw";
-import { PublicLayout } from "../components/public-layout";
-import { Button } from "../components/ui/button";
-import { Markdown, parseMarkdown } from "../lib/markdown";
-import { TERMS_VERSION } from "../modules/identity/core/models/terms-version";
+import { PublicLayout } from "../components/public-layout.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { Markdown, parseMarkdown } from "../lib/markdown.tsx";
+import { TERMS_VERSION } from "../modules/identity/core/models/terms-version.ts";
 import {
 	termsLoginReturn,
 	termsReturnSearch,
-} from "../modules/identity/core/rules/terms-return";
-import { getSession } from "../modules/identity/presentation/auth.functions";
-import { authClient } from "../modules/identity/presentation/auth-client";
-import { acceptCurrentTerms } from "../modules/privacy/presentation/privacy.functions";
+} from "../modules/identity/core/rules/terms-return.ts";
+import { getSession } from "../modules/identity/presentation/auth.functions.ts";
+import { authClient } from "../modules/identity/presentation/auth-client.ts";
+import { acceptCurrentTerms } from "../modules/privacy/presentation/privacy.functions.ts";
 
 export const Route = createFileRoute("/terms")({
 	validateSearch: termsReturnSearch,

@@ -1,4 +1,4 @@
-import * as s from "../../../../db/schema";
+import * as s from "../../../../db/schema.ts";
 
 // Browser reads select only the fields needed by the trial UI. Tenant/actor
 // identity and command receipts remain internal to the scoped service.

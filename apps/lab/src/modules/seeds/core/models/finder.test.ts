@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { seedFinderInput, seedFinderSearch } from "./finder";
+import { seedFinderInput, seedFinderSearch } from "./finder.ts";
 
 it("preserves exact origin identifiers and accepts combined lot filters", () => {
 	expect(

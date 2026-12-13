@@ -4,11 +4,11 @@ import {
 	BorrowingSteps,
 	PageIntro,
 	Section,
-} from "../components/marketing";
-import { PublicLayout } from "../components/public-layout";
-import { Markdown } from "../lib/markdown";
-import { howCopy as copy } from "../lib/marketing-content";
-import { publicMeta } from "../lib/public-meta";
+} from "../components/marketing.tsx";
+import { PublicLayout } from "../components/public-layout.tsx";
+import { Markdown } from "../lib/markdown.tsx";
+import { howCopy as copy } from "../lib/marketing-content.ts";
+import { publicMeta } from "../lib/public-meta.ts";
 export const Route = createFileRoute("/how-it-works")({
 	head: () => publicMeta(copy.data.title, copy.data.description),
 	component: HowItWorks,

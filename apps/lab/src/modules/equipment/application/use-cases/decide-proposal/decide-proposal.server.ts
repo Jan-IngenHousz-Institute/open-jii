@@ -2,14 +2,14 @@ import { eq } from "drizzle-orm";
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
+} from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import type {
 	ProposalRecord,
 	ReviewProposalData,
-} from "../../../core/models/proposal";
-import { writeProposalMessage } from "../../services/proposal-messages.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../core/models/proposal.ts";
+import { writeProposalMessage } from "../../services/proposal-messages.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function decideProposal(
 	tx: Transaction,
 	actor: Actor,

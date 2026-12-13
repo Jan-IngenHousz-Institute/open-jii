@@ -9,19 +9,19 @@ import {
 	or,
 	sql,
 } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
 import {
 	SEED_FINDER_LIMIT,
 	SEED_FINDER_OVERFLOW,
 	type SeedFinderInput,
-} from "../../core/models/finder";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
-import { observationCompatibilityKey } from "../../core/rules/observation-compatibility";
-import { seedWhere } from "../../infrastructure/repositories/seed-scope.server";
-import { currentObservationPredicate } from "./observation-filter.server";
-import { readSeedStatuses } from "./status.server";
+} from "../../core/models/finder.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
+import { observationCompatibilityKey } from "../../core/rules/observation-compatibility.ts";
+import { seedWhere } from "../../infrastructure/repositories/seed-scope.server.ts";
+import { currentObservationPredicate } from "./observation-filter.server.ts";
+import { readSeedStatuses } from "./status.server.ts";
 
 function contains(value: string) {
 	return `%${value.replace(/[\\%_]/g, "\\$&")}%`;

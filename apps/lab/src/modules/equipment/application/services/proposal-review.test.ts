@@ -1,22 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { emptyProposalDraft } from "../../core/rules/proposal-answers";
-import { bootstrapTypes } from "../use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { bootstrapKitRules } from "../use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server";
-import { cancelOwnProposal } from "../use-cases/cancel-own-proposal/cancel-own-proposal.server";
-import { postProposalMessage } from "../use-cases/post-proposal-message/post-proposal-message.server";
-import { previewProposal } from "../use-cases/preview-proposal/preview-proposal.server";
-import { readProposal } from "../use-cases/read-proposal/read-proposal.server";
-import { readProposalQueue } from "../use-cases/read-proposal-queue/read-proposal-queue.server";
-import { readRequestBoard } from "../use-cases/read-request-board/read-request-board.server";
-import { saveProposalDraft } from "../use-cases/save-proposal-draft/save-proposal-draft.server";
-import { submitProposal } from "../use-cases/submit-proposal/submit-proposal.server";
-import { reviewProposal } from "./proposal-review.server";
-import { executeWorkflow } from "./register-workflow.server";
-import { executeRequest } from "./request-commands.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { emptyProposalDraft } from "../../core/rules/proposal-answers.ts";
+import { bootstrapTypes } from "../use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { bootstrapKitRules } from "../use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server.ts";
+import { cancelOwnProposal } from "../use-cases/cancel-own-proposal/cancel-own-proposal.server.ts";
+import { postProposalMessage } from "../use-cases/post-proposal-message/post-proposal-message.server.ts";
+import { previewProposal } from "../use-cases/preview-proposal/preview-proposal.server.ts";
+import { readProposal } from "../use-cases/read-proposal/read-proposal.server.ts";
+import { readProposalQueue } from "../use-cases/read-proposal-queue/read-proposal-queue.server.ts";
+import { readRequestBoard } from "../use-cases/read-request-board/read-request-board.server.ts";
+import { saveProposalDraft } from "../use-cases/save-proposal-draft/save-proposal-draft.server.ts";
+import { submitProposal } from "../use-cases/submit-proposal/submit-proposal.server.ts";
+import { reviewProposal } from "./proposal-review.server.ts";
+import { executeWorkflow } from "./register-workflow.server.ts";
+import { executeRequest } from "./request-commands.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const owner = { id: "review-owner", role: "user" },

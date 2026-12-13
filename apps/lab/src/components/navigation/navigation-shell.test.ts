@@ -12,12 +12,12 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
-import { SidebarProvider } from "../ui/sidebar";
-import { ThemeProvider, ThemeToggle } from "../ui/theme";
-import { ThemeMenuItems } from "./nav-user";
-import { navigationForRole, pageTitle } from "./navigation-config";
-import { NavigationSidebar } from "./navigation-sidebar";
+} from "../ui/dropdown-menu.tsx";
+import { SidebarProvider } from "../ui/sidebar.tsx";
+import { ThemeProvider, ThemeToggle } from "../ui/theme.tsx";
+import { ThemeMenuItems } from "./nav-user.tsx";
+import { navigationForRole, pageTitle } from "./navigation-config.ts";
+import { NavigationSidebar } from "./navigation-sidebar.tsx";
 
 let root: Root;
 let host: HTMLDivElement;

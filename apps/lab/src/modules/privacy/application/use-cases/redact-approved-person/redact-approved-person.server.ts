@@ -2,22 +2,22 @@
 import { eq, getTableName, is, sql } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import type { Transaction } from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
+import type { Transaction } from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import {
 	emptyRetentionCounts,
 	retentionCounts,
-} from "../../../core/models/retention-result";
-import { replaceText } from "../../../core/rules/privacy-text.server";
+} from "../../../core/models/retention-result.ts";
+import { replaceText } from "../../../core/rules/privacy-text.server.ts";
 import {
 	planSeedTextRedactions,
 	redactSeedTextForPersonDecision,
-} from "../../../infrastructure/repositories/seeds-privacy.repository.server";
+} from "../../../infrastructure/repositories/seeds-privacy.repository.server.ts";
 import {
 	assertRetentionOperator,
 	loadPersonRedactionDecision,
-} from "../../services/retention-ledger.server";
-import { nonAccountPerson } from "../export-non-account-person/export-non-account-person.server";
+} from "../../services/retention-ledger.server.ts";
+import { nonAccountPerson } from "../export-non-account-person/export-non-account-person.server.ts";
 
 // All other fields are protected. A matching identity in an unregistered field
 // refuses the operation for manual review rather than silently retaining it or

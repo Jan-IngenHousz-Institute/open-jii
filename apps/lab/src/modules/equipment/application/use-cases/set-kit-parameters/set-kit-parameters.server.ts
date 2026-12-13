@@ -2,12 +2,12 @@ import { eq } from "drizzle-orm";
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import type { KitAdministrationData } from "../../../core/models/kit-administration";
-import { kitParametersSchema } from "../../../core/models/kit-rule";
-import type { readKitAdministrationSnapshot } from "../../../infrastructure/repositories/kit-administration.repository.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { KitAdministrationData } from "../../../core/models/kit-administration.ts";
+import { kitParametersSchema } from "../../../core/models/kit-rule.ts";
+import type { readKitAdministrationSnapshot } from "../../../infrastructure/repositories/kit-administration.repository.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function setKitParameters(
 	tx: Transaction,
 	actor: Actor,

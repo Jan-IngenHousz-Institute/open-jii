@@ -9,10 +9,10 @@ import {
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { getSeedLotHistory } from "../../modules/seeds/presentation/seeds-history.functions";
-import { SeedLotHistory } from "./lot-history";
+import { getSeedLotHistory } from "../../modules/seeds/presentation/seeds-history.functions.ts";
+import { SeedLotHistory } from "./lot-history.tsx";
 
-vi.mock("../../modules/seeds/presentation/seeds-history.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-history.functions.ts", () => ({
 	getSeedLotHistory: vi.fn(),
 }));
 

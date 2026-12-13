@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { parseSeedGateSetting } from "../src/modules/seeds/core/rules/seeds-release-setting.server";
+import { parseSeedGateSetting } from "../src/modules/seeds/core/rules/seeds-release-setting.server.ts";
 
 if (import.meta.main) {
 	try {

@@ -8,15 +8,15 @@ import {
 	scientificMetadataFields,
 	seedMetadataFields,
 	seedMetadataLabels,
-} from "../../modules/seeds/core/models/metadata";
+} from "../../modules/seeds/core/models/metadata.ts";
 import {
 	getSeedMetadataHistory,
 	getSeedMetadataPreview,
 	prepareSeedMetadata,
-} from "../../modules/seeds/presentation/seeds-metadata.functions";
-import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+} from "../../modules/seeds/presentation/seeds-metadata.functions.ts";
+import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
+import { Button } from "../ui/button.tsx";
+import { Checkbox } from "../ui/checkbox.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -24,8 +24,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
-} from "../ui/dialog";
-import { Label } from "../ui/label";
+} from "../ui/dialog.tsx";
+import { Label } from "../ui/label.tsx";
 
 type Props = { trialId: string; queryScope: SeedQueryScope };
 const freshness = { staleTime: 0, gcTime: 0, retry: false } as const;

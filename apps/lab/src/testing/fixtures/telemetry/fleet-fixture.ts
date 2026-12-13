@@ -1,7 +1,7 @@
 import {
 	aggregateTelemetryMeasurements,
 	normalizeTelemetryRows,
-} from "./reference";
+} from "./reference.ts";
 
 // Synthetic producer-shaped compatibility batch. Scope/window aggregates are built
 // independently from the frozen Equipment oracle, before acquisition deduplication.

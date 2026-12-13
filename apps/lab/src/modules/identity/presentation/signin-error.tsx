@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { OPENJII_EMAIL_CONFLICT_MESSAGE } from "../core/rules/signin-messages";
+import { OPENJII_EMAIL_CONFLICT_MESSAGE } from "../core/rules/signin-messages.ts";
 
 export function SigninError({ message }: { message: string }) {
 	return (

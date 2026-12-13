@@ -7,23 +7,23 @@ import {
 	seedDefaultThresholdsSchema,
 	seedLotLifecycleSchema,
 	seedLotThresholdSchema,
-} from "../../modules/seeds/core/models/status";
-import { parseSeedAmount } from "../../modules/seeds/core/rules/seed-amount";
-import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query";
+} from "../../modules/seeds/core/models/status.ts";
+import { parseSeedAmount } from "../../modules/seeds/core/rules/seed-amount.ts";
+import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
 import {
 	setSeedDefaultThresholds,
 	setSeedLotLifecycle,
 	setSeedLotThreshold,
-} from "../../modules/seeds/presentation/seeds-status.functions";
+} from "../../modules/seeds/presentation/seeds-status.functions.ts";
 import {
 	seedLotStatusQuery,
 	seedStatusSettingsQuery,
-} from "../../modules/seeds/presentation/seeds-status-query";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import { Textarea } from "../ui/textarea";
+} from "../../modules/seeds/presentation/seeds-status-query.ts";
+import { Badge } from "../ui/badge.tsx";
+import { Button } from "../ui/button.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
+import { Textarea } from "../ui/textarea.tsx";
 
 const attentionLabels: Record<SeedLotAttention, string> = {
 	unknown: "Stock unknown",

@@ -5,19 +5,19 @@ import {
 	cancelSeedSowing,
 	confirmSeedSowings,
 	removeSeedSowingDraft,
-} from "../../modules/seeds/presentation/seeds-trials.functions";
-import type { SeedTrialDetail } from "../../modules/seeds/presentation/seeds-trials-query";
-import { Button } from "../ui/button";
+} from "../../modules/seeds/presentation/seeds-trials.functions.ts";
+import type { SeedTrialDetail } from "../../modules/seeds/presentation/seeds-trials-query.ts";
+import { Button } from "../ui/button.tsx";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action";
+} from "../ui/dialog.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
+import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action.tsx";
 export type SowingDraftRow = SeedTrialDetail["drafts"][number] & {
 	identifier: string;
 	replicate: string;

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { proposalDraftContext } from "../../../../../testing/proposal-drafts";
-import { cancelOwnProposal } from "../cancel-own-proposal/cancel-own-proposal.server";
-import { postProposalMessage } from "../post-proposal-message/post-proposal-message.server";
-import { readMyProposals } from "../read-my-proposals/read-my-proposals.server";
-import { saveProposalDraft } from "../save-proposal-draft/save-proposal-draft.server";
-import { submitProposal } from "../submit-proposal/submit-proposal.server";
-import { readProposal } from "./read-proposal.server";
+import { proposalDraftContext } from "../../../../../testing/proposal-drafts.ts";
+import { cancelOwnProposal } from "../cancel-own-proposal/cancel-own-proposal.server.ts";
+import { postProposalMessage } from "../post-proposal-message/post-proposal-message.server.ts";
+import { readMyProposals } from "../read-my-proposals/read-my-proposals.server.ts";
+import { saveProposalDraft } from "../save-proposal-draft/save-proposal-draft.server.ts";
+import { submitProposal } from "../submit-proposal/submit-proposal.server.ts";
+import { readProposal } from "./read-proposal.server.ts";
 
 describe("proposalDraftContext", () => {
 	const context = proposalDraftContext();

@@ -1,8 +1,8 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import * as s from "../../../../db/schema";
-import { writeEvent } from "./register-events.server";
-import { deliveredRoots } from "./request-delivery.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { writeEvent } from "./register-events.server.ts";
+import { deliveredRoots } from "./request-delivery.server.ts";
 
 export async function closeCompletedProposal(
 	tx: Transaction,

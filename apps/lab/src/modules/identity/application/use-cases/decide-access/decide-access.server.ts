@@ -1,10 +1,10 @@
 import { eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { accessDecisionInput } from "../../../core/models/access-request";
-import { requireApproved, requireRole } from "../../../core/rules/auth-policy";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { accessDecisionInput } from "../../../core/models/access-request.ts";
+import { requireApproved, requireRole } from "../../../core/rules/auth-policy.ts";
 export async function decideAccess(
 	db: Database,
 	actorId: string,

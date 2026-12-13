@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { accessRequestInput } from "../../../core/models/access-request";
-import { enqueueAccessNotifications } from "../../services/access-request-notifications.server";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { accessRequestInput } from "../../../core/models/access-request.ts";
+import { enqueueAccessNotifications } from "../../services/access-request-notifications.server.ts";
 export async function submitAccessRequest(
 	db: Database,
 	userId: string,

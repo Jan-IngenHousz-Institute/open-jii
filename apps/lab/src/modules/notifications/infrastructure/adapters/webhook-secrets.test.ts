@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { env, url } from "../../../../testing/notification-message-fixtures";
+import { env, url } from "../../../../testing/notification-message-fixtures.ts";
 import {
 	decryptWebhook,
 	encryptWebhook,
 	validateWebhook,
-} from "./webhook-secrets.server";
+} from "./webhook-secrets.server.ts";
 
 it("encrypts with a random nonce and binds ciphertext to its channel", () => {
 	const first = encryptWebhook("slack", url, env);

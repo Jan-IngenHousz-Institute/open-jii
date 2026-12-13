@@ -1,5 +1,5 @@
-import type * as s from "../../../../db/schema";
-import type { Asset } from "./unit";
+import type * as s from "../../../../db/schema.ts";
+import type { Asset } from "./unit.ts";
 
 export type RegisterRow = Asset & {
 	typeKey: string;

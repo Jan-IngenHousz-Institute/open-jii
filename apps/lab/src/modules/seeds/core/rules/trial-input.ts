@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { SeedError } from "../models/seed-error";
+import { SeedError } from "../models/seed-error.ts";
 
 export function seedTrialInput<T>(schema: z.ZodType<T>, value: unknown): T {
 	const parsed = schema.safeParse(value);

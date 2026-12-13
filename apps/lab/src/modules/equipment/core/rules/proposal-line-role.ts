@@ -1,4 +1,4 @@
-import type { KitRule } from "../models/kit-rule";
+import type { KitRule } from "../models/kit-rule.ts";
 export function proposalLineCountRole(
 	line: { itemKind: string; itemKey: string; ruleKeys: string[] },
 	rules: KitRule[],

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatSeedAmount, parseSeedAmount } from "./seed-amount";
+import { formatSeedAmount, parseSeedAmount } from "./seed-amount.ts";
 
 it("keeps seed stock exact at thousandths and the numeric precision boundary", () => {
 	expect(parseSeedAmount("1.251", "grams")).toBe(1251n);

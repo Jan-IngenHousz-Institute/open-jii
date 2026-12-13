@@ -1,7 +1,7 @@
 import { isNull } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import type { RegisterRow } from "../../../core/models/register-row";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { RegisterRow } from "../../../core/models/register-row.ts";
 export async function readRegister(db: Database, now = new Date()) {
 	const [
 		assets,

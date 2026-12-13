@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { legalLinks } from "../../lib/legal";
-import { Markdown, parseMarkdown } from "../../lib/markdown";
-import { PublicLayout } from "../public-layout";
+import { legalLinks } from "../../lib/legal.ts";
+import { Markdown, parseMarkdown } from "../../lib/markdown.tsx";
+import { PublicLayout } from "../public-layout.tsx";
 
 export function legalPageHead(source: string) {
 	const { data } = parseMarkdown(source);

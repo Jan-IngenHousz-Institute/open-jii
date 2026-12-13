@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { executeWorkflow } from "../../services/register-workflow.server";
-import { executeRequest } from "../../services/request-commands.server";
-import { bootstrapTypes } from "../bootstrap-instrument-types/bootstrap-instrument-types.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { executeWorkflow } from "../../services/register-workflow.server.ts";
+import { executeRequest } from "../../services/request-commands.server.ts";
+import { bootstrapTypes } from "../bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const actor = { id: "panel-operator", role: "user" };

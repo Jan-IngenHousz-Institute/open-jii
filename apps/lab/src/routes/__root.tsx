@@ -8,13 +8,13 @@ import {
 	useRouter,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
-import { AnalyticsProvider } from "../components/analytics-consent";
-import { pageTitle } from "../components/navigation/navigation-config";
-import { ThemeProvider } from "../components/ui/theme";
-import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
-import { robotsMeta } from "../lib/search-indexing";
-import { getSearchIndexing } from "../lib/search-indexing.functions";
-import { getAnalyticsConfiguration } from "../modules/analytics/presentation/analytics.functions";
+import { AnalyticsProvider } from "../components/analytics-consent.tsx";
+import { pageTitle } from "../components/navigation/navigation-config.ts";
+import { ThemeProvider } from "../components/ui/theme.tsx";
+import TanStackQueryDevtools from "../integrations/tanstack-query/devtools.tsx";
+import { robotsMeta } from "../lib/search-indexing.ts";
+import { getSearchIndexing } from "../lib/search-indexing.functions.ts";
+import { getAnalyticsConfiguration } from "../modules/analytics/presentation/analytics.functions.ts";
 import appCss from "../styles.css?url";
 
 interface MyRouterContext {

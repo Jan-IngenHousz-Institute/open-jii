@@ -1,10 +1,10 @@
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
-import type { Workflow, WorkflowRun } from "../../../core/models/workflow";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import type { Workflow, WorkflowRun } from "../../../core/models/workflow.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function createPerson(
 	tx: Transaction,
 	actor: Actor,

@@ -7,9 +7,9 @@ import {
 	type ServerResponse,
 } from "node:http";
 import { createServer as createTlsServer } from "node:https";
-import type { Database } from "../db/client.server";
-import * as s from "../db/schema";
-import { JII_ORGANIZATION_ID } from "../modules/identity/core/models/jii-organization";
+import type { Database } from "../db/client.server.ts";
+import * as s from "../db/schema.ts";
+import { JII_ORGANIZATION_ID } from "../modules/identity/core/models/jii-organization.ts";
 
 export const openjiiCookieName = "better-auth.membership.session_token";
 type Answer = {

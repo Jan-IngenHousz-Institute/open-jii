@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { SowingListInput } from "../../core/models/sowing-list";
-import { parseSowingList } from "../../infrastructure/adapters/sowing-list-parser.server";
+import type { SowingListInput } from "../../core/models/sowing-list.ts";
+import { parseSowingList } from "../../infrastructure/adapters/sowing-list-parser.server.ts";
 
 export function sowingListContent(input: SowingListInput) {
 	const rows = parseSowingList(input.csv);

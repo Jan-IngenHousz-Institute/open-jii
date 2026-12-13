@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { executeWorkflow } from "../modules/equipment/application/services/register-workflow.server";
-import { bootstrapTypes } from "../modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { bootstrapKitRules } from "../modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server";
-import { testDatabase } from "../testing/database";
-import { seedDemo } from "./demo-seed.server";
-import * as s from "./schema";
+import { executeWorkflow } from "../modules/equipment/application/services/register-workflow.server.ts";
+import { bootstrapTypes } from "../modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { bootstrapKitRules } from "../modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server.ts";
+import { testDatabase } from "../testing/database.ts";
+import { seedDemo } from "./demo-seed.server.ts";
+import * as s from "./schema.ts";
 
 it.each([
 	false,

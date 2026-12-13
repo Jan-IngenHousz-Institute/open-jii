@@ -1,9 +1,9 @@
 import { desc, eq, inArray, sql } from "drizzle-orm";
-import type { Actor } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { proposalLineDelivery } from "../../../core/rules/proposal-delivery";
-import { requireProposalAdmin } from "../../services/proposal-authorization.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { proposalLineDelivery } from "../../../core/rules/proposal-delivery.ts";
+import { requireProposalAdmin } from "../../services/proposal-authorization.server.ts";
 export async function readProposalQueue(db: Database, actor: Actor) {
 	return db.transaction(async (tx) => {
 		await tx.execute(

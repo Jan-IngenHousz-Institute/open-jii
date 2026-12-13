@@ -7,29 +7,29 @@ import {
 	experimentUrl,
 	type ProposalDraftState,
 	proposalSettingLabels,
-} from "../modules/equipment/core/models/proposal";
-import type { ProposalPreview } from "../modules/equipment/core/models/proposal-preview";
+} from "../modules/equipment/core/models/proposal.ts";
+import type { ProposalPreview } from "../modules/equipment/core/models/proposal-preview.ts";
 import {
 	completeProposalAnswers,
 	emptyProposalDraft,
-} from "../modules/equipment/core/rules/proposal-answers";
-import { loanDays } from "../modules/equipment/core/rules/proposal-loan";
+} from "../modules/equipment/core/rules/proposal-answers.ts";
+import { loanDays } from "../modules/equipment/core/rules/proposal-loan.ts";
 import {
 	getProposalPreview,
 	saveDraft,
 	submitDraft,
-} from "../modules/equipment/presentation/proposals.functions";
+} from "../modules/equipment/presentation/proposals.functions.ts";
 import type {
 	ProposalCatalogue as Catalogue,
 	ProposalDetail,
-} from "../modules/equipment/presentation/proposals-query";
-import { Button } from "./ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Checkbox } from "./ui/checkbox";
-import { Choice } from "./ui/choice";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
+} from "../modules/equipment/presentation/proposals-query.ts";
+import { Button } from "./ui/button.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
+import { Checkbox } from "./ui/checkbox.tsx";
+import { Choice } from "./ui/choice.tsx";
+import { Input } from "./ui/input.tsx";
+import { Label } from "./ui/label.tsx";
+import { Textarea } from "./ui/textarea.tsx";
 
 type ProposalCatalogue = Omit<Catalogue, "parameters"> & {
 	parameters: NonNullable<Catalogue["parameters"]>;

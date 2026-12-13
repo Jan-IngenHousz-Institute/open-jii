@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { proxyAnalytics } from "./posthog-ingest.server";
+import { proxyAnalytics } from "./posthog-ingest.server.ts";
 
 const environment = {
 	POSTHOG_KEY: "phc_fixture",

@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import type { ProposalDraftState } from "../../core/models/proposal";
-import type { ProposalPreview } from "../../core/models/proposal-preview";
-import { suggestKit } from "../../core/rules/kit-suggestion";
-import { completeProposalAnswers } from "../../core/rules/proposal-answers";
-import { proposalLineCountRole } from "../../core/rules/proposal-line-role";
-import { readProposalConfiguration } from "../../infrastructure/repositories/proposal-configuration.repository.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import type { ProposalDraftState } from "../../core/models/proposal.ts";
+import type { ProposalPreview } from "../../core/models/proposal-preview.ts";
+import { suggestKit } from "../../core/rules/kit-suggestion.ts";
+import { completeProposalAnswers } from "../../core/rules/proposal-answers.ts";
+import { proposalLineCountRole } from "../../core/rules/proposal-line-role.ts";
+import { readProposalConfiguration } from "../../infrastructure/repositories/proposal-configuration.repository.server.ts";
 export async function buildProposalPreview(
 	tx: Database | Transaction,
 	state: ProposalDraftState,

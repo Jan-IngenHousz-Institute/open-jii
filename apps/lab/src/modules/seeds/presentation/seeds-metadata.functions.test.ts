@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as s from "../../../db/schema";
-import { testDatabase } from "../../../testing/database";
-import { TERMS_VERSION } from "../../identity/core/models/terms-version";
-import { minimalMetadataFields } from "../core/models/metadata";
+import * as s from "../../../db/schema.ts";
+import { testDatabase } from "../../../testing/database.ts";
+import { TERMS_VERSION } from "../../identity/core/models/terms-version.ts";
+import { minimalMetadataFields } from "../core/models/metadata.ts";
 
 const runtime = vi.hoisted(() => ({
 	database: vi.fn(),
@@ -34,8 +34,8 @@ vi.mock("@tanstack/react-start/server", () => ({
 	getCookie: () => undefined,
 	setResponseHeader: runtime.header,
 }));
-vi.mock("../../../db/client.server", () => ({ database: runtime.database }));
-vi.mock("../../identity/infrastructure/better-auth/auth.server", () => ({
+vi.mock("../../../db/client.server.ts", () => ({ database: runtime.database }));
+vi.mock("../../identity/infrastructure/better-auth/auth.server.ts", () => ({
 	auth: () => ({ api: { getSession: runtime.session } }),
 }));
 
@@ -43,7 +43,7 @@ import {
 	getSeedMetadataHistory,
 	getSeedMetadataPreview,
 	prepareSeedMetadata,
-} from "./seeds-metadata.functions";
+} from "./seeds-metadata.functions.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const user = {

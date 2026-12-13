@@ -9,9 +9,9 @@ import {
 	unique,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "./schema";
-import { seedCollections, seedCommands } from "./seeds-schema";
-import { seedTrials } from "./seeds-trials-schema";
+import { user } from "./schema.ts";
+import { seedCollections, seedCommands } from "./seeds-schema.ts";
+import { seedTrials } from "./seeds-trials-schema.ts";
 
 export const seedMetadataExports = pgTable(
 	"seed_metadata_exports",

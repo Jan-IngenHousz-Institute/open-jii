@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { createSeedTrialInput } from "../../../core/models/trials";
-import { seedTrialInput } from "../../../core/rules/trial-input";
-import { allocateSeedCode } from "../../../infrastructure/repositories/seed-codes.repository.server";
-import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { runSeedCommand } from "../../services/seed-command.server";
-import { seedWrite } from "../../services/seed-store.server";
-import { trialOwnerFields } from "../../services/trials.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { createSeedTrialInput } from "../../../core/models/trials.ts";
+import { seedTrialInput } from "../../../core/rules/trial-input.ts";
+import { allocateSeedCode } from "../../../infrastructure/repositories/seed-codes.repository.server.ts";
+import { seedWhere } from "../../../infrastructure/repositories/seed-scope.server.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { runSeedCommand } from "../../services/seed-command.server.ts";
+import { seedWrite } from "../../services/seed-store.server.ts";
+import { trialOwnerFields } from "../../services/trials.server.ts";
 
 export function createTrial(
 	db: Database,

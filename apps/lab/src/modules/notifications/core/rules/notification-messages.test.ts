@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { message } from "../../../../testing/notification-message-fixtures";
-import { formatEquipmentMessage as formatMessage } from "../../../equipment/core/rules/equipment-notification-messages";
-import { formatIdentityMessage } from "../../../identity/core/rules/identity-notification-messages";
-import { formatMessage as renderMessage } from "./notification-messages";
+import { message } from "../../../../testing/notification-message-fixtures.ts";
+import { formatEquipmentMessage as formatMessage } from "../../../equipment/core/rules/equipment-notification-messages.ts";
+import { formatIdentityMessage } from "../../../identity/core/rules/identity-notification-messages.ts";
+import { formatMessage as renderMessage } from "./notification-messages.ts";
 
 it("formats Slack, Discord and multipart email with UTC dates and a working request filter", () => {
 	const result = formatMessage(message, "https://equipment.example.invalid");

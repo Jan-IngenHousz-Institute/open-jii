@@ -3,14 +3,14 @@ import { Link } from "@tanstack/react-router";
 import {
 	proposalSettingLabels,
 	proposalStatusLabels,
-} from "../modules/equipment/core/models/proposal";
+} from "../modules/equipment/core/models/proposal.ts";
 import {
 	type ProposalQueueRow,
 	proposalQueueQuery,
-} from "../modules/equipment/presentation/proposals-query";
-import { type DataColumn, DataTable } from "./data-table";
-import { Badge } from "./ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+} from "../modules/equipment/presentation/proposals-query.ts";
+import { type DataColumn, DataTable } from "./data-table.tsx";
+import { Badge } from "./ui/badge.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 
 const columns: DataColumn<ProposalQueueRow>[] = [
 	{

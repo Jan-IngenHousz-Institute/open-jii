@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { deliveredRoots } from "../../services/request-delivery.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { deliveredRoots } from "../../services/request-delivery.server.ts";
 export async function readRequestBoard(db: Database, now = new Date()) {
 	const [requests, reservations] = await Promise.all([
 		db.select().from(s.requests).orderBy(s.requests.startsAt),

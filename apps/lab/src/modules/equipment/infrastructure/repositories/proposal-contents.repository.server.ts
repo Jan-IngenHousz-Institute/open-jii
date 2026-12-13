@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import type { ProposalRecord } from "../../core/models/proposal";
+import type { Transaction } from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import type { ProposalRecord } from "../../core/models/proposal.ts";
 export async function readProposalContents(
 	tx: Database | Transaction,
 	proposal: ProposalRecord,

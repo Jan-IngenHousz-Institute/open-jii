@@ -1,15 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import type { Transaction } from "../../../../common/transaction.server";
+import type { Transaction } from "../../../../common/transaction.server.ts";
 import {
 	seedCounters,
 	seedGenotypes,
 	seedLots,
 	seedPackets,
-} from "../../../../db/schema";
-import type { SeedScope } from "../../core/models/seed-access";
-import { SeedError } from "../../core/models/seed-error";
-import { seedWhere } from "./seed-scope.server";
+} from "../../../../db/schema.ts";
+import type { SeedScope } from "../../core/models/seed-access.ts";
+import { SeedError } from "../../core/models/seed-error.ts";
+import { seedWhere } from "./seed-scope.server.ts";
 // Trusted caller constants only. Call inside seedWrite (or its command apply),
 // never command planning: advancing the counter is a transactional write.
 export async function allocateSeedCode(

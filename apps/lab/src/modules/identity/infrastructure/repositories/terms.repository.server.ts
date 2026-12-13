@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
-import { TERMS_VERSION } from "../../core/models/terms-version";
-import { termsAcceptanceRequired } from "../../core/rules/terms-policy.server";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
+import { TERMS_VERSION } from "../../core/models/terms-version.ts";
+import { termsAcceptanceRequired } from "../../core/rules/terms-policy.server.ts";
 
 export async function needsTermsAcceptance(
 	db: Pick<Database, "select">,

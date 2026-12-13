@@ -1,17 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { database } from "../../../db/client.server";
+import { database } from "../../../db/client.server.ts";
 import {
 	ensureAdmin,
 	ensureSession,
-} from "../../identity/presentation/auth.functions";
-import { executeWorkflow } from "../application/services/register-workflow.server";
-import { readRegister } from "../application/use-cases/read-register/read-register.server";
-import { assetFilters, filterUnits } from "../core/models/workflow";
+} from "../../identity/presentation/auth.functions.ts";
+import { executeWorkflow } from "../application/services/register-workflow.server.ts";
+import { readRegister } from "../application/use-cases/read-register/read-register.server.ts";
+import { assetFilters, filterUnits } from "../core/models/workflow.ts";
 import {
 	exportCsv,
 	parseImport,
-} from "../infrastructure/adapters/unit-csv.server";
+} from "../infrastructure/adapters/unit-csv.server.ts";
 export const downloadCsv = createServerFn({ method: "GET" })
 	.validator(assetFilters)
 	.handler(async ({ data }) => {

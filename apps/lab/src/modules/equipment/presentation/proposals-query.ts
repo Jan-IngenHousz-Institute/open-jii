@@ -4,7 +4,7 @@ import {
 	getProposal,
 	getProposalCatalogue,
 	getProposalQueue,
-} from "./proposals.functions";
+} from "./proposals.functions.ts";
 export const proposalCatalogueQueryFor = (open = false) =>
 	queryOptions({
 		queryKey: ["proposal-catalogue", open ? "open" : "member"],

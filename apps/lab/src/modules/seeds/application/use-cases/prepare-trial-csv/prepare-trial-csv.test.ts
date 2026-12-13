@@ -2,20 +2,20 @@ import { randomUUID } from "node:crypto";
 import { parse } from "csv-parse/sync";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
 import {
 	JII_SEED_ORGANIZATION,
 	seedAuthorization,
-} from "../../services/seed-authorization.server";
-import { cancelSowing } from "../cancel-sowing/cancel-sowing.server";
-import { confirmSowings } from "../confirm-sowings/confirm-sowings.server";
-import { createTrial } from "../create-trial/create-trial.server";
-import { previewMetadataSheet } from "../preview-metadata-sheet/preview-metadata-sheet.server";
-import { recordHarvest } from "../record-harvest/record-harvest.server";
-import { recordObservation } from "../record-observation/record-observation.server";
-import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server";
-import { prepareTrialCsv } from "./prepare-trial-csv.server";
+} from "../../services/seed-authorization.server.ts";
+import { cancelSowing } from "../cancel-sowing/cancel-sowing.server.ts";
+import { confirmSowings } from "../confirm-sowings/confirm-sowings.server.ts";
+import { createTrial } from "../create-trial/create-trial.server.ts";
+import { previewMetadataSheet } from "../preview-metadata-sheet/preview-metadata-sheet.server.ts";
+import { recordHarvest } from "../record-harvest/record-harvest.server.ts";
+import { recordObservation } from "../record-observation/record-observation.server.ts";
+import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server.ts";
+import { prepareTrialCsv } from "./prepare-trial-csv.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let auth: ReturnType<typeof seedAuthorization>;

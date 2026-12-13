@@ -1,9 +1,9 @@
 import { eq, sql } from "drizzle-orm";
-import { domainTransaction } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { enqueueOverdueDigest } from "../../../../notifications/application/use-cases/queue-overdue-digest/queue-overdue-digest.server";
-import { writeEvent } from "../../services/register-events.server";
+import { domainTransaction } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { enqueueOverdueDigest } from "../../../../notifications/application/use-cases/queue-overdue-digest/queue-overdue-digest.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 
 export async function maintainProposals(
 	db: Database,

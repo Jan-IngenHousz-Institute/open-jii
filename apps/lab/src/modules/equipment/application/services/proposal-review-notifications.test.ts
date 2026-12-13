@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { proposalSupportContext } from "../../../../testing/proposal-support";
-import { executeWorkflow } from "./register-workflow.server";
+import * as s from "../../../../db/schema.ts";
+import { proposalSupportContext } from "../../../../testing/proposal-support.ts";
+import { executeWorkflow } from "./register-workflow.server.ts";
 
 describe("proposalSupportContext", () => {
 	const context = proposalSupportContext();

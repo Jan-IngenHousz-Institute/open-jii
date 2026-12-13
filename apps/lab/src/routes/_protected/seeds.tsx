@@ -2,11 +2,11 @@ import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import {
 	SeedLabelNavigation,
 	SeedLabelQueueProvider,
-} from "../../components/seeds/label-queue";
-import { Button } from "../../components/ui/button";
-import { authClient } from "../../modules/identity/presentation/auth-client";
-import { getSeedCollection } from "../../modules/seeds/presentation/seeds.functions";
-import { seedQueryScope } from "../../modules/seeds/presentation/seeds-query";
+} from "../../components/seeds/label-queue.tsx";
+import { Button } from "../../components/ui/button.tsx";
+import { authClient } from "../../modules/identity/presentation/auth-client.ts";
+import { getSeedCollection } from "../../modules/seeds/presentation/seeds.functions.ts";
+import { seedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
 export const Route = createFileRoute("/_protected/seeds")({
 	beforeLoad: async ({ context }) => {
 		const seedCollection = await getSeedCollection();

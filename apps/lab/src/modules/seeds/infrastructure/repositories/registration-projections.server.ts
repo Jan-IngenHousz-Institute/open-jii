@@ -1,4 +1,4 @@
-import * as s from "../../../../db/schema";
+import * as s from "../../../../db/schema.ts";
 
 // Explicit browser projections: audit actors and tenancy stay on the server.
 export const genotypeFields = {

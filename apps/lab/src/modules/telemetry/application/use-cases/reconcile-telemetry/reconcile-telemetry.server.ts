@@ -1,17 +1,17 @@
 import {
 	domainTransaction,
 	type Transaction,
-} from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import { writeEvent } from "../../../../equipment/application/services/register-events.server";
-import type { Asset } from "../../../../equipment/core/models/unit";
-import { rememberExperiment } from "../../../../equipment/core/rules/source-links";
-import { canonicalSerial } from "../../../../equipment/core/rules/unit-identity";
-import { operatorIdentifierHash } from "../../../../privacy/core/rules/privacy-identifiers.server";
+} from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import { writeEvent } from "../../../../equipment/application/services/register-events.server.ts";
+import type { Asset } from "../../../../equipment/core/models/unit.ts";
+import { rememberExperiment } from "../../../../equipment/core/rules/source-links.ts";
+import { canonicalSerial } from "../../../../equipment/core/rules/unit-identity.ts";
+import { operatorIdentifierHash } from "../../../../privacy/core/rules/privacy-identifiers.server.ts";
 import type {
 	TelemetryBatch,
 	TelemetryHealth,
-} from "../../../core/models/telemetry";
+} from "../../../core/models/telemetry.ts";
 import {
 	acquireTelemetryDomainLock,
 	deleteUnregisteredTelemetryDevice,
@@ -25,7 +25,7 @@ import {
 	updateTelemetryUnit,
 	updateUnregisteredTelemetryDevice,
 	upsertTelemetryDailyCount,
-} from "../../../infrastructure/repositories/telemetry-reconciliation.repository.server";
+} from "../../../infrastructure/repositories/telemetry-reconciliation.repository.server.ts";
 
 const actor = "system:telemetry";
 type Fault = {

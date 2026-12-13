@@ -5,7 +5,7 @@ import {
 	proposalAnswers,
 	proposalDraftState,
 	type proposalInstrument,
-} from "../models/proposal";
+} from "../models/proposal.ts";
 export function emptyProposalDraft(
 	instrument?: z.infer<typeof proposalInstrument>,
 ): ProposalDraftState {

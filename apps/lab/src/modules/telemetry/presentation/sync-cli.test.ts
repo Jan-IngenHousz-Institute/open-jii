@@ -5,8 +5,8 @@ const mocks = vi.hoisted(() => ({
 	sync: vi.fn(),
 	end: vi.fn(),
 }));
-vi.mock("../../../db/client.server", () => ({ database: mocks.database }));
-vi.mock("../application/services/telemetry-runtime.server", () => ({
+vi.mock("../../../db/client.server.ts", () => ({ database: mocks.database }));
+vi.mock("../application/services/telemetry-runtime.server.ts", () => ({
 	syncConfiguredTelemetry: mocks.sync,
 }));
 const originalArgv = process.argv;
@@ -38,7 +38,7 @@ afterEach(() => {
 });
 const run = async (...args: string[]) => {
 	process.argv = ["bun", "scripts/sync.ts", ...args];
-	await import("../../../../scripts/sync");
+	await import("../../../../scripts/sync.ts");
 };
 it.each([
 	90, 2,

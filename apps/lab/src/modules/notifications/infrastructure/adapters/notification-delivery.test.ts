@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { expect, it } from "vitest";
-import { notificationSesClient } from "./notification-delivery.server";
+import { notificationSesClient } from "./notification-delivery.server.ts";
 
 it("aborts a stalled SES HTTP request instead of merely logging a timeout warning", async () => {
 	const timers: ReturnType<typeof setTimeout>[] = [];

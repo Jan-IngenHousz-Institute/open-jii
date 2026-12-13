@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { allowSearchIndexing, robotsResponse } from "../lib/search-indexing";
+import { allowSearchIndexing, robotsResponse } from "../lib/search-indexing.ts";
 
 export function robots() {
 	return robotsResponse(allowSearchIndexing(process.env));

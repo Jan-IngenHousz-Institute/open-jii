@@ -2,7 +2,7 @@ import { ChevronRightIcon, DotsHorizontalIcon } from "@radix-ui/react-icons";
 import { Slot as SlotPrimitive } from "radix-ui";
 import * as React from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/utils.ts";
 
 const Breadcrumb = React.forwardRef<
 	HTMLElement,

@@ -5,25 +5,25 @@ import {
 	setResponseHeader,
 } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { database } from "../../../db/client.server";
-import { configuredAuthProviders } from "../core/rules/auth-config.server";
+import { database } from "../../../db/client.server.ts";
+import { configuredAuthProviders } from "../core/rules/auth-config.server.ts";
 import {
 	isAdministrator,
 	requireApproved,
 	requireRole,
 	withoutAdministration,
-} from "../core/rules/auth-policy";
-import { openAccessEnabled } from "../core/rules/open-access.server";
+} from "../core/rules/auth-policy.ts";
+import { openAccessEnabled } from "../core/rules/open-access.server.ts";
 import {
 	proveAdministration,
 	requireAdministration,
-} from "../infrastructure/better-auth/admin-membership.server";
-import { auth } from "../infrastructure/better-auth/auth.server";
-import { createOpenProposalActor } from "../infrastructure/better-auth/open-proposals.server";
+} from "../infrastructure/better-auth/admin-membership.server.ts";
+import { auth } from "../infrastructure/better-auth/auth.server.ts";
+import { createOpenProposalActor } from "../infrastructure/better-auth/open-proposals.server.ts";
 import {
 	needsTermsAcceptance,
 	requireTerms,
-} from "../infrastructure/repositories/terms.repository.server";
+} from "../infrastructure/repositories/terms.repository.server.ts";
 export const getLoginProviders = createServerFn({ method: "GET" }).handler(
 	async () => {
 		setResponseHeader("Cache-Control", "no-store");

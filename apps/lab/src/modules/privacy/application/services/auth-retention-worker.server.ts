@@ -1,5 +1,5 @@
-import type { Database } from "../../../../db/client.server";
-import { runPrivacyMaintenance } from "./retention-maintenance.server";
+import type { Database } from "../../../../db/client.server.ts";
+import { runPrivacyMaintenance } from "./retention-maintenance.server.ts";
 
 // Expiry already blocks authentication; this removes the stored rows as well.
 export function startAuthRetention(db: Database) {

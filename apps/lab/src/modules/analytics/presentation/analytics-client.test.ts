@@ -5,12 +5,12 @@ import {
 	CONSENT_COOKIE,
 	consentCookie,
 	readConsent,
-} from "../core/models/analytics-consent";
+} from "../core/models/analytics-consent.ts";
 import {
 	analyticsPage,
 	sanitizeAnalyticsEvent,
-} from "../core/models/analytics-events";
-import { AnalyticsClient, type AnalyticsSDK } from "./analytics-client";
+} from "../core/models/analytics-events.ts";
+import { AnalyticsClient, type AnalyticsSDK } from "./analytics-client.ts";
 
 const fixtureId = "c7e4c657-7071-4a89-b33c-ce63cd96c668";
 let disconnect: (() => void) | undefined;

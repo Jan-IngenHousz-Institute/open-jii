@@ -4,7 +4,7 @@ import {
 	confirmSeedSowingsInput,
 	createSeedTrialInput,
 	saveSeedDraftInput,
-} from "./trials";
+} from "./trials.ts";
 
 it("keeps exact label and replicate text, including leading zeros and whitespace", () => {
 	const draft = {

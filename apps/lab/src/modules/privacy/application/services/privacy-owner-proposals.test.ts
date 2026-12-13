@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { describe, expect, it } from "vitest";
-import * as s from "../../../../db/schema";
-import { proposalSupportContext } from "../../../../testing/proposal-support";
-import { postProposalMessage } from "../../../equipment/application/use-cases/post-proposal-message/post-proposal-message.server";
-import { decidePrivacyRequest } from "../use-cases/decide-privacy-request/decide-privacy-request.server";
-import { submitPrivacyRequest } from "../use-cases/submit-privacy-request/submit-privacy-request.server";
-import { runApprovedErasure } from "./privacy-owner.server";
+import * as s from "../../../../db/schema.ts";
+import { proposalSupportContext } from "../../../../testing/proposal-support.ts";
+import { postProposalMessage } from "../../../equipment/application/use-cases/post-proposal-message/post-proposal-message.server.ts";
+import { decidePrivacyRequest } from "../use-cases/decide-privacy-request/decide-privacy-request.server.ts";
+import { submitPrivacyRequest } from "../use-cases/submit-privacy-request/submit-privacy-request.server.ts";
+import { runApprovedErasure } from "./privacy-owner.server.ts";
 
 describe("proposalSupportContext", () => {
 	const context = proposalSupportContext();

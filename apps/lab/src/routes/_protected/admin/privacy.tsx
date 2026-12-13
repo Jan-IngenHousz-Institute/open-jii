@@ -1,13 +1,13 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button } from "../../../components/ui/button";
-import { Input } from "../../../components/ui/input";
-import { Label } from "../../../components/ui/label";
-import { Textarea } from "../../../components/ui/textarea";
+import { Button } from "../../../components/ui/button.tsx";
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
+import { Textarea } from "../../../components/ui/textarea.tsx";
 import {
 	getPrivacyQueue,
 	reviewPrivacy,
-} from "../../../modules/privacy/presentation/privacy.functions";
+} from "../../../modules/privacy/presentation/privacy.functions.ts";
 
 export const Route = createFileRoute("/_protected/admin/privacy")({
 	loader: () => getPrivacyQueue(),

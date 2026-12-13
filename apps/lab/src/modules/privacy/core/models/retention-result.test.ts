@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { emptyRetentionCounts, retentionResult } from "./retention-result";
+import { emptyRetentionCounts, retentionResult } from "./retention-result.ts";
 
 const base = {
 	...emptyRetentionCounts(),

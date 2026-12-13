@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { parseSeedGateSetting, seedGate } from "./seeds-release-setting.server";
+import { parseSeedGateSetting, seedGate } from "./seeds-release-setting.server.ts";
 
 it("refuses malformed and unknown deployment values while runtime still closes", () => {
 	for (const value of [

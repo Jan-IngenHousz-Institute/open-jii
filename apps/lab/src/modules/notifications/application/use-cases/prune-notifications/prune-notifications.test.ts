@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { notificationRetentionDays } from "./prune-notifications.server";
+import { notificationRetentionDays } from "./prune-notifications.server.ts";
 
 it("defaults notification retention to 90 days and validates configured bounds", () => {
 	expect(notificationRetentionDays({})).toBe(90);

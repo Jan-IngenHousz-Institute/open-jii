@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { cleanupExpiredAuth } from "./cleanup-expired-auth.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { cleanupExpiredAuth } from "./cleanup-expired-auth.server.ts";
 
 it("concurrent cleanups remove expired auth records once, including the expiry boundary", async () => {
 	const store = await testDatabase();

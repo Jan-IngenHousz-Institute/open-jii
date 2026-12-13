@@ -19,10 +19,10 @@ import {
 import type {
 	ObservationDefinition,
 	ObservationValue,
-} from "../modules/seeds/core/models/observation";
-import { user } from "./schema";
-import { seedCollections, seedLots } from "./seeds-schema";
-import { seedSowings } from "./seeds-trials-schema";
+} from "../modules/seeds/core/models/observation.ts";
+import { user } from "./schema.ts";
+import { seedCollections, seedLots } from "./seeds-schema.ts";
+import { seedSowings } from "./seeds-trials-schema.ts";
 
 // postgres.js already decodes JSON; Drizzle's jsonb decoder parses scalar strings twice.
 const observationJson = customType<{

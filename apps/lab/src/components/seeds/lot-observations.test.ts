@@ -9,14 +9,14 @@ import {
 	getSeedSowingObservations,
 	recordSeedObservation,
 	saveSeedObservationType,
-} from "../../modules/seeds/presentation/seeds-observations.functions";
+} from "../../modules/seeds/presentation/seeds-observations.functions.ts";
 import {
 	SeedLotObservations,
 	SeedSowingObservations,
-} from "./lot-observations";
-import { SeedObservationTypes } from "./observation-types";
+} from "./lot-observations.tsx";
+import { SeedObservationTypes } from "./observation-types.tsx";
 
-vi.mock("../../modules/seeds/presentation/seeds-observations.functions", () => ({
+vi.mock("../../modules/seeds/presentation/seeds-observations.functions.ts", () => ({
 	getSeedLotObservations: vi.fn(),
 	getSeedSowingObservations: vi.fn(),
 	getSeedObservationTypes: vi.fn(),

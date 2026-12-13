@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { testDatabase } from "../testing/database";
-import { createDatabase } from "./client.server";
-import { secretPassword } from "./secret-password.server";
+import { testDatabase } from "../testing/database.ts";
+import { createDatabase } from "./client.server.ts";
+import { secretPassword } from "./secret-password.server.ts";
 
 it("new Postgres connections refresh a rotating secret while existing connections remain usable", async () => {
 	const store = await testDatabase();

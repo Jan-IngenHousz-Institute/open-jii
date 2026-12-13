@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
 	checkOpenjiiMembership,
 	checkOpenjiiSession,
-} from "./openjii-session.server";
+} from "./openjii-session.server.ts";
 
 const config = {
 	authUrl: "https://api.openjii.org/api/v1/auth",

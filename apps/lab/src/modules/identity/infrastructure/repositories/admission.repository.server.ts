@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
-import type { Database } from "../../../../db/client.server";
+import type { Database } from "../../../../db/client.server.ts";
 import {
 	accountClosures,
 	accountConnections,
@@ -8,8 +8,8 @@ import {
 	retiredSignInIdentities,
 	session as sessionTable,
 	user as userTable,
-} from "../../../../db/schema";
-import { configuredAuthProviders } from "../../core/rules/auth-config.server";
+} from "../../../../db/schema.ts";
+import { configuredAuthProviders } from "../../core/rules/auth-config.server.ts";
 
 export function providerIdentityFingerprint(provider: string, subject: string) {
 	return createHash("sha256")

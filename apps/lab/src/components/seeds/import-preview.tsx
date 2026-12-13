@@ -6,7 +6,7 @@ import {
 import {
 	type SeedImportPreviewRow,
 	seedImportColumns,
-} from "../../modules/seeds/core/models/import";
+} from "../../modules/seeds/core/models/import.ts";
 import {
 	Table,
 	TableBody,
@@ -14,7 +14,7 @@ import {
 	TableHead,
 	TableHeader,
 	TableRow,
-} from "../ui/table";
+} from "../ui/table.tsx";
 
 const features = tableFeatures({});
 const helper = createColumnHelper<typeof features, SeedImportPreviewRow>();

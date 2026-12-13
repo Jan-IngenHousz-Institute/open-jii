@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { publicAnalyticsConfig } from "./analytics-config.server";
+import { publicAnalyticsConfig } from "./analytics-config.server.ts";
 
 it("returns only the public runtime token and defaults to analytics off", () => {
 	expect(publicAnalyticsConfig({})).toEqual({ posthogKey: "" });

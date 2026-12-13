@@ -3,10 +3,10 @@ import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { TERMS_VERSION } from "../../core/models/terms-version";
-import { createAuth } from "./auth.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { TERMS_VERSION } from "../../core/models/terms-version.ts";
+import { createAuth } from "./auth.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let fixture: Server;
@@ -468,10 +468,10 @@ it("blocks stored GitHub sessions when the provider is disabled or an account ha
 
 it("does not replenish saved OAuth credentials when a closed account tries signing in again", async () => {
 	const { closeAccount } = await import(
-		"../../../privacy/application/use-cases/close-account/close-account.server"
+		"../../../privacy/application/use-cases/close-account/close-account.server.ts"
 	);
 	const { domainTransaction } = await import(
-		"../../../../common/transaction.server"
+		"../../../../common/transaction.server.ts"
 	);
 	profile = { ...profile, id: 910000123 };
 	emails = [
@@ -502,7 +502,7 @@ it("does not replenish saved OAuth credentials when a closed account tries signi
 
 it("refuses a removed GitHub subject even with a different verified email and creation-only admin preapproval", async () => {
 	const { providerIdentityFingerprint } = await import(
-		"../repositories/admission.repository.server"
+		"../repositories/admission.repository.server.ts"
 	);
 	profile.id = 90000222;
 	emails = [

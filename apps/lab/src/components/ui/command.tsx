@@ -2,8 +2,8 @@ import { MagnifyingGlassIcon } from "@radix-ui/react-icons";
 import { Command as CommandPrimitive } from "cmdk";
 import * as React from "react";
 
-import { cn } from "../../lib/utils";
-import { Dialog, DialogContent } from "./dialog";
+import { cn } from "../../lib/utils.ts";
+import { Dialog, DialogContent } from "./dialog.tsx";
 
 const Command = React.forwardRef<
 	React.ElementRef<typeof CommandPrimitive>,

@@ -1,6 +1,6 @@
 import { afterAll, expect, it, vi } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 afterAll(async () => {
@@ -17,12 +17,12 @@ it("requires a new acceptance when the published frontmatter version changes", a
 		email: "terms@example.invalid",
 	});
 	const first = {
-		...(await import("./terms.server")),
+		...(await import("./terms.server.ts")),
 		...(await import(
-			"../../infrastructure/repositories/terms.repository.server"
+			"../../infrastructure/repositories/terms.repository.server.ts"
 		)),
 	};
-	const { TERMS_VERSION } = await import("../../core/models/terms-version");
+	const { TERMS_VERSION } = await import("../../core/models/terms-version.ts");
 	await first.acceptTerms(store.db, "terms-member", TERMS_VERSION);
 	await expect(first.hasAcceptedTerms(store.db, "terms-member")).resolves.toBe(
 		true,
@@ -32,9 +32,9 @@ it("requires a new acceptance when the published frontmatter version changes", a
 		default: '---\nversion: "fixture-next-contract"\n---\nNew terms',
 	}));
 	const next = {
-		...(await import("./terms.server")),
+		...(await import("./terms.server.ts")),
 		...(await import(
-			"../../infrastructure/repositories/terms.repository.server"
+			"../../infrastructure/repositories/terms.repository.server.ts"
 		)),
 	};
 	await expect(next.requireTerms(store.db, "terms-member")).rejects.toThrow(

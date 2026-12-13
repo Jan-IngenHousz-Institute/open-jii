@@ -1,8 +1,8 @@
 import { ChevronsUpDown, LogOut } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useState, useSyncExternalStore } from "react";
-import { authClient } from "../../modules/identity/presentation/auth-client";
-import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
+import { authClient } from "../../modules/identity/presentation/auth-client.ts";
+import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar.tsx";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -12,13 +12,13 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
+} from "../ui/dropdown-menu.tsx";
 import {
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
 	useSidebar,
-} from "../ui/sidebar";
+} from "../ui/sidebar.tsx";
 
 const subscribeToNothing = () => () => undefined;
 

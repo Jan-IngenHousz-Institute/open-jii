@@ -1,8 +1,8 @@
 import { stringify } from "csv-stringify/sync";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PrintedSeedLabel } from "../../../../components/seeds/printed-label";
+import { PrintedSeedLabel } from "../../../../components/seeds/printed-label.tsx";
 import labelCss from "../../../../components/seeds/seed-labels.css?inline";
-import type { SeedLabel } from "../../core/models/label";
+import type { SeedLabel } from "../../core/models/label.ts";
 
 export function seedLabelCsv(labels: SeedLabel[]) {
 	return stringify(

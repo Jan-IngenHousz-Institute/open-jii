@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from "playwright";
-import type { Chapter } from "./media";
+import type { Chapter } from "./media.ts";
 
 export async function recordJourneys(
 	context: BrowserContext,

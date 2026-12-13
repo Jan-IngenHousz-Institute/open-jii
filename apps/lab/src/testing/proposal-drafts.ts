@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach } from "vitest";
-import * as s from "../db/schema";
-import { bootstrapTypes } from "../modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server";
-import { bootstrapKitRules } from "../modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server";
-import { previewProposal } from "../modules/equipment/application/use-cases/preview-proposal/preview-proposal.server";
-import { saveProposalDraft } from "../modules/equipment/application/use-cases/save-proposal-draft/save-proposal-draft.server";
-import type { ProposalDraftState } from "../modules/equipment/core/models/proposal";
-import { emptyProposalDraft } from "../modules/equipment/core/rules/proposal-answers";
-import { testDatabase } from "./database";
+import * as s from "../db/schema.ts";
+import { bootstrapTypes } from "../modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
+import { bootstrapKitRules } from "../modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server.ts";
+import { previewProposal } from "../modules/equipment/application/use-cases/preview-proposal/preview-proposal.server.ts";
+import { saveProposalDraft } from "../modules/equipment/application/use-cases/save-proposal-draft/save-proposal-draft.server.ts";
+import type { ProposalDraftState } from "../modules/equipment/core/models/proposal.ts";
+import { emptyProposalDraft } from "../modules/equipment/core/rules/proposal-answers.ts";
+import { testDatabase } from "./database.ts";
 export function proposalDraftContext() {
 	let store: Awaited<ReturnType<typeof testDatabase>>;
 	const owner = { id: "proposal-researcher", role: "user" };

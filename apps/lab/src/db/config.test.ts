@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { databaseConfig } from "./config";
+import { databaseConfig } from "./config.ts";
 
 it("encodes split database credentials and requires verified TLS by default", () => {
 	const result = databaseConfig({

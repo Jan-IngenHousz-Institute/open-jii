@@ -1,5 +1,5 @@
-import * as s from "../../../../db/schema";
-import { observationDefinition } from "../../core/models/observation";
+import * as s from "../../../../db/schema.ts";
+import { observationDefinition } from "../../core/models/observation.ts";
 
 export const browserDefinitionColumns = {
 	id: s.seedObservationTypeVersions.id,

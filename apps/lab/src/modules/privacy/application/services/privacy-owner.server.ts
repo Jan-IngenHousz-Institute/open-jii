@@ -3,48 +3,48 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
 	domainTransaction,
 	type Transaction,
-} from "../../../../common/transaction.server";
-import type { Database } from "../../../../db/client.server";
-import * as s from "../../../../db/schema";
+} from "../../../../common/transaction.server.ts";
+import type { Database } from "../../../../db/client.server.ts";
+import * as s from "../../../../db/schema.ts";
 import {
 	typeFieldSchema,
 	validateTypeFields,
-} from "../../../equipment/core/rules/type-fields";
+} from "../../../equipment/core/rules/type-fields.ts";
 import {
 	type RetentionBinding,
 	type RetentionCommand,
 	retentionBinding,
 	retentionOperator,
 	retentionUuid,
-} from "../../core/models/retention";
+} from "../../core/models/retention.ts";
 import {
 	emptyRetentionCounts,
 	type RetentionCounts,
 	retentionCounts,
 	retentionResult,
-} from "../../core/models/retention-result";
-import { operatorIdentifierHash } from "../../core/rules/privacy-identifiers.server";
-import { replaceText } from "../../core/rules/privacy-text.server";
-import { parseRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server";
-import { createManifestReader } from "../../infrastructure/adapters/retention-object.server";
+} from "../../core/models/retention-result.ts";
+import { operatorIdentifierHash } from "../../core/rules/privacy-identifiers.server.ts";
+import { replaceText } from "../../core/rules/privacy-text.server.ts";
+import { parseRetentionManifest } from "../../infrastructure/adapters/retention-manifest.server.ts";
+import { createManifestReader } from "../../infrastructure/adapters/retention-object.server.ts";
 import {
 	containsReference,
 	personalScope,
-} from "../../infrastructure/repositories/personal-data.repository.server";
+} from "../../infrastructure/repositories/personal-data.repository.server.ts";
 import {
 	personalSeedActions,
 	planSeedTextRedactions,
 	redactSeedActors,
 	redactSeedText,
-} from "../../infrastructure/repositories/seeds-privacy.repository.server";
-import { closeAccount } from "../use-cases/close-account/close-account.server";
-import { redactApprovedPersonInTransaction } from "../use-cases/redact-approved-person/redact-approved-person.server";
+} from "../../infrastructure/repositories/seeds-privacy.repository.server.ts";
+import { closeAccount } from "../use-cases/close-account/close-account.server.ts";
+import { redactApprovedPersonInTransaction } from "../use-cases/redact-approved-person/redact-approved-person.server.ts";
 import {
 	assertRetentionOperator,
 	loadRetentionSnapshot,
 	registerRetentionSnapshotInTransaction,
 	retentionTransaction,
-} from "./retention-ledger.server";
+} from "./retention-ledger.server.ts";
 
 function redactJson(
 	value: s.JsonValue,

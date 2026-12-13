@@ -3,7 +3,7 @@ import {
 	CONSENT_COOKIE,
 	consentCookie,
 	readConsent,
-} from "../core/models/analytics-consent";
+} from "../core/models/analytics-consent.ts";
 import {
 	type AnalyticsEvent,
 	type AnalyticsProperties,
@@ -11,7 +11,7 @@ import {
 	analyticsPage,
 	clickActions,
 	sanitizeAnalyticsEvent,
-} from "../core/models/analytics-events";
+} from "../core/models/analytics-events.ts";
 
 export type AnalyticsSDK = Pick<
 	PostHog,

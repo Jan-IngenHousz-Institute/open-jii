@@ -4,17 +4,17 @@ import {
 	type SeedHistoryEvent,
 	type SeedHistoryFilter,
 	seedHistoryFilter,
-} from "../../modules/seeds/core/models/history";
-import { groupSeedHistory } from "../../modules/seeds/core/rules/history";
-import { seedLotHistoryQuery } from "../../modules/seeds/presentation/seeds-history-query";
-import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query";
+} from "../../modules/seeds/core/models/history.ts";
+import { groupSeedHistory } from "../../modules/seeds/core/rules/history.ts";
+import { seedLotHistoryQuery } from "../../modules/seeds/presentation/seeds-history-query.ts";
+import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
 import {
 	Select,
 	SelectContent,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
-} from "../ui/select";
+} from "../ui/select.tsx";
 
 const filters = {
 	all: "All events",

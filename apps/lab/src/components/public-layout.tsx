@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { navigationCopy as copy } from "../lib/marketing-content";
-import Footer from "./Footer";
-import { OpenJiiLogo } from "./openjii-logo";
-import { Button } from "./ui/button";
-import { ThemeToggle } from "./ui/theme";
+import { navigationCopy as copy } from "../lib/marketing-content.ts";
+import Footer from "./Footer.tsx";
+import { OpenJiiLogo } from "./openjii-logo.tsx";
+import { Button } from "./ui/button.tsx";
+import { ThemeToggle } from "./ui/theme.tsx";
 
 // Public pages share the openJII chrome. Private asset URLs stay unchanged.
 export function PublicLayout({

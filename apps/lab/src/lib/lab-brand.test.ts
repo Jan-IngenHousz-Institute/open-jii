@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { formatIdentityMessage as formatMessage } from "../modules/identity/core/rules/identity-notification-messages";
-import { publicMeta } from "./public-meta";
+import { formatIdentityMessage as formatMessage } from "../modules/identity/core/rules/identity-notification-messages.ts";
+import { publicMeta } from "./public-meta.ts";
 
 it("uses the single Lab product name in page metadata and notification subjects", () => {
 	const { meta } = publicMeta("Overview", "Research operations");

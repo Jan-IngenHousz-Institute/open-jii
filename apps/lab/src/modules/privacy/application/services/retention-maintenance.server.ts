@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import type { Database } from "../../../../db/client.server";
-import { cleanupExpiredAuth } from "../use-cases/cleanup-expired-auth/cleanup-expired-auth.server";
+import type { Database } from "../../../../db/client.server.ts";
+import { cleanupExpiredAuth } from "../use-cases/cleanup-expired-auth/cleanup-expired-auth.server.ts";
 /** Technical expiry plus aggregate decision monitoring only. Never executes a decision. */
 export function cleanupRetentionMaintenance(db: Database, now = new Date()) {
 	return db.transaction(async (tx) => {

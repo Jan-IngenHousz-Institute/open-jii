@@ -1,5 +1,5 @@
 import source from "../../../content/legal/responsible-disclosure.md?raw";
-import { parseMarkdown } from "../../lib/markdown";
+import { parseMarkdown } from "../../lib/markdown.tsx";
 
 // Maintain this fixed expiry when reviewing the published disclosure policy.
 export const SECURITY_EXPIRES = "2027-04-30T23:59:59Z";

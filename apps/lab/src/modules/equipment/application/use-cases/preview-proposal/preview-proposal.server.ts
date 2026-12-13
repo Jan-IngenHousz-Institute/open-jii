@@ -1,15 +1,15 @@
-import type { Actor } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
 import {
 	type ProposalDraftState,
 	proposalDraftState,
-} from "../../../core/models/proposal";
-import type { ProposalPreview } from "../../../core/models/proposal-preview";
+} from "../../../core/models/proposal.ts";
+import type { ProposalPreview } from "../../../core/models/proposal-preview.ts";
 import {
 	requireProposalActor,
 	requireProposalProjectSelection,
-} from "../../services/proposal-authorization.server";
-import { buildProposalPreview } from "../../services/proposal-suggestions.server";
+} from "../../services/proposal-authorization.server.ts";
+import { buildProposalPreview } from "../../services/proposal-suggestions.server.ts";
 export async function previewProposal(
 	db: Database,
 	actor: Actor,

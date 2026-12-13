@@ -1,8 +1,8 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import * as schema from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { createAuth } from "./auth.server";
+import * as schema from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { createAuth } from "./auth.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const environment = {
@@ -86,7 +86,7 @@ it("keeps sign-in, callback and ordinary session endpoint budgets separate", asy
 });
 
 it("resets expired windows and prunes bounded old buckets without storing raw IP keys", async () => {
-	const { authRateLimit } = await import("./rate-limit.server");
+	const { authRateLimit } = await import("./rate-limit.server.ts");
 	const consume = authRateLimit(store.db).customStorage.consume;
 	const rule = { window: 60, max: 2 };
 	expect((await consume("192.0.2.30|/test", rule)).allowed).toBe(true);
@@ -105,7 +105,7 @@ it("resets expired windows and prunes bounded old buckets without storing raw IP
 });
 
 it("preserves the limiter decision when cleanup fails and skips cleanup on refusals", async () => {
-	const { authRateLimit } = await import("./rate-limit.server");
+	const { authRateLimit } = await import("./rate-limit.server.ts");
 	const consume = authRateLimit(store.db).customStorage.consume;
 	const log = vi.spyOn(console, "warn").mockImplementation(() => {});
 	await store.inspect`REVOKE DELETE ON auth_rate_limits FROM equipment_runtime`;

@@ -6,23 +6,23 @@ import { useRef, useState } from "react";
 import {
 	germinationDefinition,
 	observationDefinition,
-} from "../../modules/seeds/core/models/observation";
+} from "../../modules/seeds/core/models/observation.ts";
 import {
 	formatObservationDecimal,
 	observationDecimal,
-} from "../../modules/seeds/core/rules/observation-decimal";
-import { observationErrorMessage } from "../../modules/seeds/core/rules/observation-error";
-import { validateObservationValue } from "../../modules/seeds/core/rules/observation-value";
+} from "../../modules/seeds/core/rules/observation-decimal.ts";
+import { observationErrorMessage } from "../../modules/seeds/core/rules/observation-error.ts";
+import { validateObservationValue } from "../../modules/seeds/core/rules/observation-value.ts";
 import {
 	getSeedLotObservations,
 	getSeedObservationTypes,
 	getSeedSowingObservations,
 	recordSeedObservation,
-} from "../../modules/seeds/presentation/seeds-observations.functions";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import { Textarea } from "../ui/textarea";
+} from "../../modules/seeds/presentation/seeds-observations.functions.ts";
+import { Button } from "../ui/button.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
+import { Textarea } from "../ui/textarea.tsx";
 
 type Observation = Awaited<ReturnType<typeof getSeedLotObservations>>[number];
 type Definition = typeof germinationDefinition & {

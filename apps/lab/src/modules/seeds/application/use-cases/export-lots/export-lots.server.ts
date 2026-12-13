@@ -1,8 +1,8 @@
 import { stringify } from "csv-stringify/sync";
-import type { Database } from "../../../../../db/client.server";
-import type { SeedFinderInput } from "../../../core/models/finder";
-import type { SeedAuthorization } from "../../services/seed-authorization.server";
-import { findLots } from "../find-lots/find-lots.server";
+import type { Database } from "../../../../../db/client.server.ts";
+import type { SeedFinderInput } from "../../../core/models/finder.ts";
+import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
+import { findLots } from "../find-lots/find-lots.server.ts";
 
 export async function exportLots(
 	db: Database,

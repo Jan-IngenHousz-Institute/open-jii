@@ -2,16 +2,16 @@ import { eq } from "drizzle-orm";
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import * as s from "../../../../../db/schema";
+} from "../../../../../common/transaction.server.ts";
+import * as s from "../../../../../db/schema.ts";
 import type {
 	ProposalRecord,
 	ReviewProposalData,
-} from "../../../core/models/proposal";
-import { proposalCapacityWarnings } from "../../services/proposal-capacity.server";
-import { resolveProposalRequester } from "../../services/proposal-requester.server";
-import { createApprovedProposalRequest } from "../../services/proposal-requests.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../core/models/proposal.ts";
+import { proposalCapacityWarnings } from "../../services/proposal-capacity.server.ts";
+import { resolveProposalRequester } from "../../services/proposal-requester.server.ts";
+import { createApprovedProposalRequest } from "../../services/proposal-requests.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function approveProposal(
 	tx: Transaction,
 	actor: Actor,

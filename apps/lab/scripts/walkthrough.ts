@@ -13,8 +13,8 @@ import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { seedWalkthrough } from "./walkthrough/fixture";
-import { recordJourneys } from "./walkthrough/journeys";
+import { seedWalkthrough } from "./walkthrough/fixture.ts";
+import { recordJourneys } from "./walkthrough/journeys.ts";
 import {
 	assertMediaBudget,
 	assertRecordingWorkspace,
@@ -22,7 +22,7 @@ import {
 	chapterVtt,
 	publicMediaDirectory,
 	viewport,
-} from "./walkthrough/media";
+} from "./walkthrough/media.ts";
 
 const work = resolve(".local/walkthrough");
 const localEnv = Object.fromEntries(

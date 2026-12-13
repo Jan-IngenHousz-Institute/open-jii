@@ -1,10 +1,10 @@
 import type {
 	Actor,
 	Transaction,
-} from "../../../../../common/transaction.server";
-import type { Workflow, WorkflowRun } from "../../../core/models/workflow";
-import { findUnitByTag } from "../../../infrastructure/repositories/units.repository.server";
-import { writeEvent } from "../../services/register-events.server";
+} from "../../../../../common/transaction.server.ts";
+import type { Workflow, WorkflowRun } from "../../../core/models/workflow.ts";
+import { findUnitByTag } from "../../../infrastructure/repositories/units.repository.server.ts";
+import { writeEvent } from "../../services/register-events.server.ts";
 export async function addUnitNote(
 	tx: Transaction,
 	actor: Actor,

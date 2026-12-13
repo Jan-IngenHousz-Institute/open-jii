@@ -1,4 +1,4 @@
-import "./lib/zod-config";
+import "./lib/zod-config.ts";
 import {
 	createCsrfMiddleware,
 	createMiddleware,
@@ -6,8 +6,8 @@ import {
 	createStart,
 } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { contentSecurityPolicy } from "./common/http/content-security-policy";
-import { isCanonicalOrigin } from "./common/http/origin.server";
+import { contentSecurityPolicy } from "./common/http/content-security-policy.ts";
+import { isCanonicalOrigin } from "./common/http/origin.server.ts";
 
 const canonicalOrigin = createServerOnlyFn((origin: string, request: Request) =>
 	isCanonicalOrigin(origin, request, process.env),

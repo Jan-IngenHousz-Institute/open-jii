@@ -1,14 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { database } from "../../../db/client.server";
-import { listPacketLabels } from "../application/use-cases/list-packet-labels/list-packet-labels.server";
-import { resolvePacketLabel } from "../application/use-cases/resolve-packet-label/resolve-packet-label.server";
-import { seedLabelCode, seedLabelSource } from "../core/models/label";
+import { database } from "../../../db/client.server.ts";
+import { listPacketLabels } from "../application/use-cases/list-packet-labels/list-packet-labels.server.ts";
+import { resolvePacketLabel } from "../application/use-cases/resolve-packet-label/resolve-packet-label.server.ts";
+import { seedLabelCode, seedLabelSource } from "../core/models/label.ts";
 import {
 	seedLabelCsv,
 	seedLabelSheet,
-} from "../infrastructure/adapters/label-print.server";
-import { requestSeedAuthorization } from "./seeds.functions";
+} from "../infrastructure/adapters/label-print.server.tsx";
+import { requestSeedAuthorization } from "./seeds.functions.ts";
 
 // Selection reads use POST so 250 UUIDs do not exceed proxy URL limits.
 export const getSeedLabelPacketIds = createServerFn({ method: "POST" })

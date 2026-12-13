@@ -1,19 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { database } from "../../../db/client.server";
-import { getLotStatus } from "../application/use-cases/get-lot-status/get-lot-status.server";
-import { getStatusSettings } from "../application/use-cases/get-status-settings/get-status-settings.server";
-import { listLotStatuses } from "../application/use-cases/list-lot-statuses/list-lot-statuses.server";
-import { setDefaultThresholds } from "../application/use-cases/set-default-thresholds/set-default-thresholds.server";
-import { setLotLifecycle } from "../application/use-cases/set-lot-lifecycle/set-lot-lifecycle.server";
-import { setLotThreshold } from "../application/use-cases/set-lot-threshold/set-lot-threshold.server";
+import { database } from "../../../db/client.server.ts";
+import { getLotStatus } from "../application/use-cases/get-lot-status/get-lot-status.server.ts";
+import { getStatusSettings } from "../application/use-cases/get-status-settings/get-status-settings.server.ts";
+import { listLotStatuses } from "../application/use-cases/list-lot-statuses/list-lot-statuses.server.ts";
+import { setDefaultThresholds } from "../application/use-cases/set-default-thresholds/set-default-thresholds.server.ts";
+import { setLotLifecycle } from "../application/use-cases/set-lot-lifecycle/set-lot-lifecycle.server.ts";
+import { setLotThreshold } from "../application/use-cases/set-lot-threshold/set-lot-threshold.server.ts";
 import {
 	seedDefaultThresholdsSchema,
 	seedLotLifecycleSchema,
 	seedLotThresholdSchema,
 	seedStockFilterSchema,
-} from "../core/models/status";
-import { requestSeedAuthorization } from "./seeds.functions";
+} from "../core/models/status.ts";
+import { requestSeedAuthorization } from "./seeds.functions.ts";
 
 export const getSeedStatusSettings = createServerFn({ method: "GET" }).handler(
 	() => getStatusSettings(database().db, requestSeedAuthorization()),

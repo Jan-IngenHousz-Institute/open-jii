@@ -2,37 +2,37 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { beforeEach, expect, it, vi } from "vitest";
-import { getDeviceAsset } from "../../../../modules/equipment/presentation/device-asset.functions";
-import { getSession } from "../../../../modules/identity/presentation/auth.functions";
-import { routeTree } from "../../../../routeTree.gen";
+import { getDeviceAsset } from "../../../../modules/equipment/presentation/device-asset.functions.ts";
+import { getSession } from "../../../../modules/identity/presentation/auth.functions.ts";
+import { routeTree } from "../../../../routeTree.gen.ts";
 
-vi.mock("../../../../modules/identity/presentation/auth.functions", () => ({
+vi.mock("../../../../modules/identity/presentation/auth.functions.ts", () => ({
 	getSession: vi.fn(),
 	getLoginProviders: vi.fn(() => []),
 }));
 vi.mock(
-	"../../../../modules/equipment/presentation/device-asset.functions",
+	"../../../../modules/equipment/presentation/device-asset.functions.ts",
 	() => ({
 		getDeviceAsset: vi.fn(),
 	}),
 );
-vi.mock("../../../../lib/search-indexing.functions", () => ({
+vi.mock("../../../../lib/search-indexing.functions.ts", () => ({
 	getSearchIndexing: vi.fn(async () => false),
 }));
 vi.mock(
-	"../../../../modules/analytics/presentation/analytics.functions",
+	"../../../../modules/analytics/presentation/analytics.functions.ts",
 	() => ({
 		getAnalyticsConfiguration: vi.fn(async () => ({ posthogKey: "" })),
 	}),
 );
 vi.mock(
-	"../../../../modules/telemetry/presentation/telemetry.functions",
+	"../../../../modules/telemetry/presentation/telemetry.functions.ts",
 	() => ({
 		getTelemetryAvailability: vi.fn(() => ({ enabled: true })),
 	}),
 );
 vi.mock(
-	"../../../../modules/equipment/presentation/register.functions",
+	"../../../../modules/equipment/presentation/register.functions.ts",
 	() => ({
 		getRegister: vi.fn(() => ({ assets: [{ assetTag: "AMBYTE-1" }] })),
 		getTimeline: vi.fn(() => []),

@@ -1,5 +1,5 @@
-import type { NotificationMessage } from "../../../notifications/core/models/notification";
-import { formatMessage } from "../../../notifications/core/rules/notification-messages";
+import type { NotificationMessage } from "../../../notifications/core/models/notification.ts";
+import { formatMessage } from "../../../notifications/core/rules/notification-messages.ts";
 
 export type OverdueAllocation = {
 	borrower: string;

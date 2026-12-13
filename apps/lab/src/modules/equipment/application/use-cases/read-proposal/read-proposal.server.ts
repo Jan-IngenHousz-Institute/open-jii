@@ -1,12 +1,12 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Actor } from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { experimentUrl } from "../../../core/models/proposal";
-import { proposalLineDelivery } from "../../../core/rules/proposal-delivery";
-import { proposalEditState } from "../../../core/rules/proposal-draft";
-import { readProposalContents } from "../../../infrastructure/repositories/proposal-contents.repository.server";
-import { proposalRecordById } from "../../services/proposal-access.server";
+import type { Actor } from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { experimentUrl } from "../../../core/models/proposal.ts";
+import { proposalLineDelivery } from "../../../core/rules/proposal-delivery.ts";
+import { proposalEditState } from "../../../core/rules/proposal-draft.ts";
+import { readProposalContents } from "../../../infrastructure/repositories/proposal-contents.repository.server.ts";
+import { proposalRecordById } from "../../services/proposal-access.server.ts";
 export async function readProposal(db: Database, actor: Actor, id: string) {
 	return db.transaction(async (tx) => {
 		await tx.execute(

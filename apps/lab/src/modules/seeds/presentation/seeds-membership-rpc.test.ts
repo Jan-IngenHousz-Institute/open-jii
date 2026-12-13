@@ -3,9 +3,9 @@ import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import * as s from "../../../db/schema";
-import { testDatabase } from "../../../testing/database";
-import { TERMS_VERSION } from "../../identity/core/models/terms-version";
+import * as s from "../../../db/schema.ts";
+import { testDatabase } from "../../../testing/database.ts";
+import { TERMS_VERSION } from "../../identity/core/models/terms-version.ts";
 
 const runtime = vi.hoisted(() => ({
 	database: vi.fn(),
@@ -34,31 +34,31 @@ vi.mock("@tanstack/react-start/server", () => ({
 	getCookie: () => undefined,
 	setResponseHeader: vi.fn(),
 }));
-vi.mock("../../../db/client.server", () => ({ database: runtime.database }));
-vi.mock("../../identity/infrastructure/better-auth/auth.server", () => ({
+vi.mock("../../../db/client.server.ts", () => ({ database: runtime.database }));
+vi.mock("../../identity/infrastructure/better-auth/auth.server.ts", () => ({
 	auth: () => ({ api: { getSession: runtime.session } }),
 }));
 
-import { ensureSession } from "../../identity/presentation/auth.functions";
-import { requireSeedManager } from "../application/services/seed-authorization.server";
-import { seedWrite } from "../application/services/seed-store.server";
-import { seedImportColumns, seedImportTemplate } from "../core/models/import";
-import { seedProofLifetime } from "../infrastructure/adapters/openjii-seed-membership.server";
+import { ensureSession } from "../../identity/presentation/auth.functions.ts";
+import { requireSeedManager } from "../application/services/seed-authorization.server.ts";
+import { seedWrite } from "../application/services/seed-store.server.ts";
+import { seedImportColumns, seedImportTemplate } from "../core/models/import.ts";
+import { seedProofLifetime } from "../infrastructure/adapters/openjii-seed-membership.server.ts";
 import {
 	getSeedCollection,
 	getSeedsAvailability,
 	requestSeedAuthorization,
-} from "./seeds.functions";
-import { commitSeedImport, previewSeedImport } from "./seeds-import.functions";
+} from "./seeds.functions.ts";
+import { commitSeedImport, previewSeedImport } from "./seeds-import.functions.ts";
 import {
 	getSeedObservationSettings,
 	saveSeedObservationType,
-} from "./seeds-observations.functions";
-import { createSeedGenotype } from "./seeds-registration.functions";
+} from "./seeds-observations.functions.ts";
+import { createSeedGenotype } from "./seeds-registration.functions.ts";
 import {
 	getSeedStatusSettings,
 	setSeedDefaultThresholds,
-} from "./seeds-status.functions";
+} from "./seeds-status.functions.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let upstream: Server;

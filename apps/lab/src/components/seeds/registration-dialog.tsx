@@ -4,23 +4,23 @@ import { z } from "zod";
 import {
 	createSeedGenotypeSchema,
 	createSeedLotSchema,
-} from "../../modules/seeds/core/models/registration";
-import type { SeedOverview } from "../../modules/seeds/presentation/seeds-query";
+} from "../../modules/seeds/core/models/registration.ts";
+import type { SeedOverview } from "../../modules/seeds/presentation/seeds-query.ts";
 import {
 	createSeedGenotype,
 	createSeedLot,
-} from "../../modules/seeds/presentation/seeds-registration.functions";
-import { Button } from "../ui/button";
+} from "../../modules/seeds/presentation/seeds-registration.functions.ts";
+import { Button } from "../ui/button.tsx";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import { Textarea } from "../ui/textarea";
+} from "../ui/dialog.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
+import { Textarea } from "../ui/textarea.tsx";
 
 const initialValues = {
 	name: "",

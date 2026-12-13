@@ -1,6 +1,6 @@
 import { getTableColumns, getTableName } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import * as s from "../../../../db/schema";
+import * as s from "../../../../db/schema.ts";
 
 // Every text, text-array, JSON and user-FK column needs an explicit policy.
 // `structural` is reserved for controlled nonpersonal values, never free text.

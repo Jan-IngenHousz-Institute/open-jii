@@ -5,7 +5,7 @@ import {
 	getSeedGenotypes,
 	getSeedLot,
 	getSeedOverview,
-} from "./seeds-registration.functions";
+} from "./seeds-registration.functions.ts";
 export type SeedQueryScope = readonly ["seeds", string, string];
 export function seedQueryScope(
 	userId: string,

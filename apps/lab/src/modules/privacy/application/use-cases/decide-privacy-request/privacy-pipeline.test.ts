@@ -2,10 +2,10 @@ import { spawn, spawnSync } from "node:child_process";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { submitPrivacyRequest } from "../submit-privacy-request/submit-privacy-request.server";
-import { decidePrivacyRequest } from "./decide-privacy-request.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { submitPrivacyRequest } from "../submit-privacy-request/submit-privacy-request.server.ts";
+import { decidePrivacyRequest } from "./decide-privacy-request.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const operator = { id: "pipeline-admin", role: "admin" };

@@ -1,4 +1,4 @@
-import type { NotificationMessage } from "../modules/notifications/core/models/notification";
+import type { NotificationMessage } from "../modules/notifications/core/models/notification.ts";
 export const env = { NOTIFICATIONS_ENCRYPTION_KEY: "ab".repeat(32) };
 export const url = "https://hooks.slack.com/services/T123/B456/fixtureToken";
 export const message = {

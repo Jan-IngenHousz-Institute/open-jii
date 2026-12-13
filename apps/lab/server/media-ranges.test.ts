@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { applyMediaRange } from "./media-ranges";
+import { applyMediaRange } from "./media-ranges.ts";
 
 function mediaResponse() {
 	return new Response("0123456789", {

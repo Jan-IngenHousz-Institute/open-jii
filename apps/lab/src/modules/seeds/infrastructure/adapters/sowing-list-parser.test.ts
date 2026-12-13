@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseSowingList } from "./sowing-list-parser.server";
+import { parseSowingList } from "./sowing-list-parser.server.ts";
 
 it("preserves exact quoted plot keys, BOM and leading zeros without numeric coercion", () => {
 	expect(

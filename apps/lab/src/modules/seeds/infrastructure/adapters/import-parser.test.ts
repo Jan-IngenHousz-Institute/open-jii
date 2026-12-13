@@ -2,8 +2,8 @@ import { expect, it } from "vitest";
 import {
 	seedImportColumns,
 	seedImportTemplate,
-} from "../../core/models/import";
-import { parseSeedImport } from "./import-parser.server";
+} from "../../core/models/import.ts";
+import { parseSeedImport } from "./import-parser.server.ts";
 
 function csv(change: Partial<Record<string, string>> = {}) {
 	const row = {

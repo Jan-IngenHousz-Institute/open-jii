@@ -1,18 +1,18 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fleetFixture } from "../../../../testing/fixtures/telemetry/fleet-fixture";
+import { fleetFixture } from "../../../../testing/fixtures/telemetry/fleet-fixture.ts";
 import {
 	aggregateTelemetryMeasurements,
 	normalizeTelemetryRows,
-} from "../../../../testing/fixtures/telemetry/reference";
+} from "../../../../testing/fixtures/telemetry/reference.ts";
 import {
 	fleetScope,
 	fleetStaleMinutes,
-} from "../../core/rules/telemetry-config";
-import { dailySql, devicesSql, refreshSql } from "./fleet-sql";
-import { adaptFleetTables } from "./fleet-tables.server";
-import { createTelemetrySource } from "./telemetry-source.server";
-import { WarehouseReadinessError } from "./warehouse-readiness.server";
+} from "../../core/rules/telemetry-config.ts";
+import { dailySql, devicesSql, refreshSql } from "./fleet-sql.ts";
+import { adaptFleetTables } from "./fleet-tables.server.ts";
+import { createTelemetrySource } from "./telemetry-source.server.ts";
+import { WarehouseReadinessError } from "./warehouse-readiness.server.ts";
 
 const driver = vi.hoisted(() => ({
 	readiness: vi.fn(),
@@ -25,8 +25,8 @@ const driver = vi.hoisted(() => ({
 	operationClose: vi.fn(),
 	cancel: vi.fn(),
 }));
-vi.mock("./warehouse-readiness.server", async (importOriginal) => ({
-	...(await importOriginal<typeof import("./warehouse-readiness.server")>()),
+vi.mock("./warehouse-readiness.server.ts", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./warehouse-readiness.server.ts")>()),
 	ensureWarehouseReady: driver.readiness,
 }));
 vi.mock("@databricks/sql", () => ({

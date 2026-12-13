@@ -2,22 +2,22 @@ import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import * as s from "../../../../db/schema";
-import { testDatabase } from "../../../../testing/database";
-import { executeWorkflow } from "../../../equipment/application/services/register-workflow.server";
-import { executeRequest } from "../../../equipment/application/services/request-commands.server";
+import * as s from "../../../../db/schema.ts";
+import { testDatabase } from "../../../../testing/database.ts";
+import { executeWorkflow } from "../../../equipment/application/services/register-workflow.server.ts";
+import { executeRequest } from "../../../equipment/application/services/request-commands.server.ts";
 import {
 	notificationEvents,
 	requestNotificationEvents,
-} from "../../core/models/notification";
-import { configuredDelivery } from "../../infrastructure/adapters/notification-delivery.server";
-import { deliverOutbox } from "../use-cases/deliver-outbox/deliver-outbox.server";
-import { pruneNotifications } from "../use-cases/prune-notifications/prune-notifications.server";
-import { queueNotificationTest } from "../use-cases/queue-notification-test/queue-notification-test.server";
-import { readNotificationSettings } from "../use-cases/read-notification-settings/read-notification-settings.server";
-import { saveEmailPreference } from "../use-cases/save-email-preference/save-email-preference.server";
-import { saveNotificationSettings } from "../use-cases/save-notification-settings/save-notification-settings.server";
-import { startNotificationWorker } from "./notification-worker.server";
+} from "../../core/models/notification.ts";
+import { configuredDelivery } from "../../infrastructure/adapters/notification-delivery.server.ts";
+import { deliverOutbox } from "../use-cases/deliver-outbox/deliver-outbox.server.ts";
+import { pruneNotifications } from "../use-cases/prune-notifications/prune-notifications.server.ts";
+import { queueNotificationTest } from "../use-cases/queue-notification-test/queue-notification-test.server.ts";
+import { readNotificationSettings } from "../use-cases/read-notification-settings/read-notification-settings.server.ts";
+import { saveEmailPreference } from "../use-cases/save-email-preference/save-email-preference.server.ts";
+import { saveNotificationSettings } from "../use-cases/save-notification-settings/save-notification-settings.server.ts";
+import { startNotificationWorker } from "./notification-worker.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let webhook: Server;

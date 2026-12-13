@@ -1,11 +1,11 @@
-import { database } from "../src/db/client.server";
-import { maintainProposals } from "../src/modules/equipment/application/use-cases/maintain-proposals/maintain-proposals.server";
-import { deliverOutbox } from "../src/modules/notifications/application/use-cases/deliver-outbox/deliver-outbox.server";
+import { database } from "../src/db/client.server.ts";
+import { maintainProposals } from "../src/modules/equipment/application/use-cases/maintain-proposals/maintain-proposals.server.ts";
+import { deliverOutbox } from "../src/modules/notifications/application/use-cases/deliver-outbox/deliver-outbox.server.ts";
 import {
 	notificationRetentionDays,
 	pruneNotifications,
-} from "../src/modules/notifications/application/use-cases/prune-notifications/prune-notifications.server";
-import { configuredDelivery } from "../src/modules/notifications/infrastructure/adapters/notification-delivery.server";
+} from "../src/modules/notifications/application/use-cases/prune-notifications/prune-notifications.server.ts";
+import { configuredDelivery } from "../src/modules/notifications/infrastructure/adapters/notification-delivery.server.ts";
 
 if (process.env.NOTIFICATIONS_DELIVERY === "disabled") {
 	console.info(JSON.stringify({ status: "disabled" }));

@@ -5,22 +5,22 @@ import {
 	SOWING_LIST_MAX_BYTES,
 	type SowingListInput,
 	type SowingListPreviewRow,
-} from "../../modules/seeds/core/models/sowing-list";
+} from "../../modules/seeds/core/models/sowing-list.ts";
 import {
 	confirmSeedSowingList,
 	previewSeedSowingList,
-} from "../../modules/seeds/presentation/seeds-sowing-list.functions";
-import { type DataColumn, DataTable } from "../data-table";
-import { Button } from "../ui/button";
+} from "../../modules/seeds/presentation/seeds-sowing-list.functions.ts";
+import { type DataColumn, DataTable } from "../data-table.tsx";
+import { Button } from "../ui/button.tsx";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
+} from "../ui/dialog.tsx";
+import { Input } from "../ui/input.tsx";
+import { Label } from "../ui/label.tsx";
 
 const columns: DataColumn<SowingListPreviewRow>[] = [
 	{ id: "row", label: "CSV row", value: (r) => r.row },

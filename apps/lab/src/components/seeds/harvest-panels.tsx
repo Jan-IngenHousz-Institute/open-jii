@@ -5,18 +5,18 @@ import {
 	type SeedTrialHarvest,
 	seedLotGenealogyQuery,
 	seedParentLotsQuery,
-} from "../../modules/seeds/presentation/seeds-harvest-query";
-import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query";
-import { Button } from "../ui/button";
+} from "../../modules/seeds/presentation/seeds-harvest-query.ts";
+import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
+import { Button } from "../ui/button.tsx";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "../ui/dialog";
-import { type SeedCreationResult, SeedHarvestForm } from "./harvest-form";
-import { SeedQueueLabelsButton } from "./label-queue";
+} from "../ui/dialog.tsx";
+import { type SeedCreationResult, SeedHarvestForm } from "./harvest-form.tsx";
+import { SeedQueueLabelsButton } from "./label-queue.tsx";
 export function SeedSowingHarvests({
 	sowingId,
 	cancelled,

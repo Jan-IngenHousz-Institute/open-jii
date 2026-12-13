@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
 	formatObservationDecimal,
 	observationDecimal,
-} from "../rules/observation-decimal";
+} from "../rules/observation-decimal.ts";
 
 export const observationDecimalSchema = z
 	.string()

@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { proposalSupportContext } from "../../../../../testing/proposal-support";
-import { executeWorkflow } from "../../../../equipment/application/services/register-workflow.server";
-import { maintainProposals } from "../../../../equipment/application/use-cases/maintain-proposals/maintain-proposals.server";
+import * as s from "../../../../../db/schema.ts";
+import { proposalSupportContext } from "../../../../../testing/proposal-support.ts";
+import { executeWorkflow } from "../../../../equipment/application/services/register-workflow.server.ts";
+import { maintainProposals } from "../../../../equipment/application/use-cases/maintain-proposals/maintain-proposals.server.ts";
 
 describe("proposalSupportContext", () => {
 	const context = proposalSupportContext();

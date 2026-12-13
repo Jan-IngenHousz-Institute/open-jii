@@ -1,20 +1,20 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button } from "../../../components/ui/button";
-import { Checkbox } from "../../../components/ui/checkbox";
-import { Input } from "../../../components/ui/input";
-import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions";
+import { Button } from "../../../components/ui/button.tsx";
+import { Checkbox } from "../../../components/ui/checkbox.tsx";
+import { Input } from "../../../components/ui/input.tsx";
+import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 import {
 	type Channel,
 	type NotificationEvent,
 	notificationEvents,
-} from "../../../modules/notifications/core/models/notification";
+} from "../../../modules/notifications/core/models/notification.ts";
 import {
 	getNotificationSettings,
 	testNotification,
 	updateNotificationSettings,
-} from "../../../modules/notifications/presentation/notifications.functions";
+} from "../../../modules/notifications/presentation/notifications.functions.ts";
 
 const query = {
 	queryKey: ["notification-settings"],

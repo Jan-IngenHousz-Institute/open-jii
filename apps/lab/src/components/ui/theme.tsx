@@ -2,7 +2,7 @@ import { MoonIcon, SunIcon } from "@radix-ui/react-icons";
 import { useTheme } from "next-themes";
 import { useSyncExternalStore } from "react";
 
-import { Button } from "./button";
+import { Button } from "./button.tsx";
 
 export { ThemeProvider } from "next-themes";
 

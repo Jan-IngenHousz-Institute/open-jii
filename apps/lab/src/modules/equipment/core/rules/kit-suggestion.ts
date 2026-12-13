@@ -7,10 +7,10 @@ import {
 	type KitSuggestion,
 	kitParametersSchema,
 	kitRuleSetSchema,
-} from "../models/kit-rule";
-import type { ProposalAnswers } from "../models/proposal";
-import { proposalAnswers } from "../models/proposal";
-import { loanDays } from "./proposal-loan";
+} from "../models/kit-rule.ts";
+import type { ProposalAnswers } from "../models/proposal.ts";
+import { proposalAnswers } from "../models/proposal.ts";
+import { loanDays } from "./proposal-loan.ts";
 export function suggestKit(
 	input: ProposalAnswers,
 	rules: KitRule[] = defaultKitRules,

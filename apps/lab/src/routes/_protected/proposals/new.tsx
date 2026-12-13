@@ -2,12 +2,12 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { z } from "zod";
-import { ProposalWizard } from "../../../components/proposal-wizard";
-import { proposalInstrument } from "../../../modules/equipment/core/models/proposal";
+import { ProposalWizard } from "../../../components/proposal-wizard.tsx";
+import { proposalInstrument } from "../../../modules/equipment/core/models/proposal.ts";
 import {
 	proposalCatalogueQueryFor,
 	proposalQuery,
-} from "../../../modules/equipment/presentation/proposals-query";
+} from "../../../modules/equipment/presentation/proposals-query.ts";
 export const Route = createFileRoute("/_protected/proposals/new")({
 	validateSearch: z.object({
 		instrument: proposalInstrument.optional().catch(undefined),

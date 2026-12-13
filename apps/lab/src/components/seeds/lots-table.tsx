@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
-import type { SeedOverview } from "../../modules/seeds/presentation/seeds-query";
-import type { SeedLotStatus } from "../../modules/seeds/presentation/seeds-status-query";
-import { type DataColumn, DataTable } from "../data-table";
-import { SeedStatusBadges } from "./status-panel";
+import type { SeedOverview } from "../../modules/seeds/presentation/seeds-query.ts";
+import type { SeedLotStatus } from "../../modules/seeds/presentation/seeds-status-query.ts";
+import { type DataColumn, DataTable } from "../data-table.tsx";
+import { SeedStatusBadges } from "./status-panel.tsx";
 export function SeedLotsTable({
 	lots,
 	genotypes,

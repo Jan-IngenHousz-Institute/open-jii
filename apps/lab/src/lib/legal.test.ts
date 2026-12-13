@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { parseMarkdown } from "./markdown";
+import { parseMarkdown } from "./markdown.tsx";
 
 it("every legal page declares its version, update date and adoption status", () => {
 	for (const name of readdirSync("content/legal")) {
@@ -46,7 +46,7 @@ it("uses the adopted controller/contact and describes service-specific processin
 
 it("serves the published contact with an unexpired canonical security policy", async () => {
 	const { securityText, SECURITY_EXPIRES } = await import(
-		"../common/http/security-txt.server"
+		"../common/http/security-txt.server.ts"
 	);
 	const response = securityText({
 		BETTER_AUTH_URL: "https://cdn.example.invalid",
@@ -72,7 +72,7 @@ it.each([
 	{},
 	{ BETTER_AUTH_URL: "http://localhost:3100" },
 ])("falls back to the canonical Lab origin for %j", async (environment) => {
-	const { securityText } = await import("../common/http/security-txt.server");
+	const { securityText } = await import("../common/http/security-txt.server.ts");
 	const body = await securityText(environment).text();
 	expect(body).toContain(
 		"Canonical: https://lab.openjii.org/.well-known/security.txt\n",

@@ -3,7 +3,7 @@ import {
 	retentionDigest,
 	retentionObjectVersion,
 	retentionUuid,
-} from "./retention";
+} from "./retention.ts";
 
 const count = z.number().int().min(0).max(1_000_000);
 export const retentionCounts = z

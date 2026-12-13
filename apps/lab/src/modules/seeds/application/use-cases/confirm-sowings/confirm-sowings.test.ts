@@ -1,22 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
 import {
 	JII_SEED_ORGANIZATION,
 	type SeedAuthorization,
 	seedAuthorization,
-} from "../../services/seed-authorization.server";
-import { cancelSowing } from "../cancel-sowing/cancel-sowing.server";
-import { createTrial } from "../create-trial/create-trial.server";
-import { getTrialDetails } from "../get-trial-details/get-trial-details.server";
-import { listLotTrials } from "../list-lot-trials/list-lot-trials.server";
-import { listTrials } from "../list-trials/list-trials.server";
-import { removeSowingDraft } from "../remove-sowing-draft/remove-sowing-draft.server";
-import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server";
-import { updateTrial } from "../update-trial/update-trial.server";
-import { confirmSowings } from "./confirm-sowings.server";
+} from "../../services/seed-authorization.server.ts";
+import { cancelSowing } from "../cancel-sowing/cancel-sowing.server.ts";
+import { createTrial } from "../create-trial/create-trial.server.ts";
+import { getTrialDetails } from "../get-trial-details/get-trial-details.server.ts";
+import { listLotTrials } from "../list-lot-trials/list-lot-trials.server.ts";
+import { listTrials } from "../list-trials/list-trials.server.ts";
+import { removeSowingDraft } from "../remove-sowing-draft/remove-sowing-draft.server.ts";
+import { saveSowingDraft } from "../save-sowing-draft/save-sowing-draft.server.ts";
+import { updateTrial } from "../update-trial/update-trial.server.ts";
+import { confirmSowings } from "./confirm-sowings.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let apiAuthorization: SeedAuthorization;

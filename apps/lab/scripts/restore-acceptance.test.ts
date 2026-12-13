@@ -5,7 +5,7 @@ import {
 	assertDrillEnvironment,
 	assertLoginRendering,
 	stopRestoreServer,
-} from "./restore-acceptance";
+} from "./restore-acceptance.ts";
 
 describe("offline restore command isolation", () => {
 	const env = {

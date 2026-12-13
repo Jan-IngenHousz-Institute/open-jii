@@ -2,12 +2,12 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import {
 	type Actor,
 	domainTransaction,
-} from "../../../../../common/transaction.server";
-import type { Database } from "../../../../../db/client.server";
-import * as s from "../../../../../db/schema";
-import { writeEvent } from "../../../../equipment/application/services/register-events.server";
-import { requireRole } from "../../../../identity/core/rules/auth-policy";
-import type { Channel } from "../../../core/models/notification";
+} from "../../../../../common/transaction.server.ts";
+import type { Database } from "../../../../../db/client.server.ts";
+import * as s from "../../../../../db/schema.ts";
+import { writeEvent } from "../../../../equipment/application/services/register-events.server.ts";
+import { requireRole } from "../../../../identity/core/rules/auth-policy.ts";
+import type { Channel } from "../../../core/models/notification.ts";
 export async function queueNotificationTest(
 	db: Database,
 	actor: Actor,

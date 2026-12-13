@@ -1,17 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { database } from "../../../db/client.server";
-import { getObservationSettings } from "../application/use-cases/get-observation-settings/get-observation-settings.server";
-import { getSowingObservations } from "../application/use-cases/get-sowing-observations/get-sowing-observations.server";
-import { listLotObservations } from "../application/use-cases/list-lot-observations/list-lot-observations.server";
-import { listObservationTypes } from "../application/use-cases/list-observation-types/list-observation-types.server";
-import { recordObservation } from "../application/use-cases/record-observation/record-observation.server";
-import { saveObservationType } from "../application/use-cases/save-observation-type/save-observation-type.server";
+import { database } from "../../../db/client.server.ts";
+import { getObservationSettings } from "../application/use-cases/get-observation-settings/get-observation-settings.server.ts";
+import { getSowingObservations } from "../application/use-cases/get-sowing-observations/get-sowing-observations.server.ts";
+import { listLotObservations } from "../application/use-cases/list-lot-observations/list-lot-observations.server.ts";
+import { listObservationTypes } from "../application/use-cases/list-observation-types/list-observation-types.server.ts";
+import { recordObservation } from "../application/use-cases/record-observation/record-observation.server.ts";
+import { saveObservationType } from "../application/use-cases/save-observation-type/save-observation-type.server.ts";
 import {
 	observationInput,
 	observationTypeInput,
-} from "../core/models/observation";
-import { requestSeedAuthorization } from "./seeds.functions";
+} from "../core/models/observation.ts";
+import { requestSeedAuthorization } from "./seeds.functions.ts";
 
 export const getSeedObservationSettings = createServerFn({
 	method: "GET",

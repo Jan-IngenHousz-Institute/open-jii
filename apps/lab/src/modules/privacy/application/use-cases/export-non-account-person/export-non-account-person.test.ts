@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as s from "../../../../../db/schema";
-import { testDatabase } from "../../../../../testing/database";
-import { exportNonAccountPerson } from "./export-non-account-person.server";
+import * as s from "../../../../../db/schema.ts";
+import { testDatabase } from "../../../../../testing/database.ts";
+import { exportNonAccountPerson } from "./export-non-account-person.server.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 const admin = "person-helper-admin",

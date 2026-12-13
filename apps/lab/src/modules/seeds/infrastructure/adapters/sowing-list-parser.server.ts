@@ -1,11 +1,11 @@
 import { parse } from "csv-parse/sync";
 import { z } from "zod";
-import { SeedError } from "../../core/models/seed-error";
+import { SeedError } from "../../core/models/seed-error.ts";
 import {
 	SOWING_LIST_MAX_BYTES,
 	SOWING_LIST_MAX_ROWS,
 	type SowingListRow,
-} from "../../core/models/sowing-list";
+} from "../../core/models/sowing-list.ts";
 
 const required = ["plot_identifier", "replicate", "lot_code", "amount"];
 export function parseSowingList(csv: string): SowingListRow[] {

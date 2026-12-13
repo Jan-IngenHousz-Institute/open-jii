@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ensureWarehouseReady } from "./warehouse-readiness.server";
+import { ensureWarehouseReady } from "./warehouse-readiness.server.ts";
 
 const origin = "https://warehouse.example.invalid";
 const path = "/sql/1.0/warehouses/0123456789abcdef";
