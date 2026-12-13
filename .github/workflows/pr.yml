@@ -493,6 +493,7 @@ jobs:
             tofu -chdir="$module" test
           done
           bash infrastructure/modules/lab/tests/roots.sh
+          bash infrastructure/modules/lab/tests/provision.sh
 
   checks:
     name: ${{ matrix.label }}
