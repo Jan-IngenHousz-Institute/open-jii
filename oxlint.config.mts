@@ -197,6 +197,51 @@ export default defineConfig({
       },
     },
     {
+      files: ["apps/lab/**/*.{ts,tsx}"],
+      rules: {
+        // Keep guards on empty queries and indexed reads. noUncheckedIndexedAccess found 2,209 errors.
+        "typescript/no-unnecessary-condition": "off",
+        // An empty string must still select the fallback.
+        "typescript/prefer-nullish-coalescing": "off",
+        // Router control flow throws typed redirects and not-found results.
+        "typescript/only-throw-error": [
+          "error",
+          {
+            allow: [
+              {
+                from: "package",
+                package: "@tanstack/router-core",
+                name: ["Redirect", "NotFoundError"],
+              },
+            ],
+          },
+        ],
+        // Disabled workers and test doubles deliberately return no-op callbacks.
+        "no-empty-function": "off",
+        // Several guards distinguish null from undefined in the result.
+        "typescript/prefer-optional-chain": "off",
+        // Async adapters, hooks and mocks must reject on failure, even without an await.
+        "typescript/require-await": "off",
+      },
+    },
+    {
+      files: ["apps/lab/**/*.{test,spec}.{ts,tsx}", "apps/lab/src/testing/**"],
+      rules: {
+        // These assertions exercise raw JSON responses and intentionally malformed fixtures.
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-return": "off",
+        // Test doubles may return a synchronous value instead of the real promise.
+        "typescript/await-thenable": "off",
+        // Preserve the fixture's filter, pattern and capture semantics.
+        "typescript/prefer-find": "off",
+        "typescript/prefer-string-starts-ends-with": "off",
+        "typescript/prefer-regexp-exec": "off",
+      },
+    },
+    {
       files: ["apps/backend/**"],
       rules: {
         "typescript/no-explicit-any": "off",

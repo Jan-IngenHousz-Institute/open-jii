@@ -69,6 +69,9 @@ try {
         moduleResolution: "bundler",
         jsx: "react-jsx",
         paths: {
+          "@tanstack/react-router": [
+            "../apps/lab/node_modules/@tanstack/react-router/dist/esm/index.d.ts",
+          ],
           react: ["../apps/web/node_modules/@types/react/index.d.ts"],
           "react/*": ["../apps/web/node_modules/@types/react/*"],
         },
@@ -91,6 +94,62 @@ try {
     "no-unsafe-call",
     "no-unsafe-return",
   ]);
+  const labGuards = `
+    import { redirect, notFound } from "@tanstack/react-router";
+    declare const option: string | undefined;
+    declare const user: { blocked: boolean } | null;
+    export const fallback = option || "default";
+    export const blocked = user && user.blocked;
+    export function guard(s: string) { if (s !== null) return s; }
+    export const noop = () => {};
+    export async function hook() { return 1; }
+    export function go() { throw redirect({ href: "/" }); }
+    export function missing() { throw notFound(); }
+    export function wrong() { throw "bad"; }
+  `;
+  fixture("apps/lab/src/guards.ts", labGuards, ["only-throw-error"]);
+  fixture("apps/web/guards.ts", labGuards, [
+    "no-unnecessary-condition",
+    "prefer-nullish-coalescing",
+    "prefer-optional-chain",
+    "no-empty-function",
+    "require-await",
+    "only-throw-error",
+    "only-throw-error",
+    "only-throw-error",
+  ]);
+  const labTests = `
+    declare const data: any;
+    declare function accept(n: number): void;
+    accept(data);
+    export const unsafe = data.field;
+    data();
+    export function leak(): string { return data; }
+    export async function read() { return await 1; }
+    export const first = [1].filter(n => n > 0)[0];
+    export const starts = /^x/.test("xyz");
+    export const match = "xyz".match(/y/);
+    Promise.resolve();
+    [1].forEach(async (x) => { await Promise.resolve(x); });
+  `;
+  const labPromiseRules = ["no-explicit-any", "no-floating-promises", "no-misused-promises"];
+  const strictTestRules = [
+    ...labPromiseRules,
+    "no-unsafe-argument",
+    "no-unsafe-assignment",
+    "no-unsafe-member-access",
+    "no-unsafe-call",
+    "no-unsafe-return",
+    "await-thenable",
+    "prefer-find",
+    "prefer-string-starts-ends-with",
+    "prefer-regexp-exec",
+  ];
+  fixture("apps/lab/src/guards.test.ts", labTests, labPromiseRules);
+  fixture("apps/lab/e2e/browser.spec.ts", labTests, labPromiseRules);
+  fixture("apps/lab/src/testing/helper.ts", labTests, labPromiseRules);
+  fixture("apps/lab/src/live.ts", labTests, strictTestRules);
+  fixture("apps/web/live.test.ts", labTests, strictTestRules);
   fixture("packages/api/method.ts", method, ["unbound-method"]);
   fixture("packages/api/method.test.ts", method);
   fixture(
