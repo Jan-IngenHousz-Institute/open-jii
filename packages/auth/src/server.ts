@@ -13,6 +13,7 @@ import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { genericOAuth, jwt, lastLoginMethod } from "better-auth/plugins";
 
+import { authCookiePrefix } from "@repo/api/session-contract";
 import { db, ensurePersonalOrganization } from "@repo/database";
 
 import { getApiKeyForSessionCheck } from "./api-key-session.ts";
@@ -151,7 +152,7 @@ export const auth = betterAuth({
       ipAddressHeaders: [AUTH_CLIENT_NETWORK_KEY_HEADER],
       ipv6Subnet: 128,
     },
-    cookiePrefix: `better-auth.${environmentPrefix}`,
+    cookiePrefix: authCookiePrefix(environmentPrefix),
     ...(cookieDomain
       ? {
           crossSubDomainCookies: {

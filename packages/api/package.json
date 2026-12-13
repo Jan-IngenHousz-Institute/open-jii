@@ -6,6 +6,10 @@
       "types": "./dist/contract.d.ts",
       "default": "./dist/contract.js"
     },
+    "./session-contract": {
+      "types": "./dist/session-contract.d.ts",
+      "default": "./dist/session-contract.js"
+    },
     "./contract-routes": {
       "types": "./dist/contract-routes.d.ts",
       "default": "./dist/contract-routes.js"

@@ -5,6 +5,14 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import {
+  authBasePath,
+  hostedSession,
+  memberRolePath,
+  nonMemberCode,
+  sessionQuery,
+  sessionSchema,
+} from "@repo/api/session-contract";
 import type * as Database from "@repo/database";
 
 vi.mock("./sign-in-email-rate-limit.ts", () => ({
@@ -52,8 +60,7 @@ const authEnv = {
   local: Record<AuthEnvKey, string | undefined>;
 };
 
-const AUTH_URL = `${authEnv.prod.NEXT_PUBLIC_API_URL}/api/v1/auth`;
-const SESSION_QUERY = "/get-session?disableCookieCache=true&disableRefresh=true";
+const production = hostedSession("prod");
 const EMAIL = "sibling-contract@example.com";
 
 function readTerraform(path: string) {
@@ -160,18 +167,15 @@ function readDeployedAuthEnv(environment: DeployedEnvironment) {
   };
 }
 
-const sessionAnswer = z.object({
-  user: z.object({
-    id: z.string(),
-    name: z.string(),
+const sessionAnswer = sessionSchema.extend({
+  user: sessionSchema.shape.user.extend({
     email: z.literal(EMAIL),
     emailVerified: z.literal(true),
     image: z.null(),
     registered: z.literal(false),
   }),
-  session: z.object({
+  session: sessionSchema.shape.session.extend({
     id: z.string(),
-    userId: z.string(),
     expiresAt: z.string().datetime(),
     token: z.string(),
   }),
@@ -226,7 +230,7 @@ type Server = Awaited<ReturnType<typeof configuredServer>>;
 
 function request(auth: Server, path: string, cookie?: string) {
   return auth.handler(
-    new Request(`${AUTH_URL}${path}`, {
+    new Request(`${production.authUrl}${path}`, {
       headers: cookie ? { cookie } : undefined,
     }),
   );
@@ -244,9 +248,7 @@ async function signIn(auth: Server) {
   const response = await auth.api.signInEmailOTP({ body: { email: EMAIL, otp }, asResponse: true });
   expect(response.status, "Test sign-in failed.").toBe(200);
   const cookies = response.headers.getSetCookie();
-  const token = cookies.find((cookie) =>
-    cookie.startsWith("__Secure-better-auth.prod.session_token="),
-  );
+  const token = cookies.find((cookie) => cookie.startsWith(`${production.cookieName}=`));
   if (!token) {
     throw new Error(
       relied(
@@ -332,6 +334,9 @@ EOT
 describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
   it.each(["prod", "dev"] as const)("matches the %s Terraform auth settings", (environment) => {
     const deployedValue = readDeployedAuthEnv(environment);
+    const { authUrl, loginUrl } = hostedSession(environment);
+    expect(authUrl).toBe(`${authEnv[environment].NEXT_PUBLIC_API_URL}${authBasePath}`);
+    expect(loginUrl).toBe(`${authEnv[environment].NEXT_PUBLIC_BASE_URL}/login`);
     for (const name of authEnvKeys) {
       const stub = authEnv[environment][name];
       expect(stub, relied(`Missing ${name} in the ${environment} auth stubs.`)).toBeTypeOf(
@@ -344,9 +349,9 @@ describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
   });
 
   it.each([
-    ["prod", "__Secure-better-auth.prod.session_token", ".openjii.org"],
+    ["prod", production.cookieName, ".openjii.org"],
     ["local", "better-auth.dev.session_token", undefined],
-    ["dev", "__Secure-better-auth.dev.session_token", ".dev.openjii.org"],
+    ["dev", hostedSession("dev").cookieName, ".dev.openjii.org"],
   ] as const)(
     "pins the configured %s cookie name and attributes",
     async (environment, name, domain) => {
@@ -394,8 +399,8 @@ describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
 
   it("returns null for an absent or invalid session", async () => {
     const auth = await configuredServer();
-    for (const cookie of [undefined, "__Secure-better-auth.prod.session_token=invalid"]) {
-      const response = await request(auth, SESSION_QUERY, cookie);
+    for (const cookie of [undefined, `${production.cookieName}=invalid`]) {
+      const response = await request(auth, sessionQuery, cookie);
       const signedOut = relied(
         "An absent or invalid session must answer HTTP 200 with JSON null, which openJII Lab reads as signed out.",
       );
@@ -407,7 +412,7 @@ describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
   it("returns the documented fields from the session token alone", async () => {
     const auth = await configuredServer();
     const { token } = await signIn(auth);
-    const response = await request(auth, SESSION_QUERY, token);
+    const response = await request(auth, sessionQuery, token);
     const fields = relied(
       "A session check with only the token cookie must answer HTTP 200 with user (id, name, email, emailVerified, registered, image) and session (id, userId, expiresAt). The answer also holds session.token, so it is never logged.",
     );
@@ -429,7 +434,7 @@ describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
     const auth = await configuredServer();
     const { token } = await signIn(auth);
     tables.session[0].expiresAt = new Date(Date.now() - 1000);
-    const response = await request(auth, SESSION_QUERY, token);
+    const response = await request(auth, sessionQuery, token);
     const expired = relied("An expired session must answer HTTP 200 with JSON null.");
     expect(response.status, expired).toBe(200);
     expect(await response.json(), expired).toBeNull();
@@ -450,7 +455,7 @@ describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
       sessionAnswer.safeParse(await cached.json()).success,
       "Without the bypass the cache should still answer, or this test proves nothing.",
     ).toBe(true);
-    const checked = await request(auth, SESSION_QUERY, allCookies);
+    const checked = await request(auth, sessionQuery, allCookies);
     expect(checked.status, bypass).toBe(200);
     expect(await checked.json(), bypass).toBeNull();
   });
@@ -462,7 +467,7 @@ describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
     session.updatedAt = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
     session.expiresAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
     const before = structuredClone(session);
-    const response = await request(auth, SESSION_QUERY, token);
+    const response = await request(auth, sessionQuery, token);
     const readOnly = relied(
       "disableRefresh=true must leave the session row and cookies untouched, so openJII Lab's checks never extend an openJII session.",
     );
@@ -484,11 +489,7 @@ describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
         role,
         createdAt: new Date(),
       });
-      const response = await request(
-        auth,
-        "/organization/get-active-member-role?organizationId=jii-contract-org",
-        token,
-      );
+      const response = await request(auth, memberRolePath("jii-contract-org"), token);
       const member = relied(
         "get-active-member-role must answer HTTP 200 with the role for the organizationId asked for, since openJII Lab checks JII membership by the organization's stable id.",
       );
@@ -507,14 +508,14 @@ describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
       role: "owner",
       createdAt: new Date(),
     });
-    const path = "/organization/get-active-member-role?organizationId=jii-contract-org";
+    const path = memberRolePath("jii-contract-org");
     const nonMember = await request(auth, path, token);
     const refusal = relied(
       "A signed-in non-member must get HTTP 403 YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION and an anonymous request HTTP 401. openJII Lab reads only that 403 as non-membership and treats any other status, 429 and 5xx included, as no answer.",
     );
     expect(nonMember.status, refusal).toBe(403);
     expect(await nonMember.json(), refusal).toEqual(
-      expect.objectContaining({ code: "YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION" }),
+      expect.objectContaining({ code: nonMemberCode }),
     );
     const anonymous = await request(auth, path);
     expect(anonymous.status, refusal).toBe(401);

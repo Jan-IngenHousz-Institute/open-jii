@@ -83,6 +83,7 @@
     "@better-auth/mcp": "1.7.30",
     "@better-auth/oauth-provider": "1.7.30",
     "@better-auth/passkey": "1.7.30",
+    "@repo/api": "workspace:*",
     "@repo/database": "workspace:*",
     "@repo/mcp": "workspace:*",
     "@repo/transactional": "workspace:*",

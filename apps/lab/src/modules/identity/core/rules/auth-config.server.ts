@@ -1,24 +1,20 @@
 import { z } from "zod";
 
+import { hostedSession, sessionCookiePattern } from "@repo/api/session-contract";
+
 import { JII_ORGANIZATION_ID, JII_TESTING_ORGANIZATION_ID } from "../models/jii-organization.ts";
 
 const organizationId = z.uuid();
-const hostedSettings = {
-  dev: {
-    BETTER_AUTH_URL: "https://lab.dev.openjii.org",
-    OPENJII_AUTH_URL: "https://api.dev.openjii.org/api/v1/auth",
-    OPENJII_LOGIN_URL: "https://dev.openjii.org/login",
-    OPENJII_SESSION_COOKIE: "__Secure-better-auth.dev.session_token",
-    OPENJII_ADMIN_ORG_ID: JII_TESTING_ORGANIZATION_ID,
-  },
-  prod: {
-    BETTER_AUTH_URL: "https://lab.openjii.org",
-    OPENJII_AUTH_URL: "https://api.openjii.org/api/v1/auth",
-    OPENJII_LOGIN_URL: "https://openjii.org/login",
-    OPENJII_SESSION_COOKIE: "__Secure-better-auth.prod.session_token",
-    OPENJII_ADMIN_ORG_ID: JII_ORGANIZATION_ID,
-  },
-};
+function hostedSettings(stage: "dev" | "prod") {
+  const { authUrl, loginUrl, cookieName } = hostedSession(stage);
+  return {
+    BETTER_AUTH_URL: stage === "dev" ? "https://lab.dev.openjii.org" : "https://lab.openjii.org",
+    OPENJII_AUTH_URL: authUrl,
+    OPENJII_LOGIN_URL: loginUrl,
+    OPENJII_SESSION_COOKIE: cookieName,
+    OPENJII_ADMIN_ORG_ID: stage === "dev" ? JII_TESTING_ORGANIZATION_ID : JII_ORGANIZATION_ID,
+  };
+}
 
 function loopbackOrigin(value: string) {
   const url = new URL(value);
@@ -44,7 +40,7 @@ export function validateHostedSettings(env: Record<string, string | undefined>) 
     return;
   }
   if (stage !== "dev" && stage !== "prod") throw new Error("LAB_ENVIRONMENT must be dev or prod");
-  for (const [name, expected] of Object.entries(hostedSettings[stage]))
+  for (const [name, expected] of Object.entries(hostedSettings(stage)))
     if (env[name] !== expected) throw new Error(`${name} does not match LAB_ENVIRONMENT`);
 }
 
@@ -128,7 +124,7 @@ export function openjiiConfig(env: Record<string, string | undefined>): OpenjiiC
       throw new Error("openJII endpoints require HTTPS, or local HTTP in development");
   }
   const cookieName = env.OPENJII_SESSION_COOKIE ?? "";
-  if (!/^(?:__Secure-)?better-auth\.[a-z0-9-]+\.session_token$/.test(cookieName))
+  if (!sessionCookiePattern.test(cookieName))
     throw new Error("Invalid openJII session cookie name");
   const adminOrgId = env.OPENJII_ADMIN_ORG_ID;
   if (!adminOrgId || !organizationId.safeParse(adminOrgId).success)

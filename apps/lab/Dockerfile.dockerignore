@@ -12,6 +12,10 @@
 !tooling/vitest-config/tsconfig.json
 !tooling/vitest-config/turbo.json
 !tooling/vitest-config/src/**
+!packages/api/package.json
+!packages/api/tsconfig.json
+!packages/api/scripts/write-contract-routes.js
+!packages/api/src/**
 !packages/ui/package.json
 !packages/ui/tsconfig.json
 !packages/ui/src/**

@@ -6,6 +6,7 @@
  */
 import type { BetterAuthOptions } from "better-auth";
 
+import { authBasePath } from "@repo/api/session-contract";
 import * as schema from "@repo/database/schema";
 
 export const AUTH_CLIENT_NETWORK_KEY_HEADER = "x-openjii-auth-client-network-key";
@@ -34,7 +35,7 @@ export const authSchema = {
 };
 
 export const sharedAuthOptions = {
-  basePath: "/api/v1/auth",
+  basePath: authBasePath,
   emailAndPassword: {
     enabled: false,
   },

@@ -1,25 +1,18 @@
 import { z } from "zod";
 
+import {
+  memberRolePath,
+  nonMemberCode,
+  sessionQuery,
+  sessionSchema,
+} from "@repo/api/session-contract";
+
 import type { OpenjiiOrganizationRole } from "../../core/models/openjii-organization-role.ts";
 import type { OpenjiiConfig } from "../../core/rules/auth-config.server.ts";
 import { logOpenjiiFailure } from "../better-auth/auth-logging.server.ts";
 
-const userSchema = z.object({
-  id: z.string().min(1).max(256),
-  name: z.string().max(2000),
-  email: z.email(),
-  emailVerified: z.boolean(),
-  image: z.string().nullable().optional(),
-  registered: z.boolean(),
-});
-const answerSchema = z.object({
-  session: z.object({
-    userId: z.string(),
-    expiresAt: z.iso.datetime({ offset: true }),
-  }),
-  user: userSchema,
-});
-export type OpenjiiUser = z.infer<typeof userSchema>;
+const nonMember = z.object({ code: z.literal(nonMemberCode) });
+type OpenjiiUser = z.infer<typeof sessionSchema>["user"];
 
 export type SessionCheck =
   | { status: "valid"; user: OpenjiiUser }
@@ -52,16 +45,12 @@ export async function checkOpenjiiSession(
   headers: Headers,
 ): Promise<SessionCheck> {
   try {
-    const response = await request(
-      config,
-      headers,
-      "/get-session?disableCookieCache=true&disableRefresh=true",
-    );
+    const response = await request(config, headers, sessionQuery);
     if (!response) return { status: "invalid" };
     if (response.status !== 200) throw new Error();
     const body: unknown = await response.json();
     if (body === null) return { status: "invalid" };
-    const parsed = answerSchema.safeParse(body);
+    const parsed = sessionSchema.safeParse(body);
     if (!parsed.success) throw new Error();
     const { user, session } = parsed.data;
     if (session.userId !== user.id) throw new Error();
@@ -79,22 +68,10 @@ export async function checkOpenjiiMembership(
 ): Promise<"member" | "nonmember" | "unavailable"> {
   if (!organizationId) return "nonmember";
   try {
-    const response = await request(
-      config,
-      headers,
-      `/organization/get-active-member-role?organizationId=${encodeURIComponent(organizationId)}`,
-    );
+    const response = await request(config, headers, memberRolePath(organizationId));
     if (!response) throw new Error();
     const body: unknown = await response.json();
-    if (
-      response.status === 403 &&
-      z
-        .object({
-          code: z.literal("YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION"),
-        })
-        .safeParse(body).success
-    )
-      return "nonmember";
+    if (response.status === 403 && nonMember.safeParse(body).success) return "nonmember";
     if (response.status !== 200 || !z.object({ role: z.string().min(1) }).safeParse(body).success)
       throw new Error();
     return "member";
@@ -114,21 +91,10 @@ export async function checkOpenjiiOrganizationRole(
   { status: "member"; role: OpenjiiOrganizationRole } | { status: "nonmember" | "unavailable" }
 > {
   try {
-    const response = await request(
-      config,
-      headers,
-      `/organization/get-active-member-role?organizationId=${encodeURIComponent(organizationId)}`,
-    );
+    const response = await request(config, headers, memberRolePath(organizationId));
     if (!response) return { status: "nonmember" };
     const body: unknown = await response.json();
-    if (
-      response.status === 403 &&
-      z
-        .object({
-          code: z.literal("YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION"),
-        })
-        .safeParse(body).success
-    )
+    if (response.status === 403 && nonMember.safeParse(body).success)
       return { status: "nonmember" };
     const parsed = z.object({ role: z.enum(["member", "admin", "owner"]) }).safeParse(body);
     if (response.status !== 200 || !parsed.success) throw new Error();

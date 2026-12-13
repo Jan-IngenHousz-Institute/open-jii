@@ -66,6 +66,7 @@
     "@axe-core/playwright": "^4.14.0",
     "@open-jii/release-tools": "workspace:*",
     "@playwright/test": "^1.66.0",
+    "@repo/api": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/ui": "workspace:*",
     "@repo/vitest-config": "workspace:*",
