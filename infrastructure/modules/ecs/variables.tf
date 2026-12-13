@@ -216,6 +216,16 @@ variable "enable_container_healthcheck" {
   default     = true
 }
 
+variable "container_healthcheck_host" {
+  description = "Loopback address for the container's own health probe."
+  type        = string
+  default     = "localhost"
+  validation {
+    condition     = contains(["localhost", "127.0.0.1"], var.container_healthcheck_host)
+    error_message = "Container probes must use loopback."
+  }
+}
+
 variable "health_check_path" {
   description = "The path for container health check endpoint"
   type        = string

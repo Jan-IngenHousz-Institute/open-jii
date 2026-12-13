@@ -313,7 +313,7 @@ resource "aws_ecs_task_definition" "app_task" {
       # Uses wget instead of curl to minimize image size (alpine doesn't include curl)
       # Only added if enable_container_healthcheck is true AND container_port is not null
       healthCheck = (var.enable_container_healthcheck && var.container_port != null) ? {
-        command     = ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:${var.container_port}${var.health_check_path} || exit 1"]
+        command     = ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://${var.container_healthcheck_host}:${var.container_port}${var.health_check_path} || exit 1"]
         interval    = 30 # Check every 30 seconds
         timeout     = 5  # Allow 5 seconds for the check to complete
         retries     = 3  # Mark unhealthy after 3 consecutive failures

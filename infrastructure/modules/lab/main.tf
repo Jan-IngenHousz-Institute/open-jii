@@ -136,26 +136,27 @@ locals {
 }
 
 module "runtime" {
-  source                = "../ecs"
-  environment           = var.environment
-  region                = var.platform.region
-  service_name          = "lab"
-  repository_url        = module.ecr.repository_url
-  repository_arn        = module.ecr.repository_arn
-  vpc_id                = var.platform.vpc_id
-  security_groups       = [aws_security_group.app.id]
-  subnets               = var.platform.subnets
-  create_ecs_service    = false
-  enable_autoscaling    = false
-  cpu                   = 512
-  memory                = 1024
-  container_cpu         = 512
-  container_memory      = 1024
-  container_port        = 3000
-  health_check_path     = "/api/live"
-  environment_variables = [for k, v in local.web : { name = k, value = v }]
-  secrets               = [for k, v in local.web_secrets : { name = k, valueFrom = v }]
-  tags                  = local.tags
+  source                     = "../ecs"
+  environment                = var.environment
+  region                     = var.platform.region
+  service_name               = "lab"
+  repository_url             = module.ecr.repository_url
+  repository_arn             = module.ecr.repository_arn
+  vpc_id                     = var.platform.vpc_id
+  security_groups            = [aws_security_group.app.id]
+  subnets                    = var.platform.subnets
+  create_ecs_service         = false
+  enable_autoscaling         = false
+  cpu                        = 512
+  memory                     = 1024
+  container_cpu              = 512
+  container_memory           = 1024
+  container_port             = 3000
+  health_check_path          = "/api/live"
+  container_healthcheck_host = "127.0.0.1"
+  environment_variables      = [for k, v in local.web : { name = k, value = v }]
+  secrets                    = [for k, v in local.web_secrets : { name = k, valueFrom = v }]
+  tags                       = local.tags
 }
 
 resource "aws_iam_role_policy" "runtime" {

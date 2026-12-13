@@ -520,7 +520,7 @@ Counts cover the hosting branch before the app layers join it.
 | Workflows | Four new workflows (Lab deploy and the three operations above), seven existing workflows changed and one edited OpenNext composite action. |
 | Python | Five standard-library helpers and one test file under `.github/lab/`. |
 | JavaScript | A provisioning script and integration test in `infrastructure/modules/lab`, the candidate probe in `.github/lab` and one edge template. The existing docs workflow guard changed. |
-| Shell and SQL | Two Bash test runners, a Compose fixture and one optional platform access SQL script. |
+| Shell and SQL | Three Bash test runners, a Compose fixture and one platform access SQL script. |
 | Tests | Four OpenTofu test files with six Lab module, one IAM and seven root cases, a PostgreSQL 16 integration test, 14 Python cases, two edited auth test files and the extended release guard. |
 
 Of the previous Python deployment scripts, one survives
@@ -556,6 +556,12 @@ Otherwise the test uses this checkout's `apps/lab`. Compose assigns a free
 loopback port, printed on startup. The exit trap takes down only its
 `labport-5-<pid>` project. It checks the unmodified migrations, trusted extension,
 SCRAM login, role isolation, ACL preview and repeat provisioning.
+
+Run `bash infrastructure/modules/lab/tests/liveness.sh <local-image-id>` with
+`jq` and an already built Lab image. It checks the rendered ECS commands from
+the module mocks and runs the exact IPv4 probe against that image without
+network access. Startup auth cleanup cannot reach the test database in this
+check. The probe must still succeed. Other platform services keep `localhost`.
 
 ## Leave the old account dormant
 
