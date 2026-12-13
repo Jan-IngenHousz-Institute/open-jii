@@ -1,5 +1,5 @@
 import { ChevronsUpDown, LogOut } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@repo/ui/components/avatar";
 import {
@@ -19,18 +19,13 @@ import {
   useSidebar,
 } from "@repo/ui/components/sidebar";
 import { useTheme } from "@repo/ui/components/theme";
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 
 import { authClient } from "../../modules/identity/presentation/auth-client.ts";
 
-const subscribeToNothing = () => () => undefined;
-
 export function ThemeMenuItems() {
   const { theme, setTheme } = useTheme();
-  const mounted = useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
+  const mounted = useIsHydrated();
   return (
     <>
       <DropdownMenuLabel>Appearance</DropdownMenuLabel>

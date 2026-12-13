@@ -1,9 +1,9 @@
 "use client";
 
-import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { modifierLabel } from "@/lib/platform";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 import { cn } from "@repo/ui/lib/utils";
 
 interface KbdProps extends ComponentPropsWithoutRef<"kbd"> {

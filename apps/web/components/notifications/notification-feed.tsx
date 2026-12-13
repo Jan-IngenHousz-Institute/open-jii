@@ -1,6 +1,5 @@
 "use client";
 
-import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -8,6 +7,7 @@ import type { Notification } from "@repo/api/domains/notification/notification.s
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { Skeleton } from "@repo/ui/components/skeleton";
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 
 import { NotificationRow } from "./notification-row";
 

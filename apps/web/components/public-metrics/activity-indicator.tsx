@@ -1,10 +1,10 @@
 "use client";
 
-import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { parseWarehouseTimestamp } from "@/util/date";
 import { formatLocaleNumber } from "@/util/format-locale-number";
 
 import { useTranslation } from "@repo/i18n";
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 
 interface ActivityIndicatorProps {
   measurements24h: number;

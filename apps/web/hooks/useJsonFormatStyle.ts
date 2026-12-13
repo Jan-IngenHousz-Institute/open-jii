@@ -1,9 +1,10 @@
 "use client";
 
-import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JsonFormatStyle } from "~/lib/json-format";
 import { DEFAULT_JSON_FORMAT_STYLE, isJsonFormatStyle } from "~/lib/json-format";
+
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 
 const STORAGE_KEY = "openjii.json-format-style";
 const CHANGE_EVENT = "openjii:json-format-style";

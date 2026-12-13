@@ -14,6 +14,7 @@
     "./components/charts/use-chart-theme-refresh": "./src/components/charts/use-chart-theme-refresh.ts",
     "./hooks/use-toast": "./src/hooks/use-toast.ts",
     "./hooks/use-mobile": "./src/hooks/use-mobile.tsx",
+    "./hooks/use-is-hydrated": "./src/hooks/use-is-hydrated.ts",
     "./hooks/use-in-view": "./src/hooks/use-in-view.ts",
     "./hooks/use-click-outside": "./src/hooks/use-click-outside.ts",
     "./hooks/use-element-size": "./src/hooks/use-element-size.ts",

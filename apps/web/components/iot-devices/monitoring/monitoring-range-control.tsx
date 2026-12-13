@@ -1,6 +1,5 @@
 "use client";
 
-import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { useLocale } from "@/hooks/useLocale";
 import { formatDateTime } from "@/util/date";
 import { CalendarIcon, RefreshCw } from "lucide-react";
@@ -11,6 +10,7 @@ import { Button } from "@repo/ui/components/button";
 import { Calendar } from "@repo/ui/components/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/components/popover";
 import { Separator } from "@repo/ui/components/separator";
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 import { cn } from "@repo/ui/lib/utils";
 
 import type { MonitoringPresetId, MonitoringRange } from "./monitoring-range";

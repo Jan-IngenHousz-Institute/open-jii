@@ -2,8 +2,9 @@
 
 import { Clock, Sprout } from "lucide-react";
 import Link from "next/link";
-import { useIsHydrated } from "~/hooks/useIsHydrated";
 import { isOAuthRequestDocument } from "~/lib/oauth-request-url";
+
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 
 export function MaintenancePage() {
   const hydrated = useIsHydrated();

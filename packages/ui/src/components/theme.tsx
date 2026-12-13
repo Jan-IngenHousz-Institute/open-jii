@@ -2,13 +2,12 @@
 
 import { MoonIcon, SunIcon } from "@radix-ui/react-icons";
 import { useTheme } from "next-themes";
-import { useSyncExternalStore } from "react";
+
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 
 import { Button } from "./button";
 
 export { ThemeProvider, useTheme } from "next-themes";
-
-const subscribeToNothing = () => () => undefined;
 
 /**
  * One click flips the effective theme. `system` stays the provider default for a
@@ -36,11 +35,7 @@ export function ThemeToggle({
   showLabel?: boolean;
 }) {
   const { setTheme, resolvedTheme } = useTheme();
-  const mounted = useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
+  const mounted = useIsHydrated();
 
   const isDark = resolvedTheme === "dark";
   const actionLabel = !mounted

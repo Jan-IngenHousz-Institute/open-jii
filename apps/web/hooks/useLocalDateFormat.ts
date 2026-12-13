@@ -1,5 +1,6 @@
-import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { formatDateTime, formatRelativeTime, formatShortDate } from "@/util/date";
+
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 
 interface LocalDateFormat {
   date: (value: Date | string) => string;

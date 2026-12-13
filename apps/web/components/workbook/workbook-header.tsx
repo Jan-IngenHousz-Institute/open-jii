@@ -1,7 +1,6 @@
 "use client";
 
 import { AutosaveIndicator } from "@/components/shared/autosave/autosave-indicator";
-import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { orpcClient } from "@/lib/orpc";
 import { decodeBase64 } from "@/util/base64";
 import { SENSOR_FAMILY_OPTIONS } from "@/util/sensor-family";
@@ -39,6 +38,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@repo/ui/components/tooltip";
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 import { useIsMobile, useIsLgTablet, useIsTablet } from "@repo/ui/hooks/use-mobile";
 import { cn } from "@repo/ui/lib/utils";
 

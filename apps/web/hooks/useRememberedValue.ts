@@ -1,5 +1,6 @@
-import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { useMemo, useState } from "react";
+
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 
 function readStored(key: string): string | null {
   try {

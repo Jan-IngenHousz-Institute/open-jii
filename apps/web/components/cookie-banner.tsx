@@ -1,7 +1,6 @@
 "use client";
 
 import { DepartureLink } from "@/components/navigation/list-departure/departure-link";
-import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { useMemo, useState } from "react";
 import { isOAuthRequestDocument } from "~/lib/oauth-request-url";
 import { usePostHog } from "~/providers/posthog-context";
@@ -18,6 +17,7 @@ import {
   DialogTitle,
 } from "@repo/ui/components/dialog";
 import { Switch } from "@repo/ui/components/switch";
+import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 
 import type { ConsentStatus } from "../lib/cookie-consent";
 import { getConsentStatus, setAnalyticsConsent } from "../lib/cookie-consent";
