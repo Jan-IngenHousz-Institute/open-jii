@@ -1,5 +1,4 @@
 import { ChevronsUpDown, LogOut } from "lucide-react";
-import { useTheme } from "next-themes";
 import { useState, useSyncExternalStore } from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@repo/ui/components/avatar";
@@ -19,6 +18,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@repo/ui/components/sidebar";
+import { useTheme } from "@repo/ui/components/theme";
 
 import { authClient } from "../../modules/identity/presentation/auth-client.ts";
 

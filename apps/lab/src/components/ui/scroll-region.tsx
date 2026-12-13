@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { cn } from "../../lib/utils.ts";
+import { cn } from "@repo/ui/lib/utils";
 
 export function ScrollRegion({
   label,
