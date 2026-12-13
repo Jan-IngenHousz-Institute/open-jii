@@ -5,17 +5,23 @@ const TABLET_BREAKPOINT = 1024;
 const LG_TABLET_BREAKPOINT = 1280;
 
 function useMediaQuery(query: string) {
-  const [matches, setMatches] = React.useState<boolean | undefined>(undefined);
+  const media = React.useMemo(
+    () => (typeof window === "undefined" ? null : window.matchMedia(query)),
+    [query],
+  );
+  const subscribe = React.useCallback(
+    (onChange: () => void) => {
+      media?.addEventListener("change", onChange);
+      return () => media?.removeEventListener("change", onChange);
+    },
+    [media],
+  );
 
-  React.useEffect(() => {
-    const mql = window.matchMedia(query);
-    const onChange = () => setMatches(mql.matches);
-    mql.addEventListener("change", onChange);
-    setMatches(mql.matches);
-    return () => mql.removeEventListener("change", onChange);
-  }, [query]);
-
-  return !!matches;
+  return React.useSyncExternalStore(
+    subscribe,
+    () => media?.matches ?? false,
+    () => false,
+  );
 }
 
 export function useIsMobile() {

@@ -156,6 +156,7 @@ const Carousel = React.forwardRef<
         return;
       }
 
+      // oxlint-disable-next-line react/set-state-in-effect -- Seed all four controls from the live Embla instance before listening for selections.
       onSelect(api);
       api.on("reInit", onSelect);
       api.on("select", onSelect);

@@ -17,6 +17,7 @@ const CollapsibleContent = React.forwardRef<
   // `data-state="open"` on the first paint, so without this it plays its expand
   // on every page load.
   const [mounted, setMounted] = React.useState(false);
+  // oxlint-disable-next-line react/set-state-in-effect -- Enabling animation before first paint would animate initially open sections.
   React.useEffect(() => setMounted(true), []);
 
   return (

@@ -580,6 +580,7 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
       const chartId = chartIdRef.current;
 
       if (!needsWebGL) {
+        // oxlint-disable-next-line react/set-state-in-effect -- The WebGL pool must release the previous context during this transition.
         setIsContextAvailable(true);
         // Defensive release covers the WebGL→non-WebGL transition; the
         // manager treats this as a no-op when nothing was held.
