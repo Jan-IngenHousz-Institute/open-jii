@@ -3,10 +3,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 
+import { Input } from "@repo/ui/components/input";
+
 import { DataTable } from "../../components/data-table.tsx";
 import type { DataColumn } from "../../components/data-table.tsx";
 import { Button } from "../../components/ui/button.tsx";
-import { Input } from "../../components/ui/input.tsx";
 import { WorkflowDialog } from "../../components/workflow-dialog.tsx";
 import { registerQuery } from "../../modules/equipment/presentation/register-query.ts";
 export const Route = createFileRoute("/_protected/locations")({

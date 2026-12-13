@@ -1,6 +1,14 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/components/select";
+
 import { seedHistoryFilter } from "../../modules/seeds/core/models/history.ts";
 import type {
   SeedHistoryEvent,
@@ -9,7 +17,6 @@ import type {
 import { groupSeedHistory } from "../../modules/seeds/core/rules/history.ts";
 import { seedLotHistoryQuery } from "../../modules/seeds/presentation/seeds-history-query.ts";
 import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select.tsx";
 
 const filters = {
   all: "All events",

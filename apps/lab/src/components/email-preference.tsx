@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { Checkbox } from "@repo/ui/components/checkbox";
+
 import {
   getEmailPreference,
   updateEmailPreference,
 } from "../modules/notifications/presentation/notifications.functions.ts";
-import { Checkbox } from "./ui/checkbox.tsx";
 export function EmailPreference() {
   const client = useQueryClient();
   const preference = useQuery({

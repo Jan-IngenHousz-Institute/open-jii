@@ -5,7 +5,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import { Textarea } from "@repo/ui/components/textarea";
 
 import {
   createSeedPlaceSchema,
@@ -29,8 +31,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../ui/dialog.tsx";
-import { Input } from "../ui/input.tsx";
-import { Textarea } from "../ui/textarea.tsx";
 
 type Place = Awaited<ReturnType<typeof getSeedStorage>>["places"][number];
 type PlaceChoice = Pick<Place, "id" | "name" | "kind" | "parentId" | "path">;

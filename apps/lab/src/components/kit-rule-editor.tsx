@@ -3,7 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
 
+import { Checkbox } from "@repo/ui/components/checkbox";
+import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import { Textarea } from "@repo/ui/components/textarea";
 
 import {
   kitBasisLabels,
@@ -20,7 +23,6 @@ import { fixedContinuousGuard } from "../modules/equipment/core/rules/kit-rule-c
 import type { KitAdministration } from "../modules/equipment/presentation/kit-rules-query.ts";
 import { updateKitAdministration } from "../modules/equipment/presentation/kit-rules.functions.ts";
 import { Button } from "./ui/button.tsx";
-import { Checkbox } from "./ui/checkbox.tsx";
 import {
   Dialog,
   DialogContent,
@@ -29,8 +31,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "./ui/dialog.tsx";
-import { Input } from "./ui/input.tsx";
-import { Textarea } from "./ui/textarea.tsx";
 
 const selectClass =
   "h-9 w-full rounded-md border border-muted-foreground bg-background px-3 text-sm";

@@ -4,13 +4,14 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Checkbox } from "@repo/ui/components/checkbox";
+import { Input } from "@repo/ui/components/input";
+
 import { DataTable } from "../../../components/data-table.tsx";
 import type { DataColumn } from "../../../components/data-table.tsx";
 import { Badge } from "../../../components/ui/badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Choice } from "../../../components/ui/choice.tsx";
-import { Input } from "../../../components/ui/input.tsx";
 import { WorkflowDialog } from "../../../components/workflow-dialog.tsx";
 import { captureAnalytics } from "../../../modules/analytics/presentation/analytics-client.ts";
 import {

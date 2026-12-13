@@ -5,7 +5,9 @@ import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-tab
 import { useState } from "react";
 import { z } from "zod";
 
+import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import { Textarea } from "@repo/ui/components/textarea";
 
 import { Button } from "../../../components/ui/button.tsx";
 import { Choice } from "../../../components/ui/choice.tsx";
@@ -17,7 +19,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../../components/ui/dialog.tsx";
-import { Input } from "../../../components/ui/input.tsx";
 import {
   TableBody,
   TableCell,
@@ -26,7 +27,6 @@ import {
   TableRow,
   Table as UiTable,
 } from "../../../components/ui/table.tsx";
-import { Textarea } from "../../../components/ui/textarea.tsx";
 import { reviewAccess } from "../../../modules/identity/presentation/access.functions.ts";
 import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 import { listUsers, manageUser } from "../../../modules/identity/presentation/users.functions.ts";

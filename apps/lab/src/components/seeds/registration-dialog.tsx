@@ -2,7 +2,9 @@ import { useForm } from "@tanstack/react-form";
 import { useId, useState } from "react";
 import { z } from "zod";
 
+import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import { Textarea } from "@repo/ui/components/textarea";
 
 import {
   createSeedGenotypeSchema,
@@ -21,8 +23,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui/dialog.tsx";
-import { Input } from "../ui/input.tsx";
-import { Textarea } from "../ui/textarea.tsx";
 
 const initialValues = {
   name: "",

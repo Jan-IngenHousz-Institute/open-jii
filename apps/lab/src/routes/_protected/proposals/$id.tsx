@@ -4,6 +4,7 @@ import { useState } from "react";
 import { z } from "zod";
 
 import { Label } from "@repo/ui/components/label";
+import { Textarea } from "@repo/ui/components/textarea";
 
 import { ProposalConversation } from "../../../components/proposal-conversation.tsx";
 import { invalidateProposalReads, ProposalReview } from "../../../components/proposal-review.tsx";
@@ -20,7 +21,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../../components/ui/dialog.tsx";
-import { Textarea } from "../../../components/ui/textarea.tsx";
 import {
   proposalSettingLabels,
   proposalStatusLabels,

@@ -4,6 +4,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Slot as SlotPrimitive } from "radix-ui";
 import * as React from "react";
 
+import { Input } from "@repo/ui/components/input";
 import { Separator } from "@repo/ui/components/separator";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import {
@@ -16,7 +17,6 @@ import {
 import { useIsMobile } from "../../hooks/use-mobile.tsx";
 import { cn } from "../../lib/utils.ts";
 import { Button } from "./button.tsx";
-import { Input } from "./input.tsx";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./sheet.tsx";
 
 const SIDEBAR_STORAGE_KEY = "openjii.sidebar";

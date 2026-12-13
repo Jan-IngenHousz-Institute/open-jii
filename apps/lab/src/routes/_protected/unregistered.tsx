@@ -2,11 +2,12 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Input } from "@repo/ui/components/input";
+
 import { DataTable } from "../../components/data-table.tsx";
 import type { DataColumn } from "../../components/data-table.tsx";
 import { DiscoveryExperimentLink } from "../../components/source-links.tsx";
 import { Button } from "../../components/ui/button.tsx";
-import { Input } from "../../components/ui/input.tsx";
 import { unregisteredQuery } from "../../modules/telemetry/presentation/telemetry-query.ts";
 import {
   dismissCandidates,

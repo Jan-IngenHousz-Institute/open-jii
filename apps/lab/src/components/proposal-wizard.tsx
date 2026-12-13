@@ -4,7 +4,10 @@ import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Checkbox } from "@repo/ui/components/checkbox";
+import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import { Textarea } from "@repo/ui/components/textarea";
 
 import type { ProposalPreview } from "../modules/equipment/core/models/proposal-preview.ts";
 import { experimentUrl, proposalSettingLabels } from "../modules/equipment/core/models/proposal.ts";
@@ -25,10 +28,7 @@ import {
 } from "../modules/equipment/presentation/proposals.functions.ts";
 import { Button } from "./ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
-import { Checkbox } from "./ui/checkbox.tsx";
 import { Choice } from "./ui/choice.tsx";
-import { Input } from "./ui/input.tsx";
-import { Textarea } from "./ui/textarea.tsx";
 
 type ProposalCatalogue = Omit<Catalogue, "parameters"> & {
   parameters: NonNullable<Catalogue["parameters"]>;

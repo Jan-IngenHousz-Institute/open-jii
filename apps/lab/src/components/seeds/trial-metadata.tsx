@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState } from "react";
 
+import { Checkbox } from "@repo/ui/components/checkbox";
 import { Label } from "@repo/ui/components/label";
 
 import {
@@ -19,7 +20,6 @@ import {
 } from "../../modules/seeds/presentation/seeds-metadata.functions.ts";
 import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
 import { Button } from "../ui/button.tsx";
-import { Checkbox } from "../ui/checkbox.tsx";
 import {
   Dialog,
   DialogContent,

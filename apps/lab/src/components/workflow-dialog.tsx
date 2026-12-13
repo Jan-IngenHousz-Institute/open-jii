@@ -5,7 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Checkbox } from "@repo/ui/components/checkbox";
+import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import { Textarea } from "@repo/ui/components/textarea";
 
 import { runTrackedWorkflow as runWorkflow } from "../modules/analytics/presentation/tracked-commands.ts";
 import { workflowSchema } from "../modules/equipment/core/models/workflow.ts";
@@ -18,7 +21,6 @@ import type { Register } from "../modules/equipment/presentation/register-query.
 import { PanelPolarityFields } from "./panel-polarity-fields.tsx";
 import type { PanelChecks } from "./panel-polarity-fields.tsx";
 import { Button } from "./ui/button.tsx";
-import { Checkbox } from "./ui/checkbox.tsx";
 import { Choice } from "./ui/choice.tsx";
 import {
   Dialog,
@@ -29,8 +31,6 @@ import {
   DialogTitle,
 } from "./ui/dialog.tsx";
 import { FieldError, fieldAccessibility, submitAccessibleForm } from "./ui/field-error.tsx";
-import { Input } from "./ui/input.tsx";
-import { Textarea } from "./ui/textarea.tsx";
 
 type Action = Workflow["action"];
 interface Field {

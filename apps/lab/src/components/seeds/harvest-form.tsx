@@ -2,6 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId } from "react";
 
+import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 
 import type { SeedStockUnit } from "../../modules/seeds/core/rules/seed-amount.ts";
@@ -10,7 +11,6 @@ import {
   recordSeedHarvest,
 } from "../../modules/seeds/presentation/seeds-harvest.functions.ts";
 import { Button } from "../ui/button.tsx";
-import { Input } from "../ui/input.tsx";
 import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action.tsx";
 
 interface Values {

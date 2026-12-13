@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState } from "react";
 
+import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import { Textarea } from "@repo/ui/components/textarea";
 
 import { recordSeedStockSchema } from "../../modules/seeds/core/models/stock-command.ts";
 import type { RecordSeedStockInput } from "../../modules/seeds/core/models/stock-command.ts";
@@ -22,8 +24,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../ui/dialog.tsx";
-import { Input } from "../ui/input.tsx";
-import { Textarea } from "../ui/textarea.tsx";
 
 type Stock = Awaited<ReturnType<typeof getSeedStock>>;
 interface FormValues {
