@@ -41,7 +41,7 @@ it("forwards only event JSON to the fixed EU endpoint and strips browser headers
   expect(response.headers.get("set-cookie")).toBeNull();
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toEqual({ status: 1 });
-  expect(upstream.mock.calls[0][0].toString()).toBe("https://eu.i.posthog.com/e/");
+  expect(upstream.mock.calls[0][0]).toHaveProperty("href", "https://eu.i.posthog.com/e/");
   expect(upstream.mock.calls[0][1]).toMatchObject({
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -95,5 +95,5 @@ it("allows an explicit loopback mock in development and never follows redirects"
     upstream,
   );
   expect(response.status).toBe(502);
-  expect(upstream.mock.calls[0][0].toString()).toBe("http://127.0.0.1:3124/e/");
+  expect(upstream.mock.calls[0][0]).toHaveProperty("href", "http://127.0.0.1:3124/e/");
 });

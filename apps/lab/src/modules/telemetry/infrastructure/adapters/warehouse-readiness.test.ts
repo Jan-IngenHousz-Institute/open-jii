@@ -26,14 +26,17 @@ it("waits beyond 570s provisioning without changing the constant SQL or target",
   await pending;
   const [url, init] = request.mock.calls[0];
   expect(url).toBe(`${origin}/api/2.0/sql/statements`);
-  expect(JSON.parse(String(init?.body))).toMatchObject({
+  if (typeof init?.body !== "string") throw new Error("Expected a JSON body");
+  expect(JSON.parse(init.body)).toMatchObject({
     statement: "SELECT 1",
     warehouse_id: "0123456789abcdef",
     wait_timeout: "0s",
   });
   for (const [, init] of request.mock.calls)
     expect(init).toMatchObject({ redirect: "error", cache: "no-store" });
-  expect(request.mock.calls.some(([url]) => String(url).endsWith("/cancel"))).toBe(false);
+  expect(
+    request.mock.calls.some(([url]) => typeof url === "string" && url.endsWith("/cancel")),
+  ).toBe(false);
   expect(vi.getTimerCount()).toBe(0);
 });
 it("uses in-memory M2M OAuth and never treats a token or raw payload as diagnostic text", async () => {
@@ -55,7 +58,7 @@ it("uses in-memory M2M OAuth and never treats a token or raw payload as diagnost
 });
 it("caps each HTTP request to the remaining readiness budget and cancels at the 15m deadline", async () => {
   request.mockImplementation(async (url, init) => {
-    if (String(url).endsWith("/cancel")) return Response.json({});
+    if (typeof url === "string" && url.endsWith("/cancel")) return Response.json({});
     if (init?.method === "POST") {
       vi.setSystemTime(890000);
       return reply("PENDING");

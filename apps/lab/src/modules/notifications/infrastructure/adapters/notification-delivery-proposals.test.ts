@@ -14,7 +14,8 @@ describe("proposalSupportContext", () => {
     const rows = await notices(event.id);
     const sent: string[] = [];
     const deliver = configuredDelivery(context.store.db, env, async (_url, init) => {
-      sent.push(String(init.body));
+      if (typeof init.body !== "string") throw new Error("Expected a text body");
+      sent.push(init.body);
       return new Response(null, { status: 200 });
     });
     for (const row of rows.filter((row) => row.channel !== "email"))

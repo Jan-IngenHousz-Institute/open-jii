@@ -245,7 +245,10 @@ it("the actual bundled SDK sends sanitized events and retains only the choice co
   vi.stubGlobal("navigator", window.navigator);
   const sent: { url: string; options?: RequestInit }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, options) => {
-    sent.push({ url: input.toString(), options });
+    sent.push({
+      url: typeof input === "string" ? input : "href" in input ? input.href : input.url,
+      options,
+    });
     return Response.json({ status: 1 });
   });
   // Happy DOM is detected as an automated browser. Disable just that filter
@@ -269,7 +272,10 @@ it("the actual bundled SDK sends sanitized events and retains only the choice co
   client.capture("request_created", { request_id: fixtureId, quantity: 2 });
   await vi.waitFor(() => expect(sent.length).toBeGreaterThanOrEqual(2));
   expect(sent.every(({ url }) => url.startsWith("/ingest/e/"))).toBe(true);
-  const bodies = sent.map(({ options }) => JSON.parse(String(options?.body)));
+  const bodies = sent.map(({ options }) => {
+    if (typeof options?.body !== "string") throw new Error("Expected a JSON body");
+    return JSON.parse(options.body);
+  });
   expect(
     bodies.some((body) =>
       body.batch.some((event: { event: string }) => event.event === "request_created"),

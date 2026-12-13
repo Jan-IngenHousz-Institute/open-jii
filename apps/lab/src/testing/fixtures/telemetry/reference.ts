@@ -117,6 +117,11 @@ export function normalizeTelemetryRows(rows: readonly unknown[], now = new Date(
       payload = payloadOf(row),
       kind = eventKind(row, payload);
     if (!kind) continue;
+    if (
+      typeof row.catalog !== "string" ||
+      (typeof row.row_id !== "string" && typeof row.row_id !== "number")
+    )
+      throw new Error("Invalid telemetry fixture key");
     const key = `${row.catalog}:${row.row_id}`;
     const observedAt = timestamp(row.observed_at, now);
     if (!observedAt) {

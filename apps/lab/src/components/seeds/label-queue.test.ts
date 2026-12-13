@@ -11,7 +11,7 @@ vi.mock("../../modules/seeds/presentation/seeds-labels.functions.ts", () => ({
   getSeedLabelPacketIds: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", async (load) => ({
-  ...(await load<typeof import("@tanstack/react-router")>()),
+  ...(await load<object>()),
   Link: () => null,
 }));
 let root: Root, host: HTMLDivElement, queue: ReturnType<typeof useSeedLabelQueue>;

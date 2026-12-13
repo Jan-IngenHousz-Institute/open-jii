@@ -34,7 +34,7 @@ it("keeps credentials on the fixed GET origin and cools down only once on rate l
   await expect(get("/api/v1/devices")).resolves.toEqual([]);
   expect(wait.mock.calls.filter(([ms]) => ms === 65000)).toHaveLength(1);
   for (const [url, options] of request.mock.calls) {
-    expect(String(url)).toBe("https://api.openjii.org/api/v1/devices");
+    expect(url).toHaveProperty("href", "https://api.openjii.org/api/v1/devices");
     expect(options).toMatchObject({
       method: "GET",
       redirect: "error",
