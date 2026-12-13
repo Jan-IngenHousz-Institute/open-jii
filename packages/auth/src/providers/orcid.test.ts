@@ -51,6 +51,16 @@ describe("orcidProvider getUserInfo", () => {
     vi.restoreAllMocks();
   });
 
+  it.each([
+    [{ "given-names": { value: "Josiah" }, "family-name": null }, "Josiah"],
+    [{ "family-name": { value: "Carberry" } }, "Carberry"],
+    [{}, ORCID_ID],
+  ] as const)("handles a partial public name %j", async (name, expected) => {
+    vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ person: { name } })));
+
+    expect(await getUserInfo()).toMatchObject({ name: expected });
+  });
+
   it("uses a verified primary email", async () => {
     const fetchMock = stubRecord([
       { email: "j.carberry@example.com", verified: true, primary: true },

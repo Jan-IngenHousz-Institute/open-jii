@@ -6,8 +6,8 @@ interface ORCIDRecordResponse {
   };
   person?: {
     name?: {
-      "given-names": { value: string };
-      "family-name": { value: string };
+      "given-names"?: { value: string } | null;
+      "family-name"?: { value: string } | null;
       "credit-name": null | { value: string };
     };
     emails?: {
