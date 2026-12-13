@@ -3,6 +3,11 @@
 @import "@repo/ui/styles/theme.css";
 
 @source "../../../packages/ui/src";
+@source not "../../../packages/ui/src/**/__tests__/**";
+@source not "../../../packages/ui/src/**/*.stories.tsx";
+@source not "../../../packages/ui/src/**/*.test.{ts,tsx}";
+@source not "./**/*.test.{ts,tsx}";
+@source not "./testing";
 @plugin "@tailwindcss/typography";
 @font-face {
   font-family: "Inter Variable";
