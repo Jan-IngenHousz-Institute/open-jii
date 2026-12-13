@@ -9,7 +9,7 @@ vi.mock("better-auth/adapters/drizzle", async () => {
 
 describe.each([
   ["prod", "https://openjii.org", "https://lab.openjii.org/login/openjii"],
-  ["dev", "https://dev.openjii.org", "http://localhost:3100/login/openjii"],
+  ["dev", "https://dev.openjii.org", "https://lab.dev.openjii.org/login/openjii"],
 ])("%s browser origins and sibling return destinations", (environment, baseUrl, siblingAppUrl) => {
   let trustedOrigins: string[] = [];
 
@@ -30,6 +30,7 @@ describe.each([
     expect(trustedOrigins).toEqual(expect.arrayContaining([baseUrl, "openjii://", "photosynq://"]));
     expect(trustedOrigins).not.toContain("https://equipment.openjii.org");
     expect(trustedOrigins).not.toContain("https://lab.openjii.org");
+    expect(trustedOrigins).not.toContain("https://lab.dev.openjii.org");
     expect(trustedOrigins).not.toContain("http://localhost:3100");
     expect(resolveAuthCallback(siblingAppUrl, { baseUrl, environment })).toBe(siblingAppUrl);
   });

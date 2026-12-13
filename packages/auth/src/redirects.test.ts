@@ -60,10 +60,15 @@ describe("auth return addresses", () => {
     expect(resolveAuthCallback(url, settings)).toBe("/platform");
   });
 
-  it.each(["dev", "local"])("allows local Lab only in %s", (environment) => {
-    expect(
-      resolveAuthCallback("http://localhost:3100/login/openjii", { ...settings, environment }),
-    ).toBe("http://localhost:3100/login/openjii");
+  it.each([
+    ["dev", "https://lab.dev.openjii.org", "http://localhost:3100"],
+    ["local", "http://localhost:3100", "https://lab.dev.openjii.org"],
+    ["prod", "https://lab.openjii.org", "https://lab.dev.openjii.org"],
+  ])("returns only to the matching Lab in %s", (environment, allowed, denied) => {
+    const config = { ...settings, environment };
+    const callback = `${allowed}/login/openjii?returnTo=%2Fdevices`;
+    expect(resolveAuthCallback(callback, config)).toBe(callback);
+    expect(resolveAuthCallback(denied, config)).toBe("/platform");
   });
 
   it.each(["dev", "local"])("refuses production Lab in %s", (environment) => {

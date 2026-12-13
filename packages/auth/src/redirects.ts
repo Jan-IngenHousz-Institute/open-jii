@@ -1,9 +1,8 @@
 import { isSafeUrlScheme } from "@better-auth/core/utils/url";
 
-// Dev and local session cookies never reach production Lab, so they return to a local instance.
 const siblingAppOrigins: Record<string, readonly string[]> = {
   prod: ["https://lab.openjii.org"],
-  dev: ["http://localhost:3100"],
+  dev: ["https://lab.dev.openjii.org"],
   local: ["http://localhost:3100"],
 };
 

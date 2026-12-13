@@ -1,12 +1,19 @@
 import { z } from "zod";
 
+const labOrigin =
+  process.env.NEXT_PUBLIC_ENVIRONMENT === "prod"
+    ? "https://lab.openjii.org"
+    : process.env.NEXT_PUBLIC_ENVIRONMENT === "dev"
+      ? "https://lab.dev.openjii.org"
+      : "http://localhost:3100";
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   NEXT_PUBLIC_BASE_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_API_URL: z.string().url().default("http://localhost:3020"),
   NEXT_PUBLIC_DOCS_URL: z.string().url().default("http://localhost:3010"),
   NEXT_PUBLIC_STATUS_URL: z.string().url().default("http://localhost:3030"),
-  NEXT_PUBLIC_EQUIPMENT_URL: z.string().url().default("http://localhost:3100"),
+  NEXT_PUBLIC_EQUIPMENT_URL: z.string().url().default(labOrigin),
   // The ORCID site record links point at; set to the sandbox when sign-in uses it.
   NEXT_PUBLIC_ORCID_URL: z.string().url().default("https://orcid.org"),
   // Devices this organization owns link to Lab; unset hides the link.
