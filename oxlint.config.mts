@@ -203,7 +203,11 @@ export default defineConfig({
     },
     {
       files: ["apps/backend/**"],
-      excludeFiles: ["apps/backend/**/*.spec.ts", "apps/backend/test/**", "apps/backend/scripts/**"],
+      excludeFiles: [
+        "apps/backend/**/*.spec.ts",
+        "apps/backend/test/**",
+        "apps/backend/scripts/**",
+      ],
       rules: {
         // Nest injects constructor classes through emitted runtime metadata.
         "typescript/consistent-type-imports": "off",
