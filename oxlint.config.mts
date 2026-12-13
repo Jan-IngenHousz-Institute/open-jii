@@ -199,6 +199,12 @@ export default defineConfig({
         "typescript/no-explicit-any": "off",
         "typescript/no-floating-promises": "warn",
         "typescript/no-unsafe-argument": "warn",
+      },
+    },
+    {
+      files: ["apps/backend/**"],
+      excludeFiles: ["apps/backend/**/*.spec.ts", "apps/backend/test/**", "apps/backend/scripts/**"],
+      rules: {
         // Nest injects constructor classes through emitted runtime metadata.
         "typescript/consistent-type-imports": "off",
       },
