@@ -17,11 +17,13 @@ import { DialogDescription, DialogTitle } from "@repo/ui/components/dialog";
 
 import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client.ts";
 import { getGlobalSearch } from "../../modules/equipment/presentation/search.functions.ts";
+import { useDialogFocus } from "../dialog-focus.tsx";
 import { COMMAND_PALETTE_OPEN_EVENT } from "./command-events.ts";
 import { navigationForRole } from "./navigation-config.ts";
 
 export function CommandPalette({ userId, role }: { userId: string; role?: string | null }) {
   const [open, setOpen] = useState(false);
+  const dialogFocus = useDialogFocus();
   const [query, setQuery] = useState("");
   const scope = useId();
   const navigate = useNavigate();
@@ -68,6 +70,7 @@ export function CommandPalette({ userId, role }: { userId: string; role?: string
   }, []);
   return (
     <CommandDialog
+      dialogContentProps={dialogFocus}
       open={open}
       onOpenChange={(next) => {
         if (!next) close();
