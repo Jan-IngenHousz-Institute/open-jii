@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -16,15 +16,19 @@ it("uses the desktop server snapshot and follows the mobile media query until un
   function Width() {
     return useIsMobile() ? "mobile" : "desktop";
   }
-  expect(renderToString(<Width />)).toBe("desktop");
-  const { result, unmount } = renderHook(useIsMobile);
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(<Width />);
+  expect(container.textContent).toBe("desktop");
+  const onRecoverableError = vi.fn();
+  const { unmount } = render(<Width />, { container, hydrate: true, onRecoverableError });
+  expect(onRecoverableError).not.toHaveBeenCalled();
   expect(window.matchMedia).toHaveBeenCalledWith("(max-width: 767px)");
-  expect(result.current).toBe(true);
+  expect(container.textContent).toBe("mobile");
   act(() => {
     media.matches = false;
     media.dispatchEvent(new Event("change"));
   });
-  expect(result.current).toBe(false);
+  expect(container.textContent).toBe("desktop");
   unmount();
   expect(remove).toHaveBeenCalledWith("change", expect.any(Function));
 });
