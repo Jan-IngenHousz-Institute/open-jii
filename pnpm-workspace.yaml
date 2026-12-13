@@ -54,7 +54,7 @@ packageExtensions:
   # unplugin imports Vite types without declaring Vite. Resolve them against Vitest's Vite peer.
   unplugin@2.3.11:
     peerDependencies:
-      vite: "^7.3.7"
+      vite: "^8.4.2"
 
 patchedDependencies:
   react-native-usb-serialport-for-android: patches/react-native-usb-serialport-for-android.patch
