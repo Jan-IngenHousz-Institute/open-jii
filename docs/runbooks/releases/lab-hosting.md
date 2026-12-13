@@ -325,9 +325,9 @@ source is still frozen. Keep a tested maintenance control covering both origins
 through DNS propagation. If there is no such control, treat the start of this
 step as permission to accept writes and the end of simple rollback.
 
-1. For a quiet cutover, set `lab_notifications` to false explicitly in the prod
-   stage file. Leave `lab_telemetry` false. The default enables delivery as soon
-   as a live revision starts. Do not rely on the traffic freeze to stop workers.
+1. Verify `lab_notifications` and `lab_telemetry` remain false in the plan.
+   Both default to false even at `live`. Keep them off until gate 11.
+   Do not rely on the traffic freeze to stop workers.
 2. Coordinate the cross-account CloudFront alias transfer with the source
    operator. Confirm the old distribution can release the exact name and reclaim
    it on backout. Arrange any required ownership proof in advance. Stop if
@@ -364,7 +364,8 @@ step as permission to accept writes and the end of simple rollback.
 **Gate 11. Approve each outbound channel.** Confirm the original delivery queue
 was drained or reconciled and the old workers remain stopped. Verify the
 notification key and SES identity for `notifications@mail.openjii.org` with
-a controlled recipient. Set `lab_notifications` true and roll out. Check for
+a controlled recipient. Only now change `lab_notifications` to true in
+`infrastructure/env/prod/lab.auto.tfvars.json` and roll out. Check for
 duplicate deliveries and remember that polling prevents pausing.
 
 For telemetry, require a separate read-only grant review in `open_jii_prod` for
@@ -520,7 +521,7 @@ Counts cover the hosting branch before the app layers join it.
 | Python | Five standard-library helpers and one test file under `.github/lab/`. |
 | JavaScript | A provisioning script and integration test in `infrastructure/modules/lab`, the candidate probe in `.github/lab` and one edge template. The existing docs workflow guard changed. |
 | Shell and SQL | Two Bash test runners, a Compose fixture and one optional platform access SQL script. |
-| Tests | Four OpenTofu test files with six Lab module, one IAM and six root cases, a PostgreSQL 16 integration test, 14 Python cases, two edited auth test files and the extended release guard. |
+| Tests | Four OpenTofu test files with six Lab module, one IAM and seven root cases, a PostgreSQL 16 integration test, 14 Python cases, two edited auth test files and the extended release guard. |
 
 Of the previous Python deployment scripts, one survives
 as adapted logic in `privacy_task.py`. Four new helpers share the runner's

@@ -38,7 +38,7 @@ variable "lab_telemetry" {
 
 variable "lab_notifications" {
   type    = bool
-  default = true
+  default = false
 }
 
 module "lab" {

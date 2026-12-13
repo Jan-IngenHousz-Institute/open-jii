@@ -1,3 +1,16 @@
+run "first_live_keeps_workers_paused" {
+  command = plan
+  variables { lab_stage = "live" }
+  override_data {
+    target = data.aws_route53_records.lab_parent
+    values = { resource_record_sets = [] }
+  }
+  assert {
+    condition     = local.lab_aliases && !local.lab_delegated && !var.lab_notifications && !jsondecode(file("lab.auto.tfvars.json")).lab_notifications && !var.lab_telemetry
+    error_message = "The first live release must not turn on delivery or sync."
+  }
+}
+
 run "handoff_has_no_parent_addresses_or_delegation" {
   command = plan
   variables { lab_stage = "handoff" }
