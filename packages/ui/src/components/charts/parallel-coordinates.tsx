@@ -164,7 +164,7 @@ export function ParallelCoordinates({
 
   const base = useMemo(
     () => createBaseLayout(config, sizing),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
     [config, sizing, themeVersion],
   );
   const {
@@ -462,7 +462,7 @@ export function ParallelCategories({
 
   const layout = useMemo(
     () => createBaseLayout(config, sizing),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
     [config, sizing, themeVersion],
   );
   const plotConfig = useMemo(() => createPlotlyConfig(config, sizing), [config, sizing]);
@@ -570,7 +570,7 @@ export function Alluvial({ data, config = {}, className, loading, error }: Alluv
 
   const layout = useMemo(
     () => createBaseLayout(config, sizing),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
     [config, sizing, themeVersion],
   );
   const plotConfig = useMemo(() => createPlotlyConfig(config, sizing), [config, sizing]);

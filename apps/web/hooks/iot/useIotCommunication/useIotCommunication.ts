@@ -134,7 +134,7 @@ export function useIotCommunication(
       setIsConnected(true);
     } catch (err) {
       // Release the port/adapter so the user can retry
-      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      // oxlint-disable-next-line no-empty-function
       await adapter?.disconnect().catch(() => {});
       setDriver(null);
       setDeviceInfo(null);

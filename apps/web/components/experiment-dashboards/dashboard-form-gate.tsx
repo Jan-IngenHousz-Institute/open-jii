@@ -16,7 +16,7 @@ export function DashboardFormGate(props: DashboardFormShellProps) {
 
   useEffect(() => {
     // The outgoing editor registers its close save during passive cleanup.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // oxlint-disable-next-line react/set-state-in-effect
     setCloseSave(getPendingDashboardCloseSave(experimentId, dashboardId) ?? null);
   }, [experimentId, dashboardId]);
 

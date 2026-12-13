@@ -117,7 +117,7 @@ export class DatabricksAuthService {
   }
 
   private validateTokenResponse(accessToken: string, expiresIn: number): void {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     if (!accessToken?.trim()) {
       throw AppError.internal("Invalid token response: missing access_token");
     }

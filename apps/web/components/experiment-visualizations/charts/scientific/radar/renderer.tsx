@@ -39,7 +39,7 @@ export function RadarRenderer({
       return { series: [], categories: [] };
     }
     return transformRadarData(rows, dataSources, chartConfig);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
+    // oxlint-disable-next-line react/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
   }, [
     rows,
     dataSources,

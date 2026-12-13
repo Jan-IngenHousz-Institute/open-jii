@@ -37,7 +37,7 @@ export function TracePlot({
     () => buildTracePlotData(curves, measurementLabel, hasMixedTimes, color),
     [curves, measurementLabel, hasMixedTimes, color],
   );
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- Theme colors are read by createBaseLayout.
+  // oxlint-disable-next-line react/exhaustive-deps -- Theme colors are read by createBaseLayout.
   const layout = useMemo(() => createBaseLayout(config, sizing), [config, sizing, themeVersion]);
   const plotlyConfig = useMemo(() => createPlotlyConfig(config, sizing), [config, sizing]);
   return (

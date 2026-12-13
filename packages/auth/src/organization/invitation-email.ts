@@ -46,7 +46,7 @@ export async function sendInvitationEmailUnlessAccountExists(
   // has not completed its profile.
   const inviterName =
     (await findProfileDisplayName(data.inviter.user.id)) ??
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an account that never set a name carries `""`, which `??` would keep.
+    // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- an account that never set a name carries `""`, which `??` would keep.
     (data.inviter.user.name || data.inviter.user.email);
 
   const clientUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";

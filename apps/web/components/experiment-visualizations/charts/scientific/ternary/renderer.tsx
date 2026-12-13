@@ -50,7 +50,7 @@ export function TernaryRenderer({
       return { series: [], aColumn: undefined, bColumn: undefined, cColumn: undefined };
     }
     return transformTernaryData(rows, dataSources, chartConfig, colorColumnType);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
+    // oxlint-disable-next-line react/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
   }, [
     rows,
     colorColumnType,

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { faker } from "@faker-js/faker";
 import type { IncomingHttpHeaders } from "http";
 import { PassThrough, Readable } from "stream";

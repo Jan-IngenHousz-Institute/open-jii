@@ -112,7 +112,7 @@ export function IotProtocolRunner({
       setTestResult(null);
     }
     // Only trigger on sensorFamily change, not on every render
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [sensorFamily]);
 
   const handleRunProtocol = async () => {

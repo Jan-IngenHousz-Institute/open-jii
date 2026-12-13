@@ -19,7 +19,7 @@ function digestOf(error: unknown): string | undefined {
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   const digest = digestOf(error);
   // Next replaces this exact expression per runtime at build time, so it cannot go through ~/env.
-  // eslint-disable-next-line no-restricted-properties
+  // oxlint-disable-next-line no-restricted-properties
   if (process.env.NEXT_RUNTIME !== "nodejs" || (digest && NAVIGATION_DIGESTS.test(digest))) {
     return;
   }

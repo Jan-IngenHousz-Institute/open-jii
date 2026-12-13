@@ -118,7 +118,7 @@ export function EmailLoginForm({
       cancelled = true;
       cancelPasskeyCeremony();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
+    // oxlint-disable-next-line react/exhaustive-deps -- run once on mount
   }, []);
 
   const emailSchema = z.object({

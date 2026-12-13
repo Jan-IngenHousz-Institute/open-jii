@@ -8,7 +8,7 @@ import { Input } from "@repo/ui/components/input";
 
 // A dimmer has to darken whatever is behind it, identically in light and dark, so
 // it is the same fixed wash the packages/ui modal scrims use rather than a token.
-// eslint-disable-next-line no-restricted-syntax -- A scrim is theme-independent by design
+// oxlint-disable-next-line theme/tokens -- A scrim is theme-independent by design
 const backdrop = "bg-black/50";
 
 export interface EdgeSidePanelProps {

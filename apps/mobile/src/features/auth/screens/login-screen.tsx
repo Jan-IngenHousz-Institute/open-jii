@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
+/* oxlint-disable typescript/no-require-imports */
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import React, { useEffect, useCallback, useState } from "react";
 import { Controller, useForm } from "react-hook-form";

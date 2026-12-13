@@ -166,7 +166,6 @@ describe("GetExperimentDataUseCase", () => {
     assertSuccess(result);
     expect(result.value).toEqual([mockTableData]);
 
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(experimentDataRepository.getTableData).toHaveBeenCalledWith({
       experimentId: experiment.id,
       experiment: expect.objectContaining({ id: experiment.id }) as typeof experiment,
@@ -223,7 +222,6 @@ describe("GetExperimentDataUseCase", () => {
     expect(result.isSuccess()).toBe(true);
     assertSuccess(result);
 
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(experimentDataRepository.getTableData).toHaveBeenCalledWith({
       experimentId: experiment.id,
       experiment: expect.objectContaining({ id: experiment.id }) as typeof experiment,
@@ -278,7 +276,6 @@ describe("GetExperimentDataUseCase", () => {
     expect(result.isSuccess()).toBe(true);
     assertSuccess(result);
 
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(experimentDataRepository.getTableData).toHaveBeenCalledWith(
       expect.objectContaining({
         experimentId: experiment.id,

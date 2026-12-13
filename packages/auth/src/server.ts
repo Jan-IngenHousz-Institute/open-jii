@@ -77,7 +77,7 @@ if (process.env.AUTH_ORCID_ID && process.env.AUTH_ORCID_SECRET) {
       environment: process.env.AUTH_ORCID_ENVIRONMENT === "sandbox" ? "sandbox" : "production",
       // For a registry that refuses the backend's own callback (the sandbox takes neither
       // http nor localhost), the address registered there; unset everywhere else.
-      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty value must fall back to the library's own callback, which `??` would not.
+      // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value must fall back to the library's own callback, which `??` would not.
       redirectURI: process.env.AUTH_ORCID_REDIRECT_URI || undefined,
     }),
   );

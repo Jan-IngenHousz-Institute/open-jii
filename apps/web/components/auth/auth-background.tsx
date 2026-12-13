@@ -10,7 +10,7 @@ const BACKGROUNDS = [loginBackground1, loginBackground2, loginBackground3, login
 
 // The scrim darkens the photo identically in both themes, so it is a fixed
 // literal rather than a theme token.
-// eslint-disable-next-line no-restricted-syntax -- fixed neutral photo scrim
+// oxlint-disable-next-line theme/tokens -- fixed neutral photo scrim
 const scrim = "from-black via-black/80 to-black/40 absolute inset-0 bg-gradient-to-l";
 
 /** The photo backdrop shared by every auth page: one of four shots, under a neutral scrim. */

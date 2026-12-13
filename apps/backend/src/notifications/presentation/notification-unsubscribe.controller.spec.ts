@@ -210,7 +210,7 @@ describe("NotificationUnsubscribeController", () => {
     ["a thrown value that is not an error", "socket hang up", "socket hang up"],
   ])("keeps the reason from %s out of the body", async (_, thrown, reason) => {
     vi.spyOn(testApp.database, "insert").mockImplementationOnce(() => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      // oxlint-disable-next-line typescript/only-throw-error
       throw thrown;
     });
 

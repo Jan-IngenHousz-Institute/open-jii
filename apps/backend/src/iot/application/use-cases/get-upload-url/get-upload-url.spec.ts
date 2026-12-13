@@ -53,7 +53,6 @@ describe("GetIotUploadUrlUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toEqual(mockUploadUrl);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsAdapter.getIotUploadUrl).toHaveBeenCalledWith(experimentId);
   });
 

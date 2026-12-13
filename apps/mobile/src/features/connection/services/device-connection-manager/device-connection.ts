@@ -68,7 +68,7 @@ const usbOps: DeviceTypeOps = {
   async disconnect(device) {
     await closeSerialPort(device.id);
   },
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await
   async createExecutor(device) {
     const connection = getSerialPortConnection(device.id);
     if (!connection) return undefined;

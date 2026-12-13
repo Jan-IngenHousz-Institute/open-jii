@@ -609,7 +609,7 @@ export function CartesianChart({
       boundHorizontalLegend: topLegend || bottomLegend || movedInsideLegend,
       preparePngLayout,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
   }, [
     config,
     sizing,

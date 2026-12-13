@@ -9,7 +9,7 @@ interface AuthHeroSectionProps {
 // This sits on the auth pages' fixed black photo scrim (auth-background.tsx),
 // which dims identically in both themes, so the foreground it pairs with is a
 // fixed literal rather than a theme token. The nested text inherits it.
-// eslint-disable-next-line no-restricted-syntax -- pairs with the auth photo scrim
+// oxlint-disable-next-line theme/tokens -- pairs with the auth photo scrim
 const heroForeground = "text-white";
 
 export async function AuthHeroSection({ locale }: AuthHeroSectionProps) {

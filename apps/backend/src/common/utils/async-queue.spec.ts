@@ -323,7 +323,7 @@ describe("AsyncQueue", () => {
       const queue = new AsyncQueue<string>(1, mockLogger);
       const results: string[] = [];
 
-      // eslint-disable-next-line @typescript-eslint/require-await
+      // oxlint-disable-next-line typescript/require-await
       queue.add(async () => {
         const result = "test-result";
         results.push(result);

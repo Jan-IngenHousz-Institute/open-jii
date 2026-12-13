@@ -7,14 +7,14 @@
  *   Optional — device may advertise support via the `capabilities` field in its INFO response.
  */
 
-// prettier-ignore
+// oxfmt-ignore
 /** Minimum command set every generic device must support */
 export const GENERIC_REQUIRED_COMMANDS = {
   INFO: "INFO", // device name, type, version, capabilities
   RUN:  "RUN",  // execute measurement / action
 } as const;
 
-// prettier-ignore
+// oxfmt-ignore
 /** Commands a device may optionally support (advertised via capabilities) */
 export const GENERIC_OPTIONAL_COMMANDS = {
   DISCOVER:   "DISCOVER",   // list commands supported by device
@@ -28,7 +28,7 @@ export const GENERIC_OPTIONAL_COMMANDS = {
 } as const;
 
 /** All generic commands — merged superset of required + optional */
-// prettier-ignore
+// oxfmt-ignore
 export const GENERIC_COMMANDS = {
   ...GENERIC_REQUIRED_COMMANDS,
   ...GENERIC_OPTIONAL_COMMANDS,

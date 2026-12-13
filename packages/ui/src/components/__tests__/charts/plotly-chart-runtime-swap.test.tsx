@@ -15,7 +15,7 @@ vi.mock("../../charts/plotly-runtime", async () => {
       useEffect(() => {
         mounts.count += 1;
         onInitialized?.();
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount.
+        // oxlint-disable-next-line react/exhaustive-deps -- once per mount.
       }, []);
       return null;
     },

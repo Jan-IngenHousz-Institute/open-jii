@@ -13,8 +13,6 @@ import { GetExportDownloadLinksUseCase } from "../application/use-cases/experime
 import { InitiateExportUseCase } from "../application/use-cases/experiment-data-exports/initiate-export";
 import { ListExportsUseCase } from "../application/use-cases/experiment-data-exports/list-exports";
 
-/* eslint-disable @typescript-eslint/unbound-method */
-
 describe("ExperimentDataExportsController", () => {
   const testApp = TestHarness.App;
   let testUserId: string;

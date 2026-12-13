@@ -38,8 +38,6 @@ import type { ServingStorePort } from "../ports/serving-store.port";
 import { ExperimentAnnotationsRepository } from "./experiment-annotations.repository";
 import { ExperimentDataRepository } from "./experiment-data.repository";
 
-/* eslint-disable @typescript-eslint/unbound-method */
-
 type ExperimentQuery = Parameters<DatabricksPort["buildExperimentQuery"]>[0];
 
 const WAREHOUSE: ExperimentDataSource = "warehouse";

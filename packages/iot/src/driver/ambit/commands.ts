@@ -7,7 +7,7 @@
  */
 import { parseBaselineReply } from "./response-parsers.ts";
 
-// prettier-ignore
+// oxfmt-ignore
 export const AMBIT_COMMANDS = {
   // Connection / status
   HELLO:        "hello",        // "NEW <name> Ready" (name hardcoded in firmware)

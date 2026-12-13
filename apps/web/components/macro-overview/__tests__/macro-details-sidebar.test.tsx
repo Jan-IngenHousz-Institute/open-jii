@@ -583,7 +583,7 @@ describe("<MacroDetailsSidebar />", () => {
       expect(spy.params).toEqual({ id: "abc12345" });
       await waitFor(() => {
         expect(
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+          // oxlint-disable-next-line typescript/no-unsafe-member-access
           vi.mocked(useRouter).mock.results[0]?.value.push as ReturnType<typeof vi.fn>,
         ).toHaveBeenCalledWith("/en-US/platform/macros");
       });

@@ -148,7 +148,7 @@ export function DotPlot({
         },
         sizing,
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
     [config, orientation, sizing, themeVersion],
   );
 

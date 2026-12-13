@@ -48,7 +48,6 @@ describe("GetIotCredentialsUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toEqual(mockCredentials);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsAdapter.getIotCredentials).toHaveBeenCalledWith(userId);
   });
 
@@ -62,7 +61,6 @@ describe("GetIotCredentialsUseCase", () => {
 
     assertFailure(result);
     expect(result.error).toEqual(error);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsAdapter.getIotCredentials).toHaveBeenCalledWith(userId);
   });
 });

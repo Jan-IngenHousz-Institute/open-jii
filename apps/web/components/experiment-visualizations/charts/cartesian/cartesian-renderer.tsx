@@ -105,7 +105,7 @@ export function CartesianRenderer({
         defaultTraceType,
         xScaleOf(xColumnType, rows, xColumn),
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the plan reads only these of the config.
+    // oxlint-disable-next-line react/exhaustive-deps -- the plan reads only these of the config.
     [
       visualization.dataConfig,
       chartConfig.stackMode,
@@ -149,7 +149,7 @@ export function CartesianRenderer({
       colorColumnType,
       markerShapePerGroup,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
+    // oxlint-disable-next-line react/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
   }, [
     drawnRows,
     dataSources,

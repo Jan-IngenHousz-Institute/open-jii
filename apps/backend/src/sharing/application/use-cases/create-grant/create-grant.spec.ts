@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { StatusCodes } from "http-status-codes";
 
 import { isGranteeRow } from "@repo/api/domains/sharing/sharing.schema";

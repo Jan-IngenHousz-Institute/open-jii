@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
  * route alone. The platform layout covers every page that reads the session, and no public page
  * shares it, so no cached public page is regenerated.
  */
-// eslint-disable-next-line @typescript-eslint/require-await
+// oxlint-disable-next-line typescript/require-await
 export async function revalidateAuth() {
   revalidatePath("/[locale]/platform", "layout");
 }

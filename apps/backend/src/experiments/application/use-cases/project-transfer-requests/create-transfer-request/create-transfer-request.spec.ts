@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { Logger } from "@nestjs/common";
 
 import { eq, notifications, users } from "@repo/database";

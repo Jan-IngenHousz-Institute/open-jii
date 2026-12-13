@@ -18,8 +18,6 @@ import type {
 } from "../core/models/experiment-data.model";
 import { ExperimentDataRepository } from "../core/repositories/experiment-data.repository";
 
-/* eslint-disable @typescript-eslint/unbound-method */
-
 const RAW_LISTED: ExperimentTableMetadata = {
   identifier: "raw_data",
   tableType: "static",

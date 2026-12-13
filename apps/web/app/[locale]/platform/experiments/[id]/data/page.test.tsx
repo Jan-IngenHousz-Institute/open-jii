@@ -359,7 +359,7 @@ describe("ExperimentDataPage", () => {
     await waitFor(() => {
       expect(screen.getByText("experimentData.uploadData")).toBeInTheDocument();
     });
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    // oxlint-disable-next-line typescript/no-non-null-assertion
     expect(screen.getByText("experimentData.uploadData").closest("button")!).toBeDisabled();
   });
 
@@ -385,10 +385,10 @@ describe("ExperimentDataPage", () => {
     await waitFor(() => {
       expect(screen.getByText("experimentData.uploadData")).toBeInTheDocument();
     });
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    // oxlint-disable-next-line typescript/no-non-null-assertion
     expect(screen.getByText("experimentData.uploadData").closest("button")!).toBeEnabled();
     // ...and the experiment's own configuration stays out of reach.
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    // oxlint-disable-next-line typescript/no-non-null-assertion
     expect(screen.getByText("experimentData.uploadMetadata").closest("button")!).toBeDisabled();
   });
 
@@ -402,7 +402,7 @@ describe("ExperimentDataPage", () => {
       expect(screen.getByText("experimentData.uploadMetadata")).toBeInTheDocument();
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    // oxlint-disable-next-line typescript/no-non-null-assertion
     await user.click(screen.getByText("experimentData.uploadMetadata").closest("button")!);
 
     await waitFor(() => {
@@ -420,7 +420,7 @@ describe("ExperimentDataPage", () => {
       expect(screen.getByText("experimentData.uploadData")).toBeInTheDocument();
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    // oxlint-disable-next-line typescript/no-non-null-assertion
     await user.click(screen.getByText("experimentData.uploadData").closest("button")!);
 
     await waitFor(() => {
@@ -462,7 +462,7 @@ describe("ExperimentDataPage", () => {
       expect(screen.getByText("experimentData.uploadMetadata")).toBeInTheDocument();
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    // oxlint-disable-next-line typescript/no-non-null-assertion
     await user.click(screen.getByText("experimentData.uploadMetadata").closest("button")!);
 
     await waitFor(() => {
@@ -481,7 +481,7 @@ describe("ExperimentDataPage", () => {
       expect(screen.getByText("experimentData.uploadData")).toBeInTheDocument();
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    // oxlint-disable-next-line typescript/no-non-null-assertion
     await user.click(screen.getByText("experimentData.uploadData").closest("button")!);
 
     await waitFor(() => {

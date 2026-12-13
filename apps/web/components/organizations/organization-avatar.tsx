@@ -16,7 +16,7 @@ export function OrganizationAvatar({ logo, name, className }: OrganizationAvatar
   const size = cn("h-10 w-10 shrink-0 rounded-md", className);
 
   if (logo) {
-    // eslint-disable-next-line @next/next/no-img-element -- arbitrary remote host, not a configured image domain.
+    // oxlint-disable-next-line nextjs/no-img-element -- arbitrary remote host, not a configured image domain.
     return <img src={logo} alt="" aria-hidden="true" className={cn(size, "object-cover")} />;
   }
 

@@ -20,7 +20,7 @@ export function BranchNode({ node }: BranchNodeProps) {
     // Re-run only when a different branch becomes active; everything else is
     // read from the stores inside evaluateAndRoute.
     setRoutingError(evaluateAndRoute(node));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [node.id]);
 
   if (routingError) return <ErrorState error={routingError} />;

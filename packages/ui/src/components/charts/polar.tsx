@@ -240,7 +240,7 @@ export function PolarPlot({
         } as any,
       };
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
     [
       angularAxis.direction,
       angularAxis.dtick,

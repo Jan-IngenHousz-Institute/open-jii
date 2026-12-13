@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import { and, createSecondaryDatabase, eq, notifications, resourceGrants } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";

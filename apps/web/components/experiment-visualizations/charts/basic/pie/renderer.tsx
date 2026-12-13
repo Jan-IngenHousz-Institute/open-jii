@@ -36,7 +36,7 @@ export function PieRenderer({
       return [];
     }
     return transformPieData(rows, dataSources, aggregation, chartConfig);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
+    // oxlint-disable-next-line react/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
   }, [
     rows,
     dataSources,

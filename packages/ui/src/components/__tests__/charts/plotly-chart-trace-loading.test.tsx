@@ -71,7 +71,7 @@ describe("PlotlyChart trace loading", () => {
     runtime.Plot.mockImplementation(({ data, onInitialized }: PlotProps) => {
       useEffect(() => {
         onInitialized?.({ data }, document.createElement("div"));
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the first draw.
+        // oxlint-disable-next-line react/exhaustive-deps -- once, on the first draw.
       }, []);
       return null;
     });

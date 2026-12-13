@@ -118,7 +118,7 @@ describe("AwsLambdaService", () => {
 
     it("wraps non-Error throws from the SDK into AWS_OPERATION_FAILED", async () => {
       lambdaMock.on(InvokeCommand).callsFake(() => {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        // oxlint-disable-next-line typescript/only-throw-error
         throw "something unexpected";
       });
 

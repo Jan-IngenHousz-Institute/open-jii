@@ -66,7 +66,6 @@ describe("SearchPlacesUseCase", () => {
     assertSuccess(result);
     expect(result.value).toHaveLength(2);
     expect(result.value).toEqual(mockSearchResults);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsPort.searchPlaces).toHaveBeenCalledWith({
       query: "New York",
       maxResults: 10,
@@ -84,7 +83,6 @@ describe("SearchPlacesUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toEqual([]);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsPort.searchPlaces).toHaveBeenCalledWith({
       query: "NonexistentPlace12345",
       maxResults: 10,
@@ -104,7 +102,6 @@ describe("SearchPlacesUseCase", () => {
 
     assertFailure(result);
     expect(result.error).toEqual(mockError);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsPort.searchPlaces).toHaveBeenCalledWith({
       query: "New York",
       maxResults: 10,
@@ -133,7 +130,6 @@ describe("SearchPlacesUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toEqual(mockSearchResults);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsPort.searchPlaces).toHaveBeenCalledWith({
       query: "Paris",
       maxResults: undefined,
@@ -151,7 +147,6 @@ describe("SearchPlacesUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toEqual([]);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsPort.searchPlaces).toHaveBeenCalledWith({
       query: "",
       maxResults: 5,

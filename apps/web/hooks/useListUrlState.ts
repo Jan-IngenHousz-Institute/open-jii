@@ -198,7 +198,7 @@ export function useListUrlState<S extends ListFilterShape, T extends ListSortIte
     return departure?.register(flush);
   }, [departure, flush, options.searchKey]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- a native flush and same-path push can retain Next's params object; compare the live URL after every render.
+  // oxlint-disable-next-line react/exhaustive-deps -- a native flush and same-path push can retain Next's params object; compare the live URL after every render.
   useEffect(() => {
     if (window.location.pathname !== pathname) return;
     if (lastBrowserUrl.current === window.location.href) return;

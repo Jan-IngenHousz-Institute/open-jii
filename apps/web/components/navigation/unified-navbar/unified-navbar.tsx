@@ -248,9 +248,9 @@ export function UnifiedNavbar({
 
   // The scrim darkens the photo identically in both themes, so it and the
   // foreground it pairs with are fixed literals rather than theme tokens.
-  // eslint-disable-next-line no-restricted-syntax -- fixed neutral photo scrim
+  // oxlint-disable-next-line theme/tokens -- fixed neutral photo scrim
   const heroScrim = "bg-linear-to-b from-black/80 to-transparent";
-  // eslint-disable-next-line no-restricted-syntax -- pairs with heroScrim
+  // oxlint-disable-next-line theme/tokens -- pairs with heroScrim
   const heroForeground = "text-white";
 
   return (

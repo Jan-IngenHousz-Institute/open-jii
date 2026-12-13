@@ -260,7 +260,7 @@ export const openJiiOrganization = () => {
             const activeOrganizationId = (
               session.session as { activeOrganizationId?: string | null }
             ).activeOrganizationId;
-            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- `||` matches Better Auth; `??` would keep the empty string and skip this gate.
+            // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- `||` matches Better Auth; `??` would keep the empty string and skip this gate.
             const organizationId = query?.organizationId || activeOrganizationId || null;
             // Nothing named on either side: Better Auth refuses the call itself.
             if (!organizationId) return;
@@ -288,7 +288,7 @@ export const openJiiOrganization = () => {
             const isSlug = Boolean(query?.organizationSlug);
             const target = isSlug
               ? query?.organizationSlug
-              : // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- as above: Better Auth reads this with `||`.
+              : // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- as above: Better Auth reads this with `||`.
                 query?.organizationId || activeOrganizationId;
             // Nothing named at all: Better Auth answers `null` without reading a row.
             if (!target) return;

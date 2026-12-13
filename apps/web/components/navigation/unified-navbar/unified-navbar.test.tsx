@@ -126,7 +126,7 @@ describe("UnifiedNavbar", () => {
   it("shows nav links and marks current page active", () => {
     renderNavbar({ pathname: "/en-US/blog/some-post" });
     const nav = screen.getByRole("navigation");
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    // oxlint-disable-next-line typescript/no-non-null-assertion
     const desktop = nav.querySelector(".md\\:flex")!;
     const utils = within(desktop as HTMLElement);
 
@@ -137,7 +137,7 @@ describe("UnifiedNavbar", () => {
   it("shows Platform link for guests", () => {
     renderNavbar();
     const nav = screen.getByRole("navigation");
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    // oxlint-disable-next-line typescript/no-non-null-assertion
     const desktop = within(nav.querySelector(".md\\:flex")!);
     expect(desktop.getByRole("link", { name: /^Platform$/i })).toHaveAttribute(
       "href",
@@ -213,7 +213,7 @@ describe("UnifiedNavbar", () => {
     const mobile = dropdowns[dropdowns.length - 1];
     const faqLink = within(mobile)
       .getAllByRole("link")
-      .find((l) => l.textContent?.includes("FAQ")); // eslint-disable-line @typescript-eslint/no-unnecessary-condition
+      .find((l) => l.textContent?.includes("FAQ")); // oxlint-disable-line typescript/no-unnecessary-condition
     expect(faqLink).toBeDefined();
     expect(faqLink).toHaveAttribute("aria-current", "page");
   });

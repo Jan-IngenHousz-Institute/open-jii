@@ -425,7 +425,7 @@ vi.mock("posthog-js", () => ({
 }));
 
 vi.mock("~/providers/posthog-context", async () => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports
+  // oxlint-disable-next-line typescript/consistent-type-imports
   const React = await vi.importActual<typeof import("react")>("react");
   // The posthog-js mock above, so components and hooks see one client.
   const { default: posthog } = await import("posthog-js");
@@ -445,7 +445,7 @@ vi.mock("@repo/ui/hooks/use-toast", () => ({
 }));
 
 vi.mock("next/cache", async () => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports
+  // oxlint-disable-next-line typescript/consistent-type-imports
   const actual = await vi.importActual<typeof import("next/cache")>("next/cache");
   return { ...actual, unstable_cache: <T>(fn: T) => fn };
 });
@@ -464,14 +464,14 @@ vi.mock("@/hooks/useLocale", () => ({
 
 // Spy on React.use so tests can override via vi.mocked(use).mockReturnValue(...)
 vi.mock("react", async () => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports
+  // oxlint-disable-next-line typescript/consistent-type-imports
   const actual = await vi.importActual<typeof import("react")>("react");
   return { ...actual, use: vi.fn(actual.use) };
 });
 
 // CodeMirror cannot run in jsdom (no getClientRects, etc.), so mock the wrapper.
 vi.mock("~/components/shared/code-editor", async () => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports
+  // oxlint-disable-next-line typescript/consistent-type-imports
   const React = await vi.importActual<typeof import("react")>("react");
   return {
     CodeEditor: (props: Record<string, unknown>) =>

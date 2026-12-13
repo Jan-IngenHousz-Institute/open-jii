@@ -9,7 +9,7 @@ vi.unmock("~/providers/posthog-context");
 
 /** An uninitialised client whose flags load when the test says so. */
 async function createClient() {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports
+  // oxlint-disable-next-line typescript/consistent-type-imports
   const { PostHog } = await vi.importActual<typeof import("posthog-js")>("posthog-js");
   const client = new PostHog();
   const flags: Record<string, boolean> = {};

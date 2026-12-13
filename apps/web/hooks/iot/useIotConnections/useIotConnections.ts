@@ -127,7 +127,7 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
           { id, label, ordinal: index, family, identity: info, driver: connector },
         ]);
       } catch (err) {
-        // eslint-disable-next-line @typescript-eslint/no-empty-function
+        // oxlint-disable-next-line no-empty-function
         await adapter?.disconnect().catch(() => {});
         setError(err instanceof Error ? err.message : "Failed to connect to device");
         console.error("Connection error:", err);

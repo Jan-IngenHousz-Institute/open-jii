@@ -57,7 +57,6 @@ describe("GeocodeLocationUseCase", () => {
     assertSuccess(result);
     expect(result.value).toHaveLength(1);
     expect(result.value).toEqual(mockGeocodeResults);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsPort.geocodeLocation).toHaveBeenCalledWith({
       latitude: 40.7128,
       longitude: -74.006,
@@ -75,7 +74,6 @@ describe("GeocodeLocationUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toEqual([]);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsPort.geocodeLocation).toHaveBeenCalledWith({
       latitude: 0,
       longitude: 0,
@@ -95,7 +93,6 @@ describe("GeocodeLocationUseCase", () => {
 
     assertFailure(result);
     expect(result.error).toEqual(mockError);
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(awsPort.geocodeLocation).toHaveBeenCalledWith({
       latitude: 40.7128,
       longitude: -74.006,

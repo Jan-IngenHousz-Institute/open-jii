@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
 

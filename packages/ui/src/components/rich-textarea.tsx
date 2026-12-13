@@ -135,7 +135,7 @@ export function RichTextarea({
     };
     // Intentionally only depend on `quill`. `value`/`autoFocus` are seed
     // inputs; re-running on every value change would reset the cursor.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [quill]);
 
   // Sync external value changes (programmatic reset, prefill from server)

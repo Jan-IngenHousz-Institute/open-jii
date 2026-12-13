@@ -64,7 +64,6 @@ describe("AwsAdapter", () => {
 
       assertSuccess(result);
       expect(result.value).toEqual(mockPlaces);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(awsLocationService.searchPlaces).toHaveBeenCalledWith({ query: "New York" });
     });
 
@@ -109,7 +108,6 @@ describe("AwsAdapter", () => {
 
       assertSuccess(result);
       expect(result.value).toEqual(mockGeocodeResults);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(awsLocationService.geocodeLocation).toHaveBeenCalledWith({
         latitude: 40.7128,
         longitude: -74.006,
@@ -210,9 +208,7 @@ describe("AwsAdapter", () => {
 
       assertSuccess(result);
       expect(result.value).toEqual(mockCredentials);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(cognitoService.getOpenIdToken).toHaveBeenCalledWith(userId);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(cognitoService.getCredentialsForIdentity).toHaveBeenCalledWith(
         mockTokenResult.identityId,
         mockTokenResult.token,
@@ -283,7 +279,6 @@ describe("AwsAdapter", () => {
 
       const result = await awsAdapter.invokeLambda("my-function", { data: "test" });
 
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(awsLambdaService.invoke).toHaveBeenCalledWith({
         functionName: "my-function",
         payload: { data: "test" },
@@ -361,7 +356,6 @@ describe("AwsAdapter", () => {
 
       assertSuccess(result);
       expect(result.value).toEqual(mockUploadUrl);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(awsS3Service.getIotUploadUrl).toHaveBeenCalledWith("exp-123");
     });
 
@@ -390,7 +384,6 @@ describe("AwsAdapter", () => {
 
       assertSuccess(result);
       expect(result.value).toEqual(signed);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(awsS3Service.getExportDownloadUrl).toHaveBeenCalledWith(
         "exports/e/t/csv/x/part",
         "trial.csv.gz",
@@ -421,7 +414,6 @@ describe("AwsAdapter", () => {
 
       assertSuccess(result);
       expect(result.value).toEqual(created);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(awsIotService.createThing).toHaveBeenCalledWith(input);
     });
 
@@ -443,7 +435,6 @@ describe("AwsAdapter", () => {
       const result = await awsAdapter.deleteThing("AMBYTE_E8:F6:0A:B1:1D:D4");
 
       assertSuccess(result);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(awsIotService.deleteThing).toHaveBeenCalledWith("AMBYTE_E8:F6:0A:B1:1D:D4");
     });
 
@@ -606,7 +597,7 @@ describe("AwsAdapter", () => {
     });
 
     it("should throw for an unsupported language", () => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      // oxlint-disable-next-line typescript/no-unsafe-argument
       expect(() => awsAdapter.getFunctionNameForLanguage("ruby" as any)).toThrow(
         "No Lambda function configured for language: ruby",
       );
@@ -649,7 +640,6 @@ describe("AwsAdapter", () => {
 
       assertSuccess(result);
       expect(result.value).toBe(connectivity);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(awsIotService.searchThingsConnectivity).toHaveBeenCalledWith(["AMBYTE_A"]);
     });
 

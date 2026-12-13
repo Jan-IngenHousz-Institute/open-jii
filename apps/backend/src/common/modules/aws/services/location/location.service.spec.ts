@@ -187,7 +187,7 @@ describe("AwsLocationService", () => {
 
     it("should handle unknown errors", async () => {
       locationMock.on(SearchPlaceIndexForSuggestionsCommand).callsFake(() => {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        // oxlint-disable-next-line typescript/only-throw-error
         throw "boom";
       });
 
@@ -260,7 +260,7 @@ describe("AwsLocationService", () => {
 
     it("should handle unknown geocoding errors", async () => {
       locationMock.on(SearchPlaceIndexForPositionCommand).callsFake(() => {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        // oxlint-disable-next-line typescript/only-throw-error
         throw "boom";
       });
 
@@ -430,7 +430,7 @@ describe("AwsLocationService", () => {
     it("should handle unknown errors", async () => {
       // .rejects(string) would wrap into an Error; use callsFake to throw raw.
       locationMock.on(SearchPlaceIndexForSuggestionsCommand).callsFake(() => {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        // oxlint-disable-next-line typescript/only-throw-error
         throw "boom";
       });
 

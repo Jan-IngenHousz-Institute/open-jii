@@ -82,7 +82,7 @@ function bootSandbox(onMessage: (data: string) => void, options: { loader?: unkn
   };
 
   // Execute the real inline listener while replacing only Pyodide itself.
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval
+  // oxlint-disable-next-line typescript/no-implied-eval
   const start = new Function(
     "window",
     "ReactNativeWebView",

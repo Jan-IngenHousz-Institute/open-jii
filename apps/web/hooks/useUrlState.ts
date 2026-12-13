@@ -20,7 +20,7 @@ export function useUrlState<T>(options: UseUrlStateOptions<T>): readonly [T, (ne
 
   const initial = useMemo<T>(
     () => parse(searchParams.get(key)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- first mount only; later syncing flows through the effect below.
+    // oxlint-disable-next-line react/exhaustive-deps -- first mount only; later syncing flows through the effect below.
     [],
   );
   const [value, setValue] = useState<T>(initial);
@@ -67,7 +67,7 @@ export function useUrlState<T>(options: UseUrlStateOptions<T>): readonly [T, (ne
     if (!bidirectional) return;
     if (urlRaw === serialized) return;
     setValue(parse(urlRaw));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally drives off URL change only.
+    // oxlint-disable-next-line react/exhaustive-deps -- intentionally drives off URL change only.
   }, [urlRaw, bidirectional]);
 
   return [value, setValue] as const;

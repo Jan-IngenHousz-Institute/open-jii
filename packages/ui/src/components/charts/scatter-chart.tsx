@@ -171,7 +171,7 @@ export function ScatterChart({ data, config = {}, className, loading, error }: S
     next.yaxis = applyAxisType(next.yaxis, axisTypes.y);
 
     return next;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
   }, [config, sizing, hasColorbar, data, axisTypes, themeVersion]);
 
   const bounded = useMemo(

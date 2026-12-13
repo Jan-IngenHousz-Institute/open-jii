@@ -131,7 +131,7 @@ vi.mock("@repo/ui/components/select", async (importOriginal) => {
           value={value}
           disabled={disabled}
           onChange={(e) => {
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+            // oxlint-disable-next-line typescript/no-unnecessary-condition
             const result: unknown = onValueChange?.(e.target.value);
             if (result instanceof Promise)
               result.catch(() => {
@@ -553,7 +553,7 @@ describe("ProtocolDetailsSidebar", () => {
 
     await waitFor(() => {
       expect(
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+        // oxlint-disable-next-line typescript/no-unsafe-member-access
         vi.mocked(useRouter).mock.results[0]?.value.push as ReturnType<typeof vi.fn>,
       ).toHaveBeenCalledWith("/en-US/platform/protocols");
     });

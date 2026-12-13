@@ -151,7 +151,7 @@ export function NewProtocolForm() {
         component: createReviewStep(),
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
     [t, browserSupport, selectedMacros],
   );
 

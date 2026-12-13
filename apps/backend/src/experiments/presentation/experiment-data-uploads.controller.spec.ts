@@ -6,8 +6,6 @@ import { TestHarness } from "../../test/test-harness";
 import { ListUploadsUseCase } from "../application/use-cases/experiment-data-uploads/list-uploads";
 import { UploadDataUseCase } from "../application/use-cases/experiment-data-uploads/upload-data";
 
-/* eslint-disable @typescript-eslint/unbound-method */
-
 describe("ExperimentDataUploadsController", () => {
   const testApp = TestHarness.App;
   let testUserId: string;

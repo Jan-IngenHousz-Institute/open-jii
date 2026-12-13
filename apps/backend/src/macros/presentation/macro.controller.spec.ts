@@ -479,7 +479,6 @@ describe("MacroController", () => {
         .expect(StatusCodes.OK);
 
       // Assert
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(listMacrosUseCase.execute).toHaveBeenCalledWith({
         search: "test",
         languages: ["python"],
@@ -594,7 +593,6 @@ describe("MacroController", () => {
         createdBy: testUserId,
         createdByName: "Test User",
       });
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(updateMacroUseCase.execute).toHaveBeenCalledWith(macroId, updateData, testUserId);
     });
 
@@ -660,7 +658,6 @@ describe("MacroController", () => {
         createdBy: testUserId,
         createdByName: "Test User",
       });
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(updateMacroUseCase.execute).toHaveBeenCalledWith(macroId, updateData, testUserId);
     });
 
@@ -698,7 +695,6 @@ describe("MacroController", () => {
         success: true,
         output: { result: 42 },
       });
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(executeMacroUseCase.execute).toHaveBeenCalledWith(macroId, {
         data: { trace_1: [1, 2, 3] },
       });
@@ -786,7 +782,6 @@ describe("MacroController", () => {
         .expect(StatusCodes.NO_CONTENT);
 
       // Assert
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(deleteMacroUseCase.execute).toHaveBeenCalledWith(macroId, testUserId);
     });
 

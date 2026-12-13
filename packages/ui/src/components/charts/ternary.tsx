@@ -243,7 +243,7 @@ export function TernaryPlot({
             sum: sum,
           }) as any as PlotData,
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
     [boundaries, plotType, sum, themeVersion],
   );
 
@@ -357,7 +357,7 @@ export function TernaryPlot({
         } as any,
       };
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
     [
       aaxis.dtick,
       aaxis.gridcolor,

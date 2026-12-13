@@ -85,7 +85,7 @@ describe("CognitoService", () => {
       expect(tokenCalls[0].args[0].input).toMatchObject({
         IdentityPoolId: process.env.AWS_COGNITO_IDENTITY_POOL_ID,
         Logins: {
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+          // oxlint-disable-next-line typescript/no-non-null-assertion
           [process.env.AWS_COGNITO_DEVELOPER_PROVIDER_NAME!]: userId,
         },
         TokenDuration: 900,

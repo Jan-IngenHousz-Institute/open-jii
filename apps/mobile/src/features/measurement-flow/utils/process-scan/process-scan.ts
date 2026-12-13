@@ -51,7 +51,7 @@ async function executeMacro(code: string, json: unknown, ctx: object): Promise<M
 
   let result: unknown;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-implied-eval
+    // oxlint-disable-next-line typescript/no-implied-eval
     const fn = new Function("json", "ctx", macroSource);
     result = fn(structuredClone(json), deepFreeze(structuredClone(ctx)));
   } catch (err) {

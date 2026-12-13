@@ -124,7 +124,6 @@ describe("GetExperimentTablesUseCase", () => {
       ]);
 
       // Verify Databricks adapter calls
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(databricksPort.getExperimentTableMetadata).toHaveBeenCalledWith(experiment.id, {
         includeSchemas: true,
       });

@@ -209,7 +209,7 @@ export function WindRose({
         },
       };
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
     [
       config,
       plotData,
@@ -288,7 +288,7 @@ export function WindRose({
       measure: measurePolarLabel,
       compact: short,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fontRevision invalidates the measured text.
+    // oxlint-disable-next-line react/exhaustive-deps -- fontRevision invalidates the measured text.
   }, [measured, diameter, peak, labels, fontSizes.tick, short, fontRevision]);
   const radial = fit.ticks?.join(",");
   const tickLayout = useMemo(() => {

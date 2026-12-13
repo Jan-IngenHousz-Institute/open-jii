@@ -10,7 +10,7 @@
  * `{"error":"unknown_command"}` entries.
  */
 
-// prettier-ignore
+// oxfmt-ignore
 export const MINIPAR_COMMANDS = {
   // Connection / status
   HELLO:    "hello",    // LINE: "MiniPAR,<version>,<firmware>"; JSON mode: {"device":"MiniPAR","version":...}

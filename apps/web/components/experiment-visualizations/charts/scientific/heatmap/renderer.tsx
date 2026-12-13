@@ -40,7 +40,7 @@ export function HeatmapRenderer({
       value: t("workspace.style.heatmapValue"),
       formatCutPoint: (cut) => cut.toLocaleString(locale, { maximumSignificantDigits: 21 }),
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
+    // oxlint-disable-next-line react/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
   }, [
     rows,
     dataSources,

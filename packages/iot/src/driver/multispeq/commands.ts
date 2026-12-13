@@ -9,7 +9,7 @@
 
 // ─── Console control sequences ───────────────────────────────────────────────
 
-// prettier-ignore
+// oxfmt-ignore
 export const MULTISPEQ_CONSOLE = {
   SILENT:  "s+",  // suppress interactive queries
   VERBOSE: "v+",  // enable interactive queries
@@ -18,7 +18,7 @@ export const MULTISPEQ_CONSOLE = {
 
 // ─── Commands shared across all firmware versions ────────────────────────────
 
-// prettier-ignore
+// oxfmt-ignore
 const MULTISPEQ_COMMANDS_BASE = {
   // Connection / Status
   HELLO:   "hello",   // responds "Instrument Ready" (alias: 1000)
@@ -94,7 +94,7 @@ const MULTISPEQ_COMMANDS_BASE = {
 
 // ─── v1.17-only commands (MultispeQ 1) ───────────────────────────────────────
 
-// prettier-ignore
+// oxfmt-ignore
 const MULTISPEQ_V1_ONLY = {
   IMU_1054:              "1054",
   LINEARITY_4048:        "4048",                  // replaced by p2p in v2
@@ -115,7 +115,7 @@ const MULTISPEQ_V1_ONLY = {
 
 // ─── v2-only commands (MultispeQ 1 + 2) ─────────────────────────────────────
 
-// prettier-ignore
+// oxfmt-ignore
 const MULTISPEQ_V2_ONLY = {
   // Connection / Status
   USB: "usb", // check if connected via USB

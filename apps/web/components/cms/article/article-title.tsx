@@ -18,17 +18,17 @@ import { ArticleAuthor } from "./article-author";
 // light and dark, so it is a scrim, and a scrim carries its own foregrounds rather
 // than theme tokens — following the theme would turn it into a near-white wash
 // over the photo in light mode. Hoisted so each literal is counted once.
-// eslint-disable-next-line no-restricted-syntax -- fixed neutral photo scrim
+// oxlint-disable-next-line theme/tokens -- fixed neutral photo scrim
 const tileSurface = "bg-gray-900";
-// eslint-disable-next-line no-restricted-syntax -- fixed neutral photo scrim
+// oxlint-disable-next-line theme/tokens -- fixed neutral photo scrim
 const tileScrim = "from-gray-900 via-gray-900/40";
-// eslint-disable-next-line no-restricted-syntax -- pairs with tileScrim
+// oxlint-disable-next-line theme/tokens -- pairs with tileScrim
 const tileRing = "inset-ring-gray-900/10";
-// eslint-disable-next-line no-restricted-syntax -- pairs with tileScrim
+// oxlint-disable-next-line theme/tokens -- pairs with tileScrim
 const tileForeground = "text-white";
-// eslint-disable-next-line no-restricted-syntax -- pairs with tileScrim
+// oxlint-disable-next-line theme/tokens -- pairs with tileScrim
 const tileMeta = "text-gray-300";
-// eslint-disable-next-line no-restricted-syntax -- pairs with tileScrim
+// oxlint-disable-next-line theme/tokens -- pairs with tileScrim
 const tileDot = "fill-white/50";
 
 /** Tiles sit in one, two or three columns. */

@@ -140,7 +140,7 @@ export function BarChart({
     }
 
     return next;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
   }, [config, sizing, barmode, barnorm, bargap, bargroupgap, plotData, themeVersion]);
 
   const plotConfig = useMemo(() => createPlotlyConfig(config, sizing), [config, sizing]);

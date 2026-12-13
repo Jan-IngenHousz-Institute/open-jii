@@ -101,7 +101,7 @@ export function AreaChart({
 
   const layout = useMemo(
     () => createBaseLayout(config, sizing),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion is a cache key.
+    // oxlint-disable-next-line react/exhaustive-deps -- themeVersion is a cache key.
     [config, sizing, themeVersion],
   );
   const plotConfig = useMemo(() => createPlotlyConfig(config, sizing), [config, sizing]);

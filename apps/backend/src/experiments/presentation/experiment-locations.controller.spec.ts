@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unsafe-return */
+/* oxlint-disable typescript/no-unsafe-member-access, typescript/no-non-null-assertion, typescript/no-unsafe-return */
 import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
@@ -587,7 +587,6 @@ describe("ExperimentLocationsController", () => {
       expect(response.body).toEqual(mockSearchResults);
 
       expect(response.body).toEqual(mockSearchResults);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(searchPlacesUseCase.execute).toHaveBeenCalledWith({
         query: "New York",
         maxResults: 10,
@@ -664,7 +663,6 @@ describe("ExperimentLocationsController", () => {
         .expect(StatusCodes.OK);
 
       expect(response.body).toEqual(mockGeocodeResults);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(geocodeLocationUseCase.execute).toHaveBeenCalledWith({
         latitude: 40.7128,
         longitude: -74.006,
@@ -725,7 +723,6 @@ describe("ExperimentLocationsController", () => {
         .expect(StatusCodes.OK);
 
       expect(response.body).toEqual(mockGeocodeResults);
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(geocodeLocationUseCase.execute).toHaveBeenCalledWith({
         latitude: -90,
         longitude: 0,

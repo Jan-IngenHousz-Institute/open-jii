@@ -926,7 +926,7 @@ export class DatabricksAdapter implements ExperimentDatabricksPort, HealthDatabr
     }
 
     const metadata: ExperimentTableMetadata[] = result.value.rows.map((row) => {
-      // eslint-disable-next-line @typescript-eslint/non-nullable-type-assertion-style
+      // oxlint-disable-next-line typescript/non-nullable-type-assertion-style
       const identifier = row[0] as string;
       const tableType = (row[1] ?? "static") as "static" | "macro" | "upload";
       const displayName = row[2] ?? null;

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+/* oxlint-disable typescript/no-unsafe-assignment */
 import { assertFailure, assertSuccess, AppError, failure } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
 import { ExperimentRepository } from "../../../core/repositories/experiment.repository";
@@ -285,7 +285,7 @@ describe("GetExperimentAccessUseCase", () => {
           isSuccess: () => true,
           isFailure: () => false,
           chain: (fn: (value: any) => any) => {
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            // oxlint-disable-next-line typescript/no-unsafe-return
             return fn({
               experiment: null,
               hasAccess: false,

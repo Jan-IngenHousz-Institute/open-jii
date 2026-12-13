@@ -21,7 +21,7 @@ const { syncState } = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-query", async (importActual) => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports
+  // oxlint-disable-next-line typescript/consistent-type-imports
   const actual = await importActual<typeof import("@tanstack/react-query")>();
   return {
     ...actual,

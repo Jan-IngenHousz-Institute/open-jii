@@ -15,8 +15,6 @@ import type { DatabricksPort } from "../ports/databricks.port";
 import { DATABRICKS_PORT } from "../ports/databricks.port";
 import { ProjectTransferRequestsRepository } from "./project-transfer-requests.repository";
 
-/* eslint-disable @typescript-eslint/unbound-method */
-
 describe("ProjectTransferRequestsRepository", () => {
   const testApp = TestHarness.App;
   let repository: ProjectTransferRequestsRepository;

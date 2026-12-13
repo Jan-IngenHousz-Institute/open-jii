@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-member-access */
 import { renderHook } from "@/test/test-utils";
 import { describe, it, expect, vi } from "vitest";
 

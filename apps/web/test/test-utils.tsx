@@ -98,7 +98,7 @@ function render(ui: ReactElement, options?: CustomRenderOptions): CustomRenderRe
   }
 
   const result = rtlRender(ui, { wrapper: Wrapper, ...renderOptions });
-  // eslint-disable-next-line react-hooks/rules-of-hooks -- useRouter is globally mocked in setup.ts
+  // oxlint-disable-next-line react/rules-of-hooks -- useRouter is globally mocked in setup.ts
   const router = useRouter();
   return { ...result, router };
 }
@@ -126,7 +126,7 @@ function renderHook<TResult, TProps = undefined>(
     wrapper: Wrapper,
     ...(initialProps !== undefined && { initialProps }),
   });
-  // eslint-disable-next-line react-hooks/rules-of-hooks -- useRouter is globally mocked in setup.ts
+  // oxlint-disable-next-line react/rules-of-hooks -- useRouter is globally mocked in setup.ts
   const router = useRouter();
   return { ...hookResult, router };
 }

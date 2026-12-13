@@ -22,7 +22,7 @@ export function ErrorDisplay({ error, title = "Error" }: ErrorDisplayProps) {
     if (err instanceof Error) return err.message;
 
     // Fall back to a stringified object for any non-Error thrown value.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     if (typeof err === "object" && err !== null) {
       try {
         return JSON.stringify(err);
@@ -31,7 +31,7 @@ export function ErrorDisplay({ error, title = "Error" }: ErrorDisplayProps) {
       }
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-base-to-string
+    // oxlint-disable-next-line typescript/no-base-to-string
     return String(err);
   };
 

@@ -75,7 +75,7 @@ function requireFfmpeg(): void {
  * the wrong width rather than a resample step.
  */
 function normalizeStill(input: string, output: string, width: number): void {
-  // prettier-ignore
+  // oxfmt-ignore
   runFfmpeg([
     "-i", input,
     "-map_metadata", "-1",
@@ -87,7 +87,7 @@ function normalizeStill(input: string, output: string, width: number): void {
 
 /** Recorded at the published size, so the clip is only trimmed and re-encoded. */
 function normalizeVideo(input: string, output: string, startSeconds: number): void {
-  // prettier-ignore
+  // oxfmt-ignore
   runFfmpeg([
     "-ss", startSeconds.toFixed(2), "-i", input,
     "-map_metadata", "-1", "-an",
@@ -99,7 +99,7 @@ function normalizeVideo(input: string, output: string, startSeconds: number): vo
 
 /** A still from the clip's first frame, for the docs `<video poster>`. */
 function extractPoster(input: string, output: string): void {
-  // prettier-ignore
+  // oxfmt-ignore
   runFfmpeg([
     "-i", input, "-map_metadata", "-1", "-frames:v", "1",
     "-c:v", "libwebp", "-quality", "90", "-preset", "picture",
