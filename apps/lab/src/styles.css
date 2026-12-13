@@ -60,6 +60,9 @@
   scroll-margin-block: 6rem;
 }
 @media print {
+  [data-collapsible]:has(> [data-app-chrome]) {
+    display: none !important;
+  }
   [data-app-chrome],
   header,
   footer,
