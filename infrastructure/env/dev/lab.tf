@@ -25,8 +25,8 @@ variable "lab_stage" {
   type    = string
   default = "off"
   validation {
-    condition     = contains(["off", "live"], var.lab_stage)
-    error_message = "Use off or live for dev."
+    condition     = contains(["off", "prepare", "live"], var.lab_stage)
+    error_message = "Use off, prepare or live for dev."
   }
 }
 

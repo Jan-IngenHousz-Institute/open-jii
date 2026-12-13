@@ -1,0 +1,140 @@
+"""Deploy only digest-pinned images built by this release."""
+
+import http.client
+import json
+import os
+import re
+import subprocess
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from runner import aws, main, parameter, require, save
+
+
+def image_version(image, sha):
+    subprocess.run(
+        ["docker", "pull", "--quiet", image], check=True, capture_output=True
+    )
+    labels = json.loads(
+        subprocess.check_output(
+            [
+                "docker",
+                "image",
+                "inspect",
+                "--format",
+                "{{json .Config.Labels}}",
+                image,
+            ],
+            stderr=subprocess.PIPE,
+        )
+    )
+    version = labels["org.opencontainers.image.version"]
+    require(labels["org.opencontainers.image.revision"] == sha)
+    require(
+        version == f"commit-{sha[:12]}"
+        or re.fullmatch(r"(?:lab-)?v\d+\.\d+\.\d+", version)
+    )
+    return version
+
+
+def verify(url, version, sha):
+    for path in ("/api/health", "/login"):
+        conn = http.client.HTTPSConnection(urlsplit(url).hostname, timeout=100)
+        try:
+            conn.request("GET", path)
+            response = conn.getresponse()
+            require(response.status == 200)
+            if path == "/api/health":
+                data = json.loads(response.read(8192))
+                require(data["ok"] is True and data["db"] is True)
+                require(data["version"] == version and data["revision"] == sha)
+        finally:
+            conn.close()
+
+
+def update(lab, arn, count):
+    aws(
+        "ecs",
+        "update-service",
+        cluster=lab.cluster,
+        service=lab.config["service"],
+        taskDefinition=arn,
+        desiredCount=count,
+    )
+    for _ in range(90):
+        time.sleep(10)
+        state = lab.service()
+        if len(state["deployments"]) == 1 and state["runningCount"] == count:
+            deployment = state["deployments"][0]
+            if deployment["rolloutState"] == "COMPLETED":
+                require(
+                    state["taskDefinition"] == arn
+                    and deployment["taskDefinition"] == arn
+                )
+                return
+    raise TimeoutError()
+
+
+def deploy(lab):
+    sha = os.environ["RELEASE_SHA"]
+    image = lab.image(sha)
+    version = image_version(image, sha)
+    old = lab.service()
+    require(len(old["deployments"]) == 1)
+    if lab.target == "prod" and lab.config["imported"] and old["desiredCount"] == 0:
+        evidence = parameter(f"{lab.path}/import", private=True)
+        require(
+            evidence["verified"] is True
+            and evidence["image"] == image
+            and evidence["sha"] == sha
+        )
+        require(lab.stage == "imported")
+    if lab.stage == "prepare":
+        require(old["desiredCount"] == 0)
+
+    platform = lab.image(sha, platform=True)
+    lab.run(lab.render("provision", platform), "provision")
+    lab.run(lab.render("migrate", image), "migrate")
+    if lab.stage == "prepare":
+        print("Schema ready. Service remains stopped.")
+        return
+    lab.run(lab.render("bootstrap", image), "bootstrap")
+    web = lab.render("web", image)
+    privacy = lab.render("privacy", image)
+    if lab.config["telemetry"]:
+        for days in (90, 2):
+            lab.run(web, "lab", ["node", "scripts/sync.mjs", f"--window-days={days}"])
+    if not lab.config["active"]:
+        # Public DNS still points at the source. Probe the candidate in its own task.
+        probe = Path(".github/lab/probe.cjs").read_text()
+        lab.run(web, "lab", ["node", "-e", probe, version, sha])
+
+    print("Updating Lab service", flush=True)
+    try:
+        update(lab, web, max(1, old["desiredCount"]))
+        if lab.config["active"]:
+            verify(lab.url, version, sha)
+        save(
+            f"{lab.path}/released",
+            {
+                "web": web,
+                "privacy": privacy,
+                "sha": sha,
+                "image": image,
+                "version": version,
+            },
+            overwrite=True,
+        )
+    except Exception:
+        print(
+            "Restoring previous service revision and count. Database changes remain.",
+            flush=True,
+        )
+        update(lab, old["taskDefinition"], old["desiredCount"])
+        raise
+    print("Lab release verified")
+
+
+if __name__ == "__main__":
+    main(deploy)

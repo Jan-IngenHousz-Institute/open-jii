@@ -72,6 +72,12 @@ jobs:
       infrastructure_needed: ${{ (inputs.environment != 'dev' || github.ref == 'refs/heads/main') && ((github.event_name == 'workflow_dispatch' && inputs.deploy_infrastructure) || (github.event_name != 'workflow_dispatch' && steps.infra.outputs.changed == 'true')) }}
       foundation_needed: ${{ (inputs.environment != 'dev' || github.ref == 'refs/heads/main') && ((github.event_name == 'workflow_dispatch' && inputs.deploy_infrastructure) || (github.event_name != 'workflow_dispatch' && steps.infra.outputs.foundation_changed == 'true')) }}
       migrations_needed: ${{ inputs.deploy_all || contains(inputs.deploy_app, 'migration') || (inputs.deploy_app == '' && contains(fromJSON(steps.apps.outputs.affected_apps), '@repo/database')) }}
+      # Prepare creates the empty ECR repository before the first explicit Lab release.
+      lab_needed: >-
+        ${{ steps.pin.outputs.lab_stage != 'off' &&
+            (contains(inputs.deploy_app, 'lab') ||
+             (steps.pin.outputs.lab_stage != 'prepare' && (inputs.deploy_all ||
+              (inputs.deploy_app == '' && (contains(fromJSON(steps.apps.outputs.affected_apps), 'lab') || steps.infra.outputs.lab_changed == 'true'))))) }}
       backend_needed: ${{ inputs.deploy_all || contains(inputs.deploy_app, 'backend') || (inputs.deploy_app == '' && contains(fromJSON(steps.apps.outputs.affected_apps), 'backend')) }}
       frontend_needed: ${{ inputs.deploy_all || contains(inputs.deploy_app, 'web') || (inputs.deploy_app == '' && contains(fromJSON(steps.apps.outputs.affected_apps), 'web')) }}
       docs_needed: ${{ inputs.deploy_all || contains(inputs.deploy_app, 'docs') || (inputs.deploy_app == '' && contains(fromJSON(steps.apps.outputs.affected_apps), 'docs')) }}
@@ -105,6 +111,8 @@ jobs:
           TARGET_ENV: ${{ inputs.environment }}
         run: |
           SHA=$(git rev-parse HEAD)
+          STAGE=$(jq -er '.lab_stage | select(. == "off" or . == "prepare" or . == "imported" or . == "live")' "infrastructure/env/$TARGET_ENV/lab.auto.tfvars.json")
+          echo "lab_stage=$STAGE" >> "$GITHUB_OUTPUT"
           if [ "$TARGET_ENV" = "prod" ]; then
             case "$GITHUB_REF" in
               refs/heads/main | refs/heads/release/*) ;;
@@ -147,6 +155,7 @@ jobs:
       - name: Detect Infra Changes
         id: infra
         env:
+          TARGET_ENV: ${{ inputs.environment }}
           BASE: ${{ steps.base.outputs.sha }}
           HEAD: ${{ steps.pin.outputs.sha }}
         run: |
@@ -160,6 +169,10 @@ jobs:
           else
             echo "No infrastructure changes."
             echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if grep -qE "^infrastructure/(modules/lab/|env/${TARGET_ENV}/(lab[-.]|seeds-gate))" <<< "$CHANGED"; then
+            echo "lab_changed=true" >> "$GITHUB_OUTPUT"
           fi
 
           # The foundation root and the modules it is built from.
@@ -189,6 +202,7 @@ jobs:
       inputs.deploy_infrastructure ||
       needs.detect.outputs.infra_changed == 'true' ||
       contains(fromJSON(needs.detect.outputs.affected_apps), 'web') ||
+      needs.detect.outputs.lab_needed == 'true' ||
       contains(fromJSON(needs.detect.outputs.affected_apps), 'backend') ||
       contains(fromJSON(needs.detect.outputs.affected_apps), '@repo/database') ||
       contains(fromJSON(needs.detect.outputs.affected_apps), 'docs') ||
@@ -218,7 +232,8 @@ jobs:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
       backend: ${{ needs.detect.outputs.backend_needed == 'true' }}
-      migrations: ${{ needs.detect.outputs.migrations_needed == 'true' }}
+      lab: ${{ needs.detect.outputs.lab_needed == 'true' }}
+      migrations: ${{ needs.detect.outputs.migrations_needed == 'true' || needs.detect.outputs.lab_needed == 'true' }}
       macro_languages: ${{ needs.detect.outputs.macro_sandbox_needed == 'true' && needs.detect.outputs.macro_languages || '[]' }}
       calibration: ${{ needs.detect.outputs.calibration_sandbox_needed == 'true' }}
       web: ${{ needs.detect.outputs.frontend_needed == 'true' }}
@@ -331,6 +346,27 @@ jobs:
       id-token: write
       contents: read
     uses: ./.github/workflows/deploy-backend.yml
+    with:
+      environment: ${{ inputs.environment }}
+      ref: ${{ needs.detect.outputs.deploy_sha }}
+    secrets: inherit
+
+  deploy-lab:
+    name: Deploy Lab
+    needs: [deploy-infrastructure, database-migrations, deploy-backend, detect, approval-gate, build-artifacts]
+    if: >-
+      always() &&
+      needs.detect.result == 'success' &&
+      needs.approval-gate.result == 'success' &&
+      needs.build-artifacts.result == 'success' &&
+      (needs.deploy-infrastructure.result == 'success' || (needs.deploy-infrastructure.result == 'skipped' && needs.detect.outputs.infrastructure_needed == 'false')) &&
+      (needs.database-migrations.result == 'success' || (needs.database-migrations.result == 'skipped' && needs.detect.outputs.migrations_needed == 'false')) &&
+      (needs.deploy-backend.result == 'success' || (needs.deploy-backend.result == 'skipped' && needs.detect.outputs.backend_needed == 'false')) &&
+      needs.detect.outputs.lab_needed == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/deploy-lab.yml
     with:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}

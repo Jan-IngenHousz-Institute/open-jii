@@ -8,12 +8,12 @@ ln -s "$PWD/modules" "$fixture/modules"
 for stage in dev prod; do
   root="$fixture/env/$stage"
   mkdir -p "$root/platform"
-  cp "env/$stage/"{lab.tf,seeds-gate.json,.terraform.lock.hcl} "$root/"
+  cp "env/$stage/"{lab.tf,lab.auto.tfvars.json,seeds-gate.json,.terraform.lock.hcl} "$root/"
   cp modules/lab/tests/fixtures/platform.tf "$root/platform/"
   cp modules/lab/tests/fixtures/root.tf "$root/"
   cp modules/lab/tests/fixtures/defaults.tftest.hcl "$root/"
   if [[ "$stage" == prod ]]; then
-    cp env/prod/{lab-dns.tf,lab.auto.tfvars.json} "$root/"
+    cp env/prod/lab-dns.tf "$root/"
     cp modules/lab/tests/fixtures/delegation.tftest.hcl "$root/"
   fi
   printf 'environment = "%s"\n' "$stage" > "$root/environment.auto.tfvars"

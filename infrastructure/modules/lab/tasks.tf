@@ -45,7 +45,7 @@ locals {
     Effect    = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole"
     Condition = { StringEquals = { "aws:SourceAccount" = var.platform.account } }
   }] })
-  offline = merge(local.db, local.identity, { DB_USER = "instrument_tracking", DB_SECRET_ARN = local.owner, NODE_ENV = "production" })
+  offline = merge(local.db, local.identity, { DB_USER = "instrument_tracking", DB_SECRET_ARN = local.owner })
   jobs = {
     migrate = {
       environment = local.offline
@@ -129,6 +129,7 @@ resource "aws_ssm_parameter" "config" {
     runner_sg    = var.runner.security_group
     subnets      = var.platform.subnets
     sg           = aws_security_group.app.id
+    db_sg        = var.platform.db_sg
     url          = "https://${local.host}"
     active       = local.active
     imported     = !local.prod || var.production.imported

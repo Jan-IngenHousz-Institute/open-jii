@@ -1,0 +1,58 @@
+name: Deploy Lab
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      ref:
+        type: string
+        required: true
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 90
+    concurrency:
+      group: lab-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Check release target
+        env:
+          SHA: ${{ inputs.ref }}
+          TARGET: ${{ inputs.environment }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SHA"
+          [[ "$TARGET" == dev || "$TARGET" == prod ]]
+          jq -e '.lab_stage != "off"' "infrastructure/env/$TARGET/lab.auto.tfvars.json" >/dev/null
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783
+        id: login
+      - uses: ./.github/actions/ecr-image-lookup
+        with:
+          registry: ${{ steps.login.outputs.registry }}
+          repository: jii-instrument-tracking-${{ inputs.environment }}
+          tag: ${{ inputs.ref }}
+          require: "true"
+      - uses: ./.github/actions/ecr-image-lookup
+        with:
+          registry: ${{ steps.login.outputs.registry }}
+          repository: db-migration-runner-ecr
+          tag: ${{ inputs.ref }}
+          require: "true"
+      - name: Provision, migrate and verify Lab
+        env:
+          LAB_TARGET: ${{ inputs.environment }}
+          RELEASE_SHA: ${{ inputs.ref }}
+        run: python3 .github/lab/deploy.py

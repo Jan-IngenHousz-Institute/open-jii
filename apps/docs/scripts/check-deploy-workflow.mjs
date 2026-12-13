@@ -204,6 +204,8 @@ await probeUploadScript(renderRunScript(uploadStep.run));
 const orchestratorWorkflow = load(await readFile(orchestratorWorkflowPath, "utf8"));
 const orchestratorJobs = orchestratorWorkflow.jobs;
 const neededOutputs = {
+  "database-migrations": "migrations_needed",
+  "deploy-infrastructure": "infrastructure_needed",
   "deploy-backend": "backend_needed",
   "deploy-frontend": "frontend_needed",
   "deploy-databricks": "databricks_needed",
@@ -230,6 +232,9 @@ function assertWaitsFor(jobName, prerequisite) {
 }
 
 assertWaitsFor("deploy-databricks", "deploy-backend");
+for (const prerequisite of ["deploy-infrastructure", "database-migrations", "deploy-backend"]) {
+  assertWaitsFor("deploy-lab", prerequisite);
+}
 
 for (const prerequisite of ["deploy-backend", "deploy-frontend", "deploy-databricks"]) {
   assertWaitsFor("deploy-macro-sandbox", prerequisite);
@@ -245,6 +250,7 @@ for (const jobName of [
   "deploy-infrastructure",
   "database-migrations",
   "deploy-backend",
+  "deploy-lab",
   "deploy-frontend",
   "deploy-docs",
   "deploy-status",
@@ -295,6 +301,51 @@ assert.equal(
   "the release does not build web",
 );
 assert.equal(buildJob.with?.web, "${{ needs.detect.outputs.frontend_needed == 'true' }}");
+const labDeploy = orchestratorJobs["deploy-lab"];
+assert.equal(labDeploy.uses, "./.github/workflows/deploy-lab.yml");
+assert.equal(labDeploy.with.ref, "${{ needs.detect.outputs.deploy_sha }}");
+assert.ok(labDeploy.if.includes("needs.approval-gate.result == 'success'"));
+assert.ok(labDeploy.if.includes("needs.detect.outputs.lab_needed == 'true'"));
+assert.ok(orchestratorJobs["approval-gate"].if.includes("needs.detect.outputs.lab_needed"));
+const labNeeded = orchestratorJobs.detect.outputs.lab_needed;
+assert.match(labNeeded, /steps.pin.outputs.lab_stage != 'off' &&/);
+assert.match(labNeeded, /steps.pin.outputs.lab_stage != 'prepare'/);
+assert.match(labNeeded, /affected_apps\), 'lab'/);
+assert.equal(buildJob.with.lab, "${{ needs.detect.outputs.lab_needed == 'true' }}");
+assert.ok(buildJob.with.migrations.includes("needs.detect.outputs.lab_needed == 'true'"));
+
+const selectImages = stepByName(
+  workflowSteps(releaseBuild, "select"),
+  "Select the images to build",
+);
+for (const target of ["dev", "prod"]) {
+  const temp = await mkdtemp(path.join(os.tmpdir(), "openjii-lab-build-"));
+  try {
+    const output = path.join(temp, "out");
+    const result = runBash(selectImages.run, {
+      cwd: temp,
+      env: {
+        TARGET_ENV: target,
+        LAB: "true",
+        MIGRATIONS: "true",
+        BACKEND: "false",
+        MACRO_LANGUAGES: "[]",
+        CALIBRATION: "false",
+        GITHUB_OUTPUT: output,
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const images = JSON.parse(outputMap(await readFile(output, "utf8")).get("images"));
+    assert.deepEqual(
+      images.map((image) => image.repository),
+      [`jii-instrument-tracking-${target}`, "db-migration-runner-ecr"],
+    );
+    assert.equal(images[0].dockerfile, "apps/lab/Dockerfile");
+    assert.equal(images[0].context, ".");
+  } finally {
+    await rm(temp, { force: true, recursive: true });
+  }
+}
 const webSteps = Object.values(
   load(await readFile(path.join(repoRoot, ".github/workflows/deploy-nextjs-opennext.yml"), "utf8"))
     .jobs,
@@ -319,6 +370,7 @@ assert.ok(
 // The image rollouts deploy what a release built and never build or push one themselves.
 for (const file of [
   "deploy-backend.yml",
+  "deploy-lab.yml",
   "database-migrations.yml",
   "deploy-macro-sandbox.yml",
   "deploy-calibration-sandbox.yml",
@@ -384,7 +436,8 @@ assert.ok(
 // check waits for that job.
 const guardSteps = workflowSteps(prWorkflow, "deploy_workflow_guard");
 assert.ok(
-  prWorkflow.jobs.deploy_workflow_guard.if === undefined && guardSteps.every((step) => step.if === undefined),
+  prWorkflow.jobs.deploy_workflow_guard.if === undefined &&
+    guardSteps.every((step) => step.if === undefined),
   "the deploy workflow guard can be skipped",
 );
 assert.match(

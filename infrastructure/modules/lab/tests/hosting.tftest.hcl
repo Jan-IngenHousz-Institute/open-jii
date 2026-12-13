@@ -52,7 +52,7 @@ run "dev" {
   command = plan
   assert {
     condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID", "AUTH_PROVIDERS"] :
-    alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k]])])
+    alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k] && !contains(keys(job.environment), "NODE_ENV") && job.environment.LAB_ENVIRONMENT == var.environment])])
     error_message = "All Lab jobs must carry the same hosted identity as the service."
   }
   assert {
@@ -99,7 +99,7 @@ run "prod_prepare" {
   }
   assert {
     condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID", "AUTH_PROVIDERS"] :
-    alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k]])])
+    alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k] && !contains(keys(job.environment), "NODE_ENV") && job.environment.LAB_ENVIRONMENT == var.environment])])
     error_message = "All Lab jobs must carry the same hosted identity as the service."
   }
   assert {
@@ -140,7 +140,7 @@ run "prod_live" {
   }
   assert {
     condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID", "AUTH_PROVIDERS"] :
-    alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k]])])
+    alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k] && !contains(keys(job.environment), "NODE_ENV") && job.environment.LAB_ENVIRONMENT == var.environment])])
     error_message = "All Lab jobs must carry the same hosted identity as the service."
   }
   assert {

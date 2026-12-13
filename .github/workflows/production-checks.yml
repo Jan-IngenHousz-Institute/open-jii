@@ -43,6 +43,34 @@ jobs:
           docker run --rm --network none -e AUTH_SECRET="$(openssl rand -hex 32)" --entrypoint node
           open-jii-backend:pr-check --input-type=module -e "await import('./dist/app.module.js')"
 
+  lab:
+    name: Docker Build (Lab)
+    runs-on: ubuntu-latest
+    # Dependabot lockfile bumps don't mark deployable apps as affected; run the
+    # full build anyway so the bump's blast radius is actually exercised.
+    if: github.event_name == 'workflow_dispatch' || inputs.is-dependabot || contains(fromJSON(inputs.affected-apps), 'lab')
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/docker-build-check
+        with:
+          image-name: open-jii-lab:pr-check
+          cache-scope: lab
+          dockerfile: apps/lab/Dockerfile
+          build-args: |
+            BUILD_VERSION=pr-check
+            BUILD_REVISION=${{ github.sha }}
+          trivyignores: .trivyignore.docker-images.yaml
+      - name: Check packaged Lab commands offline
+        run: |
+          docker run --rm --network none open-jii-lab:pr-check node scripts/migrate.mjs --check
+          docker run --rm --network none open-jii-lab:pr-check node scripts/bootstrap.mjs --check
+          status=0
+          output=$(docker run --rm --network none -e TELEMETRY_SOURCE=disabled open-jii-lab:pr-check node scripts/sync.mjs --window-days=90) || status=$?
+          test "$status" = 1
+          jq -e '.status == "disabled"' <<< "$output"
+
   database:
     name: Docker Build (Database Migrations)
     runs-on: ubuntu-latest

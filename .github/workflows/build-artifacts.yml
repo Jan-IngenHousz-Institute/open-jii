@@ -21,6 +21,10 @@ on:
         required: false
         type: boolean
         default: false
+      lab:
+        description: "Build the Lab image"
+        type: boolean
+        default: false
       migrations:
         description: "Build the database migrations image"
         required: false
@@ -59,6 +63,7 @@ jobs:
         env:
           TARGET_ENV: ${{ inputs.environment }}
           BACKEND: ${{ inputs.backend }}
+          LAB: ${{ inputs.lab }}
           MIGRATIONS: ${{ inputs.migrations }}
           MACRO_LANGUAGES: ${{ inputs.macro_languages }}
           CALIBRATION: ${{ inputs.calibration }}
@@ -67,11 +72,14 @@ jobs:
             dev | prod) ;;
             *) echo "::error::Unknown environment '$TARGET_ENV'"; exit 1 ;;
           esac
-          IMAGES=$(jq -nc --arg env "$TARGET_ENV" --argjson backend "$BACKEND" --argjson migrations "$MIGRATIONS" \
+          IMAGES=$(jq -nc --arg env "$TARGET_ENV" --argjson backend "$BACKEND" --argjson lab "$LAB" --argjson migrations "$MIGRATIONS" \
             --argjson languages "$MACRO_LANGUAGES" --argjson calibration "$CALIBRATION" '
             [ (if $backend then {name: "backend", repository: "open-jii-backend",
                 dockerfile: "apps/backend/Dockerfile", context: ".", build_args: "PROJECT=backend",
                 trivyignores: ".trivyignore.docker-images.yaml", cache: "true", cache_scope: "backend"} else empty end),
+              (if $lab then {name: "lab", repository: "jii-instrument-tracking-\($env)",
+                dockerfile: "apps/lab/Dockerfile", context: ".", build_args: "",
+                trivyignores: ".trivyignore.docker-images.yaml", cache: "true", cache_scope: "lab"} else empty end),
               (if $migrations then {name: "migrations", repository: "db-migration-runner-ecr",
                 dockerfile: "packages/database/Dockerfile", context: ".", build_args: "",
                 trivyignores: ".trivyignore.docker-images.yaml", cache: "true", cache_scope: "database"} else empty end),
@@ -107,7 +115,26 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0
           persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.name == 'lab'
+        with:
+          node-version: "26"
+
+      - name: Stamp the pinned Lab commit
+        if: matrix.name == 'lab'
+        id: lab
+        env:
+          SHA: ${{ inputs.ref }}
+          STAGE: ${{ inputs.environment }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SHA"
+          jq -e '(. == {"mode":"closed"}) or (. == {"mode":"approved","organizationId":"1beb5413-3b39-4d16-81b9-87ea686dfb45"})' "infrastructure/env/$STAGE/seeds-gate.json" >/dev/null
+          VERSION=$(node apps/lab/scripts/build-version.mjs | jq -er .version)
+          [[ "$VERSION" =~ ^[a-zA-Z0-9.+-]+$ ]]
+          printf 'args<<EOF\nBUILD_VERSION=%s\nBUILD_REVISION=%s\nEOF\n' "$VERSION" "$SHA" >> "$GITHUB_OUTPUT"
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -122,7 +149,7 @@ jobs:
           tag: ${{ inputs.ref }}
           dockerfile: ${{ matrix.dockerfile }}
           context: ${{ matrix.context }}
-          build-args: ${{ matrix.build_args }}
+          build-args: ${{ steps.lab.outputs.args || matrix.build_args }}
           trivyignores: ${{ matrix.trivyignores }}
           use-gha-cache: ${{ matrix.cache }}
           cache-scope: ${{ matrix.cache_scope }}

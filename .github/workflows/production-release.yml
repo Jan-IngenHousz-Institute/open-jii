@@ -26,7 +26,7 @@ on:
         type: boolean
         default: true
       deploy_app:
-        description: "Leave empty: a release deploys every app. Only for a runbook that deploys named apps alone (e.g. backend,web), or none for infrastructure alone. Options: web, backend, migration, databricks, docs, status, macro-sandbox, calibration-sandbox, none"
+        description: "Leave empty: a release deploys every app. Only for a runbook that deploys named apps alone (e.g. backend,web), or none for infrastructure alone. Options: web, backend, lab, migration, databricks, docs, status, macro-sandbox, calibration-sandbox, none"
         required: false
         type: string
         default: ""
@@ -130,7 +130,7 @@ jobs:
           version: ${{ inputs.ref || github.ref_name }}
           base_ref: ${{ steps.prev.outputs.base_ref }}
           stage: production
-          include_paths: "apps/web/**,apps/backend/**,apps/data/**,infrastructure/**"
+          include_paths: "apps/web/**,apps/backend/**,apps/lab/**,apps/data/**,infrastructure/**"
           dry_run: ${{ inputs.dry_run }}
 
       - name: Complete Linear release
