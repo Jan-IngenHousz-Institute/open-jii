@@ -9,7 +9,7 @@ import {
 	session as sessionTable,
 	user as userTable,
 } from "../../../../db/schema.ts";
-import { configuredAuthProviders } from "../../core/rules/auth-config.server.ts";
+import { configuredAuthProviders, type LoginProvider, providersForDelivery } from "../../core/rules/auth-config.server.ts";
 
 export function providerIdentityFingerprint(provider: string, subject: string) {
 	return createHash("sha256")
@@ -114,11 +114,16 @@ export async function hasCurrentIdentity(
 	environment: Record<string, string | undefined>,
 	user: { id: string },
 ) {
+	return hasEnabledAccount(db, configuredAuthProviders(environment), user);
+}
+
+async function hasEnabledAccount(
+	db: Pick<Database, "select">,
+	providers: LoginProvider[],
+	user: { id: string },
+) {
 	const accounts = await recognizedIdentities(db, user);
-	const providers = configuredAuthProviders(environment);
-	return !!accounts?.some((account) =>
-		providers.includes(account.providerId as "github" | "openjii"),
-	);
+	return !!accounts?.some((account) => providers.some((id) => id === account.providerId));
 }
 
 export async function hasCurrentAdmission(
@@ -134,7 +139,7 @@ export async function hasCurrentAdmission(
 		!!current &&
 		!current.banned &&
 		current.accessStatus === "approved" &&
-		(await hasCurrentIdentity(db, environment, current))
+		(await hasEnabledAccount(db, providersForDelivery(environment), current))
 	);
 }
 

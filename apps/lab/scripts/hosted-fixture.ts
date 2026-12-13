@@ -8,6 +8,13 @@ export const hostedFixture = {
 	OPENJII_ADMIN_ORG_ID: "1beb5413-3b39-4d16-81b9-87ea686dfb45",
 };
 
+// Jobs get provider names for admission checks, never the web service's OAuth credentials.
+export const hostedJobFixture = {
+	...hostedFixture,
+	NODE_ENV: "production",
+	AUTH_PROVIDERS: "github,openjii",
+};
+
 export function hostedProcessArgs(
 	entryPoint = ".output/server/index.mjs",
 	guard = "./scripts/loopback-openjii.mjs",

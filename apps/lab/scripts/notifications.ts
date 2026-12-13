@@ -1,6 +1,6 @@
 import { database } from "../src/db/client.server.ts";
 import { maintainProposals } from "../src/modules/equipment/application/use-cases/maintain-proposals/maintain-proposals.server.ts";
-import { configuredAuthProviders } from "../src/modules/identity/core/rules/auth-config.server.ts";
+import { providersForDelivery } from "../src/modules/identity/core/rules/auth-config.server.ts";
 import { deliverOutbox } from "../src/modules/notifications/application/use-cases/deliver-outbox/deliver-outbox.server.ts";
 import {
 	notificationRetentionDays,
@@ -8,7 +8,7 @@ import {
 } from "../src/modules/notifications/application/use-cases/prune-notifications/prune-notifications.server.ts";
 import { configuredDelivery } from "../src/modules/notifications/infrastructure/adapters/notification-delivery.server.ts";
 
-configuredAuthProviders(process.env);
+providersForDelivery(process.env);
 if (process.env.NOTIFICATIONS_DELIVERY === "disabled") {
 	console.info(JSON.stringify({ status: "disabled" }));
 	process.exit(0);

@@ -22,7 +22,7 @@ const hostedSettings = {
 	},
 };
 
-function validateHostedSettings(env: Record<string, string | undefined>) {
+export function validateHostedSettings(env: Record<string, string | undefined>) {
 	const stage = env.LAB_ENVIRONMENT;
 	if (env.NODE_ENV !== "production") {
 		if (stage) throw new Error("LAB_ENVIRONMENT requires NODE_ENV=production");
@@ -45,7 +45,7 @@ export function githubIds(value = "") {
 		throw new Error("GitHub identity lists require immutable numeric IDs");
 	return new Set(ids);
 }
-export function configuredAuthProviders(
+function selectedProviders(
 	env: Record<string, string | undefined>,
 ): LoginProvider[] {
 	const selected = env.AUTH_PROVIDERS?.trim()
@@ -64,6 +64,26 @@ export function configuredAuthProviders(
 	for (const provider of new Set(selected)) {
 		if (provider !== "github" && provider !== "openjii")
 			throw new Error("AUTH_PROVIDERS supports only github and openjii");
+		providers.push(provider);
+	}
+	if (!providers.length && env.NODE_ENV === "production")
+		throw new Error(
+			"Production requires at least one configured login provider",
+		);
+	if (env.LAB_ENVIRONMENT === "dev" && providers.includes("github"))
+		throw new Error("Hosted dev allows only openJII sign-in");
+	return providers;
+}
+
+// Delivery checks account eligibility without signing users in.
+export function providersForDelivery(env: Record<string, string | undefined>) {
+	validateHostedSettings(env);
+	return selectedProviders(env);
+}
+
+export function configuredAuthProviders(env: Record<string, string | undefined>) {
+	const providers = selectedProviders(env);
+	for (const provider of providers) {
 		const required =
 			provider === "github"
 				? ["AUTH_GITHUB_CLIENT_ID", "AUTH_GITHUB_CLIENT_SECRET"]
@@ -77,15 +97,8 @@ export function configuredAuthProviders(
 		} else {
 			openjiiConfig(env);
 		}
-		providers.push(provider);
 	}
-	if (!providers.length && env.NODE_ENV === "production")
-		throw new Error(
-			"Production requires at least one configured login provider",
-		);
 	if (!providers.includes("openjii")) validateHostedSettings(env);
-	if (env.LAB_ENVIRONMENT === "dev" && providers.includes("github"))
-		throw new Error("Hosted dev allows only openJII sign-in");
 	return providers;
 }
 

@@ -2,6 +2,8 @@ import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { hostedJobFixture } from "../../../../../scripts/hosted-fixture.ts";
+import { hasCurrentAdmission } from "../../../identity/infrastructure/repositories/admission.repository.server.ts";
 import * as s from "../../../../db/schema.ts";
 import { testDatabase } from "../../../../testing/database.ts";
 import { executeWorkflow } from "../../../equipment/application/services/register-workflow.server.ts";
@@ -748,4 +750,11 @@ it("records a lifecycle test outcome per configured channel without creating a r
 		.from(s.events)
 		.where(eq(s.events.kind, "notification_test_queued"));
 	expect(audit).toHaveLength(auditBefore.length + 3);
+});
+
+it("checks recipient admission by enabled provider without OAuth credentials", async () => {
+	expect(await hasCurrentAdmission(store.db, hostedJobFixture, scientist)).toBe(true);
+	expect(await hasCurrentAdmission(store.db, {
+		...hostedJobFixture, AUTH_PROVIDERS: "openjii",
+	}, scientist)).toBe(false);
 });
