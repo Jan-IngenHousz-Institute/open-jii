@@ -2,9 +2,6 @@
   "name": "lab",
   "private": true,
   "type": "module",
-  "imports": {
-    "#/*": "./src/*"
-  },
   "scripts": {
     "dev": "vite dev --host 0.0.0.0 --port 3100",
     "generate-routes": "node --env-file-if-exists=.env scripts/generate-routes.mjs",
@@ -69,7 +66,9 @@
     "@axe-core/playwright": "^4.14.0",
     "@open-jii/release-tools": "workspace:*",
     "@playwright/test": "^1.66.0",
+    "@repo/typescript-config": "workspace:*",
     "@repo/ui": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
     "@tailwindcss/typography": "^0.5.16",
     "@tanstack/devtools-vite": "0.8.5",
     "@tanstack/intent": "^0.5.6",
