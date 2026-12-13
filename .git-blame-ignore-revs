@@ -1,1 +1,2 @@
-# Add the formatter PR's squash commit here after it lands on main.
+# Squashing replaces branch commit IDs, which git blame cannot resolve on a fresh clone.
+# Add the reformat's full commit hash here once it exists on main.
