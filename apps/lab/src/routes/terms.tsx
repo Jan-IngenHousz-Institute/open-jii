@@ -1,5 +1,5 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, redirect, useHydrated } from "@tanstack/react-router";
+import { useState } from "react";
 
 import termsSource from "../../content/legal/terms.md?raw";
 import { PublicLayout } from "../components/public-layout.tsx";
@@ -31,10 +31,7 @@ export const Route = createFileRoute("/terms")({
 function Terms() {
   const { redirect } = Route.useSearch();
   const { data, content } = parseMarkdown(termsSource);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    setReady(true);
-  }, []);
+  const ready = useHydrated();
   const [checked, setChecked] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");

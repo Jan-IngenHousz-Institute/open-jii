@@ -227,6 +227,7 @@
   --node-branch: oklch(0.78 0.1 65);
 }
 @theme inline {
+  --color-scrim: #000;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

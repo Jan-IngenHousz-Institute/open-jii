@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 export function FleetFreshness({ stats, now }: { stats?: Record<string, number>; now?: number }) {
-  const [clock, setClock] = useState<number | null>(now ?? null);
+  const [liveClock, setClock] = useState<number | null>(null);
+  const clock = now ?? liveClock;
   useEffect(() => {
-    if (now !== undefined) {
-      setClock(now);
-      return;
-    }
+    if (now !== undefined) return;
     const update = () => setClock(Date.now());
     update();
     const timer = setInterval(update, 15000);

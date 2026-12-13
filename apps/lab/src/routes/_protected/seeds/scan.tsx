@@ -1,5 +1,5 @@
 import { useForm } from "@tanstack/react-form";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "../../../components/ui/button.tsx";
@@ -21,10 +21,7 @@ function Scan() {
   const navigate = Route.useNavigate();
   const { labelOrigin } = Route.useRouteContext().seedCollection;
   const [camera, setCamera] = useState(false);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    setReady(true);
-  }, []);
+  const ready = useHydrated();
   const [error, setError] = useState("");
   const video = useRef<HTMLVideoElement>(null);
   const scanning = useRef(false);

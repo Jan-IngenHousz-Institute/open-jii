@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useState } from "react";
+import { Link, useHydrated } from "@tanstack/react-router";
+import { useId, useState } from "react";
 
 import { SEED_FINDER_OVERFLOW, seedFinderInput } from "../../modules/seeds/core/models/finder.ts";
 import type { SeedFinderInput } from "../../modules/seeds/core/models/finder.ts";
@@ -123,10 +123,7 @@ function FinderForm({
   overflow = false,
 }: FinderProps & { data: SeedFinderResult; overflow?: boolean }) {
   const id = useId();
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    setReady(true);
-  }, []);
+  const ready = useHydrated();
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const form = useForm({

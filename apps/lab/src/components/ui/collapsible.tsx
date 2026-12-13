@@ -15,6 +15,7 @@ const CollapsibleContent = React.forwardRef<
   // `data-state="open"` on the first paint, so without this it plays its expand
   // on every page load.
   const [mounted, setMounted] = React.useState(false);
+  // oxlint-disable-next-line react/set-state-in-effect -- Prevent first-paint expansion. Test initially open sections for animation on mount before changing this.
   React.useEffect(() => setMounted(true), []);
 
   return (

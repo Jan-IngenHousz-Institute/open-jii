@@ -18,7 +18,7 @@ const SIDEBAR_STORAGE_KEY = "openjii.sidebar";
 function getModKey(): string {
   if (typeof window === "undefined") return "⌘";
   return /Mac|iPhone|iPad|iPod/.test(window.navigator.platform) ||
-    /Macintosh/.test(window.navigator.userAgent)
+    window.navigator.userAgent.includes("Macintosh")
     ? "⌘"
     : "Ctrl";
 }
@@ -143,6 +143,7 @@ const SidebarProvider = React.forwardRef<
           stored.width === storedDefaultWidth && defaultWidth !== storedDefaultWidth
             ? defaultWidth
             : stored.width;
+        // oxlint-disable-next-line react/set-state-in-effect -- Restore persisted layout after SSR. Test width and collapse restoration across reloads before changing this.
         _setWidth(clampWidth(nextWidth));
       }
       if (typeof stored.collapsed === "boolean") {
@@ -191,6 +192,7 @@ const SidebarProvider = React.forwardRef<
     // Clear peek whenever the sidebar opens for real or we hit mobile, so
     // state doesn't get stuck.
     React.useEffect(() => {
+      // oxlint-disable-next-line react/set-state-in-effect -- Clear hover when modes change. Test pointer hover across mobile resizing before moving this reset.
       if (open || isMobile) setPeeking(false);
     }, [open, isMobile]);
 

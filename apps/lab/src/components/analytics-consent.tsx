@@ -29,6 +29,7 @@ export function AnalyticsProvider({
   useEffect(() => {
     const client = getAnalytics();
     client?.setKey(projectKey);
+    // oxlint-disable-next-line react/set-state-in-effect -- Consent stays hidden until the SDK subscription is connected. Test project-key changes before moving this.
     setReady(false);
     if (!client?.enabled) return;
     client.setPage(window.location.pathname);

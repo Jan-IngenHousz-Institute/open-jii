@@ -30,6 +30,7 @@ function Labels() {
         {units.map((unit) => (
           <div
             key={unit.id}
+            // oxlint-disable-next-line theme/tokens -- QR labels must print black on white regardless of theme.
             className="instrument-label flex items-center gap-3 rounded-md border bg-white p-3 text-black"
           >
             <QRCodeSVG

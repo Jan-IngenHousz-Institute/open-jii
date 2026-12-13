@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useHydrated } from "@tanstack/react-router";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -18,13 +18,12 @@ interface Queue {
 const Context = createContext<Queue | null>(null);
 export function SeedLabelQueueProvider({ children }: { children?: ReactNode }) {
   const [packetIds, setPacketIds] = useState<string[]>([]);
-  const [ready, setReady] = useState(false);
+  const ready = useHydrated();
   const current = useRef(packetIds);
   const active = useRef(true);
   const revision = useRef(0);
   useEffect(() => {
     active.current = true;
-    setReady(true);
     return () => {
       active.current = false;
     };

@@ -55,6 +55,7 @@ export function NavigationSidebar({
   const { isMobile, setOpenMobile } = useSidebar();
   const navigation = navigationForRole(user.role);
   const [searchHint, setSearchHint] = useState("⌘ K");
+  // oxlint-disable-next-line react/set-state-in-effect -- Keep the SSR hint stable until mount. Test platform key labels during hydration before changing it.
   useEffect(() => setSearchHint(formatForDisplay("Mod+K")), []);
   useEffect(() => {
     if (isMobile) setOpenMobile(false);

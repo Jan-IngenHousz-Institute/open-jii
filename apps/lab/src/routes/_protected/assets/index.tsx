@@ -67,6 +67,7 @@ function Assets() {
   const navigate = Route.useNavigate();
   const [search, setSearch] = useState(filters.q);
   const searchInput = useRef<HTMLInputElement>(null);
+  // oxlint-disable-next-line react/set-state-in-effect -- Sync the draft with navigation. Test browser history during an unsubmitted search before replacing this reset.
   useEffect(() => setSearch(filters.q), [filters.q]);
   const debounce = useDebouncedCallback(
     (q: string) => navigate({ search: (previous) => ({ ...previous, q }), replace: true }),

@@ -15,21 +15,21 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog.ts
 
 function Bindings({ show }: { show: () => void }) {
   const navigate = useNavigate();
-  useHotkey(["G", "D"], () => navigate({ to: "/dashboard" }), {
+  useHotkey(["G", "D"], () => void navigate({ to: "/dashboard" }), {
     meta: { name: "Dashboard" },
   });
-  useHotkey(["G", "A"], () => navigate({ to: "/assets", search: assetFilters.parse({}) }), {
+  useHotkey(["G", "A"], () => void navigate({ to: "/assets", search: assetFilters.parse({}) }), {
     meta: { name: "Assets" },
   });
   useHotkey(
     ["G", "L"],
-    () => navigate({ to: "/allocations", search: { group: "holder", q: "" } }),
+    () => void navigate({ to: "/allocations", search: { group: "holder", q: "" } }),
     { meta: { name: "Allocations" } },
   );
   useHotkey(
     ["G", "R"],
     () =>
-      navigate({
+      void navigate({
         to: "/requests",
         search: { tab: "all", view: "board", q: "" },
       }),
@@ -45,6 +45,7 @@ export function ShortcutShell({ children }: { children: ReactNode }) {
   const [enabled, setEnabled] = useState(true);
   const [open, setOpen] = useState(false);
   const scope = useId();
+  // oxlint-disable-next-line react/set-state-in-effect -- Apply browser preferences after SSR. Test remounting with shortcuts disabled before changing the timing.
   useEffect(() => setEnabled(localStorage.getItem("instrument-shortcuts") !== "off"), []);
   const registrations = useHotkeyRegistrations();
   return (

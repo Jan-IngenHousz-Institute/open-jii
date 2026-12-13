@@ -11,6 +11,7 @@ function useMediaQuery(query: string) {
     const mql = window.matchMedia(query);
     const onChange = () => setMatches(mql.matches);
     mql.addEventListener("change", onChange);
+    // oxlint-disable-next-line react/set-state-in-effect -- Read the media query after SSR. Test hydration and breakpoint transitions before changing this subscription.
     setMatches(mql.matches);
     return () => mql.removeEventListener("change", onChange);
   }, [query]);
