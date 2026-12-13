@@ -54,14 +54,18 @@ export default function Header({
                 </Link>
               </BreadcrumbLink>
             ) : (
-              <BreadcrumbPage className="truncate">{section}</BreadcrumbPage>
+              <BreadcrumbPage role={undefined} aria-disabled={undefined} className="truncate">
+                {section}
+              </BreadcrumbPage>
             )}
           </BreadcrumbItem>
           {assetTag && (
             <>
               <BreadcrumbSeparator />
               <BreadcrumbItem className="min-w-0">
-                <BreadcrumbPage className="truncate">{assetTag}</BreadcrumbPage>
+                <BreadcrumbPage role={undefined} aria-disabled={undefined} className="truncate">
+                  {assetTag}
+                </BreadcrumbPage>
               </BreadcrumbItem>
             </>
           )}
