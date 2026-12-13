@@ -81,7 +81,7 @@ describe("Recently opened translations", () => {
     await renderDutch();
 
     await screen.findByRole("heading", { name: "Recent geopend" });
-    expect(screen.getByRole("radio", { name: "Alle" })).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: "Alle" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Werkmappen" })).toBeInTheDocument();
     expect(screen.getByText("Versie 2")).toBeInTheDocument();
     expect(screen.getByText("Lid")).toBeInTheDocument();
