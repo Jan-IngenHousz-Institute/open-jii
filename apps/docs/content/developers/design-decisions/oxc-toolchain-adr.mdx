@@ -1,0 +1,139 @@
+---
+title: "ADR: Use Oxlint and Oxfmt across the workspace"
+description: "Which rules run in each package, how to check the configuration and what still needs tests."
+---
+
+# ADR: Use Oxlint and Oxfmt across the workspace
+
+**Date:** 2026-12-13
+
+**Status:** Accepted
+
+## Decision
+
+Use Oxlint 1.97.0 with oxlint-tsgolint 7.0.2009 for type-aware lint and Oxfmt 0.82.0 for formatting.
+The previous lint job checked formatting a second time and could rewrite backend and mobile files in CI.
+`pnpm lint` and `pnpm format:check` now check source without editing it. Run `pnpm lint:fix` or
+`pnpm format` to apply changes.
+
+Package scripts run from the root. Put each package exception in a path override in
+`oxlint.config.mts`. A nearer config would take precedence and could hide the shared rules.
+Keep Turbo's `^build` dependency because type-aware rules read declarations from workspace builds.
+The repo still uses TypeScript 6.0.3. The lint engine follows TypeScript 7's source-root rules, so
+devkit declares `rootDir: "src"` in its shared config. All 168 build outputs kept the same paths and
+contents. Web loads Next's image declarations in `image-types.d.ts` so JPEG imports resolve even
+before Next generates `next-env.d.ts`.
+
+## Rule decisions
+
+The baseline is the effective package configuration at `e9df92823`. Warnings remain non-blocking.
+Run `pnpm lint:rules` to check the configured errors, warnings, exceptions and fixes on temporary
+fixtures. The PR workflow runs the same check.
+
+| Previous check                                                                        | Decision                      | Scope and reason                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recommended JavaScript and TypeScript, recommended and stylistic type-checked presets | Keep                          | List the active rules explicitly to avoid taking unrelated defaults. Type-aware lint replaces project service. Ignore `**/*.config.*` and generated files.                                                                                                      |
+| `no-octal`                                                                            | Replace                       | The parser rejects legacy octal literals in strict modules.                                                                                                                                                                                                     |
+| Unused variables and parameters                                                       | Keep                          | Ignore names starting with `_`. Error by default, warning on mobile.                                                                                                                                                                                            |
+| `consistent-type-imports` and `import/consistent-type-specifier-style`                | Keep with a backend exception | Warn on missing separate type imports. Require top-level type specifiers. Disable the first rule in Nest because converting an injected class to a type import can remove runtime metadata. The fixture compares the injected import byte for byte after a fix. |
+| `no-misused-promises`, `no-floating-promises` and unsafe operations                   | Keep                          | Allow void-returning JSX attributes. Backend warns on floating promises and unsafe arguments and permits explicit `any`.                                                                                                                                        |
+| `no-unnecessary-condition`, `no-non-null-assertion`, `unbound-method`                 | Keep                          | Allow constant loops. Skip condition checks in CMS and web CMS components. Exempt test and spec files from the method rule.                                                                                                                                     |
+| Eleven mobile exceptions                                                              | Keep                          | Mobile disables `no-explicit-any`, `no-floating-promises`, `unbound-method`, `consistent-type-imports`, `no-unnecessary-condition` and the six unsafe checks for arguments, assignments, calls, enum comparisons, member access and returns.                    |
+| Restricted imports and properties                                                     | Keep                          | Web reads validated environment values outside `env.ts`. Block direct `process.env` and named `env` imports from `process`. MCP cannot import the backend.                                                                                                      |
+| Mobile feature boundaries                                                             | Keep                          | Generate one override per feature. Screens and components stay private. Shared code cannot import features except in composition and tests.                                                                                                                     |
+| React hooks and JSX runtime                                                           | Keep                          | Web, mobile, docs and status enforce hook order and both effect rules. Missing dependencies warn. The automatic JSX runtime needs no React import.                                                                                                              |
+| Next recommended and Core Web Vitals                                                  | Keep                          | Apply the active checks at their original severities in web, docs and status.                                                                                                                                                                                   |
+| Theme selectors in `no-restricted-syntax`                                             | Replace                       | The local `theme/tokens` plugin checks string literals and template chunks for arbitrary colours, palette literals and retired token families in web, status and UI TSX. The fixtures cover all three patterns because the JS plugin API is experimental.       |
+| Shared UI source                                                                      | Keep                          | Only the theme guard, `exhaustive-deps`, `set-state-in-effect` and `no-deriving-state-in-effects` run on UI TSX. No typed rules apply there.                                                                                                                    |
+| Unused disable directives                                                             | Keep                          | Warn on stale directives. Removed 50 redundant backend test exceptions. All 140 remaining original exceptions still apply, including 16 web and four UI theme exceptions.                                                                                       |
+| Formatting inside lint                                                                | Drop                          | `pnpm format:check` checks formatting once. The Turbo environment rule was already disabled.                                                                                                                                                                    |
+
+## Formatting and measurements
+
+Use 100 columns, double quotes, trailing commas, semicolons and LF. Separate third-party,
+`src/`, `@repo/` and relative imports with blank lines. Preserve specifier order and side-effect
+import order. The ignore list in `.oxfmtrc.json` excludes dependencies and generated output.
+
+For Tailwind 4, map each app to its own stylesheet in the formatter overrides. Shared UI uses
+`tooling/tailwind/ui.css`, which imports only Tailwind and the shared theme. Without those
+stylesheets, project utilities sort as unknown classes. Sort `class` and `className` attributes
+and leave calls to `cn`, `cva` and `clsx` alone. The isolated rewrite changed 745 files. All
+2,549 changed attributes kept the same classes and duplicate counts. Git blame can skip the
+rewrite using `.git-blame-ignore-revs`.
+
+On the same machine with Node 26, after building workspace packages and bypassing the Turbo
+cache, wall times were as follows. Each column represents one run.
+
+| Command             |   Before | With Oxc |
+| ------------------- | -------: | -------: |
+| `pnpm lint`         | 193.99 s |  13.28 s |
+| `pnpm format:check` |  97.13 s |   2.18 s |
+
+Both linters selected the same 5,437 original files, including 189 UI files. Three new tests and
+the web image declaration brought the total to 5,441.
+
+## Findings fixed during migration
+
+Of 28 new diagnostics, 15 had local fixes. Line numbers point to the changed code at migration time.
+
+| File and line                                                                                           | Change                                                                                                     | Covering test                                                       |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `packages/auth/src/providers/orcid.ts:9,10`                                                             | Allow missing and null given and family names in the provider response. Keep both defensive reads.         | `orcid.test.ts` covers partial, missing and null names.             |
+| `apps/mobile/src/features/discover/screens/discover-screen/discover-screen.test.tsx:55,233,245,262,275` | Four calls now assert that the section rendered and supplied its status callback.                          | The four calls in the discover screen tests exercise the assertion. |
+| `packages/ui/src/hooks/use-mobile.tsx:20`                                                               | Subscribe to the media query with a desktop server snapshot.                                               | `use-mobile.test.tsx` checks mobile hydration, resize and cleanup.  |
+| `packages/ui/src/components/sidebar.tsx:192`                                                            | Clear peek only while peeking and opening or switching to mobile. Clearing the flag makes the guard false. | `sidebar-resize.test.tsx`                                           |
+| `apps/web/components/command/kbd.tsx:42,47`                                                             | Derive the OS modifier after hydration.                                                                    | `kbd.test.tsx`                                                      |
+| `apps/web/components/command/cheatsheet-dialog.tsx:17`                                                  | Share the same modifier hook.                                                                              | `cheatsheet-dialog.test.tsx`                                        |
+| `apps/web/components/shortcuts/use-shortcut-hint.ts:42`                                                 | Subscribe to the current hint, including for late subscribers.                                             | `use-shortcut-hint.test.ts`                                         |
+| `apps/web/hooks/useJsonFormatStyle.ts:38`                                                               | Read storage lazily and use the default until hydration.                                                   | `useJsonFormatStyle.test.tsx`                                       |
+| `apps/web/components/experiment-data/upload-data-modal/upload-data-modal.tsx:38`                        | Reset to the list on reopening.                                                                            | `upload-data-modal.test.tsx`                                        |
+| `apps/web/components/sharing/collaborators-list.tsx:99`                                                 | Cancel a pending revocation when access becomes read-only.                                                 | `collaborators-list.test.tsx`                                       |
+| `apps/web/components/iot/iot-protocol-runner.tsx:109`                                                   | Compare the previous device family before clearing results.                                                | `iot-protocol-runner.test.tsx`                                      |
+
+The migration also removed a type assertion in `use-scan-manager.ts:27` with a property check
+and simplified a guard in `block-chart.ts:72` with optional chaining. The corresponding
+`use-scan-manager.test.tsx` and `block-chart.test.ts` cover those paths. The JSON viewer tests
+check each class independently so changes to utility order do not affect the assertions.
+
+## Effect exceptions and follow-up work
+
+All 13 exceptions below are for `react/set-state-in-effect`. The previous linter enabled the
+same check as an error but did not report these lines. Each directive applies only to the
+statement on the line shown.
+
+| File and line                                                                                                                    | Why the effect stays                                                               | What would allow removal                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `apps/docs/components/mermaid.tsx:28`                                                                                            | Mermaid embeds the mounted theme colours into the SVG.                             | Test light and dark hydration in a browser before deriving readiness.            |
+| `apps/mobile/src/features/auth/hooks/use-session.ts:21`                                                                          | A Better Auth miss triggers a SecureStore read.                                    | Test offline restoration and sign-out, then expose a cache subscription.         |
+| `apps/mobile/src/features/measurement-flow/screens/measurement-flow-screen/components/flow-nodes/branch-node/branch-node.tsx:23` | Routing changes the active branch after commit.                                    | Test that routing runs once and publish errors from the transition.              |
+| `apps/mobile/src/features/recent-measurements/screens/recent-measurements-screen.tsx:73`                                         | Switching tabs clears expansion while keeping the deferred list mounted.           | Cover tab changes in a screen test before moving the reset to the filter action. |
+| `apps/mobile/src/shared/ui/providers/PostHogProvider.tsx:26`                                                                     | Client creation waits for environment hydration and can fail.                      | Test delayed hydration and failure, then subscribe to client readiness.          |
+| `apps/web/components/protocol-code-editor.tsx:171`                                                                               | Validity, warnings and parent callbacks must refer to the same debounced revision. | Test rapid edits and publish a single validation result.                         |
+| `apps/web/components/workbook/cells/macro-cell.tsx:107`                                                                          | Remote code seeds the autosaved buffer once. Repeating that step can erase edits.  | Test delayed loading and the first autosave with local edits.                    |
+| `apps/web/components/workbook/cells/protocol-cell.tsx:105`                                                                       | Seeding waits for both the document and format preference.                         | Test late data and preference changes without triggering a save.                 |
+| `apps/web/hooks/useUrlState.ts:70`                                                                                               | Native navigation must not echo local writes back into history.                    | Test back and forward during pending edits before subscribing to history.        |
+| `packages/ui/src/components/carousel.tsx:160`                                                                                    | Four controls need the initial Embla state before selection events.                | Cache a snapshot and test initial selection and reinitialisation.                |
+| `packages/ui/src/components/charts/plotly-chart.tsx:584`                                                                         | The WebGL pool must release the previous context during fallback.                  | Test cancellation of queued grants and expose pool state to subscribers.         |
+| `packages/ui/src/components/collapsible.tsx:21`                                                                                  | Initially open sections must skip the first animation.                             | Test first paint and subsequent transitions in a browser.                        |
+| `packages/ui/src/components/sidebar.tsx:145`                                                                                     | Width migration must read persisted data before writing a default after hydration. | Test legacy widths across hydration before exposing a storage snapshot.          |
+
+## Warnings left visible
+
+Four Plotly test doubles now destructure `onError` so their dependency arrays still track only
+the callback. Four test mocks use type-only imports and mobile no longer imports an unused
+`Document` type. The five remaining warnings are all `nextjs/no-img-element`. The baseline
+column records whether the old lint run on `e9df92823` reported the same line.
+
+| File and line                                                      | Baseline | Reason to retain the image                                                                                                        |
+| ------------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/components/cms/release-notes/release-hero.tsx:91`        | Yes      | Contentful already delivers a 1,200 px WebP. A replacement needs responsive sizes and a loader that preserves the transformation. |
+| `apps/web/components/cms/release-notes/release-note-entry.tsx:223` | Yes      | The thumbnail requests a 480 by 288 crop. A loader must preserve the crop.                                                        |
+| `apps/web/components/cms/release-notes/release-note-entry.tsx:268` | Yes      | The wide card requests a 960 px WebP. A replacement needs sizes for the responsive card.                                          |
+| `apps/web/app/opengraph-image.tsx:30`                              | No       | Next's `ImageResponse` renders the platform logo from local bytes into a static PNG. It needs a plain image element.              |
+| `apps/docs/app/opengraph-image.tsx:30`                             | No       | The documentation card uses the same server-side renderer with its own local logo. Browser image optimisation does not apply.     |
+
+## Transitive dependencies
+
+The lockfile still contains `prettier` because `@react-email/render` requires it. It also satisfies
+an optional peer of `@nestjs/schematics` through the Nest CLI. Webpack uses `eslint-scope` and
+`@types/eslint-scope`, which depends on `@types/eslint`. No workspace declares those tools directly.
