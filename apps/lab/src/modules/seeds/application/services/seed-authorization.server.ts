@@ -26,6 +26,7 @@ export function seedPilot(env: SeedEnvironment) {
 export function seedPilotAllows(env: SeedEnvironment, principal: SeedPrincipal | null) {
   const pilot = seedPilot(env);
   return !!(
+    // oxlint-disable-next-line typescript/prefer-optional-chain -- Require both a configured pilot and a signed-in principal before checking membership.
     pilot &&
     principal &&
     principal.accessStatus === "approved" &&

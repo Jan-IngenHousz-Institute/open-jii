@@ -262,6 +262,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  // oxlint-disable-next-line typescript/prefer-optional-chain -- Only attach exit listeners to a live child process during teardown.
   if (server && server.exitCode === null && server.signalCode === null) {
     await new Promise<void>((resolve) => {
       const timer = setTimeout(() => server?.kill("SIGKILL"), 3000);

@@ -64,8 +64,7 @@ export async function changeKitRule(
   const checked = kitRuleSetSchema.parse(mapped);
   const mappingChanged =
     !!target &&
-    (!previous ||
-      previous.itemKind !== "asset_type" ||
+    (previous?.itemKind !== "asset_type" ||
       previous.assetTypeKey !== target.key ||
       previous.unmappedTypeKey !== null);
   const role = mappingKitRole({ key: data.key, countRole });

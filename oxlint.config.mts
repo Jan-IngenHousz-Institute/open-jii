@@ -225,8 +225,6 @@ export default defineConfig({
         ],
         // Disabled workers and test doubles deliberately return no-op callbacks.
         "no-empty-function": "off",
-        // Several guards distinguish null from undefined in the result.
-        "typescript/prefer-optional-chain": "off",
         // Async adapters, hooks and mocks must reject on failure, even without an await.
         "typescript/require-await": "off",
       },

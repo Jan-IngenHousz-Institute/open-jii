@@ -18,7 +18,7 @@ export async function handOverProposalConsumables(
     .select()
     .from(s.proposalLines)
     .where(and(eq(s.proposalLines.id, data.lineId), eq(s.proposalLines.proposalId, proposal.id)));
-  if (!line || line.itemKind !== "consumable" || !line.approvedQuantity || line.handedOverAt)
+  if (line?.itemKind !== "consumable" || !line.approvedQuantity || line.handedOverAt)
     throw new Error("This line has no consumables awaiting handover");
   await tx
     .update(s.proposalLines)

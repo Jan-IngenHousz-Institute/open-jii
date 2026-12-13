@@ -203,8 +203,7 @@ export function createAuth(environment: Record<string, string | undefined>, db: 
             getUserInfo: async (tokens) => {
               const result = await nativeGithub.getUserInfo(tokens);
               if (
-                !result ||
-                result.user.emailVerified !== true ||
+                result?.user.emailVerified !== true ||
                 !z.email().safeParse(result.user.email).success
               )
                 return null;

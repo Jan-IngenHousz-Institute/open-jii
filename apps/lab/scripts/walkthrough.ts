@@ -63,7 +63,7 @@ async function freePort() {
   return port;
 }
 async function stop(server: ChildProcess | undefined) {
-  if (!server || server.exitCode !== null || server.signalCode !== null) return;
+  if (server?.exitCode !== null || server.signalCode !== null) return;
   const exited = once(server, "exit");
   const timer = setTimeout(() => server.kill("SIGKILL"), 5000);
   server.kill("SIGTERM");

@@ -116,8 +116,7 @@ export function KitRuleEditor({
   const mappingChanged =
     itemKind === "asset_type" &&
     !!target &&
-    (!rule ||
-      rule.itemKind !== "asset_type" ||
+    (rule?.itemKind !== "asset_type" ||
       rule.assetTypeKey !== target.key ||
       rule.unmappedTypeKey !== null);
   const effect = mappingKitRole({ key, countRole });

@@ -14,8 +14,7 @@ export async function checkOutReservation(
     .select()
     .from(s.allocations)
     .where(eq(s.allocations.id, command.id));
-  if (!reservation || reservation.status !== "planned")
-    throw new Error("The planned reservation was not found");
+  if (reservation?.status !== "planned") throw new Error("The planned reservation was not found");
   const [asset] = await db.select().from(s.assets).where(eq(s.assets.id, reservation.assetId));
   return executeWorkflow(db, actor, {
     action: "allocate",

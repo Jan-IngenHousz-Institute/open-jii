@@ -7,7 +7,7 @@ import { deliveredRoots } from "./request-delivery.server.ts";
 
 export async function closeCompletedProposal(tx: Transaction, actor: string, proposalId: string) {
   const [proposal] = await tx.select().from(s.proposals).where(eq(s.proposals.id, proposalId));
-  if (!proposal || proposal.status !== "approved") return;
+  if (proposal?.status !== "approved") return;
   const requests = await tx.select().from(s.requests).where(eq(s.requests.proposalId, proposalId));
   const lines = await tx
     .select()

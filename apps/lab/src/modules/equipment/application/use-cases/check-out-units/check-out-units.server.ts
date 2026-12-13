@@ -45,8 +45,7 @@ export async function checkOutUnits(
     : [];
   if (
     command.reservationId &&
-    (!reservation ||
-      reservation.status !== "planned" ||
+    (reservation?.status !== "planned" ||
       selectedRoots.length !== 1 ||
       reservation.assetId !== selectedRoots[0].id)
   )
@@ -57,7 +56,7 @@ export async function checkOutUnits(
     : [];
   let delivered = new Set<string>();
   if (requestId) {
-    if (!request || request.status !== "approved")
+    if (request?.status !== "approved")
       throw new Error("An approved request is required before fulfilment");
     if (!selectedRoots.length) throw new Error("Select at least one requested root");
     if (request.endsAt <= now) throw new Error("Request end must be after checkout");

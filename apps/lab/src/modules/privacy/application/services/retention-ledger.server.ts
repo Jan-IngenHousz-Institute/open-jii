@@ -229,7 +229,7 @@ export async function loadPersonRedactionDecision(
   });
   const snapshot = await loadRetentionSnapshot(tx, row.setId, binding, operatorId);
   const decision = snapshot.manifest.decisions.find((item) => item.id === decisionId);
-  if (!decision || decision.kind !== "redact_person")
+  if (decision?.kind !== "redact_person")
     throw new Error("Approved person redaction decision is required");
   if (Date.parse(decision.notBefore) > Date.now())
     throw new Error("Person redaction decision is not yet due");

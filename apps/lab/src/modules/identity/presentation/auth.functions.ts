@@ -87,7 +87,7 @@ export const getAdministration = createServerFn({ method: "GET" }).handler(
   async (): Promise<{ administration: boolean; message: string | null }> => {
     setResponseHeader("Cache-Control", "no-store");
     const session = await getSession();
-    if (!session || session.user.accessStatus !== "approved" || !isAdministrator(session.user.role))
+    if (session?.user.accessStatus !== "approved" || !isAdministrator(session.user.role))
       return { administration: false, message: null };
     const result = await proveAdministration(
       database().db,

@@ -9,6 +9,7 @@ export function FleetFreshness({ stats, now }: { stats?: Record<string, number>;
     const timer = setInterval(update, 15000);
     return () => clearInterval(timer);
   }, [now]);
+  // oxlint-disable-next-line typescript/prefer-optional-chain -- Check for a missing timestamp explicitly so a zero timestamp stays valid.
   if (!stats || stats.sourceRefreshedAt === undefined) return null;
   // SSR and the first hydration render share the saved state; age is checked after mount.
   const stale =

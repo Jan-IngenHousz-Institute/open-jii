@@ -112,7 +112,7 @@ try {
     export function missing() { throw notFound(); }
     export function wrong() { throw "bad"; }
   `;
-  fixture("apps/lab/src/guards.ts", labGuards, ["only-throw-error"]);
+  fixture("apps/lab/src/guards.ts", labGuards, ["prefer-optional-chain", "only-throw-error"]);
   fixture("apps/web/guards.ts", labGuards, [
     "no-unnecessary-condition",
     "prefer-nullish-coalescing",

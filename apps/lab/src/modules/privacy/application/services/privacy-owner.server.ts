@@ -129,8 +129,7 @@ async function planApprovedErasure(
   execute: boolean,
 ) {
   if (
-    !request ||
-    request.kind !== "erasure" ||
+    request?.kind !== "erasure" ||
     request.status !== "approved" ||
     !request.decidedBy ||
     !request.decisionReason
@@ -499,7 +498,7 @@ async function previewRestoredErasure(
   await assertRetentionOperator(tx, operatorId);
   const snapshot = await loadRetentionSnapshot(tx, setId, expected, operatorId);
   const decision = snapshot.manifest.decisions.find((item) => item.id === decisionId);
-  if (!decision || decision.kind !== "erase_account" || Date.parse(decision.notBefore) > Date.now())
+  if (decision?.kind !== "erase_account" || Date.parse(decision.notBefore) > Date.now())
     throw new Error("Current approved replay decision is required");
   const [request] = await tx
     .select()

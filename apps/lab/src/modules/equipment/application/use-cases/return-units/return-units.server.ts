@@ -39,8 +39,7 @@ export async function returnUnits(
     if (
       !isAdministrator(actor.role) ||
       !isAdministrator(current?.role) ||
-      !current ||
-      current.accessStatus !== "approved" ||
+      current?.accessStatus !== "approved" ||
       current.banned
     )
       throw new Error("The equipment team records proposal returns");

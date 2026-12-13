@@ -13,7 +13,7 @@ export async function cancelReservation(
     .select()
     .from(s.allocations)
     .where(eq(s.allocations.id, command.id));
-  if (!reservation || reservation.status !== "planned")
+  if (reservation?.status !== "planned")
     throw new Error("Only a planned reservation can be cancelled");
   await tx
     .update(s.allocations)

@@ -32,7 +32,7 @@ const gate = JSON.stringify({
 
 async function stopServer() {
   const current = server;
-  if (!current || current.exitCode !== null || current.signalCode !== null) return;
+  if (current?.exitCode !== null || current.signalCode !== null) return;
   await new Promise<void>((resolve) => {
     const timer = setTimeout(() => current.kill("SIGKILL"), 3000);
     current.once("exit", () => {
