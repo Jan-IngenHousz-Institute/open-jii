@@ -3,7 +3,14 @@ import { createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { ScrollRegion } from "@repo/ui/components/scroll-region";
 import { Table } from "@repo/ui/components/table";
+
+it("keeps a standalone scroll region keyboard accessible without an extra wrapper", () => {
+  expect(renderToStaticMarkup(<ScrollRegion label="Example">CSV</ScrollRegion>)).toBe(
+    '<section aria-label="Example" tabindex="0" class="min-w-0 overflow-auto">CSV</section>',
+  );
+});
 
 describe("Table", () => {
   it("preserves the default markup without a scroll label", () => {

@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { ScrollRegion } from "@repo/ui/components/scroll-region";
+
 import { cn } from "../lib/utils";
 
 function Table({
@@ -10,16 +12,10 @@ function Table({
 }: React.ComponentPropsWithRef<"table"> & {
   scrollRegionLabel?: string;
 }) {
-  const label = scrollRegionLabel?.trim();
   return (
-    <div
-      className="relative w-full overflow-x-auto"
-      role={label ? "region" : undefined}
-      aria-label={label || undefined}
-      tabIndex={label ? 0 : undefined}
-    >
+    <ScrollRegion as="div" label={scrollRegionLabel} className="relative w-full overflow-x-auto">
       <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
-    </div>
+    </ScrollRegion>
   );
 }
 Table.displayName = "Table";

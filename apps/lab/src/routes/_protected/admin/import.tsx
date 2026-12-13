@@ -7,10 +7,10 @@ import { useState } from "react";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
+import { ScrollRegion } from "@repo/ui/components/scroll-region";
 import { Textarea } from "@repo/ui/components/textarea";
 
 import { Choice } from "../../../components/ui/choice.tsx";
-import { ScrollRegion } from "../../../components/ui/scroll-region.tsx";
 import { importCsv } from "../../../modules/equipment/presentation/csv.functions.ts";
 import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 export const Route = createFileRoute("/_protected/admin/import")({

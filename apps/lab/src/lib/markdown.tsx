@@ -2,7 +2,7 @@ import type { Root } from "hast";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import { ScrollRegion } from "../components/ui/scroll-region.tsx";
+import { ScrollRegion } from "@repo/ui/components/scroll-region";
 
 export { parseMarkdown } from "./markdown-metadata.ts";
 
