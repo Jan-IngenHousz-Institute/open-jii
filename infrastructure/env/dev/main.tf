@@ -2346,7 +2346,7 @@ module "aurora_db" {
   vpc_security_group_ids = [module.vpc.aurora_security_group_id]
 
   environment              = var.environment
-  max_capacity             = 1.0  # Conservative max for dev
+  max_capacity             = var.aurora_max_capacity
   min_capacity             = 0    # Minimum cost-effective setting (at 0, auto-pause feature is enabled)
   seconds_until_auto_pause = 1800 # Auto-pause after 30 minutes of inactivity
   backup_retention_period  = 3    # Reduced retention for dev
@@ -2813,6 +2813,7 @@ module "ecr_replication" {
   repository_names = [
     module.backend_ecr.repository_name,
     module.migration_runner_ecr.repository_name,
+    module.lab.repository,
   ]
 }
 

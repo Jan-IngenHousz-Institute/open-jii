@@ -1,0 +1,186 @@
+variable "waf_managed_rules_mode" {
+  description = "Count until real OAuth and CSV traffic has been checked; block requires a separate reviewed PR."
+  type        = string
+  default     = "count"
+  validation {
+    condition     = contains(["count", "block"], var.waf_managed_rules_mode)
+    error_message = "Managed WAF mode must be count or block."
+  }
+}
+resource "aws_wafv2_web_acl" "app" {
+  provider = aws.edge
+  name     = local.name
+  scope    = "CLOUDFRONT"
+  default_action {
+    allow {}
+  }
+  custom_response_body {
+    key          = "rate-limit"
+    content_type = "APPLICATION_JSON"
+    content      = jsonencode({ message = "Too many requests. Please try again later." })
+  }
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    # Callback queries carry codes/state; do not retain sampled requests.
+    sampled_requests_enabled = false
+    metric_name              = local.name
+  }
+  dynamic "rule" {
+    for_each = { AWSManagedRulesCommonRuleSet = 10, AWSManagedRulesAmazonIpReputationList = 20 }
+    content {
+      name     = rule.key
+      priority = rule.value
+      override_action {
+        dynamic "count" {
+          for_each = var.waf_managed_rules_mode == "count" ? [1] : []
+          content {}
+        }
+        dynamic "none" {
+          for_each = var.waf_managed_rules_mode == "block" ? [1] : []
+          content {}
+        }
+      }
+      statement {
+        managed_rule_group_statement {
+          name        = rule.key
+          vendor_name = "AWS"
+          # Start RPC imports can legitimately exceed CRS's 8 KiB body limit.
+          # Always COUNT this individual rule; enforce the RPC body bound in Start.
+          dynamic "rule_action_override" {
+            for_each = rule.key == "AWSManagedRulesCommonRuleSet" ? [1] : []
+            content {
+              name = "SizeRestrictions_BODY"
+              action_to_use {
+                count {}
+              }
+            }
+          }
+        }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        sampled_requests_enabled   = false
+        metric_name                = "${local.name}-${rule.key}"
+      }
+    }
+  }
+  rule {
+    name     = "public-rate"
+    priority = 2
+    action {
+      block {
+        custom_response {
+          response_code            = 429
+          custom_response_body_key = "rate-limit"
+          response_header {
+            name  = "Retry-After"
+            value = "300"
+          }
+          response_header {
+            name  = "Cache-Control"
+            value = "no-store"
+          }
+        }
+      }
+    }
+    statement {
+      rate_based_statement {
+        aggregate_key_type    = "IP"
+        limit                 = 2000
+        evaluation_window_sec = 300
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      sampled_requests_enabled   = false
+      metric_name                = "${local.name}-public-rate"
+    }
+  }
+
+  rule {
+    name     = "auth-rate"
+    priority = 1
+    action {
+      block {
+        custom_response {
+          response_code            = 429
+          custom_response_body_key = "rate-limit"
+          response_header {
+            name  = "Retry-After"
+            value = "300"
+          }
+          response_header {
+            name  = "Cache-Control"
+            value = "no-store"
+          }
+        }
+      }
+    }
+    statement {
+      rate_based_statement {
+        # CloudFront's native viewer IP, never a caller-supplied forwarded header.
+        aggregate_key_type    = "IP"
+        limit                 = 300
+        evaluation_window_sec = 300
+        scope_down_statement {
+          byte_match_statement {
+            field_to_match {
+              uri_path {}
+            }
+            positional_constraint = "STARTS_WITH"
+            search_string         = "/api/auth/"
+            text_transformation {
+              priority = 0
+              type     = "URL_DECODE"
+            }
+          }
+        }
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      sampled_requests_enabled   = false
+      metric_name                = "${local.name}-auth-rate"
+    }
+  }
+}
+resource "aws_cloudwatch_log_group" "waf" {
+  provider          = aws.edge
+  name              = "aws-waf-logs-${local.name}"
+  retention_in_days = 14
+  lifecycle { prevent_destroy = true }
+}
+
+resource "aws_wafv2_web_acl_logging_configuration" "app" {
+  provider                = aws.edge
+  resource_arn            = aws_wafv2_web_acl.app.arn
+  log_destination_configs = [aws_cloudwatch_log_group.waf.arn]
+
+  redacted_fields {
+    query_string {}
+  }
+  redacted_fields {
+    single_header { name = "cookie" }
+  }
+  redacted_fields {
+    single_header { name = "authorization" }
+  }
+  # Referer can repeat an OAuth callback query; keep that out as well.
+  redacted_fields {
+    single_header { name = "referer" }
+  }
+
+  logging_filter {
+    default_behavior = "DROP"
+    filter {
+      behavior    = "KEEP"
+      requirement = "MEETS_ANY"
+      condition {
+        action_condition { action = "COUNT" }
+      }
+      condition {
+        action_condition { action = "BLOCK" }
+      }
+    }
+  }
+}

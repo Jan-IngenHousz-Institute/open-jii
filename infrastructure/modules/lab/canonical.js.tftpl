@@ -1,0 +1,36 @@
+function handler(event) {
+  var request = event.request;
+%{ if dev }
+  Object.keys(request.cookies || {}).forEach(function (name) {
+    if (name.indexOf('better-auth.prod.') !== -1) delete request.cookies[name];
+  });
+%{ endif }
+  var canonicalHost = ${canonical_host};
+  if (request.headers.host.value === canonicalHost) return request;
+  // Trusted distribution context, never a viewer-provided forwarded header.
+  // Only the default CloudFront host redirects to Lab; any other host is refused
+  // before origin fetch, whose certificate covers Lab, not the CF hostname.
+  if (!event.context || request.headers.host.value !== event.context.distributionDomainName) {
+    return { statusCode: 403, statusDescription: 'Forbidden', headers: { 'cache-control': { value: 'no-store' } } };
+  }
+  // CloudFront supplies encoded URI/query fields. Preserve their encoding and
+  // repeated values rather than double-encoding existing printed QR links.
+  var parts = [];
+  Object.keys(request.querystring).forEach(function (key) {
+    var entry = request.querystring[key];
+    var values = entry.multiValue || [entry];
+    values.forEach(function (item) { parts.push(key + '=' + item.value); });
+  });
+  return {
+    statusCode: 308,
+    statusDescription: 'Permanent Redirect',
+    headers: {
+      location: { value: 'https://' + canonicalHost + request.uri + (parts.length ? '?' + parts.join('&') : '') },
+      'cache-control': { value: 'no-store' },
+      'strict-transport-security': { value: 'max-age=31536000; includeSubDomains' },
+      'referrer-policy': { value: 'no-referrer' },
+      'x-content-type-options': { value: 'nosniff' },
+      'x-robots-tag': { value: 'noindex, nofollow, noarchive, nosnippet, noimageindex' }
+    }
+  };
+}

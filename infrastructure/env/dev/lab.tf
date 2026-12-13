@@ -1,0 +1,56 @@
+provider "aws" {
+  alias  = "lab_edge"
+  region = "us-east-1"
+}
+
+variable "aurora_max_capacity" {
+  type        = number
+  default     = 1
+  description = "Upper limit in ACUs for the shared platform and Lab writer."
+}
+
+variable "lab_runtime_generation" {
+  type        = string
+  default     = "initial"
+  description = "Change only during a paired runtime password rotation."
+}
+
+variable "lab_privacy_uploader_arn" {
+  type        = string
+  default     = null
+  description = "Approved human manifest upload role in this account."
+}
+
+module "lab" {
+  source = "../../modules/lab"
+  providers = {
+    aws      = aws
+    aws.edge = aws.lab_edge
+  }
+  environment = var.environment
+  platform = {
+    region      = var.aws_region
+    account     = data.aws_caller_identity.current.account_id
+    domain      = module.route53.environment_domain
+    zone_id     = module.route53.route53_zone_id
+    vpc_id      = module.vpc.vpc_id
+    subnets     = module.vpc.private_subnets
+    alb_sg      = module.vpc.alb_security_group_id
+    db_sg       = module.vpc.aurora_security_group_id
+    db_host     = module.aurora_db.cluster_endpoint
+    db_name     = module.aurora_db.database_name
+    deploy_role = data.aws_iam_role.github_actions_deploy.arn
+  }
+  runner = {
+    cluster        = module.migration_runner_ecs.ecs_cluster_name
+    image          = module.migration_runner_ecr.repository_url
+    security_group = module.vpc.migration_task_security_group_id
+    execution_role = module.migration_runner_ecs.ecs_execution_role_arn
+    task_role      = module.migration_runner_ecs.ecs_task_role_arn
+    logs           = module.migration_runner_ecs.cloudwatch_log_group_name
+    master         = nonsensitive(module.aurora_db.master_user_secret_arn)
+  }
+  privacy_uploader_arn = var.lab_privacy_uploader_arn
+  runtime_generation   = var.lab_runtime_generation
+  seed_gate            = jsonencode(jsondecode(file("${path.module}/seeds-gate.json")))
+}

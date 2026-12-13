@@ -1,0 +1,79 @@
+terraform {
+  required_providers {
+    aws = {
+      source                = "hashicorp/aws"
+      configuration_aliases = [aws.edge]
+    }
+    random = { source = "hashicorp/random" }
+  }
+}
+
+variable "environment" {
+  type = string
+  validation {
+    condition     = contains(["dev", "prod"], var.environment)
+    error_message = "Lab requires dev or prod."
+  }
+}
+
+variable "platform" {
+  type = object({
+    region      = string
+    account     = string
+    domain      = string
+    zone_id     = string
+    vpc_id      = string
+    subnets     = list(string)
+    alb_sg      = string
+    db_sg       = string
+    db_host     = string
+    db_name     = string
+    deploy_role = string
+  })
+}
+
+variable "runner" {
+  type = object({
+    cluster        = string
+    image          = string
+    security_group = string
+    execution_role = string
+    task_role      = string
+    logs           = string
+    master         = string
+  })
+}
+
+variable "seed_gate" { type = string }
+
+variable "runtime_generation" {
+  type    = string
+  default = "initial"
+}
+
+variable "privacy_uploader_arn" {
+  description = "Existing human role approved to deposit manifests. Null denies uploads."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.privacy_uploader_arn == null || (can(regex("^arn:aws:iam::${var.platform.account}:role/.+$", var.privacy_uploader_arn)) && var.privacy_uploader_arn != var.platform.deploy_role)
+    error_message = "Select a separate human role in the destination account."
+  }
+}
+
+variable "production" {
+  description = "Reviewed production switches. Keep writes and domain handoff independent."
+  type = object({
+    domain_active = optional(bool, false)
+    imported      = optional(bool, false)
+    telemetry     = optional(bool, false)
+    notifications = optional(bool, false)
+    mail_identity = optional(string)
+    sender        = optional(string)
+  })
+  default = {}
+  validation {
+    condition     = (!var.production.domain_active || var.production.imported) && (!(var.production.notifications || var.production.telemetry) || (var.production.domain_active && var.environment == "prod")) && (!var.production.notifications || (var.production.mail_identity != null && var.production.sender != null))
+    error_message = "Authorize the import before cutover, then enable production workers with their dependencies."
+  }
+}
