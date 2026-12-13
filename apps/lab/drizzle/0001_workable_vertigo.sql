@@ -1,0 +1,1 @@
+ALTER TABLE "assets" ADD COLUMN "status_before_lost" "asset_status";

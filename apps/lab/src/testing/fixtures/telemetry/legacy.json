@@ -1,0 +1,143 @@
+{
+	"description": "Producer-documented v2 fallback and aliases, synthetic identities; no user or location data.",
+	"rows": [
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-0",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payload": {
+				"v": 2,
+				"measure_id": 100,
+				"tag": "MEASUREMENT",
+				"device": "nonunique-fixture-name",
+				"metadata": {
+					"sensor_id": "102030405060"
+				},
+				"data": {
+					"s_630": [1, 2, 3]
+				}
+			}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-1",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payload": {
+				"v": 2,
+				"measure_id": 101,
+				"tag": "MEASUREMENT",
+				"device": "nonunique-fixture-name",
+				"metadata": {
+					"device_id": "102030405061"
+				},
+				"data": {
+					"s_630": [1, 2, 3]
+				}
+			}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-2",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payload": {
+				"v": 2,
+				"measure_id": 102,
+				"tag": "MEASUREMENT",
+				"device": "nonunique-fixture-name",
+				"metadata": {
+					"deviceID": "102030405062"
+				},
+				"data": {
+					"s_630": [1, 2, 3]
+				}
+			}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-3",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payload": {
+				"v": 2,
+				"measure_id": 103,
+				"tag": "MEASUREMENT",
+				"device": "nonunique-fixture-name",
+				"metadata": {
+					"channel": 0
+				},
+				"data": {
+					"s_630": [1, 2, 3]
+				}
+			}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-4",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payload": {
+				"v": 2,
+				"measure_id": 104,
+				"tag": "MEASUREMENT",
+				"device": "nonunique-fixture-name",
+				"metadata": {
+					"sensor_id": "10:20:30:40:50:60"
+				},
+				"data": {
+					"s_630": [1, 2, 3]
+				},
+				"schema": "ambit.trace/3",
+				"sensor_id": "10:20:30:40:50:63"
+			}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-5",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payload": {
+				"v": 2,
+				"measure_id": 105,
+				"tag": "MEASUREMENT",
+				"device": "nonunique-fixture-name",
+				"metadata": {
+					"sensor_id": "10:20:30:40:50:64",
+					"device_id": "10:20:30:40:50:60",
+					"deviceID": "10:20:30:40:50:63"
+				},
+				"data": {
+					"s_630": [1, 2, 3]
+				}
+			}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-6",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payload": {
+				"v": 2,
+				"measure_id": 106,
+				"tag": "MEASUREMENT",
+				"device": "nonunique-fixture-name",
+				"metadata": {
+					"sensor_id": "uart_0",
+					"device_id": "10:20:30:40:50:60"
+				},
+				"data": {
+					"s_630": [1, 2, 3]
+				}
+			}
+		}
+	]
+}

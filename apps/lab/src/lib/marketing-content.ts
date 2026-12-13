@@ -1,0 +1,17 @@
+import aboutSource from "../../content/marketing/about.md?raw";
+import borrowingSource from "../../content/marketing/borrowing.md?raw";
+import contactSource from "../../content/marketing/contact.md?raw";
+import equipmentSource from "../../content/marketing/equipment.md?raw";
+import homeSource from "../../content/marketing/home.md?raw";
+import howSource from "../../content/marketing/how-it-works.md?raw";
+import loginSource from "../../content/marketing/login.md?raw";
+import navigationSource from "../../content/marketing/navigation.md?raw";
+import { parseMarkdown } from "./markdown";
+export const homeCopy = parseMarkdown(homeSource);
+export const aboutCopy = parseMarkdown(aboutSource);
+export const howCopy = parseMarkdown(howSource);
+export const contactCopy = parseMarkdown(contactSource);
+export const equipmentCopy = parseMarkdown(equipmentSource);
+export const loginCopy = parseMarkdown(loginSource);
+export const navigationCopy = parseMarkdown(navigationSource).data;
+export const borrowingCopy = parseMarkdown(borrowingSource).data;

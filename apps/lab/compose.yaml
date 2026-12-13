@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_DB: jii_assets
+      POSTGRES_USER: jii_assets
+      POSTGRES_PASSWORD: local-assets-only
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - asset_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U jii_assets -d jii_assets']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  asset_postgres:

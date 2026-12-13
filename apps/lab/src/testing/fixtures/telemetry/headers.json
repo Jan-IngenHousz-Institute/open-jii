@@ -1,0 +1,313 @@
+{
+	"description": "Synthetic warehouse full-SQL differential inputs. raw_sample permits malformed/non-object payloads. A newer sparse row tests original deep-path presence independently of compact JSON coercion; nested JSON strings must never become metadata identities or raw signal flags. Rig transport forces discovery classification for malformed inputs. Not the offline adapter default fixture.",
+	"rows": [
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:00",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "200",
+			"case": "normal",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"schema\":\"ambyte.telemetry/1\",\"tag\":\"measurement\",\"sensor_id\":\"AABBCCDDEE01\",\"metadata\":{\"sensor_id\":\"AABBCCDDEE02\"},\"identity\":{\"sensor_id\":\"AABBCCDDEE03\",\"name\":\"fixture\",\"firmware\":\"1\"},\"health\":{\"power\":{\"input_present\":false,\"battery_v\":0},\"storage\":{\"sd_io_lost\":false,\"evq\":{\"storage_blocked\":false}},\"connectivity\":{\"publish_refused\":0},\"clock\":{\"suspect\":false},\"software\":{\"firmware\":\"2\"},\"attached_sensors\":[{\"sensor_id\":\"AABBCCDDEE04\",\"firmware\":\"3\"}]},\"quality\":{\"fault\":false}}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:00",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "201",
+			"case": "normal-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:01",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "202",
+			"case": "absent",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:01",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "203",
+			"case": "absent-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:02",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "204",
+			"case": "nulls",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"schema\":null,\"tag\":null,\"sensor_id\":null,\"metadata\":null,\"identity\":null,\"health\":null,\"quality\":null}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:02",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "205",
+			"case": "nulls-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:03",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "206",
+			"case": "invalid-leaves",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"schema\":3,\"tag\":true,\"sensor_id\":42,\"metadata\":{\"sensor_id\":{\"bad\":1},\"device_id\":[\"x\"],\"deviceID\":false},\"identity\":{\"sensor_id\":7,\"name\":7,\"firmware\":false},\"health\":{\"power\":{\"input_present\":\"invalid\",\"battery_v\":\"invalid\"},\"storage\":{\"sd_io_lost\":\"invalid\",\"evq\":{\"storage_blocked\":\"invalid\"}},\"connectivity\":{\"publish_refused\":\"invalid\"},\"clock\":{\"suspect\":\"invalid\"},\"software\":{\"firmware\":9},\"attached_sensors\":\"invalid\"},\"quality\":{\"fault\":\"invalid\"}}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:03",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "207",
+			"case": "invalid-leaves-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:04",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "208",
+			"case": "nested-strings",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"metadata\":\"{\\\"sensor_id\\\": \\\"AABBCCDDEE02\\\"}\",\"identity\":\"{\\\"sensor_id\\\": \\\"AABBCCDDEE03\\\", \\\"firmware\\\": \\\"3\\\"}\",\"health\":\"{\\\"power\\\": {\\\"input_present\\\": false, \\\"battery_v\\\": 0}, \\\"attached_sensors\\\": []}\",\"quality\":\"{\\\"fault\\\": false}\"}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:04",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "209",
+			"case": "nested-strings-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:05",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "210",
+			"case": "nested-inner-strings",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"health\":{\"power\":\"{\\\"input_present\\\": false, \\\"battery_v\\\": 0}\",\"storage\":{\"evq\":\"{\\\"storage_blocked\\\": false}\"},\"software\":\"{\\\"firmware\\\": \\\"2\\\"}\",\"attached_sensors\":\"[{\\\"sensor_id\\\": \\\"AABBCCDDEE04\\\", \\\"firmware\\\": \\\"3\\\"}]\"},\"metadata\":{\"sensor_id\":null,\"device_id\":\"AABBCCDDEE05\"}}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:05",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "211",
+			"case": "nested-inner-strings-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:06",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "212",
+			"case": "wrong-containers",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"metadata\":[],\"identity\":[],\"health\":[],\"quality\":[],\"schema\":{\"x\":1},\"sensor_id\":[]}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:06",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "213",
+			"case": "wrong-containers-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:07",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "214",
+			"case": "legacy-precedence",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"sensor_id\":\"\",\"metadata\":{\"sensor_id\":\"AABBCCDDEE01\",\"device_id\":\"AABBCCDDEE02\",\"deviceID\":\"AABBCCDDEE03\"}}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:07",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "215",
+			"case": "legacy-precedence-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:08",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "216",
+			"case": "explicit-strings",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"health\":{\"power\":{\"input_present\":\"false\",\"battery_v\":\"0\"},\"storage\":{\"sd_io_lost\":\"false\",\"evq\":{\"storage_blocked\":\"false\"}},\"connectivity\":{\"publish_refused\":\"0\"},\"clock\":{\"suspect\":\"false\"}},\"quality\":{\"fault\":\"false\"}}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:08",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "217",
+			"case": "explicit-strings-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:09",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "218",
+			"case": "attached-null",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"health\":{\"attached_sensors\":null}}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:09",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "219",
+			"case": "attached-null-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:0A",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "220",
+			"case": "attached-empty",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"health\":{\"attached_sensors\":[]}}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:0A",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "221",
+			"case": "attached-empty-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:0B",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "222",
+			"case": "malformed",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "{\"schema\":\"ambit.trace/3\",\"sensor_id\":\"AABBCCDDEE01\","
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:0B",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "223",
+			"case": "malformed-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:0C",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "224",
+			"case": "non-json",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "not json"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:0C",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "225",
+			"case": "non-json-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:0D",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "226",
+			"case": "root-string",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"raw_sample": "\"{\\\"health\\\": {\\\"power\\\": {\\\"input_present\\\": false}}}\""
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EA:0D",
+			"device_name": "synthetic-header-case",
+			"client_id": "ambit_calibration_1_fixture",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"row_id": "227",
+			"case": "root-string-later-sparse",
+			"observed_at": "2026-10-26T18:00:00.000Z",
+			"payload": {}
+		}
+	]
+}

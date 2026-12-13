@@ -1,0 +1,1 @@
+ALTER TABLE "unregistered_devices" ADD COLUMN "experiment_provenance" jsonb;

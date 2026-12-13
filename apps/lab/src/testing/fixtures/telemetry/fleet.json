@@ -1,0 +1,238 @@
+{
+  "devices": [
+    {
+      "contract_version": 1,
+      "refresh_id": "synthetic-refresh",
+      "refreshed_at": "2026-10-26T23:00:00.000Z",
+      "window_start": "2026-07-28",
+      "kind": "ambit",
+      "canonical_id": "10:20:30:40:50:60",
+      "observations": [
+        {
+          "ordinal": 0,
+          "catalog": "open_jii_prod",
+          "observed_at": "2026-10-26T10:00:00.000Z",
+          "last_seen_at": "2026-10-26T10:00:00.000Z",
+          "sample_name": null,
+          "firmware": null,
+          "firmware_observed_at": null,
+          "last_user_id": null,
+          "latitude": null,
+          "longitude": null,
+          "health": null,
+          "health_observed_at": null,
+          "attached_sensor_ids": null,
+          "attachments_observed_at": null,
+          "quality_fault": null,
+          "quality_observed_at": null,
+          "discovery_only": null
+        }
+      ],
+      "scope_facts": [
+        {
+          "catalog_scope": "prod",
+          "window_days": 2,
+          "first_seen_at": "2026-10-26T10:00:00.000Z",
+          "last_observed_at": "2026-10-26T10:00:00.000Z"
+        },
+        {
+          "catalog_scope": "prod",
+          "window_days": 90,
+          "first_seen_at": "2026-10-26T10:00:00.000Z",
+          "last_observed_at": "2026-10-26T10:00:00.000Z"
+        },
+        {
+          "catalog_scope": "combined",
+          "window_days": 2,
+          "first_seen_at": "2026-10-26T10:00:00.000Z",
+          "last_observed_at": "2026-10-26T10:00:00.000Z"
+        },
+        {
+          "catalog_scope": "combined",
+          "window_days": 90,
+          "first_seen_at": "2026-10-26T10:00:00.000Z",
+          "last_observed_at": "2026-10-26T10:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "contract_version": 1,
+      "refresh_id": "synthetic-refresh",
+      "refreshed_at": "2026-10-26T23:00:00.000Z",
+      "window_start": "2026-07-28",
+      "kind": "ambyte",
+      "canonical_id": "AA:BB:CC:DD:EE:01",
+      "observations": [
+        {
+          "ordinal": 0,
+          "catalog": "open_jii_prod",
+          "observed_at": "2026-10-26T10:00:00.000Z",
+          "last_seen_at": "2026-10-26T10:00:00.000Z",
+          "sample_name": null,
+          "firmware": null,
+          "firmware_observed_at": null,
+          "last_user_id": null,
+          "latitude": null,
+          "longitude": null,
+          "health": null,
+          "health_observed_at": null,
+          "attached_sensor_ids": null,
+          "attachments_observed_at": null,
+          "quality_fault": null,
+          "quality_observed_at": null,
+          "discovery_only": null
+        }
+      ],
+      "scope_facts": [
+        {
+          "catalog_scope": "prod",
+          "window_days": 2,
+          "first_seen_at": "2026-10-26T10:00:00.000Z",
+          "last_observed_at": "2026-10-26T10:00:00.000Z"
+        },
+        {
+          "catalog_scope": "prod",
+          "window_days": 90,
+          "first_seen_at": "2026-10-26T10:00:00.000Z",
+          "last_observed_at": "2026-10-26T10:00:00.000Z"
+        },
+        {
+          "catalog_scope": "combined",
+          "window_days": 2,
+          "first_seen_at": "2026-10-26T10:00:00.000Z",
+          "last_observed_at": "2026-10-26T10:00:00.000Z"
+        },
+        {
+          "catalog_scope": "combined",
+          "window_days": 90,
+          "first_seen_at": "2026-10-26T10:00:00.000Z",
+          "last_observed_at": "2026-10-26T10:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "device_status": [
+    {
+      "contract_version": 1,
+      "refresh_id": "synthetic-refresh",
+      "refreshed_at": "2026-10-26T23:00:00.000Z",
+      "window_start": "2026-07-28",
+      "kind": "ambit",
+      "canonical_id": "10:20:30:40:50:60",
+      "day": "2026-10-26",
+      "scope_counts": [
+        {
+          "catalog_scope": "prod",
+          "window_days": 2,
+          "samples": 1,
+          "counts_by_catalog": [
+            {
+              "catalog": "open_jii_prod",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "catalog_scope": "prod",
+          "window_days": 90,
+          "samples": 1,
+          "counts_by_catalog": [
+            {
+              "catalog": "open_jii_prod",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "catalog_scope": "combined",
+          "window_days": 2,
+          "samples": 1,
+          "counts_by_catalog": [
+            {
+              "catalog": "open_jii_prod",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "catalog_scope": "combined",
+          "window_days": 90,
+          "samples": 1,
+          "counts_by_catalog": [
+            {
+              "catalog": "open_jii_prod",
+              "samples": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "contract_version": 1,
+      "refresh_id": "synthetic-refresh",
+      "refreshed_at": "2026-10-26T23:00:00.000Z",
+      "window_start": "2026-07-28",
+      "kind": "ambyte",
+      "canonical_id": "AA:BB:CC:DD:EE:01",
+      "day": "2026-10-26",
+      "scope_counts": [
+        {
+          "catalog_scope": "prod",
+          "window_days": 2,
+          "samples": 1,
+          "counts_by_catalog": [
+            {
+              "catalog": "open_jii_prod",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "catalog_scope": "prod",
+          "window_days": 90,
+          "samples": 1,
+          "counts_by_catalog": [
+            {
+              "catalog": "open_jii_prod",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "catalog_scope": "combined",
+          "window_days": 2,
+          "samples": 1,
+          "counts_by_catalog": [
+            {
+              "catalog": "open_jii_prod",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "catalog_scope": "combined",
+          "window_days": 90,
+          "samples": 1,
+          "counts_by_catalog": [
+            {
+              "catalog": "open_jii_prod",
+              "samples": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "refresh_status": [
+    {
+      "contract_version": 1,
+      "refresh_id": "synthetic-refresh",
+      "refreshed_at": "2026-10-26T23:00:00.000Z",
+      "window_start": "2026-07-28",
+      "source_watermark": "2026-10-26T23:00:00.000Z",
+      "devices_count": 2,
+      "device_status_count": 2,
+      "refresh_interval_minutes": 10
+    }
+  ]
+}

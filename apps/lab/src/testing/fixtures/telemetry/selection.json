@@ -1,0 +1,328 @@
+{
+	"description": "Warehouse SQL differential regression inputs. payloads expands through the actual sample array; nullable/text row ids test the existing selector order. All identities/data synthetic. Not the default offline fixture adapter input format.",
+	"rows": [
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "9",
+			"device_id": "AA:BB:CC:DD:EE:10",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "numeric-9"
+						},
+						"power": {
+							"input_present": true
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "10",
+			"device_id": "AA:BB:CC:DD:EE:10",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "numeric-10"
+						},
+						"power": {
+							"input_present": false
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "z",
+			"device_id": "AA:BB:CC:DD:EE:11",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "text-z"
+						},
+						"power": {
+							"input_present": true
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": null,
+			"device_id": "AA:BB:CC:DD:EE:11",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "null"
+						},
+						"power": {
+							"input_present": true
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "0",
+			"device_id": "AA:BB:CC:DD:EE:11",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "numeric-0"
+						},
+						"power": {
+							"input_present": false
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "a",
+			"device_id": "AA:BB:CC:DD:EE:12",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "text-a"
+						},
+						"power": {
+							"input_present": true
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "z",
+			"device_id": "AA:BB:CC:DD:EE:12",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "text-z"
+						},
+						"power": {
+							"input_present": false
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": null,
+			"device_id": "AA:BB:CC:DD:EE:13",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "null"
+						},
+						"power": {
+							"input_present": true
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "a",
+			"device_id": "AA:BB:CC:DD:EE:13",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "text-a"
+						},
+						"power": {
+							"input_present": false
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": null,
+			"device_id": "AA:BB:CC:DD:EE:14",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "null-sample-0"
+						},
+						"power": {
+							"input_present": true
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				},
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "null-sample-1"
+						},
+						"power": {
+							"input_present": false
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "42",
+			"device_id": "AA:BB:CC:DD:EE:15",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "numeric-sample-0"
+						},
+						"power": {
+							"input_present": true
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				},
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"software": {
+							"firmware": "numeric-sample-1"
+						},
+						"power": {
+							"input_present": false
+						}
+					},
+					"series": {
+						"fixture_ignored": [1, 2, 3]
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "99",
+			"device_id": "AA:BB:CC:DD:EE:16",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"power": {
+							"input_present": true
+						}
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "100",
+			"device_id": "AA:BB:CC:DD:EE:16",
+			"device_name": "DREAM_AMBYTE_fixture",
+			"observed_at": "2026-10-26T17:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"health": {
+						"power": {
+							"input_present": "invalid-present"
+						}
+					}
+				}
+			]
+		}
+	],
+	"expectedFirmware": {
+		"AA:BB:CC:DD:EE:10": "numeric-10",
+		"AA:BB:CC:DD:EE:11": "numeric-0",
+		"AA:BB:CC:DD:EE:12": "text-z",
+		"AA:BB:CC:DD:EE:13": "text-a",
+		"AA:BB:CC:DD:EE:14": "null-sample-1",
+		"AA:BB:CC:DD:EE:15": "numeric-sample-1"
+	}
+}

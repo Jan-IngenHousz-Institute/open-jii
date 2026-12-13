@@ -1,0 +1,736 @@
+{
+	"description": "Daily SQL semantic proof with hand-derived nonzero expected buckets. Measurement/MultispeQ transports exercise arrays, not excluded rig-only rows. Covers gateway-scoped acquisition IDs, trace/spectrum and crosscatalog duplicates, earliest UTC day/minimum catalog, moved units, distinct instruments, -1/missing/invalid row fallback, canonical leading zeros, legacy precedence, encoded/mixed/empty/malformed arrays, object roots and excluded heartbeat/device/rig/junk IDs. Exact raw_sample bytes require UTF-8 binary SQL casts.",
+	"rows": [
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "pair-trace",
+			"device_id": "AA:00:00:00:00:01",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-25T23:59:59.900Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:01",
+					"measure_id": 7
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "pair-spectrum",
+			"device_id": "AA:00:00:00:00:01",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T00:00:01.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.spectrum/2",
+					"sensor_id": "BB:00:00:00:00:01",
+					"measure_id": 7
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_dev",
+			"row_id": "pair-dev-copy",
+			"device_id": "AA:00:00:00:00:01",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T00:00:02.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:01",
+					"measure_id": 7
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "moved-gateway",
+			"device_id": "AA:00:00:00:00:02",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T01:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:01",
+					"measure_id": 7
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "other-instrument",
+			"device_id": "AA:00:00:00:00:01",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T02:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:02",
+					"measure_id": 7
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "negative-a",
+			"device_id": "AA:00:00:00:00:03",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:03",
+					"measure_id": -1
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "negative-b",
+			"device_id": "AA:00:00:00:00:03",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:03",
+					"measure_id": -1
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "missing",
+			"device_id": "AA:00:00:00:00:03",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:03"
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_dev",
+			"row_id": "missing",
+			"device_id": "AA:00:00:00:00:03",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:03"
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "leading-zero",
+			"device_id": "AA:00:00:00:00:04",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:04",
+					"measure_id": "0005"
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_dev",
+			"row_id": "leading-zero-copy",
+			"device_id": "AA:00:00:00:00:04",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:04",
+					"measure_id": 5
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "invalid-id-0",
+			"device_id": "AA:00:00:00:00:05",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:05",
+					"measure_id": false
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "invalid-id-1",
+			"device_id": "AA:00:00:00:00:05",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:05",
+					"measure_id": true
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "invalid-id-2",
+			"device_id": "AA:00:00:00:00:05",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:05",
+					"measure_id": "1.2"
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "invalid-id-3",
+			"device_id": "AA:00:00:00:00:05",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:05",
+					"measure_id": "invalid"
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "multi",
+			"device_id": "AA:00:00:00:00:10",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:10",
+					"measure_id": 10
+				},
+				{
+					"schema": "ambit.spectrum/2",
+					"sensor_id": "BB:00:00:00:00:10",
+					"measure_id": 10
+				},
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:10",
+					"measure_id": 11
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_dev",
+			"row_id": "multi-copy",
+			"device_id": "AA:00:00:00:00:10",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:10",
+					"measure_id": 10
+				},
+				{
+					"schema": "ambit.spectrum/2",
+					"sensor_id": "BB:00:00:00:00:10",
+					"measure_id": 10
+				},
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:10",
+					"measure_id": 11
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "mixed",
+			"device_id": "AA:00:00:00:00:11",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"raw_sample": "[42, {\"schema\": \"ambit.trace/3\", \"sensor_id\": \"BB:00:00:00:00:11\", \"measure_id\": 20}, \"invalid\", {\"schema\": \"ambit.spectrum/2\", \"sensor_id\": \"BB:00:00:00:00:11\", \"measure_id\": 20}, null, [], \"{\\\"schema\\\": \\\"ambit.trace/3\\\", \\\"sensor_id\\\": \\\"BB:00:00:00:00:11\\\", \\\"measure_id\\\": 21}\"]"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "encoded-only",
+			"device_id": "AA:00:00:00:00:12",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"raw_sample": "[\"{\\\"schema\\\": \\\"ambit.trace/3\\\", \\\"sensor_id\\\": \\\"BB:00:00:00:00:12\\\", \\\"measure_id\\\": 30}\"]"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "root-object",
+			"device_id": "aa0000000013",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"raw_sample": "{\"schema\": \"ambit.trace/3\", \"sensor_id\": \"bb0000000013\", \"measure_id\": 40, \"metadata\": {\"sensor_id\": \"BB:00:00:00:00:16\"}}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-sensor_id",
+			"device_id": "AA:00:00:00:00:14",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"tag": "MEASUREMENT",
+					"measure_id": 50,
+					"metadata": {
+						"sensor_id": "BB:00:00:00:00:14",
+						"device_id": "BB:00:00:00:00:16",
+						"deviceID": "BB:00:00:00:00:17"
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-device_id",
+			"device_id": "AA:00:00:00:00:14",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"tag": "MEASUREMENT",
+					"measure_id": 51,
+					"metadata": {
+						"device_id": "BB:00:00:00:00:14",
+						"sensor_id": null,
+						"deviceID": "BB:00:00:00:00:17"
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-deviceID",
+			"device_id": "AA:00:00:00:00:14",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"tag": "MEASUREMENT",
+					"measure_id": 52,
+					"metadata": {
+						"deviceID": "BB:00:00:00:00:14"
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-present-invalid",
+			"device_id": "AA:00:00:00:00:14",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"tag": "MEASUREMENT",
+					"measure_id": 53,
+					"sensor_id": "0",
+					"metadata": {
+						"sensor_id": "BB:00:00:00:00:14"
+					}
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-absent",
+			"device_id": "AA:00:00:00:00:14",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"tag": "MEASUREMENT",
+					"measure_id": 54
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-nested-string",
+			"device_id": "AA:00:00:00:00:15",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"tag": "MEASUREMENT",
+					"measure_id": 60,
+					"metadata": "{\"sensor_id\": \"BB:00:00:00:00:15\"}"
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-empty-array",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": "[]"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-null",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": null
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-empty-string",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": ""
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-mixed",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": "[null, 42, \"not json\", {}]"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-malformed",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": "[{"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-quoted-root",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": "\"{\\\"x\\\": 1}\""
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-invalid",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": "invalid"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-number",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": "42"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-object",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": "{}"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-encoded",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": "[\"{\\\"x\\\": 1}\"]"
+		},
+		{
+			"catalog": "open_jii_dev",
+			"row_id": "msq-empty-array",
+			"device_id": "01:23:45:67",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"raw_sample": "[]"
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-junk-0",
+			"device_id": "00:00:00:00",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"payloads": [{}]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-junk-1",
+			"device_id": "ff:ff:ff:ff",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"payloads": [{}]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-junk-2",
+			"device_id": "port0",
+			"device_name": "MultispeQ_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"device_family": "multispeq",
+			"payloads": [{}]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "excluded-heartbeat",
+			"device_id": "AA:00:00:00:00:20",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambyte.telemetry/1",
+					"sensor_id": "BB:00:00:00:00:20",
+					"measure_id": 999
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "excluded-announcement",
+			"device_id": "AA:00:00:00:00:20",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payloads": [
+				{
+					"schema": "ambit.device/1",
+					"sensor_id": "BB:00:00:00:00:20",
+					"measure_id": 999
+				}
+			]
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "excluded-rig",
+			"device_id": "AA:00:00:00:00:20",
+			"device_name": "DREAM_AMBYTE_daily_fixture",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"client_id": "ambit_calibration_1_fixture",
+			"payloads": [
+				{
+					"schema": "ambit.trace/3",
+					"sensor_id": "BB:00:00:00:00:20",
+					"measure_id": 999
+				}
+			]
+		}
+	],
+	"expectedDaily": [
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:01",
+			"catalog": "open_jii_dev",
+			"day": "2026-10-25",
+			"samples": 1
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:01",
+			"catalog": "open_jii_dev",
+			"day": "2026-10-25",
+			"samples": 1
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:01",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:02",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:02",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:03",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 3
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:03",
+			"catalog": "open_jii_dev",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:03",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 3
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:03",
+			"catalog": "open_jii_dev",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:04",
+			"catalog": "open_jii_dev",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:04",
+			"catalog": "open_jii_dev",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:05",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 4
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:05",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 4
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:10",
+			"catalog": "open_jii_dev",
+			"day": "2026-10-26",
+			"samples": 2
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:10",
+			"catalog": "open_jii_dev",
+			"day": "2026-10-26",
+			"samples": 2
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:11",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 2
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:11",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 2
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:12",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:12",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:13",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:13",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:14",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 5
+		},
+		{
+			"kind": "ambit",
+			"canonical_id": "BB:00:00:00:00:14",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 3
+		},
+		{
+			"kind": "ambyte",
+			"canonical_id": "AA:00:00:00:00:15",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 1
+		},
+		{
+			"kind": "multispeq",
+			"canonical_id": "01:23:45:67",
+			"catalog": "open_jii_prod",
+			"day": "2026-10-26",
+			"samples": 10
+		},
+		{
+			"kind": "multispeq",
+			"canonical_id": "01:23:45:67",
+			"catalog": "open_jii_dev",
+			"day": "2026-10-26",
+			"samples": 1
+		}
+	],
+	"expectedBuckets": 26,
+	"expectedInstrumentMeasurements": 55
+}

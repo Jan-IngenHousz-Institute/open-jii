@@ -1,0 +1,447 @@
+{
+	"description": "Anonymized field-shape fixtures from read-only prod/dev SELECTs. User ids and coordinates are synthetic. Hardware identities are synthetic except the documented reversed rig example.",
+	"rows": [
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "heartbeat-fault",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T09:00:00.000Z",
+			"payload": {
+				"schema": "ambyte.telemetry/1",
+				"health": {
+					"power": {
+						"input_present": false,
+						"battery_v": 3.3
+					},
+					"storage": {
+						"sd_io_lost": true,
+						"evq": {
+							"storage_blocked": false
+						}
+					},
+					"connectivity": {
+						"publish_refused": 0
+					},
+					"clock": {
+						"suspect": true
+					},
+					"software": {
+						"firmware": "2.6.1"
+					},
+					"attached_sensors": [
+						{
+							"channel": "uart_0",
+							"sensor_id": "10:20:30:40:50:60",
+							"name": "fixture-sensor",
+							"firmware": "1.4.0"
+						}
+					]
+				}
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "heartbeat-sparse",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T09:30:00.000Z",
+			"payload": {
+				"schema": "ambyte.telemetry/1",
+				"health": {
+					"clock": {
+						"suspect": false
+					}
+				}
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "paired-trace",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-25T23:59:59.000Z",
+			"payload": {
+				"schema": "ambit.trace/3",
+				"sensor_id": "10:20:30:40:50:60",
+				"device": "fixture-sensor",
+				"tag": "MEASUREMENT",
+				"measure_id": 7
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "paired-spectrum",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T00:00:01.000Z",
+			"payload": {
+				"schema": "ambit.spectrum/2",
+				"sensor_id": "10:20:30:40:50:60",
+				"device": "fixture-sensor",
+				"tag": "MEASUREMENT",
+				"measure_id": 7,
+				"quality": {
+					"fault": false
+				}
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_dev",
+			"row_id": "cross-catalog",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T00:00:02.000Z",
+			"payload": {
+				"schema": "ambit.trace/3",
+				"sensor_id": "10:20:30:40:50:60",
+				"device": "fixture-sensor",
+				"tag": "MEASUREMENT",
+				"measure_id": 7
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "other-unit",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T10:00:00.000Z",
+			"payload": {
+				"schema": "ambit.trace/3",
+				"sensor_id": "10:20:30:40:50:61",
+				"device": "fixture-sensor",
+				"tag": "MEASUREMENT",
+				"measure_id": 7
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "moved-unit",
+			"device_id": "AA:BB:CC:DD:EE:02",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T10:00:00.000Z",
+			"payload": {
+				"schema": "ambit.trace/3",
+				"sensor_id": "10:20:30:40:50:60",
+				"device": "fixture-sensor",
+				"tag": "MEASUREMENT",
+				"measure_id": 7
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "negative-1",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T10:00:00.000Z",
+			"payload": {
+				"schema": "ambit.trace/3",
+				"sensor_id": "10:20:30:40:50:60",
+				"device": "fixture-sensor",
+				"tag": "MEASUREMENT",
+				"measure_id": -1
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "negative-2",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T10:00:00.000Z",
+			"payload": {
+				"schema": "ambit.trace/3",
+				"sensor_id": "10:20:30:40:50:60",
+				"device": "fixture-sensor",
+				"tag": "MEASUREMENT",
+				"measure_id": -1
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "missing-1",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T10:00:00.000Z",
+			"payload": {
+				"schema": "ambit.trace/3",
+				"sensor_id": "10:20:30:40:50:60",
+				"device": "fixture-sensor",
+				"tag": "MEASUREMENT"
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "missing-2",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T10:00:00.000Z",
+			"payload": {
+				"schema": "ambit.trace/3",
+				"sensor_id": "10:20:30:40:50:60",
+				"device": "fixture-sensor",
+				"tag": "MEASUREMENT"
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "legacy-spectrum",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T10:00:00.000Z",
+			"payload": {
+				"schema": "ambit.spectrum/1",
+				"sensor_id": "10:20:30:40:50:60",
+				"device": "fixture-sensor",
+				"tag": "MEASUREMENT",
+				"measure_id": 8
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "rig",
+			"device_id": "bcf10b75dc3c",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "ambit_calibration_1-fixture",
+			"observed_at": "2026-10-26T08:00:00.000Z",
+			"payload": {},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "device",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T08:30:00.000Z",
+			"payload": {
+				"schema": "ambit.device/1",
+				"identity": {
+					"sensor_id": "10:20:30:40:50:62",
+					"name": "fixture-announced",
+					"firmware": "1.4.0"
+				}
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "positional",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T11:00:00.000Z",
+			"payload": {
+				"schema": "ambyte.telemetry/1",
+				"health": {
+					"attached_sensors": [
+						{
+							"channel": "uart_0",
+							"firmware": "1.4.0"
+						}
+					]
+				}
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "empty-kit",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T12:00:00.000Z",
+			"payload": {
+				"schema": "ambyte.telemetry/1",
+				"health": {
+					"attached_sensors": []
+				}
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-valid",
+			"device_id": "03:25:05:54",
+			"device_name": "MultispeQ",
+			"device_family": "multispeq",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T10:00:00.000Z",
+			"payload": {
+				"protocol_id": "fixture",
+				"set": [
+					{
+						"label": "fixture"
+					}
+				]
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-junk",
+			"device_id": "mock-1",
+			"device_name": "MULTISPEQ-mock",
+			"device_family": "multispeq",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T10:00:00.000Z",
+			"payload": {},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "msq-zero",
+			"device_id": "00:00:00:00",
+			"device_name": "MultispeQ",
+			"device_family": "multispeq",
+			"client_id": "fixture-gateway",
+			"observed_at": "2026-10-26T10:00:00.000Z",
+			"payload": {},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"row_id": "future",
+			"device_id": "03:25:07:04",
+			"device_name": "AmbyteOnAir",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"observed_at": "+057569-12-16T17:07:35.000Z",
+			"payload": {
+				"protocol_id": "fixture",
+				"set": [],
+				"tag": "MEASUREMENT"
+			},
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0,
+			"row_id": "sensor-firmware-only",
+			"observed_at": "2026-10-26T15:00:00.000Z",
+			"payload": {
+				"schema": "ambyte.telemetry/1",
+				"health": {
+					"attached_sensors": [
+						{
+							"sensor_id": "10:20:30:40:50:60",
+							"firmware": "2.0.0",
+							"name": "fixture-sensor"
+						}
+					]
+				}
+			}
+		},
+		{
+			"catalog": "open_jii_prod",
+			"device_id": "AA:BB:CC:DD:EE:01",
+			"device_name": "DREAM_AMBYTE_2",
+			"device_family": "",
+			"client_id": "fixture-gateway",
+			"user_id": "00000000-0000-4000-8000-000000000001",
+			"latitude": 52.0,
+			"longitude": 5.0,
+			"row_id": "newer-kit-without-sensor-firmware",
+			"observed_at": "2026-10-26T16:00:00.000Z",
+			"payload": {
+				"schema": "ambyte.telemetry/1",
+				"health": {
+					"software": {
+						"firmware": "3.0.0"
+					},
+					"attached_sensors": [
+						{
+							"sensor_id": "10:20:30:40:50:60",
+							"name": "fixture-sensor"
+						}
+					]
+				}
+			}
+		}
+	]
+}

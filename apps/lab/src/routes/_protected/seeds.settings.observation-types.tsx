@@ -1,0 +1,23 @@
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { SeedObservationTypes } from "../../components/seeds/observation-types";
+import { getSeedObservationSettings } from "../../modules/seeds/presentation/seeds-observations.functions";
+export const Route = createFileRoute(
+	"/_protected/seeds/settings/observation-types",
+)({
+	loader: () => getSeedObservationSettings(),
+	component: ObservationTypesPage,
+});
+function ObservationTypesPage() {
+	const { canEditTypes } = Route.useLoaderData();
+	const { seedQueryScope } = Route.useRouteContext();
+	const router = useRouter();
+	return (
+		<SeedObservationTypes
+			queryScope={seedQueryScope}
+			canEditTypes={canEditTypes}
+			onChanged={async () => {
+				await router.invalidate();
+			}}
+		/>
+	);
+}

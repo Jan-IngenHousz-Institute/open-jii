@@ -1,0 +1,7 @@
+import type { ObservationDefinition } from "../models/observation";
+
+export function observationCompatibilityKey(
+	definition: Pick<ObservationDefinition, "valueKind" | "unit">,
+) {
+	return JSON.stringify([definition.valueKind, definition.unit]);
+}

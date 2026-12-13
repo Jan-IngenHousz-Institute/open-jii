@@ -1,0 +1,22 @@
+{
+	"operation": "retention",
+	"execute": true,
+	"schemaVersion": 1,
+	"objectVersion": "fixture-version-1",
+	"manifestDigest": "868b0a649b4fef71f68d4a312c18c2e1f667f7a099c8018d543dc0bd12b3a5f4",
+	"decisions": 1,
+	"accountErasures": 0,
+	"personRedactions": 0,
+	"retained": 1,
+	"alreadyApplied": 0,
+	"people": 0,
+	"requests": 0,
+	"proposals": 0,
+	"proposalMessages": 0,
+	"allocations": 0,
+	"events": 0,
+	"relatedAssets": 0,
+	"seedActors": 0,
+	"seedTextRows": 0,
+	"decisionSetId": "10000000-0000-4000-8000-000000000001"
+}

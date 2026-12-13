@@ -1,0 +1,10 @@
+ALTER TABLE "kit_rules" DROP CONSTRAINT "kit_rule_item_check";--> statement-breakpoint
+ALTER TABLE "kit_rules" ADD COLUMN "count_role" text DEFAULT 'none' NOT NULL;--> statement-breakpoint
+ALTER TABLE "kit_rules" ADD COLUMN "unmapped_type_key" text;--> statement-breakpoint
+ALTER TABLE "kit_rules" ADD COLUMN "mapping_issue" text;--> statement-breakpoint
+-- Preserve the counting roles of defaults installed by the previous bootstrap.
+UPDATE "kit_rules" SET "count_role" = CASE "key" WHEN 'rule_1' THEN 'ambit' WHEN 'rule_2' THEN 'ambyte' WHEN 'rule_9' THEN 'router' END WHERE "key" IN ('rule_1', 'rule_2', 'rule_9');
+--> statement-breakpoint
+CREATE UNIQUE INDEX "kit_rule_count_role_unique" ON "kit_rules" USING btree ("count_role") WHERE "kit_rules"."active" AND "kit_rules"."count_role" <> 'none';--> statement-breakpoint
+ALTER TABLE "kit_rules" ADD CONSTRAINT "kit_rule_count_role_check" CHECK ("kit_rules"."count_role" IN ('ambit','ambyte','router','none') AND ("kit_rules"."count_role" = 'none' OR "kit_rules"."item_kind" = 'asset_type'));--> statement-breakpoint
+ALTER TABLE "kit_rules" ADD CONSTRAINT "kit_rule_item_check" CHECK (("kit_rules"."item_kind" = 'asset_type' AND "kit_rules"."consumable_key" IS NULL AND (("kit_rules"."asset_type_key" IS NOT NULL AND "kit_rules"."unmapped_type_key" IS NULL AND "kit_rules"."mapping_issue" IS NULL) OR ("kit_rules"."asset_type_key" IS NULL AND "kit_rules"."unmapped_type_key" IS NOT NULL AND "kit_rules"."mapping_issue" IS NOT NULL AND NOT "kit_rules"."active"))) OR ("kit_rules"."item_kind" = 'consumable' AND "kit_rules"."consumable_key" IS NOT NULL AND "kit_rules"."asset_type_key" IS NULL AND "kit_rules"."unmapped_type_key" IS NULL AND "kit_rules"."mapping_issue" IS NULL) OR ("kit_rules"."item_kind" IN ('flag','notice') AND "kit_rules"."asset_type_key" IS NULL AND "kit_rules"."consumable_key" IS NULL AND "kit_rules"."unmapped_type_key" IS NULL AND "kit_rules"."mapping_issue" IS NULL));

@@ -1,0 +1,22 @@
+{
+	"decisions": 2,
+	"accountErasures": 1,
+	"personRedactions": 1,
+	"retained": 0,
+	"alreadyApplied": 0,
+	"people": 1,
+	"requests": 0,
+	"proposals": 0,
+	"proposalMessages": 0,
+	"allocations": 0,
+	"events": 1,
+	"relatedAssets": 0,
+	"seedActors": 1,
+	"seedTextRows": 2,
+	"execute": true,
+	"schemaVersion": 1,
+	"objectVersion": "fixture-version-1",
+	"manifestDigest": "c23b5b337a176d41bb69b3f3ecd369f1652ee9d4e5bf152e707e2fa17201962d",
+	"operation": "retention",
+	"decisionSetId": "10000000-0000-4000-8000-000000000003"
+}
