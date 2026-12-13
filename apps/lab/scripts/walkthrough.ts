@@ -17,7 +17,7 @@ import { recordJourneys } from "./walkthrough/journeys.ts";
 import {
   assertMediaBudget,
   assertRecordingWorkspace,
-  chapterMarkdown,
+  updateGuideChapters,
   chapterVtt,
   publicMediaDirectory,
   viewport,
@@ -287,7 +287,7 @@ async function main() {
     const revision = await command(["git", "rev-parse", "HEAD"]);
     await writeFile(
       join(stage, "manifest.json"),
-      `${JSON.stringify({ revision, synthetic: true, telemetry: "Simulated history; live sync disabled", viewport, duration, mp4Encoder: encoder, chapters, files }, null, "\t")}\n`,
+      `${JSON.stringify({ revision, synthetic: true, telemetry: "Simulated history; live sync disabled", viewport, duration, mp4Encoder: encoder, chapters, files }, null, 2)}\n`,
     );
     // Probe both actual encodes through Chromium before copying anything into public/.
     const playback = await browser.newContext({ viewport });
@@ -313,20 +313,11 @@ async function main() {
     await playback.close();
     if (process.argv.includes("--publish")) {
       const guidePath = "content/guide/user-guide.md";
-      const guide = await readFile(guidePath, "utf8");
-      const marker = "<!-- walkthrough-chapters:start -->";
-      const end = "<!-- walkthrough-chapters:end -->";
-      if (!guide.includes(marker) || !guide.includes(end))
-        throw new Error("User guide needs the walkthrough chapter markers");
+      const guide = updateGuideChapters(await readFile(guidePath, "utf8"), chapters);
       await mkdir(publicMediaDirectory, { recursive: true });
       for (const name of [...files.map((file) => file.name), "chapters.vtt", "manifest.json"])
         await copyFile(join(stage, name), join(publicMediaDirectory, name));
-      await writeFile(
-        guidePath,
-        guide.split(marker)[0] +
-          `${marker}\n${chapterMarkdown(chapters)}\n${end}` +
-          guide.split(end)[1],
-      );
+      await writeFile(guidePath, guide);
     }
     console.info(
       `Verified MP4/WebM: ${duration.toFixed(1)} seconds; ${files.map((file) => `${file.name} ${file.bytes} bytes`).join("; ")}`,

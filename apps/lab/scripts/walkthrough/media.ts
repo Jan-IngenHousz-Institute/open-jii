@@ -44,8 +44,20 @@ export function chapterVtt(chapters: Chapter[], duration: number) {
     })
     .join("\n")}`;
 }
-export function chapterMarkdown(chapters: Chapter[]) {
+function chapterMarkdown(chapters: Chapter[]) {
   return chapters
     .map((chapter) => `- ${timestamp(chapter.seconds).slice(3, 8)} ${chapter.title}.`)
     .join("\n");
+}
+
+export function updateGuideChapters(guide: string, chapters: Chapter[]) {
+  const marker = "<!-- walkthrough-chapters:start -->";
+  const end = "<!-- walkthrough-chapters:end -->";
+  if (!guide.includes(marker) || !guide.includes(end))
+    throw new Error("User guide needs the walkthrough chapter markers");
+  return (
+    guide.split(marker)[0] +
+    `${marker}\n\n${chapterMarkdown(chapters)}\n\n${end}` +
+    guide.split(end)[1]
+  );
 }

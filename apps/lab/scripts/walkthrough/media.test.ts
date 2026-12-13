@@ -1,9 +1,16 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { assertMediaBudget, chapterMarkdown, chapterVtt, publicMediaDirectory } from "./media.ts";
+import {
+  assertMediaBudget,
+  updateGuideChapters,
+  chapterVtt,
+  publicMediaDirectory,
+} from "./media.ts";
 
 it("ships both verified encodes, a synchronized chapter list and public checksums", async () => {
   const manifest = JSON.parse(await readFile(join(publicMediaDirectory, "manifest.json"), "utf8"));
@@ -35,6 +42,19 @@ it("ships both verified encodes, a synchronized chapter list and public checksum
     chapterVtt(manifest.chapters, manifest.duration),
   );
   const guide = await readFile("content/guide/user-guide.md", "utf8");
-  expect(guide).toContain(chapterMarkdown(manifest.chapters));
+  expect(updateGuideChapters(guide, manifest.chapters)).toBe(guide);
   for (const file of manifest.files) expect(guide).toContain(`/media/walkthrough/${file.name}`);
+});
+
+it("writes walkthrough chapters that pass the workspace formatter", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "lab-guide-"));
+  try {
+    const path = join(directory, "user-guide.md");
+    const guide = await readFile("content/guide/user-guide.md", "utf8");
+    await writeFile(path, updateGuideChapters(guide, [{ title: "Test chapter", seconds: 0 }]));
+    expect(await readFile(path, "utf8")).toContain("- 00:00 Test chapter.");
+    execFileSync("oxfmt", ["--check", "--config", "../../.oxfmtrc.json", path]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
