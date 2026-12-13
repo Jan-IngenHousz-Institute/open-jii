@@ -179,3 +179,30 @@ it.each(["BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL"] as const)(
 			expect(() => configuredAuthProviders({ ...prod, [name]: changed })).toThrow();
 	},
 );
+
+it.each([undefined, ""])("requires hosted settings on a public origin with stage %s", (stage) => {
+	for (const settings of [dev, prod]) {
+		const other = settings === dev ? prod : dev;
+		for (const mode of [undefined, "development", "test", "production "]) {
+			const env = { ...settings, NODE_ENV: mode, LAB_ENVIRONMENT: stage };
+			expect(() => configuredAuthProviders(env)).toThrow("LAB_ENVIRONMENT");
+			expect(() => configuredAuthProviders({
+				...env,
+				OPENJII_SESSION_COOKIE: other.OPENJII_SESSION_COOKIE,
+				OPENJII_AUTH_URL: other.OPENJII_AUTH_URL,
+			})).toThrow("LAB_ENVIRONMENT");
+		}
+	}
+});
+
+it.each(["http://localhost:3100", "https://127.0.0.1:3100", "http://[::1]:3100"])(
+	"allows unstaged local development at %s", (url) => {
+		expect(configuredAuthProviders({ ...openjii, BETTER_AUTH_URL: url })).toEqual(["openjii"]);
+	},
+);
+
+it.each(["https://localhost.example.org", "https://localhost@lab.openjii.org", "https://192.168.1.1"])(
+	"requires hosted settings on non-loopback origin %s", (url) => {
+		expect(() => configuredAuthProviders({ ...github, BETTER_AUTH_URL: url })).toThrow("LAB_ENVIRONMENT");
+	},
+);

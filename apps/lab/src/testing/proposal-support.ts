@@ -30,7 +30,7 @@ export function proposalSupportContext() {
 		AUTH_GITHUB_CLIENT_SECRET: "fixture",
 		NOTIFICATIONS_EMAIL_ADAPTER: "console",
 		NOTIFICATIONS_ENCRYPTION_KEY: "ab".repeat(32),
-		BETTER_AUTH_URL: "https://equipment.example.invalid",
+		BETTER_AUTH_URL: "https://localhost:3100",
 	};
 	let locationId: string;
 	function answers() {

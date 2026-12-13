@@ -22,10 +22,19 @@ const hostedSettings = {
 	},
 };
 
+function loopbackOrigin(value: string) {
+	const url = new URL(value);
+	return (url.protocol === "http:" || url.protocol === "https:") &&
+		!url.username && !url.password &&
+		["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+}
+
 export function validateHostedSettings(env: Record<string, string | undefined>) {
 	const stage = env.LAB_ENVIRONMENT;
 	if (env.NODE_ENV !== "production") {
 		if (stage) throw new Error("LAB_ENVIRONMENT requires NODE_ENV=production");
+		if (env.BETTER_AUTH_URL && !loopbackOrigin(env.BETTER_AUTH_URL))
+			throw new Error("Non-local BETTER_AUTH_URL requires LAB_ENVIRONMENT and NODE_ENV=production");
 		return;
 	}
 	if (stage !== "dev" && stage !== "prod")

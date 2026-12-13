@@ -2,6 +2,7 @@ import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { hostedFixture } from "../../../../../scripts/hosted-fixture.ts";
 import * as s from "../../../../db/schema.ts";
 import { testDatabase } from "../../../../testing/database.ts";
 import { JII_ORGANIZATION_ID as JII, JII_TESTING_ORGANIZATION_ID as testing } from "../../core/models/jii-organization.ts";
@@ -132,7 +133,8 @@ it("derives native auth trust only from the configured Lab canonical origin", as
 	const auth = createAuth(
 		{
 			...baseEnv,
-			BETTER_AUTH_URL: origin,
+			...hostedFixture,
+			NODE_ENV: "production",
 			AUTH_PROVIDERS: "github",
 			AUTH_GITHUB_CLIENT_ID: "lab-origin-fixture",
 			AUTH_GITHUB_CLIENT_SECRET: "lab-origin-fixture",
@@ -940,7 +942,7 @@ it("reuses an existing openJII account with a case-sensitive 1.6.23 subject", as
 		.toMatchObject([account]);
 });
 
-it("keeps claims server-owned and sessions host-only on the production origin", async () => {
+it("keeps claims server-owned and sessions host-only on the production origin", async ({ onTestFinished }) => {
 	profile = {
 		sub: "https-openjii",
 		email: "https-openjii@example.invalid",
@@ -949,11 +951,24 @@ it("keeps claims server-owned and sessions host-only on the production origin", 
 		orgs: [],
 		registered: true,
 	};
-	const origin = "https://lab.openjii.org";
+	const origin = hostedFixture.BETTER_AUTH_URL;
+	const cookie = hostedFixture.OPENJII_SESSION_COOKIE + "=fixture-remote-cookie";
+	const localFetch = globalThis.fetch;
+	const upstream = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+		const prefix = hostedFixture.OPENJII_AUTH_URL;
+		if (typeof input !== "string" || !input.startsWith(prefix + "/") ||
+			new Headers(init?.headers).get("cookie") !== cookie)
+			throw new Error("Unexpected hosted session request");
+		return localFetch(issuer + input.slice(prefix.length), {
+			...init, headers: { Cookie: remoteCookie }, redirect: "error",
+		});
+	});
+	onTestFinished(() => { upstream.mockRestore(); });
 	const auth = createAuth({
 		...baseEnv,
-		...openjiiEnv(),
-		BETTER_AUTH_URL: origin,
+		...hostedFixture,
+		NODE_ENV: "production",
+		AUTH_PROVIDERS: "openjii",
 	}, store.db);
 	expect(auth.options.account?.accountLinking?.enabled).toBe(false);
 	expect(auth.options.emailAndPassword?.enabled).toBe(false);
@@ -965,7 +980,7 @@ it("keeps claims server-owned and sessions host-only on the production origin", 
 	const response = await auth.handler(
 		new Request(`${origin}/api/auth/sign-in/openjii`, {
 			method: "POST",
-			headers: { Origin: origin, "Content-Type": "application/json", cookie: remoteCookie },
+			headers: { Origin: origin, "Content-Type": "application/json", cookie },
 			body: JSON.stringify({ redirect: "/" }),
 		}),
 	);

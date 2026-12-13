@@ -15,7 +15,7 @@ const env = {
 	AUTH_GITHUB_CLIENT_ID: "fixture",
 	AUTH_GITHUB_CLIENT_SECRET: "fixture",
 	NOTIFICATIONS_EMAIL_ADAPTER: "console",
-	BETTER_AUTH_URL: "https://equipment.example.invalid",
+	BETTER_AUTH_URL: "https://localhost:3100",
 };
 beforeEach(async () => {
 	store = await testDatabase();

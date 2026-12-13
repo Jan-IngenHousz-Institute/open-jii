@@ -38,7 +38,7 @@ const env = {
 	AUTH_GITHUB_CLIENT_SECRET: "fixture-secret",
 	AUTH_GITHUB_ALLOWED_IDS: "90000101,123",
 	NOTIFICATIONS_EMAIL_ADAPTER: "console",
-	BETTER_AUTH_URL: "https://equipment.example.invalid",
+	BETTER_AUTH_URL: "https://localhost:3100",
 };
 const at = (days: number) =>
 	new Date(Date.now() + days * 86400000).toISOString();
