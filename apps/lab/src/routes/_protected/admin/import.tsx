@@ -4,10 +4,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Label } from "@repo/ui/components/label";
+
 import { Button } from "../../../components/ui/button.tsx";
 import { Choice } from "../../../components/ui/choice.tsx";
 import { Input } from "../../../components/ui/input.tsx";
-import { Label } from "../../../components/ui/label.tsx";
 import { ScrollRegion } from "../../../components/ui/scroll-region.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
 import { importCsv } from "../../../modules/equipment/presentation/csv.functions.ts";

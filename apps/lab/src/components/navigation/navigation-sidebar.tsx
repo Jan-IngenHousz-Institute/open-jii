@@ -11,12 +11,17 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@repo/ui/components/collapsible";
+
 import { appRevision, appVersion } from "../../lib/build-info.ts";
 import { legalLinks } from "../../lib/legal.ts";
 import { CookieSettingsButton } from "../analytics-consent.tsx";
 import { OpenJiiLogo } from "../openjii-logo.tsx";
 import { Button } from "../ui/button.tsx";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible.tsx";
 import {
   Sidebar,
   SidebarContent,

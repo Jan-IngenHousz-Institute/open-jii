@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import {
   seedDefaultThresholdsSchema,
   seedLotLifecycleSchema,
@@ -23,7 +25,6 @@ import {
 import { Badge } from "../ui/badge.tsx";
 import { Button } from "../ui/button.tsx";
 import { Input } from "../ui/input.tsx";
-import { Label } from "../ui/label.tsx";
 import { Textarea } from "../ui/textarea.tsx";
 
 const attentionLabels: Record<SeedLotAttention, string> = {

@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import { runTrackedRequest as runRequest } from "../modules/analytics/presentation/tracked-commands.ts";
 import { capacityQuery, requestCommand } from "../modules/equipment/core/models/request.ts";
 import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
@@ -21,7 +23,6 @@ import {
 } from "./ui/dialog.tsx";
 import { FieldError, fieldAccessibility, submitAccessibleForm } from "./ui/field-error.tsx";
 import { Input } from "./ui/input.tsx";
-import { Label } from "./ui/label.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 
 export function utcTime(date: Date) {

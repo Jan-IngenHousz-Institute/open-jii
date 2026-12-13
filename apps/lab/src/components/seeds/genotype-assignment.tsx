@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useState } from "react";
 import type { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import { assignSeedCrossGenotypeInput } from "../../modules/seeds/core/models/genotype-assignment.ts";
 import {
   assignSeedCrossGenotype,
@@ -20,7 +22,6 @@ import {
   DialogTitle,
 } from "../ui/dialog.tsx";
 import { Input } from "../ui/input.tsx";
-import { Label } from "../ui/label.tsx";
 import { Textarea } from "../ui/textarea.tsx";
 import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action.tsx";
 

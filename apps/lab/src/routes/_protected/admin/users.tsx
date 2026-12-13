@@ -5,6 +5,8 @@ import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-tab
 import { useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import { Button } from "../../../components/ui/button.tsx";
 import { Choice } from "../../../components/ui/choice.tsx";
 import {
@@ -16,7 +18,6 @@ import {
   DialogTitle,
 } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
-import { Label } from "../../../components/ui/label.tsx";
 import {
   TableBody,
   TableCell,

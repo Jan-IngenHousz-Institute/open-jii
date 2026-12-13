@@ -1,5 +1,6 @@
+import { Label } from "@repo/ui/components/label";
+
 import { Choice } from "./ui/choice.tsx";
-import { Label } from "./ui/label.tsx";
 
 export type PanelChecks = Record<string, "correct" | "reversed" | "">;
 export function PanelPolarityFields({

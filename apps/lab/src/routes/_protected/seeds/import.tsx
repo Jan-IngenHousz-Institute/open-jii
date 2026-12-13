@@ -5,11 +5,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import { SeedImportPreviewTable } from "../../../components/seeds/import-preview.tsx";
 import { SeedQueueLabelsButton } from "../../../components/seeds/label-queue.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Input } from "../../../components/ui/input.tsx";
-import { Label } from "../../../components/ui/label.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
 import {
   SEED_IMPORT_BYTES,

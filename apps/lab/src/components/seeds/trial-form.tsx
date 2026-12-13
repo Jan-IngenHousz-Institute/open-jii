@@ -2,6 +2,8 @@ import { useForm } from "@tanstack/react-form";
 import { useServerFn } from "@tanstack/react-start";
 import { useId } from "react";
 
+import { Label } from "@repo/ui/components/label";
+
 import type { SeedTrialDetail } from "../../modules/seeds/presentation/seeds-trials-query.ts";
 import {
   createSeedTrial,
@@ -9,7 +11,6 @@ import {
 } from "../../modules/seeds/presentation/seeds-trials.functions.ts";
 import { Button } from "../ui/button.tsx";
 import { Input } from "../ui/input.tsx";
-import { Label } from "../ui/label.tsx";
 import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action.tsx";
 export function SeedTrialForm({
   trial,

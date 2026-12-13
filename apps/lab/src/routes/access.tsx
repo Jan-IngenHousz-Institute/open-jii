@@ -2,11 +2,12 @@ import { useForm } from "@tanstack/react-form";
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Label } from "@repo/ui/components/label";
+
 import { PublicLayout } from "../components/public-layout.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card.tsx";
 import { Input } from "../components/ui/input.tsx";
-import { Label } from "../components/ui/label.tsx";
 import { Textarea } from "../components/ui/textarea.tsx";
 import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
 import {

@@ -5,6 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import {
   createSeedPlaceSchema,
   moveSeedPacketSchema,
@@ -28,7 +30,6 @@ import {
   DialogTrigger,
 } from "../ui/dialog.tsx";
 import { Input } from "../ui/input.tsx";
-import { Label } from "../ui/label.tsx";
 import { Textarea } from "../ui/textarea.tsx";
 
 type Place = Awaited<ReturnType<typeof getSeedStorage>>["places"][number];

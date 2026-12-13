@@ -3,6 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import {
   kitBasisLabels,
   kitConditionLabels,
@@ -28,7 +30,6 @@ import {
   DialogTitle,
 } from "./ui/dialog.tsx";
 import { Input } from "./ui/input.tsx";
-import { Label } from "./ui/label.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 
 const selectClass =

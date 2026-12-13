@@ -5,6 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import { runTrackedWorkflow as runWorkflow } from "../modules/analytics/presentation/tracked-commands.ts";
 import { workflowSchema } from "../modules/equipment/core/models/workflow.ts";
 import type { Workflow } from "../modules/equipment/core/models/workflow.ts";
@@ -28,7 +30,6 @@ import {
 } from "./ui/dialog.tsx";
 import { FieldError, fieldAccessibility, submitAccessibleForm } from "./ui/field-error.tsx";
 import { Input } from "./ui/input.tsx";
-import { Label } from "./ui/label.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 
 type Action = Workflow["action"];

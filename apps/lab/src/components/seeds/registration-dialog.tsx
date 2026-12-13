@@ -2,6 +2,8 @@ import { useForm } from "@tanstack/react-form";
 import { useId, useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import {
   createSeedGenotypeSchema,
   createSeedLotSchema,
@@ -20,7 +22,6 @@ import {
   DialogTitle,
 } from "../ui/dialog.tsx";
 import { Input } from "../ui/input.tsx";
-import { Label } from "../ui/label.tsx";
 import { Textarea } from "../ui/textarea.tsx";
 
 const initialValues = {

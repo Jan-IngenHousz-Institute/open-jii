@@ -4,6 +4,8 @@ import { Link, useHydrated } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import { SEED_FINDER_OVERFLOW, seedFinderInput } from "../../modules/seeds/core/models/finder.ts";
 import type { SeedFinderInput } from "../../modules/seeds/core/models/finder.ts";
 import { seedFinderQuery } from "../../modules/seeds/presentation/seeds-finder-query.ts";
@@ -14,7 +16,6 @@ import { DataTable } from "../data-table.tsx";
 import type { DataColumn } from "../data-table.tsx";
 import { Button } from "../ui/button.tsx";
 import { Input } from "../ui/input.tsx";
-import { Label } from "../ui/label.tsx";
 
 type Lot = SeedFinderResult["lots"][number];
 const columns: DataColumn<Lot>[] = [

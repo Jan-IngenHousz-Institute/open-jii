@@ -3,6 +3,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import { ProposalConversation } from "../../../components/proposal-conversation.tsx";
 import { invalidateProposalReads, ProposalReview } from "../../../components/proposal-review.tsx";
 import { ProposalUnits } from "../../../components/proposal-units.tsx";
@@ -18,7 +20,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../../components/ui/dialog.tsx";
-import { Label } from "../../../components/ui/label.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
 import {
   proposalSettingLabels,

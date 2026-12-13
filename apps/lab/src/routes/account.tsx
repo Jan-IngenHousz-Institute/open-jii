@@ -1,11 +1,12 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Label } from "@repo/ui/components/label";
+
 import { SignInConnections } from "../components/account/sign-in-connections.tsx";
 import { PublicLayout } from "../components/public-layout.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card.tsx";
-import { Label } from "../components/ui/label.tsx";
 import { Textarea } from "../components/ui/textarea.tsx";
 import { authClient } from "../modules/identity/presentation/auth-client.ts";
 import { getSession } from "../modules/identity/presentation/auth.functions.ts";

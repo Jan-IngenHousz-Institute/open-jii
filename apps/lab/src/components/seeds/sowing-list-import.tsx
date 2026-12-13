@@ -2,6 +2,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 
+import { Label } from "@repo/ui/components/label";
+
 import { SOWING_LIST_MAX_BYTES } from "../../modules/seeds/core/models/sowing-list.ts";
 import type {
   SowingListInput,
@@ -22,7 +24,6 @@ import {
   DialogTitle,
 } from "../ui/dialog.tsx";
 import { Input } from "../ui/input.tsx";
-import { Label } from "../ui/label.tsx";
 
 const columns: DataColumn<SowingListPreviewRow>[] = [
   { id: "row", label: "CSV row", value: (r) => r.row },

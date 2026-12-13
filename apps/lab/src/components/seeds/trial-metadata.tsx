@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState } from "react";
 
+import { Label } from "@repo/ui/components/label";
+
 import {
   METADATA_CONTENT_TYPE,
   minimalMetadataFields,
@@ -26,7 +28,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../ui/dialog.tsx";
-import { Label } from "../ui/label.tsx";
 
 interface Props {
   trialId: string;

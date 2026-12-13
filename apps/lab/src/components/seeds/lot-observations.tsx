@@ -4,6 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 
+import { Label } from "@repo/ui/components/label";
+
 import {
   germinationDefinition,
   observationDefinition,
@@ -22,7 +24,6 @@ import {
 } from "../../modules/seeds/presentation/seeds-observations.functions.ts";
 import { Button } from "../ui/button.tsx";
 import { Input } from "../ui/input.tsx";
-import { Label } from "../ui/label.tsx";
 import { Textarea } from "../ui/textarea.tsx";
 
 type Observation = Awaited<ReturnType<typeof getSeedLotObservations>>[number];

@@ -4,6 +4,8 @@ import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Label } from "@repo/ui/components/label";
+
 import type { ProposalPreview } from "../modules/equipment/core/models/proposal-preview.ts";
 import { experimentUrl, proposalSettingLabels } from "../modules/equipment/core/models/proposal.ts";
 import type { ProposalDraftState } from "../modules/equipment/core/models/proposal.ts";
@@ -26,7 +28,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 import { Checkbox } from "./ui/checkbox.tsx";
 import { Choice } from "./ui/choice.tsx";
 import { Input } from "./ui/input.tsx";
-import { Label } from "./ui/label.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 
 type ProposalCatalogue = Omit<Catalogue, "parameters"> & {

@@ -2,8 +2,9 @@ import { ChevronsUpDown, LogOut } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useState, useSyncExternalStore } from "react";
 
+import { Avatar, AvatarFallback, AvatarImage } from "@repo/ui/components/avatar";
+
 import { authClient } from "../../modules/identity/presentation/auth-client.ts";
-import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
