@@ -24,6 +24,10 @@ const hostedSettings = {
 
 function validateHostedSettings(env: Record<string, string | undefined>) {
 	const stage = env.LAB_ENVIRONMENT;
+	if (env.NODE_ENV !== "production") {
+		if (stage) throw new Error("LAB_ENVIRONMENT requires NODE_ENV=production");
+		return;
+	}
 	if (stage !== "dev" && stage !== "prod")
 		throw new Error("LAB_ENVIRONMENT must be dev or prod");
 	for (const [name, expected] of Object.entries(hostedSettings[stage]))
@@ -79,11 +83,9 @@ export function configuredAuthProviders(
 		throw new Error(
 			"Production requires at least one configured login provider",
 		);
-	if (env.NODE_ENV === "production") {
-		if (!providers.includes("openjii")) validateHostedSettings(env);
-		if (env.LAB_ENVIRONMENT === "dev" && providers.includes("github"))
-			throw new Error("Hosted dev allows only openJII sign-in");
-	}
+	if (!providers.includes("openjii")) validateHostedSettings(env);
+	if (env.LAB_ENVIRONMENT === "dev" && providers.includes("github"))
+		throw new Error("Hosted dev allows only openJII sign-in");
 	return providers;
 }
 
@@ -120,7 +122,7 @@ export function openjiiConfig(
 	const adminOrgId = env.OPENJII_ADMIN_ORG_ID;
 	if (!adminOrgId || !organizationId.safeParse(adminOrgId).success)
 		throw new Error("OPENJII_ADMIN_ORG_ID must be a UUID");
-	if (env.NODE_ENV === "production") validateHostedSettings(env);
+	validateHostedSettings(env);
 	return {
 		authUrl: auth.href.replace(/\/$/, ""),
 		cookieName,

@@ -135,7 +135,7 @@ it("checks one organization and accepts only a documented non-member refusal", a
 	).toBe("unavailable");
 });
 
-it("forwards only the configured dev cookie when the parent domain also sends prod", async () => {
+it("forwards only the configured session when the browser sends both hosted cookies", async () => {
 	const dev = {
 		authUrl: "https://api.dev.openjii.org/api/v1/auth",
 		cookieName: "__Secure-better-auth.dev.session_token",
@@ -148,7 +148,10 @@ it("forwards only the configured dev cookie when the parent domain also sends pr
 	for (const pair of [`${cookie}; ${devCookie}`, `${devCookie}; ${cookie}`]) {
 		expect((await checkOpenjiiSession(dev, new Headers({ cookie: pair }))).status).toBe("valid");
 		expect(fetch.mock.lastCall?.[1].headers).toEqual({ Cookie: devCookie });
+		expect((await checkOpenjiiSession(config, new Headers({ cookie: pair }))).status).toBe("valid");
+		expect(fetch.mock.lastCall?.[1].headers).toEqual({ Cookie: cookie });
 	}
 	expect((await checkOpenjiiSession(dev, new Headers({ cookie }))).status).toBe("invalid");
-	expect(fetch).toHaveBeenCalledTimes(2);
+	expect((await checkOpenjiiSession(config, new Headers({ cookie: devCookie }))).status).toBe("invalid");
+	expect(fetch).toHaveBeenCalledTimes(4);
 });

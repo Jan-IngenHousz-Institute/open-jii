@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { configuredAuthProviders } from "./auth-config.server.ts";
+import { configuredAuthProviders, openjiiConfig } from "./auth-config.server.ts";
 
 const github = {
 	AUTH_GITHUB_CLIENT_ID: "fixture-client-id",
@@ -39,6 +39,7 @@ const prod = {
 it("accepts each hosted environment and permits GitHub only in prod", () => {
 	expect(configuredAuthProviders(dev)).toEqual(["openjii"]);
 	expect(configuredAuthProviders(prod)).toEqual(["github", "openjii"]);
+	expect(configuredAuthProviders({ ...prod, AUTH_PROVIDERS: "openjii" })).toEqual(["openjii"]);
 	expect(configuredAuthProviders({ ...prod, AUTH_PROVIDERS: "github" })).toEqual(["github"]);
 	expect(() => configuredAuthProviders({
 		...dev, ...github, AUTH_PROVIDERS: "github,openjii",
@@ -54,10 +55,12 @@ it.each([
 ] as const)("rejects a cross-environment %s in either direction", (name) => {
 	expect(() => configuredAuthProviders({ ...dev, [name]: prod[name] })).toThrow(name);
 	expect(() => configuredAuthProviders({ ...prod, [name]: dev[name] })).toThrow(name);
+	expect(() => configuredAuthProviders({ ...prod, AUTH_PROVIDERS: "github", [name]: dev[name] })).toThrow(name);
 });
 
 it.each([undefined, "", "staging", "DEV", "constructor"])("rejects hosted environment %s", (stage) => {
 	expect(() => configuredAuthProviders({ ...dev, LAB_ENVIRONMENT: stage })).toThrow("LAB_ENVIRONMENT");
+	expect(() => configuredAuthProviders({ ...prod, AUTH_PROVIDERS: "github", LAB_ENVIRONMENT: stage })).toThrow("LAB_ENVIRONMENT");
 });
 
 it.each([undefined, "", "not-an-id", " 1beb5413-3b39-4d16-81b9-87ea686dfb45"])(
@@ -153,3 +156,26 @@ it("rejects redirects, credentials, insecure nonlocal endpoints and cookie-cache
 		}),
 	).toEqual(["openjii"]);
 });
+
+it.each(["development", undefined, "production ", "test"])(
+	"refuses hosted settings under NODE_ENV=%s", (mode) => {
+		for (const settings of [dev, prod, { ...prod, AUTH_PROVIDERS: "github" }]) {
+			const environment = { ...settings, NODE_ENV: mode };
+			expect(() => configuredAuthProviders(environment)).toThrow("NODE_ENV=production");
+			expect(() => openjiiConfig(environment)).toThrow("NODE_ENV=production");
+		}
+	},
+);
+
+it.each(["BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL"] as const)(
+	"requires an exact hosted %s before URL normalization", (name) => {
+		const url = prod[name];
+		for (const changed of [
+			url + "/",
+			url.replace("openjii.org", "OpenJII.org"),
+			url.replace("openjii.org", "openjii.org:443"),
+			url.replace("https:", "http:"),
+		])
+			expect(() => configuredAuthProviders({ ...prod, [name]: changed })).toThrow();
+	},
+);
