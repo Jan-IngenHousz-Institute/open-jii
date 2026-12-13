@@ -195,16 +195,15 @@ describe("Sidebar", () => {
 });
 
 describe("SidebarTrigger", () => {
-  it("renders a button with icon", () => {
+  it("shows the collapse icon on the expanded desktop sidebar", () => {
     render(
       <SidebarProvider>
         <SidebarTrigger />
       </SidebarProvider>,
     );
 
-    const button = screen.getByRole("button");
-    expect(button).toBeInTheDocument();
-    expect(button.querySelector("svg")).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Toggle Sidebar" });
+    expect(button.querySelector("svg")).toHaveClass("lucide-panel-left-close");
   });
 
   it("toggles sidebar when clicked", async () => {

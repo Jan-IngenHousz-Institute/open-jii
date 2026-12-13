@@ -1,6 +1,5 @@
 "use client";
 
-import { ViewVerticalIcon } from "@radix-ui/react-icons";
 import { VariantProps, cva } from "class-variance-authority";
 import { PanelLeftOpen, PanelLeftClose } from "lucide-react";
 import { Slot as SlotPrimitive } from "radix-ui";
